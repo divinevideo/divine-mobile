@@ -54,6 +54,18 @@ void main() {
         expect(actions, isEmpty);
       });
 
+      test('replaces secureAccount after a registered-key conflict', () {
+        final actions = ProfileActionType.pending(
+          isOwnProfile: true,
+          isAccountEnforced: false,
+          isAnonymous: true,
+          hasAnyProfileInfo: true,
+          hasRegisteredKeyConflict: true,
+        );
+
+        expect(actions, [ProfileActionType.recoverAccount]);
+      });
+
       test('returns both actions when anonymous without profile info', () {
         final actions = ProfileActionType.pending(
           isOwnProfile: true,
