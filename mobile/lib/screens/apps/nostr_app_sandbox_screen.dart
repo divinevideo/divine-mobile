@@ -801,7 +801,7 @@ Future<List<String>> sandboxAndroidFileSelector(
   }
 
   final stripMetadata =
-      metadataStripper ?? ImageMetadataStripper.stripMetadataInPlace;
+      metadataStripper ?? ImageMetadataStripper.stripMetadataInPlaceOrThrow;
 
   try {
     if (params.mode == FileSelectorMode.openMultiple) {
