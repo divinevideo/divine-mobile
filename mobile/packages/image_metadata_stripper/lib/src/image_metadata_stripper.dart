@@ -68,7 +68,7 @@ class ImageMetadataStripper {
     try {
       await stripMetadata(inputPath: imageFile.path, outputPath: tempPath);
       final tempFile = File(tempPath);
-      if (!tempFile.existsSync()) {
+      if (!tempFile.existsSync() || tempFile.lengthSync() == 0) {
         throw FileSystemException(
           'Metadata stripper produced no output for ${imageFile.path}',
         );
@@ -106,85 +106,65 @@ class ImageMetadataStripper {
   ///
   /// Designed for the web upload path where `dart:io` `File` cannot be used
   /// against an `image_picker` blob URL. Native callers that already hold a
-  /// real filesystem path should prefer [stripMetadataInPlace] so the
+  /// real filesystem path should prefer [stripMetadataInPlaceOrThrow] so the
   /// hardware-accelerated platform stripper runs.
   ///
-  /// JPEG EXIF is replaced losslessly (only orientation is preserved).
-  /// PNG is decoded and re-encoded (lossless). Other formats fall through to
-  /// a generic decode → JPEG re-encode, which discards metadata at the cost
-  /// of a re-encode. If decoding fails entirely, the original bytes are
-  /// returned unchanged so the upload can still proceed.
+  /// Detects the format from the bytes, not the filename. Copies only oriented
+  /// pixels into a new image so EXIF, text and other source metadata cannot be
+  /// carried through by the encoder. PNG stays lossless and keeps transparency;
+  /// other supported formats are re-encoded as JPEG at quality 95. Only the
+  /// first frame is retained, as with the native strippers.
   ///
   /// The returned `filename` mirrors [stripMetadataInPlace]'s rename rule:
-  /// PNG keeps its `.png` extension; everything that is re-encoded as JPEG
-  /// switches to `.jpg`.
+  /// PNG uses `.png`; everything re-encoded as JPEG uses `.jpg` or `.jpeg`.
+  /// Throws [FormatException] when processing fails. Never returns the original
+  /// bytes as a fallback: callers must not upload an unprocessed image.
   static ({Uint8List bytes, String filename}) stripMetadataBytes({
     required Uint8List bytes,
     required String filename,
   }) {
-    final lower = filename.toLowerCase();
-
-    if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) {
-      return (bytes: stripJpegExif(bytes), filename: filename);
-    }
-
-    if (lower.endsWith('.png')) {
-      final decoded = img.decodePng(bytes);
-      if (decoded != null) {
-        return (
-          bytes: Uint8List.fromList(img.encodePng(decoded)),
-          filename: filename,
-        );
-      }
-    }
-
-    // Generic fallback: decode whatever the image package can recognise
-    // and re-encode as JPEG. This drops EXIF/XMP/etc. as a side-effect of
-    // the round-trip. `decodeImage` panics on some malformed inputs (e.g.
-    // PSD's signature probe) instead of returning null, so swallow any
-    // throw and fall through to returning the original bytes.
     try {
-      final decoded = img.decodeImage(bytes);
-      if (decoded != null) {
-        final reencoded = Uint8List.fromList(
-          img.encodeJpg(decoded, quality: 95),
-        );
-        return (
-          bytes: reencoded,
-          filename: '${withoutExtension(filename)}.jpg',
-        );
+      final decoder = img.findDecoderForData(bytes);
+      final decoded = decoder?.decode(bytes, frame: 0);
+      if (decoded == null || !decoded.isValid) {
+        throw const FormatException('Unsupported or invalid image');
       }
-    } on Object catch (e, stackTrace) {
-      Log.error(
-        'Failed to decode image bytes for stripping; returning original',
-        name: 'ImageMetadataStripper',
-        category: LogCategory.storage,
-        error: e,
-        stackTrace: stackTrace,
+
+      final isPng = decoder is img.PngDecoder;
+      final oriented = img
+          .bakeOrientation(decoded)
+          .convert(
+            format: isPng && decoded.format == img.Format.uint16
+                ? img.Format.uint16
+                : img.Format.uint8,
+            numChannels: 4,
+          );
+      final pixels = oriented.getBytes(order: img.ChannelOrder.rgba);
+      // Image.from/clone retain metadata; construct from pixel bytes instead.
+      final clean = img.Image.fromBytes(
+        width: oriented.width,
+        height: oriented.height,
+        bytes: pixels.buffer,
+        bytesOffset: pixels.offsetInBytes,
+        format: oriented.format,
+        numChannels: 4,
+        order: img.ChannelOrder.rgba,
       );
+      final lower = filename.toLowerCase();
+      final extensionMatches = isPng
+          ? lower.endsWith('.png')
+          : lower.endsWith('.jpg') || lower.endsWith('.jpeg');
+      return (
+        bytes: isPng ? img.encodePng(clean) : img.encodeJpg(clean, quality: 95),
+        filename: extensionMatches
+            ? filename
+            : '${withoutExtension(filename)}.${isPng ? 'png' : 'jpg'}',
+      );
+    } on Object {
+      // Some codec probes throw Errors rather than returning null for malformed
+      // input. Translate those too, but never recover by returning the source.
+      throw const FormatException('Image metadata removal failed');
     }
-
-    return (bytes: bytes, filename: filename);
-  }
-
-  /// Replaces all JPEG EXIF data with a minimal block that only
-  /// contains the orientation tag (if present). No re-encoding,
-  /// no quality loss.
-  @visibleForTesting
-  static Uint8List stripJpegExif(Uint8List bytes) {
-    if (bytes.length < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
-      return bytes;
-    }
-
-    final originalExif = img.decodeJpgExif(bytes);
-    final orientation = originalExif?.imageIfd.orientation;
-
-    final cleanExif = img.ExifData();
-    if (orientation != null) {
-      cleanExif.imageIfd.orientation = orientation;
-    }
-
-    return img.injectJpgExif(bytes, cleanExif) ?? bytes;
   }
 
   /// Returns [path] without its file extension (including the dot).

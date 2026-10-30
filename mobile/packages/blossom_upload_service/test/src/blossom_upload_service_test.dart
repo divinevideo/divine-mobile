@@ -4,10 +4,10 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
@@ -56,6 +56,22 @@ Uint8List _jpegBytesWithGps(String latitudeRef) {
   return img.injectJpgExif(jpgBytes, exif) ?? Uint8List.fromList(jpgBytes);
 }
 
+// Upload transport tests simulate successful native processing. Stripper
+// failures and the no-network guarantee live in image_upload_privacy_test.dart.
+void _stubNativeImageStripper() {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('image_metadata_stripper'),
+        (call) async {
+          final arguments = call.arguments as Map;
+          await File(arguments['inputPath'] as String).copy(
+            arguments['outputPath'] as String,
+          );
+          return null;
+        },
+      );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +79,14 @@ void main() {
     registerFallbackValue(Uri.parse('https://example.com'));
     registerFallbackValue(Options());
     registerFallbackValue(<String, String>{});
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('image_metadata_stripper'),
+          null,
+        );
   });
 
   group('BlossomUploadService', () {
@@ -3083,6 +3107,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3154,6 +3179,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3374,20 +3400,8 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       });
 
-      // Minimal 2x2 JPEG produced by image_metadata_stripper test fixtures
-      // would couple the two packages; produce one inline so this test
-      // doesn't depend on stripping internals.
-      Uint8List makeJpegBytes() {
-        // SOI + APP0 (JFIF) + SOS-ish marker + EOI; the real round-trip
-        // doesn't need to be a valid JPEG because the stripper falls
-        // through to `decodeImage` and back to the original bytes.
-        return Uint8List.fromList([
-          0xFF, 0xD8, // SOI
-          0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, // APP0 JFIF
-          0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
-          0xFF, 0xD9, // EOI
-        ]);
-      }
+      Uint8List makeJpegBytes() =>
+          img.encodeJpg(img.Image(width: 2, height: 2));
 
       void arrangeAuth() {
         when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
@@ -3530,8 +3544,7 @@ void main() {
         );
 
         expect(result.success, isTrue);
-        // Default 'upload.jpg' lands in the JPEG branch of the stripper,
-        // so the upload still succeeds end-to-end.
+        // Unnamed valid image bytes still succeed end-to-end.
       });
 
       test('uploads bytes via resumable chunk flow on capable hosts', () async {
@@ -5378,6 +5391,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -6252,6 +6266,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         // No-op sleep: assertions in this group are about attempt counts and
         // final state, not backoff timing. Skipping the real 1s/2s waits cuts
@@ -8111,6 +8126,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
