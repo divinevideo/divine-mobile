@@ -17,6 +17,7 @@ import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -89,6 +90,8 @@ void main() {
         () => room.timeline(now: any(named: 'now')),
       ).thenAnswer((_) => FoldedThread(messages, {}));
       when(room.close).thenAnswer((_) async {});
+      when(() => room.setForeground(foreground: any(named: 'foreground')))
+          .thenAnswer((_) async {});
     });
 
     tearDown(() async {
@@ -260,6 +263,39 @@ void main() {
     });
 
     group('lifecycle', () {
+      test(
+        'new and restored observer rooms inherit background state',
+        () async {
+          final states = <bool>[];
+          when(() => room.setForeground(foreground: any(named: 'foreground')))
+              .thenAnswer((invocation) async {
+                states.add(invocation.namedArguments[#foreground] as bool);
+              });
+          final first = container();
+          first.read(appForegroundProvider.notifier).setForeground(false);
+          final source = await openedRoom(first);
+          expect(states, [false]);
+          first.read(appForegroundProvider.notifier).setForeground(true);
+          await first.pump();
+          expect(states, [false, true]);
+          first.read(appForegroundProvider.notifier).setForeground(false);
+          await first.pump();
+          expect(states, [false, true, false]);
+          final closed = expectLater(
+            source.watchSnapshot(),
+            emitsThrough(emitsDone),
+          );
+          first.dispose();
+          await closed;
+          states.clear();
+          final restored = container();
+          restored.read(appForegroundProvider.notifier).setForeground(false);
+          await restored.read(chatMentionRepositoryProvider)!.initialize();
+          await pumpEventQueue();
+          expect(states, [false]);
+        },
+      );
+
       test('disposing the account closes its observed rooms', () async {
         final owner = container();
         final repository = await openedRoom(owner);

@@ -124,7 +124,12 @@ class RoomActivityRepository {
         source.channel.repository.setForeground(foreground: foreground),
     ]);
     if (_closed || !_foreground) return;
-    _sources.values.where((source) => source.started).forEach(_publish);
+    await Future.wait<void>([
+      for (final source in _sources.values.where((source) => source.started))
+        _refresh(source).catchError((Object error, StackTrace stack) {
+          _failed(source, error, stack);
+        }),
+    ]);
   }
 
   /// Throws [ArgumentError] for a channel outside the catalog.

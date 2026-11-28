@@ -26,6 +26,12 @@ class _Relay implements RelayGateway {
   Future<void> publish(Map<String, dynamic> event) async {}
 }
 
+class _PendingPublishRelay extends _Relay {
+  final publication = Completer<void>();
+  @override
+  Future<void> publish(Map<String, dynamic> event) => publication.future;
+}
+
 class _HistoryRelay extends _Relay implements RelayHistoryStatus {
   final history = Completer<void>();
 
@@ -44,6 +50,13 @@ class _Cipher implements StreamCipher {
   @override
   String seal(String plaintext, String streamId) =>
       throw UnsupportedError('No legacy envelopes');
+}
+
+class _LegacyCipher implements StreamCipher {
+  @override
+  String open(String ciphertext, String streamId) => ciphertext;
+  @override
+  String seal(String plaintext, String streamId) => plaintext;
 }
 
 class _Store extends InMemoryConcordStore {
@@ -227,6 +240,147 @@ RoomActivityRepository _activity(List<_Room> rooms, {int Function()? now}) {
 
 void main() {
   group('idle room scheduling', () {
+    test(
+      'resume exposes a failed history refresh as a retryable room',
+      () async {
+        final room = _Room('12' * 32);
+        final activity = _activity([room]);
+        await activity.start();
+        expect(activity.summaries[room.channelId]!.loadFailed, isFalse);
+        await activity.setForeground(foreground: false);
+        room.store.failReadKey = 'sealed:index';
+        await expectLater(activity.setForeground(foreground: true), completes);
+        expect(activity.summaries[room.channelId]!.loadFailed, isTrue);
+        room.store.failReadKey = null;
+        await activity.ensureStarted(room.channelId);
+        expect(activity.summaries[room.channelId]!.loadFailed, isFalse);
+      },
+    );
+
+    test(
+      'background delivery reconciles retained-history limits on resume',
+      () async {
+        final room = _Room('12' * 32, historyLimit: 1);
+        final activity = _activity([room]);
+        await activity.start();
+        expect(activity.summaries[room.channelId]!.historyLimited, isFalse);
+        await activity.setForeground(foreground: false);
+        await room.ingest(kind: 9);
+        expect(await room.store.get('sealed:index'), isNotEmpty);
+        await activity.setForeground(foreground: true);
+        expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
+        expect(activity.summaries[room.channelId]!.historyLimited, isTrue);
+      },
+    );
+
+    test(
+      'legacy expiry does not wait for publish or recreate a late receipt',
+      () {
+        fakeAsync((async) {
+          final relay = _PendingPublishRelay();
+          final room = _Room('12' * 32, relay: relay);
+          final repository = ConcordRepository(
+            relay: relay,
+            store: room.store,
+            cipher: _LegacyCipher(),
+            sealedTransport: room.transport,
+          );
+          unawaited(
+            repository.startChannel(
+              channelId: room.channelId,
+              epoch: 0,
+              streamSeedHex: room.key.seedHex,
+              streamPubkey: room.key.pubkey,
+              now: () => _now + async.elapsed.inSeconds,
+            ),
+          );
+          async.flushMicrotasks();
+          var published = false;
+          unawaited(
+            repository
+                .send(
+                  communityId: 'community',
+                  channelId: room.channelId,
+                  author: _own,
+                  body: 'expires',
+                  createdAt: _now,
+                  expiresAt: _now + 5,
+                )
+                .then((_) => published = true),
+          );
+          async.flushMicrotasks();
+          final id = repository.timeline(now: _now).messages.single.id;
+          expect(repository.pendingIds, [id]);
+          expect(published, isFalse);
+          async.elapse(const Duration(seconds: 6));
+          expect(repository.pendingIds, isEmpty);
+          final rows = <String, String?>{};
+          for (final key in ['msg', 'meta', 'outgoing', 'sent']) {
+            unawaited(
+              room.store.get('$key:$id').then((value) => rows[key] = value),
+            );
+          }
+          async.flushMicrotasks();
+          expect(rows, hasLength(4));
+          expect(rows.values, everyElement(isNull));
+          relay.publication.complete();
+          async.flushMicrotasks();
+          expect(published, isTrue);
+          String? sent;
+          unawaited(room.store.get('sent:$id').then((value) => sent = value));
+          async.flushMicrotasks();
+          expect(sent, isNull);
+          unawaited(repository.close());
+          async.flushMicrotasks();
+        });
+      },
+    );
+
+    test('legacy sends in a running channel arm an expiry deadline', () {
+      fakeAsync((async) {
+        final room = _Room('12' * 32);
+        final repository = ConcordRepository(
+          relay: room.relay,
+          store: room.store,
+          cipher: _LegacyCipher(),
+          sealedTransport: room.transport,
+        );
+        unawaited(
+          repository.startChannel(
+            channelId: room.channelId,
+            epoch: 0,
+            streamSeedHex: room.key.seedHex,
+            streamPubkey: room.key.pubkey,
+            now: () => _now + async.elapsed.inSeconds,
+          ),
+        );
+        async.flushMicrotasks();
+        unawaited(
+          repository.send(
+            communityId: 'community',
+            channelId: room.channelId,
+            author: _own,
+            body: 'expires',
+            createdAt: _now,
+            expiresAt: _now + 5,
+          ),
+        );
+        async.flushMicrotasks();
+        final id = repository.timeline(now: _now).messages.single.id;
+        String? body;
+        unawaited(room.store.get('msg:$id').then((value) => body = value));
+        async.flushMicrotasks();
+        expect(body, 'expires');
+        async.elapse(const Duration(seconds: 6));
+        unawaited(room.store.get('msg:$id').then((value) => body = value));
+        async.flushMicrotasks();
+        expect(body, isNull);
+        expect(async.pendingTimers, isEmpty);
+        unawaited(repository.close());
+        async.flushMicrotasks();
+      });
+    });
+
     test('a failed expiry reports failure without retrying a due timer', () {
       fakeAsync((async) {
         final room = _Room('12' * 32);

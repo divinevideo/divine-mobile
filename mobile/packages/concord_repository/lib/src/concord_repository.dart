@@ -600,7 +600,9 @@ class ConcordRepository {
         throw StateError('pending message has no saved envelope');
       }
       await relay.publish(jsonDecode(saved) as Map<String, dynamic>);
-      await store.put('sent:$id', '1');
+      if (!_closed && _legacyExpirations.containsKey(id)) {
+        await store.put('sent:$id', '1');
+      }
       _pendingIds.remove(id);
     }
   }
@@ -708,8 +710,11 @@ class ConcordRepository {
     _legacyExpirations[id] = expiresAt;
     await store.put('outgoing:$id', jsonEncode(env.toEventJson(author)));
     _pendingIds.add(id);
+    _notify();
     await relay.publish(env.toEventJson(author));
-    await store.put('sent:$id', '1');
+    if (!_closed && _legacyExpirations.containsKey(id)) {
+      await store.put('sent:$id', '1');
+    }
     _pendingIds.remove(id);
     return env;
   }
