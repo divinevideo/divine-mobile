@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:feed_repository/feed_repository.dart';
 import 'package:models/models.dart';
+import 'package:openvine/utils/video_identity.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -69,10 +70,10 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     _sourceVideos = videos;
     if (_furthestIndex == null) {
       _videos.add(videos);
-      final anchor = videos.indexWhere(
-        (video) =>
-            video.id == _initialVideoId ||
-            video.feedDedupKey == _initialStableId,
+      final anchor = indexOfVideoIdentity(
+        videos,
+        videoId: _initialVideoId,
+        stableId: _initialStableId,
       );
       if (anchor < 0) return;
       _furthestIndex = anchor;

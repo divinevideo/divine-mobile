@@ -8,13 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 
-VideoEvent _video(String id) => VideoEvent(
+VideoEvent _video(String id, {String? stableId}) => VideoEvent(
   id: id,
   pubkey: 'a' * 64,
   createdAt: 1000,
   content: '',
   timestamp: DateTime.fromMillisecondsSinceEpoch(1000000),
   videoUrl: 'https://media.divine.video/$id.mp4',
+  vineId: stableId,
 );
 
 void main() {
@@ -56,6 +57,31 @@ void main() {
       expect(await lists.moveNext(), isTrue);
       expect(lists.current, [anchor, prepared, last, second, first]);
       expect(repository.sourceIndexOf(2), 4);
+    });
+
+    test('ranks from the replacement event for a selected stable id', () async {
+      final replacement = _video('a' * 64, stableId: 'stable');
+      final calls = <String?>[];
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: StreamFeedRepository(
+          videos: Stream.value([replacement, prepared, first, last]),
+        ),
+        initialVideoId: 'b' * 64,
+        initialStableId: replacement.stableId,
+        loadRanking: (seed) async {
+          calls.add(seed);
+          return [last];
+        },
+      );
+      addTearDown(repository.dispose);
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+      await pumpEventQueue();
+      expect(calls, [replacement.id]);
+      expect(
+        await repository.watchView(source).first,
+        [replacement, prepared, last, first],
+      );
     });
 
     test('uses existing order if ranking fails', () async {
