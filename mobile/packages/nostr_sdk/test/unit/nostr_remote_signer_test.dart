@@ -147,11 +147,12 @@ void main() {
 
   group('relay lifecycle after close (#7962)', () {
     Future<NostrRemoteSigner> connectedSigner(
-      List<TestRelayServer> servers,
-    ) async {
+      List<TestRelayServer> servers, {
+      int relayMode = RelayMode.baseMode,
+    }) async {
       final relayParams = servers.map((s) => 'relay=${s.url}').join('&');
       final signer = NostrRemoteSigner(
-        RelayMode.baseMode,
+        relayMode,
         NostrRemoteSignerInfo.parseBunkerUrl(
           'bunker://$_remoteSignerPubkey?$relayParams&secret=testsecret',
         ),
@@ -179,6 +180,26 @@ void main() {
         await _waitUntil(() => server.receivedMessages.length == 2);
         expect(server.connectionCount, 2);
         expect(server.receivedMessages.map((m) => m[0]), ['REQ', 'REQ']);
+        expect(server.receivedMessages.last, server.receivedMessages.first);
+      },
+    );
+
+    test(
+      'legacy isolate signer resubscribes after a rapid pause and resume',
+      () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        final signer = await connectedSigner([
+          server,
+        ], relayMode: RelayMode.fastMode);
+        await _waitUntil(() => server.receivedMessages.length == 1);
+
+        signer.pause();
+        signer.resume();
+        await _waitUntil(() => server.receivedMessages.length == 2);
+        await _waitUntil(() => server.openConnectionCount == 1);
+
+        expect(server.connectionCount, 2);
         expect(server.receivedMessages.last, server.receivedMessages.first);
       },
     );

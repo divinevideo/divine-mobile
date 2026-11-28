@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:isolate';
@@ -8,133 +9,100 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../event.dart';
 import '../utils/string_util.dart';
 import 'relay_isolate.dart';
+import 'web_socket_connection_manager.dart';
 
 class RelayIsolateWorker {
   RelayIsolateConfig config;
 
-  WebSocketChannel? wsChannel;
+  ({WebSocketChannel channel, int attempt})? _socket;
 
   RelayIsolateWorker({required this.config});
 
-  Future<void> run() async {
-    if (StringUtil.isNotBlank(config.network)) {
-      // handle isolate network
-      var network = config.network;
-      network = network!.trim();
-      SocksProxy.initProxy(proxy: network);
+  void run() {
+    final network = config.network?.trim();
+    if (StringUtil.isNotBlank(network)) {
+      SocksProxy.initProxy(proxy: network!);
     }
 
-    ReceivePort mainToSubReceivePort = ReceivePort();
-    var mainToSubSendPort = mainToSubReceivePort.sendPort;
-    config.subToMainSendPort.send(mainToSubSendPort);
-
-    mainToSubReceivePort.listen(onMainToSubMessage);
-
-    wsChannel = await handleWS();
+    final receivePort = ReceivePort();
+    config.subToMainSendPort.send(receivePort.sendPort);
+    receivePort.listen(onMainToSubMessage);
   }
 
-  void onMainToSubMessage(dynamic message) async {
-    try {
-      if (message is String) {
-        // this is the msg need to sended.
-        if (wsChannel != null) {
-          wsChannel!.sink.add(message);
-        }
-      } else if (message is int) {
-        // this is const msg.
-        // print("msg is $message ${config.url}");
-        if (message == RelayIsolateMsgs.connect) {
-          // print("${config.url} worker receive connect command");
-          // receive the connect command!
-          if (wsChannel == null || wsChannel!.closeCode != null) {
-            // the websocket is close, close again and try to connect.
-            _closeWS(wsChannel);
-            // print("${config.url} worker connect again");
-            wsChannel = await handleWS();
-          } else {
-            // print("${config.url} worker send ping");
-            // wsChannel!.sink.add("ping");
-            // TODO the websocket is connected, try to check or reconnect.
-          }
-        } else if (message == RelayIsolateMsgs.disConnect) {
-          _closeWS(wsChannel);
-          config.subToMainSendPort.send(RelayIsolateMsgs.disConnected);
-        }
+  Future<void> onMainToSubMessage(dynamic message) async {
+    if (message is String) {
+      final socket = _socket;
+      if (socket == null) return;
+      try {
+        socket.channel.sink.add(message);
+      } catch (e) {
+        log('WebSocket send failed: $e');
+        _socketEnded(socket.channel, socket.attempt);
       }
-    } catch (e) {
-      // catch error on handle mainToSubMessage, close, and it will reconnect again.
-      _closeWS(wsChannel);
-      config.subToMainSendPort.send(RelayIsolateMsgs.disConnected);
+    } else if (message case (final int command, final int attempt)) {
+      if (command == RelayIsolateMsgs.disConnect) {
+        unawaited(_closeSocket());
+      } else if (command == RelayIsolateMsgs.connect) {
+        await _connect(attempt);
+      }
     }
   }
 
   static void runRelayIsolate(RelayIsolateConfig config) {
-    var worker = RelayIsolateWorker(config: config);
-    worker.run();
+    RelayIsolateWorker(config: config).run();
   }
 
-  Future<WebSocketChannel?> handleWS() async {
-    String url = config.url;
-    SendPort subToMainSendPort = config.subToMainSendPort;
-
-    final wsUrl = Uri.parse(url);
+  Future<void> _connect(int attempt) async {
+    unawaited(_closeSocket());
+    final WebSocketChannel channel;
     try {
-      log("Begin to connect ${config.url}");
-      wsChannel = WebSocketChannel.connect(wsUrl);
-      wsChannel!.stream.listen(
-        (message) {
-          List<dynamic> json = jsonDecode(message);
-          if (json.length > 2) {
-            final messageType = json[0];
-            if (messageType == 'EVENT') {
-              final event = Event.fromJson(json[2]);
-              if (config.eventCheck) {
-                // event need to check
-                if (!event.isValid || !event.isSigned) {
-                  // check false
-                  return;
-                }
-              }
-            }
-          }
-          subToMainSendPort.send(json);
-        },
-        onError: (error) async {
-          log("Websocket stream error:  $url");
-          _closeWS(wsChannel);
-          subToMainSendPort.send(RelayIsolateMsgs.disConnected);
-        },
-        onDone: () {
-          log("Websocket stream closed by remote:  $url");
-          _closeWS(wsChannel);
-          subToMainSendPort.send(RelayIsolateMsgs.disConnected);
-        },
+      channel = const DefaultWebSocketChannelFactory().create(
+        Uri.parse(config.url),
       );
-      await wsChannel!.ready;
-      log("Connect complete! ${config.url}");
-      subToMainSendPort.send(RelayIsolateMsgs.connected);
-
-      return wsChannel;
     } catch (e) {
-      _closeWS(wsChannel);
-      subToMainSendPort.send(RelayIsolateMsgs.disConnected);
+      log('WebSocket creation failed: $e');
+      config.subToMainSendPort.send((RelayIsolateMsgs.disConnected, attempt));
+      return;
     }
-
-    return null;
+    _socket = (channel: channel, attempt: attempt);
+    try {
+      await channel.ready;
+      if (!identical(channel, _socket?.channel)) return;
+      channel.stream.listen(
+        (message) {
+          if (!identical(channel, _socket?.channel)) return;
+          final json = jsonDecode(message) as List<dynamic>;
+          if (config.eventCheck && json.length > 2 && json[0] == 'EVENT') {
+            final event = Event.fromJson(json[2] as Map<String, dynamic>);
+            if (!event.isValid || !event.isSigned) return;
+          }
+          config.subToMainSendPort.send(json);
+        },
+        onError: (Object error) => _socketEnded(channel, attempt),
+        onDone: () => _socketEnded(channel, attempt),
+      );
+      config.subToMainSendPort.send((RelayIsolateMsgs.connected, attempt));
+    } catch (e) {
+      log('WebSocket connection failed: ${config.url}: $e');
+      _socketEnded(channel, attempt);
+    }
   }
 
-  bool _closeWS(WebSocketChannel? wsChannel) {
-    if (wsChannel == null) {
-      return false;
-    }
+  void _socketEnded(WebSocketChannel channel, int attempt) {
+    if (!identical(channel, _socket?.channel)) return;
+    unawaited(_closeSocket());
+    config.subToMainSendPort.send((RelayIsolateMsgs.disConnected, attempt));
+  }
 
+  Future<void> _closeSocket() async {
+    final channel = _socket?.channel;
+    // Detach before awaiting the old handshake so a rapid resume can dial.
+    _socket = null;
+    if (channel == null) return;
     try {
-      wsChannel.sink.close();
+      await channel.sink.close();
     } catch (e) {
-      log("ws close error ${e.toString()}");
+      log('WebSocket close failed: $e');
     }
-
-    wsChannel = null;
-    return true;
   }
 }
