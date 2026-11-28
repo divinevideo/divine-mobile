@@ -661,11 +661,14 @@ void main() {
       await tester.pump();
     });
 
-    for (final removePrepared in [false, true]) {
+    for (final removeIndex in [null, 0, 1]) {
       testWidgets(
-        removePrepared
-            ? 'Popular playback preserves the next clip after a direct removal'
-            : 'Popular playback uses recommendation order within the selected grid',
+        switch (removeIndex) {
+          0 => 'Popular playback preserves the next clip after active removal',
+          1 =>
+            'Popular playback preserves the next clip after a direct removal',
+          _ => 'Popular playback uses recommendation order within the selected grid',
+        },
         (tester) async {
           final nativePlayer = _NativePlayerHarness(tester)..install();
           addTearDown(nativePlayer.dispose);
@@ -746,10 +749,12 @@ void main() {
           final bloc = tester
               .element(find.byType(FullscreenFeedContent))
               .read<FullscreenFeedBloc>();
-          if (removePrepared) {
-            bloc.add(FullscreenFeedVideoRemoved(grid[1].id));
+          final playable = [...grid];
+          if (removeIndex != null) {
+            final removed = playable.removeAt(removeIndex);
+            bloc.add(FullscreenFeedVideoRemoved(removed.id));
             await tester.pump();
-            expect(nativeFeed(tester).videos, [grid[0], grid[2], grid[3]]);
+            expect(nativeFeed(tester).videos, playable);
           }
           recommendation.complete(
             HomeFeedResult(videos: [unrelated, grid.last]),
@@ -759,11 +764,11 @@ void main() {
           await tester.pump();
           expect(
             nativeFeed(tester).videos,
-            removePrepared
-                ? [grid[0], grid[2], grid[3]]
-                : [grid[0], grid[1], grid[3], grid[2]],
+            removeIndex == null
+                ? [grid[0], grid[1], grid[3], grid[2]]
+                : playable,
           );
-          expect(bloc.state.currentVideo, grid.first);
+          expect(bloc.state.currentVideo, playable.first);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         },

@@ -115,7 +115,8 @@ class FullscreenFeedBloc
     UnavailableVideoFilter? unavailableFilter,
     void Function(List<VideoEvent> source, List<VideoEvent> playable)?
     onVideosFiltered,
-    void Function(List<VideoEvent>)? onPlayableVideosChanged,
+    void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+    onPlayableVideosChanged,
     FeedTuningRepository? feedTuningRepository,
     void Function(ClassicFeedFeedback)? recommendationFeedback,
   }) : _videosStream = videosStream,
@@ -178,7 +179,8 @@ class FullscreenFeedBloc
   final UnavailableVideoFilter? _unavailableFilter;
   final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
   _onVideosFiltered;
-  final void Function(List<VideoEvent>)? _onPlayableVideosChanged;
+  final void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+  _onPlayableVideosChanged;
   final FeedTuningRepository? _feedTuningRepository;
   final void Function(ClassicFeedFeedback)? _recommendationFeedback;
   StreamSubscription<bool>? _hasMoreSubscription;
@@ -254,8 +256,9 @@ class FullscreenFeedBloc
   @override
   void onChange(Change<FullscreenFeedState> change) {
     super.onChange(change);
-    if (!identical(change.currentState.videos, change.nextState.videos)) {
-      _onPlayableVideosChanged?.call(change.nextState.videos);
+    final next = change.nextState;
+    if (!identical(change.currentState.videos, next.videos)) {
+      _onPlayableVideosChanged?.call(next.videos, next.currentVideo);
     }
   }
 

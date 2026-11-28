@@ -155,9 +155,11 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     _closeIfTerminallyEmpty();
   }
 
-  /// Records the actual playback order, including removals made by fullscreen.
-  void updatePlayableVideos(List<VideoEvent> videos) {
+  /// Records the queue and active clip after filtering or direct removal.
+  void updatePlayableVideos(List<VideoEvent> videos, VideoEvent? activeVideo) {
     _playableVideos = videos;
+    // Removing the active clip can start its successor at the same page index.
+    if (activeVideo != null) activateVideo(activeVideo);
   }
 
   @override
