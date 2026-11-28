@@ -47,6 +47,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   StreamSubscription<void>? _privacy;
   List<VideoEvent> _sourceVideos = const [];
   List<VideoEvent>? _filterInput;
+  bool _filterResultWasEmpty = false;
   List<VideoEvent>? _playableVideos;
   List<String> _ranking = const [];
   String? _seedVideoId;
@@ -85,7 +86,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     if (_sourceEnded.isCompleted &&
         !_videos.isClosed &&
         (_sourceVideos.isEmpty ||
-            (finalListWasFiltered && _playableVideos?.isEmpty == true))) {
+            (finalListWasFiltered && _filterResultWasEmpty))) {
       unawaited(_videos.close());
     }
   }
@@ -147,14 +148,16 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     return previous.elementAtOrNull(furthest + 1);
   }
 
-  /// Records the queue after fullscreen's hide and unavailable filters.
-  void updatePlayableVideos(
-    List<VideoEvent> source,
-    List<VideoEvent> playable,
-  ) {
+  /// Records whether the current source emission has any playable videos.
+  void recordFilterResult(List<VideoEvent> source, List<VideoEvent> playable) {
     _filterInput = source;
-    _playableVideos = playable;
+    _filterResultWasEmpty = playable.isEmpty;
     _closeIfTerminallyEmpty();
+  }
+
+  /// Records the actual playback order, including removals made by fullscreen.
+  void updatePlayableVideos(List<VideoEvent> videos) {
+    _playableVideos = videos;
   }
 
   @override

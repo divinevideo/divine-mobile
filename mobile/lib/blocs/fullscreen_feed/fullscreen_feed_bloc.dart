@@ -115,6 +115,7 @@ class FullscreenFeedBloc
     UnavailableVideoFilter? unavailableFilter,
     void Function(List<VideoEvent> source, List<VideoEvent> playable)?
     onVideosFiltered,
+    void Function(List<VideoEvent>)? onPlayableVideosChanged,
     FeedTuningRepository? feedTuningRepository,
     void Function(ClassicFeedFeedback)? recommendationFeedback,
   }) : _videosStream = videosStream,
@@ -132,6 +133,7 @@ class FullscreenFeedBloc
        _hideFilter = hideFilter,
        _unavailableFilter = unavailableFilter,
        _onVideosFiltered = onVideosFiltered,
+       _onPlayableVideosChanged = onPlayableVideosChanged,
        _feedTuningRepository = feedTuningRepository,
        _recommendationFeedback = recommendationFeedback,
        super(FullscreenFeedState(currentIndex: initialIndex)) {
@@ -176,6 +178,7 @@ class FullscreenFeedBloc
   final UnavailableVideoFilter? _unavailableFilter;
   final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
   _onVideosFiltered;
+  final void Function(List<VideoEvent>)? _onPlayableVideosChanged;
   final FeedTuningRepository? _feedTuningRepository;
   final void Function(ClassicFeedFeedback)? _recommendationFeedback;
   StreamSubscription<bool>? _hasMoreSubscription;
@@ -245,6 +248,14 @@ class FullscreenFeedBloc
       _recommendationFeedback?.call(
         ClassicFeedInteractionRetracted(videoId: action!.videoId),
       );
+    }
+  }
+
+  @override
+  void onChange(Change<FullscreenFeedState> change) {
+    super.onChange(change);
+    if (!identical(change.currentState.videos, change.nextState.videos)) {
+      _onPlayableVideosChanged?.call(change.nextState.videos);
     }
   }
 

@@ -130,7 +130,7 @@ void main() {
           hasMoreStream: repository.watchHasMore(source),
           initialIndex: 0,
           hideFilter: (_) => true,
-          onVideosFiltered: repository.updatePlayableVideos,
+          onVideosFiltered: repository.recordFilterResult,
         );
         addTearDown(bloc.close);
         bloc.add(const FullscreenFeedStarted());
