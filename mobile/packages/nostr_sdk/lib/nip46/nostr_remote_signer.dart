@@ -113,6 +113,10 @@ class NostrRemoteSigner extends NostrSigner {
   bool _isClosed = false;
   bool _isPaused = false;
 
+  // Whether pause() has taken the relays down. A pause that lands while a
+  // request awaits its response keeps them up until the last one settles.
+  bool _relaysSuspended = false;
+
   Future<String?> connect({bool sendConnectRequest = true}) async {
     log(
       '[NIP46] connect: STARTING - _subscriptionSinceTimestamp=$_subscriptionSinceTimestamp, relays.length=${relays.length}, callbacks=${callbacks.keys.toList()}',
@@ -271,6 +275,7 @@ class NostrRemoteSigner extends NostrSigner {
             final method =
                 _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
             _openedAuthUrls.remove(response.id);
+            _suspendRelaysIfIdle();
             if (completer != null) {
               // Check if bunker returned an error response
               final error = response.error;
@@ -339,7 +344,7 @@ class NostrRemoteSigner extends NostrSigner {
 
   Future<void> _connectIfDisconnected(Relay relay) async {
     if (_isClosed ||
-        _isPaused ||
+        _relaysSuspended ||
         relay.isSocketConnecting ||
         relay.relayStatus.connected != ClientConnected.disconnect) {
       return;
@@ -349,7 +354,7 @@ class NostrRemoteSigner extends NostrSigner {
 
   void _scheduleIsolateReconnect(Relay relay) {
     if (_isClosed ||
-        _isPaused ||
+        _relaysSuspended ||
         relay.relayStatus.connected != ClientConnected.disconnect ||
         _isolateRetries.containsKey(relay)) {
       return;
@@ -375,7 +380,7 @@ class NostrRemoteSigner extends NostrSigner {
   }
 
   Future<void> _onRequestsReplayed(Relay relay) async {
-    if (_isClosed || _isPaused) return;
+    if (_isClosed || _relaysSuspended) return;
     final generation = relay.connectionGeneration;
     _readyGenerations[relay] = generation;
     for (final requestId in _pendingRequests.keys.toList()) {
@@ -391,7 +396,7 @@ class NostrRemoteSigner extends NostrSigner {
     final request = _pendingRequests[requestId];
     if (request == null ||
         _isClosed ||
-        _isPaused ||
+        _relaysSuspended ||
         relay.relayStatus.connected != ClientConnected.connected ||
         relay.connectionGeneration != generation ||
         request.sentGenerations[relay] == generation) {
@@ -510,6 +515,7 @@ class NostrRemoteSigner extends NostrSigner {
               _pendingRequests.remove(request.id);
               _pendingRequestMethods.remove(request.id);
               _openedAuthUrls.remove(request.id);
+              _suspendRelaysIfIdle();
               throw TimeoutException(
                 'Bunker request timed out after ${timeout}s',
                 Duration(seconds: timeout),
@@ -603,9 +609,25 @@ class NostrRemoteSigner extends NostrSigner {
   }
 
   /// Disconnects the signer relays until [resume].
+  ///
+  /// While a request awaits its response the relays stay connected, and they
+  /// disconnect once the last pending request is answered or times out: the
+  /// user approves in another app, and relays do not store the ephemeral
+  /// response for a socket that comes back later.
   void pause() {
     if (_isClosed || _isPaused) return;
     _isPaused = true;
+    _suspendRelaysIfIdle();
+  }
+
+  void _suspendRelaysIfIdle() {
+    if (_isClosed ||
+        !_isPaused ||
+        _relaysSuspended ||
+        _pendingRequests.isNotEmpty) {
+      return;
+    }
+    _relaysSuspended = true;
     _readyGenerations.clear();
     _cancelIsolateRetries();
     for (final relay in relays) {
@@ -617,6 +639,8 @@ class NostrRemoteSigner extends NostrSigner {
   void resume() {
     if (_isClosed || !_isPaused) return;
     _isPaused = false;
+    if (!_relaysSuspended) return;
+    _relaysSuspended = false;
     // Let a close or second pause on this turn take priority over redialing.
     scheduleMicrotask(() {
       for (final relay in relays) {

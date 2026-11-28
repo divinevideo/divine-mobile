@@ -160,6 +160,116 @@ void main() {
       },
     );
 
+    group('pause while a request awaits approval', () {
+      // An approval happens in another app, so pause() lands while the
+      // request is pending, and its ephemeral response is never stored.
+      Future<NostrRemoteRequest> pendingRequest(
+        TestRelayServer server, {
+        int timeout = 8,
+        void Function(Future<String?> result)? onResult,
+      }) async {
+        signer.info.relays = [server.url];
+        await signer.connect(sendConnectRequest: false);
+        final request = NostrRemoteRequest('get_public_key', []);
+        final result = signer.sendAndWaitForResult(request, timeout: timeout);
+        onResult?.call(result);
+        await _waitForRelayMessages(server, 2);
+        return request;
+      }
+
+      test('keeps the socket open and delivers the response', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer.pause();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        expect(server.openConnectionCount, 1);
+
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+
+        expect(await result, bunkerPub);
+      });
+
+      test('closes the socket once the last response arrives', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer.pause();
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+        await result;
+
+        await _waitForOpenConnections(server, 0);
+        expect(server.connectionCount, 1);
+      });
+
+      test('closes the socket once the last request times out', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        await pendingRequest(server, timeout: 1, onResult: (r) => result = r);
+
+        signer.pause();
+        await expectLater(result, throwsA(isA<TimeoutException>()));
+
+        await _waitForOpenConnections(server, 0);
+      });
+
+      test('resume before the response keeps the socket after it', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> result;
+        final request = await pendingRequest(
+          server,
+          onResult: (r) => result = r,
+        );
+
+        signer
+          ..pause()
+          ..resume();
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[0][1],
+          response.toJson(),
+        ]);
+        await result;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+
+        expect(signer.isPaused, isFalse);
+        expect(server.openConnectionCount, 1);
+        expect(server.connectionCount, 1);
+      });
+    });
+
     test(
       'recovers the response inbox after an initial handshake fails',
       () async {
@@ -529,6 +639,18 @@ Future<void> _waitForRelayMessages(TestRelayServer server, int count) async {
     if (DateTime.now().isAfter(deadline)) {
       fail(
         'relay only received ${server.receivedMessages.length} of $count frames',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+Future<void> _waitForOpenConnections(TestRelayServer server, int count) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (server.openConnectionCount != count) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'relay has ${server.openConnectionCount} open sockets, expected $count',
       );
     }
     await Future<void>.delayed(const Duration(milliseconds: 5));
