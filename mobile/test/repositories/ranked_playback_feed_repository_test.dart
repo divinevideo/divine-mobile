@@ -1,0 +1,155 @@
+// ABOUTME: Tests ranking within the source that opened fullscreen playback.
+// ABOUTME: Covers source membership, playback stability, and privacy changes.
+
+import 'dart:async';
+
+import 'package:feed_repository/feed_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
+import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
+
+VideoEvent _video(String id) => VideoEvent(
+  id: id,
+  pubkey: 'a' * 64,
+  createdAt: 1000,
+  content: '',
+  timestamp: DateTime.fromMillisecondsSinceEpoch(1000000),
+  videoUrl: 'https://media.divine.video/$id.mp4',
+);
+
+void main() {
+  group(RankedPlaybackFeedRepository, () {
+    const source = PopularViewSource();
+    final anchor = _video('anchor');
+    final prepared = _video('prepared');
+    final first = _video('first');
+    final second = _video('second');
+    final last = _video('last');
+    final original = [anchor, prepared, first, second, last];
+
+    StreamFeedRepository originalFeed({Future<void> Function()? loadMore}) =>
+        StreamFeedRepository(
+          videos: Stream.value(original),
+          hasMore: Stream.value(true),
+          onLoadMore: loadMore,
+        );
+
+    test('ranks only source videos and preserves the prepared clip', () async {
+      final page = Completer<List<VideoEvent>>();
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) {
+          expect(seed, anchor.id);
+          return page.future;
+        },
+      );
+      addTearDown(repository.dispose);
+      final lists = StreamIterator(
+        repository.watchView(source).where((videos) => videos.isNotEmpty),
+      );
+      addTearDown(lists.cancel);
+      expect(await lists.moveNext(), isTrue);
+      expect(lists.current, original);
+      page.complete([_video('unrelated'), last, second]);
+      expect(await lists.moveNext(), isTrue);
+      expect(lists.current, [anchor, prepared, last, second, first]);
+      expect(repository.sourceIndexOf(2), 4);
+    });
+
+    test('uses existing order if ranking fails', () async {
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) async => throw StateError('offline'),
+      );
+      addTearDown(repository.dispose);
+      expect(
+        await repository
+            .watchView(source)
+            .firstWhere((list) => list.isNotEmpty),
+        original,
+      );
+      await pumpEventQueue();
+      expect(await repository.watchView(source).first, original);
+    });
+
+    test('uses a reached replay when ranking the next source page', () async {
+      final feedback = StreamController<ClassicFeedFeedback>.broadcast(
+        sync: true,
+      );
+      addTearDown(feedback.close);
+      final calls = <String?>[];
+      var sourceLoads = 0;
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(loadMore: () async => sourceLoads++),
+        initialVideoId: anchor.id,
+        feedback: feedback.stream,
+        loadRanking: (seed) async {
+          calls.add(seed);
+          return [last];
+        },
+      );
+      addTearDown(repository.dispose);
+      await repository
+          .watchView(source)
+          .firstWhere((list) => list.length == 5 && list[2] == last);
+      repository.activateVideo(last);
+      feedback.add(
+        ClassicFeedInteraction(
+          videoId: last.id,
+          signal: ClassicFeedSignal.replay,
+        ),
+      );
+      feedback.add(
+        ClassicFeedInteraction(
+          videoId: first.id,
+          signal: ClassicFeedSignal.positive,
+        ),
+      );
+      await repository.loadMore(source);
+      expect(sourceLoads, 1);
+      expect(calls, [anchor.id, last.id]);
+    });
+
+    test(
+      'revocation restores original ordering beyond the prepared clip',
+      () async {
+        final privacy = StreamController<void>.broadcast(sync: true);
+        addTearDown(privacy.close);
+        final repository = RankedPlaybackFeedRepository(
+          source: source,
+          sourceRepository: originalFeed(),
+          initialVideoId: anchor.id,
+          privacyChanges: privacy.stream,
+          loadRanking: (seed) async => [last, second],
+        );
+        addTearDown(repository.dispose);
+        await repository
+            .watchView(source)
+            .firstWhere((list) => list.length == 5 && list[2] == last);
+        privacy.add(null);
+        expect(await repository.watchView(source).first, original);
+      },
+    );
+
+    test('discards a recommendation that arrives after revocation', () async {
+      final page = Completer<List<VideoEvent>>();
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) => page.future,
+      );
+      addTearDown(repository.dispose);
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+      repository.revokeRanking();
+      page.complete([last]);
+      await pumpEventQueue();
+      expect(await repository.watchView(source).first, original);
+    });
+  });
+}

@@ -94,6 +94,11 @@ class _PrivacyChangingAnalytics extends RecordingConsumptionAnalytics {
   Stream<void> get privacyChanges => changes.stream;
 }
 
+class _ConsentingPlaybackAnalytics extends RecordingConsumptionAnalytics {
+  @override
+  bool get initializedAnalyticsConsent => true;
+}
+
 /// Stands in for the Keycast eligibility answer behind the account gate.
 class _Eligibility extends Notifier<bool> {
   _Eligibility({required this.initial});
@@ -655,6 +660,94 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });
+
+    testWidgets(
+      'Popular playback uses recommendation order within the selected grid',
+      (tester) async {
+        final nativePlayer = _NativePlayerHarness(tester)..install();
+        addTearDown(nativePlayer.dispose);
+        final analytics = _ConsentingPlaybackAnalytics();
+        addTearDown(analytics.dispose);
+        final grid = [
+          ...createTestVideos(),
+          createTestVideoEvent(
+            id: 'd' * 64,
+            pubkey: testPubkey,
+            videoUrl: 'https://example.com/video4.mp4',
+          ),
+        ];
+        final unrelated = createTestVideoEvent(
+          id: 'e' * 64,
+          pubkey: testPubkey,
+          videoUrl: 'https://example.com/unrelated.mp4',
+        );
+        final recommendation = Completer<HomeFeedResult>();
+        final repository = _MockDiscoveryVideosRepository();
+        when(
+          () => repository.getVideoDiscoveryPage(
+            userPubkey: _classicsViewer,
+            limit: 50,
+            seedVideoId: grid.first.id,
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((_) => recommendation.future);
+        final mediaCache = createMockMediaCacheManager();
+        when(
+          () => mediaCache.cacheFileCancellable(
+            any(),
+            key: any(named: 'key'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer(
+          (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
+        );
+        final videoService = createMockVideoEventService();
+        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              mockMediaCacheManager: mediaCache,
+              additionalOverrides: [
+                confirmedNotProtectedMinorProvider.overrideWithValue(true),
+                nostrSessionProvider.overrideWith(_KnownViewerSession.new),
+                analyticsServiceProvider.overrideWithValue(analytics),
+                pendingActionServiceProvider.overrideWithValue(null),
+                videosRepositoryProvider.overrideWithValue(repository),
+                videoEventServiceProvider.overrideWithValue(videoService),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: const PopularViewSource(),
+                feedRepository: StreamFeedRepository(
+                  videos: Stream.value(grid),
+                ),
+                initialIndex: 0,
+                initialVideoId: grid.first.id,
+                trafficSource: ViewTrafficSource.discoveryPopular,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(nativeFeed(tester).videos, grid);
+        recommendation.complete(
+          HomeFeedResult(videos: [unrelated, grid.last]),
+        );
+        // The real preference helper allows up to 250 ms for a country hint.
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump();
+        expect(nativeFeed(tester).videos, [grid[0], grid[1], grid[3], grid[2]]);
+        final bloc = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>();
+        expect(bloc.state.currentVideo, grid.first);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
 
     testWidgets(
       'selected Classics retain Classics attribution after the anchor',

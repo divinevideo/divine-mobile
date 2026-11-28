@@ -27,7 +27,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/classics_playback_page.dart';
@@ -286,6 +290,27 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
         screen: this,
       );
     }
+    if (initialVideoId != null &&
+        (source is CategoryViewSource ||
+            source is PopularViewSource ||
+            source is HashtagViewSource ||
+            source is SearchViewSource ||
+            source is ProfileViewSource ||
+            (source is ClassicVinesViewSource && adaptiveClassicsEnabled))) {
+      return _RankedPlaybackFeed(
+        key: ValueKey((source, initialVideoId, initialStableId)),
+        screen: this,
+      );
+    }
+    return _buildFeed(context, ref);
+  }
+
+  Widget _buildFeed(
+    BuildContext context,
+    WidgetRef ref, {
+    RankedPlaybackFeedRepository? ranking,
+  }) {
+    final playbackRepository = ranking ?? feedRepository;
     final mediaCache = kIsWeb ? null : ref.read(mediaCacheProvider);
     final blossomAuthService = ref.read(blossomAuthServiceProvider);
     // Resolved once and handed to the bloc as plain objects / bound methods.
@@ -340,13 +365,13 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
       providers: [
         BlocProvider(
           create: (_) => FullscreenFeedBloc(
-            videosStream: feedRepository.watchView(source),
+            videosStream: playbackRepository.watchView(source),
             initialIndex: initialIndex,
             initialVideoId: initialVideoId,
             initialStableId: initialStableId,
-            hasMoreStream: feedRepository.watchHasMore(source),
+            hasMoreStream: playbackRepository.watchHasMore(source),
             removedIdsStream: removedIdsStream,
-            onLoadMore: () => unawaited(feedRepository.loadMore(source)),
+            onLoadMore: () => unawaited(playbackRepository.loadMore(source)),
             onRemoveVideo: unavailabilityGate.removeVideoCompletely,
             onVideoConfirmedUnavailable: persistConfirmedUnavailable,
             confirmVideoUnavailable: unavailabilityGate.confirmVideoUnavailable,
@@ -374,11 +399,19 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
         isAddYoursSeries: isAddYoursSeries,
         autoOpenComments: autoOpenComments,
         focusCommentId: focusCommentId,
-        onPageChanged: onPageChanged,
-        onActiveVideoChanged: onActiveVideoChanged,
+        onPageChanged: onPageChanged == null || ranking == null
+            ? onPageChanged
+            : (index) => onPageChanged?.call(ranking.sourceIndexOf(index)),
+        onActiveVideoChanged: ranking == null
+            ? onActiveVideoChanged
+            : (video) {
+                ranking.activateVideo(video);
+                onActiveVideoChanged?.call(video);
+              },
         dmReplyContext: dmReplyContext,
         fromMessage: fromMessage,
         loadMoreOnEndSwipe:
+            ranking != null ||
             source is SingleVideoViewSource ||
             source is HashtagViewSource ||
             source is ClassicVinesViewSource,
@@ -391,6 +424,103 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     );
     // Not around the classics page above, whose own feed lands here.
     return ScreenFrameTraceScope(screen: .fullscreenFeed, child: feed);
+  }
+}
+
+/// Owns the source ranking for the lifetime of the fullscreen route.
+class _RankedPlaybackFeed extends ConsumerStatefulWidget {
+  const _RankedPlaybackFeed({required this.screen, super.key});
+
+  final PooledFullscreenVideoFeedScreen screen;
+
+  @override
+  ConsumerState<_RankedPlaybackFeed> createState() =>
+      _RankedPlaybackFeedState();
+}
+
+class _RankedPlaybackFeedState extends ConsumerState<_RankedPlaybackFeed> {
+  RankedPlaybackFeedRepository? _ranking;
+  String? _viewer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!ref.read(confirmedNotProtectedMinorProvider)) return;
+    final viewer = ref.read(nostrSessionProvider).pubkey;
+    if (viewer == null || viewer.isEmpty) return;
+    final analytics = ref.read(analyticsServiceProvider);
+    if (!analytics.initializedAnalyticsConsent) return;
+
+    _viewer = viewer;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final privacyGeneration = analytics.privacyGeneration;
+    final screen = widget.screen;
+    bool isCurrent() =>
+        mounted &&
+        identical(container.read(analyticsServiceProvider), analytics) &&
+        analytics.privacyGeneration == privacyGeneration &&
+        analytics.initializedAnalyticsConsent &&
+        container.read(nostrSessionProvider).pubkey == viewer &&
+        container.read(confirmedNotProtectedMinorProvider);
+
+    _ranking = RankedPlaybackFeedRepository(
+      source: screen.source,
+      sourceRepository: screen.feedRepository,
+      initialVideoId: screen.initialVideoId!,
+      initialStableId: screen.initialStableId,
+      feedback: analytics.recommendationFeedback,
+      privacyChanges: analytics.privacyChanges,
+      loadRanking: (seedVideoId) async {
+        if (!isCurrent()) return const [];
+        final hints = await readFeedViewerPreferenceHints(container.read);
+        if (!isCurrent()) return const [];
+        final page = await container
+            .read(videosRepositoryProvider)
+            .getVideoDiscoveryPage(
+              userPubkey: viewer,
+              limit: 50,
+              seedVideoId: seedVideoId,
+              preferredLanguages: hints.preferredLanguages,
+              viewerCountry: hints.viewerCountry,
+            );
+        return isCurrent() ? page.videos : const [];
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ranking = _ranking;
+    if (ranking != null) {
+      ref.listen<bool>(confirmedNotProtectedMinorProvider, (_, allowed) {
+        if (!allowed) ranking.revokeRanking();
+      });
+      ref.listen(nostrSessionProvider.select((session) => session.pubkey), (
+        _,
+        viewer,
+      ) {
+        if (viewer != _viewer) ranking.revokeRanking();
+      });
+      ref.listen(
+        analyticsServiceProvider,
+        (_, _) => ranking.revokeRanking(),
+      );
+    }
+    return widget.screen._buildFeed(context, ref, ranking: ranking);
+  }
+
+  @override
+  void dispose() {
+    final ranking = _ranking;
+    if (ranking != null) {
+      runDetached(
+        ranking.dispose(),
+        'dispose playback ranking',
+        logName: 'PooledFullscreenVideoFeedScreen',
+        category: LogCategory.video,
+      );
+    }
+    super.dispose();
   }
 }
 

@@ -1,0 +1,214 @@
+// ABOUTME: Uses recommendation order for unseen videos in a fullscreen source.
+// ABOUTME: Keeps the original source responsible for membership and pagination.
+
+import 'dart:async';
+
+import 'package:feed_repository/feed_repository.dart';
+import 'package:models/models.dart';
+import 'package:rxdart/rxdart.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Reads video ranks from the recommendation service for the active viewer.
+typedef PlaybackRankingLoader = Future<List<VideoEvent>> Function(
+  String? seedVideoId,
+);
+
+/// Reorders available source videos while preserving reached and prepared clips.
+class RankedPlaybackFeedRepository implements FeedRepository {
+  RankedPlaybackFeedRepository({
+    required ViewSource source,
+    required FeedRepository sourceRepository,
+    required String initialVideoId,
+    required PlaybackRankingLoader loadRanking,
+    String? initialStableId,
+    Stream<ClassicFeedFeedback>? feedback,
+    Stream<void>? privacyChanges,
+  }) : _source = source,
+       _sourceRepository = sourceRepository,
+       _initialVideoId = initialVideoId,
+       _initialStableId = initialStableId,
+       _loadRanking = loadRanking,
+       _seedVideoId = initialVideoId {
+    _feedback = feedback?.listen(_recordFeedback);
+    _privacy = privacyChanges?.listen((_) => revokeRanking());
+  }
+
+  final ViewSource _source;
+  final FeedRepository _sourceRepository;
+  final String _initialVideoId;
+  final String? _initialStableId;
+  final PlaybackRankingLoader _loadRanking;
+  final _videos = BehaviorSubject<List<VideoEvent>>.seeded(const []);
+  final _reachedIds = <String>{};
+  StreamSubscription<List<VideoEvent>>? _sourceSubscription;
+  StreamSubscription<ClassicFeedFeedback>? _feedback;
+  StreamSubscription<void>? _privacy;
+  List<VideoEvent> _sourceVideos = const [];
+  List<String> _ranking = const [];
+  String? _seedVideoId;
+  int? _furthestIndex;
+  bool _rankingInFlight = false;
+  bool _disposed = false;
+  bool _revoked = false;
+
+  @override
+  Stream<List<VideoEvent>> watchView(ViewSource source) {
+    if (!_disposed) {
+      _sourceSubscription ??= _sourceRepository
+          .watchView(_source)
+          .listen(_acceptSource, onError: _videos.addError);
+    }
+    return _videos.stream;
+  }
+
+  @override
+  Stream<bool> watchHasMore(ViewSource source) =>
+      _sourceRepository.watchHasMore(_source);
+
+  void _acceptSource(List<VideoEvent> videos) {
+    _sourceVideos = videos;
+    if (_furthestIndex == null) {
+      _videos.add(videos);
+      final anchor = videos.indexWhere(
+        (video) =>
+            video.id == _initialVideoId ||
+            video.feedDedupKey == _initialStableId,
+      );
+      if (anchor < 0) return;
+      _furthestIndex = anchor;
+      _seedVideoId = videos[anchor].id;
+      _reachedIds.add(videos[anchor].id);
+      unawaited(_refreshRanking());
+      return;
+    }
+    _reorder();
+  }
+
+  void _reorder() {
+    final furthest = _furthestIndex;
+    if (_disposed || furthest == null) return;
+    final previous = _videos.value;
+    final candidates = {
+      for (final video in _sourceVideos) video.feedDedupKey: video,
+    };
+    final reached = previous
+        .take(furthest + 1)
+        .map((video) => candidates.remove(video.feedDedupKey))
+        .nonNulls
+        .toList();
+    final next = previous.skip(furthest + 1).firstOrNull;
+    final prepared = next == null ? null : candidates.remove(next.feedDedupKey);
+    final ranked = _ranking.map(candidates.remove).nonNulls.toList();
+    _furthestIndex = reached.length - 1;
+    _videos.add(
+      List.unmodifiable([
+        ...reached,
+        ?prepared,
+        ...ranked,
+        ...candidates.values,
+      ]),
+    );
+  }
+
+  @override
+  Future<void> loadMore(ViewSource source) async {
+    if (_disposed) return;
+    try {
+      await _sourceRepository.loadMore(_source);
+      if (!_disposed && _furthestIndex != null) await _refreshRanking();
+    } on Object catch (error, stackTrace) {
+      if (_disposed) return;
+      Log.warning(
+        'Playback source page unavailable (${error.runtimeType})',
+        name: 'RankedPlaybackFeedRepository',
+        category: LogCategory.video,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      if (!_disposed) _videos.add(_videos.value);
+    }
+  }
+
+  Future<void> _refreshRanking() async {
+    if (_disposed || _revoked || _rankingInFlight) return;
+    _rankingInFlight = true;
+    try {
+      final ranked = await _loadRanking(_seedVideoId);
+      if (_disposed || _revoked) return;
+      _ranking = ranked.map((video) => video.feedDedupKey).toList();
+      _reorder();
+    } on Object catch (error, stackTrace) {
+      if (_disposed) return;
+      Log.warning(
+        'Playback recommendations unavailable (${error.runtimeType})',
+        name: 'RankedPlaybackFeedRepository',
+        category: LogCategory.video,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      _rankingInFlight = false;
+    }
+  }
+
+  /// Preserves positions already reached in the player.
+  void activateVideo(VideoEvent video) {
+    final furthest = _furthestIndex;
+    if (furthest == null) return;
+    final index = _videos.value.indexWhere(
+      (candidate) => candidate.feedDedupKey == video.feedDedupKey,
+    );
+    if (index < 0) return;
+    if (index > furthest) _furthestIndex = index;
+    _reachedIds.add(video.id);
+  }
+
+  /// Resolves a player index back to the source order used by deep links.
+  int sourceIndexOf(int index) {
+    final displayed = _videos.value;
+    if (index < 0 || index >= displayed.length) return index;
+    final sourceIndex = _sourceVideos.indexWhere(
+      (video) => video.feedDedupKey == displayed[index].feedDedupKey,
+    );
+    return sourceIndex < 0 ? index : sourceIndex;
+  }
+
+  void _recordFeedback(ClassicFeedFeedback feedback) {
+    if (_revoked || !_reachedIds.contains(feedback.videoId)) return;
+    switch (feedback) {
+      case ClassicFeedInteraction(signal: ClassicFeedSignal.positive):
+        _seedVideoId = feedback.videoId;
+        unawaited(_refreshRanking());
+      case ClassicFeedInteraction(
+        signal: ClassicFeedSignal.completed || ClassicFeedSignal.replay,
+      ):
+        _seedVideoId = feedback.videoId;
+      case ClassicFeedInteraction(signal: ClassicFeedSignal.less) ||
+          ClassicFeedInteractionRetracted():
+        if (_seedVideoId == feedback.videoId) _seedVideoId = null;
+        unawaited(_refreshRanking());
+      case ClassicFeedInteraction(signal: ClassicFeedSignal.skip):
+        if (_seedVideoId == feedback.videoId) _seedVideoId = null;
+    }
+  }
+
+  /// Restores the source order for unseen videos and discards late ranks.
+  void revokeRanking() {
+    if (_disposed || _revoked) return;
+    _revoked = true;
+    _seedVideoId = null;
+    _ranking = const [];
+    _reorder();
+  }
+
+  /// Stops observing the source and rejects concurrent recommendation reads.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await Future.wait([
+      if (_sourceSubscription != null) _sourceSubscription!.cancel(),
+      if (_feedback != null) _feedback!.cancel(),
+      if (_privacy != null) _privacy!.cancel(),
+      _videos.close(),
+    ]);
+  }
+}
