@@ -2119,37 +2119,6 @@ void main() {
           await tester.pump();
         },
       );
-
-      testWidgets(
-        'tapping Retry after VideoFeedBloc closes does not add an event',
-        (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          final showFeed = ValueNotifier<bool>(true);
-          addTearDown(showFeed.dispose);
-          final feedStates = StreamController<VideoFeedBlocState>();
-          addTearDown(feedStates.close);
-
-          await pumpHashtagFeed(
-            tester,
-            showFeed: showFeed,
-            feedStates: feedStates,
-          );
-
-          when(() => videoFeedBloc.isClosed).thenReturn(true);
-
-          await tester.tap(find.text(l10n.commonRetry));
-          await tester.pump();
-
-          expect(tester.takeException(), isNull);
-          verifyNever(
-            () => videoFeedBloc.add(const VideoFeedRefreshRequested()),
-          );
-
-          await tester.pump(const Duration(seconds: 3));
-          await tester.pumpWidget(const SizedBox());
-          await tester.pump();
-        },
-      );
     });
   });
 }

@@ -499,9 +499,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                         label: context.l10n.commonRetry,
                         onPressed: () {
                           if (!context.mounted) return;
-                          final bloc = context.read<VideoFeedBloc>();
-                          if (bloc.isClosed) return;
-                          bloc.add(const VideoFeedRefreshRequested());
+                          context.read<VideoFeedBloc>().add(
+                            const VideoFeedRefreshRequested(),
+                          );
                         },
                       ),
                     ),
