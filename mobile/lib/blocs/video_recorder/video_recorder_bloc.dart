@@ -422,6 +422,8 @@ class VideoRecorderBloc
   /// handler resuming then reconfigure the camera close is disposing.
   bool _isClosing = false;
   Future<void>? _closeFuture;
+
+  /// Keeps an interrupted start canceled after initialization unlocks recording.
   int _recordingNavigationRevision = 0;
 
   /// Set while [_reconcileDualCamera] runs. A second caller leaves the work
@@ -1402,21 +1404,6 @@ class VideoRecorderBloc
       return;
     }
 
-    if (state.recordingLockedForNavigation) {
-      // Navigation released (or is releasing) the camera before the native
-      // start ran — abort to idle instead of recording on a camera that is
-      // about to be torn down.
-      trace.aborted();
-      emit(
-        state.copyWith(
-          isStartingRecording: false,
-          pendingStopAfterStart: false,
-          recordingState: VideoRecorderState.idle,
-        ),
-      );
-      return;
-    }
-
     await trace.measure(.soundPrep, _prepareSoundForPlayback);
     if (shouldAbortStart()) {
       _finishCancelledStart(emit, trace);
@@ -1467,8 +1454,7 @@ class VideoRecorderBloc
       ),
     );
 
-    if (state.recordingLockedForNavigation ||
-        navigationRevision != _recordingNavigationRevision) {
+    if (navigationRevision != _recordingNavigationRevision) {
       // The camera was released for navigation while the native start was in
       // flight. Don't latch a recording the user can never stop.
       trace.aborted();
@@ -1486,8 +1472,7 @@ class VideoRecorderBloc
       );
       _onRecordingStarted?.call(state.recorderMode);
       await trace.measure(.wakelock, WakelockPlus.enable);
-      if (state.recordingLockedForNavigation ||
-          navigationRevision != _recordingNavigationRevision) {
+      if (navigationRevision != _recordingNavigationRevision) {
         // Navigation locked during the wakelock-enable await, after the native
         // session started. Abort with the same teardown as the in-flight guard
         // above rather than arm a clip manager (60fps timer + stopwatch) that
@@ -2229,7 +2214,7 @@ class VideoRecorderBloc
   /// Aborts a native recording session the navigation lock landed on while a
   /// start was still in flight: best-effort stops + discards the just-started
   /// session (when [sessionStarted]) and returns to idle. Shared by the two
-  /// lock guards in [_onRecordingStartRequested] — after the native start
+  /// revision checks in [_startNativeRecording] — after the native start
   /// returns and after the wakelock-enable await — so neither latches a
   /// recording the user can never stop.
   Future<void> _abortInFlightStartForLock(
@@ -2478,9 +2463,7 @@ class VideoRecorderBloc
   Future<void> _onRecordingLockedForNavigation(
     VideoRecorderRecordingLockedForNavigation event,
     Emitter<VideoRecorderBlocState> emit,
-  ) async {
-    await _lockRecordingForNavigation(emit);
-  }
+  ) => _lockRecordingForNavigation(emit);
 
   void _onEditorNavigationStarted(
     VideoRecorderEditorNavigationStarted event,
@@ -2522,8 +2505,8 @@ class VideoRecorderBloc
   /// Locks recording for a navigation push: sets the lock, detaches the remote
   /// (volume / Bluetooth) trigger, and resets any in-flight / active recording
   /// to idle so a trigger that raced the navigation can't leave a recording the
-  /// user can never stop. Sets the lock synchronously while the camera is live,
-  /// then releases the wakelock before the caller disposes the camera.
+  /// user can never stop. Sets the lock synchronously, then releases the
+  /// wakelock for an active or pending take.
   /// The lock is cleared on the next [VideoRecorderInitializeRequested].
   Future<void> _lockRecordingForNavigation(
     Emitter<VideoRecorderBlocState> emit,
