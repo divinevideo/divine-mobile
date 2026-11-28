@@ -2580,9 +2580,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ) {
     if (controller == null) return false;
     final aspectRatio = displayAspectRatio(
-      decodedAspectRatio: controller.state.aspectRatio,
-      declaredWidth: video.width,
-      declaredHeight: video.height,
+      controller.state,
+      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
     // Media3 pixel ratios arrive rounded to float32 precision.
     return (aspectRatio - 1.0).abs() < 1e-6;
@@ -2633,8 +2632,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final videoItem = VideoItemWidget(
       controller: controller,
       shouldPortraitExpand: widget.shouldPortraitExpand,
-      declaredWidth: video.width,
-      declaredHeight: video.height,
+      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
 
     final hasVideoSize =

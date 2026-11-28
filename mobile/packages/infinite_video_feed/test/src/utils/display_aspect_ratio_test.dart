@@ -1,71 +1,148 @@
+import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infinite_video_feed/src/utils/display_aspect_ratio.dart';
+import 'package:models/models.dart';
+
+VideoEvent _video({String? dimensions, bool isClassic = false}) => VideoEvent(
+  id: 'id',
+  pubkey: 'pk',
+  createdAt: 0,
+  content: '',
+  timestamp: DateTime(2024),
+  dimensions: dimensions,
+  rawTags: isClassic ? const {'platform': 'vine'} : const {},
+);
+
+DivineVideoPlayerState _decoded(
+  int width,
+  int height, {
+  double pixelWidthHeightRatio = 1,
+}) => DivineVideoPlayerState(
+  videoWidth: width,
+  videoHeight: height,
+  pixelWidthHeightRatio: pixelWidthHeightRatio,
+);
 
 void main() {
-  group('displayAspectRatio', () {
-    test('lays a legacy 16:9 derivative of a square source out square', () {
+  group('mayHaveLegacyStretchedRendition', () {
+    test('holds for a classic Vine with a square dim', () {
       expect(
-        displayAspectRatio(
-          decodedAspectRatio: 1280 / 720,
-          declaredWidth: 480,
-          declaredHeight: 480,
+        mayHaveLegacyStretchedRendition(
+          _video(dimensions: '480x480', isClassic: true),
         ),
+        isTrue,
+      );
+    });
+
+    test('does not hold for a non-classic with a square dim', () {
+      expect(
+        mayHaveLegacyStretchedRendition(_video(dimensions: '480x480')),
+        isFalse,
+      );
+    });
+
+    test('does not hold for a classic with a non-square dim', () {
+      expect(
+        mayHaveLegacyStretchedRendition(
+          _video(dimensions: '810x1440', isClassic: true),
+        ),
+        isFalse,
+      );
+    });
+
+    test('does not hold for a classic without a usable dim', () {
+      for (final dimensions in [null, '480', '0x0']) {
+        expect(
+          mayHaveLegacyStretchedRendition(
+            _video(dimensions: dimensions, isClassic: true),
+          ),
+          isFalse,
+          reason: 'dim: $dimensions',
+        );
+      }
+    });
+  });
+
+  group('displayAspectRatio', () {
+    test('lays a legacy 1280x720 rendition of a square classic out square', () {
+      expect(
+        displayAspectRatio(_decoded(1280, 720), mayHaveLegacyStretch: true),
         equals(1.0),
       );
     });
 
-    test('lays a legacy 16:9 derivative of a portrait source out portrait', () {
+    test('lays a legacy 854x480 rendition of a square classic out square', () {
       expect(
-        displayAspectRatio(
-          decodedAspectRatio: 854 / 480,
-          declaredWidth: 810,
-          declaredHeight: 1440,
-        ),
-        closeTo(810 / 1440, 1e-9),
+        displayAspectRatio(_decoded(854, 480), mayHaveLegacyStretch: true),
+        equals(1.0),
       );
     });
 
-    test('keeps the decoded ratio when the declared ratio matches it', () {
-      expect(
-        displayAspectRatio(
-          decodedAspectRatio: 1280 / 720,
-          declaredWidth: 1920,
-          declaredHeight: 1080,
-        ),
-        equals(1280 / 720),
-      );
-    });
+    test(
+      'keeps 16:9 for a correctly encoded 1280x720 file with a stale '
+      'portrait dim',
+      () {
+        final video = _video(dimensions: '1080x1920');
 
-    test('keeps the decoded ratio for any non-16:9 file', () {
-      expect(
-        displayAspectRatio(
-          decodedAspectRatio: 9 / 16,
-          declaredWidth: 480,
-          declaredHeight: 480,
-        ),
-        equals(9 / 16),
-      );
-    });
-
-    test('keeps the decoded ratio when the event declares no usable dim', () {
-      for (final (width, height) in [(null, null), (480, null), (0, 480)]) {
         expect(
           displayAspectRatio(
-            decodedAspectRatio: 16 / 9,
-            declaredWidth: width,
-            declaredHeight: height,
+            _decoded(1280, 720),
+            mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
           ),
-          equals(16 / 9),
+          closeTo(16 / 9, 1e-9),
         );
-      }
-    });
+      },
+    );
 
-    test('passes an unknown decoded ratio through unchanged', () {
+    test('keeps 16:9 for a 1280x720 file whose dim agrees', () {
+      final video = _video(dimensions: '1920x1080', isClassic: true);
+
       expect(
         displayAspectRatio(
-          decodedAspectRatio: 0,
-          declaredWidth: 480,
-          declaredHeight: 480,
+          _decoded(1280, 720),
+          mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
+        ),
+        closeTo(16 / 9, 1e-9),
+      );
+    });
+
+    test(
+      'keeps the decoded ratio for a size the old transcoder never wrote',
+      () {
+        expect(
+          displayAspectRatio(_decoded(1920, 1080), mayHaveLegacyStretch: true),
+          closeTo(16 / 9, 1e-9),
+        );
+      },
+    );
+
+    test(
+      'keeps the decoded ratio of a 1280x720 file with non-square pixels',
+      () {
+        // A sample aspect ratio that restores the square source is already
+        // shown correctly.
+        expect(
+          displayAspectRatio(
+            _decoded(1280, 720, pixelWidthHeightRatio: 720 / 1280),
+            mayHaveLegacyStretch: true,
+          ),
+          closeTo(1.0, 1e-9),
+        );
+        expect(
+          isLegacyStretchedFrame(
+            _decoded(1280, 720, pixelWidthHeightRatio: 720 / 1280),
+            mayHaveLegacyStretch: true,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('passes unknown dimensions through unchanged', () {
+      expect(
+        displayAspectRatio(
+          const DivineVideoPlayerState(),
+          mayHaveLegacyStretch: true,
         ),
         equals(0),
       );

@@ -198,6 +198,34 @@ VideoEvent _makeVideo(String id, {String? videoUrl}) => VideoEvent(
   videoUrl: videoUrl ?? 'https://example.com/$id.m3u8',
 );
 
+VideoEvent _makeSizedVideo(
+  String id, {
+  required String dimensions,
+  bool isClassic = false,
+}) => VideoEvent(
+  id: id,
+  pubkey: 'pk',
+  createdAt: 0,
+  content: '',
+  timestamp: DateTime(2024),
+  videoUrl: 'https://example.com/$id.m3u8',
+  dimensions: dimensions,
+  rawTags: isClassic ? const {'platform': 'vine'} : const {},
+);
+
+/// Width / height of the box [VideoItemWidget] lays its player out in.
+double _laidOutAspectRatio(WidgetTester tester) {
+  final box = tester.widget<SizedBox>(
+    find
+        .descendant(
+          of: find.byType(FittedBox),
+          matching: find.byType(SizedBox),
+        )
+        .first,
+  );
+  return box.width! / box.height!;
+}
+
 Widget _wrapFeed(
   InfiniteVideoFeed feed, {
   TextDirection textDirection = TextDirection.ltr,
@@ -1710,6 +1738,110 @@ void main() {
           },
         );
       }
+
+      group('legacy stretched renditions', () {
+        late _NativePlayerHarness harness;
+
+        setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+
+        Future<void> pumpFeed(WidgetTester tester, VideoEvent video) async {
+          harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const <int>[0]);
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [video],
+                cache: cache,
+                prefetchCount: 0,
+                preloadGracePeriod: Duration.zero,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+        }
+
+        Future<void> tearDownFeed(WidgetTester tester) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          await harness.dispose();
+        }
+
+        testWidgets(
+          "lays a square classic's 1280x720 rendition out square",
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo(
+                'legacy_classic',
+                dimensions: '480x480',
+                isClassic: true,
+              ),
+            );
+
+            expect(_laidOutAspectRatio(tester), equals(1.0));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a 1280x720 file at 16:9 when its dim is a stale portrait '
+          'size',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo('stale_portrait_dim', dimensions: '1080x1920'),
+            );
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a 1280x720 file at 16:9 when a non-classic declares a '
+          'square dim',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo('square_dim_upload', dimensions: '480x480'),
+            );
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
+          'keeps a square classic at 16:9 when it decodes at a size the old '
+          'transcoder never wrote',
+          (tester) async {
+            await pumpFeed(
+              tester,
+              _makeSizedVideo(
+                'classic_1080p',
+                dimensions: '480x480',
+                isClassic: true,
+              ),
+            );
+            await harness.sendEvent(0, <Object?, Object?>{
+              'status': 'ready',
+              'videoWidth': 1920,
+              'videoHeight': 1080,
+              'isFirstFrameRendered': true,
+            });
+            await tester.pump();
+            await tester.pump();
+
+            expect(_laidOutAspectRatio(tester), closeTo(16 / 9, 1e-9));
+
+            await tearDownFeed(tester);
+          },
+        );
+      });
 
       testWidgets(
         'hides loading when first frame becomes rendered after init',

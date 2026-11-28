@@ -1,48 +1,57 @@
-/// Width / height of the 1280x720 and 854x480 targets the pre-fix
-/// transcoder forced every derivative into.
-const double _legacyDerivativeAspectRatio = 16 / 9;
+// ABOUTME: Recognises the stretched 16:9 renditions the pre-fix transcoder
+// ABOUTME: wrote for square classic Vines, and the ratio that undoes them.
 
-/// Relative difference below which two aspect ratios count as equal.
-///
-/// Absorbs encoder padding (1080x1920 vs 1088x1920) and the float32 rounding
-/// Media3 applies to pixel ratios.
-const _aspectRatioTolerance = 0.02;
+import 'package:divine_video_player/divine_video_player.dart';
+import 'package:models/models.dart';
 
-/// Returns the aspect ratio the feed should lay a video out at.
+/// Frame sizes the pre-fix transcoder forced every rendition into:
+/// `720p.mp4` and the 720p HLS stream, `480p.mp4` and the 480p HLS stream.
+const _legacyRenditionSizes = {(1280, 720), (854, 480)};
+
+/// Tolerance for a float32 pixel ratio that Media3 widens to a double.
+const _squarePixelTolerance = 1e-6;
+
+/// Whether [video] is one the pre-fix transcoder may have stretched, judged
+/// from the event alone.
 ///
-/// [decodedAspectRatio] is what the native player reports for the file it is
-/// playing; [declaredWidth] / [declaredHeight] come from the event's `dim`.
-///
-/// Derivatives written before the transcoder preserved aspect ratio were
-/// scaled to a fixed 16:9 regardless of the source, so a 480x480 classic Vine
-/// decodes as 1280x720 with the stretch baked into the pixels. Laying that
-/// frame out at the declared ratio scales it back to the original geometry.
-/// Any other mismatch keeps the decoded ratio, so a wrong `dim` cannot
-/// distort a correctly encoded file.
+/// Only a classic Vine (`platform=vine`) whose `dim` is square qualifies:
+/// those are the videos whose `720p.mp4` / `480p.mp4` renditions were forced
+/// to 16:9 (divinevideo/divine-blossom#161). Because it needs no decoder
+/// output, the loading layer can use it before the first frame.
 // TODO(any): Remove once divinevideo/divine-blossom#161 re-transcodes the
-// legacy derivatives.
-double displayAspectRatio({
-  required double decodedAspectRatio,
-  int? declaredWidth,
-  int? declaredHeight,
-}) {
-  if (decodedAspectRatio <= 0) return decodedAspectRatio;
-  if (declaredWidth == null || declaredHeight == null) {
-    return decodedAspectRatio;
-  }
-  if (declaredWidth <= 0 || declaredHeight <= 0) return decodedAspectRatio;
-
-  final declaredAspectRatio = declaredWidth / declaredHeight;
-  final isLegacyDerivative = _roughlyEqual(
-    decodedAspectRatio,
-    _legacyDerivativeAspectRatio,
-  );
-  if (!isLegacyDerivative) return decodedAspectRatio;
-  if (_roughlyEqual(declaredAspectRatio, decodedAspectRatio)) {
-    return decodedAspectRatio;
-  }
-  return declaredAspectRatio;
+// legacy renditions.
+bool mayHaveLegacyStretchedRendition(VideoEvent video) {
+  final width = video.width;
+  return video.isOriginalVine &&
+      width != null &&
+      width > 0 &&
+      width == video.height;
 }
 
-bool _roughlyEqual(double a, double b) =>
-    (a - b).abs() / b < _aspectRatioTolerance;
+/// Whether [decoded] is a legacy stretched rendition of a video for which
+/// [mayHaveLegacyStretchedRendition] holds.
+///
+/// The pre-fix transcoder wrote exactly 1280x720 or 854x480 with square
+/// pixels. A rendition that carries a sample aspect ratio restoring the
+/// source shape is already shown correctly and does not match.
+bool isLegacyStretchedFrame(
+  DivineVideoPlayerState decoded, {
+  required bool mayHaveLegacyStretch,
+}) =>
+    mayHaveLegacyStretch &&
+    _legacyRenditionSizes.contains((decoded.videoWidth, decoded.videoHeight)) &&
+    (decoded.pixelWidthHeightRatio - 1).abs() < _squarePixelTolerance;
+
+/// Returns the aspect ratio the feed should lay [decoded] out at.
+///
+/// A legacy stretched rendition (see [isLegacyStretchedFrame]) is laid out
+/// square, which scales the stretch baked into its pixels back to the
+/// classic's original geometry. Every other video keeps its decoded ratio,
+/// so a stale `dim` on a correctly encoded file changes nothing.
+double displayAspectRatio(
+  DivineVideoPlayerState decoded, {
+  required bool mayHaveLegacyStretch,
+}) =>
+    isLegacyStretchedFrame(decoded, mayHaveLegacyStretch: mayHaveLegacyStretch)
+    ? 1
+    : decoded.aspectRatio;

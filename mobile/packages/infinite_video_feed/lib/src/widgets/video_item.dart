@@ -19,8 +19,7 @@ class VideoItemWidget extends StatefulWidget {
   const VideoItemWidget({
     this.controller,
     this.shouldPortraitExpand = true,
-    this.declaredWidth,
-    this.declaredHeight,
+    this.mayHaveLegacyStretch = false,
     super.key,
   });
 
@@ -35,12 +34,10 @@ class VideoItemWidget extends StatefulWidget {
   /// When `false`, all videos use [BoxFit.contain].
   final bool shouldPortraitExpand;
 
-  /// Width from the video event's `dim`, used to undo a stretch the
-  /// transcoder baked into the file. See [displayAspectRatio].
-  final int? declaredWidth;
-
-  /// Height from the video event's `dim`. See [declaredWidth].
-  final int? declaredHeight;
+  /// Whether the video may be served from a rendition the pre-fix
+  /// transcoder stretched to 16:9, so a matching decoded frame is laid out
+  /// square. See [mayHaveLegacyStretchedRendition].
+  final bool mayHaveLegacyStretch;
 
   @override
   State<VideoItemWidget> createState() => _VideoItemWidgetState();
@@ -48,7 +45,9 @@ class VideoItemWidget extends StatefulWidget {
 
 class _VideoItemWidgetState extends State<VideoItemWidget> {
   StreamSubscription<DivineVideoPlayerState>? _subscription;
-  double _aspectRatio = 0;
+
+  /// The latest controller state that carried video dimensions.
+  DivineVideoPlayerState _layout = const DivineVideoPlayerState();
 
   @override
   void initState() {
@@ -73,18 +72,21 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
 
   void _subscribe(DivineVideoPlayerController? controller) {
     if (controller == null) {
-      _aspectRatio = 0;
+      _layout = const DivineVideoPlayerState();
       return;
     }
-    _aspectRatio = controller.state.aspectRatio;
+    _layout = controller.state;
     _subscription = controller.stateStream.listen((state) {
-      final newRatio = state.aspectRatio;
-      if (newRatio != _aspectRatio && newRatio > 0) {
-        if (!mounted) return;
-        setState(() => _aspectRatio = newRatio);
-      }
+      if (state.aspectRatio <= 0 || !_changesLayout(state)) return;
+      if (!mounted) return;
+      setState(() => _layout = state);
     });
   }
+
+  bool _changesLayout(DivineVideoPlayerState state) =>
+      state.aspectRatio != _layout.aspectRatio ||
+      state.videoWidth != _layout.videoWidth ||
+      state.videoHeight != _layout.videoHeight;
 
   /// Resolves the [BoxFit] based on `widget.shouldPortraitExpand` and
   /// the ratio the video is laid out at.
@@ -101,12 +103,11 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
 
     final player = DivineVideoPlayer(controller: widget.controller);
 
-    if (_aspectRatio <= 0) return player;
+    if (_layout.aspectRatio <= 0) return player;
 
     final aspectRatio = displayAspectRatio(
-      decodedAspectRatio: _aspectRatio,
-      declaredWidth: widget.declaredWidth,
-      declaredHeight: widget.declaredHeight,
+      _layout,
+      mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
     );
 
     return ClipRect(

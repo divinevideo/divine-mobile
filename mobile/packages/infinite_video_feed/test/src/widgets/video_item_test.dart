@@ -159,8 +159,7 @@ void main() {
             textDirection: TextDirection.ltr,
             child: VideoItemWidget(
               controller: controller,
-              declaredWidth: 480,
-              declaredHeight: 480,
+              mayHaveLegacyStretch: true,
             ),
           ),
         );
@@ -183,7 +182,7 @@ void main() {
       },
     );
 
-    testWidgets('keeps the decoded ratio when the declared dim agrees', (
+    testWidgets('keeps the decoded ratio of a video that cannot be stretched', (
       tester,
     ) async {
       final controller = FakeController();
@@ -192,11 +191,7 @@ void main() {
       await tester.pumpWidget(
         Directionality(
           textDirection: TextDirection.ltr,
-          child: VideoItemWidget(
-            controller: controller,
-            declaredWidth: 1920,
-            declaredHeight: 1080,
-          ),
+          child: VideoItemWidget(controller: controller),
         ),
       );
 
@@ -216,6 +211,43 @@ void main() {
       expect(fittedBox.fit, equals(BoxFit.cover));
       expect(fittedSize.width! / fittedSize.height!, closeTo(16 / 9, 1e-9));
     });
+
+    testWidgets(
+      're-lays the video out when its size changes at the same ratio',
+      (tester) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoItemWidget(
+              controller: controller,
+              mayHaveLegacyStretch: true,
+            ),
+          ),
+        );
+
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+        );
+        await tester.pump();
+        await tester.pump();
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1920, videoHeight: 1080),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final fittedSize = tester.widget<SizedBox>(
+          find.descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(SizedBox),
+          ),
+        );
+        expect(fittedSize.width! / fittedSize.height!, closeTo(16 / 9, 1e-9));
+      },
+    );
 
     testWidgets('uses BoxFit.contain when shouldPortraitExpand is false', (
       tester,
