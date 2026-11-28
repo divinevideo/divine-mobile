@@ -639,7 +639,12 @@ Stream<Map<String, RelayStatistics>> relayStatisticsStream(Ref ref) {
     })
     ..onResume(() {
       observed = true;
-      updateCounterTimer(ref.read(appForegroundProvider));
+      // Riverpod forbids reads within provider lifecycle callbacks.
+      scheduleMicrotask(() {
+        if (observed && ref.mounted) {
+          updateCounterTimer(ref.read(appForegroundProvider));
+        }
+      });
     })
     ..listen<bool>(
       appForegroundProvider,

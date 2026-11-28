@@ -308,7 +308,7 @@ final class RelayStatisticsStreamProvider
 }
 
 String _$relayStatisticsStreamHash() =>
-    r'689e32e51ba5af9e9f4f2c7ce8686349a87d57ef';
+    r'727f5559897264eb8ed48e39b4a7b89e689e0243';
 
 /// Bridge provider that connects NostrClient relay status updates to
 /// RelayStatisticsService.

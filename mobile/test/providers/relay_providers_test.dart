@@ -312,6 +312,14 @@ void main() {
             async.elapse(const Duration(seconds: 3));
             verify(client.getRelayPoolCounters).called(1);
 
+            diagnostics.pause();
+            async.elapse(const Duration(seconds: 9));
+            verifyNever(client.getRelayPoolCounters);
+
+            diagnostics.resume();
+            async.elapse(const Duration(seconds: 3));
+            verify(client.getRelayPoolCounters).called(1);
+
             diagnostics.close();
             async.elapse(const Duration(seconds: 9));
             verifyNever(client.getRelayPoolCounters);
