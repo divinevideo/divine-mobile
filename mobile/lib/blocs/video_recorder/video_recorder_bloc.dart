@@ -422,6 +422,7 @@ class VideoRecorderBloc
   /// handler resuming then reconfigure the camera close is disposing.
   bool _isClosing = false;
   Future<void>? _closeFuture;
+  int _recordingNavigationRevision = 0;
 
   /// Set while [_reconcileDualCamera] runs. A second caller leaves the work
   /// to it, since it checks the mode and mask again after every rebuild.
@@ -1310,6 +1311,7 @@ class VideoRecorderBloc
     required Duration remainingDuration,
     required bool shouldRunCountdown,
   }) async {
+    final navigationRevision = _recordingNavigationRevision;
     emit(
       state.copyWith(
         isStartingRecording: true,
@@ -1324,7 +1326,10 @@ class VideoRecorderBloc
     final cancellation = _reactionStartCancellation =
         _reactionRecordingOwner == null ? null : Completer<void>();
     bool shouldAbortStart() =>
-        isClosed || _isClosing || cancellation?.isCompleted == true;
+        isClosed ||
+        _isClosing ||
+        navigationRevision != _recordingNavigationRevision ||
+        cancellation?.isCompleted == true;
 
     if (shouldRunCountdown) {
       final seconds = state.timerDuration.duration.inSeconds;
@@ -1425,7 +1430,13 @@ class VideoRecorderBloc
         ? null
         : Completer<void>();
     try {
-      await _startNativeRecording(emit, trace, clipManager, remainingDuration);
+      await _startNativeRecording(
+        emit,
+        trace,
+        clipManager,
+        remainingDuration,
+        navigationRevision: navigationRevision,
+      );
     } finally {
       if (!state.hasRecordingInFlight) camera?.releaseRetainedCapture();
       pendingStart?.complete();
@@ -1437,8 +1448,9 @@ class VideoRecorderBloc
     Emitter<VideoRecorderBlocState> emit,
     RecordingStartTrace trace,
     ClipManagerNotifier clipManager,
-    Duration remainingDuration,
-  ) async {
+    Duration remainingDuration, {
+    required int navigationRevision,
+  }) async {
     emit(state.copyWith(recordingState: VideoRecorderState.recording));
 
     Log.info(
@@ -1455,7 +1467,8 @@ class VideoRecorderBloc
       ),
     );
 
-    if (state.recordingLockedForNavigation) {
+    if (state.recordingLockedForNavigation ||
+        navigationRevision != _recordingNavigationRevision) {
       // The camera was released for navigation while the native start was in
       // flight. Don't latch a recording the user can never stop.
       trace.aborted();
@@ -1473,7 +1486,8 @@ class VideoRecorderBloc
       );
       _onRecordingStarted?.call(state.recorderMode);
       await trace.measure(.wakelock, WakelockPlus.enable);
-      if (state.recordingLockedForNavigation) {
+      if (state.recordingLockedForNavigation ||
+          navigationRevision != _recordingNavigationRevision) {
         // Navigation locked during the wakelock-enable await, after the native
         // session started. Abort with the same teardown as the in-flight guard
         // above rather than arm a clip manager (60fps timer + stopwatch) that
@@ -2514,6 +2528,7 @@ class VideoRecorderBloc
   Future<void> _lockRecordingForNavigation(
     Emitter<VideoRecorderBlocState> emit,
   ) async {
+    _recordingNavigationRevision++;
     _cameraService.setOnRemoteRecordTrigger(null);
     _stopIntervalCapture(emit);
     if (state.isRecording || state.isStartingRecording) {

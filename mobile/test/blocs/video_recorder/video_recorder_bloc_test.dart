@@ -3937,59 +3937,80 @@ void main() {
         },
       );
 
-      blocTest<StartObservingRecorder, VideoRecorderBlocState>(
-        'aborts a started recording when navigation locks during the '
-        'wakelock-enable await — the clip manager timer is never armed and '
-        "the just-started session's file is discarded",
-        setUp: () {
-          gatedWakelock = _GatedWakelockPlatform();
-          wakelockPlusPlatformInstance = gatedWakelock;
-          when(
-            () => cameraService.startRecording(
-              maxDuration: any(named: 'maxDuration'),
-            ),
-          ).thenAnswer((_) async => true);
-          orphanFile = File(
-            '${Directory.systemTemp.createTempSync('rec_wakelock').path}'
-            '/clip.mp4',
-          )..writeAsStringSync('aborted recording');
-          final aborted = _MockEditorVideo();
-          when(aborted.safeFilePath).thenAnswer((_) async => orphanFile.path);
-          when(
-            () => cameraService.stopRecording(),
-          ).thenAnswer((_) async => aborted);
-        },
-        tearDown: () {
-          wakelockPlusPlatformInstance = _FakeWakelockPlatform();
-          orphanFile.parent.deleteSync(recursive: true);
-        },
-        build: buildStartObservingBloc,
-        act: (bloc) async {
-          bloc.add(const VideoRecorderRecordingStartRequested());
-          await pumpEventQueue();
-          // The native start has returned true; the handler is now parked on
-          // the gated WakelockPlus.enable() await. The lock lands in that
-          // window, before clipManager.startRecording() runs.
-          await gatedWakelock.enableRequested.future;
-          bloc.add(const VideoRecorderRecordingLockedForNavigation());
-          await pumpEventQueue();
-          gatedWakelock.enableGate.complete();
-          await bloc.startDone.future;
-          // blocTest closes the recorder before verify, which would otherwise
-          // release the leaked lock and hide the navigation regression.
-          expect(gatedWakelock.completedEnables, 1);
-          expect(gatedWakelock.isEnabled, isFalse);
-        },
-        verify: (bloc) {
-          expect(bloc.state.recordingState, VideoRecorderState.idle);
-          // The re-arm after the await never happened — without the post-await
-          // re-check this would start a 60fps timer that nothing cancels.
-          verifyNever(() => clipManager.startRecording());
-          // The just-started native session was stopped and its file discarded.
-          verify(() => cameraService.stopRecording()).called(1);
-          expect(orphanFile.existsSync(), isFalse);
-        },
-      );
+      for (final returnsBeforeEnable in [false, true]) {
+        blocTest<StartObservingRecorder, VideoRecorderBlocState>(
+          'aborts a started recording when navigation locks during the '
+          'wakelock-enable await (returns before enable: $returnsBeforeEnable)',
+          setUp: () {
+            gatedWakelock = _GatedWakelockPlatform();
+            wakelockPlusPlatformInstance = gatedWakelock;
+            when(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).thenAnswer((_) async => true);
+            orphanFile = File(
+              '${Directory.systemTemp.createTempSync('rec_wakelock').path}'
+              '/clip.mp4',
+            )..writeAsStringSync('aborted recording');
+            final aborted = _MockEditorVideo();
+            when(aborted.safeFilePath).thenAnswer((_) async => orphanFile.path);
+            when(
+              () => cameraService.stopRecording(),
+            ).thenAnswer((_) async => aborted);
+          },
+          tearDown: () {
+            wakelockPlusPlatformInstance = _FakeWakelockPlatform();
+            orphanFile.parent.deleteSync(recursive: true);
+          },
+          build: buildStartObservingBloc,
+          act: (bloc) async {
+            bloc.add(const VideoRecorderRecordingStartRequested());
+            await pumpEventQueue();
+            // The native start has returned true; the handler is now parked on
+            // the gated WakelockPlus.enable() await. The lock lands in that
+            // window, before clipManager.startRecording() runs.
+            await gatedWakelock.enableRequested.future;
+            bloc.add(const VideoRecorderRecordingLockedForNavigation());
+            await pumpEventQueue();
+            if (returnsBeforeEnable) {
+              when(() => cameraService.isInitialized).thenReturn(false);
+              when(
+                () => cameraService.initialize(
+                  videoQuality: any(named: 'videoQuality'),
+                  initialLens: any(named: 'initialLens'),
+                  enableAutoLensSwitch: any(named: 'enableAutoLensSwitch'),
+                  preferUnprocessedAudio: any(named: 'preferUnprocessedAudio'),
+                  videoStabilizationMode: any(named: 'videoStabilizationMode'),
+                  mirrorFrontCameraOutput: any(
+                    named: 'mirrorFrontCameraOutput',
+                  ),
+                ),
+              ).thenAnswer((_) async {});
+              await _atRecorderState(
+                bloc,
+                (state) => !state.recordingLockedForNavigation,
+                () => bloc.add(const VideoRecorderInitializeRequested()),
+              );
+            }
+            gatedWakelock.enableGate.complete();
+            await bloc.startDone.future;
+            // blocTest closes the recorder before verify, which would otherwise
+            // release the leaked lock and hide the navigation regression.
+            expect(gatedWakelock.completedEnables, 1);
+            expect(gatedWakelock.isEnabled, isFalse);
+          },
+          verify: (bloc) {
+            expect(bloc.state.recordingState, VideoRecorderState.idle);
+            // The re-arm after the await never happened — without the post-await
+            // re-check this would start a 60fps timer that nothing cancels.
+            verifyNever(() => clipManager.startRecording());
+            // The just-started native session was stopped and its file discarded.
+            verify(() => cameraService.stopRecording()).called(1);
+            expect(orphanFile.existsSync(), isFalse);
+          },
+        );
+      }
     });
 
     group('VideoRecorderAppLifecycleChanged', () {
