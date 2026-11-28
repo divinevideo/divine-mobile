@@ -70,8 +70,8 @@ class FeedModePreferenceStore {
     FeedMode fallbackMode, {
     List<PeopleListSearchResult> followedPeopleLists = const [],
   }) {
-    // An enrolled account has its own Home history. A legacy global value
-    // could belong to a different account on this device.
+    // A legacy global value predates this account on the device, so it cannot
+    // be the account's own choice; read only the scoped value.
     final automatic = _usesAutomaticDefault(fallbackMode);
     final saved = automatic ? _savedScopedValue : savedValue();
     if (saved == null) {
