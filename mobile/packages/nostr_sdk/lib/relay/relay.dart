@@ -94,6 +94,7 @@ abstract class Relay {
   /// Supplying [onReplayFailure] waits for saved REQs to be replayed and
   /// reports the ID of each request that could not be sent.
   Future<bool> connect({void Function(String id)? onReplayFailure}) async {
+    _connectionWorkInFlight++;
     try {
       relayStatus.authed = false;
       var result = await doConnect();
@@ -119,6 +120,8 @@ abstract class Relay {
       log("connect fail");
       disconnect();
       return false;
+    } finally {
+      _settleConnectionWork();
     }
   }
 
@@ -143,6 +146,24 @@ abstract class Relay {
   /// connection override this; the default falls back to the mirror.
   bool get isSocketConnecting =>
       relayStatus.connected == ClientConnected.connecting;
+
+  int _connectionWorkInFlight = 0;
+
+  /// Whether the relay is opening a socket or replaying its saved frames.
+  /// The status mirror also covers the interval before the connection's state
+  /// listener begins replay on an automatic reconnect.
+  bool get hasConnectionWork =>
+      _connectionWorkInFlight > 0 ||
+      isSocketConnecting ||
+      relayStatus.connected == ClientConnected.connecting;
+
+  /// Called after the relay's connection attempt and saved-frame replay settle.
+  void Function()? onConnectionWorkSettled;
+
+  void _settleConnectionWork() {
+    _connectionWorkInFlight--;
+    if (_connectionWorkInFlight == 0) onConnectionWorkSettled?.call();
+  }
 
   /// Identifies the socket this relay is currently on.
   ///
@@ -170,19 +191,24 @@ abstract class Relay {
     String? source,
     void Function(String id)? onReplayFailure,
   }) async {
-    final isFresh = connectionIsFresh;
-    if (isFresh) {
-      _connectionGeneration = ++_lastConnectionGeneration;
-      _supportsCount = null;
+    _connectionWorkInFlight++;
+    try {
+      final isFresh = connectionIsFresh;
+      if (isFresh) {
+        _connectionGeneration = ++_lastConnectionGeneration;
+        _supportsCount = null;
+      }
+      final saved = isFresh
+          ? [..._subscriptions.values, ..._queries.values]
+          : const <Subscription>[];
+      await _flushPendingMessages(source, {
+        for (final s in saved) s.id,
+      }, dropQueuedCloses: isFresh);
+      if (isFresh) await _resendSavedPublishes(source);
+      await _reissueSavedRequests(source, saved, onReplayFailure);
+    } finally {
+      _settleConnectionWork();
     }
-    final saved = isFresh
-        ? [..._subscriptions.values, ..._queries.values]
-        : const <Subscription>[];
-    await _flushPendingMessages(source, {
-      for (final s in saved) s.id,
-    }, dropQueuedCloses: isFresh);
-    if (isFresh) await _resendSavedPublishes(source);
-    await _reissueSavedRequests(source, saved, onReplayFailure);
   }
 
   /// Sends every publish this relay is still holding (see [savePublish]) on

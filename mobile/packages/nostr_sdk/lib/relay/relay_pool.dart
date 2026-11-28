@@ -912,6 +912,7 @@ class RelayPool {
         return connected;
       } finally {
         _finishTakeover(relay, takenOver, connected: connected);
+        _finishBackgroundDrain(relay);
       }
     }
     _relaysStillReplaying.add(relay);
@@ -933,6 +934,7 @@ class RelayPool {
       }
       _finishTakeover(relay, takenOver, connected: replaySucceeded);
       _settleRefusedAwaitingReplay();
+      _finishBackgroundDrain(relay);
     }
   }
 
@@ -2073,6 +2075,7 @@ class RelayPool {
         _endPublishWithoutWriteAccess(eventId, relay.url);
       }
     };
+    relay.onConnectionWorkSettled = () => _finishBackgroundDrain(relay);
     final previous = relay.relayStatusCallback;
     relay.relayStatusCallback = () {
       previous?.call();
@@ -2097,6 +2100,9 @@ class RelayPool {
       _moveAuthEpochOn(relay.url);
       _settleQueriesBlockedBy(relay);
       _recheckStoredEventsPhasesOf(relay);
+      if (relay.relayStatus.connected == ClientConnected.disconnect) {
+        _finishBackgroundDrain(relay);
+      }
     };
   }
 
@@ -4567,7 +4573,9 @@ class RelayPool {
   // callback's authority to close the new foreground connection.
   void _finishBackgroundDrain(Relay relay) {
     if (!_backgroundDraining.contains(relay) ||
-        relay.isSocketConnecting ||
+        relay.hasConnectionWork ||
+        _relaysStillReplaying.contains(relay) ||
+        _relaysTakingOver.contains(relay) ||
         _silentRelayRepairsInFlight.contains(relay.url) ||
         _hasPendingRelayWork(relay)) {
       return;

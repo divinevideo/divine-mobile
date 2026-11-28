@@ -1,4 +1,5 @@
 // ABOUTME: Verifies that extended-background suspension preserves live work.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +8,111 @@ import 'package:nostr_sdk/relay/client_connected.dart';
 
 import '../support/fake_web_socket.dart';
 
+class _PausedReplayRelay extends RelayBase {
+  _PausedReplayRelay(String url, FakeWebSocketChannelFactory factory)
+    : super(url, RelayStatus(url), channelFactory: factory);
+
+  final replayStarted = Completer<void>();
+  final finishReplay = Completer<void>();
+
+  @override
+  Future<bool> send(
+    List<dynamic> message, {
+    bool queueIfFailed = true,
+    bool skipReconnect = false,
+    DateTime? deadline,
+  }) async {
+    replayStarted.complete();
+    await finishReplay.future;
+    return super.send(
+      message,
+      queueIfFailed: queueIfFailed,
+      skipReconnect: skipReconnect,
+      deadline: deadline,
+    );
+  }
+}
+
 void main() {
   group('RelayPool background suspension', () {
+    for (final resumeDuringDial in [false, true]) {
+      test(
+        'settles a quiet spare handshake (resumed: $resumeDuringDial)',
+        () async {
+          const url = 'wss://spare.example.com';
+          final ready = Completer<void>();
+          final factory = FakeWebSocketChannelFactory(
+            readyFutureFactory: () => ready.future,
+          );
+          RelayBase makeRelay(String address) =>
+              RelayBase(address, RelayStatus(address), channelFactory: factory);
+          final nostr = Nostr(
+            LocalNostrSigner('01'.padLeft(64, '0')),
+            [],
+            makeRelay,
+          );
+          addTearDown(nostr.close);
+          final pool = nostr.relayPool;
+          final spare = makeRelay(url);
+          final opening = pool.add(spare, autoSubscribe: true);
+          await pumpEventQueue();
+
+          expect(spare.isSocketConnecting, isTrue);
+          expect(factory.createdChannels, hasLength(1));
+          pool.suspendIdleConnections(retainUrls: {});
+          expect(factory.lastChannel!.isClosed, isFalse);
+          expect(pool.isConnectionSuspended(url), isFalse);
+          if (resumeDuringDial) pool.resumeConnections();
+          ready.complete();
+          expect(await opening, isTrue);
+          await pumpEventQueue();
+
+          expect(spare.isSocketConnecting, isFalse);
+          expect(factory.lastChannel!.isClosed, !resumeDuringDial);
+          expect(pool.isConnectionSuspended(url), !resumeDuringDial);
+        },
+      );
+    }
+    test(
+      'flushes saved frames before removing a draining temp relay',
+      () async {
+        const url = 'wss://temp.example.com';
+        final ready = Completer<void>();
+        final factory = FakeWebSocketChannelFactory(
+          readyFutureFactory: () => ready.future,
+        );
+        final temp = _PausedReplayRelay(url, factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          (_) => temp,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        expect(pool.checkAndGenTempRelay(url), same(temp));
+        temp.pendingMessages.add([
+          'EVENT',
+          {'id': 'b' * 64},
+        ]);
+        await pumpEventQueue();
+        expect(temp.isSocketConnecting, isTrue);
+        pool.suspendIdleConnections(retainUrls: {});
+        ready.complete();
+        await temp.replayStarted.future;
+
+        expect(temp.pendingMessages, isEmpty);
+        factory.lastChannel!.simulateMessage(jsonEncode(['NOTICE', 'ready']));
+        await pumpEventQueue();
+        expect(factory.lastChannel!.isClosed, isFalse);
+        expect(pool.getTempRelay(url), same(temp));
+        temp.finishReplay.complete();
+        await pumpEventQueue();
+
+        expect(factory.lastChannel!.sentMessages, hasLength(1));
+        expect(factory.lastChannel!.isClosed, isTrue);
+        expect(pool.getTempRelay(url), isNull);
+      },
+    );
     for (final resumeBeforeOk in [false, true]) {
       test(
         'settles a protected spare publish (resumed: $resumeBeforeOk)',
