@@ -96,7 +96,7 @@ class _PosterCodec implements ui.Codec {
         ..restore();
       final picture = recorder.endRecording();
       try {
-        return _PosterFrame(picture.toImageSync(key.width, key.height));
+        return _PosterFrame(await picture.toImage(key.width, key.height));
       } finally {
         picture.dispose();
       }

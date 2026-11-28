@@ -145,52 +145,105 @@ class _BackdropContent extends StatelessWidget {
           constraints.hasBoundedHeight ? constraints.maxHeight : cap / dpr,
         );
         if (layout.isEmpty) return const SizedBox.shrink();
-        final width = (layout.width * dpr).ceil().clamp(1, cap);
-        final height = (layout.height * dpr).ceil().clamp(1, cap);
-        ImageProvider<Object> bake(ImageProvider<Object> source) =>
-            BakedPosterImage(source, layout, width, height);
+        Widget posterFor(Size paintSize) {
+          final width = (paintSize.width * dpr).ceil().clamp(1, cap);
+          final height = (paintSize.height * dpr).ceil().clamp(1, cap);
+          ImageProvider<Object> bake(ImageProvider<Object> source) =>
+              BakedPosterImage(source, paintSize, width, height);
 
-        final Widget poster;
-        if (hasUrl) {
-          poster = VineCachedImage(
-            imageUrl: posterUrl,
-            memCacheWidth: width,
-            memCacheHeight: height,
-            resizePolicy: ResizeImagePolicy.fit,
-            imageProviderBuilder: useRuntimeBlur ? bake : null,
-            fit: useRuntimeBlur ? BoxFit.fill : BoxFit.cover,
-            errorWidget: (_, _, _) => const SizedBox.shrink(),
-          );
-        } else if (useRuntimeBlur) {
-          poster = Image(
-            image: bake(
-              ResizeImage(
-                FileImage(File(posterPath!)),
-                policy: ResizeImagePolicy.fit,
-                width: width,
-                height: height,
+          final Widget poster;
+          if (hasUrl) {
+            poster = VineCachedImage(
+              imageUrl: posterUrl,
+              memCacheWidth: width,
+              memCacheHeight: height,
+              resizePolicy: ResizeImagePolicy.fit,
+              retainOnResize: useRuntimeBlur,
+              imageProviderBuilder: useRuntimeBlur ? bake : null,
+              fit: useRuntimeBlur ? BoxFit.fill : BoxFit.cover,
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            );
+          } else if (useRuntimeBlur) {
+            poster = Image(
+              image: bake(
+                ResizeImage(
+                  FileImage(File(posterPath!)),
+                  policy: ResizeImagePolicy.fit,
+                  width: width,
+                  height: height,
+                ),
               ),
-            ),
-            fit: BoxFit.fill,
-            excludeFromSemantics: true,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          );
-        } else {
-          poster = ClipThumbnailImage(
-            path: posterPath!,
-            fit: BoxFit.cover,
-            excludeFromSemantics: true,
-            placeholder: const SizedBox.shrink(),
-          );
+              fit: BoxFit.fill,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            );
+          } else {
+            poster = ClipThumbnailImage(
+              path: posterPath!,
+              fit: BoxFit.cover,
+              excludeFromSemantics: true,
+              placeholder: const SizedBox.shrink(),
+            );
+          }
+          // The web fallback can be an HTML platform view without readable pixels.
+          return useRuntimeBlur
+              ? poster
+              : ClipRect(child: Opacity(opacity: 0.25, child: poster));
         }
-        // The web fallback can be an HTML platform view without readable pixels.
-        return useRuntimeBlur
-            ? poster
-            : ClipRect(child: Opacity(opacity: 0.25, child: poster));
+
+        if (!useRuntimeBlur) return posterFor(layout);
+        return _SettledPosterSize(
+          // Never carry a previous clip's pixels into the next attachment.
+          key: ValueKey((
+            url: hasUrl ? posterUrl : null,
+            path: hasUrl ? null : posterPath,
+          )),
+          size: layout,
+          builder: posterFor,
+        );
       },
     );
     return isolatePosterPaint ? RepaintBoundary(child: content) : content;
   }
+}
+
+/// Keeps drawing the current crop as a Hero or window changes size. A new
+/// bitmap is requested once the bounds survive a full frame unchanged.
+class _SettledPosterSize extends StatefulWidget {
+  const _SettledPosterSize({
+    required super.key,
+    required this.size,
+    required this.builder,
+  });
+
+  final Size size;
+  final Widget Function(Size) builder;
+
+  @override
+  State<_SettledPosterSize> createState() => _SettledPosterSizeState();
+}
+
+class _SettledPosterSizeState extends State<_SettledPosterSize> {
+  late Size _size = widget.size;
+
+  @override
+  void didUpdateWidget(_SettledPosterSize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final candidate = widget.size;
+    if (candidate == oldWidget.size || candidate == _size) return;
+    final binding = WidgetsBinding.instance;
+    binding.scheduleFrameCallback((_) {
+      binding.addPostFrameCallback((_) {
+        if (mounted && widget.size == candidate && _size != candidate) {
+          setState(() => _size = candidate);
+        }
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_size);
 }
 
 /// The letterbox bars a blurred fill covers — the full gap between each box

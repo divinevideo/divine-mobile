@@ -53,6 +53,7 @@ class VineCachedImage extends StatefulWidget {
     this.memCacheHeight,
     this.resizePolicy = ResizeImagePolicy.exact,
     this.imageProviderBuilder,
+    this.retainOnResize = false,
     this.fadeInDuration = const Duration(milliseconds: 500),
     this.fadeOutDuration = const Duration(milliseconds: 1000),
     this.onImageDimensionsResolved,
@@ -78,6 +79,10 @@ class VineCachedImage extends StatefulWidget {
   /// Optionally transforms the sized cache provider before it is resolved.
   final ImageProvider<Object> Function(ImageProvider<Object>)?
   imageProviderBuilder;
+
+  /// Keep the displayed image while a new size of the same URL is loading.
+  final bool retainOnResize;
+
   final Duration fadeInDuration;
   final Duration fadeOutDuration;
 
@@ -141,7 +146,7 @@ class _VineCachedImageState extends State<VineCachedImage> {
         oldWidget.memCacheHeight != widget.memCacheHeight ||
         oldWidget.resizePolicy != widget.resizePolicy ||
         oldWidget.imageProviderBuilder != widget.imageProviderBuilder) {
-      _resolveImageStream();
+      _resolveImageStream(sameSource: oldWidget.imageUrl == widget.imageUrl);
     }
   }
 
@@ -151,7 +156,7 @@ class _VineCachedImageState extends State<VineCachedImage> {
     super.dispose();
   }
 
-  void _resolveImageStream() {
+  void _resolveImageStream({bool sameSource = true}) {
     if (!isUsableNetworkImageUrl(widget.imageUrl)) {
       _removeImageListener();
       _error = null;
@@ -170,8 +175,10 @@ class _VineCachedImageState extends State<VineCachedImage> {
     _removeImageListener();
     _imageStream = newStream;
     _error = null;
-    _hasImage = false;
-    _loadedSynchronously = false;
+    if (!widget.retainOnResize || !sameSource) {
+      _hasImage = false;
+      _loadedSynchronously = false;
+    }
 
     _listener = ImageStreamListener(
       (image, synchronousCall) {
@@ -246,6 +253,8 @@ class _VineCachedImageState extends State<VineCachedImage> {
     }
 
     final image = Image(
+      key: widget.retainOnResize ? ValueKey(widget.imageUrl) : null,
+      gaplessPlayback: widget.retainOnResize,
       image: _imageProvider,
       width: widget.width,
       height: widget.height,

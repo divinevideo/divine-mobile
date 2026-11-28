@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
@@ -8,6 +9,20 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 class _FakeImageCache extends Mock implements MediaCacheManager {}
+
+class _PendingImage extends ImageProvider<_PendingImage> {
+  final ready = Completer<ImageInfo>();
+
+  @override
+  Future<_PendingImage> obtainKey(ImageConfiguration config) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _PendingImage key,
+    ImageDecoderCallback decode,
+  ) => OneFrameImageStreamCompleter(ready.future);
+}
 
 Widget _deadErrorBuilder(BuildContext context, String url, Object error) {
   return const Text('dead-render', textDirection: TextDirection.ltr);
@@ -75,6 +90,62 @@ void main() {
             authHeaders: any(named: 'authHeaders'),
           ),
         );
+      },
+    );
+
+    testWidgets(
+      'keeps a loaded resize visible and clears it when the URL changes',
+      (tester) async {
+        final original = _PendingImage();
+        final resized = _PendingImage();
+        final replacement = _PendingImage();
+        Widget subject(String url, _PendingImage provider) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: VineCachedImage(
+            imageUrl: url,
+            retainOnResize: true,
+            imageProviderBuilder: (_) => provider,
+          ),
+        );
+        ui.Image frame() {
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder)
+              .drawColor(const Color(0xff33aa44), ui.BlendMode.src);
+          final picture = recorder.endRecording();
+          try {
+            return picture.toImageSync(8, 8);
+          } finally {
+            picture.dispose();
+          }
+        }
+
+        final old = frame();
+        final next = frame();
+        addTearDown(old.dispose);
+        addTearDown(next.dispose);
+        ui.Image? visible() =>
+            tester.widget<RawImage>(find.byType(RawImage)).image;
+
+        await tester.pumpWidget(subject(testUrl, original));
+        original.ready.complete(ImageInfo(image: old.clone()));
+        await tester.pumpAndSettle();
+        expect(visible()!.isCloneOf(old), isTrue);
+        await tester.pumpWidget(subject(testUrl, resized));
+        expect(visible()!.isCloneOf(old), isTrue);
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          1,
+        );
+
+        await tester.pumpWidget(
+          subject('https://example.com/replacement.jpg', replacement),
+        );
+        expect(visible(), isNull);
+        replacement.ready.complete(ImageInfo(image: next.clone()));
+        await tester.pumpAndSettle();
+        resized.ready.complete(ImageInfo(image: old.clone()));
+        await tester.pump();
+        expect(visible()!.isCloneOf(next), isTrue);
       },
     );
 
