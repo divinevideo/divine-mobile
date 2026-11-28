@@ -560,7 +560,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Integration contract**
 - **Scope.** Every outgoing kind 14 and 15 recipient wrap, 1:1 and group, whose recipient has issued the sender a ticket (`DmPushTickets.receivedFrom`). Reactions, deletes, ticket handoffs and self-wraps never invoke this producer.
-- **Trigger.** For both the initial send and recovery, trigger after the transaction that finalizes the recipient wrap. Require an actual ACK from the configured Divine notify relay. A relay in the attempted target set is insufficient. The current `NIP17SendSuccess` does not expose which relay accepted, so extend the publish result with the accepting relay URLs.
+- **Trigger.** For both the initial send and recovery, require finalized recipient delivery and a positive ACK for that wrap from the configured Divine notify relay. Observe the Divine target for a bounded interval independent of the aggregate publish result. The existing aggregate settles one second after the first relay responds, so a faster sibling can hide a valid Divine ACK. Keep ordinary send completion on its existing budget, and discard pending notify work if the required evidence never arrives.
 - **Request.** `POST /api/dm/notify` to the configured, environment-specific HTTPS host, with body `{wrapId, ticket}` and a NIP-98 `Authorization` event signed by the wrap's ephemeral key, binding method, URL and payload hash.
   - Build and sign the exact request bytes with the wrap. Retrying that wrap reuses those bytes and the proof even if `receivedFrom` now returns a different ticket.
   - A replacement wrap built on recovery gets its own proof. Push-service dedup is per wrap id. A replacement after an ambiguous delivery may therefore produce a second alert outside the ticket's coalescing window.
@@ -571,6 +571,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - an eligible 1:1 message, a group message and a recovery;
   - no ticket from the recipient;
   - a third-party-only OK while a Divine relay was in the attempted target set;
+  - an earlier third-party OK finalizes the normal send, followed by a valid Divine ACK after the aggregate settles but within the notify observation interval;
   - held fallback, self-wrap, reaction and handoff;
   - a rollback or account switch before handoff;
   - one notification decision for a same-envelope retry, including after the local ticket changes, and a separate request for a replacement wrap;
