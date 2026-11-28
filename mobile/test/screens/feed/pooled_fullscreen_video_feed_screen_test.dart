@@ -676,6 +676,11 @@ void main() {
             videoUrl: 'https://example.com/video4.mp4',
           ),
         ];
+        final hidden = createTestVideoEvent(
+          id: 'f' * 64,
+          pubkey: testPubkey,
+          videoUrl: 'https://example.com/hidden.mp4',
+        );
         final unrelated = createTestVideoEvent(
           id: 'e' * 64,
           pubkey: testPubkey,
@@ -703,7 +708,9 @@ void main() {
           (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
         );
         final videoService = createMockVideoEventService();
-        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        when(() => videoService.shouldHideVideo(any())).thenAnswer(
+          (call) => call.positionalArguments.single == hidden,
+        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -722,7 +729,7 @@ void main() {
               home: PooledFullscreenVideoFeedScreen(
                 source: const PopularViewSource(),
                 feedRepository: StreamFeedRepository(
-                  videos: Stream.value(grid),
+                  videos: Stream.value([grid.first, hidden, ...grid.skip(1)]),
                 ),
                 initialIndex: 0,
                 initialVideoId: grid.first.id,

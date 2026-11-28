@@ -46,6 +46,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   StreamSubscription<ClassicFeedFeedback>? _feedback;
   StreamSubscription<void>? _privacy;
   List<VideoEvent> _sourceVideos = const [];
+  List<VideoEvent>? _playableVideos;
   List<String> _ranking = const [];
   String? _seedVideoId;
   int? _furthestIndex;
@@ -110,7 +111,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
         .map((video) => candidates.remove(video.feedDedupKey))
         .nonNulls
         .toList();
-    final next = previous.skip(furthest + 1).firstOrNull;
+    final next = _nextPlayableVideo(previous, furthest);
     final prepared = next == null ? null : candidates.remove(next.feedDedupKey);
     final ranked = _ranking.map(candidates.remove).nonNulls.toList();
     _furthestIndex = reached.length - 1;
@@ -122,6 +123,23 @@ class RankedPlaybackFeedRepository implements FeedRepository {
         ...candidates.values,
       ]),
     );
+  }
+
+  VideoEvent? _nextPlayableVideo(List<VideoEvent> previous, int furthest) {
+    final playable = _playableVideos;
+    if (playable != null && furthest >= 0) {
+      final boundary = previous[furthest].feedDedupKey;
+      final index = playable.indexWhere(
+        (video) => video.feedDedupKey == boundary,
+      );
+      if (index >= 0) return playable.elementAtOrNull(index + 1);
+    }
+    return previous.elementAtOrNull(furthest + 1);
+  }
+
+  /// Records the queue after fullscreen's hide and unavailable filters.
+  void updatePlayableVideos(List<VideoEvent> videos) {
+    _playableVideos = videos;
   }
 
   @override
