@@ -197,6 +197,11 @@ class RelayManager {
   /// Whether at least one relay is connected
   bool get hasConnectedRelay => connectedRelayCount > 0;
 
+  /// Whether an active publish needs to recover a dormant writer.
+  bool get needsBackgroundPublishRecovery =>
+      _publishWriterRecovery != null ||
+      (_suspendedWriterUrl != null && !_hasConnectedWriter);
+
   /// Whether an eligible writable socket already has a handshake underway.
   bool get hasWritableRelayConnecting => _configuredRelays.any((url) {
     if (_relayPool.isConnectionSuspended(url)) return false;
@@ -556,20 +561,22 @@ class RelayManager {
 
   Future<bool>? _publishWriterRecovery;
 
+  bool get _hasConnectedWriter => _relayPool.activeRelays().any(
+    (relay) =>
+        _configuredRelays.contains(relay.url) && relay.relayStatus.writeAccess,
+  );
+
+  String? get _suspendedWriterUrl => _configuredRelays.where((url) {
+    return _relayPool.isConnectionSuspended(url) &&
+        _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
+  }).firstOrNull;
+
   Future<bool>? _recoverSuspendedWriter() {
     if (_disposed) return null;
     final running = _publishWriterRecovery;
     if (running != null) return running;
-    final url = _configuredRelays.where((url) {
-      return _relayPool.isConnectionSuspended(url) &&
-          _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
-    }).firstOrNull;
-    if (url == null ||
-        _relayPool.activeRelays().any(
-          (relay) => relay.relayStatus.writeAccess,
-        )) {
-      return null;
-    }
+    final url = _suspendedWriterUrl;
+    if (url == null || _hasConnectedWriter) return null;
 
     // Replacing this socket releases its suspension. It remains eligible for
     // retries while backgrounded so this upload can carry on.

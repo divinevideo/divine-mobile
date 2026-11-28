@@ -107,7 +107,10 @@ class _MockNostr extends Mock implements Nostr {
   }
 }
 
-class _MockRelayManager extends Mock implements RelayManager {}
+class _MockRelayManager extends Mock implements RelayManager {
+  @override
+  bool get needsBackgroundPublishRecovery => false;
+}
 
 class _MockAppDbClient extends Mock implements AppDbClient {}
 

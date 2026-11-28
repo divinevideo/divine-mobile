@@ -939,7 +939,9 @@ class NostrClient {
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
     var sendTimeout = timeout;
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
+    if (!hasExplicitTargets &&
+        (_relayManager.connectedRelays.isEmpty ||
+            _relayManager.needsBackgroundPublishRecovery)) {
       // One deadline for the reconnect and the send, as the read paths keep
       // (#7091). A settle window stays back for the send: a relay that
       // connects at the deadline must still get time to answer (#8451).
