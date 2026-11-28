@@ -39,7 +39,7 @@ The A2–A7 and B3a checklists retain the original implementation steps for refe
 - **Copy link** and **Share via** hand off immediately with a cached short link when available and the canonical link otherwise. Both complete independently of network work.
 - Received shares render a stable play card while metadata loads. The inbox preview reads **Shared a video**, with any note kept. Play opens the clip and Back restores the conversation and reply context.
 - DM push is opt-in.
-  - The target is a generic **New message** alert for eligible 1:1 and group DMs. The alert carries no sender or content. The app uses its normal ingest path to fetch and decrypt messages.
+  - The initial rollout targets a generic **New message** alert for eligible 1:1 and group DMs accepted by the configured Divine notify relay. A DM delivered solely through a third-party inbox relay still arrives through normal ingest. The alert carries no sender or content.
   - Unknown contacts should land in **Message requests** without an alert. After a reply makes a contact eligible, alerts still require successful ticket delivery and active registration. Group eligibility and transferred tickets are [open decisions](#open-part-b-decisions).
   - The target is at most one alert per contact per 30 s. The proposed server control coalesces per ticket.
   - The alert opens Messages and focuses the verified inbound message. If the message is unavailable, the tap lands in Messages with a defined fallback and a bounded wait.
@@ -374,7 +374,7 @@ Tap behavior:
 
 **Accepted limits.**
 - A ticket holder can request an alert for any wrap they create for that recipient. A transferred ticket confers the same permission. The wrap-key proof does not establish the encrypted sender's identity or relationship to the recipient.
-- Senders on other Nostr clients produce no alerts.
+- Senders on other Nostr clients and DMs routed solely to third-party inbox relays produce no alerts in this rollout. Preserve the recipient's configured inbox routes.
 - The proposal has no scheduled rotation. Revocation and replacement are open.
 
 #### Open Part B decisions
@@ -628,6 +628,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 | Someone replays another person's wrap id with their own ticket | Rejected by the wrap-key proof. No alert. |
 | The target message is already visible for the same account | No foreground banner |
 | Missing preference, opted out, push denied, or an older-build second device | No alert on an ineligible device. A separate capable and opted-in install still follows account preferences. |
+| The recipient's configured inbox contains only third-party relays | Deliver the DM through those relays. No contact alert or extra publish to the Divine relay. |
 | Relay retry of the same wrap | One alert |
 | Delayed decrypt, including a signer offline for 30 s | Focus if verification finishes within the 10 s lookup budget. Otherwise remain in Messages with the final notice and no late navigation. |
 | Terminal ClickHouse insert failure with the staging lane as the only recipient route | `OK=false`, no **Sent**, no alert, and the row retries under the existing policy. |
