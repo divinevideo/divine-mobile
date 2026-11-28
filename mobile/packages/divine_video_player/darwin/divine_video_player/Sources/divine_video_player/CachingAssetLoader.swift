@@ -139,6 +139,9 @@ private final class CachingAssetLoaderSessionRouter: NSObject, URLSessionDataDel
 /// demand transition so a new range request can always resume the same body.
 struct KeptDownloadDemand {
     private var suspended = false
+    /// Whether the download was ever held back, and so may have been dropped
+    /// by the server or the network while it waited.
+    private(set) var hasSuspended = false
 
     mutating func update(
         wantsCompleteFile: Bool, hasPendingRequest: Bool, receivedWholeBody: Bool,
@@ -147,7 +150,12 @@ struct KeptDownloadDemand {
         let shouldSuspend = !wantsCompleteFile && !hasPendingRequest && !receivedWholeBody
         guard shouldSuspend != suspended else { return }
         suspended = shouldSuspend
-        if shouldSuspend { suspend() } else { resume() }
+        if shouldSuspend {
+            hasSuspended = true
+            suspend()
+        } else {
+            resume()
+        }
     }
 }
 
@@ -258,6 +266,9 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set once the file turned out too large to keep: every request the
     /// player makes is then fetched on its own.
     private var proxying = false
+    /// Set once a suspended download was dropped part-way: what arrived is
+    /// still answered from the file, and the rest is fetched on its own.
+    private var proxiesPastReceived = false
     private var proxied: [Int: AVAssetResourceLoadingRequest] = [:]
     private var proxiedTasks: [Int: URLSessionDataTask] = [:]
     private let httpFailureLock = NSLock()
@@ -501,6 +512,10 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         guard task === download, !cancelled else { return }
         download = nil
         if let error {
+            if failure == nil, downloadDemand.hasSuspended {
+                recoverDroppedDownload()
+                return
+            }
             if failure == nil { failure = error }
             serve()
             return
@@ -521,7 +536,9 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     // MARK: - Serving the kept download
 
     private func startIfNeeded() {
-        guard download == nil, !finished, failure == nil, !cancelled, !proxying else { return }
+        guard download == nil, !finished, failure == nil, !cancelled, !proxying,
+            !proxiesPastReceived
+        else { return }
         var request = URLRequest(url: remoteURL)
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
         let task = CachingAssetLoaderSessionRouter.shared.startDataTask(
@@ -587,8 +604,26 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 request.finishLoading()
                 return true
             }
+            if proxiesPastReceived && reached >= received {
+                proxy(request)
+                return true
+            }
             return false
         }
+    }
+
+    /// A feed neighbour's kept download can wait suspended for minutes, long
+    /// enough for the server or the network to drop it. Rather than failing
+    /// every request, answer what arrived and fetch the rest per request.
+    private func recoverDroppedDownload() {
+        guard received > 0 else {
+            switchToProxying(knownLength: contentLength)
+            return
+        }
+        proxiesPastReceived = true
+        try? writer?.close()
+        writer = nil
+        serve()
     }
 
     // MARK: - Fetching each request on its own
