@@ -113,6 +113,32 @@ void main() {
       expect(finished.isCompleted, isTrue);
     });
 
+    test('requests no page or ranking once the source closes', () async {
+      final seeds = <String?>[];
+      var sourceLoads = 0;
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: StreamFeedRepository(
+          videos: Stream.value(original),
+          hasMore: Stream.value(true),
+          onLoadMore: () async => sourceLoads++,
+        ),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) async {
+          seeds.add(seed);
+          return [last];
+        },
+      );
+      addTearDown(repository.dispose);
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+      await pumpEventQueue();
+      expect(seeds, [anchor.id]);
+
+      await repository.loadMore(source);
+      expect(sourceLoads, 0);
+      expect(seeds, [anchor.id]);
+    });
+
     test(
       'shows the empty state when the closed source is fully filtered',
       () async {
