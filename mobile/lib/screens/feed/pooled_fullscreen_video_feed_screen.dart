@@ -907,11 +907,16 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
         routeCurrent && branchSelected != false && !branchCovered;
     // A sheet keeps the pool warm while it is on screen. An opaque route
     // above that sheet also covers the feed and mutes its route's tickers.
+    // A root feed can sit under the page token of the push that opened it,
+    // so any open sheet keeps its neighbours.
+    final sheetRetainsPlayer = branchSelected == null
+        ? overlay.isBottomSheetOpen
+        : overlay.shouldRetainPlayer;
     final keepNeighbours =
         ref.watch(appForegroundProvider) &&
         branchSelected != false &&
         TickerMode.valuesOf(context).enabled &&
-        (overlay.shouldRetainPlayer || (feedExposed && _ownComposerFocused));
+        (sheetRetainsPlayer || (feedExposed && _ownComposerFocused));
 
     // Refilter the open feed when the blocklist changes broadly (block / mute
     // / account switch / identity adoption / external relay sync). This listen

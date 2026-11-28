@@ -759,6 +759,45 @@ void main() {
           await removeFeed(tester);
         },
       );
+
+      testWidgets(
+        'keeps a root feed warm under a sheet while a page token is held',
+        (tester) async {
+          await pumpPlayingFeed(tester);
+          final overlay = providers(
+            tester,
+          ).read(overlayVisibilityProvider.notifier);
+          final owner = Object();
+          final context = tester.element(find.byType(FullscreenFeedContent));
+
+          // The pause-aware push that opened this root feed keeps its page
+          // token for the feed's whole lifetime.
+          overlay.setPageOpenForOwner(owner, isOpen: true);
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isTrue);
+
+          unawaited(
+            context.showVideoPausingVineBottomSheet<void>(
+              title: const Text('Overlay'),
+              body: const SizedBox(height: 24),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isFalse);
+          expect(liveIndices(tester), {0, 1, 2});
+
+          Navigator.of(context, rootNavigator: true).pop();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isTrue);
+          expect(liveIndices(tester), {0, 1, 2});
+
+          overlay.setPageOpenForOwner(owner, isOpen: false);
+          await removeFeed(tester);
+        },
+      );
     });
 
     DmReplyContext sharedReelDmContext() => DmReplyContext(
