@@ -62,7 +62,10 @@ class VideoFeedPage extends ConsumerWidget {
     super.key,
   });
 
-  /// The feed mode to start with. Defaults to [FeedMode.forYou].
+  /// The feed mode to start with when no source is saved.
+  ///
+  /// Defaults to [FeedMode.forYou], which an account in the Classics warmup
+  /// replaces with Classics.
   final FeedMode initialMode;
 
   /// Whether [initialMode] must win over the persisted account-scoped source.
