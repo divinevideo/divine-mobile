@@ -437,12 +437,12 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 **Integration contract**
 - Interface (B0):
   - Body `{"wrapId":"<64 hex>","ticket":"<64 hex>"}`, with unknown fields rejected.
-  - `Authorization: Nostr <base64 kind-27235>`, signed by the stored wrap's own `pubkey`, the ephemeral NIP-59 key. It binds `u`, `method` and the body's `payload` hash. Verify it with `verify_auth_with_time_window` in `crates/proto/src/nip98.rs`, the existing variant for endpoints that accept cached signatures, with a 7-day maximum age, because the proof is signed when the wrap is built. That is safe here because the body is idempotent. Then require the verified signer to equal the stored wrap's pubkey; this route accepts no other identity.
+  - `Authorization: Nostr <base64 kind-27235>`, signed by the stored wrap's own `pubkey`, the ephemeral NIP-59 key. It binds `u`, `method` and the exact body's `payload` hash. Use `verify_auth_with_time_window` in `crates/proto/src/nip98.rs` with a 7-day maximum age, then require the signer to equal the stored wrap's pubkey. Keep completed decisions at least until proofs for that wrap can no longer be accepted.
   - The relay never judges the ticket. It forwards `{eventId, recipientPubkey, messageType: "direct_message", ticket}`, and push-service owns the allowlist (B3b).
   - A failed proof, a malformed body, a wrap not stored here, or a wrap with more than one recipient yields the same coarse non-forwarding outcome.
 - Require the writer to confirm that a valid kind-1059 wrap with exactly one recipient is persisted. Derive the recipient from the stored envelope. A write retry or a second relay replica must preserve that fact, and rejected or expired wraps produce no alert.
 - If relay availability, deletion checks, or proof verification depend on shared state, verify that state store and its failure behavior in staging. A timeout in shared state or on the push request leaves DM storage and its acknowledgment independent.
-- Retain only the minimal approved state for an atomic, idempotent decision. Acquire a bounded delivery claim and charge the recipient budget only for the first eligible decision. Recover abandoned claims after a process restart. Dedup at push-service remains the backstop for ambiguous outcomes. Retain a final no-op or completed result without charging on replay.
+- Retain only the minimal approved state for an atomic, idempotent decision. Acquire a bounded relay forwarding claim and recover abandoned claims after a process restart. Push-service checks consent and ticket eligibility before charging the recipient notification budget for the first eligible decision. Its dedup remains the backstop for ambiguous outcomes. Retain a final no-op or completed result without charging on replay.
 - Use the existing internal DM hook for the service-to-service handoff. Give the relay its own scoped credential and server wiring through the service and GitOps owners. The configured activity-hook credential in the API crate is evidence of an existing pattern.
 - Accept transient push failures for bounded retry under the claim. The hook may wait for FCM, so set a compatible timeout and bound queued work. A `204` means processed and may represent a policy skip or existing delivery. Report only coarse outcomes and counts. Public responses, metrics, tracing and edge logs must preserve the approved metadata boundary: no wrap id, ticket, IP or pubkey.
 
@@ -485,7 +485,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 - Delivery rule: deliver only when all of these hold. Otherwise return the hook's normal processed response with a coarse outcome counter (`dm_ticket_rejected`, `dm_contact_disabled`), so a caller learns nothing.
   - the rollout switch `NOSTR_PUSH__DM__CONTACT_ENABLED` (default `false`) is on;
   - the B3a consent and capability gates pass;
-  - `sha256(ticket)` is in the recipient's `dmTicketHashes`.
+  - the unpadded base64url encoding of the first 16 bytes of SHA-256(ticket) is in the recipient's `dmTicketHashes`.
 - Carry the message type to delivery outcomes for bounded metric labels. Verify pilot allowlisting and the privacy of hook and FCM logs, including that no ticket or hash is logged.
 
 - [ ] **Step 1: Write failing tests:**
@@ -554,7 +554,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 **Files**
 - Modify the normal recipient-ACK, group-send and `recoverFullSend` paths in `mobile/packages/dm_repository/lib/src/dm_repository.dart`.
 - Modify the gift-wrap build worker (`gift_wrap_build_worker.dart`, `BuildGiftWrapRequest` and `BuiltGiftWrapResult`) so it takes the notify URL and the recipient's ticket, signs the notify proof with the ephemeral key inside the worker, and returns the signed proof alongside the wrap. The key never leaves the worker.
-- Modify `outgoing_dms` in `db_client` to add a nullable `recipient_notify_proof_json` column, beside `unconfirmed_recipient_wrap_json`, with a migration. A proof is a signed public event, not a secret.
+- Add account-scoped notify retry state in `db_client`, with a migration. While a wrap can be retried, keep its signed proof and exact request body in encrypted storage alongside it. Treat the pair as a credential because the body carries the ticket and the proof can authorize a retry until expiry.
 - Wire the notify client in `mobile/lib/providers/repository_providers.dart`.
 - Add focused tests under `mobile/packages/dm_repository/test/src/`.
 
@@ -562,10 +562,10 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 - **Scope.** Every outgoing kind 14 and 15 recipient wrap, 1:1 and group, whose recipient has issued the sender a ticket (`DmPushTickets.receivedFrom`). Reactions, deletes, ticket handoffs and self-wraps never invoke this producer.
 - **Trigger.** For both the initial send and recovery, trigger after the transaction that finalizes the recipient wrap. Require an actual ACK from the configured Divine notify relay. A relay in the attempted target set is insufficient. The current `NIP17SendSuccess` does not expose which relay accepted, so extend the publish result with the accepting relay URLs.
 - **Request.** `POST /api/dm/notify` to the configured, environment-specific HTTPS host, with body `{wrapId, ticket}` and a NIP-98 `Authorization` event signed by the wrap's ephemeral key, binding method, URL and payload hash.
-  - The proof is created at wrap build. It is persisted in `recipient_notify_proof_json` while a retry may republish that same wrap, and cleared when the row finalizes.
-  - A replacement wrap built on recovery gets its own proof.
+  - Build and sign the exact request bytes with the wrap. Retrying that wrap reuses those bytes and the proof even if `receivedFrom` now returns a different ticket.
+  - A replacement wrap built on recovery gets its own proof. Push-service dedup is per wrap id. A replacement after an ambiguous delivery may therefore produce a second alert outside the ticket's coalescing window.
   - Proofs, tickets and wrap ids are never logged.
-- Notification work is detached through the package's existing owned delivery and error-handling seam, with a bounded retry window. A failure leaves the DM delivery outcome intact.
+- Save pending notify work in the same transaction that finalizes the recipient wrap so a crash after finalization cannot lose the only retry record. Dispatch after commit through the package's owned delivery and error-handling seam. Stop on a terminal result, account removal or expiry and clear the saved request. Keep the retry window within the proof lifetime. Notify failures leave the DM delivery outcome intact.
 
 - [ ] **Step 1. Write failing tests.** Cover:
   - an eligible 1:1 message, a group message and a recovery;
@@ -573,8 +573,8 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - a third-party-only OK while a Divine relay was in the attempted target set;
   - held fallback, self-wrap, reaction and handoff;
   - a rollback or account switch before handoff;
-  - one request for a same-envelope retry, and a separate request for a replacement wrap;
-  - the proof cleared on finalize, and no ephemeral key in any stored row;
+  - one notification decision for a same-envelope retry, including after the local ticket changes, and a separate request for a replacement wrap;
+  - restart after wrap finalization but before notify dispatch, cleanup on completion or expiry, and no ephemeral key in any stored row;
   - an unavailable notify service.
 - [ ] **Step 2. Implement and run** the new focused tests and `test/src/dm_background_delivery_test.dart` from `mobile/packages/dm_repository`, plus the `db_client` migration test. Keep the producer off by default.
 - [ ] **Step 3. Commit** `feat(dm): ask the relay to alert contacts after confirmed delivery`.
