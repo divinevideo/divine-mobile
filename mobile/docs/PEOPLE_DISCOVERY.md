@@ -69,9 +69,9 @@ filtering and pagination. The classic label is shown when the response sets
 whose `platform` is `vine`. That `platform` value comes from the event's own
 `platform` tag, which any publisher can write, so the label is not verified
 archive provenance: it does not prove the content was restored from Vine, nor
-that a creator has returned to Divine (see the first gate below). Generic
-explanations are used when a specific recommendation reason cannot be shown with
-evidence.
+that a creator has returned to Divine. See the [trust-and-safety gates](#trust-and-safety-gates-before-enabling-either-switch).
+Generic explanations are used when a specific recommendation reason cannot be
+shown with evidence.
 
 The account-scoped repository filters the viewer, follows, blocked accounts and
 local dismissals on every read. Dismissals stay on the device, are keyed to the
