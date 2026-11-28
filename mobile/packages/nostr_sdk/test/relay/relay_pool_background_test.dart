@@ -33,8 +33,74 @@ class _PausedReplayRelay extends RelayBase {
   }
 }
 
+class _DelayedSigner extends LocalNostrSigner {
+  _DelayedSigner() : super('01'.padLeft(64, '0'));
+
+  final signing = Completer<void>();
+  final result = Completer<Event?>();
+
+  @override
+  Future<Event?> signEvent(Event event) {
+    signing.complete();
+    return result.future;
+  }
+}
+
 void main() {
   group('RelayPool background suspension', () {
+    test(
+      'drains a spare after an AUTH that started before suspension fails',
+      () async {
+        const url = 'wss://spare.example.com';
+        final signer = _DelayedSigner();
+        final factory = FakeWebSocketChannelFactory();
+        RelayBase makeRelay(String url) =>
+            RelayBase(url, RelayStatus(url), channelFactory: factory);
+        final nostr = Nostr(signer, [], makeRelay);
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        expect(await pool.add(makeRelay(url)), isTrue);
+        final channel = factory.lastChannel!;
+        channel.simulateMessage(jsonEncode(['AUTH', 'challenge']));
+        await signer.signing.future;
+
+        pool.suspendIdleConnections(retainUrls: {});
+        expect(channel.isClosed, isFalse);
+        signer.result.complete(null);
+        await pumpEventQueue();
+
+        expect(channel.isClosed, isTrue);
+        expect(pool.isConnectionSuspended(url), isTrue);
+      },
+    );
+
+    test('drains a spare when the AUTH receipt window expires', () async {
+      const url = 'wss://spare.example.com';
+      final factory = FakeWebSocketChannelFactory();
+      RelayBase makeRelay(String url) =>
+          RelayBase(url, RelayStatus(url), channelFactory: factory);
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        makeRelay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      expect(await pool.add(makeRelay(url)), isTrue);
+      final channel = factory.lastChannel!;
+      channel.simulateMessage(jsonEncode(['AUTH', 'challenge']));
+      await pumpEventQueue();
+      expect(channel.sentMessages, hasLength(1));
+
+      final drained = pool.connectionStatusChanges.firstWhere(
+        pool.isConnectionSuspended,
+      );
+      pool.suspendIdleConnections(retainUrls: {});
+      expect(channel.isClosed, isFalse);
+      expect(await drained, url);
+      expect(channel.isClosed, isTrue);
+    });
+
     for (final resumeDuringDial in [false, true]) {
       test(
         'settles a quiet spare handshake (resumed: $resumeDuringDial)',

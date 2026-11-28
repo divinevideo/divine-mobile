@@ -267,6 +267,8 @@ class RelayPool {
   final _connectionStatusChanges = StreamController<String>.broadcast();
   final _suspendedRelayUrls = <String>{};
   final _backgroundDraining = <Relay>{};
+  final _backgroundAuthDrains = <Relay, Timer>{};
+  final _authDispatches = <Relay, int>{};
 
   /// URLs of configured relay sockets whose connection or AUTH changed.
   Stream<String> get connectionStatusChanges => _connectionStatusChanges.stream;
@@ -1116,7 +1118,7 @@ class RelayPool {
   void beginClose() {
     if (_closed) return;
     _closed = true;
-    _backgroundDraining.clear();
+    _clearBackgroundDrains();
     unawaited(_connectionStatusChanges.close());
     _cancelSubscriptionTimers();
   }
@@ -1147,7 +1149,7 @@ class RelayPool {
     }
     _relays.clear();
     _suspendedRelayUrls.clear();
-    _backgroundDraining.clear();
+    _clearBackgroundDrains();
     for (final url in keys) {
       _notifyConnectionStatusChange(url);
     }
@@ -1205,7 +1207,7 @@ class RelayPool {
       _ => null,
     };
     if (removed != null) {
-      _backgroundDraining.remove(removed);
+      _removeBackgroundDrain(removed);
       _orphanRequestsOf(removed);
       removed.disconnect();
       removed.dispose();
@@ -2354,7 +2356,7 @@ class RelayPool {
     );
     return messageType == 'EVENT'
         ? dispatched
-        : _afterRelayWork(relay, dispatched);
+        : _afterRelayWork(relay, dispatched, isAuth: messageType == 'AUTH');
   }
 
   /// Records that [relay] handed over a valid event for [subId], just before
@@ -4551,8 +4553,8 @@ class RelayPool {
   /// queued writes, and active handshakes stay connected.
   void suspendIdleConnections({required Set<String> retainUrls}) {
     if (_closed) return;
+    _clearBackgroundDrains();
     _backgroundDraining
-      ..clear()
       ..addAll(
         _relaysSnapshot().where((relay) => !retainUrls.contains(relay.url)),
       )
@@ -4563,9 +4565,39 @@ class RelayPool {
     }
   }
 
-  Future<T> _afterRelayWork<T>(Relay relay, Future<T> work) {
-    if (!_backgroundDraining.contains(relay)) return work;
-    return work.whenComplete(() => _finishBackgroundDrain(relay));
+  Future<T> _afterRelayWork<T>(
+    Relay relay,
+    Future<T> work, {
+    bool isAuth = false,
+  }) {
+    if (!isAuth && !_backgroundDraining.contains(relay)) return work;
+    if (isAuth) {
+      _authDispatches.update(relay, (count) => count + 1, ifAbsent: () => 1);
+    }
+    return work.whenComplete(() {
+      if (isAuth) {
+        final remaining = _authDispatches[relay]! - 1;
+        if (remaining == 0) {
+          _authDispatches.remove(relay);
+        } else {
+          _authDispatches[relay] = remaining;
+        }
+      }
+      _finishBackgroundDrain(relay);
+    });
+  }
+
+  void _removeBackgroundDrain(Relay relay) {
+    _backgroundDraining.remove(relay);
+    _backgroundAuthDrains.remove(relay)?.cancel();
+  }
+
+  void _clearBackgroundDrains() {
+    _backgroundDraining.clear();
+    for (final timer in _backgroundAuthDrains.values) {
+      timer.cancel();
+    }
+    _backgroundAuthDrains.clear();
   }
 
   // This runs on settlement, including work that finishes after the initial
@@ -4577,11 +4609,28 @@ class RelayPool {
         _relaysStillReplaying.contains(relay) ||
         _relaysTakingOver.contains(relay) ||
         _silentRelayRepairsInFlight.contains(relay.url) ||
+        _authDispatches.containsKey(relay) ||
         _hasPendingRelayWork(relay)) {
       return;
     }
+
+    // A relay may never acknowledge AUTH. Recheck at the existing handshake
+    // deadline instead of waiting for unrelated socket traffic.
+    final authStarted = _authHandshakeStartedAt[relay.url];
+    if (authStarted != null) {
+      final remaining = authStarted
+          .add(authHandshakeWindow)
+          .difference(DateTime.now());
+      if (remaining > Duration.zero) {
+        _backgroundAuthDrains[relay] ??= Timer(remaining, () {
+          _backgroundAuthDrains.remove(relay);
+          _finishBackgroundDrain(relay);
+        });
+        return;
+      }
+    }
     if (identical(_relays[relay.url], relay)) {
-      _backgroundDraining.remove(relay);
+      _removeBackgroundDrain(relay);
       if (_suspendedRelayUrls.add(relay.url)) unawaited(relay.disconnect());
     } else if (identical(_tempRelays[relay.url], relay) &&
         !relay.hasSubscription()) {
@@ -4593,7 +4642,7 @@ class RelayPool {
   bool resumeConnections() {
     final hadSuspendedConnections = _suspendedRelayUrls.isNotEmpty;
     _suspendedRelayUrls.clear();
-    _backgroundDraining.clear();
+    _clearBackgroundDrains();
     return hadSuspendedConnections;
   }
 
@@ -4603,7 +4652,6 @@ class RelayPool {
       relay.pendingMessages.isNotEmpty ||
       relay.pendingAuthedMessages.isNotEmpty ||
       relay.holdsPublishes ||
-      _hasLiveAuthHandshake(relay) ||
       _authRequiredPublishRetries.values.any(
         (byRelay) => byRelay.containsKey(relay.url),
       );
@@ -4620,7 +4668,7 @@ class RelayPool {
     SavedPublishes? heldByReplaced;
     if (tempRelay != null && _shouldReplaceTempRelay(tempRelay)) {
       _tempRelays.remove(addr);
-      _backgroundDraining.remove(tempRelay);
+      _removeBackgroundDrain(tempRelay);
       heldByReplaced = tempRelay.takeSavedPublishes();
       unawaited(tempRelay.disconnect());
       tempRelay.dispose();
@@ -4773,7 +4821,7 @@ class RelayPool {
   void removeTempRelay(String addr) {
     var relay = _tempRelays.remove(addr);
     if (relay != null) {
-      _backgroundDraining.remove(relay);
+      _removeBackgroundDrain(relay);
       relay.disconnect();
       relay.dispose();
     }
