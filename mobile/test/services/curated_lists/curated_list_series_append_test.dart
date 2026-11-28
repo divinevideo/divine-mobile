@@ -147,6 +147,20 @@ void main() {
       return event;
     }
 
+    /// Nothing was read from relays or sent since the last clearInteractions.
+    void verifyNoRelayWork() {
+      verifyNever(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+          timeout: any(named: 'timeout'),
+        ),
+      );
+      verifyNever(() => client.publishEvent(any()));
+      verifyNever(() => client.publishEventAwaitOk(any()));
+    }
+
     List<String> addressTags(Event event) => [
       for (final tag in event.tags)
         if (tag.first == 'a') tag[1],
@@ -236,23 +250,6 @@ void main() {
             equals([_episode1, _episode2]),
           );
           expect(addressTags(sent.last), equals([_episode1, _episode2]));
-        });
-
-        test('reads the current version of the series before replacing '
-            'it', () async {
-          final service = await buildService();
-          final series = await createSeries(service);
-
-          await service.appendToSeries(series.id, _episode1);
-
-          verify(
-            () => client.readCurrentVersion(
-              kind: 30005,
-              pubkey: _owner,
-              dTag: series.id,
-              timeout: any(named: 'timeout'),
-            ),
-          ).called(1);
         });
 
         test('keeps an episode another device appended first', () async {
@@ -416,8 +413,11 @@ void main() {
           await service.appendToSeries(series.id, _episode1);
           final sentBefore = sent.length;
           forgotten.clear();
+          clearInteractions(client);
 
           final result = await service.appendToSeries(series.id, _episode1);
+
+          verifyNever(() => client.publishEvent(any()));
 
           expect(
             (result as SeriesEpisodeAlreadyInSeries).series.seriesEpisodes,
@@ -445,8 +445,11 @@ void main() {
           final service = await buildService();
           final list = await service.createList(name: 'Favorites');
           final sentBefore = sent.length;
+          clearInteractions(client);
 
           final result = await service.appendToSeries(list!.id, _episode1);
+
+          verifyNoRelayWork();
 
           expect(result, isA<SeriesAppendSeriesUnavailable>());
           expect(service.getListById(list.id)?.videoEventIds, isEmpty);
@@ -500,8 +503,11 @@ void main() {
             isTrue,
           );
           final sentBefore = sent.length;
+          clearInteractions(client);
 
           final result = await service.appendToSeries(series.id, _episode1);
+
+          verifyNoRelayWork();
 
           expect(result, isA<SeriesAppendSeriesUnavailable>());
           expect(sent, hasLength(sentBefore));
@@ -532,8 +538,11 @@ void main() {
           test(name, () async {
             final service = await buildService();
             final series = await createSeries(service);
+            clearInteractions(client);
 
             final result = await service.appendToSeries(series.id, episode);
+
+            verifyNoRelayWork();
 
             expect(result, isA<SeriesAppendInvalidEpisode>());
             expect(service.getListById(series.id)?.videoEventIds, isEmpty);
