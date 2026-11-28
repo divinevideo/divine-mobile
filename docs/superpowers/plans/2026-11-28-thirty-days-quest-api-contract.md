@@ -20,7 +20,7 @@
 - It has its own `analysis_options.yaml` and `.github/workflows/quest_api_client.yaml`. The workflow omits `min_coverage`, so the floor is 100%. Lock it in with `UPDATE_BASELINE=1 bash mobile/scripts/check_package_coverage_floor.sh`.
 - It is added to the `workspace:` list in `mobile/pubspec.yaml`.
 - The server sends quest ids and parameters, never display copy. The app maps quest ids to ARB keys in #11630.
-- Base path: `/v1/quests/thirty-days`. Breaking changes go to `/v2`. Within v1, changes are additive only.
+- Host: the `divinevideo/divine-badges` Worker at `https://badges.divine.video` (decided on #11625). Base path: `/v1/quests/thirty-days`. Breaking changes go to `/v2`. Within v1, changes are additive only.
 - Timestamps are ISO-8601. They are parsed with `DateTime.tryParse` and stored as UTC.
 - Pubkeys go over the wire as full 64-character lowercase hex. Never truncate them in logs or tests.
 - A report body carries only `questId` and `day`: no message content, recipients or group members.
@@ -263,7 +263,7 @@ Also: `awards: []` and `featuringOptIn: false`.
 - **Compatibility.** The unknown-value rules from Task 2, and the v1 additive-only rule.
 - **Privacy.** The report body is limited to `{questId, day}`, and the server stores only the quest id and time.
 - **Fixtures.** A table listing each fixture in `mobile/packages/quest_api_client/test/fixtures/` and the endpoint it represents.
-- **Open decision.** Which repository hosts the service. It needs a backend owner.
+- **Host.** `divinevideo/divine-badges` at `https://badges.divine.video`. It is the existing Divine NIP-58 issuer, so quest awards come from the same issuer key as the Diviner awards.
 
 - [ ] **Step 1: Write the doc.** Every endpoint and code in it must match the Dart models. Cross-check every error code against `QuestApiErrorCode`.
 - [ ] **Step 2: Run the guards.** Run `cd mobile && bash scripts/check_package_flutter_boundary.sh && bash scripts/check_package_ci_floor.sh && bash scripts/check_placeholder_tests.sh && bash scripts/check_ungrouped_tests.sh`. Expected: all pass.
