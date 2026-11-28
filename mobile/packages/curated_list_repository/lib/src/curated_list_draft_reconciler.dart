@@ -41,6 +41,9 @@ abstract final class CuratedListDraftReconciler {
     );
   }
 
+  static bool _isPublicSeries(CuratedList list) =>
+      list.isSeries && list.isPublic;
+
   static Map<String, dynamic> _publicationValue(CuratedList list) {
     final value = list.toJson();
     if (list.isPublic &&
@@ -65,10 +68,14 @@ abstract final class CuratedListDraftReconciler {
     // A private draft never inherits a visibility expansion from another copy.
     if (!desired.isPublic && remote.isPublic && !baseline.isPublic) return null;
     // A change to the videos, order included, staged against an ordinary
-    // list needs a new decision when the authoritative revision is a series.
-    if (!baseline.isSeries &&
-        remote.isSeries &&
-        !_equal.equals(baseline.videoEventIds, desired.videoEventIds)) {
+    // list needs a new decision when the authoritative revision is a series,
+    // and a change to a public series's episodes needs one when the revision
+    // is no longer a public series.
+    if (!_equal.equals(baseline.videoEventIds, desired.videoEventIds) &&
+        ((!baseline.isSeries && remote.isSeries) ||
+            (_isPublicSeries(baseline) &&
+                _isPublicSeries(desired) &&
+                !_isPublicSeries(remote)))) {
       return null;
     }
     final before = _publicationValue(baseline);

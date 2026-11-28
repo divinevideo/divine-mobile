@@ -735,6 +735,11 @@ class CuratedListRepository {
   /// does not cache the revision it read.
   int _seriesForgets = 0;
 
+  /// The last cache write or delete of each series, by cache key. Each change
+  /// waits for the one before it, so a write already under way cannot land
+  /// after a later delete and restore the copy it dropped.
+  final Map<String, Future<void>> _seriesCacheChanges = {};
+
   static String _seriesCacheKey(String seriesCoordinate) =>
       'global:series-list:v1:$seriesCoordinate';
 
@@ -780,7 +785,8 @@ class CuratedListRepository {
   ///
   /// A relay read already in flight still answers the lookups waiting on it,
   /// but it may predate the change, so it neither caches what it read nor
-  /// answers a later lookup.
+  /// answers a later lookup. A cache write already under way finishes first,
+  /// and its copy is dropped too.
   ///
   /// Never throws: a cache that cannot drop the copy keeps it until its TTL
   /// expires.
@@ -843,19 +849,40 @@ class CuratedListRepository {
     ]).firstOrNull;
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
     if (list == null || !list.isSeries) return null;
-    if (_seriesForgets != forgetsBefore) return list;
 
-    try {
-      await CacheSync.write(
-        key: key,
-        value: list,
-        toJson: (list) => jsonEncode(list.toJson()),
-        ttl: kSeriesListCacheTtl,
-      );
-    } on Object {
-      // Not cached: the next read asks the relays again.
-    }
+    await _changeCachedSeries(key, () async {
+      if (_seriesForgets != forgetsBefore) return;
+      try {
+        await CacheSync.write(
+          key: key,
+          value: list,
+          toJson: (list) => jsonEncode(list.toJson()),
+          ttl: kSeriesListCacheTtl,
+        );
+      } on Object {
+        // Not cached: the next read asks the relays again.
+      }
+    });
     return list;
+  }
+
+  /// Runs [change] to the cached copy at [key] once the changes to it that
+  /// started earlier have finished. [change] must not throw.
+  Future<void> _changeCachedSeries(
+    String key,
+    Future<void> Function() change,
+  ) async {
+    final earlier = _seriesCacheChanges[key];
+    final current = earlier == null ? change() : earlier.then((_) => change());
+    _seriesCacheChanges[key] = current;
+    try {
+      await current;
+    } finally {
+      if (identical(_seriesCacheChanges[key], current)) {
+        // The removed change is current itself, already awaited.
+        unawaited(_seriesCacheChanges.remove(key));
+      }
+    }
   }
 
   Future<CuratedList?> _readCachedSeries(String key) async {
@@ -870,14 +897,15 @@ class CuratedListRepository {
     }
   }
 
-  Future<void> _forgetCachedSeries(String key) async {
-    try {
-      await CacheSync.invalidate(key);
-    } on Object {
-      // A copy left behind expires with its TTL, and a lookup it lacks the
-      // episode for reads the relays anyway.
-    }
-  }
+  Future<void> _forgetCachedSeries(String key) =>
+      _changeCachedSeries(key, () async {
+        try {
+          await CacheSync.invalidate(key);
+        } on Object {
+          // A copy left behind expires with its TTL, and a lookup it lacks
+          // the episode for reads the relays anyway.
+        }
+      });
 
   // ---------------------------------------------------------------------------
   // Lifecycle

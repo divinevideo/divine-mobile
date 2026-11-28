@@ -21,6 +21,25 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
+/// Holds every write until [releaseWrites] completes, as a slow disk would.
+class _HeldWritesCacheDao extends FakeCacheDao {
+  _HeldWritesCacheDao({super.now});
+
+  final writeStarted = Completer<void>();
+  final releaseWrites = Completer<void>();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {
+    if (!writeStarted.isCompleted) writeStarted.complete();
+    await releaseWrites.future;
+    await super.write(key: key, payload: payload, ttl: ttl);
+  }
+}
+
 void main() {
   group('CuratedListRepository.fetchSeriesContaining', () {
     final author = 'a' * 64;
@@ -362,6 +381,34 @@ void main() {
 
         expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
         expect(reads, equals(2));
+      });
+
+      test('drops a copy whose write was already under way', () async {
+        final dao = _HeldWritesCacheDao(now: () => now);
+        await CacheSync.init(dao: dao);
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final repository = createRepository();
+
+        final earlier = fetch(repository, episode1);
+        await dao.writeStarted.future;
+        final forgetting = repository.forgetSeries(seriesCoordinate);
+        await pumpEventQueue();
+        dao.releaseWrites.complete();
+        expect((await earlier)?.seriesEpisodes, equals([episode1, episode2]));
+        await forgetting;
+
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads(), equals(2));
       });
 
       test('completes when the cache cannot drop the copy', () async {

@@ -109,12 +109,20 @@ void main() {
     }
 
     /// The series as another of the owner's devices published it, holding
-    /// [episodes], one second after this device's newest revision.
+    /// [episodes], one second after this device's newest revision. Unless
+    /// [marked], that device made it an ordinary list.
     Future<Event> publishedElsewhere(
       CuratedList series,
-      List<String> episodes,
-    ) async {
-      final revision = series.copyWith(videoEventIds: episodes);
+      List<String> episodes, {
+      bool marked = true,
+    }) async {
+      final revision = series.copyWith(
+        videoEventIds: episodes,
+        preservedTags: [
+          for (final tag in series.preservedTags)
+            if (marked || tag.first != 'series') tag,
+        ],
+      );
       final event = Event(
         _owner,
         30005,
@@ -328,6 +336,41 @@ void main() {
           expect(await service.retryListSync(series.id), isTrue);
           expect(sent, hasLength(2));
           expect(addressTags(sent.last), equals([_episode1]));
+        });
+
+        test('does not send the draft episode once another device made the '
+            'series an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          failCurrentVersionReads();
+          await service.appendToSeries(series.id, _episode1);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+
+          expect(await service.retryListSync(series.id), isFalse);
+
+          expect(sent, hasLength(1));
+          expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
+        });
+
+        test('does not resend a refused episode once another device made the '
+            'series an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(rejectedOutcome);
+          await service.appendToSeries(series.id, _episode1);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+          answerPublishes(acceptedOutcome);
+          final sentBefore = sent.length;
+
+          expect(await service.retryListSync(series.id), isFalse);
+
+          expect(sent, hasLength(sentBefore));
+          expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
         });
       });
 

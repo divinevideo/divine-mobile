@@ -47,6 +47,39 @@ void main() {
       expect(renamed.isSeries, isTrue);
       expect(renamed.videoEventIds, [a, b]);
     });
+    test('an episode change waits for review if the list stopped being a '
+        'public series', () {
+      final series = base.copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      CuratedList? replayOnSeries(CuratedList desired, CuratedList remote) =>
+          CuratedListDraftReconciler.reconcile(
+            CuratedListDraftReconciler.stage(series, desired),
+            remote,
+          );
+      final appended = series.copyWith(videoEventIds: [a, b, c]);
+
+      expect(replayOnSeries(appended, base), isNull);
+      expect(
+        replayOnSeries(appended, series.copyWith(isPublic: false)),
+        isNull,
+      );
+
+      final renamed = replayOnSeries(series.copyWith(name: 'Renamed'), base)!;
+      expect(renamed.name, 'Renamed');
+      expect(renamed.isSeries, isFalse);
+      expect(renamed.videoEventIds, [a, b]);
+
+      final private = series.copyWith(isPublic: false);
+      final madePrivate = replayOnSeries(
+        appended.copyWith(isPublic: false),
+        private,
+      )!;
+      expect(madePrivate.isPublic, isFalse);
+      expect(madePrivate.videoEventIds, [a, b, c]);
+    });
     test('an edit to a list that already was a series still replays', () {
       final series = base.copyWith(
         preservedTags: const [
