@@ -102,6 +102,7 @@ void main() {
     setUpAll(() {
       registerFallbackValue(const TimelineOverlayItemSelected(null));
       registerFallbackValue(const ClipEditorEditingStopped());
+      registerFallbackValue(const VideoEditorSeekRequested(Duration.zero));
       registerFallbackValue(const AudioSourceConfig.file(''));
       registerFallbackValue(Duration.zero);
     });
@@ -1562,32 +1563,49 @@ void main() {
         },
       );
 
-      testWidgets(
-        'edit reopens the filter editor on a filter committed with its '
-        'settings',
-        (tester) async {
+      for (final (description, playhead, seeksToFilter) in const [
+        (
+          'keeps the playhead inside the filter window',
+          Duration(seconds: 2),
+          false,
+        ),
+        ('seeks into a filter ahead of the playhead', Duration.zero, true),
+        ('seeks into a filter when at its end', Duration(seconds: 4), true),
+      ]) {
+        testWidgets('edit reopens the filter and $description', (tester) async {
           final filterBloc = VideoEditorFilterBloc();
           addTearDown(filterBloc.close);
+          final playTime = ValueNotifier(playhead);
+          addTearDown(playTime.dispose);
           final committed = EditedFilter(
             preset: editorFilterNamed('Crema')!,
             values: const {'temperature': -0.1},
             opacity: 0.7,
           );
-          final filterA = FilterState(
+          const item = TimelineOverlayItem(
             id: 'filter-a',
+            type: TimelineOverlayType.filter,
+            startTime: Duration(seconds: 1),
+            endTime: Duration(seconds: 4),
+          );
+          final filterA = FilterState(
+            id: item.id,
             name: 'Crema',
+            startTime: item.startTime,
+            endTime: item.endTime,
+            enterDuration: const Duration(seconds: 1),
             meta: committed.toMeta(),
           );
           when(() => mockStateManager.activeFilters).thenReturn([filterA]);
           when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
-          const item = TimelineOverlayItem(
-            id: 'filter-a',
-            type: TimelineOverlayType.filter,
-            startTime: Duration.zero,
-            endTime: Duration(seconds: 5),
-          );
           await tester.pumpWidget(
-            buildWithEditor(item, mockEditor, mainBloc, filterBloc: filterBloc),
+            buildWithEditor(
+              item,
+              mockEditor,
+              mainBloc,
+              filterBloc: filterBloc,
+              playTime: playTime,
+            ),
           );
 
           await tester.tap(
@@ -1597,11 +1615,23 @@ void main() {
           );
           await tester.pump();
 
-          verify(() => mockEditor.openFilterEditor()).called(1);
-          expect(filterBloc.state.editingFilterId, 'filter-a');
+          if (seeksToFilter) {
+            verifyInOrder([
+              () => mainBloc.add(
+                const VideoEditorSeekRequested(Duration(milliseconds: 2500)),
+              ),
+              () => mockEditor.openFilterEditor(),
+            ]);
+          } else {
+            verifyNever(
+              () => mainBloc.add(any(that: isA<VideoEditorSeekRequested>())),
+            );
+            verify(() => mockEditor.openFilterEditor()).called(1);
+          }
+          expect(filterBloc.state.editingFilterId, item.id);
           expect(filterBloc.state.edited, committed);
-        },
-      );
+        });
+      }
 
       testWidgets(
         'offers no edit for a filter committed without its settings',

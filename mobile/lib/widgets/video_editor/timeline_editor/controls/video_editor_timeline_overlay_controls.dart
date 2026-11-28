@@ -574,16 +574,25 @@ class _FilterOverlayControls extends StatelessWidget {
         committed != null && EditedFilter.fromMeta(committed.meta) != null;
     return VideoEditorTimelineControls(
       onDelete: () => _removeFilter(context: context),
-      onEdit: canEdit
-          ? () => openFilterEditor(
-              context.read<VideoEditorFilterBloc>(),
-              scope,
-              editFilterId: item.id,
-            )
-          : null,
+      onEdit: canEdit ? () => _editFilter(context, scope) : null,
       onDuplicated: () => _duplicateFilter(context: context),
       onSplit: () => _splitFilter(context: context),
       onDone: () => TimelineOverlayControls._deselect(context),
+    );
+  }
+
+  void _editFilter(BuildContext context, VideoEditorScope scope) {
+    final playhead = scope.playTimeNotifier.value;
+    if (!item.showsAt(playhead) && item.duration > Duration.zero) {
+      // Sample inside the window, where a filter can be seen even when its
+      // start and end fade to the unfiltered image.
+      final sample = item.startTime + item.duration ~/ 2;
+      context.read<VideoEditorMainBloc>().add(VideoEditorSeekRequested(sample));
+    }
+    openFilterEditor(
+      context.read<VideoEditorFilterBloc>(),
+      scope,
+      editFilterId: item.id,
     );
   }
 
