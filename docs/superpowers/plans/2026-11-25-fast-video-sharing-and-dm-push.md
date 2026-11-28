@@ -49,7 +49,7 @@ The A2–A7 and B3a checklists retain the original implementation steps for refe
 - Keep NIP-17 gift wraps, the structured video citation (`q` tag plus `nostr:` URI), the canonical URL fallback, `skipNip04Fallback: true`, and account-owned retries keyed by rumor id.
 - Apply message requests, blocks, applicable mute rules, protected-minor restrictions and media safety rules at every entry point. A push is an untrusted navigation hint.
 - Share and DM push analytics carry no sender, recipient, thread, wrap, rumor or content identifiers, including through common event envelopes and existing share-attributed playback hooks. Honor the existing analytics consent gate.
-- Use the current generic DM push wire payload during rollout. Its seven data keys are `type`, `eventId`, `receiverPubkey`, `receiverNpub`, `eventKind`, `title` and `body`. Send and retain only the operational metadata needed by the approved privacy model.
+- Use the current generic DM push payload during rollout. Its seven application fields are `type`, `eventId`, `receiverPubkey`, `receiverNpub`, `eventKind`, `title` and `body`. The delivery layer also includes `deliveryTtlSeconds`, and APNs places `title` and `body` in `aps.alert`. Send and retain only the operational metadata needed by the approved privacy model.
 - User DM push stays off until the open Part B decisions, B0 staging proof and B5 matrix are complete.
 - Localize new copy and semantic labels. Cover touch targets, focus order, screen-reader announcements, dark and light appearance, and reduced motion. Run Flutter commands from `mobile/` unless a package directory is specified. Run Drift and typed route generation for their respective source changes and commit the generated files during implementation.
 
@@ -498,7 +498,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - `61st contact push in an hour is capped`;
   - `switch off delivers nothing`;
   - `recipient with 1059 disabled receives nothing`;
-  - `payload contains exactly the seven allowed data keys with generic title and body`; check any approved collapse value in the transport headers or config separately;
+  - `serialized FCM and APNs payloads contain only the allowed application fields and existing TTL metadata, with generic title and body`; check any approved collapse value in the transport headers or config separately;
   - `2001 hashes keep 2000 and count the overflow`;
   - `no ticket or hash in captured logs`.
 - [ ] **Step 2: Implement and run** `cargo test`. Update the developer guide.
