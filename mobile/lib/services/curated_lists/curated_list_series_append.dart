@@ -112,12 +112,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
 
   /// Runs in the series' mutation queue, after its relay read.
   Future<SeriesAppendResult> _appendEpisode(
-    String seriesId,
+    String authorScopedId,
     String episodeCoordinate,
     String owner,
   ) async {
     if (!_isCurrent(owner)) return const SeriesAppendFailed();
-    final series = getListById(seriesId);
+    final series = getListById(authorScopedId);
     if (series == null || !_isSeriesOwnedBy(owner, series)) {
       return const SeriesAppendSeriesUnavailable();
     }
@@ -135,7 +135,7 @@ extension _CuratedListSeriesAppend on CuratedListService {
     } on Object catch (error, stackTrace) {
       // A series that cannot be changed must not fail the video's publish.
       Log.error(
-        'Appending $episodeCoordinate to series $seriesId failed',
+        'Appending $episodeCoordinate to series $authorScopedId failed',
         name: 'CuratedListService',
         category: LogCategory.system,
         error: error,
@@ -144,11 +144,11 @@ extension _CuratedListSeriesAppend on CuratedListService {
       return const SeriesAppendFailed();
     }
     if (!_isCurrent(owner)) return const SeriesAppendFailed();
-    final current = getListById(seriesId);
+    final current = getListById(authorScopedId);
     if (accepted && current != null) return SeriesEpisodeAppended(current);
 
     // Only what this device durably saved counts as appended locally.
-    final saved = _cacheStore.acknowledgedList(seriesId);
+    final saved = _cacheStore.acknowledgedList(authorScopedId);
     if (saved == null || !saved.videoEventIds.contains(episodeCoordinate)) {
       return const SeriesAppendFailed();
     }
@@ -158,7 +158,8 @@ extension _CuratedListSeriesAppend on CuratedListService {
   /// Whether [coordinate] addresses a kind-34236 video by [owner], the only
   /// kind of reference [CuratedList.seriesEpisodes] counts as an episode.
   bool _isEpisodeBy(String owner, String coordinate) {
-    final prefix = '${NIP71VideoKinds.addressableShortVideo}:$owner:';
+    final prefix =
+        '${NIP71VideoKinds.addressableShortVideo}:${owner.toLowerCase()}:';
     return coordinate.length > prefix.length && coordinate.startsWith(prefix);
   }
 
