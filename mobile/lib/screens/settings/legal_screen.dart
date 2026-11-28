@@ -5,6 +5,8 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -28,80 +30,103 @@ class LegalScreen extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
+          child: SettingsSearchList(
             children: [
-              DivineListTile(
-                leading: Icon(
-                  Icons.description,
-                  size: DivineIcon.scaleSize(context, 24),
-                  color: context.vineColors.accentPositive,
-                ),
-                title: l10n.legalTermsOfService,
-                subtitle: l10n.legalTermsOfServiceSubtitle,
-                trailingIcon: DivineIconName.arrowUpRight,
-                trailingIconSize: 20,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/terms',
-                  l10n.legalTermsOfService,
-                ),
-              ),
-              DivineListTile(
-                leading: Icon(
-                  Icons.privacy_tip,
-                  size: DivineIcon.scaleSize(context, 24),
-                  color: context.vineColors.accentPositive,
-                ),
-                title: l10n.legalPrivacyPolicy,
-                subtitle: l10n.legalPrivacyPolicySubtitle,
-                trailingIcon: DivineIconName.arrowUpRight,
-                trailingIconSize: 20,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/privacy',
-                  l10n.legalPrivacyPolicy,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.legalTermsOfService.name,
+                child: DivineListTile(
+                  leading: Icon(
+                    Icons.description,
+                    size: DivineIcon.scaleSize(context, 24),
+                    color: context.vineColors.accentPositive,
+                  ),
+                  title: SettingsSearchItem.legalTermsOfService.title(
+                    context.l10n,
+                  ),
+                  subtitle: l10n.legalTermsOfServiceSubtitle,
+                  trailingIcon: DivineIconName.arrowUpRight,
+                  trailingIconSize: 20,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/terms',
+                    l10n.legalTermsOfService,
+                  ),
                 ),
               ),
-              DivineListTile(
-                icon: DivineIconName.shieldCheck,
-                iconColor: context.vineColors.accentPositive,
-                title: l10n.legalSafetyStandards,
-                subtitle: l10n.legalSafetyStandardsSubtitle,
-                trailingIcon: DivineIconName.arrowUpRight,
-                trailingIconSize: 20,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/safety',
-                  l10n.legalSafetyStandards,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.legalPrivacyPolicy.name,
+                child: DivineListTile(
+                  leading: Icon(
+                    Icons.privacy_tip,
+                    size: DivineIcon.scaleSize(context, 24),
+                    color: context.vineColors.accentPositive,
+                  ),
+                  title: SettingsSearchItem.legalPrivacyPolicy.title(
+                    context.l10n,
+                  ),
+                  subtitle: l10n.legalPrivacyPolicySubtitle,
+                  trailingIcon: DivineIconName.arrowUpRight,
+                  trailingIconSize: 20,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/privacy',
+                    l10n.legalPrivacyPolicy,
+                  ),
                 ),
               ),
-              DivineListTile(
-                leading: Icon(
-                  Icons.copyright,
-                  size: DivineIcon.scaleSize(context, 24),
-                  color: context.vineColors.accentPositive,
-                ),
-                title: l10n.legalDmca,
-                subtitle: l10n.legalDmcaSubtitle,
-                trailingIcon: DivineIconName.arrowUpRight,
-                trailingIconSize: 20,
-                onTap: () => _launchUrl(
-                  context,
-                  'https://divine.video/dmca',
-                  l10n.legalDmca,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.legalSafetyStandards.name,
+                child: DivineListTile(
+                  icon: DivineIconName.shieldCheck,
+                  iconColor: context.vineColors.accentPositive,
+                  title: SettingsSearchItem.legalSafetyStandards.title(
+                    context.l10n,
+                  ),
+                  subtitle: l10n.legalSafetyStandardsSubtitle,
+                  trailingIcon: DivineIconName.arrowUpRight,
+                  trailingIconSize: 20,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/safety',
+                    l10n.legalSafetyStandards,
+                  ),
                 ),
               ),
-              DivineListTile(
-                leading: Icon(
-                  Icons.source,
-                  size: DivineIcon.scaleSize(context, 24),
-                  color: context.vineColors.accentPositive,
+              SettingsSearchTarget(
+                id: SettingsSearchItem.legalDmca.name,
+                child: DivineListTile(
+                  leading: Icon(
+                    Icons.copyright,
+                    size: DivineIcon.scaleSize(context, 24),
+                    color: context.vineColors.accentPositive,
+                  ),
+                  title: SettingsSearchItem.legalDmca.title(context.l10n),
+                  subtitle: l10n.legalDmcaSubtitle,
+                  trailingIcon: DivineIconName.arrowUpRight,
+                  trailingIconSize: 20,
+                  onTap: () => _launchUrl(
+                    context,
+                    'https://divine.video/dmca',
+                    l10n.legalDmca,
+                  ),
                 ),
-                title: l10n.legalOpenSourceLicenses,
-                subtitle: l10n.legalOpenSourceLicensesSubtitle,
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: l10n.legalAppName,
+              ),
+              SettingsSearchTarget(
+                id: SettingsSearchItem.legalOpenSourceLicenses.name,
+                child: DivineListTile(
+                  leading: Icon(
+                    Icons.source,
+                    size: DivineIcon.scaleSize(context, 24),
+                    color: context.vineColors.accentPositive,
+                  ),
+                  title: SettingsSearchItem.legalOpenSourceLicenses.title(
+                    context.l10n,
+                  ),
+                  subtitle: l10n.legalOpenSourceLicensesSubtitle,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: l10n.legalAppName,
+                  ),
                 ),
               ),
             ],

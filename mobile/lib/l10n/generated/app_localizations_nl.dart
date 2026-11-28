@@ -17646,4 +17646,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Verder kijken';
+
+  @override
+  String get settingsSearchHint => 'Instellingen doorzoeken';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Geen instellingen gevonden. Probeer een ander woord.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'thema donkere modus lichte modus kleuren';
 }

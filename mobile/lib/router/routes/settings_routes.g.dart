@@ -114,10 +114,15 @@ RouteBase get $settingsAccountRouteData => GoRouteData.$route(
 
 mixin $SettingsAccountRouteData on GoRouteData {
   static SettingsAccountRouteData _fromState(GoRouterState state) =>
-      const SettingsAccountRouteData();
+      SettingsAccountRouteData(setting: state.uri.queryParameters['setting']);
+
+  SettingsAccountRouteData get _self => this as SettingsAccountRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/account');
+  String get location => GoRouteData.$location(
+    '/settings/account',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -142,10 +147,15 @@ RouteBase get $viewingSettingsRouteData => GoRouteData.$route(
 
 mixin $ViewingSettingsRouteData on GoRouteData {
   static ViewingSettingsRouteData _fromState(GoRouterState state) =>
-      const ViewingSettingsRouteData();
+      ViewingSettingsRouteData(setting: state.uri.queryParameters['setting']);
+
+  ViewingSettingsRouteData get _self => this as ViewingSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/viewing');
+  String get location => GoRouteData.$location(
+    '/settings/viewing',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -198,10 +208,15 @@ RouteBase get $creatingSettingsRouteData => GoRouteData.$route(
 
 mixin $CreatingSettingsRouteData on GoRouteData {
   static CreatingSettingsRouteData _fromState(GoRouterState state) =>
-      const CreatingSettingsRouteData();
+      CreatingSettingsRouteData(setting: state.uri.queryParameters['setting']);
+
+  CreatingSettingsRouteData get _self => this as CreatingSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/creating');
+  String get location => GoRouteData.$location(
+    '/settings/creating',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -254,10 +269,18 @@ RouteBase get $nostrNetworkSettingsRouteData => GoRouteData.$route(
 
 mixin $NostrNetworkSettingsRouteData on GoRouteData {
   static NostrNetworkSettingsRouteData _fromState(GoRouterState state) =>
-      const NostrNetworkSettingsRouteData();
+      NostrNetworkSettingsRouteData(
+        setting: state.uri.queryParameters['setting'],
+      );
+
+  NostrNetworkSettingsRouteData get _self =>
+      this as NostrNetworkSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/connections/nostr');
+  String get location => GoRouteData.$location(
+    '/settings/connections/nostr',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -282,10 +305,15 @@ RouteBase get $helpAboutSettingsRouteData => GoRouteData.$route(
 
 mixin $HelpAboutSettingsRouteData on GoRouteData {
   static HelpAboutSettingsRouteData _fromState(GoRouterState state) =>
-      const HelpAboutSettingsRouteData();
+      HelpAboutSettingsRouteData(setting: state.uri.queryParameters['setting']);
+
+  HelpAboutSettingsRouteData get _self => this as HelpAboutSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/help-about');
+  String get location => GoRouteData.$location(
+    '/settings/help-about',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -619,10 +647,15 @@ RouteBase get $legalRouteData => GoRouteData.$route(
 
 mixin $LegalRouteData on GoRouteData {
   static LegalRouteData _fromState(GoRouterState state) =>
-      const LegalRouteData();
+      LegalRouteData(setting: state.uri.queryParameters['setting']);
+
+  LegalRouteData get _self => this as LegalRouteData;
 
   @override
-  String get location => GoRouteData.$location('/legal');
+  String get location => GoRouteData.$location(
+    '/legal',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -761,10 +794,17 @@ RouteBase get $appearanceSettingsRouteData => GoRouteData.$route(
 
 mixin $AppearanceSettingsRouteData on GoRouteData {
   static AppearanceSettingsRouteData _fromState(GoRouterState state) =>
-      const AppearanceSettingsRouteData();
+      AppearanceSettingsRouteData(
+        setting: state.uri.queryParameters['setting'],
+      );
+
+  AppearanceSettingsRouteData get _self => this as AppearanceSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/appearance-settings');
+  String get location => GoRouteData.$location(
+    '/appearance-settings',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -789,10 +829,15 @@ RouteBase get $storageManagementRouteData => GoRouteData.$route(
 
 mixin $StorageManagementRouteData on GoRouteData {
   static StorageManagementRouteData _fromState(GoRouterState state) =>
-      const StorageManagementRouteData();
+      StorageManagementRouteData(setting: state.uri.queryParameters['setting']);
+
+  StorageManagementRouteData get _self => this as StorageManagementRouteData;
 
   @override
-  String get location => GoRouteData.$location('/storage-management');
+  String get location => GoRouteData.$location(
+    '/storage-management',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1098,10 +1143,18 @@ RouteBase get $notificationSettingsRouteData => GoRouteData.$route(
 
 mixin $NotificationSettingsRouteData on GoRouteData {
   static NotificationSettingsRouteData _fromState(GoRouterState state) =>
-      const NotificationSettingsRouteData();
+      NotificationSettingsRouteData(
+        setting: state.uri.queryParameters['setting'],
+      );
+
+  NotificationSettingsRouteData get _self =>
+      this as NotificationSettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/notification-settings');
+  String get location => GoRouteData.$location(
+    '/notification-settings',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1182,10 +1235,15 @@ RouteBase get $safetySettingsRouteData => GoRouteData.$route(
 
 mixin $SafetySettingsRouteData on GoRouteData {
   static SafetySettingsRouteData _fromState(GoRouterState state) =>
-      const SafetySettingsRouteData();
+      SafetySettingsRouteData(setting: state.uri.queryParameters['setting']);
+
+  SafetySettingsRouteData get _self => this as SafetySettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/safety-settings');
+  String get location => GoRouteData.$location(
+    '/safety-settings',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);
@@ -1210,10 +1268,15 @@ RouteBase get $privacySettingsRouteData => GoRouteData.$route(
 
 mixin $PrivacySettingsRouteData on GoRouteData {
   static PrivacySettingsRouteData _fromState(GoRouterState state) =>
-      const PrivacySettingsRouteData();
+      PrivacySettingsRouteData(setting: state.uri.queryParameters['setting']);
+
+  PrivacySettingsRouteData get _self => this as PrivacySettingsRouteData;
 
   @override
-  String get location => GoRouteData.$location('/settings/privacy');
+  String get location => GoRouteData.$location(
+    '/settings/privacy',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

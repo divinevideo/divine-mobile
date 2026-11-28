@@ -8043,5 +8043,8 @@
   "findPeopleEmpty": "Hiện chưa có thêm gợi ý. Hãy thử tìm kiếm ai đó.",
   "findPeopleDismiss": "Ẩn gợi ý",
   "findPeopleLoadMore": "Tải thêm",
-  "findPeopleContinueWatching": "Tiếp tục xem"
+  "findPeopleContinueWatching": "Tiếp tục xem",
+  "settingsSearchHint": "Tìm trong cài đặt",
+  "settingsSearchNoResults": "Không tìm thấy cài đặt. Thử từ khác nhé.",
+  "settingsSearchAppearanceKeywords": "chủ đề chế độ tối chế độ sáng màu sắc"
 }

@@ -1,0 +1,119 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
+
+void main() {
+  group(SettingsSearchCubit, () {
+    late SettingsSearchCubit cubit;
+
+    setUp(() => cubit = SettingsSearchCubit());
+    tearDown(() => cubit.close());
+
+    test('ranks exact titles, prefixes, title words, then synonyms', () {
+      const exact = SettingsSearchEntry(
+        id: 'exact',
+        title: 'Audio',
+        breadcrumb: 'Create',
+      );
+      const prefix = SettingsSearchEntry(
+        id: 'prefix',
+        title: 'Audio sharing',
+        breadcrumb: 'Create',
+      );
+      const words = SettingsSearchEntry(
+        id: 'words',
+        title: 'Share audio',
+        breadcrumb: 'Create',
+      );
+      const synonym = SettingsSearchEntry(
+        id: 'synonym',
+        title: 'Sound',
+        breadcrumb: 'Create',
+        keywords: 'audio',
+      );
+      cubit
+        ..updateEntries([synonym, words, prefix, exact])
+        ..search('audio');
+      expect(cubit.state.results, [exact, prefix, words, synonym]);
+    });
+
+    test('normalizes case, whitespace and composed or decomposed accents', () {
+      const entry = SettingsSearchEntry(
+        id: 'notifications',
+        title: 'Préférences vidéo',
+        breadcrumb: 'Paramètres',
+      );
+      cubit.updateEntries([entry]);
+      for (final query in [
+        '  VIDEO   preferences  ',
+        'pre\u0301fe\u0301rences',
+        'VIDÉO',
+      ]) {
+        cubit.search(query);
+        expect(cubit.state.results, [entry], reason: query);
+      }
+    });
+
+    test('matches CJK substrings without requiring word boundaries', () {
+      const entry = SettingsSearchEntry(
+        id: 'language',
+        title: '应用语言',
+        breadcrumb: '设置',
+      );
+      cubit
+        ..updateEntries([entry])
+        ..search('语言');
+      expect(cubit.state.results, [entry]);
+    });
+
+    test(
+      'requires every query word and does not match unrelated breadcrumbs',
+      () {
+        cubit
+          ..updateEntries([
+            const SettingsSearchEntry(
+              id: 'audio',
+              title: 'Audio',
+              breadcrumb: 'Creating',
+              keywords: 'reuse',
+            ),
+          ])
+          ..search('audio reuse');
+        expect(cubit.state.results, hasLength(1));
+        cubit.search('audio missing');
+        expect(cubit.state.results, isEmpty);
+        cubit.search('Creating');
+        expect(cubit.state.results, isEmpty);
+      },
+    );
+
+    test('refreshes localized and available entries without losing query', () {
+      const english = SettingsSearchEntry(
+        id: 'appearance',
+        title: 'Appearance',
+        breadcrumb: 'App',
+      );
+      const french = SettingsSearchEntry(
+        id: 'appearance',
+        title: 'Apparence',
+        breadcrumb: 'Appli',
+      );
+      cubit
+        ..updateEntries([english])
+        ..search('app');
+      expect(cubit.state.results, [english]);
+      cubit.updateEntries([french]);
+      expect(cubit.state.query, 'app');
+      expect(cubit.state.results, [french]);
+      cubit.updateEntries([]);
+      expect(cubit.state.results, isEmpty);
+    });
+
+    test('empty and cleared queries restore normal Settings', () {
+      cubit.search('missing');
+      expect(cubit.state.isSearching, isTrue);
+      expect(cubit.state.results, isEmpty);
+      cubit.search('  ');
+      expect(cubit.state.isSearching, isFalse);
+    });
+  });
+}

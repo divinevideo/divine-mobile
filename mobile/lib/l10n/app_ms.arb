@@ -8043,5 +8043,8 @@
   "findPeopleEmpty": "Tiada lagi cadangan buat masa ini. Cuba cari seseorang.",
   "findPeopleDismiss": "Abaikan cadangan",
   "findPeopleLoadMore": "Muat lagi",
-  "findPeopleContinueWatching": "Teruskan menonton"
+  "findPeopleContinueWatching": "Teruskan menonton",
+  "settingsSearchHint": "Cari tetapan",
+  "settingsSearchNoResults": "Tiada tetapan ditemui. Cuba perkataan lain.",
+  "settingsSearchAppearanceKeywords": "tema mod gelap mod cerah warna"
 }

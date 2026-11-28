@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Belum ada saran lain. Coba cari seseorang.",
   "findPeopleDismiss": "Abaikan saran",
   "findPeopleLoadMore": "Muat lagi",
-  "findPeopleContinueWatching": "Terus menonton"
+  "findPeopleContinueWatching": "Terus menonton",
+  "settingsSearchHint": "Cari pengaturan",
+  "settingsSearchNoResults": "Pengaturan tidak ditemukan. Coba kata lain.",
+  "settingsSearchAppearanceKeywords": "tema mode gelap mode terang warna"
 }

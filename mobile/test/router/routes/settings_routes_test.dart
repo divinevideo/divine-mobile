@@ -56,6 +56,7 @@ import 'package:openvine/screens/settings/monetization_links_settings_screen.dar
 import 'package:openvine/screens/settings/nip05_settings_screen.dart';
 import 'package:openvine/screens/settings/nostr_settings_screen.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
@@ -559,7 +560,13 @@ void main() {
 
       for (final MapEntry(key: location, value: matcher) in screens.entries) {
         test('$location builds its screen', () {
-          expect(_build(location), matcher);
+          final screen = _build(location);
+          if (screen is SettingsSearchDestination) {
+            expect(screen.setting, isNull);
+            expect(screen.child, matcher);
+          } else {
+            expect(screen, matcher);
+          }
         });
       }
     });

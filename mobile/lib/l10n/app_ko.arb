@@ -6303,5 +6303,8 @@
   "findPeopleEmpty": "지금은 더 이상 추천이 없어요. 사람을 검색해 보세요.",
   "findPeopleDismiss": "추천 숨기기",
   "findPeopleLoadMore": "더 불러오기",
-  "findPeopleContinueWatching": "계속 시청하기"
+  "findPeopleContinueWatching": "계속 시청하기",
+  "settingsSearchHint": "설정 검색",
+  "settingsSearchNoResults": "설정을 찾을 수 없어요. 다른 단어로 검색해 보세요.",
+  "settingsSearchAppearanceKeywords": "테마 다크 모드 라이트 모드 색상"
 }

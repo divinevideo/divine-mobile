@@ -16770,4 +16770,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => '계속 시청하기';
+
+  @override
+  String get settingsSearchHint => '설정 검색';
+
+  @override
+  String get settingsSearchNoResults => '설정을 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get settingsSearchAppearanceKeywords => '테마 다크 모드 라이트 모드 색상';
 }

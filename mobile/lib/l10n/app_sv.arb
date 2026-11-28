@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Inga fler förslag just nu. Prova att söka efter någon.",
   "findPeopleDismiss": "Dölj förslaget",
   "findPeopleLoadMore": "Ladda fler",
-  "findPeopleContinueWatching": "Fortsätt titta"
+  "findPeopleContinueWatching": "Fortsätt titta",
+  "settingsSearchHint": "Sök i inställningar",
+  "settingsSearchNoResults": "Inga inställningar hittades. Prova ett annat ord.",
+  "settingsSearchAppearanceKeywords": "tema mörkt läge ljust läge färger"
 }

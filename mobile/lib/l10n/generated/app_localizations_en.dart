@@ -17670,4 +17670,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Keep watching';
+
+  @override
+  String get settingsSearchHint => 'Search settings';
+
+  @override
+  String get settingsSearchNoResults => 'No settings found. Try another word.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'theme dark mode light mode colors';
 }

@@ -17776,4 +17776,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Continua a guardare';
+
+  @override
+  String get settingsSearchHint => 'Cerca nelle impostazioni';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Nessuna impostazione trovata. Prova un’altra parola.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema modalità scura modalità chiara colori';
 }

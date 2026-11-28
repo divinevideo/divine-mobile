@@ -11,6 +11,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_content_label_name.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 
 /// Page: provides an [AccountContentLabelsCubit] scoped to this tile.
 class AccountContentLabelsTile extends ConsumerWidget {
@@ -34,35 +36,40 @@ class _AccountContentLabelsTileView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<AccountContentLabelsCubit, AccountContentLabelsState>(
       builder: (context, state) {
-        return ListTile(
-          leading: DivineIcon(
-            icon: DivineIconName.warning,
-            color: context.vineColors.accentPositive,
-          ),
-          title: Text(
-            context.l10n.contentPreferencesAccountLabels,
-            style: VineTheme.titleMediumFont(
-              color: context.vineColors.primaryText,
+        return SettingsSearchTarget(
+          id: SettingsSearchItem.contentPreferencesAccountLabels.name,
+          child: ListTile(
+            leading: DivineIcon(
+              icon: DivineIconName.warning,
+              color: context.vineColors.accentPositive,
             ),
-          ),
-          subtitle: Text(
-            state.labels.isNotEmpty
-                ? state.labels
-                      .map(
-                        (label) =>
-                            localizedContentLabelName(context.l10n, label),
-                      )
-                      .join(', ')
-                : context.l10n.contentPreferencesAccountLabelsEmpty,
-            style: VineTheme.bodyMediumFont(
+            title: Text(
+              SettingsSearchItem.contentPreferencesAccountLabels.title(
+                context.l10n,
+              ),
+              style: VineTheme.titleMediumFont(
+                color: context.vineColors.primaryText,
+              ),
+            ),
+            subtitle: Text(
+              state.labels.isNotEmpty
+                  ? state.labels
+                        .map(
+                          (label) =>
+                              localizedContentLabelName(context.l10n, label),
+                        )
+                        .join(', ')
+                  : context.l10n.contentPreferencesAccountLabelsEmpty,
+              style: VineTheme.bodyMediumFont(
+                color: context.vineColors.mutedText,
+              ),
+            ),
+            trailing: DivineIcon(
+              icon: DivineIconName.caretRight,
               color: context.vineColors.mutedText,
             ),
+            onTap: () => _selectLabels(context, state.labels),
           ),
-          trailing: DivineIcon(
-            icon: DivineIconName.caretRight,
-            color: context.vineColors.mutedText,
-          ),
-          onTap: () => _selectLabels(context, state.labels),
         );
       },
     );

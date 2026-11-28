@@ -44,6 +44,7 @@ import 'package:openvine/screens/settings/monetization_links_settings_screen.dar
 import 'package:openvine/screens/settings/nip05_settings_screen.dart';
 import 'package:openvine/screens/settings/nostr_settings_screen.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
@@ -104,11 +105,16 @@ class FeatureFlagRouteData extends GoRouteData with $FeatureFlagRouteData {
 )
 class SettingsAccountRouteData extends GoRouteData
     with $SettingsAccountRouteData {
-  const SettingsAccountRouteData();
+  const SettingsAccountRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SettingsScreen(accountOnly: true);
+      SettingsSearchDestination(
+        setting: setting,
+        child: const SettingsScreen(accountOnly: true),
+      );
 }
 
 @TypedGoRoute<ViewingSettingsRouteData>(
@@ -117,11 +123,16 @@ class SettingsAccountRouteData extends GoRouteData
 )
 class ViewingSettingsRouteData extends GoRouteData
     with $ViewingSettingsRouteData {
-  const ViewingSettingsRouteData();
+  const ViewingSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const ViewingSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const ViewingSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<AppPreferencesSettingsRouteData>(
@@ -143,11 +154,16 @@ class AppPreferencesSettingsRouteData extends GoRouteData
 )
 class CreatingSettingsRouteData extends GoRouteData
     with $CreatingSettingsRouteData {
-  const CreatingSettingsRouteData();
+  const CreatingSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const CreatingSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const CreatingSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<ConnectionsSettingsRouteData>(
@@ -170,11 +186,16 @@ class ConnectionsSettingsRouteData extends GoRouteData
 )
 class NostrNetworkSettingsRouteData extends GoRouteData
     with $NostrNetworkSettingsRouteData {
-  const NostrNetworkSettingsRouteData();
+  const NostrNetworkSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NostrSettingsScreen(networkOnly: true);
+      SettingsSearchDestination(
+        setting: setting,
+        child: const NostrSettingsScreen(networkOnly: true),
+      );
 }
 
 @TypedGoRoute<HelpAboutSettingsRouteData>(
@@ -183,11 +204,16 @@ class NostrNetworkSettingsRouteData extends GoRouteData
 )
 class HelpAboutSettingsRouteData extends GoRouteData
     with $HelpAboutSettingsRouteData {
-  const HelpAboutSettingsRouteData();
+  const HelpAboutSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const HelpAboutSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const HelpAboutSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<BadgesRouteData>(
@@ -389,11 +415,13 @@ class FeatureRequestRouteData extends GoRouteData
   name: LegalScreen.routeName,
 )
 class LegalRouteData extends GoRouteData with $LegalRouteData {
-  const LegalRouteData();
+  const LegalRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const LegalScreen();
+      SettingsSearchDestination(setting: setting, child: const LegalScreen());
 }
 
 @TypedGoRoute<ContentPreferencesRouteData>(
@@ -468,11 +496,16 @@ class ChangePasswordRouteData extends GoRouteData
 )
 class AppearanceSettingsRouteData extends GoRouteData
     with $AppearanceSettingsRouteData {
-  const AppearanceSettingsRouteData();
+  const AppearanceSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const AppearanceSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const AppearanceSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<StorageManagementRouteData>(
@@ -481,11 +514,16 @@ class AppearanceSettingsRouteData extends GoRouteData
 )
 class StorageManagementRouteData extends GoRouteData
     with $StorageManagementRouteData {
-  const StorageManagementRouteData();
+  const StorageManagementRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const StorageManagementPage();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const StorageManagementPage(),
+      );
 }
 
 @TypedGoRoute<MonetizationLinksSettingsRouteData>(
@@ -629,11 +667,16 @@ class BlossomSettingsRouteData extends GoRouteData
 )
 class NotificationSettingsRouteData extends GoRouteData
     with $NotificationSettingsRouteData {
-  const NotificationSettingsRouteData();
+  const NotificationSettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const NotificationSettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const NotificationSettingsScreen(),
+      );
 }
 
 @TypedGoRoute<KeyManagementRouteData>(
@@ -667,11 +710,16 @@ class RelayDiagnosticRouteData extends GoRouteData
 )
 class SafetySettingsRouteData extends GoRouteData
     with $SafetySettingsRouteData {
-  const SafetySettingsRouteData();
+  const SafetySettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const SafetySettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const SafetySettingsScreen(),
+      );
 }
 
 @TypedGoRoute<PrivacySettingsRouteData>(
@@ -680,11 +728,16 @@ class SafetySettingsRouteData extends GoRouteData
 )
 class PrivacySettingsRouteData extends GoRouteData
     with $PrivacySettingsRouteData {
-  const PrivacySettingsRouteData();
+  const PrivacySettingsRouteData({this.setting});
+
+  final String? setting;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
-      const PrivacySettingsScreen();
+      SettingsSearchDestination(
+        setting: setting,
+        child: const PrivacySettingsScreen(),
+      );
 }
 
 @TypedGoRoute<ContentFiltersRouteData>(

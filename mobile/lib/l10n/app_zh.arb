@@ -8043,5 +8043,8 @@
   "findPeopleEmpty": "暂时没有更多推荐。试着搜索某个人吧。",
   "findPeopleDismiss": "忽略推荐",
   "findPeopleLoadMore": "加载更多",
-  "findPeopleContinueWatching": "继续观看"
+  "findPeopleContinueWatching": "继续观看",
+  "settingsSearchHint": "搜索设置",
+  "settingsSearchNoResults": "未找到设置。试试其他词语。",
+  "settingsSearchAppearanceKeywords": "主题 深色模式 浅色模式 颜色"
 }

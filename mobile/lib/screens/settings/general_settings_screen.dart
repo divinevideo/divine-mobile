@@ -24,6 +24,8 @@ import 'package:openvine/screens/settings/app_language_screen.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
 import 'package:openvine/screens/settings/bluesky_settings_screen.dart';
 import 'package:openvine/screens/settings/crossposting_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
@@ -72,7 +74,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     color: context.vineColors.accentPositive,
                   ),
                   title: Text(
-                    context.l10n.settingsBlueskyPublishing,
+                    SettingsSearchItem.settingsBlueskyPublishing.title(
+                      context.l10n,
+                    ),
                     style: _titleStyleOf(context),
                   ),
                   subtitle: Text(
@@ -92,7 +96,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     color: context.vineColors.accentPositive,
                   ),
                   title: Text(
-                    context.l10n.settingsCrosspostingTitle,
+                    SettingsSearchItem.settingsCrosspostingTitle.title(
+                      context.l10n,
+                    ),
                     style: _titleStyleOf(context),
                   ),
                   subtitle: Text(
@@ -120,7 +126,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   color: context.vineColors.accentPositive,
                 ),
                 title: Text(
-                  context.l10n.appearanceSettingsTitle,
+                  SettingsSearchItem.appearanceSettingsTitle.title(
+                    context.l10n,
+                  ),
                   style: _titleStyleOf(context),
                 ),
                 subtitle: Text(
@@ -139,7 +147,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   color: context.vineColors.accentPositive,
                 ),
                 title: Text(
-                  context.l10n.settingsStorageTitle,
+                  SettingsSearchItem.settingsStorageTitle.title(context.l10n),
                   style: _titleStyleOf(context),
                 ),
                 trailing: DivineIcon(
@@ -156,7 +164,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     color: context.vineColors.accentPositive,
                   ),
                   title: Text(
-                    context.l10n.accountSettingsChangeEmail,
+                    SettingsSearchItem.accountSettingsChangeEmail.title(
+                      context.l10n,
+                    ),
                     style: _titleStyleOf(context),
                   ),
                   subtitle: Text(
@@ -175,7 +185,9 @@ class GeneralSettingsScreen extends ConsumerWidget {
                     color: context.vineColors.accentPositive,
                   ),
                   title: Text(
-                    context.l10n.accountSettingsChangePassword,
+                    SettingsSearchItem.accountSettingsChangePassword.title(
+                      context.l10n,
+                    ),
                     style: _titleStyleOf(context),
                   ),
                   subtitle: Text(
@@ -195,7 +207,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
                   color: context.vineColors.accentPositive,
                 ),
                 title: Text(
-                  context.l10n.verifyTitle,
+                  SettingsSearchItem.verifyTitle.title(context.l10n),
                   style: _titleStyleOf(context),
                 ),
                 subtitle: Text(
@@ -228,12 +240,18 @@ class ClosedCaptionsSetting extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final enabled = ref.watch(subtitleVisibilityProvider);
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.closedCaptioning,
-      title: context.l10n.generalSettingsClosedCaptions,
-      subtitle: context.l10n.generalSettingsClosedCaptionsSubtitle,
-      value: enabled,
-      onChanged: (_) => ref.read(subtitleVisibilityProvider.notifier).toggle(),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.generalSettingsClosedCaptions.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.closedCaptioning,
+        title: SettingsSearchItem.generalSettingsClosedCaptions.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.generalSettingsClosedCaptionsSubtitle,
+        value: enabled,
+        onChanged: (_) =>
+            ref.read(subtitleVisibilityProvider.notifier).toggle(),
+      ),
     );
   }
 }
@@ -249,18 +267,23 @@ class SquareVideosSetting extends ConsumerWidget {
     // the notifier — not the provider — is what reports a preference flip.
     return ListenableBuilder(
       listenable: service,
-      builder: (context, _) => DivineSwitchTile(
-        leadingIcon: DivineIconName.cropSquare,
-        title: context.l10n.generalSettingsVideoShapeSquareOnly,
-        subtitle: context.l10n.generalSettingsVideoShapeSquareOnlySubtitle,
-        value: service.preference == FeedAspectRatioPreference.squareOnly,
-        onChanged: (value) async {
-          await service.setPreference(
-            value
-                ? FeedAspectRatioPreference.squareOnly
-                : FeedAspectRatioPreference.squareAndPortrait,
-          );
-        },
+      builder: (context, _) => SettingsSearchTarget(
+        id: SettingsSearchItem.generalSettingsVideoShapeSquareOnly.name,
+        child: DivineSwitchTile(
+          leadingIcon: DivineIconName.cropSquare,
+          title: SettingsSearchItem.generalSettingsVideoShapeSquareOnly.title(
+            context.l10n,
+          ),
+          subtitle: context.l10n.generalSettingsVideoShapeSquareOnlySubtitle,
+          value: service.preference == FeedAspectRatioPreference.squareOnly,
+          onChanged: (value) async {
+            await service.setPreference(
+              value
+                  ? FeedAspectRatioPreference.squareOnly
+                  : FeedAspectRatioPreference.squareAndPortrait,
+            );
+          },
+        ),
       ),
     );
   }
@@ -282,26 +305,41 @@ class StatsVisibilitySettings extends ConsumerWidget {
       listenable: service,
       builder: (context, _) => Column(
         children: [
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.trendUp,
-            title: context.l10n.generalSettingsShowTotalLoops,
-            subtitle: context.l10n.generalSettingsShowTotalLoopsSubtitle,
-            value: service.showTotalLoops,
-            onChanged: service.setShowTotalLoops,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowTotalLoops.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.trendUp,
+              title: SettingsSearchItem.generalSettingsShowTotalLoops.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowTotalLoopsSubtitle,
+              value: service.showTotalLoops,
+              onChanged: service.setShowTotalLoops,
+            ),
           ),
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.repeat,
-            title: context.l10n.generalSettingsShowVideoLoops,
-            subtitle: context.l10n.generalSettingsShowVideoLoopsSubtitle,
-            value: service.showVideoLoops,
-            onChanged: service.setShowVideoLoops,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowVideoLoops.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.repeat,
+              title: SettingsSearchItem.generalSettingsShowVideoLoops.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowVideoLoopsSubtitle,
+              value: service.showVideoLoops,
+              onChanged: service.setShowVideoLoops,
+            ),
           ),
-          DivineSwitchTile(
-            leadingIcon: DivineIconName.timer,
-            title: context.l10n.generalSettingsShowPublishedDate,
-            subtitle: context.l10n.generalSettingsShowPublishedDateSubtitle,
-            value: service.showPublishedDate,
-            onChanged: service.setShowPublishedDate,
+          SettingsSearchTarget(
+            id: SettingsSearchItem.generalSettingsShowPublishedDate.name,
+            child: DivineSwitchTile(
+              leadingIcon: DivineIconName.timer,
+              title: SettingsSearchItem.generalSettingsShowPublishedDate.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.generalSettingsShowPublishedDateSubtitle,
+              value: service.showPublishedDate,
+              onChanged: service.setShowPublishedDate,
+            ),
           ),
         ],
       ),
@@ -325,15 +363,20 @@ class _AudioSharingSettingState extends ConsumerState<AudioSharingSetting> {
     );
     final isEnabled = audioSharingService.isAudioSharingEnabled;
 
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.musicNote,
-      title: context.l10n.contentPreferencesAudioSharing,
-      subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
-      value: isEnabled,
-      onChanged: (value) async {
-        await audioSharingService.setAudioSharingEnabled(value);
-        setState(() {});
-      },
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesAudioSharing.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.musicNote,
+        title: SettingsSearchItem.contentPreferencesAudioSharing.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
+        value: isEnabled,
+        onChanged: (value) async {
+          await audioSharingService.setAudioSharingEnabled(value);
+          setState(() {});
+        },
+      ),
     );
   }
 }
@@ -346,15 +389,20 @@ class HoldToRecordSetting extends ConsumerWidget {
     final service = ref.watch(holdToRecordPreferenceServiceProvider);
     final isEnabled = service.isHoldToRecordEnabled;
 
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.cameraRetro,
-      title: context.l10n.generalSettingsHoldToRecord,
-      subtitle: context.l10n.generalSettingsHoldToRecordSubtitle,
-      value: isEnabled,
-      onChanged: (value) async {
-        await service.setHoldToRecordEnabled(value);
-        ref.invalidate(holdToRecordPreferenceServiceProvider);
-      },
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.generalSettingsHoldToRecord.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.cameraRetro,
+        title: SettingsSearchItem.generalSettingsHoldToRecord.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.generalSettingsHoldToRecordSubtitle,
+        value: isEnabled,
+        onChanged: (value) async {
+          await service.setHoldToRecordEnabled(value);
+          ref.invalidate(holdToRecordPreferenceServiceProvider);
+        },
+      ),
     );
   }
 }
@@ -381,7 +429,7 @@ class AppLanguageSetting extends StatelessWidget {
             color: context.vineColors.accentPositive,
           ),
           title: Text(
-            context.l10n.settingsAppLanguage,
+            SettingsSearchItem.settingsAppLanguage.title(context.l10n),
             style: _titleStyleOf(context),
           ),
           subtitle: Text(subtitle, style: _subtitleStyleOf(context)),

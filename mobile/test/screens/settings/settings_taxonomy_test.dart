@@ -251,9 +251,39 @@ void main() {
       await tester.scrollUntilVisible(
         updateAvailable,
         300,
-        scrollable: find.byType(Scrollable),
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(updateAvailable, findsOneWidget);
+    });
+
+    testWidgets('search indexes available controls only after typing', (
+      tester,
+    ) async {
+      await setStandardSurface(tester);
+      await tester.pumpWidget(wrap(const SettingsScreen()));
+      await tester.pumpAndSettle();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.enterText(
+        find.byType(TextField),
+        l10n.generalSettingsClosedCaptions,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(DivineListTile, l10n.generalSettingsClosedCaptions),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.settingsWhatYouSeeTitle), findsOneWidget);
+      await tester.enterText(
+        find.byType(TextField),
+        l10n.remixSettingAllowTitle,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsSearchNoResults), findsOneWidget);
     });
 
     testWidgets('Settings hub offers a Privacy & safety row', (tester) async {
@@ -267,7 +297,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(l10n.settingsPrivacySafetyTitle),
         120,
-        scrollable: find.byType(Scrollable),
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(find.text(l10n.settingsPrivacySafetyTitle), findsOneWidget);
     });

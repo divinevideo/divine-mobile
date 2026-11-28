@@ -16551,4 +16551,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => '继续观看';
+
+  @override
+  String get settingsSearchHint => '搜索设置';
+
+  @override
+  String get settingsSearchNoResults => '未找到设置。试试其他词语。';
+
+  @override
+  String get settingsSearchAppearanceKeywords => '主题 深色模式 浅色模式 颜色';
 }

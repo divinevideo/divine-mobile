@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Nu mai sunt sugestii acum. Încearcă să cauți pe cineva.",
   "findPeopleDismiss": "Ascunde sugestia",
   "findPeopleLoadMore": "Încarcă mai mult",
-  "findPeopleContinueWatching": "Continuă vizionarea"
+  "findPeopleContinueWatching": "Continuă vizionarea",
+  "settingsSearchHint": "Caută în setări",
+  "settingsSearchNoResults": "Nu am găsit setări. Încearcă alt cuvânt.",
+  "settingsSearchAppearanceKeywords": "temă mod întunecat mod luminos culori"
 }

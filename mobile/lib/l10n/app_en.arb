@@ -15137,5 +15137,17 @@
   },
   "@findPeopleContinueWatching": {
     "description": "Button leaving the optional people recommendation card in the video feed."
+  },
+  "settingsSearchHint": "Search settings",
+  "settingsSearchNoResults": "No settings found. Try another word.",
+  "@settingsSearchHint": {
+    "description": "Placeholder for the local search field at the top of Settings."
+  },
+  "@settingsSearchNoResults": {
+    "description": "Empty state when no available setting matches the query."
+  },
+  "settingsSearchAppearanceKeywords": "theme dark mode light mode colors",
+  "@settingsSearchAppearanceKeywords": {
+    "description": "Search-only synonyms for Appearance. Translate likely words people type for themes and dark/light modes; never display this list as a sentence."
   }
 }

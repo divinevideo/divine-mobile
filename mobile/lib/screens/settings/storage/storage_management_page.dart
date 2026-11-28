@@ -15,6 +15,8 @@ import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -102,7 +104,7 @@ class StorageManagementView extends StatelessWidget {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView(
+            child: SettingsSearchList(
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
@@ -216,13 +218,16 @@ class _CacheSection extends StatelessWidget {
             ),
           ),
           const _CacheLimitControl(),
-          DivineButton(
-            label: l10n.settingsStorageClearButton,
-            type: DivineButtonType.secondary,
-            expanded: true,
-            onPressed: busy || bytes == 0
-                ? null
-                : () => _confirmClear(context, bytes),
+          SettingsSearchTarget(
+            id: SettingsSearchItem.settingsStorageClearButton.name,
+            child: DivineButton(
+              label: SettingsSearchItem.settingsStorageClearButton.title(l10n),
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: busy || bytes == 0
+                  ? null
+                  : () => _confirmClear(context, bytes),
+            ),
           ),
         ],
       ),
@@ -289,7 +294,10 @@ class _CacheLimitControl extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        const _AutoCacheSwitch(),
+        SettingsSearchTarget(
+          id: SettingsSearchItem.settingsStorageAutoCacheTitle.name,
+          child: const _AutoCacheSwitch(),
+        ),
         if (automatic) const _AutoCacheSummary() else const _CacheLimitSlider(),
       ],
     );
@@ -329,7 +337,9 @@ class _AutoCacheSwitch extends StatelessWidget {
                 spacing: 4,
                 children: [
                   Text(
-                    l10n.settingsStorageAutoCacheTitle,
+                    SettingsSearchItem.settingsStorageAutoCacheTitle.title(
+                      l10n,
+                    ),
                     style: VineTheme.bodyMediumFont(
                       color: context.vineColors.primaryText,
                     ),
@@ -517,17 +527,21 @@ class _ContentSection extends StatelessWidget {
                 ),
               ),
           ],
-          DivineButton(
-            label: l10n.settingsStorageRemoveOrphanedButton,
-            type: DivineButtonType.secondary,
-            expanded: true,
-            onPressed: busy || usage.orphanedFileCount == 0
-                ? null
-                : () => _confirmRemoveOrphaned(
-                    context,
-                    count: usage.orphanedFileCount,
-                    bytes: usage.orphanedBytes,
-                  ),
+          SettingsSearchTarget(
+            id: SettingsSearchItem.settingsStorageRemoveOrphanedButton.name,
+            child: DivineButton(
+              label: SettingsSearchItem.settingsStorageRemoveOrphanedButton
+                  .title(l10n),
+              type: DivineButtonType.secondary,
+              expanded: true,
+              onPressed: busy || usage.orphanedFileCount == 0
+                  ? null
+                  : () => _confirmRemoveOrphaned(
+                      context,
+                      count: usage.orphanedFileCount,
+                      bytes: usage.orphanedBytes,
+                    ),
+            ),
           ),
         ],
       ),
@@ -638,13 +652,16 @@ class _LibrarySection extends StatelessWidget {
               onPressed: () => _confirmRemoveBroken(context),
             )
           else
-            DivineButton(
-              label: l10n.settingsStorageScanButton,
-              type: DivineButtonType.secondary,
-              expanded: true,
-              onPressed: busy
-                  ? null
-                  : () => context.read<StorageCubit>().scanLibrary(),
+            SettingsSearchTarget(
+              id: SettingsSearchItem.settingsStorageScanButton.name,
+              child: DivineButton(
+                label: SettingsSearchItem.settingsStorageScanButton.title(l10n),
+                type: DivineButtonType.secondary,
+                expanded: true,
+                onPressed: busy
+                    ? null
+                    : () => context.read<StorageCubit>().scanLibrary(),
+              ),
             ),
         ],
       ),
@@ -734,13 +751,16 @@ class _RepairSection extends StatelessWidget {
               l10n.settingsStorageRepairFailure,
               style: VineTheme.titleMediumFont(color: VineTheme.error),
             ),
-          DivineButton(
-            label: l10n.settingsStorageRepairButton,
-            type: DivineButtonType.error,
-            expanded: true,
-            onPressed: status == StorageRecoveryStatus.recovering
-                ? null
-                : () => _confirmRepair(context),
+          SettingsSearchTarget(
+            id: SettingsSearchItem.settingsStorageRepairButton.name,
+            child: DivineButton(
+              label: SettingsSearchItem.settingsStorageRepairButton.title(l10n),
+              type: DivineButtonType.error,
+              expanded: true,
+              onPressed: status == StorageRecoveryStatus.recovering
+                  ? null
+                  : () => _confirmRepair(context),
+            ),
           ),
         ],
       ),

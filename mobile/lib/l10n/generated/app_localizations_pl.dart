@@ -17903,4 +17903,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Oglądaj dalej';
+
+  @override
+  String get settingsSearchHint => 'Szukaj w ustawieniach';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Nie znaleziono ustawień. Spróbuj innego słowa.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'motyw tryb ciemny tryb jasny kolory';
 }

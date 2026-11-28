@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Per ora non ci sono altri suggerimenti. Prova a cercare qualcuno.",
   "findPeopleDismiss": "Nascondi suggerimento",
   "findPeopleLoadMore": "Carica altro",
-  "findPeopleContinueWatching": "Continua a guardare"
+  "findPeopleContinueWatching": "Continua a guardare",
+  "settingsSearchHint": "Cerca nelle impostazioni",
+  "settingsSearchNoResults": "Nessuna impostazione trovata. Prova un’altra parola.",
+  "settingsSearchAppearanceKeywords": "tema modalità scura modalità chiara colori"
 }

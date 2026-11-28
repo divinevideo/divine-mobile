@@ -17552,4 +17552,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Teruskan menonton';
+
+  @override
+  String get settingsSearchHint => 'Cari tetapan';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Tiada tetapan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema mod gelap mod cerah warna';
 }

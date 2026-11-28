@@ -17936,4 +17936,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'చూడటం కొనసాగించండి';
+
+  @override
+  String get settingsSearchHint => 'సెట్టింగ్‌లలో వెతుకు';
+
+  @override
+  String get settingsSearchNoResults =>
+      'సెట్టింగ్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు';
 }

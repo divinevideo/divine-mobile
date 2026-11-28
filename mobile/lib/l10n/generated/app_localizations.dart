@@ -29434,6 +29434,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep watching'**
   String get findPeopleContinueWatching;
+
+  /// Placeholder for the local search field at the top of Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Search settings'**
+  String get settingsSearchHint;
+
+  /// Empty state when no available setting matches the query.
+  ///
+  /// In en, this message translates to:
+  /// **'No settings found. Try another word.'**
+  String get settingsSearchNoResults;
+
+  /// Search-only synonyms for Appearance. Translate likely words people type for themes and dark/light modes; never display this list as a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'theme dark mode light mode colors'**
+  String get settingsSearchAppearanceKeywords;
 }
 
 class _AppLocalizationsDelegate

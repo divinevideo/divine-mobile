@@ -17477,4 +17477,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'İzlemeye devam et';
+
+  @override
+  String get settingsSearchHint => 'Ayarlarda ara';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Ayar bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema karanlık mod aydınlık mod renkler';
 }

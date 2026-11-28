@@ -9666,5 +9666,8 @@
   "findPeopleEmpty": "ప్రస్తుతానికి మరిన్ని సూచనలు లేవు. ఎవరినైనా వెతకండి.",
   "findPeopleDismiss": "సూచనను తీసివేయండి",
   "findPeopleLoadMore": "మరిన్ని లోడ్ చేయండి",
-  "findPeopleContinueWatching": "చూడటం కొనసాగించండి"
+  "findPeopleContinueWatching": "చూడటం కొనసాగించండి",
+  "settingsSearchHint": "సెట్టింగ్‌లలో వెతుకు",
+  "settingsSearchNoResults": "సెట్టింగ్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.",
+  "settingsSearchAppearanceKeywords": "థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు"
 }

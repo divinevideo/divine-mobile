@@ -17494,4 +17494,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Tiếp tục xem';
+
+  @override
+  String get settingsSearchHint => 'Tìm trong cài đặt';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Không tìm thấy cài đặt. Thử từ khác nhé.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'chủ đề chế độ tối chế độ sáng màu sắc';
 }

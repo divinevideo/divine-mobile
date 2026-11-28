@@ -1,0 +1,101 @@
+import 'package:divine_ui/divine_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Carries a stable control ID from a typed route to its destination.
+class SettingsSearchDestination extends InheritedWidget {
+  const SettingsSearchDestination({
+    required this.setting,
+    required super.child,
+    super.key,
+  });
+  final String? setting;
+
+  static String? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<SettingsSearchDestination>()
+      ?.setting;
+
+  @override
+  bool updateShouldNotify(SettingsSearchDestination oldWidget) =>
+      setting != oldWidget.setting;
+}
+
+/// Reveals the requested control without activating it.
+class SettingsSearchTarget extends StatefulWidget {
+  const SettingsSearchTarget({
+    required this.id,
+    required this.child,
+    super.key,
+  });
+  final String id;
+  final Widget child;
+
+  @override
+  State<SettingsSearchTarget> createState() => _SettingsSearchTargetState();
+}
+
+class _SettingsSearchTargetState extends State<SettingsSearchTarget>
+    with SingleTickerProviderStateMixin {
+  late final _highlight = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(seconds: 2),
+  );
+  String? _revealed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final requested = SettingsSearchDestination.of(context);
+    if (requested != widget.id || _revealed == requested) return;
+    _revealed = requested;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Bounded settings lists mount offscreen controls so the target exists.
+      Scrollable.ensureVisible(context, alignment: 0.3);
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _highlight.value = 0;
+      } else {
+        _highlight.forward(from: 0);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _highlight.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _highlight,
+    builder: (context, child) => ColoredBox(
+      color: context.vineColors.accentPositive.withValues(
+        alpha: (1 - _highlight.value) * 0.18,
+      ),
+      child: child,
+    ),
+    child: widget.child,
+  );
+}
+
+/// A settings list whose offscreen controls can be reached by stable ID.
+class SettingsSearchList extends StatelessWidget {
+  const SettingsSearchList({required this.children, this.padding, super.key});
+  final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
+
+  @override
+  Widget build(BuildContext context) {
+    if (SettingsSearchDestination.of(context) == null) {
+      return ListView(padding: padding, children: children);
+    }
+    return SingleChildScrollView(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}

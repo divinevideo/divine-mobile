@@ -17130,4 +17130,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'መመልከትዎን ይቀጥሉ';
+
+  @override
+  String get settingsSearchHint => 'ቅንብሮችን ፈልግ';
+
+  @override
+  String get settingsSearchNoResults => 'ምንም ቅንብሮች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';
 }

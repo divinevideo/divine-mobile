@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Şimdilik başka öneri yok. Birini aramayı dene.",
   "findPeopleDismiss": "Öneriyi gizle",
   "findPeopleLoadMore": "Daha fazla yükle",
-  "findPeopleContinueWatching": "İzlemeye devam et"
+  "findPeopleContinueWatching": "İzlemeye devam et",
+  "settingsSearchHint": "Ayarlarda ara",
+  "settingsSearchNoResults": "Ayar bulunamadı. Başka bir kelime dene.",
+  "settingsSearchAppearanceKeywords": "tema karanlık mod aydınlık mod renkler"
 }

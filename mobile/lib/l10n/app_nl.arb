@@ -6750,5 +6750,8 @@
   "findPeopleEmpty": "Momenteel geen verdere suggesties. Zoek eens naar iemand.",
   "findPeopleDismiss": "Suggestie verbergen",
   "findPeopleLoadMore": "Meer laden",
-  "findPeopleContinueWatching": "Verder kijken"
+  "findPeopleContinueWatching": "Verder kijken",
+  "settingsSearchHint": "Instellingen doorzoeken",
+  "settingsSearchNoResults": "Geen instellingen gevonden. Probeer een ander woord.",
+  "settingsSearchAppearanceKeywords": "thema donkere modus lichte modus kleuren"
 }

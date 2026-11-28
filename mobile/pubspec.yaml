@@ -160,6 +160,7 @@ dependencies:
   web_socket_channel: ^3.0.3
   connectivity_plus: ^7.3.0
   device_info_plus: ^10.1.2
+  unorm_dart: 0.3.2
   url_launcher: ^6.3.2
   # OAuth: Uses ASWebAuthenticationSession on iOS (Apple's recommended auth flow)
   # https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession

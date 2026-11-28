@@ -17572,4 +17572,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Fortsätt titta';
+
+  @override
+  String get settingsSearchHint => 'Sök i inställningar';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Inga inställningar hittades. Prova ett annat ord.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema mörkt läge ljust läge färger';
 }

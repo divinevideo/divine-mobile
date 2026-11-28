@@ -17441,4 +17441,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Terus menonton';
+
+  @override
+  String get settingsSearchHint => 'Cari pengaturan';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Pengaturan tidak ditemukan. Coba kata lain.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema mode gelap mode terang warna';
 }
