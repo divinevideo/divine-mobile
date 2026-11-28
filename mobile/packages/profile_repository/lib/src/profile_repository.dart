@@ -805,7 +805,7 @@ class ProfileRepository implements ProfileReader {
   Stream<ProfileStats?> watchProfileStats({required String pubkey}) {
     final dao = _profileStatsDao;
     if (dao == null) return const Stream.empty();
-    return dao.watchStats(pubkey).map(_statsFromRowOrNull);
+    return dao.watchStats(pubkey).map(_statsFromRowOrNull).distinct();
   }
 
   /// Returns fresh cached stats with a known lifetime loop total for [pubkey].

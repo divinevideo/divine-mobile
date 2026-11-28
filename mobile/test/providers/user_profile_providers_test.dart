@@ -665,6 +665,27 @@ void main() {
       ).thenAnswer((_) async => null);
     });
 
+    test(
+      'releases the stats watcher after the final screen unmounts',
+      () async {
+        var cancelled = false;
+        statsController.onCancel = () => cancelled = true;
+        final subscription = container.listen(
+          userProfileStatsReactiveProvider(pubkey),
+          (_, _) {},
+        );
+        await pumpEventQueue();
+        expect(statsController.hasListener, isTrue);
+        subscription.close();
+        await container.pump();
+        expect(cancelled, isTrue);
+        expect(
+          container.exists(userProfileStatsReactiveProvider(pubkey)),
+          isFalse,
+        );
+      },
+    );
+
     test('fetches a fresh profile as soon as stats are watched', () async {
       final emitted = <AsyncValue<ProfileStats?>>[];
       final sub = container.listen(

@@ -1284,11 +1284,13 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
 @riverpod
 HashtagService hashtagService(Ref ref) {
   final videoEventService = ref.watch(videoEventServiceProvider);
-  final service = HashtagService(videoEventService);
-  // The constructor starts a 1-minute periodic timer and registers a listener
-  // on VideoEventService. This provider watches that provider, so it
-  // rebuilds whenever it changes — without this, every rebuild strands a
-  // live timer and a listener on the previous instance.
+  final service = HashtagService(
+    videoEventService,
+    isForeground: ref.read(appForegroundProvider),
+  );
+  ref.listen<bool>(appForegroundProvider, (_, foreground) {
+    service.setForeground(foreground: foreground);
+  });
   ref.onDispose(service.dispose);
   return service;
 }
