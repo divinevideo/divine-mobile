@@ -14,6 +14,20 @@
 
 **Revision note.** The [traceability table](#review-traceability) retains the original review findings. This revision defines the evidence for **Sent**, closes the opt-in race on mixed-version devices, and records the owner's 2026-11-28 decision for DM push: push tickets, with a wrap-key proof, for every DM from a known contact. The owner rejected the alternative, where the phone decides, for battery cost.
 
+## Status (2026-11-29)
+
+| Task | State |
+| --- | --- |
+| A1 | Device baseline not yet recorded. It needs physical devices. |
+| A2–A4 | Shipped in [#11462](https://github.com/divinevideo/divine-mobile/pull/11462). [#11576](https://github.com/divinevideo/divine-mobile/pull/11576) then replaced the per-row **Send** buttons with tapping a person's avatar to send, so A2's per-row Send behaviour below is superseded. |
+| A5 | Shipped in [#11464](https://github.com/divinevideo/divine-mobile/pull/11464) |
+| A6–A7 | Shipped in [#11465](https://github.com/divinevideo/divine-mobile/pull/11465) |
+| B3a | Shipped in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99) |
+| B0 | Decided 2026-11-28: push tickets |
+| B1, B2, B3b, B4a–B4c, B5 | Not started |
+
+The Part A task text below is kept as the record of what was specified. Treat the shipped code as authoritative where it differs.
+
 ## Product behavior
 
 - Tap **Share** to see up to six eligible recent recipients on the first frame when their display identities are warm.
