@@ -101,13 +101,22 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
   Widget build(BuildContext context) {
     if (widget.controller == null) return const SizedBox.shrink();
 
-    final player = DivineVideoPlayer(controller: widget.controller);
-
-    if (_layout.aspectRatio <= 0) return player;
+    if (_layout.aspectRatio <= 0) {
+      return DivineVideoPlayer(controller: widget.controller);
+    }
 
     final aspectRatio = displayAspectRatio(
       _layout,
       mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
+    );
+    // The box below is laid out square for a legacy rendition; the web
+    // backend must squeeze the picture into it rather than crop it.
+    final player = DivineVideoPlayer(
+      controller: widget.controller,
+      stretchToBox: isLegacyStretchedFrame(
+        _layout,
+        mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
+      ),
     );
 
     return ClipRect(

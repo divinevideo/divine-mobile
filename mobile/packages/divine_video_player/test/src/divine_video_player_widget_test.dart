@@ -285,6 +285,39 @@ void main() {
       expect(find.text('Web player view'), findsOneWidget);
     });
 
+    testWidgets('keeps the web video at its own aspect ratio by default', (
+      tester,
+    ) async {
+      final webController = await initWebController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(controller: webController),
+        ),
+      );
+
+      expect(_FakeWebBackend.instance!.stretchToBoxRequests, equals([false]));
+    });
+
+    testWidgets('asks the web backend to stretch the video to its box', (
+      tester,
+    ) async {
+      final webController = await initWebController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(
+            controller: webController,
+            stretchToBox: true,
+          ),
+        ),
+      );
+
+      expect(_FakeWebBackend.instance!.stretchToBoxRequests, equals([true]));
+    });
+
     testWidgets('renders Text for unsupported fuchsia', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
 
@@ -895,8 +928,14 @@ class _FakeWebBackend implements WebVideoPlayerBackend {
 
   void emitState(DivineVideoPlayerState state) => _onStateChanged(state);
 
+  /// The `stretchToBox` of every [buildView] call, in order.
+  final List<bool> stretchToBoxRequests = <bool>[];
+
   @override
-  Widget buildView() => const Text('Web player view');
+  Widget buildView({bool stretchToBox = false}) {
+    stretchToBoxRequests.add(stretchToBox);
+    return const Text('Web player view');
+  }
 
   @override
   Future<void> dispose() async {}

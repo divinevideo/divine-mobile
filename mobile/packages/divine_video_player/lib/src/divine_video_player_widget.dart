@@ -27,6 +27,7 @@ class DivineVideoPlayer extends StatelessWidget {
     required this.controller,
     this.placeholder,
     this.crossFadePlaceholder = false,
+    this.stretchToBox = false,
     super.key,
   }) : assert(
          controller != null || placeholder != null,
@@ -55,6 +56,15 @@ class DivineVideoPlayer extends StatelessWidget {
   /// long enough to cross-fade it out instead.
   final bool crossFadePlaceholder;
 
+  /// Whether the picture is scaled to the exact size of this widget's box,
+  /// ignoring the media's own aspect ratio.
+  ///
+  /// A texture always fills its box, so only the web backend reads this: its
+  /// `<video>` element otherwise keeps the media's ratio and covers the box,
+  /// cropping what overflows. Set it when the box is deliberately laid out
+  /// at a different ratio than the decoded frame.
+  final bool stretchToBox;
+
   @override
   Widget build(BuildContext context) {
     if (controller == null && placeholder != null) return placeholder!;
@@ -62,7 +72,7 @@ class DivineVideoPlayer extends StatelessWidget {
 
     final Widget surface;
     if (ctrl.usesWebBackend) {
-      surface = ctrl.buildWebView();
+      surface = ctrl.buildWebView(stretchToBox: stretchToBox);
     } else if (ctrl.usesLinuxBackend) {
       surface = _DesktopPlayerView(controller: ctrl);
     } else if (ctrl.textureId != null) {

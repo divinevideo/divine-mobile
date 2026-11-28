@@ -229,6 +229,16 @@ void main() {
 
         expect(controller.buildWebView(), isA<SizedBox>());
       });
+
+      test('forwards stretchToBox to the backend view', () async {
+        await controller.initialize();
+
+        controller
+          ..buildWebView()
+          ..buildWebView(stretchToBox: true);
+
+        expect(fakeWeb.stretchToBoxRequests, equals([false, true]));
+      });
     });
 
     group('dispose', () {
@@ -276,8 +286,14 @@ class _FakeWebVideoPlayerBackend implements WebVideoPlayerBackend {
   void emitState(DivineVideoPlayerState state) => _onStateChanged(state);
   void emitError(Object error) => _onError(error);
 
+  /// The `stretchToBox` of every [buildView] call, in order.
+  final List<bool> stretchToBoxRequests = <bool>[];
+
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) {
+    stretchToBoxRequests.add(stretchToBox);
+    return const SizedBox.shrink();
+  }
 
   @override
   Future<void> initialize({

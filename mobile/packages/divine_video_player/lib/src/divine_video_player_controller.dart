@@ -957,11 +957,13 @@ class DivineVideoPlayerController {
   }
 
   /// Builds the web video surface for this controller instance.
+  ///
+  /// See [WebVideoPlayerBackend.buildView] for [stretchToBox].
   @internal
-  Widget buildWebView() {
+  Widget buildWebView({bool stretchToBox = false}) {
     if (!_isWebBackend || _webBackend == null) {
       throw StateError('Web view is not available.');
     }
-    return _webBackend!.buildView();
+    return _webBackend!.buildView(stretchToBox: stretchToBox);
   }
 }

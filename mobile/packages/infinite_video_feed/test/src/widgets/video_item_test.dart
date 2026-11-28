@@ -213,6 +213,65 @@ void main() {
     });
 
     testWidgets(
+      'stretches the picture of a legacy rendition to its square box',
+      (tester) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoItemWidget(
+              controller: controller,
+              mayHaveLegacyStretch: true,
+            ),
+          ),
+        );
+
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final player = tester.widget<DivineVideoPlayer>(
+          find.byType(DivineVideoPlayer),
+        );
+        expect(player.stretchToBox, isTrue);
+      },
+    );
+
+    testWidgets("keeps every other video's picture at its own ratio", (
+      tester,
+    ) async {
+      final controller = FakeController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VideoItemWidget(controller: controller),
+        ),
+      );
+
+      final playerBeforeSize = tester.widget<DivineVideoPlayer>(
+        find.byType(DivineVideoPlayer),
+      );
+      expect(playerBeforeSize.stretchToBox, isFalse);
+
+      controller.pushState(
+        const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final player = tester.widget<DivineVideoPlayer>(
+        find.byType(DivineVideoPlayer),
+      );
+      expect(player.stretchToBox, isFalse);
+    });
+
+    testWidgets(
       're-lays the video out when its size changes at the same ratio',
       (tester) async {
         final controller = FakeController();
