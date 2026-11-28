@@ -39,26 +39,6 @@ void main() {
       await bloc.close();
     });
 
-    blocTest<TagsPickerBloc, TagsPickerState>(
-      'keeps legacy tags and requires six removals before adding to fifteen',
-      build: () => createBloc(initial: {for (var i = 0; i < 15; i++) 'tag$i'}),
-      act: (bloc) {
-        expect(bloc.state.selectedTags, hasLength(15));
-        expect(bloc.state.tagsToRemoveForRoom, 6);
-        bloc.add(const TagsPickerTagsAdded(['replacement']));
-        for (var i = 0; i < 6; i++) {
-          bloc.add(TagsPickerTagRemoved('tag$i'));
-        }
-        bloc.add(const TagsPickerTagsAdded(['replacement']));
-      },
-      verify: (bloc) {
-        expect(bloc.state.selectedTags, {
-          for (var i = 6; i < 15; i++) 'tag$i',
-          'replacement',
-        });
-      },
-    );
-
     group('TagsPickerTagsAdded', () {
       blocTest<TagsPickerBloc, TagsPickerState>(
         'sanitizes tokens (strips non-alphanumeric)',
@@ -656,6 +636,40 @@ void main() {
         expect(bloc.state.selectedTags, isNot(contains(tooLong)));
         await bloc.close();
       });
+
+      test(
+        'keep a legacy fifteen and add a tag only after six removals',
+        () async {
+          final legacy = {for (var i = 0; i < 15; i++) 'tag$i'};
+          final bloc = createBloc(initial: legacy);
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.tagsToRemoveForRoom, 6);
+
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.notice, TagsPickerNotice.tagLimitReached);
+
+          for (var i = 0; i < 5; i++) {
+            bloc.add(TagsPickerTagRemoved('tag$i'));
+          }
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 5; i < 15; i++) 'tag$i',
+          });
+
+          bloc
+            ..add(const TagsPickerTagRemoved('tag5'))
+            ..add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 6; i < 15; i++) 'tag$i',
+            'replacement',
+          });
+          await bloc.close();
+        },
+      );
     });
 
     group('suggestions', () {
