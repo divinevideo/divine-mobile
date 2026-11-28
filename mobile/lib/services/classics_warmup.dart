@@ -3,8 +3,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// The default Home feed for a new account follows its first 100 distinct
-/// watched videos. Only the completion marker is retained after the cutover.
+/// Tracks a new account's progress through the Classics-first Home default.
+///
+/// Home starts in Classics until the account has watched 100 distinct
+/// videos, then switches to For You. Completion leaves only a marker, so
+/// [isEnrolled] stays true afterwards.
 final class ClassicsWarmup {
   ClassicsWarmup(this._prefs, this._viewer);
 
@@ -19,9 +22,11 @@ final class ClassicsWarmup {
 
   static String storageKey(String pubkey) => '$storagePrefix$pubkey';
 
+  /// Whether [pubkey] has a warmup record. Stays true after completion.
   static bool isEnrolled(SharedPreferences? prefs, String? pubkey) =>
       pubkey != null && (prefs?.containsKey(storageKey(pubkey)) ?? false);
 
+  /// Whether [pubkey] is enrolled and has not reached the completion marker.
   static bool startsInClassics(SharedPreferences? prefs, String? pubkey) {
     if (pubkey == null) return false;
     final views = prefs?.getStringList(storageKey(pubkey));
