@@ -240,6 +240,22 @@ RoomActivityRepository _activity(List<_Room> rooms, {int Function()? now}) {
 
 void main() {
   group('idle room scheduling', () {
+    test('resume isolates a failed expiry and refreshes other rooms', () async {
+      var now = _now;
+      final bad = _Room('12' * 32);
+      final good = _Room('34' * 32, historyLimit: 1);
+      await bad.seed([bad.message('a', expiresAt: _now + 3)]);
+      final activity = _activity([bad, good], now: () => now);
+      await activity.start();
+      await activity.setForeground(foreground: false);
+      await good.ingest(kind: 9);
+      bad.store.failWrite = true;
+      now += 4;
+      await expectLater(activity.setForeground(foreground: true), completes);
+      expect(activity.summaries[bad.channelId]!.loadFailed, isTrue);
+      expect(activity.summaries[good.channelId]!.historyLimited, isTrue);
+    });
+
     test(
       'resume exposes a failed history refresh as a retryable room',
       () async {

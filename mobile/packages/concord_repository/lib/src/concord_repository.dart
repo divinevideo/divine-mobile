@@ -600,12 +600,16 @@ class ConcordRepository {
         throw StateError('pending message has no saved envelope');
       }
       await relay.publish(jsonDecode(saved) as Map<String, dynamic>);
-      if (!_closed && _legacyExpirations.containsKey(id)) {
-        await store.put('sent:$id', '1');
-      }
-      _pendingIds.remove(id);
+      await _acknowledgeLegacy(id);
     }
   }
+
+  Future<void> _acknowledgeLegacy(String id) => _serial(() async {
+    if (_closed || !_legacyExpirations.containsKey(id)) return;
+    await store.put('sent:$id', '1');
+    _pendingIds.remove(id);
+    _notify();
+  });
 
   /// Purges expired messages from memory and the account-scoped store.
   Future<void> purgeExpired({required int now}) async {
@@ -622,40 +626,44 @@ class ConcordRepository {
             )
             .map((e) => e.key)
             .toSet();
-        if (expired.isEmpty) return;
-        final kept = {..._sealed}..removeWhere((id, _) => expired.contains(id));
-        await _saveSealed(kept);
-        _controls.clear();
-        for (final record in _sealed.values) {
-          if (_channelId != null) {
-            await _openRecord(Map<String, dynamic>.from(record['wrap'] as Map));
+        if (expired.isNotEmpty) {
+          final kept = {..._sealed}
+            ..removeWhere((id, _) => expired.contains(id));
+          await _saveSealed(kept);
+          _controls.clear();
+          for (final record in _sealed.values) {
+            if (_channelId != null) {
+              await _openRecord(
+                Map<String, dynamic>.from(record['wrap'] as Map),
+              );
+            }
           }
+          _notify();
+        }
+        if (_closed) return;
+        await _loadLegacyExpirations();
+        if (_closed) return;
+        final expiredLegacy = _legacyExpirations.entries
+            .where((entry) => entry.value != null && entry.value! <= now)
+            .map((entry) => entry.key)
+            .toSet();
+        if (expiredLegacy.isEmpty) return;
+        final kept = {..._legacyExpirations}
+          ..removeWhere((id, _) => expiredLegacy.contains(id));
+        await store.writeBatch(
+          {'index': kept.keys.join(',')},
+          remove: [
+            for (final id in expiredLegacy)
+              for (final key in ['msg', 'meta', 'sent', 'outgoing']) '$key:$id',
+          ],
+        );
+        _messages.removeWhere((m) => m.isExpiredAt(now));
+        for (final id in expiredLegacy) {
+          _legacyExpirations.remove(id);
+          _pendingIds.remove(id);
         }
         _notify();
       });
-      if (_closed) return;
-      await _loadLegacyExpirations();
-      if (_closed) return;
-      final expiredLegacy = _legacyExpirations.entries
-          .where((entry) => entry.value != null && entry.value! <= now)
-          .map((entry) => entry.key)
-          .toSet();
-      if (expiredLegacy.isEmpty) return;
-      _messages.removeWhere((m) => m.isExpiredAt(now));
-      final kept = {..._legacyExpirations}
-        ..removeWhere((id, _) => expiredLegacy.contains(id));
-      await store.writeBatch(
-        {'index': kept.keys.join(',')},
-        remove: [
-          for (final id in expiredLegacy)
-            for (final key in ['msg', 'meta', 'sent', 'outgoing']) '$key:$id',
-        ],
-      );
-      for (final id in expiredLegacy) {
-        _legacyExpirations.remove(id);
-        _pendingIds.remove(id);
-      }
-      _notify();
     } on Object {
       // Report the failure to the room instead of spinning an already-due
       // deadline. A retry, new delivery or foreground reconciliation
@@ -680,42 +688,40 @@ class ConcordRepository {
   }) async {
     final streamId = deriveStreamId(communityId, channelId);
     final id = deriveMessageId(streamId, author, createdAt, body);
-    _messages.add(
-      ChatMessage(
-        id: id,
-        channelId: channelId,
-        author: author,
-        body: body,
-        createdAt: createdAt,
-        expiresAt: expiresAt,
-      ),
-    );
     final env = StreamEnvelope.seal(
       cipher,
       streamId: streamId,
       plaintext: body,
       createdAt: createdAt,
     );
-    // Persist before publish so an interrupted publish is recoverable.
-    await store.put('msg:$id', body);
-    await store.put(
-      'meta:$id',
-      '$channelId|$author|$createdAt|${expiresAt ?? ''}',
-    );
-    final index = await store.get('index');
-    await store.put(
-      'index',
-      [if (index != null && index.isNotEmpty) index, id].join(','),
-    );
-    _legacyExpirations[id] = expiresAt;
-    await store.put('outgoing:$id', jsonEncode(env.toEventJson(author)));
-    _pendingIds.add(id);
-    _notify();
+    // All legacy mutations share the expiry queue. In particular, a publish
+    // receipt cannot enqueue a write outside an in-flight expiry transaction.
+    await _serial(() async {
+      if (_closed) throw StateError('chat repository is closed');
+      await _loadLegacyExpirations();
+      if (_closed) throw StateError('chat repository is closed');
+      await store.writeBatch({
+        'msg:$id': body,
+        'meta:$id': '$channelId|$author|$createdAt|${expiresAt ?? ''}',
+        'index': {..._legacyExpirations.keys, id}.join(','),
+        'outgoing:$id': jsonEncode(env.toEventJson(author)),
+      });
+      _legacyExpirations[id] = expiresAt;
+      _messages.add(
+        ChatMessage(
+          id: id,
+          channelId: channelId,
+          author: author,
+          body: body,
+          createdAt: createdAt,
+          expiresAt: expiresAt,
+        ),
+      );
+      _pendingIds.add(id);
+      _notify();
+    });
     await relay.publish(env.toEventJson(author));
-    if (!_closed && _legacyExpirations.containsKey(id)) {
-      await store.put('sent:$id', '1');
-    }
-    _pendingIds.remove(id);
+    await _acknowledgeLegacy(id);
     return env;
   }
 

@@ -121,7 +121,11 @@ class RoomActivityRepository {
     _activityTimer = null;
     await Future.wait<void>([
       for (final source in _sources.values)
-        source.channel.repository.setForeground(foreground: foreground),
+        source.channel.repository
+            .setForeground(foreground: foreground)
+            .catchError((Object error, StackTrace stack) {
+              _failed(source, error, stack);
+            }),
     ]);
     if (_closed || !_foreground) return;
     await Future.wait<void>([
