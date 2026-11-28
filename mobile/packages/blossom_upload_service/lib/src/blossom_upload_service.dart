@@ -762,9 +762,10 @@ class BlossomUploadService {
     }
   }
 
-  /// Check if custom Blossom server is enabled
-  /// When false (default), uploads go to Divine's Blossom server
-  /// When true, uploads go to the user's custom configured server
+  /// Whether uploads try the user's custom Blossom server first.
+  ///
+  /// Defaults to true. When true, uploads go to the custom server and fall
+  /// back to the default server; when false, they go only to the default.
   Future<bool> isBlossomEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_useBlossomKey) ??
