@@ -16,6 +16,8 @@ import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
+import 'package:pro_image_editor/features/filter_editor/constants/identity_matrix_constant.dart';
+import 'package:pro_image_editor/features/filter_editor/utils/lerp_color_matrix_utils.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 class _MockVideoEditorFilterBloc
@@ -85,6 +87,8 @@ void main() {
     Widget buildWidget({
       double height = 600,
       ProImageEditorState? editorOverride,
+      ValueNotifier<Duration>? playTime,
+      Widget? preview,
     }) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -97,7 +101,7 @@ void main() {
             originalClipAspectRatio: 9 / 16,
             bodySizeNotifier: ValueNotifier(const Size(400, 600)),
             zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
-            playTimeNotifier: ValueNotifier(Duration.zero),
+            playTimeNotifier: playTime ?? ValueNotifier(Duration.zero),
             playheadAdvancingNotifier: ValueNotifier<bool>(false),
             fromLibrary: false,
             onOpenCamera: () {},
@@ -116,7 +120,13 @@ void main() {
               child: SizedBox(
                 width: 400,
                 height: height,
-                child: const VideoEditorFilterOverlayControls(),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ?preview,
+                    const VideoEditorFilterOverlayControls(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -275,17 +285,18 @@ void main() {
           final picked = editorFilterNamed('Crema')!;
           final other = FilterState(id: 'other', name: 'Ludwig');
           final stateManager = _MockStateManager();
-          final matrices = [ColorFilterAddons.sepia(0.5)];
           when(() => editor.stateManager).thenReturn(stateManager);
           when(() => stateManager.activeFilters).thenReturn([other]);
-          when(() => filterEditor.filterMatrix).thenReturn(matrices);
-          when(() => mockBloc.state).thenReturn(
-            VideoEditorFilterState(
-              selectedFilter: picked,
-              opacity: 0.5,
-              settingValues: const {'temperature': -0.1},
-            ),
+          final state = VideoEditorFilterState(
+            selectedFilter: picked,
+            opacity: 0.5,
+            settingValues: const {'temperature': -0.1},
           );
+          final matrices = [
+            for (final matrix in state.edited!.filter.filters)
+              lerpColorMatrix(identityMatrix, matrix, 0.5),
+          ];
+          when(() => mockBloc.state).thenReturn(state);
           when(() => filterEditor.selectedFilter).thenReturn(picked);
 
           await tapDone(tester);
@@ -327,7 +338,6 @@ void main() {
           final stateManager = _MockStateManager();
           when(() => editor.stateManager).thenReturn(stateManager);
           when(() => stateManager.activeFilters).thenReturn([edited]);
-          when(() => filterEditor.filterMatrix).thenReturn(picked.filters);
           when(() => mockBloc.state).thenReturn(
             VideoEditorFilterState(
               selectedFilter: picked,
@@ -431,14 +441,142 @@ void main() {
     });
 
     group('Preview', () {
+      testWidgets('shows the edited filter in the retained timeline stack', (
+        tester,
+      ) async {
+        final editor = _MockProImageEditorState();
+        final filterEditorKey = GlobalKey<FilterEditorState>();
+        final stateManager = _MockStateManager();
+        final playTime = ValueNotifier(const Duration(seconds: 2));
+        final stateChanges = StreamController<VideoEditorFilterState>();
+        addTearDown(playTime.dispose);
+        addTearDown(stateChanges.close);
+        when(() => editor.filterEditor).thenReturn(filterEditorKey);
+        when(() => editor.stateManager).thenReturn(stateManager);
+        whenListen(mockBloc, stateChanges.stream);
+
+        final first = FilterState(
+          id: 'first',
+          name: 'Clarendon',
+          matrices: editorFilterNamed('Clarendon')!.filters,
+          endTime: const Duration(seconds: 3),
+        );
+        final editing = FilterState(
+          id: 'editing',
+          name: 'Crema',
+          matrices: editorFilterNamed('Crema')!.filters,
+          startTime: const Duration(seconds: 1),
+          endTime: const Duration(seconds: 4),
+          enterDuration: const Duration(seconds: 1),
+          enterCurve: Curves.linear,
+        );
+        final last = FilterState(
+          id: 'last',
+          name: 'Ludwig',
+          matrices: editorFilterNamed('Ludwig')!.filters,
+        );
+        when(
+          () => stateManager.activeFilters,
+        ).thenReturn([first, editing, last]);
+
+        final video = ProVideoController(
+          videoPlayer: const ColoredBox(color: Color(0xff7799aa)),
+          videoDuration: const Duration(seconds: 6),
+          initialResolution: const Size(400, 600),
+          fileSize: 0,
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            editorOverride: editor,
+            playTime: playTime,
+            preview: FilterEditor.video(
+              video,
+              key: filterEditorKey,
+              initConfigs: FilterEditorInitConfigs(
+                theme: ThemeData(),
+                configs: ProImageEditorConfigs(
+                  filterEditor: FilterEditorConfigs(
+                    enableMultiSelection: false,
+                    widgets: FilterEditorWidgets(
+                      appBar: (_, _) => null,
+                      bottomBar: (_, _) => null,
+                    ),
+                  ),
+                ),
+                callbacks: ProImageEditorCallbacks(onCloseEditor: (_) {}),
+              ),
+            ),
+          ),
+        );
+        final changed = VideoEditorFilterState(
+          selectedFilter: editorFilterNamed('Crema'),
+          editingFilterId: editing.id,
+          opacity: 0.4,
+          settingValues: const {'temperature': -0.1},
+        );
+        final editedMatrices = [
+          for (final matrix in changed.edited!.filter.filters)
+            lerpColorMatrix(identityMatrix, matrix, 0.4),
+        ];
+        stateChanges.add(changed);
+        await tester.pumpAndSettle();
+
+        FilterMatrix shown() =>
+            tester.widget<FilteredWidget>(find.byType(FilteredWidget)).filters;
+        expect(shown(), [
+          ...first.matrices,
+          ...editedMatrices,
+          ...last.matrices,
+        ]);
+
+        playTime.value = const Duration(milliseconds: 1500);
+        await tester.pumpAndSettle();
+        expect(shown(), [
+          ...first.matrices,
+          for (final matrix in editedMatrices)
+            lerpColorMatrix(identityMatrix, matrix, 0.5),
+          ...last.matrices,
+        ]);
+
+        playTime.value = const Duration(seconds: 4);
+        await tester.pumpAndSettle();
+        expect(shown(), last.matrices);
+
+        await tester.tap(find.bySemanticsLabel(doneLabel));
+        await tester.pump();
+        final committed =
+            verify(
+                  () =>
+                      editor.addHistory(filters: captureAny(named: 'filters')),
+                ).captured.single
+                as List<FilterState>;
+        expect(
+          committed.map((filter) => filter.toMap()),
+          [
+            first.toMap(),
+            editing
+                .copyWith(
+                  matrices: editedMatrices,
+                  meta: changed.edited!.toMeta(),
+                )
+                .toMap(),
+            last.toMap(),
+          ],
+        );
+      });
+
       testWidgets('shows the picked filter with its settings at its opacity', (
         tester,
       ) async {
         final editor = _MockProImageEditorState();
         final filterEditor = _MockFilterEditorState();
         final filterEditorKey = _MockFilterEditorKey();
+        final stateManager = _MockStateManager();
         when(() => editor.filterEditor).thenReturn(filterEditorKey);
         when(() => filterEditorKey.currentState).thenReturn(filterEditor);
+        when(() => editor.stateManager).thenReturn(stateManager);
+        when(() => stateManager.activeFilters).thenReturn([]);
+        when(() => filterEditor.selectedFilter).thenReturn(PresetFilters.none);
         final crema = editorFilterNamed('Crema')!;
         final changed = VideoEditorFilterState(
           selectedFilter: crema,
@@ -457,8 +595,10 @@ void main() {
         final shown =
             verify(() => filterEditor.setFilter(captureAny())).captured.single
                 as FilterModel;
-        expect(shown.steps, changed.edited!.filter.steps);
-        verify(() => filterEditor.setFilterOpacity(0.4)).called(1);
+        expect(shown.filters, [
+          for (final matrix in changed.edited!.filter.filters)
+            lerpColorMatrix(identityMatrix, matrix, 0.4),
+        ]);
       });
     });
   });

@@ -6,6 +6,8 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
+import 'package:pro_image_editor/features/filter_editor/constants/identity_matrix_constant.dart';
+import 'package:pro_image_editor/features/filter_editor/utils/lerp_color_matrix_utils.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 /// The cards of the filter settings panel, in panel order.
@@ -384,6 +386,15 @@ class EditedFilter extends Equatable {
 
   /// The filter [preset] becomes with [values].
   FilterModel get filter => filterWithSettings(preset, values);
+
+  /// The edited matrices with the filter's opacity applied.
+  FilterMatrix get matrices {
+    final factor = opacity.clamp(0.0, 1.0);
+    return [
+      for (final matrix in filter.filters)
+        lerpColorMatrix(identityMatrix, matrix, factor),
+    ];
+  }
 
   /// This filter as `FilterState.meta` stores it.
   Map<String, Object> toMeta() => {

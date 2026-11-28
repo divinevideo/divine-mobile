@@ -11,6 +11,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
+import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
@@ -20,23 +21,49 @@ import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart'
 /// Shows a vertical opacity slider on the right side of the video preview,
 /// below the toolbar, when a filter is selected, with a button above the
 /// bottom bar that shows the filter's settings there in place of the picker.
-///
-/// The filter editor previews what the [VideoEditorFilterBloc] holds: the
-/// picked preset with its changed settings, at its opacity.
-class VideoEditorFilterOverlayControls extends StatelessWidget {
+class VideoEditorFilterOverlayControls extends StatefulWidget {
   const VideoEditorFilterOverlayControls({super.key});
+
+  @override
+  State<VideoEditorFilterOverlayControls> createState() =>
+      _VideoEditorFilterOverlayControlsState();
+}
+
+class _VideoEditorFilterOverlayControlsState
+    extends State<VideoEditorFilterOverlayControls> {
+  ValueNotifier<Duration>? _playTime;
+  late VideoEditorScope _scope;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scope = VideoEditorScope.of(context);
+    final playTime = _scope.playTimeNotifier;
+    if (_playTime == playTime) return;
+    _playTime?.removeListener(_onPlayTimeChanged);
+    _playTime = playTime..addListener(_onPlayTimeChanged);
+  }
+
+  @override
+  void dispose() {
+    _playTime?.removeListener(_onPlayTimeChanged);
+    super.dispose();
+  }
+
+  void _onPlayTimeChanged() => syncVideoEditorFilterPreview(
+    _scope,
+    context.read<VideoEditorFilterBloc>().state,
+    playheadOnly: true,
+  );
 
   @override
   Widget build(BuildContext context) {
     return BlocListener<VideoEditorFilterBloc, VideoEditorFilterState>(
-      listenWhen: (previous, current) => previous.edited != current.edited,
-      listener: (context, state) {
-        final edited = state.edited;
-        if (edited == null) return;
-        VideoEditorScope.of(context).filterEditor
-          ?..setFilter(edited.filter)
-          ..setFilterOpacity(edited.opacity);
-      },
+      listenWhen: (previous, current) =>
+          current.edited != null &&
+          (previous.edited != current.edited ||
+              previous.editingFilterId != current.editingFilterId),
+      listener: (context, state) => syncVideoEditorFilterPreview(_scope, state),
       child: Stack(
         fit: .expand,
         children: [
@@ -214,21 +241,23 @@ class _TopBarContent extends StatelessWidget {
   ///
   /// The editor's own `done()` can only add a filter, and keeps none of the
   /// settings it was made with, so it is closed and the filter written to the
-  /// history here, with the matrices the editor previews. With nothing
-  /// picked in the editor, which is what it previews, nothing is committed.
+  /// history here with the edited matrices. The editor previews those
+  /// matrices alongside the other active filters.
   void _commit(VideoEditorFilterBloc bloc, VideoEditorScope scope) {
     final filterEditor = scope.filterEditor;
     final edited = bloc.state.edited;
     final editor = scope.editor;
+    final matrices = edited?.matrices;
     if (edited == null ||
+        matrices == null ||
+        matrices.isEmpty ||
         filterEditor == null ||
-        filterEditor.selectedFilter.filters.isEmpty) {
+        filterEditor.selectedFilter.name != edited.preset.name) {
       bloc.add(const VideoEditorFilterCancelled());
       filterEditor?.close();
       return;
     }
     final editingId = bloc.state.editingFilterId;
-    final matrices = filterEditor.filterMatrix;
     bloc.add(const VideoEditorFilterConfirmed());
     filterEditor.close();
     if (editor == null) return;
