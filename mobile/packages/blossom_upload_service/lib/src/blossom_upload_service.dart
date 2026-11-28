@@ -223,16 +223,18 @@ class BlossomUploadResult {
   /// SHA-256 hash of the uploaded file.
   final String? videoId;
 
-  /// Primary HLS URL from server.
+  /// URL of the uploaded blob: `{server}/{sha256}` on the server that stored
+  /// it, or the server's own `url` for a background upload.
   final String? url;
 
-  /// R2 MP4 URL (always available immediately).
+  /// `{server}/{sha256}` on the server that stored the blob, or the server's
+  /// own `fallbackUrl` for a background upload.
   final String? fallbackUrl;
 
   /// BunnyStream MP4 URL (may be processing).
   final String? streamingMp4Url;
 
-  /// BunnyStream HLS URL (same as url).
+  /// BunnyStream HLS URL.
   final String? streamingHlsUrl;
 
   /// Auto-generated thumbnail.
