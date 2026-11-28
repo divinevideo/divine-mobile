@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/crash_reporting_service.dart';
+import 'package:openvine/services/memory_telemetry_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockFirebaseCrashlytics extends Mock implements FirebaseCrashlytics {}
@@ -134,6 +135,26 @@ void main() {
           PlatformDispatcher.instance.onError = originalPlatformOnError;
         });
       });
+
+      test(
+        'retries an unchanged memory gauge after a backend failure',
+        () async {
+          var attempts = 0;
+          when(() => crashlytics.setCustomKey('vc_native', 1)).thenAnswer((
+            _,
+          ) async {
+            if (++attempts == 1) throw StateError('transient backend failure');
+          });
+          await service.initialize();
+          final keys = MemoryCrashKeys(service);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 1);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 2);
+          await keys.setIfChanged('vc_native', 1);
+          expect(attempts, 2);
+        },
+      );
 
       test('forwards a report recorded before initialize resolved', () async {
         final error = StateError('held for Crashlytics');

@@ -134,6 +134,32 @@ void main() {
       });
     });
 
+    test('a brief inactive interval preserves the retry deadline', () {
+      fakeAsync((async) {
+        final attempts = <Duration>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, _, _) async {
+            attempts.add(async.elapsed);
+            if (attempts.length == 1) throw StateError('transport unavailable');
+          },
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+        expect(attempts, [Duration.zero]);
+
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(milliseconds: 100));
+        expect(async.nonPeriodicTimerCount, isZero);
+        coordinator.setHeartbeatPaused(paused: false);
+        async.elapse(const Duration(milliseconds: 4899));
+        expect(attempts, [Duration.zero]);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(attempts, [Duration.zero, const Duration(seconds: 5)]);
+      });
+    });
+
     test('holds a pending foreground retry while inactive', () {
       fakeAsync((async) {
         final sent = <NotificationActivityUpdate>[];

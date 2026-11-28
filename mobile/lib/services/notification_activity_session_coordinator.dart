@@ -45,6 +45,8 @@ class NotificationActivitySessionCoordinator {
   NotificationActivityUpdate? _pending;
   Timer? _heartbeat;
   Timer? _retry;
+  final Stopwatch _retryClock = clock.stopwatch()..start();
+  Duration? _retryAt;
 
   bool get _canSend =>
       !_disposed && _ready && (!_foreground || !_heartbeatPaused);
@@ -115,7 +117,11 @@ class NotificationActivitySessionCoordinator {
         _emit(NotificationActivityState.foreground, isHeartbeat: true);
       }
       _startHeartbeat();
-      unawaited(_drain());
+      if (_retryAt == null) {
+        unawaited(_drain());
+      } else {
+        _armRetry();
+      }
     }
   }
 
@@ -141,6 +147,7 @@ class NotificationActivitySessionCoordinator {
     if (!isHeartbeat) {
       _retry?.cancel();
       _retry = null;
+      _retryAt = null;
       _retryCount = 0;
     }
     if (state == NotificationActivityState.foreground) {
@@ -158,7 +165,7 @@ class NotificationActivitySessionCoordinator {
   }
 
   Future<void> _drain() async {
-    if (_sending || _reportingDisabled || !_canSend || _retry != null) {
+    if (_sending || _reportingDisabled || !_canSend || _retryAt != null) {
       return;
     }
     _sending = true;
@@ -167,8 +174,12 @@ class NotificationActivitySessionCoordinator {
         final update = _pending;
         final owner = _owner;
         if (update == null || owner == null) return;
-        bool isCurrent() =>
-            _canSend && owner == _owner && identical(update, _pending);
+        bool isPendingUpdate() =>
+            !_disposed &&
+            _ready &&
+            owner == _owner &&
+            identical(update, _pending);
+        bool isCurrent() => _canSend && isPendingUpdate();
         try {
           await _send(owner, update, isCurrent);
           if (isCurrent()) {
@@ -189,7 +200,7 @@ class NotificationActivitySessionCoordinator {
             );
             return;
           }
-          if (!isCurrent()) continue;
+          if (!isPendingUpdate()) continue;
           if (_foreground || _retryCount < _retryDelays.length) {
             final delay =
                 _retryDelays[_retryCount.clamp(0, _retryDelays.length - 1)];
@@ -200,10 +211,8 @@ class NotificationActivitySessionCoordinator {
               name: 'NotificationActivity',
               category: LogCategory.system,
             );
-            _retry = Timer(delay, () {
-              _retry = null;
-              unawaited(_drain());
-            });
+            _retryAt = _retryClock.elapsed + delay;
+            _armRetry();
           } else {
             Log.warning(
               'Activity report failed (${error.runtimeType}); '
@@ -220,11 +229,28 @@ class NotificationActivitySessionCoordinator {
     }
   }
 
+  void _armRetry() {
+    final retryAt = _retryAt;
+    if (retryAt == null || !_canSend) return;
+    final remaining = retryAt - _retryClock.elapsed;
+    if (remaining <= Duration.zero) {
+      _retryAt = null;
+      unawaited(_drain());
+      return;
+    }
+    _retry ??= Timer(remaining, () {
+      _retry = null;
+      _retryAt = null;
+      unawaited(_drain());
+    });
+  }
+
   void _stopTimers() {
     _heartbeat?.cancel();
     _heartbeat = null;
     _retry?.cancel();
     _retry = null;
+    _retryAt = null;
   }
 
   /// Retires signing callbacks and stops all scheduled network work.

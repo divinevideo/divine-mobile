@@ -661,11 +661,20 @@ class RelayManager {
     final defaultUrl = normalizeRelayUrl(_config.defaultRelayUrl);
     final writableRelay = _relayPool
         .activeRelays()
-        .where((relay) => relay.relayStatus.writeAccess)
+        .where(
+          (relay) =>
+              _configuredRelays.contains(relay.url) &&
+              relay.relayStatus.writeAccess,
+        )
         .firstOrNull;
-    _relayPool.suspendIdleConnections(
-      retainUrls: {?defaultUrl, ?writableRelay?.url},
-    );
+    // All sockets may be down during a network handover. Keep one
+    // configured writable relay eligible to recover without a foreground.
+    final writableUrl =
+        writableRelay?.url ??
+        _configuredRelays.where((url) {
+          return _relayPool.getRelay(url)?.relayStatus.writeAccess ?? true;
+        }).firstOrNull;
+    _relayPool.suspendIdleConnections(retainUrls: {?defaultUrl, ?writableUrl});
   }
 
   /// Releases background suspension before the normal foreground reconnect.

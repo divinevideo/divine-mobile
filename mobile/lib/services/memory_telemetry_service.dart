@@ -194,6 +194,14 @@ class MemoryCrashKeys {
     Object? comparisonValue,
   }) async {
     final comparable = comparisonValue ?? value;
+    if (_reporter case final DeduplicatingCrashReporter reporter) {
+      await reporter.setCustomKeyIfChanged(
+        key,
+        value,
+        comparisonValue: comparable,
+      );
+      return;
+    }
     if (_submitted[key]?.value == comparable) return;
 
     final attempt = Object();

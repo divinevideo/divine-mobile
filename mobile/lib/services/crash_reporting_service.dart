@@ -61,7 +61,7 @@ enum _Readiness {
 /// The one deliberate exception is a non-fatal error that echoes an incident
 /// the app has already reported once and handled, which [suppressWhen] lets
 /// the incident's owner claim (#7507).
-class CrashReportingService implements CrashReporter {
+class CrashReportingService implements DeduplicatingCrashReporter {
   /// [initializeFirebase] and [crashlytics] default to the real Firebase; tests
   /// inject stand-ins so the replay can be observed without a Firebase app.
   CrashReportingService({
@@ -389,6 +389,41 @@ class CrashReportingService implements CrashReporter {
     (crashlytics) => crashlytics.setCustomKey(key, value as Object),
     what: 'set custom key',
   );
+
+  // Serialize writes to a gauge, including calls replayed after initialize.
+  // The platform operation must succeed before its comparison value is cached.
+  final _acceptedCustomKeyValues = <String, Object>{};
+  final _customKeyWrites = <String, Future<void>>{};
+
+  @override
+  Future<void> setCustomKeyIfChanged(
+    String key,
+    Object value, {
+    required Object comparisonValue,
+  }) => _dispatch((crashlytics) async {
+    final previous = _customKeyWrites[key];
+    final write = () async {
+      if (previous != null) await previous;
+      if (_acceptedCustomKeyValues[key] == comparisonValue) return;
+      try {
+        await crashlytics.setCustomKey(key, value);
+        _acceptedCustomKeyValues[key] = comparisonValue;
+      } catch (error) {
+        Log.error(
+          'Failed to set custom key in Crashlytics: $error',
+          name: 'CrashReporting',
+        );
+      }
+    }();
+    _customKeyWrites[key] = write;
+    try {
+      await write;
+    } finally {
+      if (identical(_customKeyWrites[key], write)) {
+        final _ = _customKeyWrites.remove(key);
+      }
+    }
+  }, what: 'set custom key');
 
   /// Log initialization step for debugging startup crashes
   void logInitializationStep(String step) {
