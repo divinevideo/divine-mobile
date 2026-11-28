@@ -41,6 +41,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   final PlaybackRankingLoader _loadRanking;
   final _videos = BehaviorSubject<List<VideoEvent>>.seeded(const []);
   final _reachedIds = <String>{};
+  final _sourceEnded = Completer<void>();
   StreamSubscription<List<VideoEvent>>? _sourceSubscription;
   StreamSubscription<ClassicFeedFeedback>? _feedback;
   StreamSubscription<void>? _privacy;
@@ -57,14 +58,26 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     if (!_disposed) {
       _sourceSubscription ??= _sourceRepository
           .watchView(_source)
-          .listen(_acceptSource, onError: _videos.addError);
+          .listen(
+            _acceptSource,
+            onError: _videos.addError,
+            onDone: _onSourceDone,
+          );
     }
     return _videos.stream;
   }
 
   @override
-  Stream<bool> watchHasMore(ViewSource source) =>
-      _sourceRepository.watchHasMore(_source);
+  Stream<bool> watchHasMore(ViewSource source) => _sourceRepository
+      .watchHasMore(_source)
+      .takeUntil(_sourceEnded.future.asStream());
+
+  void _onSourceDone() {
+    _sourceEnded.complete();
+    // A final nonempty list can still be reordered or restored during
+    // playback. An empty final list is terminal.
+    if (_sourceVideos.isEmpty) unawaited(_videos.close());
+  }
 
   void _acceptSource(List<VideoEvent> videos) {
     _sourceVideos = videos;
@@ -87,7 +100,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
 
   void _reorder() {
     final furthest = _furthestIndex;
-    if (_disposed || furthest == null) return;
+    if (_disposed || _videos.isClosed || furthest == null) return;
     final previous = _videos.value;
     final candidates = {
       for (final video in _sourceVideos) video.feedDedupKey: video,
@@ -113,10 +126,12 @@ class RankedPlaybackFeedRepository implements FeedRepository {
 
   @override
   Future<void> loadMore(ViewSource source) async {
-    if (_disposed) return;
+    if (_disposed || _sourceEnded.isCompleted) return;
     try {
       await _sourceRepository.loadMore(_source);
-      if (!_disposed && _furthestIndex != null) await _refreshRanking();
+      if (!_sourceEnded.isCompleted && _furthestIndex != null) {
+        await _refreshRanking();
+      }
     } on Object catch (error, stackTrace) {
       if (_disposed) return;
       Log.warning(
@@ -126,7 +141,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
         stackTrace: stackTrace,
       );
     } finally {
-      if (!_disposed) _videos.add(_videos.value);
+      if (!_disposed && !_sourceEnded.isCompleted) _videos.add(_videos.value);
     }
   }
 
@@ -205,6 +220,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    if (!_sourceEnded.isCompleted) _sourceEnded.complete();
     await Future.wait([
       if (_sourceSubscription != null) _sourceSubscription!.cancel(),
       if (_feedback != null) _feedback!.cancel(),

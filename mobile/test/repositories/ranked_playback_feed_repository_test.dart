@@ -7,6 +7,7 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
+import 'package:rxdart/rxdart.dart';
 
 VideoEvent _video(String id, {String? stableId}) => VideoEvent(
   id: id,
@@ -28,12 +29,11 @@ void main() {
     final last = _video('last');
     final original = [anchor, prepared, first, second, last];
 
-    StreamFeedRepository originalFeed({Future<void> Function()? loadMore}) =>
-        StreamFeedRepository(
-          videos: Stream.value(original),
-          hasMore: Stream.value(true),
-          onLoadMore: loadMore,
-        );
+    StreamFeedRepository originalFeed({Future<void> Function()? loadMore}) {
+      final videos = BehaviorSubject<List<VideoEvent>>.seeded(original);
+      addTearDown(videos.close);
+      return StreamFeedRepository(videos: videos.stream, onLoadMore: loadMore);
+    }
 
     test('ranks only source videos and preserves the prepared clip', () async {
       final page = Completer<List<VideoEvent>>();
@@ -82,6 +82,34 @@ void main() {
         await repository.watchView(source).first,
         [replacement, prepared, last, first],
       );
+    });
+
+    test('ends pagination when the source video stream closes', () async {
+      final hasMore = StreamController<bool>();
+      addTearDown(hasMore.close);
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: StreamFeedRepository(
+          videos: Stream.value(original),
+          hasMore: hasMore.stream,
+        ),
+        initialVideoId: anchor.id,
+        loadRanking: (_) async => [last],
+      );
+      addTearDown(repository.dispose);
+      final finished = Completer<void>();
+      final subscription = repository
+          .watchHasMore(source)
+          .listen(
+            (_) {},
+            onDone: finished.complete,
+          );
+      addTearDown(subscription.cancel);
+      hasMore.add(true);
+
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+      await pumpEventQueue();
+      expect(finished.isCompleted, isTrue);
     });
 
     test('uses existing order if ranking fails', () async {
