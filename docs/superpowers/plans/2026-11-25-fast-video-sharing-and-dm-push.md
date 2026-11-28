@@ -479,8 +479,8 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 - Produces `DeliveryClass::ContactMessage`, used only for `direct_message`:
   - It bypasses the nonurgent allowance and cooldown.
   - Its guardrail is 60 per hour per recipient.
-  - It coalesces with `SET NX EX 30` on `dmcoalesce:<recipient>:<ticketHash>`, so a burst from one contact gives at most one alert per 30 s.
-  - The FCM `collapse_key` and APNs `apns-collapse-id` are the unpadded base64url HMAC-SHA256 of `recipient || ticketHash` under a push-service secret, so the OS keeps one notification per contact without Apple or Google seeing a stable ticket identifier.
+  - It coalesces with `SET NX EX 30` on `dmcoalesce:<recipient>:<ticketHash>`, so a burst using the same ticket yields at most one notification decision per 30 s. Multiple tickets for one contact can occupy separate windows.
+  - If transport collapse is used, its identifier is an unpadded base64url HMAC-SHA256 of `recipient || ticketHash` under a push-service secret. The provider sees a stable pseudonym for the ticket while the secret stays unchanged. Treat collapse as best-effort. FCM keeps up to four pending collapse keys per registration token and ignores custom collapse keys for notification messages. Verify platform behavior separately from server-side coalescing. [FCM message collapse](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)
 - `moderation_notice` and `report_outcome` keep `DeliveryClass::DirectMessage`, with its 5/hour and 20/day guardrails.
 - Delivery rule: deliver only when all of these hold. Otherwise return the hook's normal processed response with a coarse outcome counter (`dm_ticket_rejected`, `dm_contact_disabled`), so a caller learns nothing.
   - the rollout switch `NOSTR_PUSH__DM__CONTACT_ENABLED` (default `false`) is on;
@@ -498,7 +498,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - `61st contact push in an hour is capped`;
   - `switch off delivers nothing`;
   - `recipient with 1059 disabled receives nothing`;
-  - `payload contains exactly the seven allowed data keys with generic title and body, plus the collapse key`;
+  - `payload contains exactly the seven allowed data keys with generic title and body`; check any approved collapse value in the transport headers or config separately;
   - `2001 hashes keep 2000 and count the overflow`;
   - `no ticket or hash in captured logs`.
 - [ ] **Step 2: Implement and run** `cargo test`. Update the developer guide.
@@ -624,7 +624,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 | A followed account sends a first message after the B4c handoff | Alert |
 | An existing conversation peer writes first after launch, once the B4c handoff has reached them | Alert |
 | A second device signs in with partial history and publishes preferences | No contact loses alerts |
-| A contact sends 5 messages in 10 s | One alert |
+| A contact sends 5 messages in 10 s using one ticket | At most one notification decision. Verify Android and iOS handling separately, including with more than four pending Android collapse keys if used. |
 | Someone replays another person's wrap id with their own ticket | Rejected by the wrap-key proof. No alert. |
 | The target message is already visible for the same account | No foreground banner |
 | Missing preference, opted out, push denied, or an older-build second device | No alert on an ineligible device. A separate capable and opted-in install still follows account preferences. |
