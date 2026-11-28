@@ -1,5 +1,5 @@
 // ABOUTME: Pins when the shared Find people repository is rebuilt.
-// ABOUTME: Only reaching remote-signing readiness swaps it; other RPC steps don't.
+// ABOUTME: RPC transitions only swap it when remote-signing readiness changes.
 
 import 'dart:async';
 
@@ -115,12 +115,16 @@ void main() {
         (_, _) {},
       );
       addTearDown(subscription.close);
-      final before = subscription.read();
 
       await emitCapability(AuthRpcCapability.upgrading);
+      final beforeReady = subscription.read();
       await emitCapability(AuthRpcCapability.rpcReady);
 
-      expect(subscription.read(), isNot(same(before)));
+      expect(
+        container.read(currentAuthRpcCapabilityProvider),
+        equals(AuthRpcCapability.rpcReady),
+      );
+      expect(subscription.read(), isNot(same(beforeReady)));
     });
   });
 }
