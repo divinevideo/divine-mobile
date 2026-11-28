@@ -104,7 +104,8 @@ extension _CuratedListSeriesAppend on CuratedListService {
     return result;
   }
 
-  /// A failed append leaves no other trace, and the publish flow carries on.
+  /// Most of the gates a failed append stops at log nothing, and the publish
+  /// flow carries on past it.
   void _logAppendFailed(String seriesId, String episodeCoordinate) {
     Log.warning(
       'Episode $episodeCoordinate was not appended to series $seriesId',
