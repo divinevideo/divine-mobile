@@ -5297,9 +5297,11 @@ void main() {
             await tester.drag(find.byType(PageView), const Offset(0, -600));
             await tester.pumpAndSettle();
             expect(harness.surfaceActivity, {0: false, 1: true});
+            // A sheet or a focused composer pauses the feed while its
+            // current video stays on screen, so it must still repaint.
             key.currentState!.pauseActive();
             await tester.pump();
-            expect(harness.surfaceActivity, {0: false, 1: false});
+            expect(harness.surfaceActivity, {0: false, 1: true});
             key.currentState!.resumeActive();
             await tester.pump();
             expect(harness.surfaceActivity, {0: false, 1: true});
@@ -5314,6 +5316,33 @@ void main() {
           }
         },
       );
+
+      testWidgets('an inactive feed keeps its current page repainting', (
+        tester,
+      ) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install();
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('first'), _makeVideo('next')],
+                cache: cache,
+                preloadGracePeriod: Duration.zero,
+                prefetchCount: 0,
+                isActive: false,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(harness.surfaceActivity, {0: true, 1: false});
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
+      });
     });
 
     group('setVolume', () {

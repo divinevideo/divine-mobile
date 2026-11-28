@@ -985,18 +985,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ValueNotifier<int> _pageRevision(int index) =>
       _pageRevisions.putIfAbsent(index, () => ValueNotifier<int>(0));
 
+  /// Lets only the current page repaint natively. Playback activity does not
+  /// apply: a sheet or a focused composer pauses the feed while its current
+  /// video stays on screen.
   void _updateSurfaceActivity(int index) {
     final controller = _controllers[index];
     if (controller == null || !controller.isInitialized) return;
-    unawaited(
-      controller.setSurfaceActive(active: _isActive && index == _currentIndex),
-    );
+    unawaited(controller.setSurfaceActive(active: index == _currentIndex));
   }
 
   void _setPlaybackActive(bool isActive) {
     if (_isActive == isActive) return;
     _isActive = isActive;
-    _updateSurfaceActivity(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
