@@ -636,6 +636,22 @@ void main() {
             );
           });
 
+          // A group publishes the sender's one copy after its members (#11531).
+          when(
+            () => messageService.publishSelfWrap(
+              rumorEvent: any(named: 'rumorEvent'),
+              targetRelays: any(named: 'targetRelays'),
+              prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
+            ),
+          ).thenAnswer((inv) async {
+            final rumor = inv.namedArguments[#rumorEvent] as Event;
+            return NIP17SendResult.success(
+              rumorEventId: rumor.id,
+              messageEventId: 'self-wrap-live',
+              recipientPubkey: _owner,
+            );
+          });
+
           final results = await repository.sendGroupMessage(
             recipientPubkeys: const [_visibleMember, _hiddenMember],
             content: shareContent,
