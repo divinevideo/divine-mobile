@@ -239,6 +239,11 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         itemStatusObservation?.invalidate()
         itemStatusObservation = nil
 
+        // The raster thread may keep showing the last lap across the seam.
+        // Only a source decoded on this attachment may trigger a new paint.
+        latestSourceBuffer = nil
+        latestSourceTime = .invalid
+        latestEffectsTimeUs = nil
         armedIdleNotification = false
         firstFramePollDeadline = CACurrentMediaTime() + Self.pausedSeekSettleInterval
 
@@ -458,8 +463,12 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         guard needsForegroundFrame, isFrameDeliveryEnabled, !isDisposed else { return }
         needsForegroundFrame = false
         armedIdleNotification = false
-        if hasDeliveredFirstFrame {
-            registry.textureFrameAvailable(textureId)
+        if latestSourceBuffer != nil {
+            if hasDeliveredFirstFrame {
+                registry.textureFrameAvailable(textureId)
+            } else {
+                publishDecodedFrame()
+            }
             if !pausedFramePull.needsTargetFrame && player?.timeControlStatus != .playing { return }
         }
         firstFramePollDeadline = CACurrentMediaTime() + Self.pausedSeekSettleInterval
@@ -623,7 +632,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         os_unfair_lock_lock(&pixelBufferLock)
         latestPixelBuffer = shown
         os_unfair_lock_unlock(&pixelBufferLock)
-        guard isFrameDeliveryEnabled else { return }
+        guard isFrameDeliveryEnabled, !needsForegroundFrame else { return }
         registry.textureFrameAvailable(textureId)
     }
 
@@ -663,15 +672,18 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         os_unfair_lock_lock(&pixelBufferLock)
         latestPixelBuffer = shown
         os_unfair_lock_unlock(&pixelBufferLock)
-        guard isFrameDeliveryEnabled else { return true }
+        if isFrameDeliveryEnabled && !needsForegroundFrame { publishDecodedFrame() }
+        return true
+    }
+
+    private func publishDecodedFrame() {
         PlaybackDiagnostics.shared.recordFrameDelivered()
         registry.textureFrameAvailable(textureId)
-        onFrameDelivered?(time)
+        onFrameDelivered?(latestSourceTime)
         if !hasDeliveredFirstFrame {
             hasDeliveredFirstFrame = true
             onFirstFrame?()
         }
-        return true
     }
 
     private func finishRefresh() {
