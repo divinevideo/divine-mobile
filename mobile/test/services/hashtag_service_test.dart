@@ -1,14 +1,20 @@
 // ABOUTME: Verifies event-driven hashtag statistics and listener ownership.
 // ABOUTME: Idle or unchanged feeds must not repeat aggregation work.
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/hashtag_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+
+class _NostrClient extends Mock implements NostrClient {}
 
 class _VideoSource extends Mock implements VideoEventService {
   List<VideoEvent> videos = [];
@@ -23,7 +29,8 @@ class _VideoSource extends Mock implements VideoEventService {
   @override
   List<VideoEvent> get homeFeedVideos => const [];
   @override
-  int getEventCount(SubscriptionType type) => 0;
+  int getEventCount(SubscriptionType type) =>
+      type == SubscriptionType.discovery ? videos.length : 0;
   @override
   void addListener(VoidCallback listener) => listeners.add(listener);
   @override
@@ -50,6 +57,46 @@ VideoEvent _video(int index, List<String> tags) {
 
 void main() {
   group(HashtagService, () {
+    test('silent source cache clearing retires old hashtag suggestions', () {
+      fakeAsync((async) {
+        final nostr = _NostrClient();
+        when(() => nostr.publicKey).thenReturn('');
+        final source = VideoEventService(
+          nostr,
+          crashReporter: const SilentCrashReporter(),
+        );
+        final service = HashtagService(source);
+        source.injectTestVideos([
+          _video(1, ['old']),
+        ]);
+        expect(service.searchHashtags('old'), ['old']);
+        source.clearVideoEvents();
+        expect(service.searchHashtags('old'), isEmpty);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+        source.dispose();
+      });
+    });
+
+    test('asynchronous relay bursts share one input scan', () {
+      fakeAsync((async) {
+        final source = _VideoSource()
+          ..videos = [
+            _video(1, ['hello']),
+          ];
+        final service = HashtagService(source);
+        final before = source.reads;
+        expect(before, greaterThan(0));
+        for (var i = 0; i < 20; i++) {
+          Timer(Duration(milliseconds: i), source.notifyVideoUpdate);
+        }
+        async.elapse(const Duration(milliseconds: 50));
+        expect(source.reads - before, 1);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+      });
+    });
+
     test('idle services have no periodic timer', () {
       fakeAsync((async) {
         final source = _VideoSource();

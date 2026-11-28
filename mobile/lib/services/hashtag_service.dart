@@ -57,13 +57,15 @@ class HashtagService {
   final Map<String, HashtagVideoStats> _hashtagStats = {};
   List<_HashtagVideoSnapshot>? _snapshot;
   DateTime? _nextAgeChange;
-  bool _refreshQueued = false;
+  Timer? _refreshTimer;
+  (int, int, int)? _lastSourceCounts;
   bool _dirty = true;
   bool _foreground;
   bool _disposed = false;
 
   void dispose() {
     _disposed = true;
+    _refreshTimer?.cancel();
     _videoService.removeListener(_scheduleRefresh);
   }
 
@@ -71,6 +73,8 @@ class HashtagService {
   void setForeground({required bool foreground}) {
     if (_disposed || _foreground == foreground) return;
     _foreground = foreground;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
     if (foreground) {
       _dirty = true;
       _updateHashtagStats();
@@ -86,11 +90,13 @@ class HashtagService {
   void _scheduleRefresh() {
     if (_disposed) return;
     _dirty = true;
-    if (!_foreground || _refreshQueued) return;
-    _refreshQueued = true;
-    scheduleMicrotask(() {
-      _refreshQueued = false;
-      if (!_disposed && _foreground) _updateHashtagStats();
+    if (!_foreground) return;
+    // Relay deliveries arrive on separate event-loop turns. A trailing frame
+    // window coalesces that burst; a query still refreshes immediately.
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 16), () {
+      _refreshTimer = null;
+      _updateHashtagStats();
     });
   }
 
@@ -112,7 +118,17 @@ class HashtagService {
 
   void _updateHashtagStats() {
     if (_disposed || !_foreground) return;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
     final now = clock.now();
+    // Cache clearing intentionally emits no notification. Counts detect that
+    // invalidation without copying the cached video lists on every query.
+    final counts = (
+      _videoService.getEventCount(SubscriptionType.discovery),
+      _videoService.getEventCount(SubscriptionType.homeFeed),
+      _videoService.getEventCount(SubscriptionType.hashtag),
+    );
+    if (counts != _lastSourceCounts) _dirty = true;
     final ageChange = _nextAgeChange;
     if (!_dirty && (ageChange == null || now.isBefore(ageChange))) return;
     final allVideos = <VideoEvent>{
@@ -133,6 +149,7 @@ class HashtagService {
     if (_matchesSnapshot(next) &&
         (ageChange == null || now.isBefore(ageChange))) {
       _dirty = false;
+      _lastSourceCounts = counts;
       return;
     }
 
@@ -165,6 +182,7 @@ class HashtagService {
     _snapshot = next;
     _nextAgeChange = nextAgeChange;
     _dirty = false;
+    _lastSourceCounts = counts;
   }
 
   /// Get all hashtags sorted by video count
