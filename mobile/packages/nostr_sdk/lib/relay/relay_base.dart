@@ -19,13 +19,16 @@ class RelayBase extends Relay {
   StreamSubscription<String>? _messageSubscription;
   StreamSubscription<String>? _errorSubscription;
   final WebSocketChannelFactory? _channelFactory;
+  final WebSocketConfig _connectionConfig;
 
   RelayBase(
     super.url,
     super.relayStatus, {
     WebSocketChannelFactory? channelFactory,
+    WebSocketConfig connectionConfig = WebSocketConfig.defaultConfig,
     super.diagnosticsSink,
-  }) : _channelFactory = channelFactory;
+  }) : _channelFactory = channelFactory,
+       _connectionConfig = connectionConfig;
 
   /// Tracks whether doConnect is in progress to avoid duplicate onConnected calls
   bool _isConnecting = false;
@@ -71,6 +74,7 @@ class RelayBase extends Relay {
       // Create connection manager if needed
       _connectionManager ??= WebSocketConnectionManager(
         url: url,
+        config: _connectionConfig,
         channelFactory:
             _channelFactory ?? const PlatformWebSocketChannelFactory(),
         logger: (msg) {

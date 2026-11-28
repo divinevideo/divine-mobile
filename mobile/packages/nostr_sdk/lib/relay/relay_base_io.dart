@@ -1,5 +1,5 @@
 // ABOUTME: Platform-specific implementation for non-web platforms (iOS, Android, desktop)
-// ABOUTME: Provides access to IOWebSocketChannel and HttpClient for SSL certificate handling
+// ABOUTME: Owns TLS upgrade clients and sets up WebSocket ping/pong liveness.
 
 import 'dart:io';
 
@@ -20,14 +20,21 @@ HttpClient createSecureWebSocketHttpClient() {
 }
 
 /// Creates a WebSocket channel for non-web platforms.
-WebSocketChannel createSecureWebSocketChannel(Uri wsUrl) {
-  return IOWebSocketChannel.connect(
-    wsUrl,
-    customClient: createSecureWebSocketHttpClient(),
-  );
+WebSocketChannel createSecureWebSocketChannel(
+  Uri wsUrl, {
+  Duration? pingInterval,
+}) {
+  final httpClient = createSecureWebSocketHttpClient();
+  final socket = WebSocket.connect(wsUrl.toString(), customClient: httpClient)
+      .timeout(const Duration(seconds: 10))
+      .then((socket) => socket..pingInterval = pingInterval)
+      // The upgraded socket has already been detached from this client.
+      // Closing the client also aborts a stalled or failed upgrade.
+      .whenComplete(() => httpClient.close(force: true));
+  return IOWebSocketChannel(socket);
 }
 
-/// Creates a standard WebSocket channel for non-web platforms
-WebSocketChannel createWebSocketChannel(Uri wsUrl) {
-  return WebSocketChannel.connect(wsUrl);
+/// Creates a standard WebSocket channel for non-web platforms.
+WebSocketChannel createWebSocketChannel(Uri wsUrl, {Duration? pingInterval}) {
+  return IOWebSocketChannel.connect(wsUrl, pingInterval: pingInterval);
 }

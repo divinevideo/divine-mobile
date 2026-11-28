@@ -96,6 +96,86 @@ void main() {
       signer.callbacks[id] = completer;
     }
 
+    test('a verified response replay is not decrypted a second time', () async {
+      final countingSigner = _CountingLocalSigner(clientPriv);
+      signer.localNostrSigner = countingSigner;
+      final callback = Completer<String?>();
+      signer.callbacks['replay'] = callback;
+      final event = await buildResponse(
+        bunkerPriv,
+        payload: {'id': 'replay', 'result': 'signed'},
+      );
+
+      final relay = idleRelay();
+      final frame = ['EVENT', 'sub-1', event.toJson()];
+      await signer.onMessage(relay, [
+        'EVENT',
+        'sub-1',
+        {...event.toJson(), 'sig': ''},
+      ]);
+      await Future.wait([
+        signer.onMessage(relay, frame),
+        signer.onMessage(relay, frame),
+      ]);
+
+      expect(await callback.future, 'signed');
+      expect(countingSigner.decryptions, 1);
+    });
+
+    test(
+      'reconnect restores the response inbox before retrying a request',
+      () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        signer.info.relays = [server.url];
+
+        await signer.connect(sendConnectRequest: false);
+        final request = NostrRemoteRequest('get_public_key', []);
+        final result = signer.sendAndWaitForResult(request, timeout: 8);
+        final resultCheck = expectLater(result, completion(bunkerPub));
+        await _waitForRelayMessages(server, 2);
+
+        await server.dropConnections();
+        await _waitForRelayMessages(server, 4);
+
+        expect(server.connectionCount, 2);
+        expect(server.receivedMessages.map((m) => m[0]), [
+          'REQ',
+          'EVENT',
+          'REQ',
+          'EVENT',
+        ]);
+        expect(server.receivedMessages[2], server.receivedMessages[0]);
+        expect(server.receivedMessages[3], server.receivedMessages[1]);
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {'id': request.id, 'result': bunkerPub},
+        );
+        server.push([
+          'EVENT',
+          server.receivedMessages[2][1],
+          response.toJson(),
+        ]);
+        await resultCheck;
+      },
+    );
+
+    test(
+      'recovers the response inbox after an initial handshake fails',
+      () async {
+        final server = await TestRelayServer.start();
+        server.rejectUpgrades = 1;
+        addTearDown(server.close);
+        signer.info.relays = [server.url];
+
+        await signer.connect(sendConnectRequest: false);
+        await _waitForRelayMessages(server, 1);
+
+        expect(server.connectionCount, 1);
+        expect(server.receivedMessages.single[0], 'REQ');
+      },
+    );
+
     group('auth_url challenge (#7339)', () {
       test('a stranger auth_url never reaches the launcher', () async {
         String? opened;
@@ -429,4 +509,28 @@ void main() {
       });
     });
   });
+}
+
+class _CountingLocalSigner extends LocalNostrSigner {
+  _CountingLocalSigner(super.privateKey);
+
+  int decryptions = 0;
+
+  @override
+  Future<String?> nip44Decrypt(String pubkey, String ciphertext) {
+    decryptions++;
+    return super.nip44Decrypt(pubkey, ciphertext);
+  }
+}
+
+Future<void> _waitForRelayMessages(TestRelayServer server, int count) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 5));
+  while (server.receivedMessages.length < count) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'relay only received ${server.receivedMessages.length} of $count frames',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
 }

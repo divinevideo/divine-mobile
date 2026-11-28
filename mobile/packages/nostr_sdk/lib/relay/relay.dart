@@ -48,6 +48,12 @@ abstract class Relay {
 
   Function(Relay, List<dynamic>)? onMessage;
 
+  /// Runs after saved subscriptions are restored on a fresh socket.
+  ///
+  /// Request/response clients such as NIP-46 need the response subscription
+  /// in place before writing requests that can receive an immediate reply.
+  Future<void> Function(Relay)? onRequestsReplayed;
+
   /// Reports an unanswered publish discarded because the relay is read-only.
   void Function(String eventId)? onPublishReplayDisabled;
 
@@ -175,6 +181,7 @@ abstract class Relay {
       _connectionGeneration = ++_lastConnectionGeneration;
       _supportsCount = null;
     }
+    final generation = _connectionGeneration;
     final saved = isFresh
         ? [..._subscriptions.values, ..._queries.values]
         : const <Subscription>[];
@@ -183,6 +190,9 @@ abstract class Relay {
     }, dropQueuedCloses: isFresh);
     if (isFresh) await _resendSavedPublishes(source);
     await _reissueSavedRequests(source, saved, onReplayFailure);
+    if (isFresh && generation == _connectionGeneration) {
+      await onRequestsReplayed?.call(this);
+    }
   }
 
   /// Sends every publish this relay is still holding (see [savePublish]) on

@@ -128,6 +128,34 @@ void main() {
       expect(videoEventService.eventRouter, same(eventRouter));
     });
 
+    test(
+      'does not queue a replayed video for another database write',
+      () async {
+        final event = Event(
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          34236,
+          [
+            ['d', 'replayed-video'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'Replayed video',
+        );
+        final id = event.id;
+
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        mockNostrService.emitEvent(event);
+        await settle();
+        expect(await db.nostrEventsDao.getEventById(id), isNotNull);
+
+        mockNostrService.emitEvent(Event.fromJson(event.toJson()));
+        await pumpEventQueue();
+
+        expect(eventRouter.queuedLength, isZero);
+      },
+    );
+
     test('Video events (kind 34236) are cached to NostrEvents table', () async {
       // Create test video event
       final videoEvent = Event(

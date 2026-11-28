@@ -1,10 +1,9 @@
 // ABOUTME: Platform-specific WebSocketChannelFactory implementation.
 // ABOUTME: Handles custom SSL certificate handling for non-web platforms.
 
-import 'package:flutter/foundation.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import 'relay_base_io.dart' if (dart.library.html) 'relay_base_web.dart';
+import 'relay_base_web.dart' if (dart.library.io) 'relay_base_io.dart';
 import 'web_socket_connection_manager.dart';
 
 /// {@template platform_websocket_channel_factory}
@@ -17,16 +16,17 @@ import 'web_socket_connection_manager.dart';
 /// {@endtemplate}
 class PlatformWebSocketChannelFactory implements WebSocketChannelFactory {
   /// {@macro platform_websocket_channel_factory}
-  const PlatformWebSocketChannelFactory();
+  const PlatformWebSocketChannelFactory({
+    this.pingInterval = defaultWebSocketPingInterval,
+  });
+
+  /// Interval at which native sockets send WebSocket ping control frames.
+  final Duration? pingInterval;
 
   @override
   WebSocketChannel create(Uri uri) {
-    if (uri.scheme == 'wss' && !kIsWeb) {
-      // Use custom SSL handling on non-web platforms
-      return createSecureWebSocketChannel(uri);
-    } else {
-      // Standard WebSocket for ws:// or web platform
-      return createWebSocketChannel(uri);
-    }
+    return uri.scheme == 'wss'
+        ? createSecureWebSocketChannel(uri, pingInterval: pingInterval)
+        : createWebSocketChannel(uri, pingInterval: pingInterval);
   }
 }

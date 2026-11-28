@@ -4563,7 +4563,7 @@ class RelayPool {
   /// without tracking ownership.
   @visibleForTesting
   void sweepIdleTempRelays() {
-    final idleSince = DateTime.now().subtract(tempRelayIdleTimeout);
+    final idleSince = clock.now().subtract(tempRelayIdleTimeout);
     for (final entry in _tempRelayEntriesSnapshot()) {
       if (!_isTempRelayReapable(entry.value, idleSince)) continue;
       log('Closing idle temp relay ${entry.key}');

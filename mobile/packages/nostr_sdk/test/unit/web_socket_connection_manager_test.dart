@@ -2,12 +2,18 @@
 // ABOUTME: Tests connection lifecycle and on-demand reconnection logic.
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:crypto/crypto.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:nostr_sdk/relay/platform_websocket_factory.dart';
 import 'package:nostr_sdk/relay/web_socket_connection_manager.dart';
 import 'package:test/test.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../support/test_relay_server.dart';
 
 /// Mock WebSocket sink for testing
 class MockWebSocketSink implements WebSocketSink {
@@ -256,6 +262,77 @@ void main() {
 
     tearDown(() async {
       await manager.dispose();
+    });
+
+    group('quiet relay connections', () {
+      test(
+        'detects a black-holed native connection using a control ping',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(() => server.close(force: true));
+          final upgraded = Completer<Socket>();
+          final requests = server.listen((request) async {
+            final key = request.headers.value('sec-websocket-key');
+            final accept = sha1.convert(
+              ascii.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11'),
+            );
+            request.response
+              ..statusCode = HttpStatus.switchingProtocols
+              ..headers.set('connection', 'Upgrade')
+              ..headers.set('upgrade', 'websocket')
+              ..headers.set(
+                'sec-websocket-accept',
+                base64.encode(accept.bytes),
+              );
+            // Keep the raw socket so the peer cannot automatically reply PONG.
+            upgraded.complete(await request.response.detachSocket());
+          });
+          addTearDown(requests.cancel);
+
+          final channel = const PlatformWebSocketChannelFactory(
+            pingInterval: Duration(milliseconds: 50),
+          ).create(Uri.parse('ws://127.0.0.1:${server.port}'));
+          addTearDown(channel.sink.close);
+          await channel.ready;
+
+          final socket = await upgraded.future;
+          addTearDown(socket.destroy);
+          final closed = channel.stream.drain<void>();
+
+          final ping = await socket.first.timeout(const Duration(seconds: 2));
+          // FIN + opcode 0x9 is WebSocket PING.
+          expect(ping.first, 0x89);
+          await closed.timeout(const Duration(seconds: 2));
+          expect(channel.closeCode, WebSocketStatus.goingAway);
+        },
+      );
+
+      test(
+        'keeps a healthy native socket with no application frames',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          var now = DateTime.now();
+
+          await withClock(Clock(() => now), () async {
+            await countingPeriodicTimers((armed) async {
+              final liveManager = WebSocketConnectionManager(
+                url: server.url,
+                channelFactory: const PlatformWebSocketChannelFactory(),
+              );
+              addTearDown(liveManager.dispose);
+
+              expect(await liveManager.connect(), isTrue);
+              now = now.add(const Duration(minutes: 4));
+              expect(liveManager.checkHealth(), isTrue);
+              expect(server.connectionCount, 1);
+              expect(server.openConnectionCount, 1);
+              expect(server.receivedMessages, isEmpty);
+              expect(armed(), isZero);
+            });
+          });
+        },
+      );
     });
 
     group('connection', () {
@@ -1183,6 +1260,7 @@ void main() {
             url: 'wss://test.relay.com',
             channelFactory: factory,
             logger: logMessages.add,
+            config: const WebSocketConfig(idleTimeout: Duration(seconds: 90)),
           );
 
           expect(await reconnecting.connect(), isTrue);

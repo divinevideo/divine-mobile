@@ -161,26 +161,43 @@ void main() {
       return signer;
     }
 
-    test('a reconnect parked in backoff opens no socket after close', () async {
+    test(
+      'pause closes the socket and resume recreates the inbox once',
+      () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        final signer = await connectedSigner([server]);
+        await _waitUntil(
+          () => server.receivedMessages.any((m) => m[0] == 'REQ'),
+        );
+
+        signer.pause();
+        await _waitUntil(() => server.openConnectionCount == 0);
+        expect(server.connectionCount, 1);
+
+        signer.resume();
+        await _waitUntil(() => server.receivedMessages.length == 2);
+        expect(server.connectionCount, 2);
+        expect(server.receivedMessages.map((m) => m[0]), ['REQ', 'REQ']);
+        expect(server.receivedMessages.last, server.receivedMessages.first);
+      },
+    );
+
+    test('a scheduled resume opens no socket after close', () async {
       final server = await TestRelayServer.start();
       addTearDown(server.close);
 
       final signer = await connectedSigner([server]);
       expect(server.connectionCount, equals(1));
 
-      // Pause first so the signer's own reconnect-on-disconnect does not race
-      // the setup, then drop the relay the way a flaky network would.
       signer.pause();
-      await signer.relays.single.disconnect();
       await _settleDisconnected(signer);
 
-      // resume() re-dials every disconnected relay, suspending on the backoff
-      // wait before it connects. That wait is the window sign-out lands in.
+      // Sign-out can land between scheduling the foreground dial and running it.
       signer.resume();
       signer.close();
 
-      // Longer than the first backoff step (100ms), so a reconnect that
-      // ignored the close has finished dialing by the time we assert.
+      // Give any incorrectly scheduled connection a chance to reach the relay.
       await Future<void>.delayed(const Duration(milliseconds: 400));
 
       expect(
@@ -221,13 +238,8 @@ void main() {
       final signer = await connectedSigner([first, second]);
       expect(signer.relays, hasLength(2));
 
-      // Both disconnected, so the request suspends on the first relay's
-      // reconnect and close() lands with the loop still walking `relays`.
-      // Pausing keeps the signer's own reconnect from racing the setup.
+      // A request in flight must stop when close() takes ownership away.
       signer.pause();
-      for (final relay in signer.relays) {
-        await relay.disconnect();
-      }
       await _settleDisconnected(signer);
 
       final pending = signer.sendAndWaitForResult(
@@ -239,38 +251,15 @@ void main() {
       await expectLater(
         pending,
         completion(isNull),
-        reason:
-            'close() clears `relays` mid-iteration, so walking the live '
-            'list throws ConcurrentModificationError',
+        reason: 'a paused request may still be preparing its payload at close',
       );
 
-      // The re-dial of the first relay began before close(), so it may well
-      // have opened a socket — what matters is that nothing outlives the
-      // close, including the relays the loop never reached.
+      // No signing request may resume a paused relay after close.
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(first.openConnectionCount, isZero);
       expect(second.openConnectionCount, isZero);
       expect(second.connectionCount, equals(1));
     });
-  });
-
-  group('NostrRemoteSigner reconnection logic', () {
-    // These tests document the expected reconnection behavior.
-    // Full integration tests would require mocking WebSocket connections.
-
-    test(
-      'exponential backoff should follow pattern 100, 200, 400, 800, 1600ms',
-      () {
-        // Document the expected backoff pattern
-        // Backoff formula: 100 * (1 << retryCount) milliseconds
-        final expectedDelays = <int>[];
-        for (var retry = 0; retry < 5; retry++) {
-          expectedDelays.add(100 * (1 << retry));
-        }
-
-        expect(expectedDelays, equals([100, 200, 400, 800, 1600]));
-      },
-    );
   });
 }
 
@@ -290,6 +279,16 @@ Future<void> _settleDisconnected(NostrRemoteSigner signer) async {
   while (!allDown()) {
     if (DateTime.now().isAfter(deadline)) {
       throw StateError('relays never settled into a disconnected state');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+}
+
+Future<void> _waitUntil(bool Function() condition) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 3));
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      throw StateError('relay condition did not settle');
     }
     await Future<void>.delayed(const Duration(milliseconds: 5));
   }

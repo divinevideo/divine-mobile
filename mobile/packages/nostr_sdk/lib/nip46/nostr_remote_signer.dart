@@ -17,6 +17,7 @@ import '../relay/relay_base.dart';
 import '../relay/relay_isolate.dart';
 import '../relay/relay_mode.dart';
 import '../relay/relay_status.dart';
+import '../relay/web_socket_connection_manager.dart';
 import '../signer/local_nostr_signer.dart';
 import '../signer/nostr_signer.dart';
 import '../signer/signer_failure.dart';
@@ -47,6 +48,14 @@ class NostrRemoteSignerClosedException implements Exception {
   String toString() => 'NostrRemoteSignerClosedException: Signer closed';
 }
 
+class _PendingRemoteRequest {
+  _PendingRemoteRequest(this.frame, this.deadline);
+
+  final List<dynamic> frame;
+  final DateTime deadline;
+  final Map<Relay, int> sentGenerations = {};
+}
+
 class NostrRemoteSigner extends NostrSigner {
   int relayMode;
 
@@ -68,62 +77,48 @@ class NostrRemoteSigner extends NostrSigner {
 
   Map<String, Completer<String?>> callbacks = {};
 
-  /// Stores pending request events that need to be resent after reconnection.
-  /// Key is the request ID, value is the signed EVENT message (as JSON array).
-  final Map<String, List<dynamic>> _pendingRequestEvents = {};
+  // Keep each request until it receives a response or times out.
+  final Map<String, _PendingRemoteRequest> _pendingRequests = {};
 
   /// The NIP-46 method of each request still waiting on a reply, so a
   /// refusal can name what was refused.
   final Map<String, String> _pendingRequestMethods = {};
 
-  /// For each pending request, the sockets ([Relay.connectionGeneration]) it
-  /// has been written to, so a socket never carries the same request twice.
-  /// This relies on [RelayBase], which starts a generation only for a new
-  /// socket; a [RelayIsolate] starts one on every connect.
-  final Map<String, Set<int>> _requestSockets = {};
-
-  /// Callback for when an auth URL is received and needs to be opened
+  /// Callback for when an auth URL is received and needs to be opened.
   void Function(String authUrl)? onAuthUrlReceived;
 
-  /// Tracks request IDs for which we've already opened an auth URL
-  /// This prevents opening the same auth URL multiple times on reconnection.
-  /// An entry goes when its request settles or the signer closes (#8101).
+  /// Tracks challenges until their request settles or the signer closes.
   final Set<String> _openedAuthUrls = {};
 
   /// How many request ids are remembered as having opened an auth URL.
   @visibleForTesting
   int get openedAuthChallengeCount => _openedAuthUrls.length;
 
-  /// The time of the first connect: every socket's subscription window starts
-  /// here, so an answer is still accepted after the bunker's clock moves back.
+  // Record only authenticated events, before awaiting decrypt, so concurrent
+  // deliveries of a forged ID cannot suppress a genuine response.
+  static const _maxSeenResponses = 1024;
+  final Set<String> _seenResponseIds = {};
+
+  /// The time of the first connect, retained across sockets so a reply can
+  /// still arrive after the bunker's clock moves back.
   int? _subscriptionSinceTimestamp;
 
-  /// The id of the kind-24133 subscription saved on each relay.
-  final Map<Relay, String> _subscriptionIds = {};
+  // The connection manager owns spontaneous reconnects for RelayBase.
+  // Isolate-mode relays do not have a manager, so keep a bounded retry there.
+  static const _maxIsolateRetries = 5;
+  final Map<Relay, int> _isolateRetryCounts = {};
+  final Map<Relay, Timer> _isolateRetries = {};
 
-  /// Tracks retry count per relay address for exponential backoff
-  final Map<String, int> _relayRetryCount = {};
-
-  /// Maximum number of reconnection attempts before giving up
-  static const int _maxRetries = 5;
-
-  /// Flag to track if this signer has been closed
-  /// When true, all reconnection attempts should be stopped
+  final Map<Relay, int> _readyGenerations = {};
   bool _isClosed = false;
-
-  /// Flag to track if reconnection is paused (e.g., when app is backgrounded)
-  /// When true, reconnection attempts are skipped but not permanently stopped
   bool _isPaused = false;
-
-  /// Tracks which relays have received EOSE (stable connection confirmed)
-  /// Only reset retry count for relays that have proven stable
-  final Set<String> _stableRelays = {};
 
   Future<String?> connect({bool sendConnectRequest = true}) async {
     log(
       '[NIP46] connect: STARTING - _subscriptionSinceTimestamp=$_subscriptionSinceTimestamp, relays.length=${relays.length}, callbacks=${callbacks.keys.toList()}',
     );
 
+    if (_isClosed) return null;
     if (StringUtil.isBlank(info.nsec)) {
       log('[NIP46] connect: nsec is blank, returning null');
       return null;
@@ -132,28 +127,17 @@ class NostrRemoteSigner extends NostrSigner {
     localNostrSigner = LocalNostrSigner(Nip19.decode(info.nsec!));
     log('[NIP46] connect: created localNostrSigner');
 
-    // Connect to all relays in parallel for speed
-    final futures = info.relays.map((addr) async {
-      try {
-        return await _connectToRelay(addr);
-      } catch (e) {
-        log('[NIP46] connect: failed to connect to $addr: $e');
-        return null;
+    final query = await genQueryMsg();
+    if (_isClosed || query == null) return null;
+
+    if (relays.isEmpty) {
+      // Register these before starting the handshake so pause/close can
+      // also take down a relay still dialing.
+      for (final addr in info.relays.toSet()) {
+        relays.add(_createRelay(addr, query));
       }
-    });
-    final results = await Future.wait(futures.toList());
-    // `close()` can land inside that dial. Adopting a relay after it has run
-    // would put a live socket on a list nothing will ever walk again, so shut
-    // down what finished connecting instead (#7962).
-    if (_isClosed) {
-      for (final relay in results) {
-        if (relay != null) _shutDownRelay(relay);
-      }
-      return null;
     }
-    for (final relay in results) {
-      if (relay != null) relays.add(relay);
-    }
+    await Future.wait(relays.map(_connectIfDisconnected));
 
     if (sendConnectRequest) {
       log(
@@ -191,6 +175,7 @@ class NostrRemoteSigner extends NostrSigner {
   }
 
   Future<void> onMessage(Relay relay, List<dynamic> json) async {
+    if (_isClosed) return;
     final messageType = json[0];
     if (messageType == 'EVENT') {
       try {
@@ -198,6 +183,7 @@ class NostrRemoteSigner extends NostrSigner {
 
         final subscriptionId = json[1];
         final event = Event.fromJson(json[2]);
+        if (_seenResponseIds.contains(event.id)) return;
         log(
           '[NIP46] onMessage: received event subscriptionId=$subscriptionId, kind=${event.kind} from ${pubkeyForLogs(event.pubkey)}, createdAt=${event.createdAt}',
         );
@@ -225,11 +211,17 @@ class NostrRemoteSigner extends NostrSigner {
             );
             return;
           }
+          _seenResponseIds.add(event.id);
+          if (_seenResponseIds.length > _maxSeenResponses) {
+            _seenResponseIds.remove(_seenResponseIds.first);
+          }
+
           var response = await NostrRemoteResponse.decrypt(
             event.content,
             localNostrSigner,
             event.pubkey,
           );
+          if (_isClosed) return;
           if (response != null) {
             if (response.result == 'auth_url' && !response.isAuthChallenge) {
               log(
@@ -275,12 +267,9 @@ class NostrRemoteSigner extends NostrSigner {
 
             var completer = callbacks.remove(response.id);
             // Also remove from pending requests since we got a response
-            _pendingRequestEvents.remove(response.id);
+            _pendingRequests.remove(response.id);
             final method =
                 _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
-            _requestSockets.remove(response.id);
-            // A replayed challenge for a settled request is already dropped by
-            // the callbacks check above, so its entry is no longer needed.
             _openedAuthUrls.remove(response.id);
             if (completer != null) {
               // Check if bunker returned an error response
@@ -310,17 +299,7 @@ class NostrRemoteSigner extends NostrSigner {
         rethrow;
       }
     } else if (messageType == 'EOSE') {
-      final addr = relay.relayStatus.addr;
-      log(
-        '[NIP46] onMessage: EOSE received from $addr - connection confirmed stable',
-      );
-      // Mark this relay as stable (has successfully received data)
-      _stableRelays.add(addr);
-      // Now it's safe to reset retry count since connection is proven stable
-      _relayRetryCount[addr] = 0;
-      if (json.length > 1 && json[1] == _subscriptionIds[relay]) {
-        _resendPendingRequests(relay);
-      }
+      _isolateRetryCounts.remove(relay);
     } else if (messageType == "NOTICE") {
       log('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
     } else if (messageType == "AUTH") {
@@ -332,189 +311,99 @@ class NostrRemoteSigner extends NostrSigner {
     }
   }
 
-  Future<Relay> _connectToRelay(String relayAddr) async {
-    RelayStatus relayStatus = RelayStatus(relayAddr);
-    Relay? relay;
-    if (relayMode == RelayMode.baseMode) {
-      relay = RelayBase(relayAddr, relayStatus);
-    } else {
-      relay = RelayIsolate(relayAddr, relayStatus);
-    }
+  Relay _createRelay(String address, List<dynamic> query) {
+    final status = RelayStatus(address);
+    final relay = relayMode == RelayMode.baseMode
+        ? RelayBase(
+            address,
+            status,
+            connectionConfig: const WebSocketConfig(
+              retryInitialConnection: true,
+            ),
+          )
+        : RelayIsolate(address, status);
     relay.onMessage = onMessage;
-    await _subscribe(relay);
-    relay.relayStatusCallback = () {
-      if (_isClosed) {
-        log(
-          '[NIP46] relayStatusCallback: signer is closed, ignoring disconnect',
-        );
-        return;
-      }
-      if (_isPaused) {
-        log(
-          '[NIP46] relayStatusCallback: signer is paused, ignoring disconnect',
-        );
-        return;
-      }
-      if (relayStatus.connected == ClientConnected.disconnect) {
-        // Mark relay as no longer stable when it disconnects
-        _stableRelays.remove(relayStatus.addr);
-        log(
-          '[NIP46] relayStatusCallback: relay ${relayStatus.addr} disconnected, attempting reconnect...',
-        );
-        // Attempt to reconnect automatically when disconnected
-        // This is important for auth flows where app goes to background
-        _reconnectRelay(relay!);
-      }
-    };
-
-    await _connect(relay);
-
+    relay.onRequestsReplayed = _onRequestsReplayed;
+    relay.saveSubscription(
+      Subscription(
+        [query[2] as Map<String, dynamic>],
+        onMessage,
+        id: query[1] as String,
+      ),
+    );
+    if (relay is RelayIsolate) {
+      relay.relayStatusCallback = () => _scheduleIsolateReconnect(relay);
+    }
     return relay;
   }
 
-  /// Saves this signer's kind-24133 subscription on [relay].
-  ///
-  /// Kind 24133 is ephemeral (NIP-01): a relay forwards an answer only to the
-  /// sockets subscribed at that moment and keeps no copy. [Relay.onConnected]
-  /// re-issues saved subscriptions on every new socket, however it was opened,
-  /// so a socket the connection manager reopens on its own while the signer is
-  /// paused is subscribed again too (#8101).
-  Future<void> _subscribe(Relay relay) async {
-    final filter = await _subscriptionFilter();
-    if (filter == null) return;
-    final id = _subscriptionIds[relay] ??= StringUtil.rndSecureNameStr(12);
-    relay.saveSubscription(Subscription([filter], _routedByOnMessage, id: id));
-  }
-
-  /// Writes request [id] to [relay] unless its current socket already has it.
-  ///
-  /// Only a connected socket that is not mid-handshake is written to. Any
-  /// other socket gets the request from [_resendPendingRequests] once its EOSE
-  /// shows the REQ the answer needs is live, so the request is neither queued
-  /// nor sent through a redial.
-  void _sendRequest(Relay relay, String id, List<dynamic> json) {
-    if (relay.isSocketConnecting ||
-        relay.relayStatus.connected != ClientConnected.connected) {
+  Future<void> _connectIfDisconnected(Relay relay) async {
+    if (_isClosed ||
+        _isPaused ||
+        relay.isSocketConnecting ||
+        relay.relayStatus.connected != ClientConnected.disconnect) {
       return;
     }
-    final socket = relay.connectionGeneration;
-    if (_requestSockets[id]?.add(socket) != true) return;
-    unawaited(
-      relay.send(json, queueIfFailed: false, skipReconnect: true).then((
-        written,
-      ) {
-        if (!written) _requestSockets[id]?.remove(socket);
-      }),
+    await relay.connect();
+  }
+
+  void _scheduleIsolateReconnect(Relay relay) {
+    if (_isClosed ||
+        _isPaused ||
+        relay.relayStatus.connected != ClientConnected.disconnect ||
+        _isolateRetries.containsKey(relay)) {
+      return;
+    }
+    final retry = _isolateRetryCounts[relay] ?? 0;
+    if (retry >= _maxIsolateRetries) return;
+    _isolateRetryCounts[relay] = retry + 1;
+    _isolateRetries[relay] = Timer(
+      Duration(milliseconds: 100 * (1 << retry)),
+      () {
+        _isolateRetries.remove(relay);
+        unawaited(_connectIfDisconnected(relay));
+      },
     );
   }
 
-  /// Re-sends every request still waiting for an answer to [relay], whose
-  /// EOSE has just confirmed the subscription on its current socket.
-  ///
-  /// Kind 24133 is ephemeral, so an answer published while the socket was
-  /// down is gone and the bunker has to be asked again (#8101). A request
-  /// already on this socket is skipped: an interactive bunker would prompt the
-  /// user twice.
-  void _resendPendingRequests(Relay relay) {
-    for (final MapEntry(:key, :value) in _pendingRequestEvents.entries) {
-      _sendRequest(relay, key, value);
+  void _cancelIsolateRetries() {
+    for (final retry in _isolateRetries.values) {
+      retry.cancel();
+    }
+    _isolateRetries.clear();
+    _isolateRetryCounts.clear();
+  }
+
+  Future<void> _onRequestsReplayed(Relay relay) async {
+    if (_isClosed || _isPaused) return;
+    final generation = relay.connectionGeneration;
+    _readyGenerations[relay] = generation;
+    for (final requestId in _pendingRequests.keys.toList()) {
+      await _writeRequest(relay, requestId, generation);
     }
   }
 
-  /// Subscription events reach [onMessage] through [Relay.onMessage].
-  static void _routedByOnMessage(Event event) {}
-
-  /// Connects [relay] and waits until its saved subscription has been sent,
-  /// so anything written after this returns reaches the relay behind the REQ.
-  Future<bool> _connect(Relay relay) => relay.connect(
-    onReplayFailure: (id) => log(
-      '[NIP46] could not re-issue subscription $id on '
-      '${relay.relayStatus.addr}',
-    ),
-  );
-
-  /// Whether a reconnect that has already suspended must drop its connect.
-  ///
-  /// Re-checked after every await in [_reconnectRelay]: [close] landing inside
-  /// one of those waits takes the relay off [relays], so a connect resuming
-  /// afterwards opens a socket and arms a heartbeat that no owner is left to
-  /// close (#7962).
-  bool get _reconnectAbandoned => _isClosed || _isPaused;
-
-  /// Attempts to reconnect a relay after disconnection
-  /// Uses exponential backoff to avoid hammering the relay
-  Future<void> _reconnectRelay(Relay relay) async {
-    // Don't attempt reconnection if the signer has been closed
-    if (_isClosed) {
-      log('[NIP46] _reconnectRelay: signer is closed, skipping reconnect');
+  Future<void> _writeRequest(
+    Relay relay,
+    String requestId,
+    int generation,
+  ) async {
+    final request = _pendingRequests[requestId];
+    if (request == null ||
+        _isClosed ||
+        _isPaused ||
+        relay.relayStatus.connected != ClientConnected.connected ||
+        relay.connectionGeneration != generation ||
+        request.sentGenerations[relay] == generation) {
       return;
     }
-
-    // Don't attempt reconnection if paused (e.g., app backgrounded)
-    if (_isPaused) {
-      log('[NIP46] _reconnectRelay: signer is paused, skipping reconnect');
-      return;
-    }
-
-    final addr = relay.relayStatus.addr;
-
-    // Check retry count and enforce limit
-    final retryCount = _relayRetryCount[addr] ?? 0;
-    if (retryCount >= _maxRetries) {
-      log(
-        '[NIP46] _reconnectRelay: max retries ($_maxRetries) reached for $addr, giving up',
-      );
-      return;
-    }
-
-    // Avoid multiple simultaneous reconnection attempts
-    if (relay.relayStatus.connected == ClientConnected.connecting) {
-      log('[NIP46] _reconnectRelay: already reconnecting to $addr');
-      return;
-    }
-
-    // Check if still disconnected (might have reconnected via another path)
-    // Only skip if this relay is confirmed stable (has received EOSE)
-    if (relay.relayStatus.connected == ClientConnected.connected &&
-        _stableRelays.contains(addr)) {
-      log('[NIP46] _reconnectRelay: $addr already reconnected and stable');
-      return;
-    }
-
-    // Increment retry count
-    _relayRetryCount[addr] = retryCount + 1;
-
-    // Apply exponential backoff: 100ms, 200ms, 400ms, 800ms, 1600ms
-    final backoffMs = 100 * (1 << retryCount);
-    log(
-      '[NIP46] _reconnectRelay: attempt ${retryCount + 1}/$_maxRetries for $addr, waiting ${backoffMs}ms...',
+    request.sentGenerations[relay] = generation;
+    await relay.send(
+      request.frame,
+      queueIfFailed: false,
+      skipReconnect: true,
+      deadline: request.deadline,
     );
-    await Future<void>.delayed(Duration(milliseconds: backoffMs));
-
-    if (_reconnectAbandoned) {
-      log('[NIP46] _reconnectRelay: abandoned during backoff for $addr');
-      return;
-    }
-
-    try {
-      await _connect(relay);
-
-      // Check if actually connected after connect() returns
-      if (relay.relayStatus.connected == ClientConnected.connected) {
-        log(
-          '[NIP46] _reconnectRelay: $addr reconnected, waiting for EOSE to confirm stability',
-        );
-        // Don't reset retry count here - wait for EOSE to confirm stable connection
-        // This prevents infinite reconnect loops when connection appears successful
-        // but fails asynchronously. Pending requests are re-sent on that EOSE.
-      } else {
-        log(
-          '[NIP46] _reconnectRelay: $addr connect() completed but not connected',
-        );
-      }
-    } catch (e) {
-      log('[NIP46] _reconnectRelay: failed to reconnect $addr: $e');
-    }
   }
 
   Future<List?> genQueryMsg() async {
@@ -522,7 +411,7 @@ class NostrRemoteSigner extends NostrSigner {
     if (filter == null) return null;
     final subscriptionId = StringUtil.rndSecureNameStr(12);
     log('[NIP46] genQueryMsg: subscription $subscriptionId filter=$filter');
-    return ["REQ", subscriptionId, filter];
+    return ['REQ', subscriptionId, filter];
   }
 
   /// The kind-24133 filter for answers to this client from the paired
@@ -551,49 +440,10 @@ class NostrRemoteSigner extends NostrSigner {
     NostrRemoteRequest request, {
     int timeout = 60,
   }) async {
-    // Check and reconnect any disconnected relays before sending.
-    // Iterate a snapshot: `close()` clears `relays`, and landing inside the
-    // connect below would otherwise throw ConcurrentModificationError.
-    for (final relay in List<Relay>.of(relays)) {
-      if (_isClosed) {
-        log('[NIP46] sendAndWaitForResult: signer closed, abandoning request');
-        return null;
-      }
-      final status = relay.relayStatus.connected;
-      log(
-        '[NIP46] sendAndWaitForResult: checking relay ${relay.relayStatus.addr}, status=$status',
-      );
-      // Only reconnect if truly disconnected, not if connecting or already connected
-      if (status == ClientConnected.disconnect) {
-        log(
-          '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} disconnected, reconnecting...',
-        );
-        try {
-          final connected = await _connect(relay);
-          // A refused redial starts no backoff, and the signer's own loop is
-          // off while paused and spent after a long outage, so the request
-          // would wait for an EOSE that never comes. The transport's backoff
-          // redials, as a queued send did before, and that EOSE sends it.
-          if (!connected && !_isClosed && relay is RelayBase) {
-            relay.scheduleReconnect();
-          }
-          if (connected) {
-            log(
-              '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} reconnected',
-            );
-          }
-        } catch (e) {
-          log('[NIP46] sendAndWaitForResult: failed to reconnect relay: $e');
-        }
-      }
-    }
-
-    if (_isClosed) {
-      log('[NIP46] sendAndWaitForResult: signer closed, abandoning request');
-      return null;
-    }
+    if (_isClosed) return null;
 
     var senderPubkey = await localNostrSigner.getPublicKey();
+    if (_isClosed) return null;
     log(
       '[NIP46] sendAndWaitForResult: method=${request.method}, senderPubkey=${pubkeyForLogs(senderPubkey)}',
     );
@@ -628,15 +478,23 @@ class NostrRemoteSigner extends NostrSigner {
         callbacks[request.id] = completer;
         _pendingRequestMethods[request.id] = request.method;
 
-        // Store the request event for potential resend after reconnection
-        _pendingRequestEvents[request.id] = json;
-        _requestSockets[request.id] = {};
+        final duration = Duration(seconds: timeout);
+        final pending = _PendingRemoteRequest(
+          json,
+          DateTime.now().add(duration),
+        );
+        _pendingRequests[request.id] = pending;
 
-        for (var relay in relays) {
-          log(
-            '[NIP46] sendAndWaitForResult: sending to ${relay.relayStatus.addr}, connected=${relay.relayStatus.connected}',
-          );
-          _sendRequest(relay, request.id, json);
+        // Reconnect on demand if a previous dial failed. A socket already
+        // dialing sends this request after restoring its response subscription.
+        for (final relay in relays) {
+          final generation = _readyGenerations[relay];
+          if (relay.relayStatus.connected == ClientConnected.connected &&
+              generation != null) {
+            unawaited(_writeRequest(relay, request.id, generation));
+          } else {
+            unawaited(_connectIfDisconnected(relay));
+          }
         }
 
         log(
@@ -644,14 +502,13 @@ class NostrRemoteSigner extends NostrSigner {
         );
         try {
           return await completer.future.timeout(
-            Duration(seconds: timeout),
+            duration,
             onTimeout: () {
               log('[NIP46] sendAndWaitForResult: TIMEOUT waiting for response');
               // Clean up callback and pending request on timeout
               callbacks.remove(request.id);
-              _pendingRequestEvents.remove(request.id);
+              _pendingRequests.remove(request.id);
               _pendingRequestMethods.remove(request.id);
-              _requestSockets.remove(request.id);
               _openedAuthUrls.remove(request.id);
               throw TimeoutException(
                 'Bunker request timed out after ${timeout}s',
@@ -745,30 +602,27 @@ class NostrRemoteSigner extends NostrSigner {
     return _remotePubkeyTags!;
   }
 
-  /// Pause reconnection attempts (e.g., when app goes to background)
-  /// This prevents wasted reconnection attempts when network is unavailable
+  /// Disconnects the signer relays until [resume].
   void pause() {
-    if (_isPaused) return;
-    log('[NIP46] pause: pausing reconnection attempts');
+    if (_isClosed || _isPaused) return;
     _isPaused = true;
+    _readyGenerations.clear();
+    _cancelIsolateRetries();
+    for (final relay in relays) {
+      unawaited(relay.disconnect());
+    }
   }
 
-  /// Resume reconnection attempts (e.g., when app returns to foreground)
-  /// Also resets retry counts to give fresh attempts after resume
+  /// Restores the signer relays and their pending response subscriptions.
   void resume() {
-    if (!_isPaused) return;
-    log('[NIP46] resume: resuming reconnection attempts');
+    if (_isClosed || !_isPaused) return;
     _isPaused = false;
-    // Reset retry counts to give fresh attempts after resume
-    _relayRetryCount.clear();
-
-    // Attempt to reconnect any disconnected relays
-    for (final relay in relays) {
-      if (relay.relayStatus.connected == ClientConnected.disconnect) {
-        log('[NIP46] resume: reconnecting ${relay.relayStatus.addr}');
-        _reconnectRelay(relay);
+    // Let a close or second pause on this turn take priority over redialing.
+    scheduleMicrotask(() {
+      for (final relay in relays) {
+        unawaited(_connectIfDisconnected(relay));
       }
-    }
+    });
   }
 
   /// Whether the signer is currently paused
@@ -808,12 +662,11 @@ class NostrRemoteSigner extends NostrSigner {
       }
     }
     callbacks.clear();
-    _pendingRequestEvents.clear();
+    _pendingRequests.clear();
     _pendingRequestMethods.clear();
-    _requestSockets.clear();
     _openedAuthUrls.clear();
-    _relayRetryCount.clear();
-    _stableRelays.clear();
-    _subscriptionIds.clear();
+    _seenResponseIds.clear();
+    _readyGenerations.clear();
+    _cancelIsolateRetries();
   }
 }

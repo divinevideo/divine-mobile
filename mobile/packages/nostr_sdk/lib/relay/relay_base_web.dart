@@ -4,11 +4,16 @@
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Creates a WebSocket channel for web platform (no custom SSL handling needed)
-WebSocketChannel createSecureWebSocketChannel(Uri wsUrl) {
+WebSocketChannel createSecureWebSocketChannel(
+  Uri wsUrl, {
+  Duration? pingInterval,
+}) {
+  // Browser WebSocket clients do not expose control-frame pings.
   return WebSocketChannel.connect(wsUrl);
 }
 
 /// Creates a standard WebSocket channel for web platform
-WebSocketChannel createWebSocketChannel(Uri wsUrl) {
+WebSocketChannel createWebSocketChannel(Uri wsUrl, {Duration? pingInterval}) {
+  // Browser WebSocket clients do not expose control-frame pings.
   return WebSocketChannel.connect(wsUrl);
 }
