@@ -18,6 +18,7 @@ class StartObservingRecorder extends VideoRecorderBloc {
     required super.readVideoEditorState,
     required super.readSharedPreferences,
     required super.cameraService,
+    super.audioPlaybackServiceFactory,
   });
 
   /// Completes once the first start handler has returned or thrown.
