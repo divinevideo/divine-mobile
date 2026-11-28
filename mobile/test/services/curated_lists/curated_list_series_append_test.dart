@@ -365,6 +365,38 @@ void main() {
           expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
         });
 
+        test('replays a queued removal after another device made the series '
+            'an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppended>(),
+          );
+          failCurrentVersionReads();
+          expect(
+            await service.removeVideoFromList(series.id, _episode1),
+            isFalse,
+          );
+          final saved = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(saved.localEditDraft?.baseline.videoEventIds, [_episode1]);
+          expect(saved.localEditDraft?.desired.videoEventIds, isEmpty);
+          relayEvents.add(
+            await publishedElsewhere(series, [
+              _episode1,
+              _episode2,
+            ], marked: false),
+          );
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+
+          expect(await service.retryListSync(series.id), isTrue);
+          expect(sent, hasLength(3));
+          expect(addressTags(sent.last), [_episode2]);
+          expect(CuratedListConverter.fromEvent(sent.last)?.isSeries, isFalse);
+        });
+
         test('does not resend a refused episode once another device made the '
             'series an ordinary list', () async {
           final service = await buildService();
