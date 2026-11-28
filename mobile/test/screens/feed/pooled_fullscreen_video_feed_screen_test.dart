@@ -754,7 +754,7 @@ void main() {
       (tester) async {
         final nativePlayer = _NativePlayerHarness(tester)..install();
         addTearDown(nativePlayer.dispose);
-        final analytics = RecordingConsumptionAnalytics();
+        final analytics = _ConsentingPlaybackAnalytics();
         addTearDown(analytics.dispose);
         final videos = createTestVideos(count: 2);
         final page = Completer<HomeFeedResult>();
@@ -766,6 +766,15 @@ void main() {
             isCurrent: any(named: 'isCurrent'),
           ),
         ).thenAnswer((_) => page.future);
+        when(
+          () => repository.getVideoDiscoveryPage(
+            userPubkey: _classicsViewer,
+            limit: 50,
+            seedVideoId: videos.first.id,
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((_) async => const HomeFeedResult(videos: []));
         when(() => repository.removedVideoIds)
             .thenAnswer((_) => const Stream.empty());
         when(() => repository.applyContentPreferences(any())).thenAnswer(
@@ -784,6 +793,9 @@ void main() {
               mockNip05VerificationService: mockNip05VerificationService,
               additionalOverrides: [
                 adaptiveClassicsEnabledProvider.overrideWithValue(true),
+                confirmedNotProtectedMinorProvider.overrideWithValue(true),
+                nostrSessionProvider.overrideWith(_KnownViewerSession.new),
+                analyticsServiceProvider.overrideWithValue(analytics),
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
                 videoEventServiceProvider.overrideWithValue(videoService),
@@ -815,6 +827,16 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(nativeFeed(tester).videos, videos);
+        await tester.pump(const Duration(milliseconds: 250));
+        verifyNever(
+          () => repository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            limit: any(named: 'limit'),
+            seedVideoId: any(named: 'seedVideoId'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        );
         final trackers = tester.widgetList<DivineVideoMetricsTracker>(
           find.byType(DivineVideoMetricsTracker, skipOffstage: false),
         );

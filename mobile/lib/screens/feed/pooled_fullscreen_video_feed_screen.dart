@@ -295,8 +295,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
             source is PopularViewSource ||
             source is HashtagViewSource ||
             source is SearchViewSource ||
-            source is ProfileViewSource ||
-            (source is ClassicVinesViewSource && adaptiveClassicsEnabled))) {
+            source is ProfileViewSource)) {
       return _RankedPlaybackFeed(
         key: ValueKey((source, initialVideoId, initialStableId)),
         screen: this,
