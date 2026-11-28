@@ -2255,9 +2255,10 @@ class BlossomUploadService {
   /// app suspension.
   ///
   /// Unlike [uploadVideo], this does not chunk or fall back across servers — an
-  /// OS background transfer is a single request to the default server. The
-  /// returned future completes when the transfer reaches a terminal state,
-  /// which — after the app was suspended mid-upload — is when it resumes.
+  /// OS background transfer is a single request to the first configured server
+  /// (the custom one when enabled). The returned future completes when the
+  /// transfer reaches a terminal state, which — after the app was suspended
+  /// mid-upload — is when it resumes.
   ///
   /// [taskId] correlates the transfer; pass a stable id (e.g. the pending-
   /// upload id) so it can be reconciled after a relaunch. Returns a failure
