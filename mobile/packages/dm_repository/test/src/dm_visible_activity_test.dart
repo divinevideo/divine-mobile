@@ -567,6 +567,21 @@ void main() {
             sendBatchIdGenerator: () => batchId,
           );
 
+          when(
+            () => messageService.publishSelfWrap(
+              rumorEvent: any(named: 'rumorEvent'),
+              targetRelays: any(named: 'targetRelays'),
+              prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
+            ),
+          ).thenAnswer((invocation) async {
+            final rumor = invocation.namedArguments[#rumorEvent] as Event;
+            return NIP17SendResult.success(
+              rumorEventId: rumor.id,
+              messageEventId: rumor.id,
+              recipientPubkey: _owner,
+            );
+          });
+
           var seededConcurrentWinner = false;
           when(
             () => messageService.sendRumor(
