@@ -479,7 +479,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 - Produces `DeliveryClass::ContactMessage`, used only for `direct_message`:
   - It bypasses the nonurgent allowance and cooldown.
   - Its guardrail is 60 per hour per recipient.
-  - It coalesces with `SET NX EX 30` on `dmcoalesce:<recipient>:<ticketHash>`, so a burst using the same ticket yields at most one notification decision per 30 s. Multiple tickets for one contact can occupy separate windows.
+  - It reserves one 30 s decision per recipient and ticket. Store the wrap id as the reservation owner. A different wrap in that window is coalesced. A retry of the owning wrap after a confirmed transient failure resumes the existing decision without recharging the recipient budget or opening another window. Handle ambiguous sends with the dedup policy. Multiple tickets for one contact can occupy separate windows.
   - If transport collapse is used, its identifier is an unpadded base64url HMAC-SHA256 of `recipient || ticketHash` under a push-service secret. The provider sees a stable pseudonym for the ticket while the secret stays unchanged. Treat collapse as best-effort. FCM keeps up to four pending collapse keys per registration token and ignores custom collapse keys for notification messages. Verify platform behavior separately from server-side coalescing. [FCM message collapse](https://firebase.google.com/docs/cloud-messaging/customize-messages/collapsible-message-types)
 - `moderation_notice` and `report_outcome` keep `DeliveryClass::DirectMessage`, with its 5/hour and 20/day guardrails.
 - Delivery rule: deliver only when all of these hold. Otherwise return the hook's normal processed response with a coarse outcome counter (`dm_ticket_rejected`, `dm_contact_disabled`), so a caller learns nothing.
@@ -494,6 +494,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - `missing ticket on direct_message is rejected`;
   - `ticket on moderation_notice is rejected`;
   - `two messages within 30 s from one ticket deliver one push`;
+  - `the owning wrap retries after a confirmed transient failure without consuming a second budget slot, while another wrap on the same ticket is coalesced`;
   - `two tickets within 30 s deliver two pushes`;
   - `61st contact push in an hour is capped`;
   - `switch off delivers nothing`;
