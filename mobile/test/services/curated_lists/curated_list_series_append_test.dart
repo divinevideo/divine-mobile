@@ -25,17 +25,22 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
 
-/// Can refuse the next write of the list cache.
+/// Can refuse the next write of the list cache that holds a coordinate.
 class _Storage extends InMemorySharedPreferencesStore {
   _Storage() : super.empty();
 
-  bool rejectNextListWrite = false;
+  /// The relay read before an append also writes the cache, so a refusal
+  /// keyed on the episode is the one that reaches the append's own save.
+  String? rejectWriteHolding;
 
   @override
   Future<bool> setValue(String type, String key, Object value) async {
-    if (key == 'flutter.${CuratedListService.listsStorageKey}' &&
-        rejectNextListWrite) {
-      rejectNextListWrite = false;
+    final holding = rejectWriteHolding;
+    if (holding != null &&
+        key == 'flutter.${CuratedListService.listsStorageKey}' &&
+        value is String &&
+        value.contains(holding)) {
+      rejectWriteHolding = null;
       return false;
     }
     return super.setValue(type, key, value);
@@ -496,10 +501,11 @@ void main() {
         test('when the series cannot be saved', () async {
           final service = await buildService();
           final series = await createSeries(service);
-          storage.rejectNextListWrite = true;
+          storage.rejectWriteHolding = _episode1;
 
           final result = await service.appendToSeries(series.id, _episode1);
 
+          expect(storage.rejectWriteHolding, isNull);
           expect(result, isA<SeriesAppendFailed>());
           expect(service.getListById(series.id)?.videoEventIds, isEmpty);
           expect(
