@@ -6,8 +6,7 @@
 /// control. The profile lets short-form, many-player surfaces cap that buffer
 /// while long-form editing surfaces keep the generous platform defaults.
 ///
-/// Only Android acts on this today; other platforms manage their own
-/// buffering and ignore it.
+/// Apple players use the feed profile to limit forward buffering.
 enum VideoBufferProfile {
   /// Short-form feed playback: several players coexist, clips are seconds
   /// long, so each player uses a tightly bounded buffer to protect memory.

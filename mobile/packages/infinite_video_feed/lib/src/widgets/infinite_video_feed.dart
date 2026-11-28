@@ -985,9 +985,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ValueNotifier<int> _pageRevision(int index) =>
       _pageRevisions.putIfAbsent(index, () => ValueNotifier<int>(0));
 
+  void _updateSurfaceActivity(int index) {
+    final controller = _controllers[index];
+    if (controller == null || !controller.isInitialized) return;
+    unawaited(
+      controller.setSurfaceActive(active: _isActive && index == _currentIndex),
+    );
+  }
+
   void _setPlaybackActive(bool isActive) {
     if (_isActive == isActive) return;
     _isActive = isActive;
+    _updateSurfaceActivity(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
@@ -1664,6 +1673,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       );
       await controller.initialize();
       if (!guardInitOwnership('initialize')) return false;
+      _updateSurfaceActivity(index);
       unawaited(_networkSubscriptions.remove(index)?.cancel());
       _networkSubscriptions[index] = controller.playbackNetworkEvents.listen((
         sample,
@@ -2523,6 +2533,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     final previousIndex = _currentIndex;
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
+    if (previousIndex != index) _updateSurfaceActivity(previousIndex);
+    _updateSurfaceActivity(index);
     _beginFirstFrameMeasurement(index);
     _lastAppliedGate = null;
 

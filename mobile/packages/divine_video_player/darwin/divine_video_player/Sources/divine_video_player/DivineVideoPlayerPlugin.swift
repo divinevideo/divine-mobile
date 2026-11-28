@@ -361,7 +361,8 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
             let instance = DivineVideoPlayerInstance(
                 messenger: messenger,
                 playerId: id,
-                debugLabel: debugLabel
+                debugLabel: debugLabel,
+                bufferProfile: PlayerBufferProfile(wireValue: args["bufferProfile"] as? String)
             )
             // Record the owning engine using the key captured at register,
             // not a second resolution through the registrar. The plugin
@@ -394,9 +395,9 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
                 let textureId = instance.enableTextureOutput(
                     registry: textures
                 )
-                result(["textureId": textureId, "playbackTelemetrySupported": true])
+                result(["textureId": textureId, "playbackTelemetrySupported": true, "surfaceActivitySupported": true])
             } else {
-                result(["playbackTelemetrySupported": true])
+                result(["playbackTelemetrySupported": true, "surfaceActivitySupported": true])
             }
 
         case "dispose":

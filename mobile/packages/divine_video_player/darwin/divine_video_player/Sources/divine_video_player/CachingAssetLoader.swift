@@ -135,6 +135,22 @@ private final class CachingAssetLoaderSessionRouter: NSObject, URLSessionDataDel
     }
 }
 
+/// URLSession suspend/resume calls nest. Change the balance exactly once per
+/// demand transition so a new range request can always resume the same body.
+struct KeptDownloadDemand {
+    private var suspended = false
+
+    mutating func update(
+        wantsCompleteFile: Bool, hasPendingRequest: Bool, receivedWholeBody: Bool,
+        suspend: () -> Void, resume: () -> Void
+    ) {
+        let shouldSuspend = !wantsCompleteFile && !hasPendingRequest && !receivedWholeBody
+        guard shouldSuspend != suspended else { return }
+        suspended = shouldSuspend
+        if shouldSuspend { suspend() } else { resume() }
+    }
+}
+
 /// Streams a remote clip to `AVPlayer` through one download it keeps, so the
 /// clip's audio can be decoded from the same bytes without fetching them
 /// again — the Apple counterpart of decoding from ExoPlayer's cache on
@@ -206,6 +222,27 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
     private let queue = DispatchQueue(label: "co.divine.video_player.caching_asset_loader")
     private var download: URLSessionDataTask?
+    private var downloadDemand = KeptDownloadDemand()
+    // Feed neighbours read only what AVFoundation requests. Playback also
+    // wants the rest of a small file to prepare its gapless audio loop.
+    private var wantsCompleteFile: Bool
+
+    func setWantsCompleteFile(_ value: Bool) {
+        queue.async { [self] in
+            wantsCompleteFile = value
+            updateDownloadDemand()
+        }
+    }
+
+    private func updateDownloadDemand() {
+        guard !cancelled, failure == nil, let download else { return }
+        downloadDemand.update(
+            wantsCompleteFile: wantsCompleteFile, hasPendingRequest: !pending.isEmpty,
+            receivedWholeBody: contentLength == received,
+            suspend: download.suspend, resume: download.resume
+        )
+    }
+
     private let fileURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("divine-loop-\(UUID().uuidString).mp4")
     private var writer: FileHandle?
@@ -227,13 +264,14 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     private var httpFailure: (status: Int, error: NSError)?
 
     /// A loader for [remoteURL], or nil for a URL it cannot serve.
-    init?(remoteURL: URL, headers: [String: String], onPlaybackNetwork: @escaping ([String: Any]) -> Void = { _ in }) {
+    init?(remoteURL: URL, headers: [String: String], wantsCompleteFile: Bool = true, onPlaybackNetwork: @escaping ([String: Any]) -> Void = { _ in }) {
         guard var components = URLComponents(url: remoteURL, resolvingAgainstBaseURL: false),
             let scheme = components.scheme?.lowercased(),
             scheme == "https" || scheme == "http"
         else { return nil }
         components.scheme = Self.schemePrefix + scheme
         guard let loaderURL = components.url else { return nil }
+        self.wantsCompleteFile = wantsCompleteFile
         self.remoteURL = remoteURL
         let requestsNoStore = headers.contains {
             $0.key.lowercased() == "cache-control" && $0.value.lowercased() == "no-store"
@@ -310,6 +348,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         didCancel loadingRequest: AVAssetResourceLoadingRequest
     ) {
         pending.removeAll { $0 === loadingRequest }
+        updateDownloadDemand()
         for (id, request) in proxied where request === loadingRequest {
             proxied[id] = nil
             if let task = proxiedTasks.removeValue(forKey: id) {
@@ -516,6 +555,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Answers every waiting request as far as the bytes that have arrived
     /// allow, and finishes the ones that are complete.
     private func serve() {
+        defer { updateDownloadDemand() }
         pending.removeAll { request in
             if let failure {
                 request.finishLoading(with: failure)

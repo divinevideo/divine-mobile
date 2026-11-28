@@ -143,6 +143,7 @@ enum HTTPPlaybackErrorTests {
         let badCertificate = NSError(domain: NSURLErrorDomain, code: NSURLErrorServerCertificateUntrusted)
         precondition(playbackNetworkErrorCode(in: wrapping(badCertificate)) == nil)
 
+        checkIdleFeedDownloadDemand()
         try await checkResourceLoaderHTTPDenials()
 
         print("HTTP playback error tests passed")
@@ -229,4 +230,25 @@ private func checkResourceLoaderHTTPDenials() async throws {
             }
         }
     }
+}
+
+private func checkIdleFeedDownloadDemand() {
+    var suspends = 0
+    var resumes = 0
+    var demand = KeptDownloadDemand()
+    func update(_ complete: Bool, _ requested: Bool, _ received: Bool = false) {
+        demand.update(wantsCompleteFile: complete, hasPendingRequest: requested,
+            receivedWholeBody: received, suspend: { suspends += 1 }, resume: { resumes += 1 })
+    }
+    update(false, false)
+    update(false, false)
+    precondition(suspends == 1 && resumes == 0)
+    update(false, true) // AVFoundation needs the first frame or seek data.
+    update(false, true)
+    precondition(suspends == 1 && resumes == 1)
+    update(false, false)
+    update(true, false) // Playback now needs the complete loop file.
+    precondition(suspends == 2 && resumes == 2)
+    update(false, false, true) // Let URLSession finish the fully received body.
+    precondition(suspends == 2)
 }

@@ -13,16 +13,33 @@ struct PausedFramePull {
     /// Whether a frame at or before `target` has reached the texture.
     private var hasTargetFrame = false
 
+    var needsTargetFrame: Bool { target.isNumeric && !hasTargetFrame }
+
     enum PollingCadence {
         case displayRate
         case seekProbe
         case idle
     }
 
-    /// Keeps looking for a late target without polling at display rate forever.
+    // Give a slow decoder eight more 250 ms probes after the fast seek window.
+    // An output notification can still deliver the target after polling stops.
+    private static let probeWindow: TimeInterval = 2
+
+    /// Keeps looking for a late target for a bounded interval.
     func pollingCadence(at now: TimeInterval, fastUntil deadline: TimeInterval) -> PollingCadence {
-        guard target.isNumeric, !hasTargetFrame else { return .idle }
-        return now < deadline ? .displayRate : .seekProbe
+        guard needsTargetFrame else { return .idle }
+        if now < deadline { return .displayRate }
+        return now < deadline + Self.probeWindow ? .seekProbe : .idle
+    }
+
+    /// Outside playback, only an outstanding seek or the first frame needs ticks.
+    /// Effects changes redraw the held buffer directly.
+    func frameCadence(
+        playing: Bool, hasFirstFrame: Bool, now: TimeInterval,
+        firstFrameUntil: TimeInterval, seekFastUntil: TimeInterval
+    ) -> PollingCadence {
+        if playing || (!hasFirstFrame && now < firstFrameUntil) { return .displayRate }
+        return pollingCadence(at: now, fastUntil: seekFastUntil)
     }
 
     /// Holds a paused picture at `time`, where a seek or reload put it.

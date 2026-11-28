@@ -87,6 +87,8 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     private var forceRefreshDeadline: CFTimeInterval = 0
 
     // Allow a slow paused seek to settle without polling at display rate forever.
+    private var armedIdleNotification = false
+    private var firstFramePollDeadline: CFTimeInterval = 0
     private var pausedSeekFastPollDeadline: CFTimeInterval = 0
     private var pausedSeekPollTimer: Timer?
     private static let pausedSeekSettleInterval: CFTimeInterval = 0.6
@@ -148,6 +150,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// of that engine from the matching lifecycle hooks before the shell
     /// goes (#9342). Read/written on the main thread only.
     private var isFrameDeliveryEnabled = true
+    private var needsForegroundFrame = false
 
     /// Set once `dispose()` has run. Guards `resumeFrameDelivery()` so a
     /// foreground notification that races a teardown-driven dispose can never
@@ -236,6 +239,9 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         itemStatusObservation?.invalidate()
         itemStatusObservation = nil
 
+        armedIdleNotification = false
+        firstFramePollDeadline = CACurrentMediaTime() + Self.pausedSeekSettleInterval
+
         // Already warmed by [prewarm] — adopt it. Nothing is torn down: the
         // outgoing item keeps its own output so it is warm again when the
         // looper comes back around to it.
@@ -319,6 +325,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// `onSeekStuck` on expiry to break recovery loops.
     func forceRefresh(for seekTime: CMTime, isRetry: Bool = false) {
         mediaDataRearmCount = 0
+        armedIdleNotification = false
         pendingSeekTime = seekTime
         pausedFramePull.hold(at: seekTime)
         pausedRedelivery.reset()
@@ -333,6 +340,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// Wakes the frame driver when playback begins so paused/warm players can
     /// idle at 0 Hz without missing the start of playback.
     func playbackDidStart() {
+        armedIdleNotification = false
         resumeFrameDriverIfNeeded()
     }
 
@@ -386,6 +394,13 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
               videoOutput === self.videoOutput else {
             return
         }
+        // AVFoundation announces that frames *will* change. A slow decoder
+        // may return nil on this callback and supply the buffer shortly after.
+        if armedIdleNotification {
+            let deadline = CACurrentMediaTime() + Self.pausedSeekSettleInterval
+            if !hasDeliveredFirstFrame { firstFramePollDeadline = deadline }
+            if pausedFramePull.needsTargetFrame { pausedSeekFastPollDeadline = deadline }
+        }
         resumeFrameDriverIfNeeded()
         // Prefer the stored seek target; fall back to currentTime only when
         // there's no pending seek (e.g. notification from a flush).
@@ -393,7 +408,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         if pendingSeekTime.isValid {
             targetTime = pendingSeekTime
         } else if let p = player {
-            targetTime = pausedFramePull.time(playing: p.rate != 0, clock: p.currentTime())
+            targetTime = pausedFramePull.time(playing: p.timeControlStatus == .playing, clock: p.currentTime())
         } else {
             return
         }
@@ -422,6 +437,7 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// suspension. Must be called on the main thread.
     func suspendFrameDelivery() {
         isFrameDeliveryEnabled = false
+        needsForegroundFrame = true
         stopPausedSeekPolling()
         pauseFrameDriver()
     }
@@ -433,8 +449,22 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     func resumeFrameDelivery() {
         guard !isDisposed else { return }
         isFrameDeliveryEnabled = true
-        // A paused texture is handed its frame again once, as before the
-        // background, in case the engine dropped the copy it held.
+    }
+
+    /// The engine may have dropped its texture while suspended. Re-publish
+    /// the held buffer without waking the decoder. An unfinished seek or load
+    /// still gets an opportunity to deliver the new frame.
+    func restoreForegroundFrameIfNeeded() {
+        guard needsForegroundFrame, isFrameDeliveryEnabled, !isDisposed else { return }
+        needsForegroundFrame = false
+        armedIdleNotification = false
+        if hasDeliveredFirstFrame {
+            registry.textureFrameAvailable(textureId)
+            if !pausedFramePull.needsTargetFrame && player?.timeControlStatus != .playing { return }
+        }
+        firstFramePollDeadline = CACurrentMediaTime() + Self.pausedSeekSettleInterval
+        if pausedFramePull.needsTargetFrame { pausedSeekFastPollDeadline = firstFramePollDeadline }
+        videoOutput?.requestNotificationOfMediaDataChange(withAdvanceInterval: 0)
         pausedRedelivery.reset()
         resumeFrameDriverIfNeeded()
     }
@@ -609,12 +639,12 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// `HeldFrameEffects` picks: the frame's own, or `itemTime` once it is held
     /// or late.
     @discardableResult
-    private func deliverFrame(
+    func deliverFrame(
         _ pixelBuffer: CVPixelBuffer, at itemTime: CMTime, frameTime: CMTime
     ) -> Bool {
         let time = frameTime.isValid ? frameTime : itemTime
         guard pausedFramePull.accepts(
-            frameAt: frameTime, playing: (player?.rate ?? 0) != 0)
+            frameAt: frameTime, playing: player?.timeControlStatus == .playing)
         else { return false }
         mediaDataRearmCount = 0
         finishRefresh()
@@ -654,30 +684,30 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
     /// Pulls the current frame and pushes it into the Flutter texture.
     /// Driven by `CADisplayLink` on iOS and a `Timer` on macOS.
     private func pullAndDeliverFrame() {
-        guard isFrameDeliveryEnabled,
-              let output = videoOutput,
-              let player else { return }
-
-        guard player.currentItem != nil else {
+        guard isFrameDeliveryEnabled, let output = videoOutput,
+              let player, player.currentItem != nil else {
             pauseFrameDriver()
             return
         }
 
-        let itemTime = pausedFramePull.time(
-            playing: player.rate != 0, clock: player.currentTime())
+        let playing = player.timeControlStatus == .playing
+        let itemTime = pausedFramePull.time(playing: playing, clock: player.currentTime())
 
         let now = CACurrentMediaTime()
         let withinForceWindow = now < forceRefreshDeadline
         defer {
-            if player.timeControlStatus == .paused && hasDeliveredFirstFrame
-                && !frameEffects.isActive {
-                let cadence = pausedFramePull.pollingCadence(
-                    at: now, fastUntil: pausedSeekFastPollDeadline)
-                if cadence != .displayRate {
-                    pauseFrameDriver()
-                    if cadence == .seekProbe {
-                        schedulePausedSeekPoll()
-                    }
+            let cadence = pausedFramePull.frameCadence(
+                playing: playing, hasFirstFrame: hasDeliveredFirstFrame, now: now,
+                firstFrameUntil: firstFramePollDeadline, seekFastUntil: pausedSeekFastPollDeadline)
+            if cadence != .displayRate {
+                pauseFrameDriver()
+                if cadence == .seekProbe {
+                    schedulePausedSeekPoll()
+                } else if !armedIdleNotification && (!hasDeliveredFirstFrame || pausedFramePull.needsTargetFrame) {
+                    // A target may arrive after the final probe. Leave one
+                    // wake-up with the output instead of keeping a timer alive.
+                    armedIdleNotification = true
+                    output.requestNotificationOfMediaDataChange(withAdvanceInterval: 0)
                 }
             }
         }
@@ -719,7 +749,6 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         ) {
             // The paused-frame rule first, so the redelivery check only
             // remembers a frame that reaches the texture.
-            let playing = player.rate != 0
             guard pausedFramePull.accepts(frameAt: frameTime, playing: playing),
                   pausedRedelivery.delivers(frameAt: frameTime, playing: playing)
             else { return }
