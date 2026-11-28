@@ -13,7 +13,8 @@ sealed class VideoFeedEvent extends Equatable {
 /// Dispatched when the feed screen initializes. Triggers initial
 /// data loading for the specified [mode]. If a mode was previously persisted
 /// to SharedPreferences, the bloc will restore that mode instead, unless
-/// [forceMode] pins the start to [mode].
+/// [forceMode] pins the start to [mode]. With nothing persisted, an account in
+/// the Classics warmup starts a For You [mode] in Classics.
 final class VideoFeedStarted extends VideoFeedEvent {
   const VideoFeedStarted({this.mode = FeedMode.forYou, this.forceMode = false});
 
