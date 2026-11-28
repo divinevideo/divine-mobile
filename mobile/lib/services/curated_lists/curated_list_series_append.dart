@@ -162,8 +162,7 @@ extension _CuratedListSeriesAppend on CuratedListService {
   /// Whether [coordinate] addresses a kind-34236 video by [owner], the only
   /// kind of reference [CuratedList.seriesEpisodes] counts as an episode.
   bool _isEpisodeBy(String owner, String coordinate) {
-    final prefix =
-        '${NIP71VideoKinds.addressableShortVideo}:${owner.toLowerCase()}:';
+    final prefix = '${NIP71VideoKinds.addressableShortVideo}:$owner:';
     return coordinate.length > prefix.length && coordinate.startsWith(prefix);
   }
 
