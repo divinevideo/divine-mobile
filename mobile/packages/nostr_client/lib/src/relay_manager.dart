@@ -197,6 +197,15 @@ class RelayManager {
   /// Whether at least one relay is connected
   bool get hasConnectedRelay => connectedRelayCount > 0;
 
+  /// Whether an eligible writable socket already has a handshake underway.
+  bool get hasWritableRelayConnecting => _configuredRelays.any((url) {
+    if (_relayPool.isConnectionSuspended(url)) return false;
+    final relay = _relayPool.getRelay(url);
+    return relay != null &&
+        relay.relayStatus.writeAccess &&
+        relay.isSocketConnecting;
+  });
+
   /// Stream of relay status updates for UI binding
   Stream<Map<String, RelayConnectionStatus>> get statusStream =>
       _statusController.stream;

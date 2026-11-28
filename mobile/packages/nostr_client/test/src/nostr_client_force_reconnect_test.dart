@@ -265,6 +265,87 @@ _Publish _startPublish(FakeAsync async, _Harness h) {
 }
 
 void main() {
+  group('$NostrClient publish during SDK reconnect', () {
+    test('uses the handshaking socket without opening a second dial', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final url = 'ws://127.0.0.1:${server.port}';
+      final secondDial = Completer<void>();
+      final finishHandshake = Completer<void>();
+      final sockets = <WebSocket>[];
+      final publishedIds = <String>[];
+      var upgrades = 0;
+      server.listen((request) async {
+        if (!WebSocketTransformer.isUpgradeRequest(request)) {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+          return;
+        }
+        if (++upgrades == 2) {
+          secondDial.complete();
+          await finishHandshake.future;
+        }
+        final socket = await WebSocketTransformer.upgrade(request);
+        sockets.add(socket);
+        socket.listen((raw) {
+          final frame = jsonDecode(raw as String) as List<dynamic>;
+          if (frame.first != 'EVENT') return;
+          final event = frame[1] as Map<String, dynamic>;
+          final id = event['id'] as String;
+          publishedIds.add(id);
+          socket.add(jsonEncode(['OK', id, true, '']));
+        });
+      });
+
+      final nostr = Nostr(
+        LocalNostrSigner(_key),
+        [],
+        (url) => RelayBase(url, RelayStatus(url)),
+      );
+      final manager = RelayManager(
+        config: RelayManagerConfig(defaultRelayUrl: url),
+        relayPool: nostr.relayPool,
+      );
+      final client = NostrClient.forTesting(
+        nostr: nostr,
+        relayManager: manager,
+      );
+      addTearDown(() async {
+        if (!finishHandshake.isCompleted) finishHandshake.complete();
+        await client.dispose();
+        for (final socket in sockets) {
+          await socket.close();
+        }
+        await server.close(force: true);
+      });
+      await manager.initialize();
+      expect(manager.connectedRelays, [url]);
+      final relay = nostr.relayPool.getRelay(url)! as RelayBase;
+      final reportedConnecting = manager.statusStream.firstWhere(
+        (statuses) => statuses[url]?.state == RelayState.connecting,
+      );
+      final reconnecting = relay.forceReconnect();
+      await secondDial.future;
+      await reportedConnecting;
+      expect(relay.isSocketConnecting, isTrue);
+      expect(manager.connectedRelays, isEmpty);
+
+      final event = _note(url);
+      PublishOutcome? completed;
+      final publishing = client.publishEventAwaitOk(event).then((outcome) {
+        return completed = outcome;
+      });
+      await pumpEventQueue();
+      expect(completed, isNull, reason: 'the existing handshake can succeed');
+      finishHandshake.complete();
+
+      expect(await reconnecting, isTrue);
+      expect((await publishing).acceptedBy, [url]);
+      expect(publishedIds, [event.id]);
+      expect(nostr.relayPool.getRelay(url), same(relay));
+      expect(upgrades, 2);
+    });
+  });
+
   group('$NostrClient forceReconnectAll (#11343, #11446)', () {
     test(
       'preserves write access when the default relay is recreated',

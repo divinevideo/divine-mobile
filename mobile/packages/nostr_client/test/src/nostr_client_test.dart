@@ -1353,6 +1353,9 @@ void main() {
           'reachable', () async {
         final event = _createTestEvent();
         when(() => mockRelayManager.connectedRelays).thenReturn([]);
+        when(
+          () => mockRelayManager.hasWritableRelayConnecting,
+        ).thenReturn(false);
         when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {});
 
         final outcome = await client.publishEventAwaitOk(event);
@@ -1375,6 +1378,9 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+          when(
+            () => mockRelayManager.hasWritableRelayConnecting,
+          ).thenReturn(false);
           when(
             mockRelayManager.retryDisconnectedRelays,
           ).thenAnswer((_) => Completer<void>().future);
@@ -1499,6 +1505,9 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+          when(
+            () => mockRelayManager.hasWritableRelayConnecting,
+          ).thenReturn(false);
           when(
             mockRelayManager.retryDisconnectedRelays,
           ).thenAnswer((_) => Completer<void>().future);

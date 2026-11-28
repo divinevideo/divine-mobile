@@ -965,7 +965,10 @@ class NostrClient {
           category: LogCategory.relay,
         );
       }
-      if (_relayManager.connectedRelays.isEmpty) {
+      // The sweep leaves an SDK-owned handshake in place. The pool's send
+      // waits for that socket within the remaining budget.
+      if (_relayManager.connectedRelays.isEmpty &&
+          !_relayManager.hasWritableRelayConnecting) {
         return rollbackOnFailure(
           PublishOutcome(
             eventId: event.id,
