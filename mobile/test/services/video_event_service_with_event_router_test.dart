@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
@@ -27,6 +28,9 @@ class MockNostrService implements NostrClient {
 
   @override
   int get connectedRelayCount => 1; // Pretend we have 1 relay connected
+
+  @override
+  String get publicKey => '';
 
   @override
   Stream<Event> subscribe(
@@ -152,6 +156,37 @@ void main() {
         mockNostrService.emitEvent(Event.fromJson(event.toJson()));
         await pumpEventQueue();
 
+        expect(eventRouter.queuedLength, isZero);
+      },
+    );
+
+    test(
+      'persists a video first added through addVideoEvent once its raw '
+      'event arrives, and routes it only once',
+      () async {
+        final event = Event(
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          34236,
+          [
+            ['d', 'curated-video'],
+            ['url', 'https://example.com/curated.mp4'],
+          ],
+          'Curated video',
+        );
+        final id = event.id;
+
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        videoEventService.addVideoEvent(VideoEvent.fromNostrEvent(event));
+        expect(await db.nostrEventsDao.getEventById(id), isNull);
+
+        mockNostrService.emitEvent(event);
+        await settle();
+        expect(await db.nostrEventsDao.getEventById(id), isNotNull);
+
+        mockNostrService.emitEvent(Event.fromJson(event.toJson()));
+        await pumpEventQueue();
         expect(eventRouter.queuedLength, isZero);
       },
     );

@@ -2693,6 +2693,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       final event = eventData;
 
+      // Route each raw event to the database once (single source of truth),
+      // ahead of the seen check: addVideoEvent marks ids seen without one.
+      // Fire-and-forget: database writes shouldn't block event processing.
+      // Tombstoned events are never re-persisted — a queued write that lands
+      // after the purge would put the row straight back.
+      if (persist && !_isKnownDeletedRawEvent(event)) {
+        _eventRouter?.handleEventOnce(event, priority: priority);
+      }
+
       // Fast-path de-duplication before logging and processing
       // Use case-insensitive ID comparison for consistent deduplication
       final paginationState = _paginationStates[subscriptionType];
@@ -2702,14 +2711,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
         // Mark seen early to prevent repeated logs for the same event (even if later skipped)
         paginationState.markEventSeen(event.id);
-      }
-
-      // Route new events to the database (single source of truth).
-      // Fire-and-forget: database writes shouldn't block event processing.
-      // Tombstoned events are never re-persisted — a queued write that lands
-      // after the purge would put the row straight back.
-      if (persist && !_isKnownDeletedRawEvent(event)) {
-        _eventRouter?.handleEvent(event, priority: priority);
       }
 
       if (event.kind == _eventDeletionKind) {
