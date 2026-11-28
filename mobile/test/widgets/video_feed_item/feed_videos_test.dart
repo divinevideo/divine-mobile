@@ -524,21 +524,25 @@ void main() {
   // chrome layer has its own wrapper, and the overlay actions carry an
   // unrelated AnimatedOpacity of their own further down.
   double chromeOpacity(WidgetTester tester, {required Type of}) => tester
-      .widget<AnimatedOpacity>(
+      .widget<FadeTransition>(
         find
             .ancestor(
               of: find.byType(of),
-              matching: find.byType(AnimatedOpacity),
+              matching: find.byType(FadeTransition),
             )
             .first,
       )
-      .opacity;
+      .opacity
+      .value;
 
-  // pumpAndSettle can't be used here: InfiniteVideoFeed keeps its own
-  // timers running, so settle never arrives. The fade is a fixed duration.
-  Future<void> pumpFade(WidgetTester tester) => tester.pump(
-    kFeedImmersiveFadeDuration + const Duration(milliseconds: 50),
-  );
+  // Deliver the cubit change and start the ticker before advancing the fade.
+  // The feed's own ongoing work rules out pumpAndSettle.
+  Future<void> pumpFade(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(
+      kFeedImmersiveFadeDuration + const Duration(milliseconds: 1),
+    );
+  }
 
   // -------------------------------------------------------------------------
   // _FeedLoadingOrRestrictedOverlayView modes

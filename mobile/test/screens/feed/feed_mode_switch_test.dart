@@ -923,15 +923,16 @@ void main() {
         await tester.pump();
 
         double headerOpacity() => tester
-            .widget<AnimatedOpacity>(
+            .widget<FadeTransition>(
               find
                   .descendant(
                     of: find.byType(FeedImmersiveChrome),
-                    matching: find.byType(AnimatedOpacity),
+                    matching: find.byType(FadeTransition),
                   )
                   .first,
             )
-            .opacity;
+            .opacity
+            .value;
 
         expect(headerOpacity(), equals(1.0));
 

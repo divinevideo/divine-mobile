@@ -1732,19 +1732,21 @@ void main() {
 
         // The app bar fading proves immersive mode actually engaged, so the
         // disclosure assertion below cannot pass by never entering it.
-        final appBarFade = tester.widget<AnimatedOpacity>(
-          find.ancestor(
-            of: find.byType(DiVineAppBar),
-            matching: find.byType(AnimatedOpacity),
-          ),
+        final appBarFade = tester.widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.byType(DiVineAppBar),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
         );
-        expect(appBarFade.opacity, isZero);
+        expect(appBarFade.opacity.value, isZero);
 
         expect(find.text(expected), findsOneWidget);
         expect(
           find.ancestor(
             of: find.byType(FullscreenSponsorDisclosure),
-            matching: find.byType(AnimatedOpacity),
+            matching: find.byType(FeedImmersiveChrome),
           ),
           findsNothing,
         );

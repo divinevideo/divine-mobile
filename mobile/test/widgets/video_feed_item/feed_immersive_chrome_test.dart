@@ -70,27 +70,19 @@ Future<void> _pumpCubitChange(WidgetTester tester) async {
   await tester.pump();
 }
 
-double _opacityOf(WidgetTester tester) =>
-    tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+Finder get _chromeFade => find.descendant(
+  of: find.byType(FeedImmersiveChrome),
+  matching: find.byType(FadeTransition),
+);
 
 /// The opacity the chrome is drawn at now, mid-fade included.
-double _paintedOpacityOf(WidgetTester tester) => tester
-    .renderObject<RenderAnimatedOpacity>(
-      find.descendant(
-        of: find.byType(AnimatedOpacity),
-        matching: find.byType(FadeTransition),
-      ),
-    )
-    .opacity
-    .value;
+double _paintedOpacityOf(WidgetTester tester) =>
+    tester.renderObject<RenderAnimatedOpacity>(_chromeFade).opacity.value;
 
 bool _ignoringPointer(WidgetTester tester) => tester
     .widget<IgnorePointer>(
       find
-          .ancestor(
-            of: find.byType(AnimatedOpacity),
-            matching: find.byType(IgnorePointer),
-          )
+          .ancestor(of: _chromeFade, matching: find.byType(IgnorePointer))
           .first,
     )
     .ignoring;
@@ -136,7 +128,7 @@ void main() {
 
       await _pumpChrome(tester, cubit: cubit);
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -151,7 +143,7 @@ void main() {
       cubit.enter();
       await tester.pumpAndSettle();
 
-      expect(_opacityOf(tester), equals(0.0));
+      expect(_paintedOpacityOf(tester), equals(0.0));
       expect(_ignoringPointer(tester), isTrue);
 
       await tester.tap(find.text('chrome'), warnIfMissed: false);
@@ -174,7 +166,7 @@ void main() {
       cubit.exit();
       await tester.pumpAndSettle();
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -220,7 +212,7 @@ void main() {
     testWidgets('stays visible when no cubit is provided', (tester) async {
       await _pumpChrome(tester);
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -230,10 +222,15 @@ void main() {
 
       await _pumpChrome(tester, cubit: cubit, disableAnimations: true);
 
-      expect(
-        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).duration,
-        equals(Duration.zero),
-      );
+      cubit.pin();
+      await _pumpCubitChange(tester);
+      expect(_paintedOpacityOf(tester), 0.0);
+      expect(_ignoringPointer(tester), isTrue);
+
+      cubit.unpin();
+      await _pumpCubitChange(tester);
+      expect(_paintedOpacityOf(tester), 1.0);
+      expect(_ignoringPointer(tester), isFalse);
     });
 
     group('on a feed page whose tickers are muted', () {
@@ -287,6 +284,29 @@ void main() {
         expect(taps, equals(1));
       });
 
+      for (final pin in [true, false]) {
+        testWidgets('finishes an in-flight ${pin ? 'pin' : 'unpin'} fade '
+            'when the page is muted', (tester) async {
+          final cubit = FeedImmersiveCubit();
+          addTearDown(cubit.close);
+          if (!pin) cubit.pin();
+
+          await _pumpChrome(tester, cubit: cubit);
+          if (pin) {
+            cubit.pin();
+          } else {
+            cubit.unpin();
+          }
+          await _pumpCubitChange(tester);
+          await tester.pump(kFeedImmersiveFadeDuration ~/ 2);
+          expect(_paintedOpacityOf(tester), allOf(greaterThan(0), lessThan(1)));
+
+          await _pumpChrome(tester, cubit: cubit, tickersEnabled: false);
+          expect(_paintedOpacityOf(tester), pin ? 0.0 : 1.0);
+          expect(_ignoringPointer(tester), pin);
+        });
+      }
+
       testWidgets('still fades once the page ticks again', (tester) async {
         final cubit = FeedImmersiveCubit();
         addTearDown(cubit.close);
@@ -313,7 +333,7 @@ void main() {
         await _pumpChrome(tester, phase: phase, onTap: () => taps++);
         await tester.tap(find.text('chrome'), warnIfMissed: false);
 
-        expect(_opacityOf(tester), equals(0.0));
+        expect(_paintedOpacityOf(tester), equals(0.0));
         expect(_ignoringPointer(tester), isTrue);
         expect(taps, equals(0));
       });
@@ -326,7 +346,7 @@ void main() {
 
         await _pumpChrome(tester, phase: phase);
 
-        expect(_opacityOf(tester), equals(0.0));
+        expect(_paintedOpacityOf(tester), equals(0.0));
         expect(_ignoringPointer(tester), isTrue);
       });
 
