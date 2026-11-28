@@ -499,6 +499,22 @@ void main() {
           expect(sent, hasLength(sentBefore));
         });
 
+        test('a series another device stopped marking as one', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(service.getListById(series.id)?.isSeries, isFalse);
+          expect(service.getListById(series.id)?.videoEventIds, isEmpty);
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+
         for (final (name, episode) in [
           ('an episode by another creator', '34236:$_otherOwner:episode-1'),
           ('a normal-length video', '34235:$_owner:episode-1'),
