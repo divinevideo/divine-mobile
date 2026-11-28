@@ -145,7 +145,8 @@ enum HTTPPlaybackErrorTests {
 
         checkIdleFeedDownloadDemand()
         try await checkResourceLoaderHTTPDenials()
-        try await checkDroppedSuspendedDownloadRecovers()
+        try await checkDroppedSuspendedDownloadRecovers(supportsRanges: true)
+        try await checkDroppedSuspendedDownloadRecovers(supportsRanges: false)
 
         print("HTTP playback error tests passed")
     }
@@ -258,7 +259,7 @@ private func checkIdleFeedDownloadDemand() {
 /// A feed neighbour's kept GET can sit suspended for minutes, long enough for
 /// the server or the network to drop it. What arrived must still play, and
 /// the rest must come from ranged requests rather than failing the item.
-private func checkDroppedSuspendedDownloadRecovers() async throws {
+private func checkDroppedSuspendedDownloadRecovers(supportsRanges: Bool) async throws {
     let fixture = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent()
         .appendingPathComponent("../../test/fixtures/desktop_audio_portrait.mp4")
@@ -271,6 +272,7 @@ private func checkDroppedSuspendedDownloadRecovers() async throws {
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
         body = open(sys.argv[1], "rb").read()
+        supports_ranges = sys.argv[2] == "true"
         # The moov atom ends at byte 1840, so the duration loads from this.
         cut = 2400
 
@@ -280,11 +282,14 @@ private func checkDroppedSuspendedDownloadRecovers() async throws {
 
             def do_GET(self):
                 match = re.match(r"bytes=(\\d+)-(\\d*)", self.headers.get("Range", ""))
-                if match is None:
+                if match is None or not supports_ranges:
                     self.send_response(200)
                     self.send_header("Content-Type", "video/mp4")
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
+                    if match is not None:
+                        self.wfile.write(body)
+                        return
                     self.wfile.write(body[:cut])
                     self.wfile.flush()
                     time.sleep(1)
@@ -302,7 +307,7 @@ private func checkDroppedSuspendedDownloadRecovers() async throws {
         with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as http:
             print(http.server_port)
             http.serve_forever()
-        """, fixture.path]
+        """, fixture.path, String(supportsRanges)]
     server.standardOutput = stdout
     try server.run()
     defer {
@@ -334,7 +339,30 @@ private func checkDroppedSuspendedDownloadRecovers() async throws {
             )
         }
         let buffered = item.loadedTimeRanges.map { $0.timeRangeValue.end }.max() ?? .zero
-        if item.status == .readyToPlay, CMTimeCompare(buffered, duration) >= 0 { return }
+        if item.status == .readyToPlay, CMTimeCompare(buffered, duration) >= 0 {
+            if !supportsRanges {
+                let frameTime = CMTimeMultiplyByFloat64(duration, multiplier: 0.75)
+                let actual = AVAssetImageGenerator(asset: loader.asset)
+                let expected = AVAssetImageGenerator(asset: AVURLAsset(url: fixture))
+                for generator in [actual, expected] {
+                    generator.requestedTimeToleranceBefore = .zero
+                    generator.requestedTimeToleranceAfter = .zero
+                }
+                let actualFrame = try await actual.image(at: frameTime)
+                let expectedFrame = try await expected.image(at: frameTime)
+                guard let actualPixels = actualFrame.image.dataProvider?.data,
+                    let expectedPixels = expectedFrame.image.dataProvider?.data,
+                    actualPixels == expectedPixels
+                else {
+                    throw NSError(
+                        domain: "HTTPPlaybackErrorTests",
+                        code: 4,
+                        userInfo: [NSLocalizedDescriptionKey: "recovered frame differs from the original file"]
+                    )
+                }
+            }
+            return
+        }
         try await Task.sleep(nanoseconds: 50_000_000)
     }
     throw NSError(
