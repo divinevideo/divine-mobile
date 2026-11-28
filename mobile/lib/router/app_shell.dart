@@ -309,7 +309,13 @@ class AppShellBranchContainer extends StatelessWidget {
                 // Above the TickerMode, which its frame traces read it for.
                 child: ScreenFrameTraceTab(
                   selected: isActive,
-                  child: TickerMode(enabled: isActive, child: children[index]),
+                  child: AppShellBranchActivity(
+                    isSelected: isActive,
+                    child: TickerMode(
+                      enabled: isActive,
+                      child: children[index],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -318,4 +324,28 @@ class AppShellBranchContainer extends StatelessWidget {
       }),
     );
   }
+}
+
+/// The selection of the shell branch that owns a descendant route.
+///
+/// A branch can stay mounted with the current route on its navigator while
+/// another tab is on screen. Native playback follows selection independently
+/// of the [TickerMode] that mutes Flutter animations.
+class AppShellBranchActivity extends InheritedWidget {
+  const AppShellBranchActivity({
+    required this.isSelected,
+    required super.child,
+    super.key,
+  });
+
+  final bool isSelected;
+
+  /// Whether the owning branch is selected. Root routes have no owner.
+  static bool? selectionOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppShellBranchActivity>()
+      ?.isSelected;
+
+  @override
+  bool updateShouldNotify(AppShellBranchActivity oldWidget) =>
+      isSelected != oldWidget.isSelected;
 }

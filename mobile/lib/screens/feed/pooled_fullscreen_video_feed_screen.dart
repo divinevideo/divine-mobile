@@ -26,12 +26,16 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
+import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/classics_playback_page.dart';
@@ -890,6 +894,25 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   @override
   Widget build(BuildContext context) {
+    final branchSelected = AppShellBranchActivity.selectionOf(context);
+    final overlay = ref.watch(overlayVisibilityProvider);
+    // Shell overlays pause branch feeds. The page token acquired before a
+    // root push can still be held while its destination fullscreen feed
+    // plays, so root feeds follow their own route instead.
+    final branchCovered =
+        branchSelected != null &&
+        (ref.watch(shellObscuredProvider) || overlay.hasVisibleOverlay);
+    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    final feedExposed =
+        routeCurrent && branchSelected != false && !branchCovered;
+    // A sheet keeps the pool warm while it is on screen. An opaque route
+    // above that sheet also covers the feed and mutes its route's tickers.
+    final keepNeighbours =
+        ref.watch(appForegroundProvider) &&
+        branchSelected != false &&
+        TickerMode.valuesOf(context).enabled &&
+        (overlay.shouldRetainPlayer || (feedExposed && _ownComposerFocused));
+
     // Refilter the open feed when the blocklist changes broadly (block / mute
     // / account switch / identity adoption / external relay sync). This listen
     // lives in the fullscreen's OWN state — which is mounted whenever the feed
@@ -1264,11 +1287,11 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               removeBottom: true,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
-                                                // Pause the reel while the DM reply composer
-                                                // is focused so it doesn't play under the
-                                                // keyboard.
                                                 isActive:
-                                                    !_replyComposerFocused,
+                                                    feedExposed &&
+                                                    !_ownComposerFocused,
+                                                releaseNeighboursWhenInactive:
+                                                    !keepNeighbours,
                                                 // The app bar sits over the video.
                                                 showTopScrim: true,
                                                 videos: state.videos,

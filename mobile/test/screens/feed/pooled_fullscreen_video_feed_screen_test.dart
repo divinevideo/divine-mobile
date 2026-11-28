@@ -40,10 +40,14 @@ import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/analytics_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -57,6 +61,7 @@ import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/services/geo_blocking_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
+import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
@@ -206,6 +211,8 @@ class _NativePlayerHarness {
 
   final WidgetTester tester;
   final setClipsArguments = <Map<Object?, Object?>>[];
+  final playedPlayers = <int>[];
+  final pausedPlayers = <int>[];
   final _installedPlayerIds = <int>{};
 
   static const _globalChannel = MethodChannel('divine_video_player');
@@ -231,6 +238,8 @@ class _NativePlayerHarness {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         playerChannel,
         (call) async {
+          if (call.method == 'play') playedPlayers.add(playerId);
+          if (call.method == 'pause') pausedPlayers.add(playerId);
           if (call.method == 'setClips') {
             setClipsArguments.add(
               (call.arguments as Map).cast<Object?, Object?>(),
@@ -438,6 +447,7 @@ void main() {
       FullscreenFeedState? state,
       List<Override>? additionalOverrides,
       MockAuthService? mockAuthService,
+      MediaCacheManager? mockMediaCacheManager,
       MockNostrClient? mockNostrService,
       String? contextTitle,
       String? sponsorName,
@@ -451,6 +461,7 @@ void main() {
       bool loadMoreOnEndSwipe = false,
       bool fromMessage = false,
       VoidCallback? onBack,
+      Widget Function(Widget)? wrapContent,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -480,16 +491,275 @@ void main() {
       return testMaterialApp(
         additionalOverrides: additionalOverrides,
         mockAuthService: mockAuthService,
+        mockMediaCacheManager: mockMediaCacheManager,
         mockNostrService: mockNostrService,
         mockProfileRepository: mockProfileRepository,
         mockNip05VerificationService: mockNip05VerificationService,
-        home: subject,
+        home: wrapContent?.call(subject) ?? subject,
       );
     }
 
     InfiniteVideoFeed nativeFeed(WidgetTester tester) {
       return tester.widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed));
     }
+
+    group('playback visibility', () {
+      Future<_NativePlayerHarness> pumpPlayingFeed(
+        WidgetTester tester, {
+        Widget Function(Widget)? wrapContent,
+      }) async {
+        final player = _NativePlayerHarness(tester)
+          ..install(playerIds: List.generate(10, (index) => index));
+        addTearDown(player.dispose);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+              currentIndex: 1,
+            ),
+            wrapContent: wrapContent,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isTrue);
+        expect(player.playedPlayers, isNotEmpty);
+        return player;
+      }
+
+      ProviderContainer providers(WidgetTester tester) =>
+          ProviderScope.containerOf(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+      Set<int> liveIndices(WidgetTester tester, {Finder? feed}) => tester
+          .state<InfiniteVideoFeedState>(
+            feed ?? find.byType(InfiniteVideoFeed),
+          )
+          .debugLiveControllerIndices;
+
+      Future<void> removeFeed(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+
+      for (final (index, tab) in [(1, 'Explore'), (3, 'Profile')]) {
+        testWidgets('pauses and releases neighbours on leaving the $tab tab', (
+          tester,
+        ) async {
+          final selected = ValueNotifier(index);
+          addTearDown(selected.dispose);
+          final player = await pumpPlayingFeed(
+            tester,
+            wrapContent: (feed) => ValueListenableBuilder(
+              valueListenable: selected,
+              builder: (_, currentIndex, child) => AppShellBranchContainer(
+                currentIndex: currentIndex,
+                children: [
+                  for (var branch = 0; branch < 4; branch++)
+                    if (branch == index) child! else const SizedBox.expand(),
+                ],
+              ),
+              child: feed,
+            ),
+          );
+          final current = player.playedPlayers.last;
+          expect(liveIndices(tester), {0, 1, 2});
+          player.pausedPlayers.clear();
+
+          selected.value = 2;
+          await tester.pump();
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isFalse);
+          expect(player.pausedPlayers, contains(current));
+          expect(liveIndices(tester), {1});
+
+          player.playedPlayers.clear();
+          selected.value = index;
+          await tester.pump();
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isTrue);
+          expect(player.playedPlayers, contains(current));
+          expect(liveIndices(tester), {0, 1, 2});
+          await removeFeed(tester);
+        });
+      }
+
+      testWidgets('pauses a branch feed when a root page covers its shell', (
+        tester,
+      ) async {
+        await pumpPlayingFeed(
+          tester,
+          wrapContent: (feed) => AppShellBranchContainer(
+            currentIndex: 0,
+            children: [
+              Navigator(
+                pages: [MaterialPage<void>(child: feed)],
+                onDidRemovePage: (_) {},
+              ),
+            ],
+          ),
+        );
+        final obscured = providers(tester).read(shellObscuredProvider.notifier);
+        final nestedContext = tester.element(
+          find.byType(FullscreenFeedContent),
+        );
+        final root = Navigator.of(nestedContext, rootNavigator: true);
+        expect(ModalRoute.isCurrentOf(nestedContext), isTrue);
+
+        root.push<void>(
+          MaterialPageRoute(
+            builder: (_) => const Scaffold(body: Text('Covering page')),
+          ),
+        );
+        obscured.setObscured(obscured: true);
+        await tester.pump();
+
+        expect(ModalRoute.isCurrentOf(nestedContext), isTrue);
+        expect(nativeFeed(tester).isActive, isFalse);
+        expect(nativeFeed(tester).releaseNeighboursWhenInactive, isTrue);
+
+        root.pop();
+        obscured.setObscured(obscured: false);
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isTrue);
+        await removeFeed(tester);
+      });
+
+      testWidgets('releases a covered root feed and plays its destination', (
+        tester,
+      ) async {
+        final player = await pumpPlayingFeed(tester);
+        final current = player.playedPlayers.last;
+        final overlay = providers(
+          tester,
+        ).read(overlayVisibilityProvider.notifier);
+        final owner = Object();
+        final source = tester.element(find.byType(FullscreenFeedContent));
+        final navigator = Navigator.of(source);
+        final underlying = find.byType(InfiniteVideoFeed, skipOffstage: false);
+
+        // A pause-aware navigation owns the page token until it pops. The
+        // newly visible destination has no reason to wait for that token.
+        overlay.setPageOpenForOwner(owner, isOpen: true);
+        navigator.push<void>(
+          MaterialPageRoute(builder: (_) => buildContent()),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+
+        expect(underlying, findsNWidgets(2));
+        expect(
+          tester.widget<InfiniteVideoFeed>(underlying.first).isActive,
+          isFalse,
+        );
+        final destination = underlying.last;
+        expect(tester.widget<InfiniteVideoFeed>(destination).isActive, isTrue);
+        expect(liveIndices(tester, feed: underlying.first), {1});
+        expect(liveIndices(tester, feed: destination), {0, 1, 2});
+        expect(player.playedPlayers.last, isNot(current));
+
+        navigator.pop();
+        overlay.setPageOpenForOwner(owner, isOpen: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(
+          tester.widget<InfiniteVideoFeed>(underlying.first).isActive,
+          isTrue,
+        );
+        await removeFeed(tester);
+      });
+
+      testWidgets('releases neighbours behind a page stacked above a sheet', (
+        tester,
+      ) async {
+        await pumpPlayingFeed(tester);
+        final context = tester.element(find.byType(FullscreenFeedContent));
+        final root = Navigator.of(context, rootNavigator: true);
+        unawaited(
+          context.showVideoPausingVineBottomSheet<void>(
+            title: const Text('Overlay'),
+            body: const SizedBox(height: 24),
+          ),
+        );
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isFalse);
+        expect(liveIndices(tester), {0, 1, 2});
+
+        root.push<void>(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) =>
+                const Scaffold(body: Text('Covering page')),
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final coveredFeed = find.byType(InfiniteVideoFeed, skipOffstage: false);
+        expect(liveIndices(tester, feed: coveredFeed), {1});
+
+        root.pop();
+        await tester.pump();
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isFalse);
+
+        root.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isTrue);
+        await removeFeed(tester);
+      });
+
+      testWidgets(
+        'pauses for a sheet, then releases neighbours in background',
+        (
+          tester,
+        ) async {
+          final player = await pumpPlayingFeed(tester);
+          final current = player.playedPlayers.last;
+          final container = providers(tester);
+          final context = tester.element(find.byType(FullscreenFeedContent));
+          player.pausedPlayers.clear();
+
+          unawaited(
+            context.showVideoPausingVineBottomSheet<void>(
+              title: const Text('Overlay'),
+              body: const SizedBox(height: 24),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isFalse);
+          expect(player.pausedPlayers, contains(current));
+          expect(liveIndices(tester), {0, 1, 2});
+
+          container.read(appForegroundProvider.notifier).setForeground(false);
+          await tester.pump();
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isFalse);
+          expect(liveIndices(tester), {1});
+
+          container.read(appForegroundProvider.notifier).setForeground(true);
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isFalse);
+
+          player.playedPlayers.clear();
+          Navigator.of(context, rootNavigator: true).pop();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(nativeFeed(tester).isActive, isTrue);
+          expect(player.playedPlayers, contains(current));
+          await removeFeed(tester);
+        },
+      );
+    });
 
     DmReplyContext sharedReelDmContext() => DmReplyContext(
       conversationId: 'conversation',
@@ -1771,12 +2041,15 @@ void main() {
         ),
       );
       await tester.pump();
+      expect(nativeFeed(tester).isActive, isTrue);
       final composerField = find.descendant(
         of: find.byType(InlineCommentComposerBar),
         matching: find.byType(EditableText),
       );
       await tester.showKeyboard(composerField);
       await tester.pump();
+      expect(nativeFeed(tester).isActive, isFalse);
+      expect(nativeFeed(tester).releaseNeighboursWhenInactive, isFalse);
       expect(
         tester.widget<EditableText>(composerField).focusNode.hasFocus,
         isTrue,
@@ -1791,6 +2064,8 @@ void main() {
       when(() => mockBloc.state).thenReturn(next);
       stateController.add(next);
       await tester.pump();
+      await tester.pump();
+      expect(nativeFeed(tester).isActive, isTrue);
       expect(
         tester.widget<EditableText>(composerField).focusNode.hasFocus,
         isFalse,
@@ -2659,10 +2934,21 @@ void main() {
           );
 
           final videos = createTestVideos();
+          final mediaCache = createMockMediaCacheManager();
+          when(
+            () => mediaCache.cacheFileCancellable(
+              any(),
+              key: any(named: 'key'),
+              authHeaders: any(named: 'authHeaders'),
+            ),
+          ).thenAnswer(
+            (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
+          );
 
           await tester.pumpWidget(
             buildSubject(
               mockAuthService: mockAuth,
+              mockMediaCacheManager: mediaCache,
               state: FullscreenFeedState(
                 status: FullscreenFeedStatus.ready,
                 videos: videos,
@@ -2677,20 +2963,17 @@ void main() {
           // Idle: nothing focused → no resize (the reel never shrinks).
           expect(feedScaffold().resizeToAvoidBottomInset, isFalse);
 
-          // A modal (the share sheet is one) opening its own keyboard must NOT
-          // make the feed resize — that is the jank we are fixing. The feed
-          // keeps videos animating, so pumpAndSettle never quiesces; pump
-          // fixed frames past the modal transition instead.
+          // Open the same kind of pause-aware modal the share sheet uses.
+          // Its keyboard belongs to the sheet and leaves the feed at full size.
           final feedContext = tester.element(find.byType(FeedVideos));
           unawaited(
-            showModalBottomSheet<void>(
-              context: feedContext,
-              isScrollControlled: true,
+            feedContext.showVideoPausingVineBottomSheet<void>(
               builder: (_) => const TextField(autofocus: true),
             ),
           );
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 400));
+          expect(nativeFeed(tester).isActive, isFalse);
           expect(feedScaffold().resizeToAvoidBottomInset, isFalse);
 
           tester.state<NavigatorState>(find.byType(Navigator).first).pop();
