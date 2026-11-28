@@ -33,13 +33,21 @@ class _Storage extends InMemorySharedPreferencesStore {
   /// keyed on the episode is the one that reaches the append's own save.
   String? rejectWriteHolding;
 
+  /// Throws an [Error], not an [Exception], on that write instead.
+  String? throwOnWriteHolding;
+
   @override
   Future<bool> setValue(String type, String key, Object value) async {
-    final holding = rejectWriteHolding;
-    if (holding != null &&
+    bool holds(String? coordinate) =>
+        coordinate != null &&
         key == 'flutter.${CuratedListService.listsStorageKey}' &&
         value is String &&
-        value.contains(holding)) {
+        value.contains(coordinate);
+    if (holds(throwOnWriteHolding)) {
+      throwOnWriteHolding = null;
+      throw StateError('list cache write failed');
+    }
+    if (holds(rejectWriteHolding)) {
       rejectWriteHolding = null;
       return false;
     }
@@ -552,6 +560,19 @@ void main() {
                 .videoEventIds,
             isEmpty,
           );
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+
+        test('when saving the series throws', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          storage.throwOnWriteHolding = _episode1;
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(storage.throwOnWriteHolding, isNull);
+          expect(result, isA<SeriesAppendFailed>());
           expect(sent, hasLength(1));
           expect(forgotten, isEmpty);
         });

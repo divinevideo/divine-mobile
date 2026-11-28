@@ -110,7 +110,20 @@ extension _CuratedListSeriesAppend on CuratedListService {
       videoEventIds: [...series.videoEventIds, episodeCoordinate],
       updatedAt: clock.now(),
     );
-    final accepted = await _commitListMutation(appended, confirmed: true);
+    final bool accepted;
+    try {
+      accepted = await _commitListMutation(appended, confirmed: true);
+    } on Object catch (error, stackTrace) {
+      // A series that cannot be changed must not fail the video's publish.
+      Log.error(
+        'Appending $episodeCoordinate to series $seriesId failed',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const SeriesAppendFailed();
+    }
     if (!_isCurrent(owner)) return const SeriesAppendFailed();
     final current = getListById(seriesId);
     if (accepted && current != null) return SeriesEpisodeAppended(current);
