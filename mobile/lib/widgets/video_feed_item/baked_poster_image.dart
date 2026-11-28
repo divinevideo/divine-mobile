@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/painting.dart';
 
 /// A different crop or blur radius in bitmap pixels needs a different image.
@@ -90,7 +91,7 @@ class _PosterCodec implements ui.Codec {
           Alignment.center.inscribe(crop, Offset.zero & sourceSize),
           bounds,
           Paint()
-            ..color = const Color(0x80FFFFFF)
+            ..color = VineTheme.whiteText.withValues(alpha: 128 / 255)
             ..filterQuality = FilterQuality.medium,
         )
         ..restore();
