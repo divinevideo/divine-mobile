@@ -14,24 +14,24 @@
 
 **Revision note.** The [traceability table](#review-traceability) retains the original review findings. This revision defines the evidence for **Sent**, closes the opt-in race on mixed-version devices, and records the owner's 2026-11-28 decision for DM push: push tickets, with a wrap-key proof, for every DM from a known contact. The owner rejected the alternative, where the phone decides, for battery cost.
 
-## Status (2026-11-29)
+## Implementation status
 
 | Task | State |
 | --- | --- |
-| A1 | Device baseline not yet recorded. It needs physical devices. |
-| A2–A4 | Shipped in [#11462](https://github.com/divinevideo/divine-mobile/pull/11462). [#11576](https://github.com/divinevideo/divine-mobile/pull/11576) then replaced the per-row **Send** buttons with tapping a person's avatar to send, so A2's per-row Send behaviour below is superseded. |
-| A5 | Shipped in [#11464](https://github.com/divinevideo/divine-mobile/pull/11464) |
-| A6–A7 | Shipped in [#11465](https://github.com/divinevideo/divine-mobile/pull/11465) |
-| B3a | Shipped in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99) |
+| A1 | Pending. Capture a physical-device baseline and implement the analytics contract and tracker. |
+| A2–A4 | Merged in [#11462](https://github.com/divinevideo/divine-mobile/pull/11462), with the quick-send interaction updated in [#11576](https://github.com/divinevideo/divine-mobile/pull/11576). |
+| A5 | Merged in [#11464](https://github.com/divinevideo/divine-mobile/pull/11464). |
+| A6–A7 | Merged in [#11465](https://github.com/divinevideo/divine-mobile/pull/11465). |
+| B3a | Merged in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99). Confirm deployment before end-to-end staging. |
 | B0 | Decided 2026-11-28: push tickets |
 | B1, B2, B3b, B4a–B4c, B5 | Not started |
 
-The Part A task text below is kept as the record of what was specified. Treat the shipped code as authoritative where it differs.
+The A2–A7 and B3a checklists retain the original implementation steps for reference. Use the merged code for current behavior.
 
 ## Product behavior
 
 - Tap **Share** to see up to six eligible recent recipients on the first frame when their display identities are warm.
-  - Each row has a **Send** button while nothing is selected and the message box is empty. Tapping the person selects them for a note or a multi-recipient send.
+  - In quick-send mode, tap a person's avatar to send or long-press it to open the composer with that person selected. In the composer, tap to change the selection.
   - The keyboard opens only on **Add a message**. Each person appears once. Visible rows keep their positions, and a recipient who becomes ineligible is disabled in place.
 - Send responds immediately with a pressed state. Once the eligible recipients are durably queued, give one light haptic, close the sheet and restore the video’s prior playback state. If zero recipients are queued, keep the sheet open, preserve the note and report the failure. A partial result names the recipients who were refused.
   - An app-level snackbar shows **Sending…** with **View chat** when there is one queued conversation. It becomes **Sent** when the configured recipient delivery route accepts the wrap. This is a relay acknowledgment, with storage guaranteed only on relays that explicitly provide that guarantee. Read and play are separate events.
@@ -81,14 +81,14 @@ The Part A task text below is kept as the record of what was specified. Treat th
   - `Future<void> sharedVideoFirstPlay({required Object openToken})` records the first rendered frame, once, for the matching open. Measure from the open timestamp using the tracker clock.
   - The open token lives only in memory. The governed analytics event schema and common envelope exclude content and DM identifiers. A push tap that only focuses a message emits no video open or play event.
 
-- [ ] **Step 1: Record the device baseline before any code change.** On one mid-range Android and one iPhone, warm and cold, use Flutter DevTools timeline traces of the current build. Record the p50 and p95 of:
+- [ ] **Step 1: Record the device baseline before adding analytics.** On one mid-range Android and one iPhone, warm and cold, use Flutter DevTools timeline traces of the current sharing flow. For a before-and-after comparison with A2–A5, also measure a build from before those PRs merged. Record the p50 and p95 of:
   - Share tap → first sheet frame with contacts
-  - Send tap → sheet’s local queue confirmation, including its current `ShareSheetSendSuccess` path
+  - Send tap → sheet’s local queue confirmation
   - Copy tap → clipboard write
   - Share via tap → platform sheet
   - Card tap → first video frame
 
-  Record build SHA, device, network, sample count and p50/p95. Repeat on a throttled network and in airplane mode. Mark unavailable paths separately from latency samples and save the results under [Baseline](#baseline). Capture staged push-to-focus timing after A7 with B3a.
+  Record build SHA, device, network, sample count and p50/p95. Repeat on a throttled network and in airplane mode. Mark unavailable paths separately from latency samples and save the results under [Baseline](#baseline). Capture staged push-to-focus timing once A7 and B3a are deployed there.
 - [ ] **Step 2: Land the contract change in Divine Context as its own PR**, and regenerate the mobile analytics artifacts once it merges. Steps 3–6 wait on this; Tasks A2–A5 do not.
 - [ ] **Step 3: Write failing tracker tests.**
   - `sharedVideoFirstPlay is recorded once per open when the player fires twice`: open, two first-frame callbacks, one recorded event.
@@ -626,12 +626,10 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 ## Release order
 
-1. Record A1’s baseline. The analytics contract and generated artifacts can land in parallel with mobile sharing work. Add production events only after the governed contract and the A4/A5 event owners are available.
-2. Ship A3–A4 together for atomic enqueue and honest feedback. A2 uses A3’s committed outcome when recording recents. A5’s external handoff and receive-card changes can ship independently.
-3. Deploy B3a’s consent and device gates. Verify A6–A7 with the existing moderation push hook in staging.
-4. Deploy B1 with the lane off. Enable it after the staging and capacity gates. It improves **Sent** for every DM. It must be on before the B5 pilot: B2 forwards only after storage, and without the 250 ms lane an alert would wait for the 180 s shared flush.
-5. Ship B4a early. Tickets start travelling inside ordinary messages, which is harmless before anything consumes them and means most contacts already hold tickets at launch.
-6. Deploy B3b and B2 disabled, then the B4b client and B4c. Complete the B0 staging proof and the B5 matrix, with B1 enabled, before enabling the internal pilot.
+1. Record A1’s baseline independently of the push work. Add production events once the governed contract and generated artifacts are available.
+2. Confirm B3a’s consent and device gates are deployed in staging. Verify A6–A7 with the existing moderation push hook.
+3. Deploy B1 with the lane off. Enable it after the staging and capacity gates. It makes **Sent** storage-backed on the enabled route. It must be on before the B5 pilot because B2 forwards only after storage, and the shared writer can otherwise wait up to its next 180 s flush.
+4. Deploy B3b and B2 disabled, then the B4a–B4c client work. Complete the B0 staging proof and the B5 matrix, with B1 enabled, before enabling the internal pilot.
 
 ## Timing targets
 
@@ -666,7 +664,7 @@ p95, on the A1 baseline devices, on a healthy network. Confirm or replace each a
 
 ## Source decisions
 
-- Divine deliberately unified avatar selection and search results under explicit confirmation. This plan keeps those selection semantics and adds a named Send that appears only when nothing is selected. [Original share-sheet change](https://github.com/divinevideo/divine-mobile/pull/5758)
+- The initial share sheet used explicit confirmation for avatar and search-result selection. The current flow also supports tapping a recent recipient to send from quick-send mode and long-pressing to open the composer. [Original share sheet](https://github.com/divinevideo/divine-mobile/pull/5758), [current interaction](https://github.com/divinevideo/divine-mobile/pull/11576)
 - divine-push-service already exposes an internal DM trigger for automated moderation messages, with client schema and tap routing as prerequisites. [Push developer guide](https://github.com/divinevideo/divine-push-service/blob/e408cd2460b5ead5e498b10e4300303552535231/docs/developer-guide.md#internal-direct-message-hook)
 - Relay source supports strict storage receipts and the reviewed GitOps base uses a 180 s shared flush. Staging measures the effective deployment settings before rollout. [Funnelcake relay source](https://github.com/divinevideo/divine-funnelcake/blob/a2b0afaf82300839e8af80a831f0a12e0a685929/crates/relay/src/relay.rs)
 - The recipient tag and ephemeral wrapper key are visible on a NIP-59 envelope. The NIP-17 seal and message are encrypted, and the recipient may choose their inbox relays. [NIP-17](https://github.com/nostr-protocol/nips/blob/master/17.md), [NIP-59](https://github.com/nostr-protocol/nips/blob/master/59.md)
