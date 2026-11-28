@@ -612,7 +612,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 ### Task B5: Staging proof and pilot
 
-- [ ] **Staging, three test accounts, physical iOS and Android.** The recipient is opted in. One sender has messaged with them, one is a stranger, and one is an account they follow that has never messaged them. Run every case below with A7 and B1–B4c deployed and every switch on.
+- [ ] **Staging, four test accounts, physical iOS and Android.** The recipient is opted in. One sender has messaged with them, one is a stranger, and one is an account they follow that has never messaged them. Start with A7 and B1–B4c deployed and enabled, then vary eligibility, device capability and switches as each case requires.
 
 | Case | Expected |
 | --- | --- |
