@@ -94,5 +94,35 @@ void main() {
       await warmup.recordView('c' * 64);
       expect(ClassicsWarmup.startsInClassics(prefs, viewer), isFalse);
     });
+
+    test('keeps recording after one view fails with an error', () async {
+      final key = ClassicsWarmup.storageKey(viewer);
+      SharedPreferences.setMockInitialValues({key: 'not a list'});
+      final prefs = await SharedPreferences.getInstance();
+      final warmup = ClassicsWarmup(prefs, viewer);
+
+      await expectLater(warmup.recordView('first'), throwsA(isA<TypeError>()));
+
+      await prefs.setStringList(key, []);
+      await warmup.recordView('second');
+      expect(prefs.getStringList(key), ['second']);
+    });
+  });
+
+  group('close', () {
+    test('completes after a view failed with an error', () async {
+      final key = ClassicsWarmup.storageKey(viewer);
+      SharedPreferences.setMockInitialValues({key: 'not a list'});
+      final prefs = await SharedPreferences.getInstance();
+      final warmup = ClassicsWarmup(prefs, viewer);
+
+      final failed = expectLater(
+        warmup.recordView('first'),
+        throwsA(isA<TypeError>()),
+      );
+
+      await expectLater(warmup.close(), completes);
+      await failed;
+    });
   });
 }

@@ -34,9 +34,12 @@ final class ClassicsWarmup {
   }
 
   /// Records a logical video once and serializes the native writes.
+  ///
+  /// A failure reaches only this call's caller. It never fails later views or
+  /// [close], which account cleanup awaits.
   Future<void> recordView(String videoKey) {
     if (_closed) return Future<void>.value();
-    return _writes = _writes.then((_) async {
+    final write = _writes.then((_) async {
       final views = _prefs.getStringList(storageKey(_viewer));
       if (views == null ||
           views.contains(_completed) ||
@@ -50,6 +53,13 @@ final class ClassicsWarmup {
         previous: views,
       );
     });
+    _writes = write.then<void>(
+      (_) {},
+      onError: (Object _) {
+        // The caller of this view receives the failure through [write].
+      },
+    );
+    return write;
   }
 
   /// Prevents new writes and waits for any native write before account cleanup.
