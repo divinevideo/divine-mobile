@@ -3480,8 +3480,8 @@ void main() {
           );
 
           expect(result.success, isTrue);
-          // The canonical URL is always derived from the default Divine
-          // server + sha256, so it does not depend on the response body.
+          // The canonical URL is built from the server that stored the blob
+          // + sha256, so it does not depend on the response body.
           expect(
             result.url,
             equals(result.fallbackUrl),
