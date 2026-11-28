@@ -125,7 +125,7 @@ void main() {
 
     group('Upload Validation', () {
       // Note: When Blossom is disabled, uploads succeed using the default
-      // Divine server (blossom.divine.video), so there's no "not enabled"
+      // Divine server (media.divine.video), so there's no "not enabled"
       // error case.
 
       test('should fail upload if no server is configured', () async {
