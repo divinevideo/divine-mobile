@@ -665,10 +665,10 @@ abstract class Relay {
     pendingMessages.add(request);
   }
 
-  /// Check if a COUNT query exists for this ID
   /// Whether this relay still owes a response to a one-shot COUNT.
   bool get holdsCountQueries => _countQueries.isNotEmpty;
 
+  /// Check if a COUNT query exists for this ID.
   bool hasCountQuery(String id) {
     return _countQueries.containsKey(id);
   }
