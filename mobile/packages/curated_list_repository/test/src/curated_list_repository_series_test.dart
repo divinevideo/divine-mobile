@@ -286,6 +286,94 @@ void main() {
       expect(await fetch(repository, episode1), isNotNull);
     });
 
+    group('after forgetSeries', () {
+      test('reads a series again that its cached copy holds', () async {
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final repository = createRepository();
+        await fetch(repository, episode1);
+
+        await repository.forgetSeries(seriesCoordinate);
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads(), equals(2));
+      });
+
+      test('starts a new read instead of joining one in flight', () async {
+        final answers = <Completer<List<Event>>>[];
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((_) {
+          final answer = Completer<List<Event>>();
+          answers.add(answer);
+          return answer.future;
+        });
+        final repository = createRepository();
+
+        final before = fetch(repository, episode1);
+        await pumpEventQueue();
+        await repository.forgetSeries(seriesCoordinate);
+        final after = fetch(repository, episode3);
+        await pumpEventQueue();
+
+        expect(answers, hasLength(2));
+        answers[0].complete([seriesEvent()]);
+        answers[1].complete([
+          seriesEvent(
+            episodes: [episode1, episode2, episode3],
+            createdAt: 1778120100,
+          ),
+        ]);
+        expect(await before, isNotNull);
+        expect(await after, isNotNull);
+      });
+
+      test('does not cache what a read in flight returns', () async {
+        final firstAnswer = Completer<List<Event>>();
+        var reads = 0;
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((_) async {
+          if (reads++ == 0) return firstAnswer.future;
+          return [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ];
+        });
+        final repository = createRepository();
+
+        final inFlight = fetch(repository, episode1);
+        await pumpEventQueue();
+        await repository.forgetSeries(seriesCoordinate);
+        firstAnswer.complete([seriesEvent()]);
+        expect((await inFlight)?.seriesEpisodes, equals([episode1, episode2]));
+
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads, equals(2));
+      });
+
+      test('completes when the cache cannot drop the copy', () async {
+        await CacheSync.init(dao: ThrowingCacheDao(throwOnDelete: true));
+
+        await expectLater(
+          createRepository().forgetSeries(seriesCoordinate),
+          completes,
+        );
+      });
+    });
+
     group('when the cache fails', () {
       test('answers from relays when it cannot read or write', () async {
         await CacheSync.init(

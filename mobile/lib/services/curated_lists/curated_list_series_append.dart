@@ -1,0 +1,155 @@
+// ABOUTME: Appends a published episode to a series its creator owns. A relay
+// ABOUTME: that refuses the series leaves the episode saved for a retry.
+
+part of '../curated_list_service.dart';
+
+/// Drops the cached lookup copy of the series at [seriesCoordinate]
+/// (`30005:<pubkey>:<d-tag>`), so the next lookup reads relays.
+typedef ForgetCachedSeries = Future<void> Function(String seriesCoordinate);
+
+/// What [CuratedListService.appendToSeries] did.
+sealed class SeriesAppendResult {
+  const SeriesAppendResult();
+}
+
+/// The episode is the last in [series], which is saved on this device and
+/// which a relay accepted.
+final class SeriesEpisodeAppended extends SeriesAppendResult {
+  const SeriesEpisodeAppended(this.series);
+
+  final CuratedList series;
+}
+
+/// The episode is the last in [series] on this device, but no relay accepted
+/// the series yet. It stays marked for republishing, which the next sync
+/// retries, so a published video is not failed for its series.
+final class SeriesEpisodeAppendedLocally extends SeriesAppendResult {
+  const SeriesEpisodeAppendedLocally(this.series);
+
+  final CuratedList series;
+}
+
+/// [series] already holds the episode. Nothing was saved or published.
+final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
+  const SeriesEpisodeAlreadyInSeries(this.series);
+
+  final CuratedList series;
+}
+
+/// This device holds no public series by that id that the signed-in account
+/// owns: the list is missing, is not a series, or is someone else's.
+final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
+  const SeriesAppendSeriesUnavailable();
+}
+
+/// The episode is not a `34236:<pubkey>:<d-tag>` address by the signed-in
+/// account, so it cannot be an episode of that account's series.
+final class SeriesAppendInvalidEpisode extends SeriesAppendResult {
+  const SeriesAppendInvalidEpisode();
+}
+
+/// No account is signed in, so nothing was changed.
+final class SeriesAppendUnauthenticated extends SeriesAppendResult {
+  const SeriesAppendUnauthenticated();
+}
+
+/// The episode was not appended: the cache was unavailable or awaiting
+/// recovery, the series could not be read safely or changed, or the account
+/// changed. Only an account change mid-append can leave the episode already
+/// saved, or accepted by a relay, for the account that started it.
+final class SeriesAppendFailed extends SeriesAppendResult {
+  const SeriesAppendFailed();
+}
+
+extension _CuratedListSeriesAppend on CuratedListService {
+  Future<SeriesAppendResult> _appendToSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) async {
+    final owner = _relayGateway.currentAuthenticatedPubkey();
+    if (owner == null) return const SeriesAppendFailed();
+    if (!_isEpisodeBy(owner, episodeCoordinate)) {
+      return const SeriesAppendInvalidEpisode();
+    }
+    final series = getListById(seriesId);
+    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+      return const SeriesAppendSeriesUnavailable();
+    }
+
+    final result = await _serializeListOperation<SeriesAppendResult>(
+      series.authorScopedId,
+      () => _appendEpisode(series.authorScopedId, episodeCoordinate, owner),
+      // A relay that cannot be read keeps the episode as a local draft,
+      // which the next sync publishes.
+      allowOfflineDraft: true,
+      cancelled: const SeriesAppendFailed(),
+    );
+    if (result is SeriesEpisodeAppended ||
+        result is SeriesEpisodeAppendedLocally) {
+      await _forgetSeriesLookup('30005:$owner:${series.id}');
+    }
+    return result;
+  }
+
+  /// Runs in the series' mutation queue, after its relay read.
+  Future<SeriesAppendResult> _appendEpisode(
+    String seriesId,
+    String episodeCoordinate,
+    String owner,
+  ) async {
+    if (!_isCurrent(owner)) return const SeriesAppendFailed();
+    final series = getListById(seriesId);
+    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+      return const SeriesAppendSeriesUnavailable();
+    }
+    if (series.videoEventIds.contains(episodeCoordinate)) {
+      return SeriesEpisodeAlreadyInSeries(series);
+    }
+
+    final appended = series.copyWith(
+      videoEventIds: [...series.videoEventIds, episodeCoordinate],
+      updatedAt: clock.now(),
+    );
+    final accepted = await _commitListMutation(appended, confirmed: true);
+    if (!_isCurrent(owner)) return const SeriesAppendFailed();
+    final current = getListById(seriesId);
+    if (accepted && current != null) return SeriesEpisodeAppended(current);
+
+    // Only what this device durably saved counts as appended locally.
+    final saved = _cacheStore.acknowledgedList(seriesId);
+    if (saved == null || !saved.videoEventIds.contains(episodeCoordinate)) {
+      return const SeriesAppendFailed();
+    }
+    return SeriesEpisodeAppendedLocally(current ?? saved);
+  }
+
+  /// Whether [coordinate] addresses a kind-34236 video by [owner], the only
+  /// kind of reference [CuratedList.seriesEpisodes] counts as an episode.
+  bool _isEpisodeBy(String owner, String coordinate) {
+    final prefix = '${NIP71VideoKinds.addressableShortVideo}:$owner:';
+    return coordinate.length > prefix.length && coordinate.startsWith(prefix);
+  }
+
+  /// A private series seals its episodes, so no lookup can resolve them.
+  bool _isSeriesOwnedBy(String owner, CuratedList list) =>
+      list.isSeries && list.isPublic && list.pubkey == owner;
+
+  Future<void> _forgetSeriesLookup(String seriesCoordinate) async {
+    final forget = _forgetCachedSeries;
+    if (forget == null) return;
+    try {
+      await forget(seriesCoordinate);
+    } on Object catch (error, stackTrace) {
+      // forgetSeries never throws, but reaching the repository can while its
+      // provider fails to build. The episode is appended either way, and a
+      // stale lookup copy expires with its TTL.
+      Log.error(
+        'Forgetting the cached series $seriesCoordinate failed',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+}

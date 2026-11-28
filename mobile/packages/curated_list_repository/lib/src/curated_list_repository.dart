@@ -3,6 +3,7 @@
 // ABOUTME(WIP): read-only query methods, and in-memory state populated by the
 // ABOUTME(WIP): Page layer. Persistence and relay sync come in later phases.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -730,6 +731,13 @@ class CuratedListRepository {
   /// one series in a feed share a single read.
   final Map<String, Future<CuratedList?>> _seriesReads = {};
 
+  /// Counts [forgetSeries] calls, so a relay read that started before one
+  /// does not cache the revision it read.
+  int _seriesForgets = 0;
+
+  static String _seriesCacheKey(String seriesCoordinate) =>
+      'global:series-list:v1:$seriesCoordinate';
+
   /// The series at [seriesCoordinate] (`30005:<pubkey>:<d-tag>`) when it is a
   /// list marked as a series and [episodeCoordinate] is one of its
   /// [CuratedList.seriesEpisodes]; otherwise null. A private list never is:
@@ -747,7 +755,7 @@ class CuratedListRepository {
   }) async {
     final address = _seriesAddress.firstMatch(seriesCoordinate);
     if (address == null) return null;
-    final key = 'global:series-list:v1:$seriesCoordinate';
+    final key = _seriesCacheKey(seriesCoordinate);
 
     final cached = await _readCachedSeries(key);
     if (cached != null) {
@@ -764,6 +772,24 @@ class CuratedListRepository {
       return null;
     }
     return series;
+  }
+
+  /// Drops the cached copy of the series at [seriesCoordinate], so the next
+  /// [fetchSeriesContaining] reads it from relays. Call it once this device
+  /// has changed the series.
+  ///
+  /// A relay read already in flight still answers the lookups waiting on it,
+  /// but it may predate the change, so it neither caches what it read nor
+  /// answers a later lookup.
+  ///
+  /// Never throws: a cache that cannot drop the copy keeps it until its TTL
+  /// expires.
+  Future<void> forgetSeries(String seriesCoordinate) async {
+    final key = _seriesCacheKey(seriesCoordinate);
+    _seriesForgets++;
+    // The lookups already waiting on that read still get its answer.
+    unawaited(_seriesReads.remove(key));
+    await _forgetCachedSeries(key);
   }
 
   /// Joins the relay read of [key] in flight, or starts one.
@@ -791,6 +817,7 @@ class CuratedListRepository {
     required String pubkey,
     required String dTag,
   }) async {
+    final forgetsBefore = _seriesForgets;
     final List<Event> events;
     try {
       events = await _nostrClient.queryEvents(
@@ -816,6 +843,7 @@ class CuratedListRepository {
     ]).firstOrNull;
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
     if (list == null || !list.isSeries) return null;
+    if (_seriesForgets != forgetsBefore) return list;
 
     try {
       await CacheSync.write(
@@ -846,7 +874,8 @@ class CuratedListRepository {
     try {
       await CacheSync.invalidate(key);
     } on Object {
-      // The relay read below overwrites the entry when it finds the series.
+      // A copy left behind expires with its TTL, and a lookup it lacks the
+      // episode for reads the relays anyway.
     }
   }
 
