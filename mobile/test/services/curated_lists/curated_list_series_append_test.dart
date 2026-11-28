@@ -379,6 +379,28 @@ void main() {
         });
       });
 
+      group('when the account changes during the send', () {
+        test('fails without forgetting the lookup', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          final dispatched = Completer<Event>();
+          final answer = Completer<PublishOutcome>();
+          when(() => client.publishEventAwaitOk(any())).thenAnswer((i) {
+            dispatched.complete(i.positionalArguments.single as Event);
+            return answer.future;
+          });
+
+          final appending = service.appendToSeries(series.id, _episode1);
+          final event = await dispatched.future;
+          when(() => auth.currentPublicKeyHex).thenReturn(_otherOwner);
+          answer.complete(acceptedOutcome(event));
+
+          expect(addressTags(event), equals([_episode1]));
+          expect(await appending, isA<SeriesAppendFailed>());
+          expect(forgotten, isEmpty);
+        });
+      });
+
       group('when the series already holds the episode', () {
         test('succeeds without publishing or forgetting the lookup', () async {
           final service = await buildService();
