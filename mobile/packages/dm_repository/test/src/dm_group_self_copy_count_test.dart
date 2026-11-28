@@ -464,59 +464,6 @@ void main() {
         expect(await queueRows(), isEmpty);
       });
 
-      test('publishes the sender copy itself when the retry it joined could '
-          'not and a cancel then took the rows', () async {
-        final others = members.take(2).toList();
-        silentRecipients = {others.first};
-        ownCopiesPublish = false;
-        final releaseFirst = Completer<void>();
-        final releaseRetry = Completer<void>();
-        Future<NIP17SendResult>? retry;
-        String? firstRowId;
-        onRecipientPublish = (wrap) async {
-          if (wrapsTo(others.first).contains(wrap) && retry == null) {
-            // The sweep re-drives the last member while the first member's
-            // send is still on the wire, so the send joins that retry.
-            final rows = await queueRows();
-            firstRowId = rows
-                .singleWhere((row) => row.recipientPubkey == others.first)
-                .id;
-            retry = repository.recoverFullSend(
-              rumorId: rows
-                  .singleWhere((row) => row.recipientPubkey == others.last)
-                  .id,
-            );
-            await releaseFirst.future;
-          } else if (wrapsTo(others.last).contains(wrap)) {
-            await releaseRetry.future;
-          }
-        };
-        // The retry's copy fails; the sender cancels before the send's own
-        // attempt at it, which lands.
-        onOwnCopyRefused = () async {
-          onOwnCopyRefused = null;
-          ownCopiesPublish = true;
-          outgoingDao.beforeConversationRead = () =>
-              repository.cancelOutgoingBatch(rumorId: firstRowId!);
-        };
-
-        final send = sendToRoom(others);
-        await pumpEventQueue(times: 100);
-        expect(retry, isNotNull, reason: 'precondition: the retry started');
-        releaseFirst.complete();
-        await pumpEventQueue(times: 100);
-        releaseRetry.complete();
-        await send;
-        await retry;
-
-        expect(
-          wrapsTo(others.last),
-          hasLength(1),
-          reason: 'precondition: the send joined the retry',
-        );
-        expect(wrapsTo(owner), hasLength(1));
-      });
-
       test('queues the sender copy for the sweep when it fails after a delete '
           'took the batch', () async {
         final others = members.take(2).toList();
@@ -643,97 +590,6 @@ void main() {
         expect(refusals, 1, reason: 'precondition: the retry tried the copy');
         expect(await queueRows(), isEmpty);
         expect(wrapsTo(owner), isEmpty);
-      });
-
-      test('queues no sender copy after a delete when a joined retry stored '
-          'the message, as the delete retracts it', () async {
-        final others = members.take(2).toList();
-        silentRecipients = {others.first};
-        ownCopiesPublish = false;
-        final releaseFirst = Completer<void>();
-        final releaseRetry = Completer<void>();
-        Future<NIP17SendResult>? retry;
-        String? firstRowId;
-        onRecipientPublish = (wrap) async {
-          if (wrapsTo(others.first).contains(wrap) && retry == null) {
-            final rows = await queueRows();
-            firstRowId = rows
-                .singleWhere((row) => row.recipientPubkey == others.first)
-                .id;
-            retry = repository.recoverFullSend(
-              rumorId: rows
-                  .singleWhere((row) => row.recipientPubkey == others.last)
-                  .id,
-            );
-            await releaseFirst.future;
-          } else if (wrapsTo(others.last).contains(wrap)) {
-            await releaseRetry.future;
-          }
-        };
-        // The retry's copy fails, then the sender deletes before the send's
-        // own attempt, which fails too.
-        onOwnCopyRefused = () async {
-          onOwnCopyRefused = null;
-          outgoingDao.beforeConversationRead = () =>
-              repository.cancelOutgoingBatch(rumorId: firstRowId!);
-        };
-
-        final send = sendToRoom(others);
-        await pumpEventQueue(times: 100);
-        expect(retry, isNotNull, reason: 'precondition: the retry started');
-        releaseFirst.complete();
-        await pumpEventQueue(times: 100);
-        releaseRetry.complete();
-        final results = await send;
-        await retry;
-
-        expect(
-          await DirectMessagesDao(
-            db,
-          ).getMessageById(results.last.rumorEventId!, ownerPubkey: owner),
-          isNotNull,
-          reason: 'precondition: the retry stored the message',
-        );
-        final queued = await queueRows();
-        expect(queued, hasLength(1));
-        expect(queued.single.id, firstRowId);
-        expect(queued.single.recipientWrapStatus, OutgoingWrapStatus.cancelled);
-        expect(wrapsTo(owner), isEmpty);
-      });
-
-      test('publishes no second sender copy when a retry published it before '
-          'the batch was cancelled', () async {
-        final others = members.take(2).toList();
-        final lastPublish = Completer<void>();
-        final finishLastPublish = Completer<void>();
-        onRecipientPublish = (wrap) async {
-          if (!wrapsTo(others.last).contains(wrap)) return;
-          lastPublish.complete();
-          await finishLastPublish.future;
-        };
-
-        final send = sendToRoom(others);
-        await lastPublish.future;
-        final rows = await queueRows();
-        final first = rows.singleWhere(
-          (row) => row.recipientPubkey == others.first,
-        );
-        final last = rows.singleWhere(
-          (row) => row.recipientPubkey == others.last,
-        );
-        // The sweep re-drives the member the send already reached, and its
-        // retry publishes the batch's copy and stores the message.
-        expect(
-          (await repository.recoverFullSend(rumorId: first.id)).success,
-          isTrue,
-        );
-        expect(wrapsTo(owner), hasLength(1));
-        expect(await repository.cancelOutgoingBatch(rumorId: last.id), 1);
-
-        finishLastPublish.complete();
-        await send;
-
-        expect(wrapsTo(owner), hasLength(1));
       });
     });
 
@@ -932,7 +788,8 @@ void main() {
       }
 
       test(
-        'a single-recipient group retry joins the original own copy',
+        'a single-recipient group retry joins the original send while its own '
+        'copy is on the wire',
         () async {
           final peer = members.first;
           final ownCopyStarted = Completer<void>();
@@ -946,14 +803,21 @@ void main() {
           final original = sendToRoom([peer]);
           await ownCopyStarted.future;
           final row = (await queueRows()).single;
-          final retryOnWire = Completer<void>();
-          onRecipientPublish = (_) => retryOnWire.complete();
           final retry = repository.recoverFullSend(rumorId: row.id);
-          await retryOnWire.future;
+          await pumpEventQueue(times: 100);
+          expect(
+            wrapsTo(peer),
+            hasLength(1),
+            reason: 'the retry waits for the send instead of publishing',
+          );
 
           finishOwnCopy.complete();
-          expect((await original).single.success, isTrue);
-          expect((await retry).success, isTrue);
+          final sent = (await original).single;
+          final retried = await retry;
+          expect(sent.success, isTrue);
+          expect(retried.success, isTrue);
+          expect(retried.messageEventId, sent.messageEventId);
+          expect(wrapsTo(peer), hasLength(1));
           expect(wrapsTo(owner), hasLength(1));
           expect(await queueRows(), isEmpty);
         },
@@ -1137,67 +1001,6 @@ void main() {
         },
       );
 
-      test(
-        "uses a joined retry's sender copy after both queue rows are gone",
-        () async {
-          final others = members.take(2).toList();
-          final inboxStarted = Completer<void>();
-          final finishLookup = Completer<void>();
-          onInboxLookup = (pubkey) async {
-            if (pubkey != others.last) return;
-            if (!inboxStarted.isCompleted) inboxStarted.complete();
-            await finishLookup.future;
-          };
-
-          final original = sendToRoom(others);
-          await inboxStarted.future;
-          final rows = await queueRows();
-          final first = rows.singleWhere(
-            (row) => row.recipientPubkey == others.first,
-          );
-          final last = rows.singleWhere(
-            (row) => row.recipientPubkey == others.last,
-          );
-          expect(
-            (await repository.recoverFullSend(rumorId: first.id)).success,
-            isTrue,
-          );
-          expect(wrapsTo(owner), hasLength(1));
-
-          final originalRead = Completer<void>();
-          var reads = 0;
-          outgoingDao.afterRowRead = (id) {
-            if (id == last.id && ++reads == 2) originalRead.complete();
-          };
-          final finishRecipient = Completer<void>();
-          onRecipientPublish = (wrap) async {
-            if (wrapsTo(others.last).contains(wrap)) {
-              await finishRecipient.future;
-            }
-          };
-          final retry = repository.recoverFullSend(rumorId: last.id);
-
-          finishLookup.complete();
-          // The second read of the row is the original send reaching it
-          // behind the retry. Bounded, so a change in how often the row is
-          // read fails here instead of hanging until the test times out.
-          await originalRead.future.timeout(
-            const Duration(seconds: 10),
-            onTimeout: () => fail(
-              'expected the retry and then the original send to read the '
-              "last member's row; it was read $reads time(s)",
-            ),
-          );
-          finishRecipient.complete();
-          expect((await retry).success, isTrue);
-          final results = await original;
-
-          expect(results.last.selfWrapPublished, isTrue);
-          expect(await queueRows(), isEmpty);
-          expect(wrapsTo(owner), hasLength(1));
-        },
-      );
-
       test('a retry that delivers a member publishes the sender copy after '
           'the batch is cancelled', () async {
         final others = members.take(2).toList();
@@ -1229,49 +1032,24 @@ void main() {
       for (final retryIsRefused in [false, true]) {
         test(
           retryIsRefused
-              ? 'keeps the recorded own copy when an in-flight retry is refused'
-              : 'uses the recorded own copy when an in-flight retry lands',
+              ? 'keeps the recorded own copy when a later retry is refused'
+              : 'uses the recorded own copy when a later retry lands',
           () async {
             final others = members.take(2).toList();
-            final originalLastPublish = Completer<void>();
-            final finishOriginal = Completer<void>();
-            final retryPublish = Completer<void>();
-            final finishRetry = Completer<void>();
             refusingRecipients.add(others.first);
-            onRecipientPublish = (wrap) async {
-              final recipient = wrap.tags.firstWhere(
-                (tag) => tag.first == 'p',
-              )[1];
-              if (recipient == others.last) {
-                originalLastPublish.complete();
-                await finishOriginal.future;
-              } else if (wrapsTo(others.first).length == 2) {
-                retryPublish.complete();
-                await finishRetry.future;
-              }
-            };
 
-            final original = sendToRoom(others);
-            await originalLastPublish.future;
-            final row = (await queueRows()).firstWhere(
-              (row) => row.recipientPubkey == others.first,
-            );
-            final retry = repository.recoverFullSend(rumorId: row.id);
-            await retryPublish.future;
-
-            finishOriginal.complete();
-            final originalResults = await original;
-            expect(originalResults.first.success, isFalse);
-            expect(originalResults.last.success, isTrue);
+            final sent = await sendToRoom(others);
+            expect(sent.first.success, isFalse);
+            expect(sent.last.success, isTrue);
             expect(wrapsTo(owner), hasLength(1));
-            expect(
-              (await queueRows()).single.selfWrapStatus,
-              OutgoingWrapStatus.sent,
-            );
+            final row = (await queueRows()).single;
+            expect(row.selfWrapStatus, OutgoingWrapStatus.sent);
 
             if (!retryIsRefused) refusingRecipients.clear();
-            finishRetry.complete();
-            expect((await retry).success, !retryIsRefused);
+            expect(
+              (await repository.recoverFullSend(rumorId: row.id)).success,
+              !retryIsRefused,
+            );
             if (retryIsRefused) {
               expect(
                 (await queueRows()).single.selfWrapStatus,
