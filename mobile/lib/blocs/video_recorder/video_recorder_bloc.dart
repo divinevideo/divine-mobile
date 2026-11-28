@@ -2222,6 +2222,9 @@ class VideoRecorderBloc
     Emitter<VideoRecorderBlocState> emit, {
     required bool sessionStarted,
   }) async {
+    // Enable may have completed after navigation already released the lock.
+    // Release again before camera teardown, which can itself fail or stall.
+    await _disableWakelockSafely();
     if (sessionStarted) {
       final video = await _cameraService.stopRecording();
       if (video != null) {
@@ -2458,11 +2461,11 @@ class VideoRecorderBloc
     emit(state.copyWith(showZoomIndicator: false, isPinchActive: false));
   }
 
-  void _onRecordingLockedForNavigation(
+  Future<void> _onRecordingLockedForNavigation(
     VideoRecorderRecordingLockedForNavigation event,
     Emitter<VideoRecorderBlocState> emit,
-  ) {
-    _lockRecordingForNavigation(emit);
+  ) async {
+    await _lockRecordingForNavigation(emit);
   }
 
   void _onEditorNavigationStarted(
@@ -2492,7 +2495,7 @@ class VideoRecorderBloc
       // Idempotent with VideoRecorderRecordingLockedForNavigation (which the
       // View dispatches first, before the push transition). Re-asserting here
       // keeps the recorder safe even if only the pause event is dispatched.
-      _lockRecordingForNavigation(emit);
+      await _lockRecordingForNavigation(emit);
       await _cameraService.dispose();
     } finally {
       final completion = event.completion;
@@ -2505,10 +2508,12 @@ class VideoRecorderBloc
   /// Locks recording for a navigation push: sets the lock, detaches the remote
   /// (volume / Bluetooth) trigger, and resets any in-flight / active recording
   /// to idle so a trigger that raced the navigation can't leave a recording the
-  /// user can never stop. Runs synchronously while the camera is still live —
-  /// the dispose (if any) happens after — so it never races the native start.
+  /// user can never stop. Sets the lock synchronously while the camera is live,
+  /// then releases the wakelock before the caller disposes the camera.
   /// The lock is cleared on the next [VideoRecorderInitializeRequested].
-  void _lockRecordingForNavigation(Emitter<VideoRecorderBlocState> emit) {
+  Future<void> _lockRecordingForNavigation(
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
     _cameraService.setOnRemoteRecordTrigger(null);
     _stopIntervalCapture(emit);
     if (state.isRecording || state.isStartingRecording) {
@@ -2524,6 +2529,7 @@ class VideoRecorderBloc
           pendingStopAfterStart: false,
         ),
       );
+      await _disableWakelockSafely();
     } else {
       emit(state.copyWith(recordingLockedForNavigation: true));
     }

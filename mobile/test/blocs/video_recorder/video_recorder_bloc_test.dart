@@ -155,14 +155,22 @@ class _ThrowingWakelockDisablePlatform extends WakelockPlusPlatformInterface {
 /// after the native session has already started.
 class _GatedWakelockPlatform extends WakelockPlusPlatformInterface {
   final Completer<void> enableGate = Completer<void>();
+  final Completer<void> enableRequested = Completer<void>();
+  bool isEnabled = false;
+  int completedEnables = 0;
 
   @override
   Future<void> toggle({required bool enable}) async {
-    if (enable) await enableGate.future;
+    if (enable) {
+      if (!enableRequested.isCompleted) enableRequested.complete();
+      await enableGate.future;
+      completedEnables++;
+    }
+    isEnabled = enable;
   }
 
   @override
-  Future<bool> get enabled async => false;
+  Future<bool> get enabled async => isEnabled;
 }
 
 class _MockProVideoEditor extends Mock
@@ -3777,6 +3785,42 @@ void main() {
       late File orphanFile;
       late _GatedWakelockPlatform gatedWakelock;
 
+      for (final event in const <VideoRecorderEvent>[
+        VideoRecorderRecordingLockedForNavigation(),
+        VideoRecorderCameraPausedForNavigation(),
+      ]) {
+        test(
+          'releases the active take wakelock on $event before close',
+          () async {
+            final platform = _GatedWakelockPlatform()..enableGate.complete();
+            final previousPlatform = wakelockPlusPlatformInstance;
+            wakelockPlusPlatformInstance = platform;
+            addTearDown(() => wakelockPlusPlatformInstance = previousPlatform);
+            when(
+              () => cameraService.startRecording(
+                maxDuration: any(named: 'maxDuration'),
+              ),
+            ).thenAnswer((_) async => true);
+            final bloc = buildStartObservingBloc();
+            addTearDown(bloc.close);
+
+            bloc.add(const VideoRecorderRecordingStartRequested());
+            await bloc.startDone.future;
+            expect(bloc.state.isRecording, isTrue);
+            expect(platform.isEnabled, isTrue);
+
+            await _atRecorderState(
+              bloc,
+              (state) => state.recordingLockedForNavigation,
+              () => bloc.add(event),
+            );
+
+            expect(bloc.state.recordingState, VideoRecorderState.idle);
+            expect(platform.isEnabled, isFalse);
+          },
+        );
+      }
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'resets an active recording to idle without disposing the camera — the '
         'camera is released later by CameraPausedForNavigation',
@@ -3926,10 +3970,15 @@ void main() {
           // The native start has returned true; the handler is now parked on
           // the gated WakelockPlus.enable() await. The lock lands in that
           // window, before clipManager.startRecording() runs.
+          await gatedWakelock.enableRequested.future;
           bloc.add(const VideoRecorderRecordingLockedForNavigation());
           await pumpEventQueue();
           gatedWakelock.enableGate.complete();
           await bloc.startDone.future;
+          // blocTest closes the recorder before verify, which would otherwise
+          // release the leaked lock and hide the navigation regression.
+          expect(gatedWakelock.completedEnables, 1);
+          expect(gatedWakelock.isEnabled, isFalse);
         },
         verify: (bloc) {
           expect(bloc.state.recordingState, VideoRecorderState.idle);
