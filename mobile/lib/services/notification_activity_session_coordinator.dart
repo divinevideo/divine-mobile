@@ -37,7 +37,7 @@ class NotificationActivitySessionCoordinator {
   bool _ready = false;
   bool _foreground = false;
   bool _heartbeatPaused = false;
-  DateTime? _lastForegroundReport;
+  Duration? _heartbeatAt;
   bool _disposed = false;
   bool _reportingDisabled = false;
   bool _sending = false;
@@ -45,7 +45,7 @@ class NotificationActivitySessionCoordinator {
   NotificationActivityUpdate? _pending;
   Timer? _heartbeat;
   Timer? _retry;
-  final Stopwatch _retryClock = clock.stopwatch()..start();
+  final Stopwatch _elapsed = clock.stopwatch()..start();
   Duration? _retryAt;
 
   bool get _canSend =>
@@ -64,7 +64,7 @@ class NotificationActivitySessionCoordinator {
       _sequence = 0;
       _visit = _foreground ? 1 : 0;
       _retryCount = 0;
-      _lastForegroundReport = null;
+      _heartbeatAt = null;
     }
     _ready = ready && owner != null;
     if (!_ready) {
@@ -72,7 +72,6 @@ class NotificationActivitySessionCoordinator {
       _pending = null;
     } else if (_foreground && (changedOwner || becameReady)) {
       _emit(NotificationActivityState.foreground);
-      _startHeartbeat();
     } else if (becameReady && _visit > 0) {
       _emit(NotificationActivityState.background);
     }
@@ -91,7 +90,6 @@ class NotificationActivitySessionCoordinator {
     if (!_ready) return;
     if (foreground) {
       _emit(NotificationActivityState.foreground);
-      _startHeartbeat();
     } else if (_sequence > 0) {
       _emit(NotificationActivityState.background);
     }
@@ -109,14 +107,7 @@ class NotificationActivitySessionCoordinator {
         _retry = null;
       }
     } else if (_ready && _foreground) {
-      final lastReport = _lastForegroundReport;
-      if (lastReport == null ||
-          clock.now().difference(lastReport) >= heartbeatInterval) {
-        // An inactive window may outlive server presence. Refresh on return
-        // without advancing the visit or restarting any failing backoff.
-        _emit(NotificationActivityState.foreground, isHeartbeat: true);
-      }
-      _startHeartbeat();
+      _scheduleHeartbeat();
       if (_retryAt == null) {
         unawaited(_drain());
       } else {
@@ -125,13 +116,19 @@ class NotificationActivitySessionCoordinator {
     }
   }
 
-  void _startHeartbeat() {
-    if (_heartbeatPaused) return;
-    _heartbeat?.cancel();
-    _heartbeat = Timer.periodic(heartbeatInterval, (_) {
-      if (_ready && _foreground) {
-        _emit(NotificationActivityState.foreground, isHeartbeat: true);
-      }
+  void _scheduleHeartbeat() {
+    final heartbeatAt = _heartbeatAt;
+    if (_heartbeatPaused || heartbeatAt == null) return;
+    final remaining = heartbeatAt - _elapsed.elapsed;
+    if (remaining <= Duration.zero) {
+      // Refresh an overdue lease without advancing the visit or resetting
+      // any pending retry.
+      _emit(NotificationActivityState.foreground, isHeartbeat: true);
+      return;
+    }
+    _heartbeat = Timer(remaining, () {
+      _heartbeat = null;
+      _emit(NotificationActivityState.foreground, isHeartbeat: true);
     });
   }
 
@@ -151,7 +148,8 @@ class NotificationActivitySessionCoordinator {
       _retryCount = 0;
     }
     if (state == NotificationActivityState.foreground) {
-      _lastForegroundReport = clock.now();
+      _heartbeatAt = _elapsed.elapsed + heartbeatInterval;
+      _scheduleHeartbeat();
     }
     // Offline visits still advance their epoch, even without emitted updates.
     _sequence = _visit > _sequence ? _visit : _sequence + 1;
@@ -211,7 +209,7 @@ class NotificationActivitySessionCoordinator {
               name: 'NotificationActivity',
               category: LogCategory.system,
             );
-            _retryAt = _retryClock.elapsed + delay;
+            _retryAt = _elapsed.elapsed + delay;
             _armRetry();
           } else {
             Log.warning(
@@ -232,7 +230,7 @@ class NotificationActivitySessionCoordinator {
   void _armRetry() {
     final retryAt = _retryAt;
     if (retryAt == null || !_canSend) return;
-    final remaining = retryAt - _retryClock.elapsed;
+    final remaining = retryAt - _elapsed.elapsed;
     if (remaining <= Duration.zero) {
       _retryAt = null;
       unawaited(_drain());

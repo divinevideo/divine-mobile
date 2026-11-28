@@ -134,6 +134,31 @@ void main() {
       });
     });
 
+    test('brief focus loss keeps the next heartbeat due on time', () {
+      fakeAsync((async) {
+        final sent = <NotificationActivityUpdate>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, update, _) async => sent.add(update),
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+
+        const interval =
+            NotificationActivitySessionCoordinator.heartbeatInterval;
+        async.elapse(interval - const Duration(seconds: 2));
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(seconds: 1));
+        coordinator.setHeartbeatPaused(paused: false);
+        expect(sent, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        expect(sent, hasLength(2));
+        expect(sent.last.visit, sent.first.visit);
+      });
+    });
+
     test('a brief inactive interval preserves the retry deadline', () {
       fakeAsync((async) {
         final attempts = <Duration>[];
