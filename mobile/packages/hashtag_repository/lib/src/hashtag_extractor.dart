@@ -1,4 +1,4 @@
-// ABOUTME: Rules every published video's hashtags follow: length, count,
+// ABOUTME: Hashtag rules: length, the count a new publish may carry,
 // ABOUTME: separators and lowercase normalization, plus fallback suggestions.
 
 /// The hashtag rules shared by the editor, publishing and suggestions.
@@ -6,7 +6,10 @@ class HashtagExtractor {
   /// Maximum allowed length for a single hashtag.
   static const int maxHashtagLength = 50;
 
-  /// Maximum number of hashtags a single video may carry.
+  /// Maximum number of hashtags a new video may carry.
+  ///
+  /// Videos from older builds and other clients can carry more; an edit keeps
+  /// those but adds no tag until the count is below this.
   static const int maxHashtagsPerVideo = 10;
 
   /// Separators between hashtags in typed or pasted text: any whitespace
@@ -35,14 +38,15 @@ class HashtagExtractor {
     return isWithinLengthLimit(tag) ? tag : null;
   }
 
-  /// Normalizes and deduplicates tags in order without applying a count limit.
+  /// Normalizes every tag with [normalizeVideoHashtag], dropping invalid ones
+  /// and duplicates, in order, with no count limit.
   ///
-  /// Existing videos can exceed the current publish limit. Editing must expose
-  /// every valid tag so creators choose which ones to remove.
+  /// For tags already on a video, which can exceed [maxHashtagsPerVideo].
   static List<String> normalizeHashtags(Iterable<String> rawTags) =>
       rawTags.map(normalizeVideoHashtag).whereType<String>().toSet().toList();
 
-  /// Normalizes tags and keeps at most [maxHashtagsPerVideo] for a new publish.
+  /// [normalizeHashtags], keeping the first [maxHashtagsPerVideo]: the tags a
+  /// new publish carries.
   static List<String> normalizeVideoHashtags(Iterable<String> rawTags) =>
       normalizeHashtags(rawTags).take(maxHashtagsPerVideo).toList();
 

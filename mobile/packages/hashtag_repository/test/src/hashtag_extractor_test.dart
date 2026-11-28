@@ -1,5 +1,5 @@
-// ABOUTME: Tests for the HashtagExtractor rules every published video
-// ABOUTME: hashtag goes through: length, lowercase, count and separators.
+// ABOUTME: Tests for the HashtagExtractor rules: length, lowercase, the
+// ABOUTME: publish count limit and separators.
 
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:test/test.dart';

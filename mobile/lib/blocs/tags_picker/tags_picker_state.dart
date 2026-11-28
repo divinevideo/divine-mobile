@@ -26,7 +26,7 @@ enum TagsPickerNotice {
   tagTooLong,
 
   /// A valid tag the video did not already have was dropped because the
-  /// video carries [HashtagExtractor.maxHashtagsPerVideo] tags.
+  /// video carries at least [HashtagExtractor.maxHashtagsPerVideo] tags.
   tagLimitReached,
 }
 
@@ -63,15 +63,15 @@ final class TagsPickerState extends Equatable {
   /// Why a recent commit did not add a tag, if one was rejected.
   final TagsPickerNotice notice;
 
-  /// Whether the video already carries [HashtagExtractor.maxHashtagsPerVideo]
-  /// tags, so nothing more can be added.
+  /// Whether the video already carries at least
+  /// [HashtagExtractor.maxHashtagsPerVideo] tags, so nothing more can be added.
   bool get isAtTagLimit =>
       allTags.length >= HashtagExtractor.maxHashtagsPerVideo;
 
   /// How many of the video's own tags must go before another tag fits: 0
-  /// below the limit, more than 1 when sticker hashtags push the video past
-  /// it (#11244), and `null` when removing tags here cannot make room because
-  /// the sticker hashtags alone fill the limit.
+  /// below the limit, 1 at it, more when sticker hashtags (#11244) or a legacy
+  /// video's own tags take it past, and `null` when removing tags here cannot
+  /// make room because the sticker hashtags alone fill the limit.
   int? get tagsToRemoveForRoom {
     final needed = allTags.length - HashtagExtractor.maxHashtagsPerVideo + 1;
     if (needed <= 0) return 0;

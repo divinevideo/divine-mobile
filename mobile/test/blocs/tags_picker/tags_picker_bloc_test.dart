@@ -644,7 +644,7 @@ void main() {
     });
 
     group('initial tags', () {
-      test('are normalized like committed tags', () async {
+      test('are normalized like committed tags but not capped', () async {
         final bloc = createBloc(
           initial: {
             'FunnyDivines',

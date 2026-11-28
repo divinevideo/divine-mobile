@@ -79,6 +79,8 @@ TagsPickerInputParseResult parseTagsPickerInput({
 /// Responsibilities:
 ///   * normalize, deduplicate and cap tokens before adding them to
 ///     [TagsPickerState.selectedTags], using the [HashtagExtractor] rules
+///   * seed [TagsPickerState.selectedTags] with every initial tag, uncapped,
+///     so a legacy video opens with all of them
 ///   * debounce-restart hashtag search requests against [HashtagRepository]
 ///   * filter the resulting suggestions against already-selected tags
 class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
