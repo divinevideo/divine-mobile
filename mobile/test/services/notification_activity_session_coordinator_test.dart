@@ -134,6 +134,32 @@ void main() {
       });
     });
 
+    test('holds a pending foreground retry while inactive', () {
+      fakeAsync((async) {
+        final sent = <NotificationActivityUpdate>[];
+        final coordinator = NotificationActivitySessionCoordinator(
+          send: (_, update, _) async {
+            sent.add(update);
+            if (sent.length == 1) throw StateError('transport unavailable');
+          },
+        );
+        addTearDown(coordinator.dispose);
+        coordinator.setAccount(owner: owner, ready: true);
+        coordinator.setForeground(true);
+        async.flushMicrotasks();
+        expect(sent.single.visit, 1);
+
+        coordinator.setHeartbeatPaused(paused: true);
+        async.elapse(const Duration(seconds: 10));
+        expect(sent, hasLength(1));
+
+        coordinator.setHeartbeatPaused(paused: false);
+        async.flushMicrotasks();
+        expect(sent, hasLength(2));
+        expect(sent.last.body, sent.first.body);
+      });
+    });
+
     test('retries uncertainty with identical session, sequence, and body', () {
       fakeAsync((async) {
         final sent = <NotificationActivityUpdate>[];

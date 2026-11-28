@@ -46,6 +46,9 @@ class NotificationActivitySessionCoordinator {
   Timer? _heartbeat;
   Timer? _retry;
 
+  bool get _canSend =>
+      !_disposed && _ready && (!_foreground || !_heartbeatPaused);
+
   /// Changes signing readiness without inventing a visit on reconnection.
   void setAccount({required String? owner, required bool ready}) {
     if (_disposed || _reportingDisabled) return;
@@ -99,6 +102,10 @@ class NotificationActivitySessionCoordinator {
     if (paused) {
       _heartbeat?.cancel();
       _heartbeat = null;
+      if (_foreground) {
+        _retry?.cancel();
+        _retry = null;
+      }
     } else if (_ready && _foreground) {
       final lastReport = _lastForegroundReport;
       if (lastReport == null ||
@@ -108,6 +115,7 @@ class NotificationActivitySessionCoordinator {
         _emit(NotificationActivityState.foreground, isHeartbeat: true);
       }
       _startHeartbeat();
+      unawaited(_drain());
     }
   }
 
@@ -150,24 +158,17 @@ class NotificationActivitySessionCoordinator {
   }
 
   Future<void> _drain() async {
-    if (_sending ||
-        _disposed ||
-        _reportingDisabled ||
-        !_ready ||
-        _retry != null) {
+    if (_sending || _reportingDisabled || !_canSend || _retry != null) {
       return;
     }
     _sending = true;
     try {
-      while (!_disposed && _ready) {
+      while (_canSend) {
         final update = _pending;
         final owner = _owner;
         if (update == null || owner == null) return;
         bool isCurrent() =>
-            !_disposed &&
-            _ready &&
-            owner == _owner &&
-            identical(update, _pending);
+            _canSend && owner == _owner && identical(update, _pending);
         try {
           await _send(owner, update, isCurrent);
           if (isCurrent()) {
