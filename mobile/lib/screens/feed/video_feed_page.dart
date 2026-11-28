@@ -498,6 +498,8 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       action: SnackBarAction(
                         label: context.l10n.commonRetry,
                         onPressed: () {
+                          // The snackbar outlives this view in the app-level
+                          // ScaffoldMessenger, so Retry can fire after unmount.
                           if (!context.mounted) return;
                           context.read<VideoFeedBloc>().add(
                             const VideoFeedRefreshRequested(),
