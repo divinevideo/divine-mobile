@@ -1786,6 +1786,59 @@ void main() {
         );
 
         testWidgets(
+          "keeps a square classic's loading layer square from before the "
+          'decoder reports a size',
+          (tester) async {
+            harness = _NativePlayerHarness(tester)
+              ..createDelay = Completer<void>();
+            await harness.install(
+              playerIds: const <int>[0],
+              firstFrameRenderedOnListen: false,
+            );
+            final isSquareByBuild = <bool>[];
+
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [
+                    _makeSizedVideo(
+                      'legacy_classic_loading',
+                      dimensions: '480x480',
+                      isClassic: true,
+                    ),
+                  ],
+                  cache: cache,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  loadingBuilder:
+                      (_, _, {required isSquare, required hasSourceFailure}) {
+                        isSquareByBuild.add(isSquare);
+                        return const SizedBox.shrink();
+                      },
+                ),
+              ),
+            );
+            await tester.pump();
+
+            expect(isSquareByBuild, isNotEmpty);
+            // The video layer only mounts once the decoder reports a size.
+            expect(find.byType(VideoItemWidget), findsNothing);
+            final buildsBeforeDecode = isSquareByBuild.length;
+
+            harness.createDelay!.complete();
+            await tester.pump();
+            await tester.pump();
+            await tester.pump();
+
+            expect(find.byType(VideoItemWidget), findsOneWidget);
+            expect(isSquareByBuild.length, greaterThan(buildsBeforeDecode));
+            expect(isSquareByBuild, everyElement(isTrue));
+
+            await tearDownFeed(tester);
+          },
+        );
+
+        testWidgets(
           'keeps a 1280x720 file at 16:9 when its dim is a stale portrait '
           'size',
           (tester) async {

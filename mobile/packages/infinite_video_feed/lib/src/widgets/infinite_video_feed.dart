@@ -2573,15 +2573,20 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // coverage:ignore-end
 
   // Determine if the video is square from the controller's resolved
-  // dimensions. False until dimensions are available.
+  // dimensions. Until they are available, only a video that may be a legacy
+  // stretched rendition counts as square: its event already says it will be
+  // laid out square, so the loading layer keeps one fit throughout.
   bool _isSquareVideo(
     DivineVideoPlayerController? controller,
     VideoEvent video,
   ) {
-    if (controller == null) return false;
+    final mayHaveLegacyStretch = mayHaveLegacyStretchedRendition(video);
+    if (controller == null || controller.state.aspectRatio <= 0) {
+      return mayHaveLegacyStretch;
+    }
     final aspectRatio = displayAspectRatio(
       controller.state,
-      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
+      mayHaveLegacyStretch: mayHaveLegacyStretch,
     );
     // Media3 pixel ratios arrive rounded to float32 precision.
     return (aspectRatio - 1.0).abs() < 1e-6;
