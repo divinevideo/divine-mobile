@@ -378,6 +378,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
             blossomAuthService: blossomAuthService,
             hideFilter: hideFilter,
             unavailableFilter: unavailabilityGate.isVideoBroken,
+            onVideosFiltered: ranking?.updatePlayableVideos,
             feedTuningRepository: feedTuningRepository,
             recommendationFeedback: recommendationFeedback,
           )..add(const FullscreenFeedStarted()),
@@ -407,7 +408,6 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
                 ranking.activateVideo(video);
                 onActiveVideoChanged?.call(video);
               },
-        onPlaybackQueueChanged: ranking?.updatePlayableVideos,
         dmReplyContext: dmReplyContext,
         fromMessage: fromMessage,
         loadMoreOnEndSwipe:
@@ -582,7 +582,6 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.focusCommentId,
     this.onPageChanged,
     this.onActiveVideoChanged,
-    this.onPlaybackQueueChanged,
     this.dmReplyContext,
     this.fromMessage = false,
     this.initialVideoKey,
@@ -620,9 +619,6 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// Used by embedded surfaces to keep the URL in sync.
   final void Function(int index)? onPageChanged;
   final void Function(VideoEvent video)? onActiveVideoChanged;
-
-  /// Reports the playable queue after the fullscreen bloc applies filters.
-  final void Function(List<VideoEvent> videos)? onPlaybackQueueChanged;
 
   /// Present when the reel was opened from a DM thread — drives the in-player
   /// reply/reaction bar in the body footer.
@@ -919,12 +915,6 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
         ],
         child: MultiBlocListener(
           listeners: [
-            if (widget.onPlaybackQueueChanged case final onQueueChanged?)
-              BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
-                listenWhen: (previous, current) =>
-                    !identical(previous.videos, current.videos),
-                listener: (_, state) => onQueueChanged(state.videos),
-              ),
             BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
               listenWhen: (previous, current) =>
                   previous.currentVideo?.feedDedupKey !=

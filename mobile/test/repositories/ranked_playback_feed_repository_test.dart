@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -111,6 +112,32 @@ void main() {
       await pumpEventQueue();
       expect(finished.isCompleted, isTrue);
     });
+
+    test(
+      'shows the empty state when the closed source is fully filtered',
+      () async {
+        final repository = RankedPlaybackFeedRepository(
+          source: source,
+          sourceRepository: StreamFeedRepository(
+            videos: Stream.value([anchor]),
+          ),
+          initialVideoId: anchor.id,
+          loadRanking: (_) async => [],
+        );
+        addTearDown(repository.dispose);
+        final bloc = FullscreenFeedBloc(
+          videosStream: repository.watchView(source),
+          hasMoreStream: repository.watchHasMore(source),
+          initialIndex: 0,
+          hideFilter: (_) => true,
+          onVideosFiltered: repository.updatePlayableVideos,
+        );
+        addTearDown(bloc.close);
+        bloc.add(const FullscreenFeedStarted());
+        await pumpEventQueue();
+        expect(bloc.state.status, FullscreenFeedStatus.empty);
+      },
+    );
 
     test('uses existing order if ranking fails', () async {
       final repository = RankedPlaybackFeedRepository(

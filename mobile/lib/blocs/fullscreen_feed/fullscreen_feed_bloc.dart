@@ -113,6 +113,8 @@ class FullscreenFeedBloc
     ConfirmVideoUnavailable? confirmVideoUnavailable,
     VideoHideFilter? hideFilter,
     UnavailableVideoFilter? unavailableFilter,
+    void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+    onVideosFiltered,
     FeedTuningRepository? feedTuningRepository,
     void Function(ClassicFeedFeedback)? recommendationFeedback,
   }) : _videosStream = videosStream,
@@ -129,6 +131,7 @@ class FullscreenFeedBloc
            confirmVideoUnavailable ?? _defaultConfirmVideoUnavailable,
        _hideFilter = hideFilter,
        _unavailableFilter = unavailableFilter,
+       _onVideosFiltered = onVideosFiltered,
        _feedTuningRepository = feedTuningRepository,
        _recommendationFeedback = recommendationFeedback,
        super(FullscreenFeedState(currentIndex: initialIndex)) {
@@ -171,6 +174,8 @@ class FullscreenFeedBloc
   final ConfirmVideoUnavailable _confirmVideoUnavailable;
   final VideoHideFilter? _hideFilter;
   final UnavailableVideoFilter? _unavailableFilter;
+  final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+  _onVideosFiltered;
   final FeedTuningRepository? _feedTuningRepository;
   final void Function(ClassicFeedFeedback)? _recommendationFeedback;
   StreamSubscription<bool>? _hasMoreSubscription;
@@ -307,6 +312,7 @@ class FullscreenFeedBloc
         final videos = _applySessionRemovedFilter(
           _applyUnavailableFilter(_applyHideFilter(incoming)),
         );
+        _onVideosFiltered?.call(incoming, videos);
 
         Log.debug(
           'FullscreenFeedBloc: Videos updated, count=${videos.length}',
