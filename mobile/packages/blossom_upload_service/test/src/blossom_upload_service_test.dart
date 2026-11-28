@@ -4854,7 +4854,8 @@ void main() {
         expectBlobOnServer(result, customServer);
       });
 
-      test('drops a trailing slash from the saved server', () async {
+      test('uploads to and links the saved server without its trailing '
+          'slash', () async {
         await service.setBlossomServer('$customServer/');
 
         final result = await service.uploadImageBytes(
@@ -4864,7 +4865,42 @@ void main() {
           nostrPubkey: _testPublicKey,
         );
 
+        verifyPutTo('$customServer/upload');
         expectBlobOnServer(result, customServer);
+      });
+
+      test('keeps credentials, query and fragment out of the upload request '
+          'and the link', () async {
+        const publicBase = 'https://blossom.example.com:8443/media';
+        await service.setBlossomServer(
+          'https://user:secret@blossom.example.com:8443/media/'
+          '?token=abc#frag',
+        );
+
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('$publicBase/upload');
+        expectBlobOnServer(result, publicBase);
+      });
+
+      test('uploads to the default server when the saved server is not an '
+          'http(s) URL', () async {
+        await service.setBlossomServer('ftp://blossom.example.com');
+
+        final result = await service.uploadImageBytes(
+          bytes: Uint8List.fromList(
+            img.encodeJpg(img.Image(width: 2, height: 2)),
+          ),
+          nostrPubkey: _testPublicKey,
+        );
+
+        verifyPutTo('https://media.divine.video/upload');
+        expectBlobOnServer(result, 'https://media.divine.video');
       });
 
       test('uploadVideo returns the URL on the server that stored '

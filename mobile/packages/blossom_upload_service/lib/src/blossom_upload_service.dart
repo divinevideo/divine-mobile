@@ -707,11 +707,19 @@ class BlossomUploadService {
     // 1. Check for custom configured server
     final isCustomServerEnabled = await isBlossomEnabled();
     if (isCustomServerEnabled) {
-      final customServerUrl = await getBlossomServer();
-      if (customServerUrl != null && customServerUrl.isNotEmpty) {
+      final customServerUrl = _publicServerBase(await getBlossomServer());
+      if (customServerUrl != null) {
         servers.add(customServerUrl);
         Log.info(
           'Using custom configured server: $customServerUrl',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+      } else {
+        // The saved address is not logged: it is the value that failed to
+        // parse, so it may carry anything the user typed.
+        Log.warning(
+          'Ignoring the custom Blossom server: not an http(s) URL',
           name: 'BlossomUploadService',
           category: LogCategory.video,
         );
@@ -726,18 +734,41 @@ class BlossomUploadService {
     return servers;
   }
 
-  /// The URL [serverUrl] serves the blob with [fileHash] at.
+  /// The public base of a saved Blossom server address, or `null` when it is
+  /// not an absolute http(s) URL.
   ///
-  /// BUD-01 serves every blob at `{server}/{sha256}`, so the URL has to name
-  /// the server that accepted the upload: a custom server keeps the blob only
-  /// there, and a URL on the default server would 404.
-  String _blobUrl(String serverUrl, String fileHash) {
-    var base = serverUrl;
-    while (base.endsWith('/')) {
-      base = base.substring(0, base.length - 1);
+  /// The base keeps the scheme, host, port and path without a trailing slash,
+  /// and drops user info, query and fragment. Uploads, their logs and the
+  /// links published for uploaded blobs all use this base, so a credential
+  /// typed into the address reaches none of them. Blossom authenticates with
+  /// the Nostr `Authorization` header, so nothing the base drops is needed to
+  /// upload.
+  static String? _publicServerBase(String? savedAddress) {
+    final uri = Uri.tryParse(savedAddress?.trim() ?? '');
+    if (uri == null ||
+        !(uri.isScheme('http') || uri.isScheme('https')) ||
+        uri.host.isEmpty) {
+      return null;
     }
-    return '$base/$fileHash';
+    var path = uri.path;
+    while (path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
+    }
+    return Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: path,
+    ).toString();
   }
+
+  /// The link [serverUrl] serves the blob with [fileHash] at.
+  ///
+  /// BUD-01 serves every blob at `{server}/{sha256}`, so the link names the
+  /// server that accepted the upload: a custom server keeps the blob only
+  /// there, and a link on the default server would 404. [serverUrl] comes
+  /// from [_getServerUrlsForUpload], so it is already a public base.
+  String _blobUrl(String serverUrl, String fileHash) => '$serverUrl/$fileHash';
 
   /// Get the configured Blossom server URL.
   ///
