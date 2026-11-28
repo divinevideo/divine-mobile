@@ -41,6 +41,7 @@ class AppLifecycleHandler extends ConsumerStatefulWidget {
 class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     with WidgetsBindingObserver {
   late final BackgroundActivityManager _backgroundManager;
+  late final _RelayBackgroundActivity _relayBackgroundActivity;
   // Read here rather than in dispose(), where ref is no longer usable.
   late final LogMessageBatcher _logMessageBatcher;
   bool _tickersEnabled = true;
@@ -57,6 +58,19 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   void initState() {
     super.initState();
     _backgroundManager = ref.read(backgroundActivityManagerProvider);
+    _relayBackgroundActivity = _RelayBackgroundActivity(() {
+      // A background launch or termination should never create a client
+      // merely to close spare connections.
+      if (ref.exists(nostrServiceProvider)) {
+        ref.read(nostrServiceProvider).suspendIdleRelayConnections();
+      }
+    });
+    _backgroundManager.registerService(_relayBackgroundActivity);
+    final initialLifecycle = WidgetsBinding.instance.lifecycleState;
+    if (initialLifecycle == AppLifecycleState.hidden ||
+        initialLifecycle == AppLifecycleState.paused) {
+      _backgroundManager.onAppLifecycleStateChanged(initialLifecycle!);
+    }
     _logMessageBatcher = ref.read(logMessageBatcherProvider);
     _backgroundedSinceResume = _startsOutsideForeground(
       WidgetsBinding.instance.lifecycleState,
@@ -143,6 +157,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _backgroundManager.unregisterService(_relayBackgroundActivity);
     // This widget is account-scoped while the batcher is device-scoped. Flush
     // pending summaries without cancelling the timer on account swaps.
     _logMessageBatcher.flush();
@@ -286,6 +301,7 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   Future<void> _reconnectRelays() async {
     try {
       final nostrClient = ref.read(nostrServiceProvider);
+      nostrClient.resumeIdleRelayConnections();
       final outcome = await nostrClient.forceReconnectAll();
       final connected =
           '${nostrClient.connectedRelayCount} of '
@@ -326,6 +342,28 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
   @override
   Widget build(BuildContext context) =>
       TickerMode(enabled: _tickersEnabled, child: widget.child);
+}
+
+final class _RelayBackgroundActivity implements BackgroundAwareService {
+  const _RelayBackgroundActivity(this._suspend);
+
+  final VoidCallback _suspend;
+
+  @override
+  String get serviceName => 'RelayBackgroundActivity';
+
+  @override
+  void onExtendedBackground() => _suspend();
+
+  @override
+  void onAppBackgrounded() {
+    // Keep sockets through short background transitions.
+  }
+
+  @override
+  void onAppResumed() {
+    // The lifecycle handler releases suspension before its foreground redial.
+  }
 }
 
 /// Whether a handler mounting in [state] counts as coming from the background.

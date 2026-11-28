@@ -640,6 +640,9 @@ abstract class Relay {
   }
 
   /// Check if a COUNT query exists for this ID
+  /// Whether this relay still owes a response to a one-shot COUNT.
+  bool get holdsCountQueries => _countQueries.isNotEmpty;
+
   bool hasCountQuery(String id) {
     return _countQueries.containsKey(id);
   }

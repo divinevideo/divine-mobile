@@ -118,7 +118,10 @@ void main() {
         coordinator.setForeground(true);
         async.flushMicrotasks();
         coordinator.setForeground(true);
-        async.elapse(const Duration(seconds: 59));
+        async.elapse(
+          NotificationActivitySessionCoordinator.heartbeatInterval -
+              const Duration(seconds: 1),
+        );
         expect(sent, hasLength(1));
         async.elapse(const Duration(seconds: 1));
         expect(sent.map((update) => update.sequence), [1, 2]);
@@ -199,9 +202,16 @@ void main() {
         coordinator.setAccount(owner: owner, ready: true);
         coordinator.setForeground(true);
         async.flushMicrotasks();
-        async.elapse(const Duration(seconds: 65));
+        const heartbeat =
+            NotificationActivitySessionCoordinator.heartbeatInterval;
+        async.elapse(heartbeat + const Duration(seconds: 5));
 
-        expect(attempts.map((time) => time.inSeconds), [0, 5, 60, 65]);
+        expect(attempts.map((time) => time.inSeconds), [
+          0,
+          5,
+          heartbeat.inSeconds,
+          heartbeat.inSeconds + 5,
+        ]);
       });
     });
 

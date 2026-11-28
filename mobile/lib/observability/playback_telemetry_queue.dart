@@ -19,10 +19,8 @@ class PlaybackTelemetryQueue {
       if (_changingCollection) return;
       _generation++;
       _pending.clear();
+      _cancelFlush();
       _notifyIdle();
-    });
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      unawaited(flush());
     });
   }
 
@@ -32,7 +30,7 @@ class PlaybackTelemetryQueue {
   final _pending = <_PendingPlayback>[];
   late final StreamSubscription<Map<String, Object?>> _events;
   late final StreamSubscription<void> _resets;
-  late final Timer _timer;
+  Timer? _flushTimer;
   bool _enabled = false;
   bool _sending = false;
   bool _disposed = false;
@@ -48,6 +46,7 @@ class PlaybackTelemetryQueue {
     bool reset = false,
   }) {
     _enabled = !_disposed && initializedConsent && b2OptIn;
+    if (!_enabled) _cancelFlush();
     FeedPlaybackTelemetry.configure(
       enabled: _enabled && _collecting,
       reset: reset,
@@ -88,10 +87,25 @@ class PlaybackTelemetryQueue {
         }),
       ),
     );
+    _scheduleFlush();
+  }
+
+  void _scheduleFlush() {
+    if (!_enabled || _sending || _pending.isEmpty) return;
+    _flushTimer ??= Timer(const Duration(seconds: 5), () {
+      _flushTimer = null;
+      unawaited(flush());
+    });
+  }
+
+  void _cancelFlush() {
+    _flushTimer?.cancel();
+    _flushTimer = null;
   }
 
   Future<void> flush() async {
     if (!_enabled || _disposed || _sending || _pending.isEmpty) return;
+    _cancelFlush();
     final generation = _generation;
     final selected = <_PendingPlayback>[];
     for (final row in _pending) {
@@ -109,6 +123,7 @@ class PlaybackTelemetryQueue {
     }
     if (selected.isEmpty) {
       _pending.removeAt(0);
+      _scheduleFlush();
       _notifyIdle();
       return;
     }
@@ -133,6 +148,7 @@ class PlaybackTelemetryQueue {
       }
     } finally {
       _sending = false;
+      _scheduleFlush();
       _notifyIdle();
     }
   }
@@ -141,7 +157,6 @@ class PlaybackTelemetryQueue {
     _disposed = true;
     onIdle = null;
     configure(initializedConsent: false, b2OptIn: false, reset: true);
-    _timer.cancel();
     await _events.cancel();
     await _resets.cancel();
   }

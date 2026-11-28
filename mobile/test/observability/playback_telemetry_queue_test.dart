@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -29,6 +30,35 @@ void main() {
   ).finish(outcome: FeedPlaybackOutcome.cancelled);
 
   group(PlaybackTelemetryQueue, () {
+    test('arms one flush only while collecting queued telemetry', () {
+      fakeAsync((async) {
+        final client = _Ingest();
+        when(() => client.publishPlaybackBatch(any())).thenAnswer(
+          (_) async => const AnalyticsIngestTransientFailure('network'),
+        );
+        final q = PlaybackTelemetryQueue(client: client, platform: 'android');
+        try {
+          expect(async.periodicTimerCount, isZero);
+          expect(async.nonPeriodicTimerCount, isZero);
+          q.configure(initializedConsent: true, b2OptIn: true);
+          expect(async.nonPeriodicTimerCount, isZero);
+          event();
+          event();
+          expect(async.nonPeriodicTimerCount, 1);
+          async.elapse(const Duration(seconds: 5));
+          verify(() => client.publishPlaybackBatch(any())).called(1);
+          expect(async.nonPeriodicTimerCount, 1, reason: 'one retry');
+          q.configure(initializedConsent: false, b2OptIn: false);
+          expect(async.nonPeriodicTimerCount, isZero);
+          async.elapse(const Duration(minutes: 1));
+          verifyNoMoreInteractions(client);
+        } finally {
+          unawaited(q.dispose());
+          async.flushMicrotasks();
+        }
+      });
+    });
+
     test('unexpected ingest exceptions are isolated and bounded', () async {
       final client = _Ingest();
       when(() => client.publishPlaybackBatch(any()))

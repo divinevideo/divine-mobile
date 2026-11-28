@@ -74,6 +74,35 @@ class _Reporter implements CrashReporter {
 
 void main() {
   group(PlaybackMemoryTelemetryService, () {
+    test('writes Crashlytics gauges only when their values change', () async {
+      final keys = <String>[];
+      final reporter = _Reporter()..onSetCustomKey = keys.add;
+      var now = Duration.zero;
+      var footprint = 600 * 1024 * 1024;
+      final service = PlaybackMemoryTelemetryService(
+        readNative: () async => _native(footprint: footprint),
+        reporter: reporter,
+        log: (_) {},
+        isForeground: () => true,
+        elapsed: () => now,
+      );
+
+      await service.sample(_memory);
+      expect(keys, contains('mem_footprint_mb'));
+      keys.clear();
+      now += const Duration(minutes: 1);
+      await service.sample(_memory);
+      expect(keys, isNot(contains('mem_native')));
+      expect(keys, isNot(contains('mem_footprint_mb')));
+      expect(keys, isNot(contains('mem_footprint_sampled_peak_mb')));
+
+      keys.clear();
+      footprint += 1024 * 1024;
+      await service.sample(_memory);
+      expect(keys, contains('mem_footprint_mb'));
+      expect(reporter.keys['mem_footprint_mb'], '601.0');
+    });
+
     test('captures lifecycle disagreement and resets frame intervals on transition', () async {
       var time = Duration.zero;
       var native = _native(frames: 100);

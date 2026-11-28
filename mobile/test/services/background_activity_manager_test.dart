@@ -98,11 +98,7 @@ void main() {
 
       expect(manager.isAppInBackground, isTrue);
 
-      // _performImmediateBackgroundActions wraps each service notification in
-      // `Future.microtask(() async { await Future(fn).timeout(...); })`, so
-      // the notification chain is microtask → Timer(0) → completion. Drain
-      // the event queue deterministically instead of relying on a fixed
-      // wall-clock delay, which is flaky under CI load.
+      // Drain the queued per-service background notification.
       await pumpEventQueue();
 
       expect(testService.backgroundCalled, isTrue);
@@ -121,14 +117,26 @@ void main() {
 
         manager.onAppLifecycleStateChanged(AppLifecycleState.paused);
 
-        // Same drain pattern as 'should register and notify services' —
-        // the per-service notification chain is microtask → completion.
         await pumpEventQueue();
 
         expect(throwing.entered, isTrue);
         // The healthy service still received its notification despite the
         // sibling service throwing inside the same suspend pass.
         expect(testService.backgroundCalled, isTrue);
+      },
+    );
+
+    test(
+      'a queued background callback cannot pause a resumed service',
+      () async {
+        manager.registerService(testService);
+        manager.onAppLifecycleStateChanged(AppLifecycleState.paused);
+        manager.onAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await pumpEventQueue();
+
+        expect(testService.resumedCalled, isTrue);
+        expect(testService.backgroundCalled, isFalse);
+        expect(testService.extendedBackgroundCalled, isFalse);
       },
     );
 

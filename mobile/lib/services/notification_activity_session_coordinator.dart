@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:uuid/uuid.dart';
@@ -17,7 +18,9 @@ class NotificationActivitySessionCoordinator {
     required NotificationActivitySend send,
   }) : _send = send;
 
-  static const heartbeatInterval = Duration(seconds: 60);
+  // Server presence expires at 180 seconds. Leave time for a failed refresh
+  // to retry without signing another request every minute.
+  static const heartbeatInterval = Duration(seconds: 90);
   static const _retryDelays = [
     Duration(seconds: 5),
     Duration(seconds: 15),
@@ -33,6 +36,8 @@ class NotificationActivitySessionCoordinator {
   int _visit = 0;
   bool _ready = false;
   bool _foreground = false;
+  bool _heartbeatPaused = false;
+  DateTime? _lastForegroundReport;
   bool _disposed = false;
   bool _reportingDisabled = false;
   bool _sending = false;
@@ -54,6 +59,7 @@ class NotificationActivitySessionCoordinator {
       _sequence = 0;
       _visit = _foreground ? 1 : 0;
       _retryCount = 0;
+      _lastForegroundReport = null;
     }
     _ready = ready && owner != null;
     if (!_ready) {
@@ -86,7 +92,27 @@ class NotificationActivitySessionCoordinator {
     }
   }
 
+  /// Pauses refreshes during transient focus loss without ending the visit.
+  void setHeartbeatPaused({required bool paused}) {
+    if (_disposed || _reportingDisabled || paused == _heartbeatPaused) return;
+    _heartbeatPaused = paused;
+    if (paused) {
+      _heartbeat?.cancel();
+      _heartbeat = null;
+    } else if (_ready && _foreground) {
+      final lastReport = _lastForegroundReport;
+      if (lastReport == null ||
+          clock.now().difference(lastReport) >= heartbeatInterval) {
+        // An inactive window may outlive server presence. Refresh on return
+        // without advancing the visit or restarting any failing backoff.
+        _emit(NotificationActivityState.foreground, isHeartbeat: true);
+      }
+      _startHeartbeat();
+    }
+  }
+
   void _startHeartbeat() {
+    if (_heartbeatPaused) return;
     _heartbeat?.cancel();
     _heartbeat = Timer.periodic(heartbeatInterval, (_) {
       if (_ready && _foreground) {
@@ -108,6 +134,9 @@ class NotificationActivitySessionCoordinator {
       _retry?.cancel();
       _retry = null;
       _retryCount = 0;
+    }
+    if (state == NotificationActivityState.foreground) {
+      _lastForegroundReport = clock.now();
     }
     // Offline visits still advance their epoch, even without emitted updates.
     _sequence = _visit > _sequence ? _visit : _sequence + 1;

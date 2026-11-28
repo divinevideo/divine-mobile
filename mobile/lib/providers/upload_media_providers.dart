@@ -194,7 +194,11 @@ class _BlossomTraceAdapter implements BlossomPerformanceTrace {
 @riverpod
 BlossomAuthService blossomAuthService(Ref ref) {
   final authService = ref.watch(authServiceProvider);
-  return BlossomAuthService(authProvider: _BlossomAuthAdapter(authService));
+  final service = BlossomAuthService(
+    authProvider: _BlossomAuthAdapter(authService),
+  );
+  ref.onDispose(service.dispose);
+  return service;
 }
 
 /// Shared viewer auth service for media GET requests.

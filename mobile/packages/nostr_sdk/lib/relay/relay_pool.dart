@@ -264,6 +264,16 @@ class RelayPool {
   /// a removed or replaced relay is not retained by the bookkeeping.
   final Expando<bool> _statusObserved = Expando<bool>('relayStatusObserved');
 
+  final _connectionStatusChanges = StreamController<String>.broadcast();
+  final _suspendedRelayUrls = <String>{};
+
+  /// URLs of configured relay sockets whose connection or AUTH changed.
+  Stream<String> get connectionStatusChanges => _connectionStatusChanges.stream;
+
+  void _notifyConnectionStatusChange(String url) {
+    if (!_closed) _connectionStatusChanges.add(url);
+  }
+
   /// Grace period granted to the remaining relays after the first terminal
   /// frame for a one-shot query.
   ///
@@ -1102,6 +1112,7 @@ class RelayPool {
   void beginClose() {
     if (_closed) return;
     _closed = true;
+    unawaited(_connectionStatusChanges.close());
     _cancelSubscriptionTimers();
   }
 
@@ -1130,6 +1141,10 @@ class RelayPool {
       _forgetRelayBookkeeping(url);
     }
     _relays.clear();
+    _suspendedRelayUrls.clear();
+    for (final url in keys) {
+      _notifyConnectionStatusChange(url);
+    }
     for (final url in _tempRelays.keys.toList(growable: false)) {
       removeTempRelay(url);
     }
@@ -1187,6 +1202,10 @@ class RelayPool {
       _orphanRequestsOf(removed);
       removed.disconnect();
       removed.dispose();
+      if (relayType == RelayType.normal) {
+        _suspendedRelayUrls.remove(url);
+        _notifyConnectionStatusChange(url);
+      }
     }
     _forgetRelayBookkeeping(url);
     // After the caller's synchronous follow-up, so a reconnect that re-adds
@@ -2052,6 +2071,9 @@ class RelayPool {
     relay.relayStatusCallback = () {
       previous?.call();
       if (!_holdsRelay(relay)) return;
+      if (identical(_relays[relay.url], relay)) {
+        _notifyConnectionStatusChange(relay.url);
+      }
       if (relay.relayStatus.connected == ClientConnected.connected) {
         _lastHeardAt[relay] = _monotonic.elapsed;
       }
@@ -2173,7 +2195,11 @@ class RelayPool {
       ..._tempRelaysSnapshot(),
       ..._cacheRelaysSnapshot(),
     ]) {
-      if (!relay.hasSubscriptionById(subId)) continue;
+      if (!relay.hasSubscriptionById(subId) ||
+          (identical(_relays[relay.url], relay) &&
+              isConnectionSuspended(relay.url))) {
+        continue;
+      }
       if (relay.relayStatus.connected == ClientConnected.connected) {
         silent.add(relay.url);
       } else {
@@ -3091,7 +3117,11 @@ class RelayPool {
         if (success || isCurrent) _authHandshakeStartedAt.remove(relay.url);
 
         if (success) {
+          final wasAuthed = relay.relayStatus.authed;
           relay.relayStatus.authed = true;
+          if (!wasAuthed && identical(_relays[relay.url], relay)) {
+            _notifyConnectionStatusChange(relay.url);
+          }
           _queriesParkedForAuth.remove(relay.url);
           _queriesHeldAfterEose.remove(relay.url);
           _authRejected.remove(relay.url);
@@ -4495,10 +4525,58 @@ class RelayPool {
     }
   }
 
+  /// Whether automatic repair should leave this configured relay dormant.
+  bool isConnectionSuspended(String url) => _suspendedRelayUrls.contains(url);
+
+  /// Closes spare connections while retaining their live REQs for foreground.
+  ///
+  /// An idle relay can still carry a live subscription. Awaited requests,
+  /// queued writes, and active handshakes stay connected.
+  void suspendIdleConnections({required Set<String> retainUrls}) {
+    if (_closed) return;
+    for (final relay in _relaysSnapshot()) {
+      if (retainUrls.contains(relay.url) ||
+          relay.isSocketConnecting ||
+          _silentRelayRepairsInFlight.contains(relay.url) ||
+          _hasPendingRelayWork(relay)) {
+        continue;
+      }
+      if (_suspendedRelayUrls.add(relay.url)) {
+        unawaited(relay.disconnect());
+      }
+    }
+
+    // An idle temp relay has no permanent subscription to restore and can
+    // leave the pool entirely once background work winds down.
+    for (final entry in _tempRelayEntriesSnapshot()) {
+      final relay = entry.value;
+      if (!relay.hasSubscription() &&
+          !relay.isSocketConnecting &&
+          !_hasPendingRelayWork(relay)) {
+        removeTempRelay(entry.key);
+      }
+    }
+  }
+
+  /// Allows repairs again and reports whether any relays were suspended.
+  bool resumeConnections() {
+    final hadSuspendedConnections = _suspendedRelayUrls.isNotEmpty;
+    _suspendedRelayUrls.clear();
+    return hadSuspendedConnections;
+  }
+
+  bool _hasPendingRelayWork(Relay relay) =>
+      relay.getQueries().isNotEmpty ||
+      relay.holdsCountQueries ||
+      relay.pendingMessages.isNotEmpty ||
+      relay.pendingAuthedMessages.isNotEmpty ||
+      relay.holdsPublishes ||
+      _hasLiveAuthHandshake(relay);
+
   void reconnect() {
     if (_closed) return;
     for (final relay in _relaysSnapshot()) {
-      relay.connect();
+      if (!isConnectionSuspended(relay.url)) relay.connect();
     }
   }
 

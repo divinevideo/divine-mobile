@@ -2561,6 +2561,14 @@ class NostrClient {
     await _relayManager.retryDisconnectedRelays();
   }
 
+  /// Releases spare relay sockets during extended background.
+  void suspendIdleRelayConnections() =>
+      _relayManager.suspendIdleRelayConnections();
+
+  /// Releases background suspension before the foreground redial.
+  void resumeIdleRelayConnections() =>
+      _relayManager.resumeIdleRelayConnections();
+
   /// Redials every relay on a fresh socket, replacing any dial in flight.
   ///
   /// Use this when WebSocket connections may have been silently dropped

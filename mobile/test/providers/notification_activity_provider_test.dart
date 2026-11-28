@@ -18,6 +18,7 @@ import 'package:openvine/providers/notification_activity_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
+import 'package:openvine/services/notification_activity_session_coordinator.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
 
@@ -82,6 +83,32 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(sent, hasLength(1));
+      container.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('inactive pauses heartbeats without ending the visit', (
+      tester,
+    ) async {
+      const interval = NotificationActivitySessionCoordinator.heartbeatInterval;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      container.read(notificationActivitySyncProvider);
+      ready();
+      await tester.pump();
+      expect(sent.single.visit, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(interval * 3);
+      expect(sent, hasLength(1));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(sent, hasLength(2), reason: 'foreground presence is refreshed');
+      expect(sent.last.visit, 1);
+      expect(sent.last.state, NotificationActivityState.foreground);
+      await tester.pump(interval);
+      expect(sent, hasLength(3));
+      expect(sent.last.visit, 1);
       container.dispose();
       await tester.pump();
     });

@@ -153,8 +153,7 @@ class RelayManager {
   final _statusController =
       StreamController<Map<String, RelayConnectionStatus>>.broadcast();
 
-  /// Timer for periodic status polling
-  Timer? _statusPollTimer;
+  StreamSubscription<String>? _relayStatusSubscription;
 
   /// Whether the manager has been initialized
   bool _initialized = false;
@@ -310,11 +309,10 @@ class RelayManager {
       );
     }
 
-    // Connect to all configured relays
+    _relayStatusSubscription ??= _relayPool.connectionStatusChanges.listen(
+      _syncStatusFromRelayPool,
+    );
     await _connectToConfiguredRelays();
-
-    // Start status polling
-    _startStatusPolling();
 
     _initialized = true;
     _notifyStatusChange();
@@ -596,6 +594,7 @@ class RelayManager {
     // and opens a second one (#8991).
     final attempts = <Future<bool>>[];
     for (final url in List<String>.from(_configuredRelays)) {
+      if (_relayPool.isConnectionSuspended(url)) continue;
       final running = _dials[url];
       if (running != null) {
         attempts.add(running.result.future);
@@ -656,6 +655,27 @@ class RelayManager {
         relay.relayStatus.connected == ClientConnected.connecting;
   }
 
+  /// Suspends spare relay sockets after the app has been backgrounded.
+  void suspendIdleRelayConnections() {
+    if (_disposed) return;
+    final defaultUrl = normalizeRelayUrl(_config.defaultRelayUrl);
+    final writableRelay = _relayPool
+        .activeRelays()
+        .where((relay) => relay.relayStatus.writeAccess)
+        .firstOrNull;
+    _relayPool.suspendIdleConnections(
+      retainUrls: {?defaultUrl, ?writableRelay?.url},
+    );
+  }
+
+  /// Releases background suspension before the normal foreground reconnect.
+  void resumeIdleRelayConnections() {
+    if (_disposed || !_relayPool.resumeConnections()) return;
+    // A running background sweep excluded the suspended relays. Its result
+    // cannot satisfy the next foreground redial.
+    _forceCycleDeadline = null;
+  }
+
   /// Redials every configured relay on a fresh socket, replacing any dial in
   /// flight.
   ///
@@ -698,14 +718,15 @@ class RelayManager {
     final cycle = ++_forceCycleCount;
     final attempts = [
       for (final url in List<String>.from(_configuredRelays))
-        _dial(
-          url,
-          supersede: true,
-          failureMessage: 'Force reconnection failed',
-        ).then(
-          (success) =>
-              _logForceReconnect(url, connected: success, cycle: cycle),
-        ),
+        if (!_relayPool.isConnectionSuspended(url))
+          _dial(
+            url,
+            supersede: true,
+            failureMessage: 'Force reconnection failed',
+          ).then(
+            (success) =>
+                _logForceReconnect(url, connected: success, cycle: cycle),
+          ),
     ];
     _notifyStatusChange();
     await Future.wait(attempts);
@@ -764,9 +785,9 @@ class RelayManager {
   Future<void> dispose() async {
     _log('Disposing RelayManager');
     _disposed = true;
-    _statusPollTimer?.cancel();
-    _statusPollTimer = null;
     List<String>.from(_dials.keys).forEach(_releaseDial);
+    await _relayStatusSubscription?.cancel();
+    _relayStatusSubscription = null;
     await _statusController.close();
     _initialized = false;
   }
@@ -813,7 +834,12 @@ class RelayManager {
           if (!_isLatestDial(url, dial, generation)) return;
           _dials.remove(url);
           if (success) {
-            _updateRelayStatus(url, RelayState.connected);
+            final authed =
+                _relayPool.getRelay(url)?.relayStatus.authed ?? false;
+            _updateRelayStatus(
+              url,
+              authed ? RelayState.authenticated : RelayState.connected,
+            );
           } else {
             _updateRelayStatus(
               url,
@@ -921,7 +947,8 @@ class RelayManager {
     final isError = state == RelayState.error;
     final newErrorCount = isError ? current.errorCount + 1 : 0;
 
-    final lastConnected = state == RelayState.connected
+    final lastConnected =
+        state == RelayState.connected || state == RelayState.authenticated
         ? DateTime.now()
         : current.lastConnectedAt;
 
@@ -934,57 +961,24 @@ class RelayManager {
     );
   }
 
-  void _startStatusPolling() {
-    _statusPollTimer?.cancel();
-    _statusPollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      _syncStatusFromRelayPool();
-    });
-  }
+  void _syncStatusFromRelayPool(String url) {
+    // The manager's dial owns the status while handing off the old socket.
+    // Its result publishes either the new connection or a useful dial error.
+    if (_disposed || _dials.containsKey(url)) return;
+    final current = _relayStatuses[url];
+    if (current == null) return;
 
-  void _syncStatusFromRelayPool() {
-    var changed = false;
-
-    for (final url in _configuredRelays) {
-      final relay = _relayPool.getRelay(url);
-      final currentStatus = _relayStatuses[url];
-
-      if (currentStatus == null) continue;
-
-      RelayState newState;
-      if (relay == null) {
-        newState = RelayState.disconnected;
-      } else {
-        final connected = relay.relayStatus.connected;
-        final authed = relay.relayStatus.authed;
-
-        if (connected == ClientConnected.connected) {
-          newState = authed ? RelayState.authenticated : RelayState.connected;
-        } else if (connected == ClientConnected.connecting) {
-          newState = RelayState.connecting;
-        } else {
-          newState = RelayState.disconnected;
-        }
-      }
-
-      if (currentStatus.state != newState) {
-        final isNowConnected =
-            newState == RelayState.connected ||
-            newState == RelayState.authenticated;
-        final lastConnected = isNowConnected
-            ? DateTime.now()
-            : currentStatus.lastConnectedAt;
-
-        _relayStatuses[url] = currentStatus.copyWith(
-          state: newState,
-          lastConnectedAt: lastConnected,
-        );
-        changed = true;
-      }
-    }
-
-    if (changed) {
-      _notifyStatusChange();
-    }
+    final status = _relayPool.getRelay(url)?.relayStatus;
+    final newState = switch (status?.connected) {
+      final state when state == ClientConnected.connected =>
+        status!.authed ? RelayState.authenticated : RelayState.connected,
+      final state when state == ClientConnected.connecting =>
+        RelayState.connecting,
+      _ => RelayState.disconnected,
+    };
+    if (current.state == newState) return;
+    _updateRelayStatus(url, newState);
+    _notifyStatusChange();
   }
 
   void _notifyStatusChange() {

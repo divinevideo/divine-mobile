@@ -65,11 +65,13 @@ final notificationActivitySyncProvider = Provider<void>((ref) {
     switch (state) {
       case AppLifecycleState.resumed:
         coordinator.setForeground(true);
+        coordinator.setHeartbeatPaused(paused: false);
       case AppLifecycleState.hidden:
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
         coordinator.setForeground(false);
       case AppLifecycleState.inactive:
+        coordinator.setHeartbeatPaused(paused: true);
       case null:
         break;
     }

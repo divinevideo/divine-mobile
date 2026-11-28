@@ -23,8 +23,8 @@ The server rejects bodies larger than 4096 bytes.
 The first foreground uses visit 1. Each real background-to-foreground transition
 increments `visit`, even while signing or transport is unavailable. This lets
 the server recognize a return when the previous background request was lost.
-Transient `inactive` transitions retain visibility and do not create visits.
-Foreground heartbeats run every 60 seconds and preserve the visit number.
+Transient `inactive` transitions pause heartbeats and preserve visibility and the
+visit number. Foreground heartbeats run every 90 seconds.
 Heartbeats replace the pending state without restarting a failing request's
 backoff. Failed sends wait 5, 15, 30, then 60 seconds; foreground retries stay
 at 60 seconds until a send succeeds. A real visibility transition sends its new

@@ -820,6 +820,35 @@ void main() {
       });
     }
 
+    testWidgets('suspends idle relay sockets only after extended background', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final nostrClient = await pumpWithClient(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AppLifecycleHandler)),
+      );
+      expect(container.read(nostrServiceProvider), same(nostrClient));
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(seconds: 29));
+      verifyNever(nostrClient.suspendIdleRelayConnections);
+      await tester.pump(const Duration(seconds: 1));
+      verify(nostrClient.suspendIdleRelayConnections).called(1);
+
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      verifyInOrder([
+        nostrClient.resumeIdleRelayConnections,
+        nostrClient.forceReconnectAll,
+      ]);
+    });
+
     testWidgets('reconnects when a hidden window comes back without '
         'pausing', (tester) async {
       final nostrClient = await pumpWithClient(tester);

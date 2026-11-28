@@ -34,6 +34,7 @@ class PlaybackMemoryTelemetryService {
     String initialLifecycle = 'unknown',
   }) : _readNative = readNative,
        _reporter = reporter,
+       _crashKeys = MemoryCrashKeys(reporter),
        _log = log,
        _isForeground = isForeground,
        _elapsed = elapsed,
@@ -42,6 +43,7 @@ class PlaybackMemoryTelemetryService {
 
   final Future<NativePlaybackDiagnostics?> Function() _readNative;
   final CrashReporter _reporter;
+  final MemoryCrashKeys _crashKeys;
   final void Function(String) _log;
   final bool Function() _isForeground;
   final Duration Function() _elapsed;
@@ -159,13 +161,22 @@ class PlaybackMemoryTelemetryService {
         // Four fixed keys, not a key per gauge: Crashlytics has a 64-key
         // budget. Both JSON values stay below 1 KB and contain only
         // allow-listed scalars.
-        await _reporter.setCustomKey('mem_native', nativeJson);
+        await _crashKeys.setIfChanged('mem_native', nativeJson);
         if (_disposed || generation != _generation) return;
-        await _reporter.setCustomKey('mem_lifecycle', lifecycleJson);
+        // Changes in observer age alone are logged without rewriting the key.
+        final lifecycleMeaning = Map.of(lifecycleValues)
+          ..remove('observerAgeS')
+          ..remove('stateAgeS')
+          ..remove('sampleIntervalMs');
+        await _crashKeys.setIfChanged(
+          'mem_lifecycle',
+          lifecycleJson,
+          comparisonValue: jsonEncode(lifecycleMeaning),
+        );
         if (_disposed || generation != _generation) return;
-        await _reporter.setCustomKey('mem_footprint_mb', _mb(footprint));
+        await _crashKeys.setIfChanged('mem_footprint_mb', _mb(footprint));
         if (_disposed || generation != _generation) return;
-        await _reporter.setCustomKey(
+        await _crashKeys.setIfChanged(
           'mem_footprint_sampled_peak_mb',
           _mb(_peakFootprint),
         );
