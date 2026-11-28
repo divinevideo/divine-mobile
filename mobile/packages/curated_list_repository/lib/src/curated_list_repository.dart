@@ -793,7 +793,6 @@ class CuratedListRepository {
   Future<void> forgetSeries(String seriesCoordinate) async {
     final key = _seriesCacheKey(seriesCoordinate);
     _seriesForgets++;
-    // The lookups already waiting on that read still get its answer.
     unawaited(_seriesReads.remove(key));
     await _forgetCachedSeries(key);
   }
@@ -817,7 +816,8 @@ class CuratedListRepository {
   }
 
   /// Reads the newest revision of the list by [pubkey] with [dTag] from
-  /// relays and caches it under [key] when it is marked as a series.
+  /// relays and caches it under [key] when it is marked as a series, unless
+  /// [forgetSeries] ran during the read.
   Future<CuratedList?> _readSeriesFromRelays(
     String key, {
     required String pubkey,
@@ -902,8 +902,8 @@ class CuratedListRepository {
         try {
           await CacheSync.invalidate(key);
         } on Object {
-          // A copy left behind expires with its TTL, and a lookup it lacks
-          // the episode for reads the relays anyway.
+          // A copy left behind expires with its TTL; a lookup for an episode
+          // it lacks reads the relays anyway.
         }
       });
 

@@ -20,16 +20,18 @@ final class SeriesEpisodeAppended extends SeriesAppendResult {
   final CuratedList series;
 }
 
-/// The episode is the last in [series] on this device, but no relay accepted
-/// the series yet. It stays marked for republishing, which the next sync
-/// retries, so a published video is not failed for its series.
+/// The episode is the last in [series] on this device, but this device has
+/// not recorded a relay accepting it. The row keeps
+/// [CuratedList.pendingRepublish] or a local edit draft, which the next sync
+/// publishes, so a published video is not failed for its series.
 final class SeriesEpisodeAppendedLocally extends SeriesAppendResult {
   const SeriesEpisodeAppendedLocally(this.series);
 
   final CuratedList series;
 }
 
-/// [series] already holds the episode. Nothing was saved or published.
+/// [series] already holds the episode, so this append published nothing. It
+/// may hold it on this device only, until the next sync publishes it.
 final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
   const SeriesEpisodeAlreadyInSeries(this.series);
 
@@ -37,7 +39,8 @@ final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
 }
 
 /// This device holds no public series by that id that the signed-in account
-/// owns: the list is missing, is not a series, or is someone else's.
+/// owns: the list is missing, is not a series, is private, or is someone
+/// else's.
 final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
   const SeriesAppendSeriesUnavailable();
 }
@@ -55,8 +58,8 @@ final class SeriesAppendUnauthenticated extends SeriesAppendResult {
 
 /// The episode was not appended: the cache was unavailable or awaiting
 /// recovery, the series could not be read safely or changed, or the account
-/// changed. Only an account change mid-append can leave the episode already
-/// saved, or accepted by a relay, for the account that started it.
+/// changed. If the service stops, the account changes or saving throws
+/// mid-append, the episode may already be saved, or accepted by a relay.
 final class SeriesAppendFailed extends SeriesAppendResult {
   const SeriesAppendFailed();
 }
@@ -163,7 +166,8 @@ extension _CuratedListSeriesAppend on CuratedListService {
     return coordinate.length > prefix.length && coordinate.startsWith(prefix);
   }
 
-  /// A private series seals its episodes, so no lookup can resolve them.
+  /// Whether [list] is a public series [owner] owns: a private one seals its
+  /// episodes, so no lookup could resolve them.
   bool _isSeriesOwnedBy(String owner, CuratedList list) =>
       list.isSeries && list.isPublic && list.pubkey == owner;
 
@@ -173,9 +177,9 @@ extension _CuratedListSeriesAppend on CuratedListService {
     try {
       await forget(seriesCoordinate);
     } on Object catch (error, stackTrace) {
-      // forgetSeries never throws, but reaching the repository can while its
-      // provider fails to build. The episode is appended either way, and a
-      // stale lookup copy expires with its TTL.
+      // Reaching the repository can throw while its provider fails to build.
+      // The episode is appended either way, and a stale lookup copy expires
+      // with its TTL.
       Log.error(
         'Forgetting the cached series $seriesCoordinate failed',
         name: 'CuratedListService',
