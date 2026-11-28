@@ -90,6 +90,30 @@ bool isFeedEndSwipe(ScrollNotification notification) => switch (notification) {
   _ => false,
 };
 
+/// Whether the route containing a feed can show its video surface.
+class FeedSurfaceVisibility extends InheritedWidget {
+  /// Overrides surface visibility for the feeds in [child].
+  const FeedSurfaceVisibility({
+    required this.isVisible,
+    required super.child,
+    super.key,
+  });
+
+  /// Whether these feeds can show their current video surface.
+  final bool isVisible;
+
+  /// Finds the nearest override. A feed is visible by default.
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FeedSurfaceVisibility>()
+          ?.isVisible ??
+      true;
+
+  @override
+  bool updateShouldNotify(FeedSurfaceVisibility oldWidget) =>
+      isVisible != oldWidget.isVisible;
+}
+
 class FeedVideos extends ConsumerStatefulWidget {
   const FeedVideos({
     required this.videos,
@@ -582,6 +606,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           key: _feedKey,
           videos: widget.videos,
           isActive: isFeedActive,
+          isSurfaceVisible: FeedSurfaceVisibility.of(context),
           // On web, each live HtmlElementView <video> splits the CanvasKit
           // layer tree into an extra WebGL overlay surface and triggers shader
           // recompilation during swipes. Initialize only the active video's

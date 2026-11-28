@@ -448,15 +448,24 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // — tab switch, pushed route, or a full-screen page overlay — releases the
     // off-screen players. Watched (not read) so the flag stays coherent with
     // the overlay state across rebuilds.
-    final shouldRetainPlayer = ref
-        .watch(overlayVisibilityProvider)
-        .shouldRetainPlayer;
+    final overlayVisibility = ref.watch(overlayVisibilityProvider);
+    final shouldRetainPlayer = overlayVisibility.shouldRetainPlayer;
+    final isHomeTab = ref.watch(
+      activeBranchIndexProvider.select((index) => index == 0),
+    );
+    final isShellObscured = ref.watch(shellObscuredProvider);
+    // The root navigator reports a comments/share sheet as obscuring the
+    // shell too. Its underlying video still needs to repaint on foreground.
+    final isSurfaceVisible =
+        isHomeTab &&
+        !overlayVisibility.isPageOpen &&
+        (!isShellObscured || shouldRetainPlayer);
     final feedTuningEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.feedTuning),
     );
     final retapCubit = _maybeRetapCubit(context);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    final content = AnnotatedRegion<SystemUiOverlayStyle>(
       // Video runs full-bleed under the status bar here, so its icons stay
       // light in both appearance modes — the app-level style in main.dart
       // follows the palette and would turn them dark on a light theme.
@@ -725,6 +734,8 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
         ),
       ),
     );
+
+    return FeedSurfaceVisibility(isVisible: isSurfaceVisible, child: content);
   }
 
   /// Nearest [HomeFeedRetapCubit], or null when the view is constructed

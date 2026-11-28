@@ -5271,6 +5271,48 @@ void main() {
 
     group('native surface activity', () {
       testWidgets(
+        'a retained paused page can repaint only while its feed is visible',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install();
+          final videos = [_makeVideo('first'), _makeVideo('next')];
+          Future<void> showFeed({required bool visible}) async {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: videos,
+                  cache: cache,
+                  preloadGracePeriod: Duration.zero,
+                  prefetchCount: 0,
+                  isActive: false,
+                  isSurfaceVisible: visible,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+
+          try {
+            await showFeed(visible: false);
+            expect(harness.surfaceActivity, {0: false, 1: false});
+            await showFeed(visible: true);
+            expect(harness.surfaceActivity, {0: true, 1: false});
+            await showFeed(visible: false);
+            expect(harness.surfaceActivity, {0: false, 1: false});
+            expect(
+              harness.methodCalls.where((call) => call.endsWith(':play')),
+              isEmpty,
+            );
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
         'only the visible page repaints even when playback is gated',
         (
           tester,

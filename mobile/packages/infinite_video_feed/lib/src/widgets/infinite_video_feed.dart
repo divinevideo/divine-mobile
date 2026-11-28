@@ -88,6 +88,7 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.slowLoadThreshold = const Duration(seconds: 8),
     this.preloadGracePeriod = const Duration(seconds: 3),
     this.isActive = true,
+    this.isSurfaceVisible = true,
     this.canAutoPlay,
     this.autoRetryMaxAttempts = 4,
     this.autoRetryBaseDelay = const Duration(seconds: 2),
@@ -190,6 +191,10 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// When `false`, the feed pauses the current video and suppresses any
   /// internal resume/play side effects until it becomes active again.
   final bool isActive;
+
+  /// Whether the current page is visible enough to repaint on app foreground.
+  /// Leave enabled for overlays that pause playback while the video is visible.
+  final bool isSurfaceVisible;
 
   /// Per-video autoplay gate consulted before the feed starts playback.
   ///
@@ -770,6 +775,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       _reconcileInactiveReleasePolicy(oldWidget);
     }
     _syncCurrentAutoPlayGate();
+    if (widget.isSurfaceVisible != oldWidget.isSurfaceVisible) {
+      _updateSurfaceActivity(_currentIndex);
+    }
     final bunnyPathsChanged = !setEquals(
       widget.bunnyPlaybackPaths,
       oldWidget.bunnyPlaybackPaths,
@@ -985,13 +993,16 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ValueNotifier<int> _pageRevision(int index) =>
       _pageRevisions.putIfAbsent(index, () => ValueNotifier<int>(0));
 
-  /// Lets only the current page repaint natively. Playback activity does not
-  /// apply: a sheet or a focused composer pauses the feed while its current
-  /// video stays on screen.
+  /// Keeps native foreground repainting limited to the visible current page,
+  /// including while a sheet or composer pauses playback over it.
   void _updateSurfaceActivity(int index) {
     final controller = _controllers[index];
     if (controller == null || !controller.isInitialized) return;
-    unawaited(controller.setSurfaceActive(active: index == _currentIndex));
+    unawaited(
+      controller.setSurfaceActive(
+        active: widget.isSurfaceVisible && index == _currentIndex,
+      ),
+    );
   }
 
   void _setPlaybackActive(bool isActive) {
