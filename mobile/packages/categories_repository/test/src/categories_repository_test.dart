@@ -608,6 +608,51 @@ void main() {
     });
 
     group('getRecommendedVideos', () {
+      test(
+        'keeps a live cursor through filtering and stops on a repeat',
+        () async {
+          when(
+            () => apiClient.getRecommendations(
+              pubkey: 'viewer_pubkey',
+              category: 'music',
+              limit: 50,
+              cursor: any(named: 'cursor'),
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [_videoStats(id: 'blocked-id', pubkey: blockedPubkey)],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'next-page',
+            ),
+          );
+
+          final first = await repository.getRecommendedVideos(
+            pubkey: 'viewer_pubkey',
+            category: 'music',
+          );
+          expect(first.videos, isEmpty);
+          expect(first.hasMore, isTrue);
+          expect(first.nextCursor, 'next-page');
+
+          final second = await repository.getRecommendedVideos(
+            pubkey: 'viewer_pubkey',
+            category: 'music',
+            cursor: first.nextCursor,
+          );
+          expect(second.hasMore, isFalse);
+          expect(second.nextCursor, isNull);
+          verify(
+            () => apiClient.getRecommendations(
+              pubkey: 'viewer_pubkey',
+              category: 'music',
+              limit: 50,
+              cursor: 'next-page',
+            ),
+          ).called(1);
+        },
+      );
+
       test('filters blocked authors from recommendations', () async {
         when(
           () => apiClient.getRecommendations(
@@ -625,14 +670,14 @@ void main() {
           ),
         );
 
-        final videos = await repository.getRecommendedVideos(
+        final page = await repository.getRecommendedVideos(
           pubkey: 'viewer_pubkey',
           category: 'music',
         );
 
-        expect(videos, hasLength(1));
-        expect(videos.single.id, 'allowed-id');
-        expect(videos.single.pubkey, allowedPubkey);
+        expect(page.videos, hasLength(1));
+        expect(page.videos.single.id, 'allowed-id');
+        expect(page.videos.single.pubkey, allowedPubkey);
       });
 
       test(
@@ -661,24 +706,25 @@ void main() {
             ),
           );
 
-          final videos = await repository.getRecommendedVideos(
+          final page = await repository.getRecommendedVideos(
             pubkey: 'viewer_pubkey',
           );
 
-          expect(videos, hasLength(1));
-          expect(videos.single.id, 'event-a');
+          expect(page.videos, hasLength(1));
+          expect(page.videos.single.id, 'event-a');
         },
       );
 
       test(
         'returns empty recommendations for denied category without fetching',
         () async {
-          final videos = await repository.getRecommendedVideos(
+          final page = await repository.getRecommendedVideos(
             pubkey: 'viewer_pubkey',
             category: 'ADULT',
           );
 
-          expect(videos, isEmpty);
+          expect(page.videos, isEmpty);
+          expect(page.hasMore, isFalse);
           verifyNever(
             () => apiClient.getRecommendations(
               pubkey: any(named: 'pubkey'),
@@ -700,12 +746,12 @@ void main() {
           ),
         );
 
-        final videos = await repository.getRecommendedVideos(
+        final page = await repository.getRecommendedVideos(
           pubkey: 'viewer_pubkey',
         );
 
-        expect(videos, hasLength(1));
-        expect(videos.single.id, 'allowed-id');
+        expect(page.videos, hasLength(1));
+        expect(page.videos.single.id, 'allowed-id');
         verify(
           () =>
               apiClient.getRecommendations(pubkey: 'viewer_pubkey', limit: 50),

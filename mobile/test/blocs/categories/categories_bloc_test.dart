@@ -14,6 +14,8 @@ import 'package:openvine/blocs/categories/categories_bloc.dart';
 
 class _MockCategoriesRepository extends Mock implements CategoriesRepository {}
 
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
@@ -547,7 +549,7 @@ void main() {
         test(
           'late For You recommendations cannot replace a newer sort',
           () async {
-            final recommendations = Completer<List<VideoEvent>>();
+            final recommendations = Completer<CategoryVideosPage>();
             final next = StreamController<CacheResult<CategoryVideosPage>>();
             when(
               () => mockRepository.getRecommendedVideos(
@@ -580,7 +582,9 @@ void main() {
               ),
             );
             await pumpEventQueue();
-            recommendations.complete([oldVideo]);
+            recommendations.complete(
+              CategoryVideosPage(videos: [oldVideo], hasMore: true),
+            );
             await pumpEventQueue();
             expect(bloc.state.sortOrder, 'timestamp');
             expect(bloc.state.videos, [newVideo]);
@@ -727,6 +731,83 @@ void main() {
       final loadedVideo = _createDefaultVideoStats('loaded-id').toVideoEvent();
 
       blocTest<CategoriesBloc, CategoriesState>(
+        'continues ranked category playback past a duplicate-only page',
+        build: () {
+          final api = _MockFunnelcakeApiClient();
+          final first = _createDefaultVideoStats('first-ranked-video');
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [first],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'second-page',
+            ),
+          );
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'second-page',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [first],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'third-page',
+            ),
+          );
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'third-page',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [_createDefaultVideoStats('next-ranked-video')],
+              source: 'personalized',
+            ),
+          );
+          return CategoriesBloc(
+            categoriesRepository: CategoriesRepository(
+              funnelcakeApiClient: api,
+            ),
+            currentUserPubkey: _viewerPubkey,
+          );
+        },
+        seed: () => const CategoriesState(
+          selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
+          videosStatus: CategoriesVideosStatus.loaded,
+        ),
+        act: (bloc) async {
+          bloc.add(const CategoryVideosSortChanged('forYou'));
+          await pumpEventQueue();
+          expect(bloc.state.videos.map((video) => video.id), [
+            'first-ranked-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isTrue);
+          bloc.add(const CategoryVideosLoadMore());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((video) => video.id), [
+            'first-ranked-video',
+            'next-ranked-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isFalse);
+        },
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
         'reports a failed page and clears the loading flag',
         setUp: () {
           when(
@@ -773,9 +854,12 @@ void main() {
               category: 'music',
             ),
           ).thenAnswer(
-            (_) async => [
-              _createDefaultVideoStats('recommended-id').toVideoEvent(),
-            ],
+            (_) async => CategoryVideosPage(
+              videos: [
+                _createDefaultVideoStats('recommended-id').toVideoEvent(),
+              ],
+              hasMore: false,
+            ),
           );
         },
         seed: () => const CategoriesState(
@@ -829,7 +913,9 @@ void main() {
               pubkey: _viewerPubkey,
               category: 'music',
             ),
-          ).thenAnswer((_) async => const []);
+          ).thenAnswer(
+            (_) async => const CategoryVideosPage(videos: [], hasMore: false),
+          );
           when(
             () => mockRepository.getVideosForCategory(
               category: 'music',

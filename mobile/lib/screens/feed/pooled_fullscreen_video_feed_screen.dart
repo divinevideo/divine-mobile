@@ -428,6 +428,7 @@ class _FullscreenFeedBody extends ConsumerWidget {
         loadMoreOnEndSwipe:
             ranking != null ||
             source is SingleVideoViewSource ||
+            source is CategoryViewSource ||
             source is HashtagViewSource ||
             source is ClassicVinesViewSource,
         initialVideoKey: switch (source) {
