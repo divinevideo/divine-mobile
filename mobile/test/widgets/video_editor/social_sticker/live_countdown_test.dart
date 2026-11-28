@@ -97,8 +97,9 @@ void main() {
         expect(find.text('00:00:05'), findsOneWidget);
       });
 
-      testWidgets('the current time left on a muted page as a swipe brings '
-          'it into view', (tester) async {
+      testWidgets('refreshes the countdown as a muted page enters view', (
+        tester,
+      ) async {
         final end = clock.now().add(const Duration(seconds: 10));
         await tester.pumpWidget(
           MaterialApp(
@@ -113,7 +114,8 @@ void main() {
                 // until it becomes the current page.
                 TickerMode(
                   enabled: false,
-                  child: Center(
+                  child: Align(
+                    alignment: Alignment.topCenter,
                     child: LiveCountdown(
                       end: end,
                       builder: (_, timeLeft) => Text(timeLeft ?? _date),
@@ -124,7 +126,10 @@ void main() {
             ),
           ),
         );
-        expect(find.text('00:00:10', skipOffstage: false), findsOneWidget);
+        final offscreenCountdown = find.text('00:00:10', skipOffstage: false);
+        expect(offscreenCountdown, findsOneWidget);
+        final viewport = tester.getRect(find.byType(PageView));
+        expect(viewport.overlaps(tester.getRect(offscreenCountdown)), isFalse);
 
         await tester.pump(const Duration(seconds: 4));
         final swipe = await tester.startGesture(const Offset(400, 500));
@@ -132,7 +137,9 @@ void main() {
         await swipe.moveBy(const Offset(0, -200));
         await tester.pump();
 
-        expect(find.text('00:00:06'), findsOneWidget);
+        final visibleCountdown = find.text('00:00:06');
+        expect(visibleCountdown, findsOneWidget);
+        expect(viewport.contains(tester.getCenter(visibleCountdown)), isTrue);
         await swipe.up();
         await tester.pumpAndSettle();
       });
