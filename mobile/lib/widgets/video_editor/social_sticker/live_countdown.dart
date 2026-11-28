@@ -57,10 +57,29 @@ class _LiveCountdownState extends State<LiveCountdown>
     with StickerAnimationActivity<LiveCountdown> {
   Timer? _ticker;
 
+  /// Whether the nearest scrollable, such as the feed, is scrolling.
+  ValueListenable<bool>? _scrolling;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _listenToScrolling(
+      Scrollable.maybeOf(context)?.position.isScrollingNotifier,
+    );
     _syncTimer();
+  }
+
+  void _listenToScrolling(ValueListenable<bool>? scrolling) {
+    if (identical(scrolling, _scrolling)) return;
+    _scrolling?.removeListener(_onScrollingChanged);
+    _scrolling = scrolling?..addListener(_onScrollingChanged);
+  }
+
+  /// A feed page next to the current one keeps its tickers muted while a
+  /// swipe brings it into view, so it catches up to the time left as the
+  /// swipe starts instead of showing the time from when it was built.
+  void _onScrollingChanged() {
+    if (!stickerAnimationActive) setState(() {});
   }
 
   @override
@@ -84,6 +103,7 @@ class _LiveCountdownState extends State<LiveCountdown>
   @override
   void dispose() {
     _ticker?.cancel();
+    _scrolling?.removeListener(_onScrollingChanged);
     super.dispose();
   }
 

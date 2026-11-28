@@ -97,6 +97,46 @@ void main() {
         expect(find.text('00:00:05'), findsOneWidget);
       });
 
+      testWidgets('the current time left on a muted page as a swipe brings '
+          'it into view', (tester) async {
+        final end = clock.now().add(const Duration(seconds: 10));
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: PageView(
+              scrollDirection: Axis.vertical,
+              allowImplicitScrolling: true,
+              children: [
+                const SizedBox.expand(),
+                // A feed neighbour: built ahead of the swipe, tickers muted
+                // until it becomes the current page.
+                TickerMode(
+                  enabled: false,
+                  child: Center(
+                    child: LiveCountdown(
+                      end: end,
+                      builder: (_, timeLeft) => Text(timeLeft ?? _date),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        expect(find.text('00:00:10', skipOffstage: false), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 4));
+        final swipe = await tester.startGesture(const Offset(400, 500));
+        await swipe.moveBy(const Offset(0, -40));
+        await swipe.moveBy(const Offset(0, -200));
+        await tester.pump();
+
+        expect(find.text('00:00:06'), findsOneWidget);
+        await swipe.up();
+        await tester.pumpAndSettle();
+      });
+
       testWidgets('cancels timer callbacks while the app is backgrounded', (
         tester,
       ) async {
