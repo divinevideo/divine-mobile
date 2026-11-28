@@ -988,6 +988,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _setPlaybackActive(bool isActive) {
     if (_isActive == isActive) return;
     _isActive = isActive;
+    _rebuildPage(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
@@ -2595,10 +2596,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         itemCount: widget.videos.length,
         itemBuilder: (context, index) => ValueListenableBuilder<int>(
           valueListenable: _pageRevision(index),
-          builder: (context, _, _) => TickerMode(
-            enabled: widget.isActive && index == _currentIndex,
-            child: _buildPage(context, index),
-          ),
+          builder: (context, _, _) => _buildPage(context, index),
         ),
       ),
     );
@@ -2631,7 +2629,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final hasVideoSize =
         controller != null && controller.state.videoHeight != 0;
-    return Stack(
+    final page = Stack(
       fit: StackFit.expand,
       children: [
         // Loading layer — shown while the video surface is not yet
@@ -2672,6 +2670,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ),
         // coverage:ignore-end
       ],
+    );
+    return TickerMode(
+      enabled: _isActive && index == _currentIndex,
+      child: page,
     );
   }
 }

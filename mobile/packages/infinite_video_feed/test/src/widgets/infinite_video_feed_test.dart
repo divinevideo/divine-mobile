@@ -1703,6 +1703,19 @@ void main() {
           await pumpFeed(active: true);
           await tester.pump(const Duration(milliseconds: 16));
           expect(ticks.last, greaterThan(secondPageTicks));
+
+          final feed = tester.state<InfiniteVideoFeedState>(
+            find.byType(InfiniteVideoFeed),
+          )..pauseActive();
+          await tester.pump();
+          final pausedTicks = ticks.last;
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.last, pausedTicks);
+
+          feed.resumeActive();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.last, greaterThan(pausedTicks));
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pumpAndSettle();
