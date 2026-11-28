@@ -96,6 +96,7 @@ class RoomActivityRepository {
   final _summaries = <String, RoomActivitySummary>{};
   final _changes = StreamController<void>.broadcast();
   Timer? _activityTimer;
+  bool _foreground = true;
   bool _closed = false;
   Future<void>? _closing;
 
@@ -108,13 +109,23 @@ class RoomActivityRepository {
   // as current, allowing for a sender whose clock runs fast.
   static const int _maxFutureSkewSeconds = 15 * 60;
 
-  // How often summaries are rebuilt, so a quiet room's activity still ages
-  // out of the 24-hour window.
-  static const Duration _activityRefreshInterval = Duration(minutes: 1);
-
   Map<String, RoomActivitySummary> get summaries =>
       Map.unmodifiable(_summaries);
   Stream<void> get changes => _changes.stream;
+
+  /// Stops room deadline timers in background and reconciles on return.
+  Future<void> setForeground({required bool foreground}) async {
+    if (_closed || _foreground == foreground) return;
+    _foreground = foreground;
+    _activityTimer?.cancel();
+    _activityTimer = null;
+    await Future.wait<void>([
+      for (final source in _sources.values)
+        source.channel.repository.setForeground(foreground: foreground),
+    ]);
+    if (_closed || !_foreground) return;
+    _sources.values.where((source) => source.started).forEach(_publish);
+  }
 
   /// Throws [ArgumentError] for a channel outside the catalog.
   ConcordRepository repositoryFor(String channelId) =>
@@ -155,11 +166,6 @@ class RoomActivityRepository {
     if (source.started) return Future.value();
     final starting = source.starting;
     if (starting != null) return starting;
-    _activityTimer ??= Timer.periodic(_activityRefreshInterval, (_) {
-      _sources.values
-          .where((source) => source.started)
-          .forEach(_refreshInBackground);
-    });
     return source.starting = _initialize(source).whenComplete(() {
       source.starting = null;
     });
@@ -214,7 +220,7 @@ class RoomActivityRepository {
   }
 
   void _refreshInBackground(_ActivitySource source) {
-    if (_closed) return;
+    if (_closed || !_foreground) return;
     unawaited(
       _refresh(source).catchError((Object error, StackTrace stack) {
         _failed(source, error, stack);
@@ -285,6 +291,33 @@ class RoomActivityRepository {
       loadFailed: source.loadError != null,
     );
     _notify();
+    _scheduleActivityRefresh();
+  }
+
+  void _scheduleActivityRefresh() {
+    _activityTimer?.cancel();
+    _activityTimer = null;
+    if (_closed || !_foreground) return;
+    final now = _now();
+    int? next;
+    for (final source in _sources.values.where((source) => source.started)) {
+      final pending = source.channel.repository.pendingIds.toSet();
+      for (final message
+          in source.channel.repository.timeline(now: now).messages) {
+        if (pending.contains(message.id)) continue;
+        final boundary = message.createdAt > now + _maxFutureSkewSeconds
+            ? message.createdAt - _maxFutureSkewSeconds
+            : message.createdAt + _recentWindowSeconds + 1;
+        if (boundary > now && (next == null || boundary < next)) {
+          next = boundary;
+        }
+      }
+    }
+    if (next == null) return;
+    _activityTimer = Timer(Duration(seconds: next - now), () {
+      _activityTimer = null;
+      _sources.values.where((source) => source.started).forEach(_publish);
+    });
   }
 
   /// Durably records [messages] from others as read, starting the room first

@@ -9,6 +9,7 @@ import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -75,6 +76,19 @@ final Provider<RoomActivityRepository?> roomActivityRepositoryProvider =
       final authorityChanges = catalog.session?.changes.listen(
         (_) => activity.refreshModeration(),
       );
+      void synchronizeForeground(bool foreground) {
+        runDetached(
+          activity.setForeground(foreground: foreground),
+          'update room activity foreground state',
+          logName: 'RoomActivityRepository',
+          category: LogCategory.system,
+        );
+      }
+
+      synchronizeForeground(ref.read(appForegroundProvider));
+      ref.listen<bool>(appForegroundProvider, (_, foreground) {
+        synchronizeForeground(foreground);
+      });
       final close = ref.read(accountStateWriteBarrierProvider).register(
         account,
         () async {
