@@ -105,6 +105,10 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
       if (_hasStartedPlaying) {
         setState(() => _hasStartedPlaying = false);
       }
+      // A retained pause may still be in effect when the feed returns.
+      // Reuse the stable-pause debounce even if the native state stays quiet.
+      final current = widget.controller.state;
+      if (widget.isVisible && current.isPaused) _onState(current);
     }
   }
 

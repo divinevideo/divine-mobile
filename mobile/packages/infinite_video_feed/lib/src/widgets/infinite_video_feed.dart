@@ -1285,6 +1285,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
+    _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
     final controller = _controllers[_currentIndex];
@@ -2532,6 +2533,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _seekKick(int index, int positionMs) {
     final controller = _controllers[index];
     if (controller == null) return;
+    _subscriptions.resetLoopDetection(index);
     unawaited(controller.seekTo(Duration(milliseconds: positionMs)));
   }
   // coverage:ignore-end
@@ -2689,7 +2691,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         controller,
         endThreshold: _loopEndThreshold,
         startThreshold: _loopStartThreshold,
-        isCurrent: () => index == _currentIndex,
+        isCurrent: () => _isActive && index == _currentIndex,
         onLoopCompleted: () => widget.onVideoLoopCompleted!.call(index),
       );
     }
@@ -2704,6 +2706,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // not pause/play against real initialized platform controllers.
   void _onPageChanged(int index) {
     final previousIndex = _currentIndex;
+    _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);

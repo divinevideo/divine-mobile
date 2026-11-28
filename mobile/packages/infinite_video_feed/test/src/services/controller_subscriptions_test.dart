@@ -415,6 +415,126 @@ void main() {
         expect(loopFired, isFalse);
       });
 
+      for (final status in [PlaybackStatus.buffering, PlaybackStatus.paused]) {
+        test('disarms the loop when $status interrupts playback', () async {
+          final controller = FakeController();
+          var completed = 0;
+          subs.subscribeToAutoAdvance(
+            0,
+            controller,
+            endThreshold: const Duration(milliseconds: 200),
+            startThreshold: const Duration(milliseconds: 100),
+            isCurrent: () => true,
+            onLoopCompleted: () => completed++,
+          );
+
+          controller
+            ..pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(milliseconds: 9900),
+                duration: Duration(seconds: 10),
+              ),
+            )
+            ..pushState(
+              DivineVideoPlayerState(
+                status: status,
+                duration: const Duration(seconds: 10),
+              ),
+            )
+            ..pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(milliseconds: 50),
+                duration: Duration(seconds: 10),
+              ),
+            );
+          await pumpEventQueue();
+
+          expect(completed, 0);
+        });
+      }
+
+      test(
+        'does not count a position reset after a jump into the middle',
+        () async {
+          final controller = FakeController();
+          var completed = 0;
+          subs.subscribeToAutoAdvance(
+            0,
+            controller,
+            endThreshold: const Duration(milliseconds: 200),
+            startThreshold: const Duration(milliseconds: 100),
+            isCurrent: () => true,
+            onLoopCompleted: () => completed++,
+          );
+
+          controller
+            ..pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(milliseconds: 9900),
+                duration: Duration(seconds: 10),
+              ),
+            )
+            ..pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(seconds: 4),
+                duration: Duration(seconds: 10),
+              ),
+            )
+            ..pushState(
+              const DivineVideoPlayerState(
+                status: PlaybackStatus.playing,
+                position: Duration(milliseconds: 50),
+                duration: Duration(seconds: 10),
+              ),
+            );
+          await pumpEventQueue();
+
+          expect(completed, 0);
+        },
+      );
+
+      test('discards the end sample before a recovery seek', () async {
+        final controller = FakeController();
+        var completed = 0;
+
+        subs.subscribeToAutoAdvance(
+          0,
+          controller,
+          endThreshold: const Duration(milliseconds: 200),
+          startThreshold: const Duration(milliseconds: 100),
+          isCurrent: () => true,
+          onLoopCompleted: () => completed++,
+        );
+
+        const nearEnd = DivineVideoPlayerState(
+          status: PlaybackStatus.playing,
+          position: Duration(milliseconds: 9900),
+          duration: Duration(seconds: 10),
+        );
+        const nearStart = DivineVideoPlayerState(
+          status: PlaybackStatus.playing,
+          position: Duration(milliseconds: 50),
+          duration: Duration(seconds: 10),
+        );
+        controller.pushState(nearEnd);
+        await pumpEventQueue();
+
+        subs.resetLoopDetection(0);
+        controller.pushState(nearStart);
+        await pumpEventQueue();
+        expect(completed, 0);
+
+        controller
+          ..pushState(nearEnd)
+          ..pushState(nearStart);
+        await pumpEventQueue();
+        expect(completed, 1);
+      });
+
       test('does not fire when not current', () async {
         final controller = FakeController();
         var loopFired = false;

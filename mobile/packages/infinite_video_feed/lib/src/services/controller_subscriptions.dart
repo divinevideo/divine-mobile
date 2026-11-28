@@ -15,6 +15,7 @@ class ControllerSubscriptions {
   final _errors = <int, StreamSubscription<DivineVideoPlayerState>>{};
   final _errorChecks = <int, void Function({required bool handledByCommand})>{};
   final _autoAdvance = <int, StreamSubscription<DivineVideoPlayerState>>{};
+  final _loopEndSamples = <int, DivineVideoPlayerState>{};
 
   /// Subscribes to runtime playback errors. Calls [onError] with the
   /// structured [NativePlayerErrorCode] and raw message (both nullable) the
@@ -86,36 +87,38 @@ class ControllerSubscriptions {
   }) {
     unawaited(_autoAdvance[index]?.cancel());
 
-    final initialState = controller.state;
-    var armed = false;
-    var lastPosition = initialState.position;
+    resetLoopDetection(index);
 
-    final initialDuration = initialState.duration;
-    if (isCurrent() &&
-        initialState.isPlaying &&
-        initialDuration > Duration.zero &&
-        lastPosition >= initialDuration - endThreshold) {
-      armed = true;
+    void observe(DivineVideoPlayerState state) {
+      final previousEnd = _loopEndSamples.remove(index);
+      final duration = state.duration;
+      if (!isCurrent() || !state.isPlaying || duration <= Duration.zero) {
+        return;
+      }
+
+      // Keep the start and end windows from overlapping on short clips.
+      final halfDuration = duration ~/ 2;
+      final nearEnd = endThreshold < halfDuration ? endThreshold : halfDuration;
+      final nearStart = startThreshold < halfDuration
+          ? startThreshold
+          : halfDuration;
+      final position = state.position;
+      if (previousEnd != null &&
+          previousEnd.duration == duration &&
+          position <= nearStart &&
+          previousEnd.position > position) {
+        onLoopCompleted();
+      } else if (position >= duration - nearEnd) {
+        _loopEndSamples[index] = state;
+      }
     }
 
-    _autoAdvance[index] = controller.stateStream.listen((state) {
-      if (!isCurrent() || !state.isPlaying) return;
-
-      final position = state.position;
-      final duration = state.duration;
-
-      if (duration > Duration.zero && position >= duration - endThreshold) {
-        armed = true;
-      }
-
-      if (armed && position <= startThreshold && lastPosition > position) {
-        armed = false;
-        onLoopCompleted();
-      }
-
-      lastPosition = position;
-    });
+    observe(controller.state);
+    _autoAdvance[index] = controller.stateStream.listen(observe);
   }
+
+  /// Discards a pending loop observation when playback seeks or goes inactive.
+  void resetLoopDetection(int index) => _loopEndSamples.remove(index);
 
   /// Subscribes to the first dimension report (videoWidth/Height > 0) and
   /// auto-cancels itself once dimensions are known. Calls
@@ -180,6 +183,7 @@ class ControllerSubscriptions {
     unawaited(_errors.remove(index)?.cancel());
     _errorChecks.remove(index);
     unawaited(_autoAdvance.remove(index)?.cancel());
+    resetLoopDetection(index);
   }
 
   /// Cancels every subscription. Safe to call from `State.dispose`.
@@ -201,5 +205,6 @@ class ControllerSubscriptions {
       unawaited(s.cancel());
     }
     _autoAdvance.clear();
+    _loopEndSamples.clear();
   }
 }

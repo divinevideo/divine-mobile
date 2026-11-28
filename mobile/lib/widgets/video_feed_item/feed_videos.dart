@@ -4,6 +4,7 @@ import 'package:divine_video_player/divine_video_player.dart'
     hide PlaybackStatus;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -241,6 +242,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// reactions overlay that appears after a video's first loop.
   final _loopCompletions = StreamController<int>.broadcast();
 
+  static const _unattendedPlayLimit = 10;
+  int _playsSinceInteraction = 0;
+
+  /// Persists across route and app activity changes. Only an explicit play
+  /// or page action clears the pause, so reopening the feed cannot restart it.
+  bool _pausedForInactivity = false;
+
   /// Last error type reported per video.id to
   /// [VideoPlaybackStatusCubit]. Used to dedupe at the call site so
   /// `errorBuilder` rebuilds (orientation change, parent rebuild) don't
@@ -319,17 +327,18 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }.toList();
   }
 
-  /// Whether [video] may start playing: either it has no content-warning
-  /// gate, or the user already chose "View Anyway" for it.
+  /// Whether [video] may start after the inactivity and content-warning gates.
   bool _canAutoPlayVideo(VideoEvent video) =>
-      !shouldShowContentWarningOverlay(
-        contentWarningLabels: video.contentWarningLabels,
-        warnLabels: _effectiveWarnLabels(video),
-      ) ||
-      _revealedContentWarningVideoIds.contains(video.id);
+      !_pausedForInactivity &&
+      (!shouldShowContentWarningOverlay(
+            contentWarningLabels: video.contentWarningLabels,
+            warnLabels: _effectiveWarnLabels(video),
+          ) ||
+          _revealedContentWarningVideoIds.contains(video.id));
 
   /// Marks [videoId] as revealed and starts playback of the active video.
   void _revealContentWarning(String videoId) {
+    _allowPlaybackAfterInteraction();
     setState(() {
       _revealedContentWarningVideoIds.add(videoId);
     });
@@ -344,6 +353,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
+    _allowPlaybackAfterInteraction();
     await _feedKey.currentState?.animateToPage(index);
   }
 
@@ -450,11 +460,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _showPreviousVideo() {
+    _allowPlaybackAfterInteraction();
     final feed = _feedKey.currentState;
     if (feed != null) unawaited(feed.previousPage());
   }
 
   void _showNextVideo() {
+    _allowPlaybackAfterInteraction();
     final feed = _feedKey.currentState;
     if (feed != null) unawaited(feed.nextPage());
   }
@@ -465,6 +477,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _toggleMute() {
+    _recordPlaybackInteraction();
     final volume = context.read<VideoVolumeCubit>();
     final wasMuted = volume.state.isMuted;
     volume.toggleMute();
@@ -476,16 +489,42 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     );
   }
 
-  void _suppressAutoAdvance() => _autoAdvanceCubit.suppressForInteraction();
+  void _recordPlaybackInteraction() => _playsSinceInteraction = 0;
+
+  void _allowPlaybackAfterInteraction() {
+    _recordPlaybackInteraction();
+    _pausedForInactivity = false;
+  }
+
+  void _suppressAutoAdvance() {
+    _recordPlaybackInteraction();
+    _autoAdvanceCubit.suppressForInteraction();
+  }
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
+  /// The feed resumes an inactivity pause so its stopped playback monitors
+  /// restart with the current controller. Ordinary play taps use their
+  /// existing path.
+  bool _resumeFromPlaybackTap() {
+    final wasPausedForInactivity = _pausedForInactivity;
+    _allowPlaybackAfterInteraction();
+    _resumeAutoAdvanceAfterSwipe();
+    if (wasPausedForInactivity) {
+      _feedKey.currentState?.resumeCurrentPlayback();
+    }
+    return wasPausedForInactivity;
+  }
+
   bool _onEndSwipe(ScrollNotification notification) {
-    if (!widget.loadMoreOnEndSwipe ||
-        notification.depth != 0 ||
-        notification.metrics.axis != Axis.vertical) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
       return false;
     }
+    if (notification is ScrollStartNotification &&
+        notification.dragDetails != null) {
+      _allowPlaybackAfterInteraction();
+    }
+    if (!widget.loadMoreOnEndSwipe) return false;
     if (notification is ScrollStartNotification ||
         notification is ScrollEndNotification) {
       _requestedPageForDrag = false;
@@ -502,7 +541,18 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _handleVideoLoopCompleted(int currentIndex) {
+    if (_pausedForInactivity) return;
     _loopCompletions.add(currentIndex);
+    // Count before Auto can advance. The same budget spans automatic page
+    // changes and looping on one clip, so neither can play indefinitely.
+    if (++_playsSinceInteraction >= _unattendedPlayLimit) {
+      _pausedForInactivity = true;
+      _autoAdvanceCubit.clearPendingPaginationAdvance();
+      context.read<FeedImmersiveCubit?>()?.unpin();
+      _feedKey.currentState?.pauseCurrentPlayback();
+      return;
+    }
+
     // Reactions mode holds the viewer on every video, so Auto never advances.
     final reactionsEnabled =
         context.read<FeedReactionsCubit?>()?.state ?? false;
@@ -613,6 +663,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           listenWhen: (previous, current) =>
               !previous.enabled && current.enabled,
           listener: (_, _) {
+            _allowPlaybackAfterInteraction();
             _feedKey.currentState?.resumeCurrentPlayback();
           },
         ),
@@ -868,7 +919,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                             .where((loopedIndex) => loopedIndex == index)
                             .map((_) {}),
                         onSuppressAutoAdvance: _suppressAutoAdvance,
-                        onResumeAutoAdvance: _resumeAutoAdvanceAfterSwipe,
+                        onResumePlayback: _resumeFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
                         onAutomaticSkipToNextVideo: () =>
                             unawaited(_animateToPage(index + 1)),
@@ -883,9 +934,18 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         ),
       ),
     );
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onEndSwipe,
-      child: feed,
+    return Listener(
+      onPointerDown: (_) => _recordPlaybackInteraction(),
+      onPointerPanZoomStart: (_) => _recordPlaybackInteraction(),
+      onPointerSignal: (event) {
+        if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
+          _allowPlaybackAfterInteraction();
+        }
+      },
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onEndSwipe,
+        child: feed,
+      ),
     );
   }
 }
@@ -906,8 +966,8 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.showTopScrim,
     required this.loopCompletions,
     required this.playbackToggles,
+    required this.onResumePlayback,
     this.onSuppressAutoAdvance,
-    this.onResumeAutoAdvance,
     this.isAddYoursSeries = false,
   });
 
@@ -950,9 +1010,9 @@ class _Overlay extends ConsumerStatefulWidget {
 
   final VoidCallback? onSuppressAutoAdvance;
 
-  /// Called when a tap resumes playback, so Auto can be lifted out of the
-  /// suppression a preceding pause applied.
-  final VoidCallback? onResumeAutoAdvance;
+  /// Lifts Auto suppression and returns whether the feed has already resumed
+  /// the player for this explicit play request.
+  final bool Function() onResumePlayback;
 
   /// Where this item offers its play/pause to the Space key while it shows a
   /// player that a tap would play or pause.
@@ -1348,7 +1408,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
       // request to keep watching. Suppressing on both taps latched Auto off
       // after a pause and nothing lifted it until the next swipe.
       case PlayerTapAction.play:
-        widget.onResumeAutoAdvance?.call();
+        if (widget.onResumePlayback()) return;
         runDetached(
           controller.play(),
           'resume video playback',
