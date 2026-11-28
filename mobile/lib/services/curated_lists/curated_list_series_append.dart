@@ -67,7 +67,10 @@ extension _CuratedListSeriesAppend on CuratedListService {
     String episodeCoordinate,
   ) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
-    if (owner == null) return const SeriesAppendFailed();
+    if (owner == null) {
+      _logAppendFailed(seriesId, episodeCoordinate);
+      return const SeriesAppendFailed();
+    }
     if (!_isEpisodeBy(owner, episodeCoordinate)) {
       return const SeriesAppendInvalidEpisode();
     }
@@ -84,11 +87,27 @@ extension _CuratedListSeriesAppend on CuratedListService {
       allowOfflineDraft: true,
       cancelled: const SeriesAppendFailed(),
     );
-    if (result is SeriesEpisodeAppended ||
-        result is SeriesEpisodeAppendedLocally) {
-      await _forgetSeriesLookup('30005:$owner:${series.id}');
+    switch (result) {
+      case SeriesEpisodeAppended() || SeriesEpisodeAppendedLocally():
+        await _forgetSeriesLookup('30005:$owner:${series.id}');
+      case SeriesAppendFailed():
+        _logAppendFailed(series.authorScopedId, episodeCoordinate);
+      case SeriesEpisodeAlreadyInSeries() ||
+          SeriesAppendSeriesUnavailable() ||
+          SeriesAppendInvalidEpisode() ||
+          SeriesAppendUnauthenticated():
+        break;
     }
     return result;
+  }
+
+  /// A failed append leaves no other trace, and the publish flow carries on.
+  void _logAppendFailed(String seriesId, String episodeCoordinate) {
+    Log.warning(
+      'Episode $episodeCoordinate was not appended to series $seriesId',
+      name: 'CuratedListService',
+      category: LogCategory.system,
+    );
   }
 
   /// Runs in the series' mutation queue, after its relay read.
