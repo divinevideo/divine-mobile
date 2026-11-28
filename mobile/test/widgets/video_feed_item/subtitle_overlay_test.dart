@@ -109,6 +109,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Machine-translated'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsNothing);
       expect(find.text('Hello there'), findsOneWidget);
     });
 

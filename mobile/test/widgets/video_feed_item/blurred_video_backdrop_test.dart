@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
-import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -34,11 +34,16 @@ void main() {
       );
     }
 
-    testWidgets('renders $ClipRect wrapping $ImageFiltered', (tester) async {
+    testWidgets('renders the baked network poster without live filter layers', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildWidget());
 
-      expect(find.byType(ClipRect), findsOneWidget);
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(
+        tester.widget<Image>(find.byType(Image)).image,
+        isA<BakedPosterImage>(),
+      );
+      expect(find.byType(ImageFiltered), findsNothing);
     });
 
     testWidgets(
@@ -99,12 +104,15 @@ void main() {
     );
 
     testWidgets(
-      'falls back to the runtime blur when blurhash is empty',
+      'falls back to the baked poster when blurhash is empty',
       (tester) async {
         await tester.pumpWidget(buildWidget(blurhash: ''));
 
         expect(find.byType(BlurhashDisplay), findsNothing);
-        expect(find.byType(ImageFiltered), findsOneWidget);
+        expect(
+          tester.widget<Image>(find.byType(Image)).image,
+          isA<BakedPosterImage>(),
+        );
       },
     );
 
@@ -168,12 +176,21 @@ void main() {
           ),
         );
 
-        final image = tester.widget<ClipThumbnailImage>(
-          find.byType(ClipThumbnailImage),
+        final image = tester.widget<Image>(find.byType(Image));
+        final poster = image.image as BakedPosterImage;
+        final sized = poster.source as ResizeImage;
+        expect((sized.imageProvider as FileImage).file.path, '/tmp/poster.jpg');
+        expect(sized.policy, ResizeImagePolicy.fit);
+        expect(image.excludeFromSemantics, isTrue);
+        expect(
+          image.errorBuilder!(
+            tester.element(find.byType(Image)),
+            Exception(),
+            null,
+          ),
+          isA<SizedBox>(),
         );
-        expect(image.path, equals('/tmp/poster.jpg'));
-        expect(image.fit, equals(BoxFit.cover));
-        expect(find.byType(ImageFiltered), findsOneWidget);
+        expect(find.byType(ImageFiltered), findsNothing);
         expect(find.byType(VineCachedImage), findsNothing);
       },
     );
@@ -210,7 +227,7 @@ void main() {
           find.descendant(
             of: find.byType(BlurredVideoBackdrop),
             matching: find.ancestor(
-              of: find.byType(ImageFiltered),
+              of: find.byType(VineCachedImage),
               matching: find.byType(RepaintBoundary),
             ),
           ),
@@ -247,15 +264,14 @@ void main() {
       },
     );
 
-    testWidgets('uses $BoxFit cover with half opacity', (tester) async {
+    testWidgets('fills the band with the baked crop without a live opacity', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildWidget());
-
-      final image = tester.widget<VineCachedImage>(
-        find.byType(VineCachedImage),
-      );
-      expect(image.fit, equals(BoxFit.cover));
-      final opacity = tester.widget<Opacity>(find.byType(Opacity));
-      expect(opacity.opacity, equals(0.5));
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<BakedPosterImage>());
+      expect(image.fit, BoxFit.fill);
+      expect(find.byType(Opacity), findsNothing);
     });
 
     testWidgets('errorWidget renders $SizedBox shrink when image fails', (
@@ -284,8 +300,11 @@ void main() {
       ) async {
         await tester.pumpWidget(buildWidget(videoAspectRatio: 1));
 
-        expect(find.byType(ImageFiltered), findsNWidgets(2));
-        for (final blur in find.byType(ImageFiltered).evaluate()) {
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(find.byType(Opacity), findsNothing);
+        final posters = find.byType(VineCachedImage);
+        expect(posters, findsNWidgets(2));
+        for (final blur in posters.evaluate()) {
           var boundaries = 0;
           blur.visitAncestorElements((element) {
             if (element.widget is RepaintBoundary) boundaries++;

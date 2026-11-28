@@ -8,8 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 /// Blurred, tinted backdrop for chrome drawn over video.
 ///
-/// Every surface built on this widget blurs what is behind it by the same
-/// sigma. The tint defaults to scrim-30 in dark mode and the light
+/// With [blur] enabled, surfaces share the same blur sigma. The tint
+/// defaults to scrim-30 in dark mode and the light
 /// media-chrome surface in light mode; [color] overrides it.
 class MediaChromeBackdrop extends StatelessWidget {
   /// Creates a backdrop clipped to [borderRadius] behind [child].
@@ -17,6 +17,7 @@ class MediaChromeBackdrop extends StatelessWidget {
     required this.borderRadius,
     required this.child,
     this.color,
+    this.blur = true,
     this.border,
     this.boxShadow,
     super.key,
@@ -30,6 +31,9 @@ class MediaChromeBackdrop extends StatelessWidget {
 
   /// Tint painted over the blur, in place of the theme's media chrome.
   final Color? color;
+
+  /// Whether to sample the surface underneath the tint.
+  final bool blur;
 
   /// Optional outline painted on top of the tint.
   final BoxBorder? border;
@@ -54,20 +58,23 @@ class MediaChromeBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tint = DecoratedBox(
+      decoration: BoxDecoration(
+        color: color ?? backgroundOf(context),
+        borderRadius: borderRadius,
+        border: border,
+        boxShadow: boxShadow,
+      ),
+      child: child,
+    );
     return ClipRRect(
       borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: color ?? backgroundOf(context),
-            borderRadius: borderRadius,
-            border: border,
-            boxShadow: boxShadow,
-          ),
-          child: child,
-        ),
-      ),
+      child: blur
+          ? BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: tint,
+            )
+          : tint,
     );
   }
 }

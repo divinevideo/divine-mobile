@@ -76,6 +76,7 @@ class _SubtitleCueStreamPillState extends ConsumerState<SubtitleCueStreamPill> {
             final display = snapshot.data ?? const _SubtitleCueDisplay.hidden();
             if (display.text == null) return const SizedBox.shrink();
             return CaptionPill(
+              blur: false,
               text: display.text!,
               label: track.isMachineTranslated
                   ? context.l10n.subtitleMachineTranslated

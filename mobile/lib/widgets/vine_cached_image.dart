@@ -52,6 +52,7 @@ class VineCachedImage extends StatefulWidget {
     this.memCacheWidth,
     this.memCacheHeight,
     this.resizePolicy = ResizeImagePolicy.exact,
+    this.imageProviderBuilder,
     this.fadeInDuration = const Duration(milliseconds: 500),
     this.fadeOutDuration = const Duration(milliseconds: 1000),
     this.onImageDimensionsResolved,
@@ -73,6 +74,10 @@ class VineCachedImage extends StatefulWidget {
   /// arbitrary source inside a layout box can use [ResizeImagePolicy.fit] to
   /// preserve its aspect ratio while limiting both dimensions.
   final ResizeImagePolicy resizePolicy;
+
+  /// Optionally transforms the sized cache provider before it is resolved.
+  final ImageProvider<Object> Function(ImageProvider<Object>)?
+  imageProviderBuilder;
   final Duration fadeInDuration;
   final Duration fadeOutDuration;
 
@@ -110,15 +115,16 @@ class _VineCachedImageState extends State<VineCachedImage> {
       widget.imageUrl,
       cacheManager: _activeImageCache,
     );
-    if (widget.memCacheWidth == null && widget.memCacheHeight == null) {
-      return provider;
-    }
-    return ResizeImage(
-      provider,
-      width: widget.memCacheWidth,
-      height: widget.memCacheHeight,
-      policy: widget.resizePolicy,
-    );
+    final ImageProvider<Object> sized =
+        widget.memCacheWidth == null && widget.memCacheHeight == null
+        ? provider
+        : ResizeImage(
+            provider,
+            width: widget.memCacheWidth,
+            height: widget.memCacheHeight,
+            policy: widget.resizePolicy,
+          );
+    return widget.imageProviderBuilder?.call(sized) ?? sized;
   }
 
   @override
@@ -133,7 +139,8 @@ class _VineCachedImageState extends State<VineCachedImage> {
     if (oldWidget.imageUrl != widget.imageUrl ||
         oldWidget.memCacheWidth != widget.memCacheWidth ||
         oldWidget.memCacheHeight != widget.memCacheHeight ||
-        oldWidget.resizePolicy != widget.resizePolicy) {
+        oldWidget.resizePolicy != widget.resizePolicy ||
+        oldWidget.imageProviderBuilder != widget.imageProviderBuilder) {
       _resolveImageStream();
     }
   }

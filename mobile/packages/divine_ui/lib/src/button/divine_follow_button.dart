@@ -1,4 +1,5 @@
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/icon/shadowed_divine_icon.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -168,7 +169,8 @@ class _FollowBadge extends StatelessWidget {
         ),
         // Both glyphs are exported from the Figma component with the disc as
         // their box, so drawing them at the disc's size places them exactly.
-        child: DivineIcon(
+        child: ShadowedDivineIcon(
+          shadows: const [],
           icon: _isFollow
               ? DivineIconName.followPlus
               : DivineIconName.followCheck,

@@ -1,0 +1,120 @@
+// ABOUTME: Bakes a static cover-cropped, dimmed poster for a letterbox band.
+// ABOUTME: The ordinary Flutter image cache shares equal bands and owns disposal.
+
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+
+/// A different crop or blur radius in bitmap pixels needs a different image.
+typedef BakedPosterKey = ({Object source, Size layout, int width, int height});
+
+/// Transforms the source's first decoded frame into the finished band. Keeping
+/// the original provider's completer preserves its loading and cancellation.
+class BakedPosterImage extends ImageProvider<BakedPosterKey> {
+  const BakedPosterImage(this.source, this.layout, this.width, this.height);
+
+  final ImageProvider<Object> source;
+  final Size layout;
+  final int width;
+  final int height;
+
+  @override
+  Future<BakedPosterKey> obtainKey(ImageConfiguration configuration) => source
+      .obtainKey(configuration)
+      .then(
+        (key) => (source: key, layout: layout, width: width, height: height),
+      );
+
+  @override
+  ImageStreamCompleter loadImage(
+    BakedPosterKey key,
+    ImageDecoderCallback decode,
+  ) {
+    final stream = source.loadImage(
+      key.source,
+      (buffer, {getTargetSize}) async =>
+          _PosterCodec(await decode(buffer, getTargetSize: getTargetSize), key),
+    );
+    // Like ResizeImage, evict the derived key as well if a load fails so that
+    // a subsequent mount can retry.
+    stream.addEphemeralErrorListener((_, _) {
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+    });
+    return stream;
+  }
+}
+
+class _PosterCodec implements ui.Codec {
+  _PosterCodec(this.source, this.key);
+
+  final ui.Codec source;
+  final BakedPosterKey key;
+
+  @override
+  int get frameCount => 1;
+
+  @override
+  int get repetitionCount => 0;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    final frame = await source.getNextFrame();
+    try {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      final bounds = Rect.fromLTWH(
+        0,
+        0,
+        key.width.toDouble(),
+        key.height.toDouble(),
+      );
+      final sourceSize = Size(
+        frame.image.width.toDouble(),
+        frame.image.height.toDouble(),
+      );
+      final crop = applyBoxFit(BoxFit.cover, sourceSize, key.layout).source;
+      // Crop in logical coordinates first. The capped output may have a
+      // different aspect ratio, so each axis needs its own sigma.
+      canvas
+        ..saveLayer(
+          bounds,
+          Paint()
+            ..imageFilter = ui.ImageFilter.blur(
+              sigmaX: 30 * key.width / key.layout.width,
+              sigmaY: 30 * key.height / key.layout.height,
+            ),
+        )
+        ..drawImageRect(
+          frame.image,
+          Alignment.center.inscribe(crop, Offset.zero & sourceSize),
+          bounds,
+          Paint()
+            ..color = const Color(0x80FFFFFF)
+            ..filterQuality = FilterQuality.medium,
+        )
+        ..restore();
+      final picture = recorder.endRecording();
+      try {
+        return _PosterFrame(picture.toImageSync(key.width, key.height));
+      } finally {
+        picture.dispose();
+      }
+    } finally {
+      frame.image.dispose();
+    }
+  }
+
+  @override
+  void dispose() => source.dispose();
+}
+
+class _PosterFrame implements ui.FrameInfo {
+  _PosterFrame(this.image);
+
+  @override
+  final ui.Image image;
+
+  @override
+  Duration get duration => Duration.zero;
+}
