@@ -948,12 +948,14 @@ class NostrClient {
           : PublishTracker.defaultSettleWindow;
       final reconnecting = clock.stopwatch()..start();
       var abandoned = false;
-      await retryDisconnectedRelays().timeout(
-        timeout - reserve,
-        onTimeout: () {
-          abandoned = true;
-        },
-      );
+      await _relayManager
+          .retryDisconnectedRelays(forPublish: true)
+          .timeout(
+            timeout - reserve,
+            onTimeout: () {
+              abandoned = true;
+            },
+          );
       final left = timeout - reconnecting.elapsed;
       sendTimeout = left.isNegative ? Duration.zero : left;
       if (abandoned) {

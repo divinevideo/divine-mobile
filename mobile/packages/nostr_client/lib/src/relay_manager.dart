@@ -540,7 +540,53 @@ class RelayManager {
   /// deadline, while late dial results continue updating their own relay
   /// status (#7091). A relay that is already being dialled is joined rather
   /// than redialled, so no sweep opens a second socket to it (#8991).
-  Future<void> retryDisconnectedRelays() {
+  Future<void> retryDisconnectedRelays({bool forPublish = false}) async {
+    // Publish recovery can promote a spare while an idle sweep is already
+    // waiting on the retained relay. Keep ordinary retries in their sweep.
+    final fallback = forPublish ? _recoverSuspendedWriter() : null;
+    final retry = _retryUnsuspendedRelays();
+    if (fallback == null) return retry;
+    await Future.any([
+      retry,
+      fallback.then<void>((connected) async {
+        if (!connected) await retry;
+      }),
+    ]);
+  }
+
+  Future<bool>? _publishWriterRecovery;
+
+  Future<bool>? _recoverSuspendedWriter() {
+    if (_disposed) return null;
+    final running = _publishWriterRecovery;
+    if (running != null) return running;
+    final url = _configuredRelays.where((url) {
+      return _relayPool.isConnectionSuspended(url) &&
+          _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
+    }).firstOrNull;
+    if (url == null ||
+        _relayPool.activeRelays().any(
+          (relay) => relay.relayStatus.writeAccess,
+        )) {
+      return null;
+    }
+
+    // Replacing this socket releases its suspension. It remains eligible for
+    // retries while backgrounded so this upload can carry on.
+    final recovery =
+        _dial(
+              url,
+              failureMessage: 'Publish relay reconnection failed',
+            )
+            .then((connected) {
+              _notifyStatusChange();
+              return connected;
+            })
+            .whenComplete(() => _publishWriterRecovery = null);
+    return _publishWriterRecovery = recovery;
+  }
+
+  Future<void> _retryUnsuspendedRelays() {
     final inFlight = _retryInFlight;
     if (inFlight != null) return _waitForRetrySweep(inFlight);
     _retryDeadline = clock.now().add(reconnectSweepBudget);

@@ -1356,13 +1356,17 @@ void main() {
         when(
           () => mockRelayManager.hasWritableRelayConnecting,
         ).thenReturn(false);
-        when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {});
+        when(
+          () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
+        ).thenAnswer((_) async {});
 
         final outcome = await client.publishEventAwaitOk(event);
 
         expect(outcome.failed, isTrue);
         expect(outcome.eventId, equals(event.id));
-        verify(mockRelayManager.retryDisconnectedRelays).called(1);
+        verify(
+          () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
+        ).called(1);
         verifyNever(
           () => mockNostr.sendEventAwaitOk(
             any(),
@@ -1382,7 +1386,7 @@ void main() {
             () => mockRelayManager.hasWritableRelayConnecting,
           ).thenReturn(false);
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;
@@ -1427,7 +1431,9 @@ void main() {
           when(() => mockRelayManager.connectedRelays).thenAnswer(
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 4));
             connected = true;
           });
@@ -1468,7 +1474,9 @@ void main() {
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
           // One relay comes up; the others are still dialling when time is up.
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 2));
             connected = true;
             await Completer<void>().future;
@@ -1509,7 +1517,7 @@ void main() {
             () => mockRelayManager.hasWritableRelayConnecting,
           ).thenReturn(false);
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(forPublish: true),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;

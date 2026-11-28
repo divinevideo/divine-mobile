@@ -50,11 +50,16 @@ Event _note(String url) => Event(
 /// later, on the socket the request arrived on. A socket the client closed
 /// meanwhile never delivers that answer.
 class _Socket extends Relay {
-  _Socket(String url, {required this.stored, this.connects = true})
-    : super(url, RelayStatus(url));
+  _Socket(
+    String url, {
+    required this.stored,
+    this.connects = true,
+    this.dialGate,
+  }) : super(url, RelayStatus(url));
 
   final Event stored;
   final bool connects;
+  final Future<void>? dialGate;
 
   /// Every REQ id this object wrote to a socket, in order.
   final List<String> reqs = [];
@@ -68,6 +73,7 @@ class _Socket extends Relay {
 
   @override
   Future<bool> doConnect() async {
+    if (dialGate != null) await dialGate;
     if (!connects) {
       relayStatus.connected = ClientConnected.disconnect;
       return false;
@@ -161,6 +167,7 @@ class _Harness {
     FakeAsync async, {
     List<String> relays = const [_poolUrl],
     Set<String> failRedial = const {},
+    Map<String, Future<void>> redialGates = const {},
   }) {
     final dialled = <String, List<_Socket>>{};
     final temps = <_Socket>[];
@@ -181,6 +188,7 @@ class _Harness {
           url,
           stored: _note(url),
           connects: !(redial && failRedial.contains(url)),
+          dialGate: redial ? redialGates[url] : null,
         );
         (dialled[url] ??= []).add(socket);
         return socket;
@@ -266,6 +274,44 @@ _Publish _startPublish(FakeAsync async, _Harness h) {
 
 void main() {
   group('$NostrClient publish during SDK reconnect', () {
+    test('an awaited background publish recovers a suspended writer', () {
+      fakeAsync((async) {
+        final retainedDial = Completer<void>();
+        final harness = _Harness.start(
+          async,
+          relays: [_poolUrl, _otherPoolUrl],
+          failRedial: {_poolUrl},
+          redialGates: {_poolUrl: retainedDial.future},
+        );
+        final client = harness.client;
+        addTearDown(client.dispose);
+        client.suspendIdleRelayConnections();
+        async.flushMicrotasks();
+        expect(
+          harness.latest(_otherPoolUrl).relayStatus.connected,
+          ClientConnected.disconnect,
+        );
+
+        unawaited(harness.latest(_poolUrl).disconnect());
+        unawaited(client.retryDisconnectedRelays());
+        async.flushMicrotasks();
+        expect(client.connectedRelayCount, 0);
+        expect(
+          harness.dialled[_otherPoolUrl],
+          hasLength(1),
+          reason: 'idle retry leaves the spare dormant',
+        );
+
+        final publish = _startPublish(async, harness);
+        async.elapse(_answerDelay);
+
+        expect(publish.outcome?.acceptedBy, [_otherPoolUrl]);
+        expect(harness.dialled[_otherPoolUrl], hasLength(2));
+        retainedDial.complete();
+        async.flushMicrotasks();
+      });
+    });
+
     test('uses the handshaking socket without opening a second dial', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       final url = 'ws://127.0.0.1:${server.port}';
