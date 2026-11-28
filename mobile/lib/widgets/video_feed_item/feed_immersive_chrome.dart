@@ -65,7 +65,13 @@ class _FeedImmersiveChromeState extends State<FeedImmersiveChrome> {
     // so the chrome swaps with it at once instead of fading.
     final swapsWithCopy = _wasLanded != null && _wasLanded != landed;
     _wasLanded = landed;
-    if (swapsWithCopy) _fullyVisible = !hidden;
+    // A feed page that is not the current one mutes its tickers, so a fade
+    // there would never run: a neighbour would keep pinned chrome showing
+    // into a swipe, or stay hidden and blocked after an unpin. It takes the
+    // end state at once instead.
+    final fadeCanRun = TickerMode.valuesOf(context).enabled;
+    final switchesAtOnce = swapsWithCopy || !fadeCanRun;
+    if (switchesAtOnce) _fullyVisible = !hidden;
     final chrome = IgnorePointer(
       // Blocked immediately on the way out, and until the fade completes on
       // the way back in — the chrome is never tappable while invisible.
@@ -73,7 +79,7 @@ class _FeedImmersiveChromeState extends State<FeedImmersiveChrome> {
       child: AnimatedOpacity(
         opacity: hidden ? 0.0 : 1.0,
         // Reduced motion gets the same end state without the cross-fade.
-        duration: MediaQuery.disableAnimationsOf(context) || swapsWithCopy
+        duration: MediaQuery.disableAnimationsOf(context) || switchesAtOnce
             ? Duration.zero
             : kFeedImmersiveFadeDuration,
         curve: Curves.easeOut,

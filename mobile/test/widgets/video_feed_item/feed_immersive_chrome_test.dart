@@ -1,7 +1,7 @@
 // ABOUTME: Widget tests for FeedImmersiveChrome.
 // ABOUTME: Covers fading + pointer-blocking against the cubit, the
-// ABOUTME: no-provider fallback, the reduced-motion instant switch, and the
-// ABOUTME: copy that flies with a grid tile's picture.
+// ABOUTME: no-provider fallback, the reduced-motion and muted-page instant
+// ABOUTME: switches, and the copy that flies with a grid tile's picture.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -17,6 +17,7 @@ Future<void> _pumpChrome(
   WidgetTester tester, {
   FeedImmersiveCubit? cubit,
   bool disableAnimations = false,
+  bool tickersEnabled = true,
   ValueListenable<VideoTileFlightPhase>? phase,
   ValueListenable<VideoTileFlightFrame?>? flight,
   VoidCallback? onTap,
@@ -48,15 +49,25 @@ Future<void> _pumpChrome(
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: disableAnimations),
-        child: cubit == null
-            ? chrome
-            : BlocProvider<FeedImmersiveCubit>.value(
-                value: cubit,
-                child: chrome,
-              ),
+        child: TickerMode(
+          enabled: tickersEnabled,
+          child: cubit == null
+              ? chrome
+              : BlocProvider<FeedImmersiveCubit>.value(
+                  value: cubit,
+                  child: chrome,
+                ),
+        ),
       ),
     ),
   );
+}
+
+/// Pumps the frames that deliver a cubit change to the chrome, without
+/// letting any time pass for a fade to run in.
+Future<void> _pumpCubitChange(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump();
 }
 
 double _opacityOf(WidgetTester tester) =>
@@ -223,6 +234,74 @@ void main() {
         tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).duration,
         equals(Duration.zero),
       );
+    });
+
+    group('on a feed page whose tickers are muted', () {
+      testWidgets('hides the chrome at once when it is pinned', (
+        tester,
+      ) async {
+        final cubit = FeedImmersiveCubit();
+        addTearDown(cubit.close);
+        var taps = 0;
+
+        await _pumpChrome(
+          tester,
+          cubit: cubit,
+          tickersEnabled: false,
+          onTap: () => taps++,
+        );
+        cubit.pin();
+        await _pumpCubitChange(tester);
+
+        expect(_paintedOpacityOf(tester), equals(0.0));
+        expect(_ignoringPointer(tester), isTrue);
+
+        await tester.tap(find.text('chrome'), warnIfMissed: false);
+        await tester.pump();
+        expect(taps, isZero);
+      });
+
+      testWidgets('shows a tappable chrome at once when it is unpinned', (
+        tester,
+      ) async {
+        final cubit = FeedImmersiveCubit()..pin();
+        addTearDown(cubit.close);
+        var taps = 0;
+
+        await _pumpChrome(
+          tester,
+          cubit: cubit,
+          tickersEnabled: false,
+          onTap: () => taps++,
+        );
+        expect(_paintedOpacityOf(tester), equals(0.0));
+        expect(_ignoringPointer(tester), isTrue);
+
+        cubit.unpin();
+        await _pumpCubitChange(tester);
+
+        expect(_paintedOpacityOf(tester), equals(1.0));
+        expect(_ignoringPointer(tester), isFalse);
+        await tester.tap(find.text('chrome'));
+        await tester.pump();
+        expect(taps, equals(1));
+      });
+
+      testWidgets('still fades once the page ticks again', (tester) async {
+        final cubit = FeedImmersiveCubit();
+        addTearDown(cubit.close);
+
+        await _pumpChrome(tester, cubit: cubit, tickersEnabled: false);
+        await _pumpChrome(tester, cubit: cubit);
+        cubit.pin();
+        await _pumpCubitChange(tester);
+        await tester.pump(kFeedImmersiveFadeDuration ~/ 2);
+
+        expect(_paintedOpacityOf(tester), allOf(greaterThan(0), lessThan(1)));
+
+        await tester.pumpAndSettle();
+        expect(_paintedOpacityOf(tester), equals(0.0));
+      });
     });
 
     group('while a grid tile picture flies over the player', () {
