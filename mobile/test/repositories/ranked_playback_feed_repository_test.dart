@@ -170,6 +170,47 @@ void main() {
     });
 
     test(
+      'refreshes ranking for explicit feedback received in flight',
+      () async {
+        final feedback = StreamController<ClassicFeedFeedback>.broadcast();
+        addTearDown(feedback.close);
+        final initialRanking = Completer<List<VideoEvent>>();
+        final seeds = <String?>[];
+        final repository = RankedPlaybackFeedRepository(
+          source: source,
+          sourceRepository: originalFeed(),
+          initialVideoId: anchor.id,
+          feedback: feedback.stream,
+          loadRanking: (seed) async {
+            seeds.add(seed);
+            return seeds.length == 1 ? initialRanking.future : [last];
+          },
+        );
+        addTearDown(repository.dispose);
+        await repository
+            .watchView(source)
+            .firstWhere((list) => list.isNotEmpty);
+        repository.activateVideo(prepared);
+        feedback.add(
+          ClassicFeedInteraction(
+            videoId: prepared.id,
+            signal: ClassicFeedSignal.positive,
+          ),
+        );
+        await pumpEventQueue();
+        expect(seeds, [anchor.id]);
+        initialRanking.complete([second]);
+        await pumpEventQueue();
+
+        expect(seeds, [anchor.id, prepared.id]);
+        expect(
+          await repository.watchView(source).first,
+          [anchor, prepared, first, last, second],
+        );
+      },
+    );
+
+    test(
       'revocation restores original ordering beyond the prepared clip',
       () async {
         final privacy = StreamController<void>.broadcast(sync: true);

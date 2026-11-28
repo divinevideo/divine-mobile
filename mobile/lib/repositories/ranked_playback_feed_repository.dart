@@ -51,6 +51,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   String? _seedVideoId;
   int? _furthestIndex;
   bool _rankingInFlight = false;
+  bool _rankingRefreshPending = false;
   bool _disposed = false;
   bool _revoked = false;
 
@@ -164,11 +165,26 @@ class RankedPlaybackFeedRepository implements FeedRepository {
   }
 
   Future<void> _refreshRanking() async {
-    if (_disposed || _revoked || _rankingInFlight) return;
+    if (_disposed || _revoked) return;
+    if (_rankingInFlight) {
+      _rankingRefreshPending = true;
+      return;
+    }
     _rankingInFlight = true;
     try {
+      do {
+        _rankingRefreshPending = false;
+        await _loadLatestRanking();
+      } while (_rankingRefreshPending && !_disposed && !_revoked);
+    } finally {
+      _rankingInFlight = false;
+    }
+  }
+
+  Future<void> _loadLatestRanking() async {
+    try {
       final ranked = await _loadRanking(_seedVideoId);
-      if (_disposed || _revoked) return;
+      if (_disposed || _revoked || _rankingRefreshPending) return;
       _ranking = ranked.map((video) => video.feedDedupKey).toList();
       _reorder();
     } on Object catch (error, stackTrace) {
@@ -179,8 +195,6 @@ class RankedPlaybackFeedRepository implements FeedRepository {
         category: LogCategory.video,
         stackTrace: stackTrace,
       );
-    } finally {
-      _rankingInFlight = false;
     }
   }
 
