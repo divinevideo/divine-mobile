@@ -481,7 +481,8 @@ class CuratedListService extends ChangeNotifier {
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
-  /// (#8105). Appending an episode the series holds publishes nothing.
+  /// (#8105). Appending an episode the series holds publishes nothing. The
+  /// series is read from the relays before it is changed.
   Future<SeriesAppendResult> appendToSeries(
     String seriesId,
     String episodeCoordinate,

@@ -127,7 +127,8 @@ extension _CuratedListDraftRecovery on CuratedListService {
 
   /// Saves [updatedList] and, while signed in, publishes it. True means it was
   /// sent, or with [confirmed] that a relay accepted it; signed out, only that
-  /// it was saved. An offline draft is saved but not sent, and returns false.
+  /// it was saved. Signed in, an offline draft is saved but not sent, and
+  /// returns false.
   Future<bool> _commitListMutation(
     CuratedList updatedList, {
     bool confirmed = false,

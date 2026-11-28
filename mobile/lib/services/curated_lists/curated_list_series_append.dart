@@ -58,8 +58,9 @@ final class SeriesAppendUnauthenticated extends SeriesAppendResult {
 
 /// The episode was not appended: the cache was unavailable or awaiting
 /// recovery, the series could not be read safely or changed, or the account
-/// changed. If the service stops, the account changes or saving throws
-/// mid-append, the episode may already be saved, or accepted by a relay.
+/// changed. If the service stops or the account changes mid-append, the
+/// episode may already be saved, or accepted by a relay. If saving throws,
+/// it may still be in this device's unsaved copy of the series.
 final class SeriesAppendFailed extends SeriesAppendResult {
   const SeriesAppendFailed();
 }

@@ -732,7 +732,8 @@ class CuratedListRepository {
   final Map<String, Future<CuratedList?>> _seriesReads = {};
 
   /// Counts [forgetSeries] calls, so a relay read that started before one
-  /// does not cache the revision it read.
+  /// does not cache the revision it read. It counts every series, so a read
+  /// of another series in flight skips its cache write too.
   int _seriesForgets = 0;
 
   /// The last cache write or delete of each series, by cache key. Each change
