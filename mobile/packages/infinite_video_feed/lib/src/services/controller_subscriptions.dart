@@ -67,9 +67,9 @@ class ControllerSubscriptions {
   void recheckPlaybackErrors(int index, {bool handledByCommand = false}) =>
       _errorChecks[index]?.call(handledByCommand: handledByCommand);
 
-  /// Subscribes to loop-completion detection. Fires [onLoopCompleted] when
-  /// the playback position resets from near the reported duration back to
-  /// near zero.
+  /// Calls [onLoopCompleted] on a native completion update, or when
+  /// consecutive playing samples move from near the reported duration back
+  /// to near zero.
   ///
   /// The duration is the clip's, so a feed that caps playback with a native
   /// clip end already reports the capped length here — detection needs no
@@ -91,10 +91,13 @@ class ControllerSubscriptions {
 
     void observe(DivineVideoPlayerState state) {
       final previousEnd = _loopEndSamples.remove(index);
-      final duration = state.duration;
-      if (!isCurrent() || !state.isPlaying || duration <= Duration.zero) {
+      if (!isCurrent()) return;
+      if (state.didCompleteLoop) {
+        onLoopCompleted();
         return;
       }
+      final duration = state.duration;
+      if (!state.isPlaying || duration <= Duration.zero) return;
 
       // Keep the start and end windows from overlapping on short clips.
       final halfDuration = duration ~/ 2;

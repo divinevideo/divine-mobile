@@ -792,7 +792,10 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                               ),
                             ),
                           ),
-                          const FeedModeSwitch(),
+                          FeedModeSwitch(
+                            onInteraction: () => _feedVideosKey.currentState
+                                ?.recordPlaybackInteraction(),
+                          ),
                         ],
                       ),
                     ),

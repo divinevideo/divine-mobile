@@ -1130,6 +1130,36 @@ void main() {
         expect(states[1].status, equals(PlaybackStatus.paused));
       });
 
+      test(
+        'delivers a completed loop once without storing the pulse',
+        () async {
+          final states = <DivineVideoPlayerState>[];
+          controller.stateStream.listen(states.add);
+
+          eventController.add({
+            'status': 'buffering',
+            'positionMs': 6000,
+            'didCompleteLoop': true,
+          });
+          await pumpEventQueue();
+
+          expect(states.single.didCompleteLoop, isTrue);
+          expect(controller.state.isBuffering, isTrue);
+          expect(controller.state.didCompleteLoop, isFalse);
+          expect(controller.state, isNot(states.single));
+
+          eventController
+            ..add({'status': 'buffering', 'positionMs': 0})
+            ..add({'status': 'playing', 'positionMs': 100});
+          await pumpEventQueue();
+
+          expect(
+            states.map((state) => state.didCompleteLoop),
+            [true, false, false],
+          );
+        },
+      );
+
       test('completes firstFrameRendered on first frame', () async {
         var completed = false;
         unawaited(

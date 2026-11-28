@@ -415,6 +415,55 @@ void main() {
         expect(loopFired, isFalse);
       });
 
+      test('counts one native lap even when it rearms the buffer', () async {
+        final controller = FakeController();
+        var completed = 0;
+        var current = false;
+        subs.subscribeToAutoAdvance(
+          0,
+          controller,
+          endThreshold: const Duration(milliseconds: 200),
+          startThreshold: const Duration(milliseconds: 100),
+          isCurrent: () => current,
+          onLoopCompleted: () => completed++,
+        );
+        const completion = DivineVideoPlayerState(
+          status: PlaybackStatus.buffering,
+          position: Duration(milliseconds: 10000),
+          duration: Duration(seconds: 10),
+          didCompleteLoop: true,
+        );
+
+        controller.pushState(completion);
+        await pumpEventQueue();
+        expect(completed, 0);
+
+        current = true;
+        controller
+          ..pushState(
+            const DivineVideoPlayerState(
+              status: PlaybackStatus.playing,
+              position: Duration(milliseconds: 9900),
+              duration: Duration(seconds: 10),
+            ),
+          )
+          ..pushState(completion);
+        await pumpEventQueue();
+        expect(completed, 1);
+
+        // The next playing sample can also look like a wrap on a warm lap.
+        // It must not increment the count again.
+        controller.pushState(
+          const DivineVideoPlayerState(
+            status: PlaybackStatus.playing,
+            position: Duration(milliseconds: 50),
+            duration: Duration(seconds: 10),
+          ),
+        );
+        await pumpEventQueue();
+        expect(completed, 1);
+      });
+
       for (final status in [PlaybackStatus.buffering, PlaybackStatus.paused]) {
         test('disarms the loop when $status interrupts playback', () async {
           final controller = FakeController();

@@ -353,7 +353,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
-    _allowPlaybackAfterInteraction();
+    recordPlaybackInteraction();
     await _feedKey.currentState?.animateToPage(index);
   }
 
@@ -460,13 +460,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _showPreviousVideo() {
-    _allowPlaybackAfterInteraction();
+    recordPlaybackInteraction();
     final feed = _feedKey.currentState;
     if (feed != null) unawaited(feed.previousPage());
   }
 
   void _showNextVideo() {
-    _allowPlaybackAfterInteraction();
+    recordPlaybackInteraction();
     final feed = _feedKey.currentState;
     if (feed != null) unawaited(feed.nextPage());
   }
@@ -477,7 +477,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _toggleMute() {
-    _recordPlaybackInteraction();
+    recordPlaybackInteraction();
     final volume = context.read<VideoVolumeCubit>();
     final wasMuted = volume.state.isMuted;
     volume.toggleMute();
@@ -489,15 +489,17 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     );
   }
 
-  void _recordPlaybackInteraction() => _playsSinceInteraction = 0;
+  /// Starts a fresh playback budget after input, including actions in feed
+  /// chrome rendered outside this widget. A paused video remains paused.
+  void recordPlaybackInteraction() => _playsSinceInteraction = 0;
 
   void _allowPlaybackAfterInteraction() {
-    _recordPlaybackInteraction();
+    recordPlaybackInteraction();
     _pausedForInactivity = false;
   }
 
   void _suppressAutoAdvance() {
-    _recordPlaybackInteraction();
+    recordPlaybackInteraction();
     _autoAdvanceCubit.suppressForInteraction();
   }
 
@@ -522,7 +524,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
     if (notification is ScrollStartNotification &&
         notification.dragDetails != null) {
-      _allowPlaybackAfterInteraction();
+      recordPlaybackInteraction();
     }
     if (!widget.loadMoreOnEndSwipe) return false;
     if (notification is ScrollStartNotification ||
@@ -738,6 +740,14 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
+            if (_pausedForInactivity &&
+                !isProgrammaticActivation &&
+                _programmaticActivationIndex == null) {
+              // The feed checked its gate before reporting the page change.
+              // Open it now that a manual move actually reached another page.
+              _allowPlaybackAfterInteraction();
+              _feedKey.currentState?.resumeCurrentPlayback();
+            }
             final source = _trafficSourceFor(video);
             if (!isProgrammaticActivation &&
                 video.feedDedupKey != widget.messageVideoKey &&
@@ -935,11 +945,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       ),
     );
     return Listener(
-      onPointerDown: (_) => _recordPlaybackInteraction(),
-      onPointerPanZoomStart: (_) => _recordPlaybackInteraction(),
+      onPointerDown: (_) => recordPlaybackInteraction(),
+      onPointerPanZoomStart: (_) => recordPlaybackInteraction(),
       onPointerSignal: (event) {
         if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
-          _allowPlaybackAfterInteraction();
+          recordPlaybackInteraction();
         }
       },
       child: NotificationListener<ScrollNotification>(

@@ -2405,7 +2405,7 @@ internal class DivineVideoPlayerInstance(
         sendStateUpdate()
     }
 
-    private fun sendStateUpdate() {
+    private fun sendStateUpdate(didCompleteLoop: Boolean = false) {
         if (isResettingPlayer) return
         val exoPlayer = player ?: return
         val sink = eventSink ?: return
@@ -2423,7 +2423,7 @@ internal class DivineVideoPlayerInstance(
 
         val statusString = when {
             exoPlayer.playerError != null -> "error"
-            exoPlayer.playbackState == Player.STATE_BUFFERING -> "buffering"
+            didCompleteLoop || exoPlayer.playbackState == Player.STATE_BUFFERING -> "buffering"
             exoPlayer.playbackState == Player.STATE_ENDED -> "completed"
             exoPlayer.playbackState == Player.STATE_IDLE -> "idle"
             exoPlayer.isPlaying -> "playing"
@@ -2448,6 +2448,7 @@ internal class DivineVideoPlayerInstance(
             "pixelWidthHeightRatio" to layout.pixelWidthHeightRatio,
             "rotationDegrees" to layout.rotationDegrees,
         )
+        if (didCompleteLoop) map["didCompleteLoop"] = true
         if (statusString == "paused" && pendingGlobalStartMs <= 0) {
             shownGlobalPlaybackMs(exoPlayer)?.let { map["shownPositionMs"] = it }
         } else if (exoPlayer.isPlaying && pictureAdvancing) {
@@ -2711,8 +2712,13 @@ internal class DivineVideoPlayerInstance(
                 bufferingStallReported = false
             }
             if (playbackState == Player.STATE_ENDED && loopsBySeeking) {
-                // Start the next lap by hand. Dart is not told the clip
-                // completed, as it is not under a repeat mode.
+                // Start the next lap by hand. Report a lap completion before
+                // the restart seek can emit buffering or a new position.
+                if (!restartingLap && player?.playWhenReady == true &&
+                    seekCompletionResult == null && pendingGlobalStartMs <= 0
+                ) {
+                    sendStateUpdate(didCompleteLoop = true)
+                }
                 restartingLap = true
                 // Anchor the fade in at the lap's start, as handleSeekTo does
                 // at its target: a seek is not a stream change, so nothing

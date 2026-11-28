@@ -18,7 +18,14 @@ import 'package:openvine/widgets/video_feed_item/feed_immersive_chrome.dart';
 /// on top of video content. It includes a gradient background
 /// that fades from semi-transparent black to transparent.
 class FeedModeSwitch extends StatelessWidget {
-  const FeedModeSwitch({this.isPreviewMode = false, super.key});
+  const FeedModeSwitch({
+    this.isPreviewMode = false,
+    this.onInteraction,
+    super.key,
+  });
+
+  /// Reports activation of the picker or its settings controls.
+  final VoidCallback? onInteraction;
 
   /// When true, displays a static "For You" label without requiring
   /// [VideoFeedBloc] or feature-flag providers in the widget tree.
@@ -67,7 +74,9 @@ class FeedModeSwitch extends StatelessWidget {
                       builder: (context, state) => _FeedModeContent(
                         onTap: () => _showFeedModeBottomSheet(context, state),
                         label: _labelForSource(state, context.l10n),
-                        trailing: const FeedSettingsMenu(),
+                        trailing: FeedSettingsMenu(
+                          onInteraction: onInteraction,
+                        ),
                       ),
                     ),
             ),
@@ -81,6 +90,7 @@ class FeedModeSwitch extends StatelessWidget {
     BuildContext context,
     VideoFeedBlocState state,
   ) async {
+    onInteraction?.call();
     final l10n = context.l10n;
     final sources = _selectableSources(state);
     final selected = await context.showVideoPausingSelectionMenu(
