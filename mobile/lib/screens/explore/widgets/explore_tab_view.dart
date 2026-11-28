@@ -10,6 +10,7 @@ import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
 import 'package:openvine/screens/explore/tabs/featured_videos_tab.dart';
 import 'package:openvine/screens/explore/widgets/explore_buffered_videos_banner.dart';
 import 'package:openvine/screens/explore/widgets/featured_campaign_gate.dart';
+import 'package:openvine/widgets/active_tab_bar_view.dart';
 import 'package:openvine/widgets/categories_tab.dart';
 import 'package:openvine/widgets/classic_vines_tab.dart';
 import 'package:openvine/widgets/for_you_tab.dart';
@@ -39,7 +40,7 @@ class ExploreTabView extends StatelessWidget {
     final featured = tabsState.featuredTab;
     return Stack(
       children: [
-        TabBarView(
+        ActiveTabBarView(
           controller: controller,
           // Children are derived from the same ordered name list the tab bar
           // uses, so a tab spliced in at a configured anchor cannot desync

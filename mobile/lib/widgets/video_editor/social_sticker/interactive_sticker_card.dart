@@ -13,6 +13,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_text_scope.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/poll_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_animation_activity.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 /// One of the latest answers or replies an Add yours or replies sticker
@@ -698,7 +699,9 @@ class _CyclingThumbnail extends StatefulWidget {
 }
 
 class _CyclingThumbnailState extends State<_CyclingThumbnail>
-    with SingleTickerProviderStateMixin {
+    with
+        SingleTickerProviderStateMixin,
+        StickerAnimationActivity<_CyclingThumbnail> {
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: repliesThumbnailFade,
@@ -760,6 +763,9 @@ class _CyclingThumbnailState extends State<_CyclingThumbnail>
   }
 
   @override
+  void onStickerActivityChanged() => _syncTimer(_withThumbnail.length);
+
+  @override
   void didUpdateWidget(_CyclingThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!listEquals(oldWidget.responses, widget.responses)) _sync();
@@ -798,7 +804,11 @@ class _CyclingThumbnailState extends State<_CyclingThumbnail>
       }
     }
     if (_current == null || _reduceMotion) _showNewest();
-    if (_reduceMotion || withThumbnail.length < 2) {
+    _syncTimer(withThumbnail.length);
+  }
+
+  void _syncTimer(int thumbnailCount) {
+    if (!stickerAnimationActive || _reduceMotion || thumbnailCount < 2) {
       _timer?.cancel();
       _timer = null;
     } else {

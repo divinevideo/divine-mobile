@@ -695,6 +695,28 @@ void main() {
         expect(tester.widget<Text>(timeLeft).data, isNot(equals(before)));
       });
 
+      testWidgets('pauses the countdown while the feed item is inactive', (
+        tester,
+      ) async {
+        final countdown = _countdown(
+          clock.now().add(const Duration(seconds: 10)),
+        );
+        await pump(tester, [countdown], isActive: false);
+        final timeLeft = find.textContaining(RegExp(r'^00:00:\d{2}$'));
+        int secondsLeft() =>
+            int.parse(tester.widget<Text>(timeLeft).data!.split(':').last);
+        final before = secondsLeft();
+        expect(before, greaterThan(3));
+
+        await tester.pump(const Duration(seconds: 3));
+        expect(secondsLeft(), before);
+
+        await pump(tester, [countdown]);
+        expect(secondsLeft(), before - 3);
+        await tester.pump(const Duration(seconds: 1));
+        expect(secondsLeft(), before - 4);
+      });
+
       testWidgets('draws a countdown without a button where no reminder '
           'can be set', (tester) async {
         final countdown = _countdown(

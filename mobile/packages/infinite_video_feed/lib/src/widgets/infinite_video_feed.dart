@@ -2595,7 +2595,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         itemCount: widget.videos.length,
         itemBuilder: (context, index) => ValueListenableBuilder<int>(
           valueListenable: _pageRevision(index),
-          builder: (context, _, _) => _buildPage(context, index),
+          builder: (context, _, _) => TickerMode(
+            enabled: widget.isActive && index == _currentIndex,
+            child: _buildPage(context, index),
+          ),
         ),
       ),
     );

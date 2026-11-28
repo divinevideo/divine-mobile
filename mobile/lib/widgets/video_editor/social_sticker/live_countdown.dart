@@ -7,6 +7,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/sticker_animation_activity.dart';
 
 /// The time [left] on a countdown, as its sticker shows it in the player and
 /// on the editor canvas: whole days, then hours, minutes and seconds, such as
@@ -52,20 +53,32 @@ class LiveCountdown extends StatefulWidget {
   State<LiveCountdown> createState() => _LiveCountdownState();
 }
 
-class _LiveCountdownState extends State<LiveCountdown> {
+class _LiveCountdownState extends State<LiveCountdown>
+    with StickerAnimationActivity<LiveCountdown> {
   Timer? _ticker;
 
   @override
-  void initState() {
-    super.initState();
-    _startTicking();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTimer();
+  }
+
+  @override
+  void onStickerActivityChanged() {
+    _syncTimer();
+    // Re-read the actual end time when the app returns, even if the
+    // countdown ended in the background.
+    if (stickerAnimationActive) setState(() {});
   }
 
   @override
   void didUpdateWidget(LiveCountdown oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A countdown moved to a later end ticks again, even once it was over.
-    if (oldWidget.end != widget.end) _startTicking();
+    if (oldWidget.end != widget.end) {
+      _stopTimer();
+      _syncTimer();
+    }
   }
 
   @override
@@ -76,11 +89,17 @@ class _LiveCountdownState extends State<LiveCountdown> {
 
   Duration get _left => (widget.end ?? clock.now()).difference(clock.now());
 
-  void _startTicking() {
+  void _syncTimer() {
+    if (stickerAnimationActive && _left > Duration.zero) {
+      _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    } else {
+      _stopTimer();
+    }
+  }
+
+  void _stopTimer() {
     _ticker?.cancel();
-    _ticker = _left > Duration.zero
-        ? Timer.periodic(const Duration(seconds: 1), (_) => _tick())
-        : null;
+    _ticker = null;
   }
 
   void _tick() {
@@ -88,8 +107,7 @@ class _LiveCountdownState extends State<LiveCountdown> {
     setState(() {});
     if (_left > Duration.zero) return;
     // Over: the date stays as it is from here on.
-    _ticker?.cancel();
-    _ticker = null;
+    _stopTimer();
   }
 
   String? _timeLeft(BuildContext context) {

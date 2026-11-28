@@ -76,6 +76,7 @@ import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 part 'profile_header_floating_badges.dart';
 part 'profile_header_identity.dart';

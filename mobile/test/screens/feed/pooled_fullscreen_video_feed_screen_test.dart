@@ -1347,6 +1347,8 @@ void main() {
         when(() => mockBloc.state).thenReturn(next);
         stateController.add(next);
         await tester.pump();
+        // The stream can deliver after the first pump if the feed is idle.
+        await tester.pump();
         expect(find.byType(ReelReplyBridge), findsNothing);
         expect(
           tester.widget<FeedVideos>(find.byType(FeedVideos)).isActive,
@@ -2610,6 +2612,28 @@ void main() {
           expect(pill.isVisible, isFalse);
         },
       );
+
+      testWidgets('a hidden loading pill stops scheduling frames', (
+        tester,
+      ) async {
+        Future<void> pumpPill({required bool visible}) => tester.pumpWidget(
+          testMaterialApp(home: LoadingMorePill(isVisible: visible)),
+        );
+
+        await pumpPill(visible: true);
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+        await pumpPill(visible: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 220));
+
+        expect(tester.binding.transientCallbackCount, 0);
+
+        await pumpPill(visible: true);
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, greaterThan(0));
+      });
 
       testWidgets(
         'LoadingMorePill renders localized feedLoadingMore copy when visible',

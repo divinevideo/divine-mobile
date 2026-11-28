@@ -8,6 +8,7 @@ import 'package:divine_video_player/src/linux/linux_video_player_backend.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,6 +38,35 @@ class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
 class _MockCancellable extends Mock implements CancellableCacheOperation {
   @override
   Stream<int> get progressBytes => const Stream.empty();
+}
+
+class _LoadingTicker extends StatefulWidget {
+  const _LoadingTicker({required this.onTick});
+
+  final VoidCallback onTick;
+
+  @override
+  State<_LoadingTicker> createState() => _LoadingTickerState();
+}
+
+class _LoadingTickerState extends State<_LoadingTicker>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((_) => widget.onTick())..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }
 
 class _NativePlayerHarness {
@@ -1616,6 +1646,68 @@ void main() {
 
         // Feed should still be mounted with either loading or error content.
         expect(find.byType(InfiniteVideoFeed), findsOneWidget);
+      });
+
+      testWidgets('only the visible active page ticks while loading', (
+        tester,
+      ) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install(
+          playerIds: const [0, 1],
+          firstFrameRenderedOnListen: false,
+        );
+        final videos = [_makeVideo('current'), _makeVideo('neighbour')];
+        final ticks = [0, 0];
+
+        Future<void> pumpFeed({required bool active}) => tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              videos: videos,
+              cache: cache,
+              isActive: active,
+              prefetchCount: 0,
+              preloadGracePeriod: Duration.zero,
+              loadingBuilder:
+                  (_, index, {required isSquare, required hasSourceFailure}) =>
+                      _LoadingTicker(onTick: () => ticks[index]++),
+            ),
+          ),
+        );
+
+        try {
+          await pumpFeed(active: true);
+          await tester.pump();
+          expect(
+            find.byType(_LoadingTicker, skipOffstage: false),
+            findsNWidgets(2),
+          );
+
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.first, greaterThan(0));
+          expect(ticks.last, 0);
+
+          final pageView = tester.widget<PageView>(find.byType(PageView));
+          pageView.controller!.jumpToPage(1);
+          await tester.pump();
+          final firstPageTicks = ticks.first;
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.first, firstPageTicks);
+          expect(ticks.last, greaterThan(0));
+
+          await pumpFeed(active: false);
+          final secondPageTicks = ticks.last;
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.last, secondPageTicks);
+
+          await pumpFeed(active: true);
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(ticks.last, greaterThan(secondPageTicks));
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+          await harness.dispose();
+        }
       });
 
       for (final isSquare in [true, false]) {

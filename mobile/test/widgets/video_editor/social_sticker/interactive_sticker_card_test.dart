@@ -7,7 +7,9 @@ import 'dart:ui' as ui;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:file/local.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -489,6 +491,7 @@ void main() {
       Future<void> pumpThumbnails(
         WidgetTester tester, {
         bool reduceMotion = false,
+        ValueListenable<bool>? tickersEnabled,
       }) async {
         picture = (await tester.runAsync(_writePng))!;
         final cache = createMockMediaCacheManager();
@@ -504,6 +507,14 @@ void main() {
           MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => tickersEnabled == null
+                ? child!
+                : ValueListenableBuilder(
+                    valueListenable: tickersEnabled,
+                    builder: (_, enabled, child) =>
+                        TickerMode(enabled: enabled, child: child!),
+                    child: child,
+                  ),
             home: Builder(
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(
@@ -586,6 +597,66 @@ void main() {
 
         expect(thumbnail(a), findsNothing);
         expect(thumbnail(b), findsOneWidget);
+      });
+
+      testWidgets('holds the current picture while its tickers are muted', (
+        tester,
+      ) async {
+        final tickersEnabled = ValueNotifier(true);
+        addTearDown(tickersEnabled.dispose);
+        await pumpThumbnails(tester, tickersEnabled: tickersEnabled);
+        await load(tester, [a, b]);
+        expect(thumbnail(a), findsOneWidget);
+
+        tickersEnabled.value = false;
+        await tester.pump();
+        await tester.pump(repliesThumbnailInterval);
+        expect(thumbnail(b), findsNothing);
+
+        tickersEnabled.value = true;
+        await tester.pump();
+        await tester.pump(repliesThumbnailInterval);
+        await tester.pumpAndSettle();
+        expect(thumbnail(b), findsOneWidget);
+        expect(thumbnail(a), findsNothing);
+      });
+
+      testWidgets('cancels thumbnail timer callbacks in the background', (
+        tester,
+      ) async {
+        Future<void> setLifecycle(AppLifecycleState state) =>
+            tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              SystemChannels.lifecycle.name,
+              SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+              (_) {},
+            );
+        await setLifecycle(AppLifecycleState.resumed);
+        addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+        var ticks = 0;
+        await runZoned(
+          () async {
+            await pumpThumbnails(tester);
+            await load(tester, [a, b]);
+            expect(thumbnail(a), findsOneWidget);
+
+            await setLifecycle(AppLifecycleState.paused);
+            await tester.pump(repliesThumbnailInterval);
+            expect(ticks, 0);
+
+            await setLifecycle(AppLifecycleState.resumed);
+            await tester.pump(repliesThumbnailInterval);
+            await tester.pumpAndSettle();
+            expect(ticks, 1);
+            expect(thumbnail(b), findsOneWidget);
+          },
+          zoneSpecification: ZoneSpecification(
+            createPeriodicTimer: (self, parent, zone, duration, callback) =>
+                parent.createPeriodicTimer(zone, duration, (timer) {
+                  if (duration == repliesThumbnailInterval) ticks++;
+                  callback(timer);
+                }),
+          ),
+        );
       });
 
       testWidgets('shows the next one only once its picture is loaded', (

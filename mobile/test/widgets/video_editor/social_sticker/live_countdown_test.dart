@@ -1,8 +1,11 @@
 // ABOUTME: Tests the countdown that counts down every second in the player and
 // ABOUTME: on the editor canvas, and how it writes the time left.
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -42,14 +45,18 @@ void main() {
       WidgetTester tester, {
       required DateTime? end,
       ValueListenable<bool>? showDate,
+      bool tickersEnabled = true,
     }) => tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: LiveCountdown(
-          end: end,
-          showDate: showDate,
-          builder: (_, timeLeft) => Text(timeLeft ?? _date),
+        home: TickerMode(
+          enabled: tickersEnabled,
+          child: LiveCountdown(
+            end: end,
+            showDate: showDate,
+            builder: (_, timeLeft) => Text(timeLeft ?? _date),
+          ),
         ),
       ),
     );
@@ -70,6 +77,63 @@ void main() {
 
         await tester.pump(const Duration(seconds: 2));
         expect(find.text('1 day 02:03:02'), findsOneWidget);
+      });
+
+      testWidgets('stops ticking with muted tickers and catches up on return', (
+        tester,
+      ) async {
+        final end = clock.now().add(const Duration(seconds: 10));
+        await pump(tester, end: end);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('00:00:09'), findsOneWidget);
+
+        await pump(tester, end: end, tickersEnabled: false);
+        await tester.pump(const Duration(seconds: 3));
+        expect(find.text('00:00:09'), findsOneWidget);
+
+        await pump(tester, end: end);
+        expect(find.text('00:00:06'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text('00:00:05'), findsOneWidget);
+      });
+
+      testWidgets('cancels timer callbacks while the app is backgrounded', (
+        tester,
+      ) async {
+        Future<void> setLifecycle(AppLifecycleState state) =>
+            tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              SystemChannels.lifecycle.name,
+              SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+              (_) {},
+            );
+        await setLifecycle(AppLifecycleState.resumed);
+        addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+        var ticks = 0;
+        final end = clock.now().add(const Duration(seconds: 10));
+        await runZoned(
+          () async {
+            await pump(tester, end: end);
+            await tester.pump(const Duration(seconds: 1));
+            expect(ticks, 1);
+
+            await setLifecycle(AppLifecycleState.paused);
+            await tester.pump(const Duration(seconds: 3));
+            expect(ticks, 1);
+
+            await setLifecycle(AppLifecycleState.resumed);
+            await tester.pump();
+            expect(find.text('00:00:06'), findsOneWidget);
+            await tester.pump(const Duration(seconds: 1));
+            expect(ticks, 2);
+          },
+          zoneSpecification: ZoneSpecification(
+            createPeriodicTimer: (self, parent, zone, duration, callback) =>
+                parent.createPeriodicTimer(zone, duration, (timer) {
+                  ticks++;
+                  callback(timer);
+                }),
+          ),
+        );
       });
 
       testWidgets('the date once it is over', (tester) async {
