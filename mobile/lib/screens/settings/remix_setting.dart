@@ -82,12 +82,14 @@ class RemixSettingView extends StatelessWidget {
             DivineSnackbarContainer.snackBar(message, error: true),
           );
       },
-      // The switch defaults to on, so showing it before the stored answer is
-      // read would tell a creator who blocked remixing that it is allowed.
-      child: switch (state.loadStatus) {
-        RemixSettingsLoadStatus.ready => SettingsSearchTarget(
-          id: SettingsSearchItem.remixSettingAllowTitle.name,
-          child: DivineSwitchTile(
+      // One target across load states, so a row still loading is revealed and
+      // the highlight carries on when it loads instead of firing again.
+      child: SettingsSearchTarget(
+        id: SettingsSearchItem.remixSettingAllowTitle.name,
+        // The switch defaults to on, so showing it before the stored answer is
+        // read would tell a creator who blocked remixing that it is allowed.
+        child: switch (state.loadStatus) {
+          RemixSettingsLoadStatus.ready => DivineSwitchTile(
             leadingIcon: DivineIconName.filmSlate,
             title: SettingsSearchItem.remixSettingAllowTitle.title(
               context.l10n,
@@ -102,14 +104,14 @@ class RemixSettingView extends StatelessWidget {
                       .setAllowVideoReuse(value)
                 : null,
           ),
-        ),
-        RemixSettingsLoadStatus.failure => const _RemixSettingLoadFailure(),
-        RemixSettingsLoadStatus.loading => const _RemixSettingLoading(),
-        // No account or profile repository yet, so no read has started. A
-        // spinner here would turn forever; the row appears once the provider
-        // re-keys the cubit with something to read.
-        RemixSettingsLoadStatus.initial => const SizedBox.shrink(),
-      },
+          RemixSettingsLoadStatus.failure => const _RemixSettingLoadFailure(),
+          RemixSettingsLoadStatus.loading => const _RemixSettingLoading(),
+          // No account or profile repository yet, so no read has started. A
+          // spinner here would turn forever; the row appears once the provider
+          // re-keys the cubit with something to read.
+          RemixSettingsLoadStatus.initial => const SizedBox.shrink(),
+        },
+      ),
     );
   }
 }
