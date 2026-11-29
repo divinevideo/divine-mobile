@@ -14,6 +14,10 @@ import 'relay_base_web.dart' if (dart.library.io) 'relay_base_io.dart';
 /// Default interval for native WebSocket ping/pong liveness checks.
 const defaultWebSocketPingInterval = Duration(seconds: 30);
 
+/// How long a connection that received nothing must have lasted for a
+/// transport close to clear the self-heal budget.
+const _quietConnectionStableAfter = Duration(seconds: 90);
+
 /// Connection state for the WebSocket
 enum ConnectionState { disconnected, connecting, connected }
 
@@ -515,8 +519,8 @@ class WebSocketConnectionManager {
     if (age < config.baseReconnectDelay) return false;
     if (_receivedMessageOnThisConnection) return true;
     // An actual transport close after a long quiet connection gets a fresh
-    // budget. An opt-in idle drop never resets it.
-    return age >= const Duration(seconds: 90);
+    // budget; the caller keeps an opt-in idle drop from ever resetting it.
+    return age >= _quietConnectionStableAfter;
   }
 
   /// Disconnect from the WebSocket server
