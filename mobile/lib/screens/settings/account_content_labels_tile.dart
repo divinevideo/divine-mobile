@@ -1,5 +1,5 @@
 // ABOUTME: Reusable settings tile for account-level content self-labels.
-// ABOUTME: Used by Content & Safety and legacy content preferences routes.
+// ABOUTME: Used by Create & share and the legacy content preferences screen.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
