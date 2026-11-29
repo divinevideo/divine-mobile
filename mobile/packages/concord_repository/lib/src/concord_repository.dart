@@ -156,6 +156,9 @@ class ConcordRepository {
   Stream<void> get changes => _changes.stream;
   StreamSubscription<Map<String, dynamic>>? _subscription;
   Timer? _expiryTimer;
+  // Deadlines come from message data. A longer single wait overflows
+  // Duration on native and fires at once on the web, so wait in steps.
+  static const _maxDeadlineWait = Duration(days: 7);
   final _legacyExpirations = <String, int?>{};
   bool _legacyExpiryLoaded = false;
   bool _foreground = true;
@@ -202,9 +205,9 @@ class ConcordRepository {
       if (next == null || expiry < next) next = expiry;
     }
     if (next == null) return;
-    final seconds = next - _now();
+    final seconds = (next - _now()).clamp(0, _maxDeadlineWait.inSeconds);
     _expiryTimer = Timer(
-      Duration(seconds: seconds < 0 ? 0 : seconds),
+      Duration(seconds: seconds),
       () {
         _expiryTimer = null;
         unawaited(

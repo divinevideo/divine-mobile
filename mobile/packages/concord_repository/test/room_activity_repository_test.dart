@@ -11,6 +11,7 @@ final String _own = schnorr.getPublicKey('01'.padLeft(64, '0'));
 final String _other = schnorr.getPublicKey('02'.padLeft(64, '0'));
 final String _third = schnorr.getPublicKey('03'.padLeft(64, '0'));
 const _now = 200000;
+const _maxWait = Duration(days: 7);
 
 class _Relay implements RelayGateway {
   final events = StreamController<Map<String, dynamic>>.broadcast();
@@ -511,6 +512,80 @@ void main() {
         expect(async.pendingTimers, isEmpty);
         unawaited(activity.close());
         async.flushMicrotasks();
+      });
+    });
+
+    group('distant deadlines', () {
+      // Checked before elapsing: a timer that refires at once would hang
+      // elapse rather than fail it.
+      final waitsInSteps = everyElement(
+        isA<FakeTimer>().having(
+          (timer) => timer.duration,
+          'duration',
+          allOf(greaterThan(Duration.zero), lessThanOrEqualTo(_maxWait)),
+        ),
+      );
+
+      void expectSteadyWait(int expiresAt) {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = RoomActivityRepository(
+            ownPubkey: _own,
+            channels: [room.source],
+            now: () => _now + async.elapsed.inSeconds,
+          );
+          unawaited(room.seed([room.message('a', expiresAt: expiresAt)]));
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(async.pendingTimers, waitsInSteps);
+
+          async.elapse(_maxWait);
+          expect(async.pendingTimers, waitsInSteps);
+          expect(activity.summaries[room.channelId]!.unreadCount, 1);
+          unawaited(activity.close());
+          async.flushMicrotasks();
+        });
+      }
+
+      test(
+        'an expiry weeks away waits in capped steps',
+        () => expectSteadyWait(_now + const Duration(days: 30).inSeconds),
+      );
+
+      test(
+        'an out-of-range expiry still waits instead of firing at once',
+        () => expectSteadyWait(10000000000000),
+      );
+
+      test('a message dated weeks ahead waits in capped steps', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = RoomActivityRepository(
+            ownPubkey: _own,
+            channels: [room.source],
+            now: () => _now + async.elapsed.inSeconds,
+          );
+          unawaited(
+            room.seed([
+              room.message(
+                'a',
+                createdAt: _now + const Duration(days: 30).inSeconds,
+              ),
+            ]),
+          );
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.latestMessage, isNull);
+          expect(async.pendingTimers, waitsInSteps);
+
+          async.elapse(_maxWait);
+          expect(async.pendingTimers, waitsInSteps);
+          expect(activity.summaries[room.channelId]!.latestMessage, isNull);
+          unawaited(activity.close());
+          async.flushMicrotasks();
+        });
       });
     });
   });

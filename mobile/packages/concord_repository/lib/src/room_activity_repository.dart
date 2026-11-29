@@ -109,6 +109,10 @@ class RoomActivityRepository {
   // as current, allowing for a sender whose clock runs fast.
   static const int _maxFutureSkewSeconds = 15 * 60;
 
+  // A sender chooses its own created_at, and the web fires a wait longer
+  // than about 24 days at once, so a distant boundary is reached in steps.
+  static const int _maxDeadlineWaitSeconds = 7 * 24 * 60 * 60;
+
   Map<String, RoomActivitySummary> get summaries =>
       Map.unmodifiable(_summaries);
   Stream<void> get changes => _changes.stream;
@@ -323,7 +327,8 @@ class RoomActivityRepository {
       }
     }
     if (next == null) return;
-    _activityTimer = Timer(Duration(seconds: next - now), () {
+    final seconds = (next - now).clamp(0, _maxDeadlineWaitSeconds);
+    _activityTimer = Timer(Duration(seconds: seconds), () {
       _activityTimer = null;
       _sources.values.where((source) => source.started).forEach(_publish);
     });
