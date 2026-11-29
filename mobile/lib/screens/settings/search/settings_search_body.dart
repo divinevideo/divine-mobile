@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +7,8 @@ import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Adds local search to Settings, offering only items whose requirement holds.
 class SettingsSearchBody extends ConsumerStatefulWidget {
@@ -77,7 +77,12 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
   @override
   void dispose() {
     _controller.dispose();
-    unawaited(_cubit.close());
+    runDetached(
+      _cubit.close(),
+      'close settings search',
+      logName: 'SettingsSearchView',
+      category: LogCategory.ui,
+    );
     super.dispose();
   }
 
@@ -139,12 +144,17 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
                           key: ValueKey(entry.id),
                           title: entry.title,
                           subtitle: entry.breadcrumb,
-                          onTap: () async {
+                          onTap: () {
                             FocusScope.of(context).unfocus();
                             final item = SettingsSearchItem.values.byName(
                               entry.id,
                             );
-                            await context.push<void>(item.location);
+                            runDetached(
+                              context.push<void>(item.location),
+                              'open settings search result',
+                              logName: 'SettingsSearchView',
+                              category: LogCategory.ui,
+                            );
                           },
                         );
                       },
