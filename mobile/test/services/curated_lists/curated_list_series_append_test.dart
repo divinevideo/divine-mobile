@@ -449,7 +449,7 @@ void main() {
 
           final result = await service.appendToSeries(series.id, _episode1);
 
-          verifyNever(() => client.publishEvent(any()));
+          verifyNever(() => client.publishEventAwaitOk(any()));
 
           expect(
             (result as SeriesEpisodeAlreadyInSeries).series.seriesEpisodes,
@@ -605,19 +605,6 @@ void main() {
           expect(forgotten, isEmpty);
         });
 
-        test('when saving the series throws', () async {
-          final service = await buildService();
-          final series = await createSeries(service);
-          storage.throwOnWriteHolding = _episode1;
-
-          final result = await service.appendToSeries(series.id, _episode1);
-
-          expect(storage.throwOnWriteHolding, isNull);
-          expect(result, isA<SeriesAppendFailed>());
-          expect(sent, hasLength(1));
-          expect(forgotten, isEmpty);
-        });
-
         test('when no account is signed in', () async {
           final service = await buildService();
           final series = await createSeries(service);
@@ -637,6 +624,27 @@ void main() {
           final result = await service.appendToSeries(series.id, _episode1);
 
           expect(result, isA<SeriesAppendFailed>());
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+      });
+
+      group('when saving the series throws', () {
+        test('fails without saving or publishing the episode', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          storage.throwOnWriteHolding = _episode1;
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(storage.throwOnWriteHolding, isNull);
+          expect(result, isA<SeriesAppendFailed>());
+          expect(
+            (await savedLists())
+                .singleWhere((list) => list.id == series.id)
+                .videoEventIds,
+            isEmpty,
+          );
           expect(sent, hasLength(1));
           expect(forgotten, isEmpty);
         });
