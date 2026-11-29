@@ -174,7 +174,7 @@ void main() {
         );
         expect(display.blurhash, equals(testBlurhash));
         expect(display.opacity, equals(0.5));
-        // The runtime-blur fallback (and its saveLayers) must not mount.
+        // The poster fallback must not mount.
         expect(find.byType(ImageFiltered), findsNothing);
         expect(find.byType(Opacity), findsNothing);
         expect(find.byType(VineCachedImage), findsNothing);

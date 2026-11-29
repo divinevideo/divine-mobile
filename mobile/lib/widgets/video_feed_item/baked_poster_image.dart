@@ -1,4 +1,4 @@
-// ABOUTME: Bakes a static cover-cropped, dimmed poster for a letterbox band.
+// ABOUTME: Bakes a cropped, blurred, dimmed poster bitmap for a letterbox band.
 // ABOUTME: The ordinary Flutter image cache shares equal bands and owns disposal.
 
 import 'dart:async';
@@ -9,7 +9,8 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// A different crop or blur radius in bitmap pixels needs a different image.
+/// Cache key for [BakedPosterImage]: a different crop or blur radius in
+/// bitmap pixels needs a different image.
 typedef BakedPosterKey = ({Object source, Size layout, int width, int height});
 
 /// Transforms the source's first decoded frame into the finished band. Keeping
@@ -24,9 +25,16 @@ class BakedPosterImage extends ImageProvider<BakedPosterKey> {
   /// Opacity baked into the band: the 50% the old `Opacity` layer drew.
   static const double opacity = 128 / 255;
 
+  /// The provider whose first decoded frame is baked.
   final ImageProvider<Object> source;
+
+  /// Logical band size: sets the crop's shape and the blur's scale.
   final Size layout;
+
+  /// Baked bitmap width in pixels.
   final int width;
+
+  /// Baked bitmap height in pixels.
   final int height;
 
   @override
@@ -96,8 +104,9 @@ class _PosterCodec implements ui.Codec {
         frame.image.height.toDouble(),
       );
       final crop = applyBoxFit(BoxFit.cover, sourceSize, key.layout).source;
-      // Crop in logical coordinates first. The capped output may have a
-      // different aspect ratio, so each axis needs its own sigma.
+      // The crop keeps the logical band's shape, but each bitmap axis is
+      // capped on its own, so the bitmap can be squashed: each axis needs its
+      // own sigma.
       canvas
         ..saveLayer(
           bounds,

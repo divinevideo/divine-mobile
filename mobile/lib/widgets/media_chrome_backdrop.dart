@@ -1,4 +1,4 @@
-// ABOUTME: Frosted backdrop shared by chrome that floats over video:
+// ABOUTME: Tinted, optionally frosted backdrop for chrome over video:
 // ABOUTME: the playback toggles pill and the closed-caption pill.
 
 import 'dart:ui';
@@ -6,11 +6,11 @@ import 'dart:ui';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Blurred, tinted backdrop for chrome drawn over video.
+/// Tinted backdrop for chrome drawn over video, blurred unless [blur] is off.
 ///
-/// With [blur] enabled, surfaces share the same blur sigma. The tint
-/// defaults to scrim-30 in dark mode and the light
-/// media-chrome surface in light mode; [color] overrides it.
+/// Every blurred surface uses the same [blurSigma]. The tint defaults to
+/// scrim-30 in dark mode and the light media-chrome surface in light mode;
+/// [color] overrides it.
 class MediaChromeBackdrop extends StatelessWidget {
   /// Creates a backdrop clipped to [borderRadius] behind [child].
   const MediaChromeBackdrop({
@@ -29,10 +29,10 @@ class MediaChromeBackdrop extends StatelessWidget {
   /// Corner radius of the clip and the tint.
   final BorderRadius borderRadius;
 
-  /// Tint painted over the blur, in place of the theme's media chrome.
+  /// Tint painted behind [child], in place of the theme's media chrome.
   final Color? color;
 
-  /// Whether to sample the surface underneath the tint.
+  /// Whether to blur what sits behind the tint by [blurSigma].
   final bool blur;
 
   /// Optional outline painted on top of the tint.
@@ -44,7 +44,7 @@ class MediaChromeBackdrop extends StatelessWidget {
   /// Content drawn on the backdrop.
   final Widget child;
 
-  /// Default tint painted over the blurred backdrop.
+  /// Default tint when no [color] is given.
   static Color backgroundOf(BuildContext context) =>
       _isLightOf(context) ? context.vineColors.mediaChrome : VineTheme.scrim30;
 

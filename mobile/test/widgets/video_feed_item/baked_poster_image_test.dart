@@ -132,8 +132,8 @@ void main() {
       ))!;
       int channel(int x, int y, int offset) =>
           bytes.getUint8((y * 96 + x) * 4 + offset);
-      // The 30 logical-pixel kernel spans about eight baked pixels on X. The
-      // band centre stays near half-alpha, the outer edge fades into the base.
+      // The 30 logical-pixel sigma is eight baked pixels on X (30 × 96 / 360).
+      // The band centre stays near half-alpha, the outer edge fades out.
       expect(channel(30, 48, 0), greaterThan(230));
       expect(channel(30, 48, 1), lessThan(5));
       expect(channel(48, 48, 2), inInclusiveRange(110, 155));

@@ -16,9 +16,10 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// When the video carries a [blurhash], the backdrop renders the decoded
 /// 32 × 32 blurhash bilinearly stretched — visually equivalent to a heavy
 /// gaussian blur of the poster at zero per-frame raster cost. The
-/// poster fallback bakes the cover crop, 30 logical-pixel blur and 50% tint
-/// into a small bitmap on decode. Equal bars share the Flutter image-cache
-/// entry. Web keeps its dimmed, unblurred poster, including HTML fallback.
+/// poster fallback bakes the cover crop, a [BakedPosterImage.blurSigma] blur
+/// and 50% opacity into a small bitmap on decode. Equal bars share the
+/// Flutter image-cache entry. On web the poster is dimmed but not baked (see
+/// [useRuntimeBlur]).
 ///
 /// When [videoAspectRatio] is known, the backdrop paints only the visible
 /// letterbox bars. Each bar has its own repaint boundary to isolate its
@@ -27,7 +28,7 @@ class BlurredVideoBackdrop extends StatelessWidget {
   /// Creates a blurred backdrop for a video poster.
   ///
   /// [blurhash] is preferred when non-empty. [url] is the HTTPS poster
-  /// thumbnail used for the baked fallback, [filePath] the local
+  /// thumbnail used for the poster fallback, [filePath] the local
   /// poster of a clip that has not been published yet (the pre-publish
   /// preview). When none is available, or the image fails to load, the
   /// widget renders as empty ([SizedBox.shrink]) and lets the parent
@@ -41,10 +42,10 @@ class BlurredVideoBackdrop extends StatelessWidget {
     this.useRuntimeBlur = !kIsWeb,
   });
 
-  /// Largest decoded width or height for the blurred poster fallback. The
-  /// heavy blur removes the detail a larger decode would carry, so this saves
-  /// decode time and image memory. The dimmed web fallback also displays a
-  /// poster decoded at this resolution.
+  /// Largest width or height of the decoded poster and of its baked bitmap.
+  /// The heavy blur removes the detail a larger bitmap would carry, so this
+  /// saves decode time and image memory. The dimmed web fallback decodes at
+  /// this size too.
   static const int maxBlurredPosterDecodePx = 96;
 
   /// Opacity of the dimmed, unbaked web poster.
@@ -64,8 +65,9 @@ class BlurredVideoBackdrop extends StatelessWidget {
 
   /// Whether to bake a blurred poster when there is no [blurhash].
   ///
-  /// Defaults to `false` on web, where compiling the 30 px blur shader stalls
-  /// WebGL; the poster is then dimmed but not blurred.
+  /// Defaults to `false` on web: a poster there can be a browser HTML image
+  /// with no pixels to bake, and compiling the blur shader stalls WebGL. The
+  /// poster is then dimmed but not blurred.
   final bool useRuntimeBlur;
 
   @override
