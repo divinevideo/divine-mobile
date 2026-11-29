@@ -567,6 +567,7 @@ void main() {
             sendBatchIdGenerator: () => batchId,
           );
 
+          // A group publishes the sender's one copy after its members (#11531).
           when(
             () => messageService.publishSelfWrap(
               rumorEvent: any(named: 'rumorEvent'),
@@ -633,22 +634,6 @@ void main() {
               rumorEventId: concurrentRumorId,
               messageEventId: 'wrap-live',
               recipientPubkey: inv.namedArguments[#recipientPubkey] as String,
-            );
-          });
-
-          // A group publishes the sender's one copy after its members (#11531).
-          when(
-            () => messageService.publishSelfWrap(
-              rumorEvent: any(named: 'rumorEvent'),
-              targetRelays: any(named: 'targetRelays'),
-              prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
-            ),
-          ).thenAnswer((inv) async {
-            final rumor = inv.namedArguments[#rumorEvent] as Event;
-            return NIP17SendResult.success(
-              rumorEventId: rumor.id,
-              messageEventId: 'self-wrap-live',
-              recipientPubkey: _owner,
             );
           });
 
