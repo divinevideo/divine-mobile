@@ -111,6 +111,28 @@ void main() {
         expect(merged.videoEventIds, [second, first]);
       },
     );
+    test(
+      'a video that is not an episode can still be added after the series '
+      'marker is removed',
+      () {
+        final first = '34236:${base.pubkey}:first';
+        final ordinary = base.copyWith(videoEventIds: [first]);
+        final series = ordinary.copyWith(
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        final added = CuratedListDraftReconciler.stage(
+          series,
+          series.copyWith(videoEventIds: [first, c]),
+        );
+
+        final merged = CuratedListDraftReconciler.reconcile(added, ordinary)!;
+
+        expect(merged.isSeries, isFalse);
+        expect(merged.videoEventIds, [first, c]);
+      },
+    );
     test('an edit to a list that already was a series still replays', () {
       final series = base.copyWith(
         preservedTags: const [
