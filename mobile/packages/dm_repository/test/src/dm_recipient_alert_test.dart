@@ -361,22 +361,45 @@ void main() {
         expect(row!.recipientNotifyProofJson, isNull);
       });
 
-      test(
-        'asks nothing while the switch is off, and reads no ticket',
-        () async {
-          await receiveTicket(peer, peerTicket);
-          alertsOn = false;
+      test('asks nothing while the switch is off, and signs no proof for '
+          'the wrap', () async {
+        await receiveTicket(peer, peerTicket);
+        alertsOn = false;
+        relay = _Relay.staysSilent;
 
-          final result = await repository.sendMessage(
-            recipientPubkey: peer,
-            content: 'hello',
-          );
-          await settle();
+        final unconfirmed = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        final row = await outgoingDao.getById(unconfirmed.queuedRumorId!);
+        expect(row!.unconfirmedRecipientWrapJson, isNotNull);
+        expect(row.recipientNotifyProofJson, isNull);
 
-          expect(result.success, isTrue);
-          expect(notifyClient.requests, isEmpty);
-        },
-      );
+        relay = _Relay.divineAccepts;
+        final delivered = await repository.recoverFullSend(
+          rumorId: unconfirmed.queuedRumorId!,
+        );
+        await settle();
+
+        expect(delivered.success, isTrue);
+        expect(notifyClient.requests, isEmpty);
+      });
+
+      test('asks once when the relay refuses the request: a refusal is '
+          'never retried', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.outcome = DmNotifyOutcome.rejected;
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(result.success, isTrue);
+        expect(notifyClient.requests, hasLength(1));
+      });
 
       test('asks nothing without notify wiring', () async {
         await receiveTicket(peer, peerTicket);
