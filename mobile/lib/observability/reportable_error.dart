@@ -92,7 +92,8 @@ final RegExp _emailPattern = RegExp(
 /// Scope is intentionally narrow:
 /// - Nostr: only `npub` (public-key bech32), which reads `npub1<redacted>`,
 ///   and the private keys `nsec` / `ncryptsec`, which read `[REDACTED]` via
-///   the log sink's own [redactNostrPrivateKeys].
+///   the log sink's own [redactLogSecrets], as does the value of a DM push
+///   ticket.
 ///   Other Nostr-format references (`note1`, `nevent1`, `nprofile1`) encode
 ///   event/profile pointers, not secrets, and removing them removes triage
 ///   value. Call sites that need to redact those should do so explicitly
@@ -101,8 +102,9 @@ final RegExp _emailPattern = RegExp(
 ///   [redactEmailForLogs] so log redaction and crash-report redaction stay in
 ///   lockstep.
 String sanitizeForCrashReport(String input) {
-  // Private keys use the log sink's patterns: any case, nsec and ncryptsec.
-  return redactNostrPrivateKeys(input)
+  // The log sink's own redaction: private keys in any case, and the value of
+  // every DM push ticket.
+  return redactLogSecrets(input)
       .replaceAll(_npubPattern, 'npub1<redacted>')
       .replaceAllMapped(
         _emailPattern,

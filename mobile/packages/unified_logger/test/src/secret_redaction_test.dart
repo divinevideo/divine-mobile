@@ -71,4 +71,57 @@ void main() {
       expect(redactNostrPrivateKeys(text), same(text));
     });
   });
+
+  group('redactDmPushTickets', () {
+    final ticket = 'ab' * 32;
+    final pubkey = 'cd' * 32;
+
+    test('removes a ticket in rumor JSON and keeps the other tags', () {
+      final json = '[["p","$pubkey"],["dm_push_ticket","$ticket"]]';
+
+      final redacted = redactDmPushTickets(json);
+
+      expect(redacted, isNot(contains(ticket)));
+      expect(redacted, contains(pubkey));
+      expect(redacted, contains('"dm_push_ticket","[REDACTED]"'));
+    });
+
+    test('removes a ticket escaped inside a database error parameter', () {
+      final parameters =
+          r'parameters: x, [[\"dm_push_ticket\",\"' + ticket + r'\"]]';
+
+      expect(redactDmPushTickets(parameters), isNot(contains(ticket)));
+    });
+
+    test("removes a ticket in a Dart list's toString", () {
+      final tags = [
+        ['p', pubkey],
+        ['dm_push_ticket', ticket],
+      ];
+
+      final redacted = redactDmPushTickets('$tags');
+
+      expect(redacted, isNot(contains(ticket)));
+      expect(redacted, contains(pubkey));
+    });
+
+    test('leaves a 64-hex value without the tag whole', () {
+      final text = 'event $ticket from $pubkey';
+
+      expect(redactDmPushTickets(text), same(text));
+    });
+  });
+
+  group('redactLogSecrets', () {
+    test('removes both private keys and push tickets', () {
+      const nsec =
+          'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      final ticket = '12' * 32;
+
+      final redacted = redactLogSecrets('$nsec ["dm_push_ticket","$ticket"]');
+
+      expect(redacted, isNot(contains('nsec1')));
+      expect(redacted, isNot(contains(ticket)));
+    });
+  });
 }

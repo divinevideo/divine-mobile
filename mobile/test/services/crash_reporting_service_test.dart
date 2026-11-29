@@ -175,6 +175,51 @@ void main() {
         ).called(1);
       });
 
+      test(
+        'forwards an error quoting a push ticket without the ticket',
+        () async {
+          final ticket = '5e' * 32;
+          await service.initialize();
+
+          await service.recordError(
+            StateError(
+              'insert failed, parameters: '
+              '[["dm_push_ticket","$ticket"]]',
+            ),
+            null,
+            reason: 'persist ["dm_push_ticket","$ticket"]',
+          );
+          service.log('tags [[dm_push_ticket, $ticket]]');
+
+          final call = verify(
+            () => crashlytics.recordError(
+              captureAny(),
+              null,
+              reason: captureAny(named: 'reason'),
+            ),
+          )..called(1);
+          final error = call.captured[0].toString();
+          expect(error, contains('insert failed'));
+          expect(error, isNot(contains(ticket)));
+          expect(call.captured[1], isNot(contains(ticket)));
+          final logged = verify(() => crashlytics.log(captureAny())).captured
+              .cast<String>();
+          expect(logged.where((line) => line.contains('tags')), isNotEmpty);
+          expect(logged.where((line) => line.contains(ticket)), isEmpty);
+        },
+      );
+
+      test('forwards an error without a secret unchanged', () async {
+        final error = StateError('plain failure');
+        await service.initialize();
+
+        await service.recordError(error, null, reason: 'plain');
+
+        verify(
+          () => crashlytics.recordError(error, null, reason: 'plain'),
+        ).called(1);
+      });
+
       test('replays held calls in the order they were made', () async {
         service.log('first breadcrumb');
         await service.setCustomKey('phase', 'bindings');

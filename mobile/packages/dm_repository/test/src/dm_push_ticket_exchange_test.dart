@@ -10,11 +10,14 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show DmFileMetadata;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/nip44/nip44_v2.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -113,6 +116,8 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(Event(_owner, 1, const [], ''));
+    registerFallbackValue(<nostr_filter.Filter>[]);
   });
 
   setUp(() {
@@ -187,6 +192,41 @@ void main() {
         expect(
           rumor.tags,
           contains(equals(['dm_push_ticket', issued])),
+        );
+      });
+
+      test('an idempotent send carries no ticket, so a replay after a newer '
+          'ticket rebuilds the same rumor', () async {
+        Future<String> enqueue() async {
+          final result = await repository.enqueueSend(
+            recipientPubkey: _peer,
+            content: 'report',
+            idempotencyKey: 'a' * 32,
+            createdAt: 1700000000,
+          );
+          return result.queuedRumorId!;
+        }
+
+        final first = await enqueue();
+        await db.dmPushTicketsDao.store(
+          ownerPubkey: _owner,
+          peerPubkey: _peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: _ticket,
+          updatedAt: _now(),
+        );
+        // The ticket a non-idempotent send would now carry.
+        expect(await tickets.ticketFor(_owner, _peer), equals(_ticket));
+        final replay = await enqueue();
+
+        expect(replay, equals(first));
+        final row = await OutgoingDmsDao(db).getById(replay);
+        final rumor = Event.fromJson(
+          jsonDecode(row!.rumorEventJson) as Map<String, dynamic>,
+        );
+        expect(
+          rumor.tags.map((tag) => tag.first),
+          isNot(contains('dm_push_ticket')),
         );
       });
 
@@ -443,6 +483,158 @@ void main() {
         expect(await db.select(db.conversations).get(), isEmpty);
         expect(await db.processedGiftWrapsDao.count(), equals(1));
       });
+    });
+
+    group('file messages', () {
+      test('a kind-15 rumor carries the ticket issued to its '
+          'recipient', () async {
+        final client = _MockNostrClient();
+        final published = <Event>[];
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        when(() => client.configuredRelays).thenReturn(const ['wss://r']);
+        when(() => client.isRelayAllowed(any())).thenReturn(true);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            useCache: any(named: 'useCache'),
+            useQueryPool: any(named: 'useQueryPool'),
+            timeout: any(named: 'timeout'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            acceptRelayClosedWhenOthersAnswered: any(
+              named: 'acceptRelayClosedWhenOthersAnswered',
+            ),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
+        ).thenAnswer(
+          (_) async =>
+              (events: const <Event>[], timedOut: false, noRelays: false),
+        );
+        when(
+          () => client.publishEventAwaitOk(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            diagnosticTag: any(named: 'diagnosticTag'),
+          ),
+        ).thenAnswer((invocation) async {
+          final event = invocation.positionalArguments.first as Event;
+          published.add(event);
+          return PublishOutcome(
+            eventId: event.id,
+            acceptedBy: const ['wss://r'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          );
+        });
+        when(
+          () => client.publishEvent(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishSuccess(
+            event: invocation.positionalArguments.first as Event,
+          ),
+        );
+        final signer = LocalNostrSigner(_ownerSecret);
+        final repository = DmRepository(
+          nostrClient: client,
+          messageService: NIP17MessageService(
+            signer: signer,
+            senderPublicKey: _owner,
+            nostrService: client,
+          ),
+          directMessagesDao: DirectMessagesDao(db),
+          conversationsDao: ConversationsDao(db),
+          outgoingDmsDao: OutgoingDmsDao(db),
+          userPubkey: _owner,
+          signer: signer,
+          pushTickets: tickets,
+        );
+        addTearDown(repository.stopListening);
+
+        final result = await repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: 'https://media.example.com/encrypted-file',
+          fileMetadata: DmFileMetadata(
+            fileType: 'image/jpeg',
+            encryptionAlgorithm: 'aes-gcm',
+            decryptionKey: 'f1e2' * 16,
+            decryptionNonce: 'a1b2c3d4e5f60718293a4b5c',
+            fileHash: '0f1e' * 16,
+          ),
+        );
+        expect(result.success, isTrue);
+
+        // Open the wrap the recipient receives, as the recipient would.
+        final wrap = published.singleWhere(
+          (event) =>
+              event.kind == EventKind.giftWrap &&
+              event.tags.any((tag) => tag.length >= 2 && tag[1] == _peer),
+        );
+        final seal = Event.fromJson(
+          jsonDecode(
+                await NIP44V2.decrypt(
+                  wrap.content,
+                  NIP44V2.shareSecret(_peerSecret, wrap.pubkey),
+                ),
+              )
+              as Map<String, dynamic>,
+        );
+        final rumor =
+            jsonDecode(
+                  await NIP44V2.decrypt(
+                    seal.content,
+                    NIP44V2.shareSecret(_peerSecret, seal.pubkey),
+                  ),
+                )
+                as Map<String, dynamic>;
+        final issued = await tickets.ticketFor(_owner, _peer);
+        expect(rumor['kind'], equals(EventKind.fileMessage));
+        expect(
+          rumor['tags'],
+          contains(equals(['dm_push_ticket', issued])),
+        );
+      });
+    });
+
+    group('ticket redaction', () {
+      test(
+        'a logged database error quoting a rumor omits its ticket',
+        () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          final tagsJson = jsonEncode([
+            ['p', _peer],
+            ['dm_push_ticket', _ticket],
+          ]);
+          Object? failure;
+          try {
+            // Missing NOT NULL columns: a real SqliteException that quotes its
+            // statement's parameters, the rumor's tags among them.
+            await db.customStatement(
+              'INSERT INTO direct_messages (id, tags_json) VALUES (?, ?)',
+              ['rumor', tagsJson],
+            );
+          } on Object catch (e) {
+            failure = e;
+          }
+          // The error itself quotes the ticket, or this proves nothing.
+          expect(failure.toString(), contains(_ticket));
+
+          Log.error('Failed to persist DM: $failure', error: failure);
+
+          final entry = LogCaptureService().getRecentLogs().last;
+          expect(entry.message, contains('Failed to persist DM'));
+          expect(entry.message, isNot(contains(_ticket)));
+          expect(entry.error, isNot(contains(_ticket)));
+        },
+      );
     });
   });
 }

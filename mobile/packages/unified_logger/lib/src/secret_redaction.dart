@@ -35,3 +35,36 @@ String redactNostrPrivateKeys(String text) {
   }
   return redacted;
 }
+
+/// A private DM push ticket beside the `dm_push_ticket` tag that carries it,
+/// in every shape a log line or an error takes: rumor JSON, the same JSON
+/// escaped inside a database error's statement parameters, or a Dart list's
+/// `toString`. Group 1 keeps the tag and separator, so only the value goes.
+///
+/// A ticket is 64 hex characters, like every public event id and pubkey, so
+/// it can only be recognised by the tag beside it.
+final List<RegExp> dmPushTicketPatterns = List.unmodifiable([
+  RegExp(r'(dm_push_ticket\W{1,8})[0-9a-fA-F]{64}'),
+]);
+
+/// [text] with the value of every DM push ticket replaced by
+/// [redactedNostrPrivateKey].
+String redactDmPushTickets(String text) {
+  if (!text.contains('dm_push_ticket')) return text;
+  var redacted = text;
+  for (final pattern in dmPushTicketPatterns) {
+    redacted = redacted.replaceAllMapped(
+      pattern,
+      (match) => '${match[1]}$redactedNostrPrivateKey',
+    );
+  }
+  return redacted;
+}
+
+/// [text] with every secret the log sink knows removed: Nostr private keys
+/// and DM push tickets.
+///
+/// The log sink applies this to every message, error and stack trace, and
+/// the crash-report sanitizer builds on it.
+String redactLogSecrets(String text) =>
+    redactDmPushTickets(redactNostrPrivateKeys(text));

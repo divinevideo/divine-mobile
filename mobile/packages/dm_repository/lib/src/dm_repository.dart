@@ -7508,8 +7508,11 @@ class DmRepository {
       );
     }
 
-    // Skipped outright without a ticket store, so no await is added.
-    final ticket = _pushTickets == null
+    // No ticket on an idempotent send: a replay must rebuild the same rumor
+    // id, and a newer ticket minted in between would change it. Those sends
+    // go to Divine service accounts, which never need one. Skipped outright
+    // without a ticket store, so no await is added.
+    final ticket = _pushTickets == null || idempotencyKey != null
         ? null
         : await _pushTicketFor(owner, recipientPubkey);
     if (_ingestSessionEnded(owner, generation)) return abandoned;
