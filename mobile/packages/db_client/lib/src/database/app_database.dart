@@ -130,6 +130,7 @@ const _v34Columns = <(String, String)>[
     NotificationReadMembers,
     ChallengeOwners,
     ChallengeRecords,
+    DmPushTicketEntries,
   ],
   daos: [
     UserProfilesDao,
@@ -170,6 +171,7 @@ const _v34Columns = <(String, String)>[
     SoundRequestStateDao,
     AccountSyncDao,
     ChallengeRecordsDao,
+    DmPushTicketsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -180,7 +182,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 41;
+  int get schemaVersion => 42;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -457,6 +459,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 41 && to >= 41) {
         await _ensurePendingViewEvents(m);
       }
+      if (from < 42 && to >= 42) {
+        await _ensureDmPushTickets(m);
+        await dmPushTicketsDao.backfillFromDirectMessages();
+      }
       await _withholdV39Columns(to);
       await _withholdV31Columns(to);
       await _withholdV34Columns(to);
@@ -510,6 +516,9 @@ class AppDatabase extends _$AppDatabase {
         await _withholdV34Columns(details.versionNow);
         await _migrateVersionedColumns(details.versionNow);
         await _withholdV39Columns(details.versionNow);
+        if (details.versionNow >= 42) {
+          await _ensureDmPushTickets(createMigrator());
+        }
       }
 
       // Run cleanup of expired data on every app startup
@@ -896,6 +905,12 @@ class AppDatabase extends _$AppDatabase {
       await customStatement(
         'ALTER TABLE processed_gift_wraps DROP COLUMN verified_message_id',
       );
+    }
+  }
+
+  Future<void> _ensureDmPushTickets(Migrator migrator) async {
+    if (!await _tableExists('dm_push_tickets')) {
+      await migrator.createTable(dmPushTicketEntries);
     }
   }
 
@@ -2035,6 +2050,9 @@ class AppDatabase extends _$AppDatabase {
       if (!await _tableExists(table)) {
         return true;
       }
+    }
+    if (schemaVersion >= 42 && !await _tableExists('dm_push_tickets')) {
+      return true;
     }
 
     final requiredColumns = <String, List<String>>{

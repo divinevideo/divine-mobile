@@ -409,8 +409,16 @@ class PushNotificationService {
   /// NIP-44 encrypts the list of enabled Nostr event kinds and publishes a
   /// kind [pushPreferencesKind] event to the push service pubkey.
   ///
+  /// When [dmTicketHashes] is given, the payload also registers those DM
+  /// push-ticket hashes as `dmTicketHashes`, so the push service delivers a DM
+  /// alert only for a ticket the account issued. Pass them sorted, so a retry
+  /// of the same request re-sends the same event.
+  ///
   /// Does nothing on web ([kIsWeb] is true).
-  Future<bool> updatePreferences(NotificationPreferences prefs) async {
+  Future<bool> updatePreferences(
+    NotificationPreferences prefs, {
+    List<String>? dmTicketHashes,
+  }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
     if (identity == null) return false;
@@ -422,6 +430,7 @@ class PushNotificationService {
     final plaintext = jsonEncode({
       'kinds': kinds,
       'campaignsEnabled': prefs.campaignsEnabled,
+      'dmTicketHashes': ?dmTicketHashes,
     });
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
     final unconfirmed = _unconfirmedEvent(pushPreferencesKind, request);
@@ -497,6 +506,81 @@ class PushNotificationService {
     if (!await _isIdentityCurrent(identity, null)) return false;
 
     return _publishPreferencesEvent(event, request, identity.pubkey);
+  }
+
+  /// The DM push-ticket hashes in the account's latest published kind
+  /// [pushPreferencesKind] event: an empty set when it published none, or
+  /// `null` when the relays could not answer or the event could not be
+  /// decrypted, in which case a caller must not publish a list that would
+  /// replace it.
+  Future<Set<String>?> fetchPublishedTicketHashes() async {
+    if (kIsWeb) return null;
+    final identity = _authService.currentIdentity;
+    if (identity == null) return null;
+    final pushServicePubkey = _configuredPushServicePubkey();
+    if (pushServicePubkey == null) return null;
+    final ({List<Event> events, bool timedOut, bool noRelays}) result;
+    try {
+      result = await _nostrClient.queryEventsDetailed(
+        [
+          Filter(
+            authors: [identity.pubkey],
+            kinds: const [pushPreferencesKind],
+            p: [pushServicePubkey],
+            limit: 10,
+          ),
+        ],
+        // The relay the preferences are published to, and only that one:
+        // another pool relay never holds them, so waiting on it could only
+        // turn a readable answer into a timeout.
+        tempRelays: [_environmentConfig.relayUrl],
+        relayTypes: const [RelayType.temp],
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
+    } on Object catch (error) {
+      Log.warning(
+        'Could not read published push preferences: ${error.runtimeType}',
+        name: 'PushNotificationService',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+    if (!await _isIdentityCurrent(identity, null)) return null;
+    if (result.noRelays || result.timedOut) return null;
+    final own = [
+      for (final event in result.events)
+        if (event.pubkey == identity.pubkey &&
+            event.kind == pushPreferencesKind)
+          event,
+    ];
+    if (own.isEmpty) return <String>{};
+    final latest = own.reduce(
+      (a, b) => b.createdAt > a.createdAt ? b : a,
+    );
+    try {
+      final plaintext = await identity.nip44Decrypt(
+        pushServicePubkey,
+        latest.content,
+      );
+      if (plaintext == null) return null;
+      final decoded = jsonDecode(plaintext);
+      if (decoded is! Map<String, dynamic>) return null;
+      final hashes = decoded['dmTicketHashes'];
+      if (hashes == null) return <String>{};
+      if (hashes is! List) return null;
+      return {
+        for (final hash in hashes)
+          if (hash is String) hash,
+      };
+    } on Object catch (error) {
+      Log.warning(
+        'Could not decrypt published push preferences: ${error.runtimeType}',
+        name: 'PushNotificationService',
+        category: LogCategory.system,
+      );
+      return null;
+    }
   }
 
   Future<bool> _publishPreferencesEvent(

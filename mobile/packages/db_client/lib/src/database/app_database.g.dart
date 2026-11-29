@@ -25179,6 +25179,399 @@ class ChallengeRecordsCompanion extends UpdateCompanion<ChallengeRecord> {
   }
 }
 
+class $DmPushTicketEntriesTable extends DmPushTicketEntries
+    with TableInfo<$DmPushTicketEntriesTable, DmPushTicketRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _peerPubkeyMeta = const VerificationMeta(
+    'peerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> peerPubkey = GeneratedColumn<String>(
+    'peer_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DmPushTicketDirection, String>
+  direction =
+      GeneratedColumn<String>(
+        'direction',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DmPushTicketDirection>(
+        $DmPushTicketEntriesTable.$converterdirection,
+      );
+  static const VerificationMeta _ticketMeta = const VerificationMeta('ticket');
+  @override
+  late final GeneratedColumn<String> ticket = GeneratedColumn<String>(
+    'ticket',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_tickets';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('peer_pubkey')) {
+      context.handle(
+        _peerPubkeyMeta,
+        peerPubkey.isAcceptableOrUnknown(data['peer_pubkey']!, _peerPubkeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerPubkeyMeta);
+    }
+    if (data.containsKey('ticket')) {
+      context.handle(
+        _ticketMeta,
+        ticket.isAcceptableOrUnknown(data['ticket']!, _ticketMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ticketMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+  };
+  @override
+  DmPushTicketRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      peerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer_pubkey'],
+      )!,
+      direction: $DmPushTicketEntriesTable.$converterdirection.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}direction'],
+        )!,
+      ),
+      ticket: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DmPushTicketEntriesTable createAlias(String alias) {
+    return $DmPushTicketEntriesTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<DmPushTicketDirection, String, String>
+  $converterdirection = const EnumNameConverter<DmPushTicketDirection>(
+    DmPushTicketDirection.values,
+  );
+}
+
+class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
+  final String ownerPubkey;
+  final String peerPubkey;
+  final DmPushTicketDirection direction;
+
+  /// 64 lowercase hex characters.
+  final String ticket;
+
+  /// Unix seconds when this device first learned the ticket: the mint time,
+  /// or the `created_at` of the first rumor that carried it.
+  final int updatedAt;
+  const DmPushTicketRow({
+    required this.ownerPubkey,
+    required this.peerPubkey,
+    required this.direction,
+    required this.ticket,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['peer_pubkey'] = Variable<String>(peerPubkey);
+    {
+      map['direction'] = Variable<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toSql(direction),
+      );
+    }
+    map['ticket'] = Variable<String>(ticket);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  DmPushTicketEntriesCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketEntriesCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      peerPubkey: Value(peerPubkey),
+      direction: Value(direction),
+      ticket: Value(ticket),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory DmPushTicketRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
+      direction: $DmPushTicketEntriesTable.$converterdirection.fromJson(
+        serializer.fromJson<String>(json['direction']),
+      ),
+      ticket: serializer.fromJson<String>(json['ticket']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'peerPubkey': serializer.toJson<String>(peerPubkey),
+      'direction': serializer.toJson<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toJson(direction),
+      ),
+      'ticket': serializer.toJson<String>(ticket),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  DmPushTicketRow copyWith({
+    String? ownerPubkey,
+    String? peerPubkey,
+    DmPushTicketDirection? direction,
+    String? ticket,
+    int? updatedAt,
+  }) => DmPushTicketRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    peerPubkey: peerPubkey ?? this.peerPubkey,
+    direction: direction ?? this.direction,
+    ticket: ticket ?? this.ticket,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  DmPushTicketRow copyWithCompanion(DmPushTicketEntriesCompanion data) {
+    return DmPushTicketRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      peerPubkey: data.peerPubkey.present
+          ? data.peerPubkey.value
+          : this.peerPubkey,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      ticket: data.ticket.present ? data.ticket.value : this.ticket,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('direction: $direction, ')
+          ..write('ticket: $ticket, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(ownerPubkey, peerPubkey, direction, ticket, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.peerPubkey == this.peerPubkey &&
+          other.direction == this.direction &&
+          other.ticket == this.ticket &&
+          other.updatedAt == this.updatedAt);
+}
+
+class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> peerPubkey;
+  final Value<DmPushTicketDirection> direction;
+  final Value<String> ticket;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const DmPushTicketEntriesCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.peerPubkey = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.ticket = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketEntriesCompanion.insert({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String ticket,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       peerPubkey = Value(peerPubkey),
+       direction = Value(direction),
+       ticket = Value(ticket),
+       updatedAt = Value(updatedAt);
+  static Insertable<DmPushTicketRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? peerPubkey,
+    Expression<String>? direction,
+    Expression<String>? ticket,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (peerPubkey != null) 'peer_pubkey': peerPubkey,
+      if (direction != null) 'direction': direction,
+      if (ticket != null) 'ticket': ticket,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketEntriesCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? peerPubkey,
+    Value<DmPushTicketDirection>? direction,
+    Value<String>? ticket,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketEntriesCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      peerPubkey: peerPubkey ?? this.peerPubkey,
+      direction: direction ?? this.direction,
+      ticket: ticket ?? this.ticket,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (peerPubkey.present) {
+      map['peer_pubkey'] = Variable<String>(peerPubkey.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(
+        $DmPushTicketEntriesTable.$converterdirection.toSql(direction.value),
+      );
+    }
+    if (ticket.present) {
+      map['ticket'] = Variable<String>(ticket.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketEntriesCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('direction: $direction, ')
+          ..write('ticket: $ticket, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -25253,6 +25646,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ChallengeRecordsTable challengeRecords = $ChallengeRecordsTable(
     this,
   );
+  late final $DmPushTicketEntriesTable dmPushTicketEntries =
+      $DmPushTicketEntriesTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -25434,6 +25829,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final ChallengeRecordsDao challengeRecordsDao = ChallengeRecordsDao(
     this as AppDatabase,
   );
+  late final DmPushTicketsDao dmPushTicketsDao = DmPushTicketsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -25481,6 +25879,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     notificationReadMembers,
     challengeOwners,
     challengeRecords,
+    dmPushTicketEntries,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -37698,6 +38097,232 @@ typedef $$ChallengeRecordsTableProcessedTableManager =
       ChallengeRecord,
       PrefetchHooks Function()
     >;
+typedef $$DmPushTicketEntriesTableCreateCompanionBuilder =
+    DmPushTicketEntriesCompanion Function({
+      required String ownerPubkey,
+      required String peerPubkey,
+      required DmPushTicketDirection direction,
+      required String ticket,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketEntriesTableUpdateCompanionBuilder =
+    DmPushTicketEntriesCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> peerPubkey,
+      Value<DmPushTicketDirection> direction,
+      Value<String> ticket,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketEntriesTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<
+    DmPushTicketDirection,
+    DmPushTicketDirection,
+    String
+  >
+  get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get ticket => $composableBuilder(
+    column: $table.ticket,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketEntriesTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticket => $composableBuilder(
+    column: $table.ticket,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketEntriesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketEntriesTable> {
+  $$DmPushTicketEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<DmPushTicketDirection, String>
+  get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get ticket =>
+      $composableBuilder(column: $table.ticket, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$DmPushTicketEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketEntriesTable,
+          DmPushTicketRow,
+          $$DmPushTicketEntriesTableFilterComposer,
+          $$DmPushTicketEntriesTableOrderingComposer,
+          $$DmPushTicketEntriesTableAnnotationComposer,
+          $$DmPushTicketEntriesTableCreateCompanionBuilder,
+          $$DmPushTicketEntriesTableUpdateCompanionBuilder,
+          (
+            DmPushTicketRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketEntriesTable,
+              DmPushTicketRow
+            >,
+          ),
+          DmPushTicketRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketEntriesTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketEntriesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DmPushTicketEntriesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketEntriesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> peerPubkey = const Value.absent(),
+                Value<DmPushTicketDirection> direction = const Value.absent(),
+                Value<String> ticket = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketEntriesCompanion(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                direction: direction,
+                ticket: ticket,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String peerPubkey,
+                required DmPushTicketDirection direction,
+                required String ticket,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketEntriesCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                direction: direction,
+                ticket: ticket,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketEntriesTable,
+      DmPushTicketRow,
+      $$DmPushTicketEntriesTableFilterComposer,
+      $$DmPushTicketEntriesTableOrderingComposer,
+      $$DmPushTicketEntriesTableAnnotationComposer,
+      $$DmPushTicketEntriesTableCreateCompanionBuilder,
+      $$DmPushTicketEntriesTableUpdateCompanionBuilder,
+      (
+        DmPushTicketRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketEntriesTable,
+          DmPushTicketRow
+        >,
+      ),
+      DmPushTicketRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -37792,4 +38417,6 @@ class $AppDatabaseManager {
       $$ChallengeOwnersTableTableManager(_db, _db.challengeOwners);
   $$ChallengeRecordsTableTableManager get challengeRecords =>
       $$ChallengeRecordsTableTableManager(_db, _db.challengeRecords);
+  $$DmPushTicketEntriesTableTableManager get dmPushTicketEntries =>
+      $$DmPushTicketEntriesTableTableManager(_db, _db.dmPushTicketEntries);
 }

@@ -23,6 +23,7 @@ import 'package:dm_repository/src/dm_decryption_worker.dart';
 import 'package:dm_repository/src/dm_early_deletions.dart';
 import 'package:dm_repository/src/dm_held_pool_wraps.dart';
 import 'package:dm_repository/src/dm_message_size.dart';
+import 'package:dm_repository/src/dm_push_tickets.dart';
 import 'package:dm_repository/src/dm_reactions_repository.dart';
 import 'package:dm_repository/src/dm_read_state_writer.dart';
 import 'package:dm_repository/src/dm_removal_policy.dart';
@@ -728,7 +729,9 @@ class DmRepository {
     this.isShareRecipientHidden,
     String Function()? sendBatchIdGenerator,
     String? environment,
+    DmPushTickets? pushTickets,
   }) : _nostrClient = nostrClient,
+       _pushTickets = pushTickets,
        _readMarkerDebounceDelay = readMarkerDebounceDelay,
        _readStateRetryDelay = readStateRetryDelay,
        _directMessagesDao = directMessagesDao,
@@ -766,6 +769,11 @@ class DmRepository {
 
   final NostrClient _nostrClient;
   final DirectMessagesDao _directMessagesDao;
+
+  /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
+  /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
+  /// stored. Group rumors never carry one: members would see each other's.
+  final DmPushTickets? _pushTickets;
   final ConversationsDao _conversationsDao;
 
   /// Optional DAO for the durable outgoing-DM queue. When provided,
@@ -5045,6 +5053,15 @@ class DmRepository {
               giftWrapEvent.id,
               ownerPubkey: ownerPubkey,
             );
+          } else if (_hasDTag(rumor, DmPushTickets.handoffDTag)) {
+            // A hidden ticket handoff, the account's own self-copy included:
+            // store the ticket and nothing else, no message and no
+            // conversation, then record it so it is not opened again.
+            await _ingestPushTicket(ownerPubkey, rumor);
+            await _recordProcessedWrap(
+              giftWrapEvent.id,
+              ownerPubkey: ownerPubkey,
+            );
           } else if (rumor.pubkey != ownerPubkey) {
             await _recordProcessedWrap(
               giftWrapEvent.id,
@@ -5152,6 +5169,12 @@ class DmRepository {
         }
 
         final conversationId = computeConversationId(participants);
+
+        // Before the dedup and removal returns below: a ticket is valid
+        // whether or not this copy of the message is kept.
+        if (_pushTickets != null && participants.length == 2) {
+          await _ingestPushTicket(ownerPubkey, rumor);
+        }
 
         // Extract file metadata for kind 15
         final fileMetadata = rumor.kind == EventKind.fileMessage
@@ -7485,9 +7508,15 @@ class DmRepository {
       );
     }
 
+    // Skipped outright without a ticket store, so no await is added.
+    final ticket = _pushTickets == null
+        ? null
+        : await _pushTicketFor(owner, recipientPubkey);
+    if (_ingestSessionEnded(owner, generation)) return abandoned;
     final rumorTags = <List<String>>[
       ...additionalTags,
       if (replyToId != null) ['e', replyToId],
+      if (ticket != null) [DmPushTickets.tag, ticket],
     ];
     final participants = [owner, recipient]..sort();
     final conversationId = computeConversationId(participants);
@@ -12436,6 +12465,10 @@ class DmRepository {
       if (replyToId != null) ['e', replyToId],
       ...extraTags,
     ];
+    if (_pushTickets != null) {
+      final ticket = await _pushTicketFor(_userPubkey, recipientPubkey);
+      if (ticket != null) additionalTags.add([DmPushTickets.tag, ticket]);
+    }
 
     // Routed like a text message: to the recipient's kind-10050 inbox, the
     // default pool only when they advertise none, and confirmed by a relay
@@ -12655,7 +12688,7 @@ class DmRepository {
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
               'e' => tag[1] == replyToId,
-              _sendBatchTagKey => true,
+              _sendBatchTagKey || DmPushTickets.tag => true,
               _ => false,
             },
       );
@@ -12677,7 +12710,7 @@ class DmRepository {
             tag.length >= 2 &&
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
-              'q' || _sendBatchTagKey => true,
+              'q' || _sendBatchTagKey || DmPushTickets.tag => true,
               _ => false,
             },
       );
@@ -13845,12 +13878,55 @@ class DmRepository {
     );
   }
 
-  bool _hasReadMarkerDTag(Event rumor) {
+  bool _hasDTag(Event rumor, String value) {
     for (final tag in rumor.tags) {
-      if (tag.length >= 2 && tag[0] == 'd') return tag[1] == _readMarkerDTag;
+      if (tag.length >= 2 && tag[0] == 'd') return tag[1] == value;
     }
     return false;
   }
+
+  /// The push ticket [owner] gives [recipient], or `null` without a ticket
+  /// store. A failure costs the ticket, never the message.
+  Future<String?> _pushTicketFor(String owner, String recipient) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return null;
+    try {
+      return await tickets.ticketFor(owner, recipient);
+    } on Object catch (e) {
+      // Only the type, and no crash report: a database error quotes the
+      // statement's parameters, the new ticket among them.
+      Log.warning(
+        'Could not issue a DM push ticket for '
+        '${pubkeyForLogs(recipient)}; sending without one: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+  }
+
+  /// Stores the push ticket a decrypted 1:1 [rumor] carries. Best-effort: a
+  /// failure must never cost the message.
+  Future<void> _ingestPushTicket(String owner, Event rumor) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return;
+    try {
+      await tickets.ingestRumor(
+        owner,
+        rumor,
+        outgoing: rumor.pubkey == owner,
+      );
+    } on Object catch (e) {
+      // Only the type: a database error can quote the ticket it rejected.
+      Log.warning(
+        'Could not store the DM push ticket of rumor ${rumor.id}: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+    }
+  }
+
+  bool _hasReadMarkerDTag(Event rumor) => _hasDTag(rumor, _readMarkerDTag);
 
   /// After the history drain completes, restore read state (#4977):
   /// (1) the last-sent floor — for each conversation the user replied in,

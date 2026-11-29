@@ -384,6 +384,9 @@ const tablesDroppedBySalvage = <String>[
   // row given the rows that existed then; kept without those rows, the rebuild
   // would skip them, and a message its sender deleted would be shown again.
   'processed_gift_wraps',
+  // Rebuilt from the same DM history: every ticket travels inside a 1:1
+  // rumor, the owner's own self-copies included.
+  'dm_push_tickets',
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',

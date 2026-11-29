@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:openvine/models/environment_config.dart';
@@ -1312,6 +1313,116 @@ void main() {
     });
 
     group('updatePreferences', () {
+      test('registers DM push-ticket hashes in the encrypted payload when '
+          'given', () async {
+        final fakeEvent = _FakeEvent();
+        when(
+          () => mockAuthService.createAndSignEvent(
+            kind: PushNotificationService.pushPreferencesKind,
+            content: encryptedPayload,
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer((_) async => fakeEvent);
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            fakeEvent,
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => acceptedOutcome(fakeEvent));
+
+        await buildService().updatePreferences(
+          const NotificationPreferences(directMessagesEnabled: true),
+          dmTicketHashes: const ['h1', 'h2'],
+        );
+
+        final plaintext =
+            verify(
+                  () => mockNostrSigner.nip44Encrypt(
+                    testEnvironment.pushServicePubkey,
+                    captureAny(),
+                  ),
+                ).captured.single
+                as String;
+        expect(
+          (jsonDecode(plaintext) as Map<String, dynamic>)['dmTicketHashes'],
+          equals(['h1', 'h2']),
+        );
+      });
+
+      group('fetchPublishedTicketHashes', () {
+        Event published(String content, int createdAt) => Event(
+          testPubkey,
+          PushNotificationService.pushPreferencesKind,
+          [
+            ['p', configuredPushServicePubkey],
+          ],
+          content,
+          createdAt: createdAt,
+        );
+
+        void answerQuery(
+          List<Event> events, {
+          bool timedOut = false,
+        }) =>
+            when(
+              () => mockNostrClient.queryEventsDetailed(
+                any(),
+                // Only the relay the preferences are published to.
+                tempRelays: [testEnvironment.relayUrl],
+                relayTypes: const [RelayType.temp],
+                useCache: false,
+                requireAllRelaysSettled: true,
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  (events: events, timedOut: timedOut, noRelays: false),
+            );
+
+        test(
+          'returns the hashes of the latest published preferences',
+          () async {
+            answerQuery([published('old', 100), published('new', 200)]);
+            when(
+              () => mockNostrSigner.nip44Decrypt(
+                configuredPushServicePubkey,
+                'new',
+              ),
+            ).thenAnswer((_) async => '{"kinds":[1],"dmTicketHashes":["h1"]}');
+
+            expect(
+              await buildService().fetchPublishedTicketHashes(),
+              equals({'h1'}),
+            );
+          },
+        );
+
+        test('returns an empty set when nothing was published', () async {
+          answerQuery(const []);
+
+          expect(await buildService().fetchPublishedTicketHashes(), isEmpty);
+        });
+
+        test('returns null when the relays did not answer', () async {
+          answerQuery(const [], timedOut: true);
+
+          expect(await buildService().fetchPublishedTicketHashes(), isNull);
+        });
+
+        test(
+          'returns null when the latest event cannot be decrypted',
+          () async {
+            answerQuery([published('new', 200)]);
+            when(
+              () => mockNostrSigner.nip44Decrypt(any(), any()),
+            ).thenAnswer((_) async => null);
+
+            expect(await buildService().fetchPublishedTicketHashes(), isNull);
+          },
+        );
+      });
+
       test('encrypts kinds JSON and publishes kind 3083 event to environment relay with OK timeout', () async {
         const prefs = NotificationPreferences(
           commentsEnabled: false,

@@ -1,0 +1,448 @@
+// ABOUTME: Outgoing 1:1 rumors carry the sender's private push ticket, group
+// ABOUTME: rumors carry none, and decrypted rumors store their tickets.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:db_client/db_client.dart';
+import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/nip44/nip44_v2.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/subscription.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+import 'support/live_dm_reads.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    stubQuietLiveDeletions(this);
+  }
+}
+
+class _MockMessageService extends Mock implements NIP17MessageService {}
+
+/// A relay that hands its stored events over each time the app subscribes.
+class _Relay {
+  _Relay(this.stored);
+
+  final List<Event> stored;
+  final StreamController<Event> controller =
+      StreamController<Event>.broadcast();
+  void Function(StoredEventsEnd)? onEnd;
+
+  void deliverStored() {
+    stored.forEach(controller.add);
+    onEnd?.call(StoredEventsEnd(deliveredEventCount: stored.length));
+  }
+}
+
+// Throwaway test-only keys; they sign nothing outside this file.
+final String _ownerSecret = '1' * 64;
+final String _peerSecret = '3' * 64;
+final String _forgerSecret = '4' * 64;
+final String _owner = getPublicKey(_ownerSecret);
+final String _peer = getPublicKey(_peerSecret);
+final String _forger = getPublicKey(_forgerSecret);
+final String _ticket = '7' * 64;
+
+const _settleTimeout = Duration(seconds: 20);
+
+const _storedSql = '''
+SELECT EXISTS (SELECT 1 FROM direct_messages WHERE gift_wrap_id = ?1)
+  OR EXISTS (SELECT 1 FROM processed_gift_wraps WHERE gift_wrap_id = ?1)
+  AS stored
+''';
+
+int _now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+/// A real NIP-59 gift wrap to the owner. The seal is signed by [sealSecret];
+/// the rumor inside claims [claimedAuthor], which defaults to the seal's.
+Future<Event> _wrap({
+  required String sealSecret,
+  required int kind,
+  required List<List<String>> tags,
+  String content = 'hello',
+  String? claimedAuthor,
+}) async {
+  final sealAuthor = getPublicKey(sealSecret);
+  final wire = _now() - 3600;
+  final rumor = Event(
+    claimedAuthor ?? sealAuthor,
+    kind,
+    tags,
+    content,
+    createdAt: wire,
+  );
+  final seal = Event(
+    sealAuthor,
+    EventKind.sealEventKind,
+    [],
+    await NIP44V2.encrypt(
+      jsonEncode(rumor.toJson()..remove('sig')),
+      NIP44V2.shareSecret(sealSecret, _owner),
+    ),
+    createdAt: wire,
+  )..sign(sealSecret);
+  final ephemeral = generatePrivateKey();
+  return Event(
+    getPublicKey(ephemeral),
+    EventKind.giftWrap,
+    [
+      ['p', _owner],
+    ],
+    await NIP44V2.encrypt(
+      jsonEncode(seal.toJson()),
+      NIP44V2.shareSecret(ephemeral, _owner),
+    ),
+    createdAt: wire,
+  )..sign(ephemeral);
+}
+
+void main() {
+  late AppDatabase db;
+  late DmPushTickets tickets;
+
+  setUpAll(() {
+    registerFallbackValue(Duration.zero);
+  });
+
+  setUp(() {
+    db = AppDatabase.test(NativeDatabase.memory());
+    tickets = DmPushTickets(
+      dao: db.dmPushTicketsDao,
+      hiddenPeers: (_) => const {},
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  group(DmRepository, () {
+    group('outgoing push tickets', () {
+      late _MockMessageService messageService;
+      late DmRepository repository;
+
+      setUp(() {
+        final client = _MockNostrClient();
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        messageService = _MockMessageService();
+        when(
+          () => messageService.canSendTo(any()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => messageService.buildRumor(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+            createdAt: any(named: 'createdAt'),
+            additionalTags: any(named: 'additionalTags'),
+          ),
+        ).thenAnswer((invocation) {
+          final named = invocation.namedArguments;
+          return Event(
+            _owner,
+            EventKind.privateDirectMessage,
+            [
+              ['p', named[#recipientPubkey] as String],
+              ...named[#additionalTags] as List<List<String>>,
+            ],
+            named[#content] as String,
+            createdAt: named[#createdAt] as int?,
+          );
+        });
+        repository = DmRepository(
+          nostrClient: client,
+          messageService: messageService,
+          directMessagesDao: DirectMessagesDao(db),
+          conversationsDao: ConversationsDao(db),
+          outgoingDmsDao: OutgoingDmsDao(db),
+          userPubkey: _owner,
+          signer: LocalNostrSigner(_ownerSecret),
+          pushTickets: tickets,
+        );
+      });
+
+      test('a 1:1 rumor carries the ticket issued to its recipient', () async {
+        final result = await repository.enqueueSend(
+          recipientPubkey: _peer,
+          content: 'hi',
+        );
+
+        final row = await OutgoingDmsDao(db).getById(result.queuedRumorId!);
+        final rumor = Event.fromJson(
+          jsonDecode(row!.rumorEventJson) as Map<String, dynamic>,
+        );
+        final issued = await tickets.ticketFor(_owner, _peer);
+        expect(issued, isNotNull);
+        expect(
+          rumor.tags,
+          contains(equals(['dm_push_ticket', issued])),
+        );
+      });
+
+      test('a group rumor carries no ticket', () async {
+        when(
+          () => messageService.buildGroupRumor(
+            recipientPubkeys: any(named: 'recipientPubkeys'),
+            content: any(named: 'content'),
+            additionalTags: any(named: 'additionalTags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          // Oversized, so the send stops right after building the rumor.
+          (_) => Event(
+            _owner,
+            EventKind.privateDirectMessage,
+            const [],
+            'x' * (maxDmRumorBytes + 1),
+          ),
+        );
+
+        final results = await repository.sendGroupMessage(
+          recipientPubkeys: [_peer, _forger],
+          content: 'hi all',
+        );
+        expect(results.every((result) => result.tooLong), isTrue);
+
+        final tags =
+            verify(
+                  () => messageService.buildGroupRumor(
+                    recipientPubkeys: any(named: 'recipientPubkeys'),
+                    content: any(named: 'content'),
+                    additionalTags: captureAny(named: 'additionalTags'),
+                    createdAt: any(named: 'createdAt'),
+                  ),
+                ).captured.single
+                as List<List<String>>;
+        expect(tags, isNotEmpty);
+        expect(tags.map((tag) => tag.first), isNot(contains('dm_push_ticket')));
+        expect(
+          await db.dmPushTicketsDao.ticketsFor(
+            ownerPubkey: _owner,
+            direction: DmPushTicketDirection.issued,
+          ),
+          isEmpty,
+        );
+      });
+    });
+
+    group('incoming push tickets', () {
+      late SharedPreferences prefs;
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+      });
+
+      _MockNostrClient clientFor(_Relay relay) {
+        final client = _MockNostrClient();
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        when(() => client.configuredRelays).thenReturn(const ['wss://r']);
+        when(
+          () => client.queryEvents(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) async => const <Event>[]);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            useCache: any(named: 'useCache'),
+            tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            acceptRelayClosedWhenOthersAnswered: any(
+              named: 'acceptRelayClosedWhenOthersAnswered',
+            ),
+            timeout: any(named: 'timeout'),
+            silentRelayTimeout: any(named: 'silentRelayTimeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: const <Event>[],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => client.subscribe(
+            any(that: isLiveDmRead),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((invocation) {
+          relay.onEnd =
+              invocation.namedArguments[#onStoredEventsEnd]
+                  as void Function(StoredEventsEnd)?;
+          return relay.controller.stream;
+        });
+        return client;
+      }
+
+      Future<void> handled(Event wrap) => db
+          .customSelect(
+            _storedSql,
+            variables: [Variable.withString(wrap.id)],
+            readsFrom: {db.directMessages, db.processedGiftWraps},
+          )
+          .watchSingle()
+          .firstWhere((row) => row.read<bool>('stored'))
+          .timeout(
+            _settleTimeout,
+            onTimeout: () => fail('gift wrap ${wrap.id} was never handled'),
+          );
+
+      /// Delivers [wraps] to a fresh repository and waits until each one is
+      /// handled.
+      Future<void> receive(List<Event> wraps) async {
+        final relay = _Relay(wraps);
+        final messagesDao = DirectMessagesDao(db);
+        final conversationsDao = ConversationsDao(db);
+        final repository = DmRepository(
+          nostrClient: clientFor(relay),
+          directMessagesDao: messagesDao,
+          conversationsDao: conversationsDao,
+          processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+          removedConversationsDao: RemovedConversationsDao(db),
+          outgoingDmsDao: OutgoingDmsDao(db),
+          reactionsRepository: DmReactionsRepository(
+            reactionsDao: DmReactionsDao(db),
+            conversationsDao: conversationsDao,
+            directMessagesDao: messagesDao,
+            userPubkey: _owner,
+          ),
+          syncState: DmSyncState(prefs),
+          userPubkey: _owner,
+          signer: LocalNostrSigner(_ownerSecret),
+          pushTickets: tickets,
+        );
+        addTearDown(repository.stopListening);
+        await repository.startListening();
+        relay.deliverStored();
+        for (final wrap in wraps) {
+          await handled(wrap);
+        }
+        await repository.stopListening();
+      }
+
+      test("stores a peer's ticket as received from them", () async {
+        final wrap = await _wrap(
+          sealSecret: _peerSecret,
+          kind: EventKind.privateDirectMessage,
+          tags: [
+            ['p', _owner],
+            ['dm_push_ticket', _ticket],
+          ],
+        );
+
+        await receive([wrap]);
+
+        expect(await tickets.receivedFrom(_owner, _peer), equals(_ticket));
+      });
+
+      test(
+        "stores the owner's self-copy ticket as issued to its recipient",
+        () async {
+          final wrap = await _wrap(
+            sealSecret: _ownerSecret,
+            kind: EventKind.privateDirectMessage,
+            tags: [
+              ['p', _peer],
+              ['dm_push_ticket', _ticket],
+            ],
+          );
+
+          await receive([wrap]);
+
+          expect(await tickets.ticketFor(_owner, _peer), equals(_ticket));
+        },
+      );
+
+      test('a rumor claiming another author stores the ticket under its seal '
+          'author only', () async {
+        final wrap = await _wrap(
+          sealSecret: _forgerSecret,
+          claimedAuthor: _peer,
+          kind: EventKind.privateDirectMessage,
+          tags: [
+            ['p', _owner],
+            ['dm_push_ticket', _ticket],
+          ],
+        );
+
+        await receive([wrap]);
+
+        expect(await tickets.receivedFrom(_owner, _peer), isNull);
+        expect(await tickets.receivedFrom(_owner, _forger), equals(_ticket));
+      });
+
+      test('no ticket value reaches the captured logs', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        final wraps = [
+          await _wrap(
+            sealSecret: _peerSecret,
+            kind: EventKind.privateDirectMessage,
+            tags: [
+              ['p', _owner],
+              ['dm_push_ticket', _ticket],
+            ],
+          ),
+          await _wrap(
+            sealSecret: _ownerSecret,
+            kind: EventKind.privateDirectMessage,
+            tags: [
+              ['p', _peer],
+              ['dm_push_ticket', '8' * 64],
+            ],
+          ),
+        ];
+
+        await receive(wraps);
+
+        final logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
+        // The run must really have logged the persists, or this proves nothing.
+        expect(logs, contains('Persisted NIP-17 DM'));
+        expect(logs, isNot(contains(_ticket)));
+        expect(logs, isNot(contains('8' * 64)));
+      });
+
+      test('a hidden ticket handoff stores the ticket and creates no message '
+          'or conversation', () async {
+        final wrap = await _wrap(
+          sealSecret: _peerSecret,
+          kind: EventKind.appSpecificData,
+          content: '',
+          tags: [
+            ['d', DmPushTickets.handoffDTag],
+            ['p', _owner],
+            ['dm_push_ticket', _ticket],
+          ],
+        );
+
+        await receive([wrap]);
+
+        expect(await tickets.receivedFrom(_owner, _peer), equals(_ticket));
+        expect(await db.select(db.directMessages).get(), isEmpty);
+        expect(await db.select(db.conversations).get(), isEmpty);
+        expect(await db.processedGiftWrapsDao.count(), equals(1));
+      });
+    });
+  });
+}

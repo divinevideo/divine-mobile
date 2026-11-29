@@ -3,6 +3,7 @@ import 'package:db_client/src/database/app_database.dart';
 import 'package:db_client/src/database/daos/nostr_events_dao.dart';
 import 'package:db_client/src/database/daos/outgoing_dms_dao.dart';
 import 'package:db_client/src/database/daos/pending_view_events_dao.dart';
+import 'package:db_client/src/database/tables.dart' show DmPushTicketDirection;
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -493,13 +494,90 @@ void main() {
 
       await verifier.migrateAndValidate(db, 41);
 
-      expect(db.schemaVersion, 41);
       final row = await db.pendingViewEventsDao.getById('pending');
       expect(row, isNotNull);
       expect(row!.loopCount, 5);
       expect(row.watchDurationMs, 5000);
       expect(row.phase, 'end');
       expect(row.creditedLoops, isNull);
+    });
+
+    test('current schema version is 42', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 42);
+    });
+
+    test('v42 backfills push tickets from the tags of stored 1:1 '
+        'messages', () async {
+      final schema = await verifier.schemaAt(41);
+      final owner = 'a' * 64;
+      final peer = 'b' * 64;
+      final received = '1' * 64;
+      final issued = '2' * 64;
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO conversations (id, participant_pubkeys, created_at, '
+          'owner_pubkey) VALUES (?,?,?,?)',
+          ['room', '["$owner","$peer"]', 10, owner],
+        )
+        ..execute(
+          'INSERT INTO direct_messages (id, conversation_id, sender_pubkey, '
+          'content, created_at, gift_wrap_id, owner_pubkey, tags_json) '
+          'VALUES (?,?,?,?,?,?,?,?)',
+          [
+            'in',
+            'room',
+            peer,
+            'hello',
+            20,
+            'wrap-in',
+            owner,
+            '[["p","$owner"],["dm_push_ticket","$received"]]',
+          ],
+        )
+        ..execute(
+          'INSERT INTO direct_messages (id, conversation_id, sender_pubkey, '
+          'content, created_at, gift_wrap_id, owner_pubkey, tags_json) '
+          'VALUES (?,?,?,?,?,?,?,?)',
+          [
+            'out',
+            'room',
+            owner,
+            'hi back',
+            30,
+            'wrap-out',
+            owner,
+            '[["p","$peer"],["dm_push_ticket","$issued"]]',
+          ],
+        );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 42);
+
+      expect(
+        await db.dmPushTicketsDao.newestTicket(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.received,
+        ),
+        received,
+      );
+      expect(
+        await db.dmPushTicketsDao.newestTicket(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+        ),
+        issued,
+      );
+    });
+
+    test('a v41 target gains no push ticket table', () async {
+      final schema = await verifier.schemaAt(40);
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 41);
     });
 
     test(

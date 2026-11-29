@@ -1,0 +1,20 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'dm_push_tickets_dao.dart';
+
+// ignore_for_file: type=lint
+mixin _$DmPushTicketsDaoMixin on DatabaseAccessor<AppDatabase> {
+  $DmPushTicketEntriesTable get dmPushTicketEntries =>
+      attachedDatabase.dmPushTicketEntries;
+  DmPushTicketsDaoManager get managers => DmPushTicketsDaoManager(this);
+}
+
+class DmPushTicketsDaoManager {
+  final _$DmPushTicketsDaoMixin _db;
+  DmPushTicketsDaoManager(this._db);
+  $$DmPushTicketEntriesTableTableManager get dmPushTicketEntries =>
+      $$DmPushTicketEntriesTableTableManager(
+        _db.attachedDatabase,
+        _db.dmPushTicketEntries,
+      );
+}

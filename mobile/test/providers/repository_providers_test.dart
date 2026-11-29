@@ -316,6 +316,29 @@ void main() {
     });
   });
 
+  group('dmTicketHashFeedProvider', () {
+    test(
+      'hands a late subscriber the hashes emitted before it listened',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final owner = 'a' * 64;
+
+        container.read(dmTicketHashFeedProvider).add((
+          owner: owner,
+          hashes: {'h1'},
+        ));
+        final late = await container
+            .read(dmTicketHashFeedProvider)
+            .stream
+            .first;
+
+        expect(late.owner, equals(owner));
+        expect(late.hashes, equals({'h1'}));
+      },
+    );
+  });
+
   group('latestAddressableEventsProvider', () {
     setUpAll(() {
       registerFallbackValue(<Filter>[]);

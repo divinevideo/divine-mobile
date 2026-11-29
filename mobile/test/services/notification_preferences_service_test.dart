@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
@@ -521,6 +522,270 @@ void main() {
       // schema-triggered mark, so the pending payload is never clobbered.
       expect(store.dirty[pubkey], isNotNull);
       expect(await service.markDirtyIfSchemaOutdated(pubkey), isFalse);
+    });
+  });
+
+  group('DM push ticket registration', () {
+    final owner = 'a' * 64;
+    late AccountPreferenceStore account;
+    late FakeAccountState state;
+    late StreamController<DmTicketHashes> local;
+    late Set<String> remote;
+    late Set<String>? hidden;
+    late List<List<String>> published;
+    late bool remoteReadable;
+    late _MemoryNotificationPreferencesStore store;
+    late List<String> stillDirty;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      account = AccountPreferenceStore(await SharedPreferences.getInstance());
+      state = FakeAccountState(owner, {
+        'notifications/directMessagesEnabled': true,
+      });
+      await account.bind(state);
+      local = StreamController<DmTicketHashes>.broadcast(sync: true);
+      remote = {};
+      hidden = {};
+      published = [];
+      remoteReadable = true;
+      store = _MemoryNotificationPreferencesStore();
+      stillDirty = [];
+    });
+
+    tearDown(() async {
+      await local.close();
+      await state.close();
+      account.dispose();
+    });
+
+    NotificationPreferencesService service({
+      Duration debounce = const Duration(seconds: 5),
+    }) {
+      final service = NotificationPreferencesService(
+        store: store,
+        currentPubkey: () => owner,
+        accountPreferences: account,
+        publishPreferences: (_, _) async => true,
+        onStillDirty: stillDirty.add,
+        dmTickets: DmTicketRegistration(
+          registeredHashes: local.stream,
+          hiddenHashes: (_) async => hidden,
+          readPublished: (_) async => remoteReadable ? {...remote} : null,
+          publish: (_, _, hashes) async {
+            published.add(hashes);
+            remote = hashes.toSet();
+            return true;
+          },
+          debounce: debounce,
+        ),
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    test('publishes the registered hashes once, 5 s after they change', () {
+      fakeAsync((async) {
+        service();
+        local.add((owner: owner, hashes: {'h1', 'h2'}));
+        async.elapse(const Duration(seconds: 4));
+        expect(published, isEmpty);
+
+        async.elapse(const Duration(seconds: 2));
+
+        expect(
+          published,
+          equals([
+            ['h1', 'h2'],
+          ]),
+        );
+      });
+    });
+
+    test('blocking a peer removes its hash and republishes once', () {
+      fakeAsync((async) {
+        service();
+        local.add((owner: owner, hashes: {'h1', 'h2'}));
+        async.elapse(const Duration(seconds: 6));
+        expect(published, hasLength(1));
+
+        hidden = {'h1'};
+        local.add((owner: owner, hashes: {'h2'}));
+        async.elapse(const Duration(seconds: 30));
+
+        expect(published, hasLength(2));
+        expect(published.last, equals(['h2']));
+      });
+    });
+
+    test('a device with partial history publishes the union and loses no '
+        'remote hash', () {
+      fakeAsync((async) {
+        remote = {'r1', 'r2'};
+        service();
+        local.add((owner: owner, hashes: {'h3'}));
+        async.elapse(const Duration(seconds: 6));
+
+        expect(
+          published,
+          equals([
+            ['h3', 'r1', 'r2'],
+          ]),
+        );
+      });
+    });
+
+    test('does not publish while the published list cannot be read, and '
+        'retries', () {
+      fakeAsync((async) {
+        remote = {'r1'};
+        remoteReadable = false;
+        service();
+        local.add((owner: owner, hashes: {'h1'}));
+        async.elapse(const Duration(seconds: 6));
+        expect(published, isEmpty);
+
+        remoteReadable = true;
+        async.elapse(const Duration(seconds: 6));
+
+        expect(
+          published,
+          equals([
+            ['h1', 'r1'],
+          ]),
+        );
+      });
+    });
+
+    test('an ordinary preference change after a ticket publish still '
+        'publishes', () async {
+      final subject = service(debounce: Duration.zero);
+      local.add((owner: owner, hashes: {'h1'}));
+      await pumpEventQueue();
+      expect(
+        published,
+        equals([
+          ['h1'],
+        ]),
+      );
+
+      await subject.updatePreference(
+        NotificationPreference.likesEnabled,
+        false,
+      );
+      await pumpEventQueue();
+
+      expect(
+        published,
+        equals([
+          ['h1'],
+          ['h1'],
+        ]),
+      );
+    });
+
+    test('publishes nothing when the published list already matches', () {
+      fakeAsync((async) {
+        remote = {'h1', 'h2'};
+        service();
+        local.add((owner: owner, hashes: {'h1'}));
+        async.elapse(const Duration(minutes: 1));
+
+        expect(published, isEmpty);
+      });
+    });
+
+    test('hands the publish to the dirty outbox once its retries run out', () {
+      fakeAsync((async) {
+        remoteReadable = false;
+        service();
+        local.add((owner: owner, hashes: {'h1'}));
+        async.elapse(const Duration(seconds: 6));
+        expect(stillDirty, isEmpty);
+
+        async.elapse(const Duration(minutes: 1));
+
+        expect(published, isEmpty);
+        expect(stillDirty, equals([owner]));
+        expect(store.dirty[owner]?.directMessagesEnabled, isTrue);
+      });
+    });
+
+    test('does not publish while the block list is unknown', () {
+      fakeAsync((async) {
+        hidden = null;
+        service();
+        local.add((owner: owner, hashes: {'h1'}));
+        async.elapse(const Duration(minutes: 1));
+
+        expect(published, isEmpty);
+      });
+    });
+
+    test('does not republish hashes while DM alerts are off', () {
+      fakeAsync((async) {
+        state.data['notifications/directMessagesEnabled'] = false;
+        service();
+        local.add((owner: owner, hashes: {'h1'}));
+        async.elapse(const Duration(minutes: 1));
+
+        expect(published, isEmpty);
+      });
+    });
+
+    test('ignores hashes of an account that is not the current one', () {
+      fakeAsync((async) {
+        service();
+        local.add((owner: 'b' * 64, hashes: {'h1'}));
+        async.elapse(const Duration(minutes: 1));
+
+        expect(published, isEmpty);
+      });
+    });
+
+    test('an ordinary preference change carries the local and published '
+        'hashes', () async {
+      remote = {'r1'};
+      final subject = service();
+      local.add((owner: owner, hashes: {'h1'}));
+
+      await subject.updatePreference(
+        NotificationPreference.likesEnabled,
+        false,
+      );
+      await pumpEventQueue();
+
+      expect(
+        published,
+        equals([
+          ['h1', 'r1'],
+        ]),
+      );
+    });
+
+    group('afterHistoryDrain', () {
+      test('emits nothing until the history drain completes', () async {
+        final drained = StreamController<bool>();
+        final hashes = StreamController<Set<String>>();
+        final emitted = <DmTicketHashes>[];
+        final subscription = DmTicketRegistration.afterHistoryDrain(
+          owner: owner,
+          historyDrained: drained.stream,
+          hashes: hashes.stream,
+        ).listen(emitted.add);
+        addTearDown(subscription.cancel);
+
+        drained.add(false);
+        await pumpEventQueue();
+        expect(emitted, isEmpty);
+
+        drained.add(true);
+        hashes.add({'h1'});
+        await pumpEventQueue();
+
+        expect(emitted.single.owner, equals(owner));
+        expect(emitted.single.hashes, equals({'h1'}));
+      });
     });
   });
 }

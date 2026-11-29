@@ -2471,3 +2471,48 @@ class ChallengeRecords extends Table {
   @override
   Set<Column> get primaryKey => {ownerPubkey, category, recordKey};
 }
+
+/// Which side of a DM push ticket a [DmPushTicketEntries] row records.
+enum DmPushTicketDirection {
+  /// A ticket this account gave a contact, letting them wake its phone.
+  issued,
+
+  /// A ticket a contact gave this account, presented when messaging them.
+  received,
+}
+
+/// Private DM push tickets: the random 32-byte values an account gives each
+/// contact allowed to wake its phone, and the ones its contacts gave it.
+///
+/// A ticket travels inside the encrypted rumor of a 1:1 DM, so this table
+/// rebuilds from message history, the owner's self-copies included. Several
+/// issued tickets per peer are valid at once, because two devices can mint
+/// one before their self-copies sync; the newest received ticket is the one
+/// presented.
+///
+/// Retention: bounded by contacts. `DmPushTicketsDao.store` keeps at most
+/// `DmPushTicketsDao.maxTicketsPerPeer` rows per owner, peer and direction and
+/// drops the oldest. `DmPushTicketsDao.clearAllForUser` deletes an account's
+/// rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows; a plain account switch keeps them. Ticket values are secrets
+/// and must never reach a log.
+@DataClassName('DmPushTicketRow')
+class DmPushTicketEntries extends Table {
+  @override
+  String get tableName => 'dm_push_tickets';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+  TextColumn get peerPubkey => text().named('peer_pubkey')();
+  TextColumn get direction => textEnum<DmPushTicketDirection>()();
+
+  /// 64 lowercase hex characters.
+  TextColumn get ticket => text()();
+
+  /// Unix seconds when this device first learned the ticket: the mint time,
+  /// or the `created_at` of the first rumor that carried it.
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, peerPubkey, direction, ticket};
+}

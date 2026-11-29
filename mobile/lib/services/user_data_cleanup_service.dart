@@ -139,9 +139,15 @@ class UserDataCleanupService {
   /// many accounts' videos it deleted. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onKeptDmVideoSweep;
 
+  /// Optional callback that deletes the DM push tickets of every account
+  /// except the given pubkeys, and returns how many it deleted. A switch keeps
+  /// an account's tickets for its return; once the device no longer knows the
+  /// account nothing can present or register them. Set by the provider layer.
+  Future<int> Function(Set<String> keepOwnerPubkeys)? onDmPushTicketSweep;
+
   /// Deletes what is kept for accounts this device no longer knows: DM
-  /// conversations, queued retractions, queued view events and received video
-  /// DMs.
+  /// conversations, queued retractions, queued view events, received video
+  /// DMs and DM push tickets.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the
@@ -155,6 +161,7 @@ class UserDataCleanupService {
         onDirectMessageSweep == null &&
         onQueuedViewSweep == null &&
         onKeptDmVideoSweep == null &&
+        onDmPushTicketSweep == null &&
         shareRecents == null) {
       return;
     }
@@ -186,6 +193,7 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onDirectMessageSweep, keep, 'kept DM rows');
     await _sweepUnknownOwners(onQueuedViewSweep, keep, 'queued view events');
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
+    await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
   }
 
   Future<void> _sweepUnknownOwners(

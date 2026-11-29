@@ -6,6 +6,7 @@ export 'src/dm_batch_send_budget.dart';
 export 'src/dm_decrypt_isolate.dart';
 export 'src/dm_decryption_worker.dart';
 export 'src/dm_message_size.dart';
+export 'src/dm_push_tickets.dart';
 export 'src/dm_reactions_repository.dart';
 export 'src/dm_reactions_repository_reportable_sites.dart';
 export 'src/dm_removal_policy.dart';

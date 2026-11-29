@@ -69,6 +69,7 @@ import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart'
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
 import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/immediate_completion_helper.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/notify_subscriptions_unfollow_cleanup.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/pending_action_service.dart';
@@ -1183,6 +1184,41 @@ List<String> _cachedFollowingPubkeysForAccount(
   }
 }
 
+/// Private DM push tickets, shared by the DM repository, which attaches and
+/// stores them, and the push-preference publisher, which registers their
+/// hashes.
+///
+/// The block and mute source is the account's own DM-hidden set: it is `null`
+/// until the active account's lists are loaded, which keeps registration
+/// closed until then. Other people's lists do not remove a ticket.
+final dmPushTicketsProvider = Provider<DmPushTickets>((ref) {
+  final db = ref.watch(databaseProvider);
+  // keepAlive and built only from SharedPreferences.
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  return DmPushTickets(
+    dao: db.dmPushTicketsDao,
+    hiddenPeers: (owner) => blocklist
+        .dmHiddenPubkeysForAccount(owner)
+        ?.map((key) => key.toLowerCase())
+        .toSet(),
+    hiddenChanges: blocklist.stateStream,
+  );
+});
+
+/// The DM push-ticket hashes of the account the DM repository serves, from
+/// the moment its initial DM history drain completes, for the push-preference
+/// publisher. Fed by [dmRepository], so reading it never builds a repository.
+///
+/// Replays the latest value: the publisher is created lazily, possibly after
+/// the repository emitted, and the hash stream only emits again on a change.
+final dmTicketHashFeedProvider = Provider<BehaviorSubject<DmTicketHashes>>((
+  ref,
+) {
+  final feed = BehaviorSubject<DmTicketHashes>();
+  ref.onDispose(feed.close);
+  return feed;
+});
+
 @Riverpod(keepAlive: true)
 DmRepository dmRepository(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
@@ -1205,6 +1241,7 @@ DmRepository dmRepository(Ref ref) {
 
   final repository = DmRepository(
     nostrClient: nostrService,
+    pushTickets: ref.watch(dmPushTicketsProvider),
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
@@ -1285,6 +1322,24 @@ DmRepository dmRepository(Ref ref) {
       );
     },
   );
+
+  final ticketOwner = repository.userPubkey;
+  if (ticketOwner.isNotEmpty) {
+    final feed = ref.read(dmTicketHashFeedProvider);
+    final hashes =
+        DmTicketRegistration.afterHistoryDrain(
+          owner: ticketOwner,
+          historyDrained: repository.historyRecoveryStream
+              .map((_) => repository.hasCompletedHistoryRecoveryBefore)
+              .startWith(repository.hasCompletedHistoryRecoveryBefore),
+          hashes: ref
+              .read(dmPushTicketsProvider)
+              .watchRegisteredHashes(ticketOwner),
+        ).listen((update) {
+          if (!feed.isClosed) feed.add(update);
+        });
+    ref.onDispose(() => unawaited(hashes.cancel()));
+  }
 
   ref.onDispose(() {
     runProviderDetached(

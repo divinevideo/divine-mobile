@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 41** (see `app_database.dart`).
+**Version: 42** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -681,3 +681,15 @@ through `_migrateVersionedColumns` and is in the `beforeOpen` repair probe.
 Because an upgrading open skips the `beforeOpen` repair, the v41 step also
 recreates `pending_view_events` and its two indexes when a v40 database is
 missing them, before the column is added.
+
+## Version 42: private DM push tickets
+
+Version 42 adds the `dm_push_tickets` table: owner-scoped push tickets, each
+`issued` to a contact or `received` from one, keyed by owner, peer, direction
+and ticket. The upgrade backfills it from stored 1:1 messages whose
+`tags_json` carries a `dm_push_ticket` tag: a peer's message gives a
+`received` ticket from its sender, the owner's own message an `issued` ticket
+to the other participant. Group conversations and tickets that are not 64
+lowercase hex characters are skipped, and at most four tickets per peer and
+direction are kept. The table is in the `beforeOpen` repair probe and is
+dropped by salvage, since it rebuilds from the same DM history.

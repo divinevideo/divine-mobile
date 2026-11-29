@@ -2453,6 +2453,28 @@ void main() {
         },
       );
 
+      test(
+        'sweeps DM push tickets with the same accounts kept, even as the only '
+        'sweep wired',
+        () async {
+          final ticketSweeps = <Set<String>>[];
+          service
+            ..onConversationSweep = null
+            ..onDmPushTicketSweep = (keep) async {
+              ticketSweeps.add(keep);
+              return 0;
+            };
+          await rememberAccounts([knownPubkey]);
+          await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+          await service.sweepRowsOfUnknownAccounts();
+
+          expect(ticketSweeps, [
+            {knownPubkey, activePubkey},
+          ]);
+        },
+      );
+
       test('a failing conversation sweep still sweeps queued views', () async {
         final viewSweeps = <Set<String>>[];
         service.onConversationSweep = (_) async =>
