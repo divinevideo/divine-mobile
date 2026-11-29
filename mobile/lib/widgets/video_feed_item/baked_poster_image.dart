@@ -18,6 +18,12 @@ typedef BakedPosterKey = ({Object source, Size layout, int width, int height});
 class BakedPosterImage extends ImageProvider<BakedPosterKey> {
   const BakedPosterImage(this.source, this.layout, this.width, this.height);
 
+  /// Blur sigma in logical pixels, the radius of the live blur it replaced.
+  static const double blurSigma = 30;
+
+  /// Opacity baked into the band: the 50% the old `Opacity` layer drew.
+  static const double opacity = 128 / 255;
+
   final ImageProvider<Object> source;
   final Size layout;
   final int width;
@@ -97,8 +103,9 @@ class _PosterCodec implements ui.Codec {
           bounds,
           Paint()
             ..imageFilter = ui.ImageFilter.blur(
-              sigmaX: 30 * key.width / key.layout.width,
-              sigmaY: 30 * key.height / key.layout.height,
+              sigmaX: BakedPosterImage.blurSigma * key.width / key.layout.width,
+              sigmaY:
+                  BakedPosterImage.blurSigma * key.height / key.layout.height,
             ),
         )
         ..drawImageRect(
@@ -106,7 +113,9 @@ class _PosterCodec implements ui.Codec {
           Alignment.center.inscribe(crop, Offset.zero & sourceSize),
           bounds,
           Paint()
-            ..color = VineTheme.whiteText.withValues(alpha: 128 / 255)
+            ..color = VineTheme.whiteText.withValues(
+              alpha: BakedPosterImage.opacity,
+            )
             ..filterQuality = FilterQuality.medium,
         )
         ..restore();

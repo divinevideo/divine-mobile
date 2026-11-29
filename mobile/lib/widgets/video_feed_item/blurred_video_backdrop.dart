@@ -47,6 +47,9 @@ class BlurredVideoBackdrop extends StatelessWidget {
   /// poster decoded at this resolution.
   static const int maxBlurredPosterDecodePx = 96;
 
+  /// Opacity of the dimmed, unbaked web poster.
+  static const double webPosterOpacity = 0.25;
+
   final String? url;
 
   /// Absolute path of a local poster file, used when no [url] is available.
@@ -189,7 +192,12 @@ class _BackdropContent extends StatelessWidget {
           // The web fallback can be an HTML platform view without readable pixels.
           return useRuntimeBlur
               ? poster
-              : ClipRect(child: Opacity(opacity: 0.25, child: poster));
+              : ClipRect(
+                  child: Opacity(
+                    opacity: BlurredVideoBackdrop.webPosterOpacity,
+                    child: poster,
+                  ),
+                );
         }
 
         if (!useRuntimeBlur) return posterFor(layout);
