@@ -48,6 +48,34 @@ class _FailsOnce extends ImageProvider<_FailsOnce> {
   }
 }
 
+/// Records whether the bake disposes the codec and frame it was handed.
+class _SpyCodec implements ui.Codec {
+  _SpyCodec(this._inner);
+
+  final ui.Codec _inner;
+  ui.Image? decodedFrame;
+  bool disposed = false;
+
+  @override
+  int get frameCount => _inner.frameCount;
+
+  @override
+  int get repetitionCount => _inner.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() async {
+    final frame = await _inner.getNextFrame();
+    decodedFrame = frame.image;
+    return frame;
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+    _inner.dispose();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group(BakedPosterImage, () {
@@ -88,6 +116,35 @@ void main() {
         expect(source.loads, 2);
       },
     );
+    test('disposes the decoded source frame and codec once baked', () async {
+      final bytes = await stripedPosterPng();
+      _SpyCodec? spy;
+      Future<ui.Codec> decode(
+        ui.ImmutableBuffer buffer, {
+        ui.TargetImageSizeCallback? getTargetSize,
+      }) async => spy = _SpyCodec(
+        await ui.instantiateImageCodecWithSize(
+          buffer,
+          getTargetSize: getTargetSize,
+        ),
+      );
+      final poster = BakedPosterImage(
+        MemoryImage(bytes),
+        const Size(360, 100),
+        96,
+        96,
+      );
+      final key = await poster.obtainKey(ImageConfiguration.empty);
+
+      final baked = await readFirstFrame(
+        ImageStream()..setCompleter(poster.loadImage(key, decode)),
+      );
+      addTearDown(baked.dispose);
+      await pumpEventQueue();
+
+      expect(spy!.decodedFrame!.debugDisposed, isTrue);
+      expect(spy!.disposed, isTrue);
+    });
     test('logs a bake that fails and still fails the stream', () async {
       final logs = LogCaptureService();
       await logs.clearAllLogs();
