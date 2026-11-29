@@ -288,18 +288,14 @@ class _AudioSharingToggleTile extends StatelessWidget {
     final isEnabled = context.select(
       (AudioSharingCubit cubit) => cubit.state.isEnabled,
     );
-    return SettingsSearchTarget(
-      id: SettingsSearchItem.contentPreferencesAudioSharing.name,
-      child: DivineSwitchTile(
-        leadingIcon: DivineIconName.musicNote,
-        title: SettingsSearchItem.contentPreferencesAudioSharing.title(
-          context.l10n,
-        ),
-        subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
-        value: isEnabled,
-        onChanged: (value) =>
-            context.read<AudioSharingCubit>().setEnabled(value),
+    return DivineSwitchTile(
+      leadingIcon: DivineIconName.musicNote,
+      title: SettingsSearchItem.contentPreferencesAudioSharing.title(
+        context.l10n,
       ),
+      subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
+      value: isEnabled,
+      onChanged: (value) => context.read<AudioSharingCubit>().setEnabled(value),
     );
   }
 }
