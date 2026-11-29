@@ -100,6 +100,37 @@ void main() {
       },
     );
 
+    test(
+      'merges a new source page around the reached and prepared clips',
+      () async {
+        final fresh = _video('fresh');
+        final extra = _video('extra');
+        final videos = BehaviorSubject<List<VideoEvent>>.seeded(original);
+        addTearDown(videos.close);
+        final repository = RankedPlaybackFeedRepository(
+          source: source,
+          sourceRepository: StreamFeedRepository(videos: videos.stream),
+          initialVideoId: anchor.id,
+          loadRanking: (seed) async => [last, fresh, second],
+        );
+        addTearDown(repository.dispose);
+        await repository
+            .watchView(source)
+            .firstWhere((list) => list.length == 5 && list[2] == last);
+        repository.activateVideo(last);
+
+        // The next page drops an unseen video and adds two new ones.
+        videos.add([anchor, prepared, second, last, fresh, extra]);
+
+        expect(
+          await repository
+              .watchView(source)
+              .firstWhere((list) => list.length == 6),
+          [anchor, prepared, last, second, fresh, extra],
+        );
+      },
+    );
+
     test('ranks from the replacement event for a selected stable id', () async {
       final replacement = _video('a' * 64, stableId: 'stable');
       final calls = <String?>[];
