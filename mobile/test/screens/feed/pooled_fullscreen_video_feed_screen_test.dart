@@ -127,6 +127,23 @@ class _SignedOutSession extends NostrSession {
   NostrSessionReadiness build() => const NostrSessionReadiness.signedOut();
 }
 
+/// Holds the analytics service so a test can replace it, as Nostr-ready does.
+class _AnalyticsHolder extends Notifier<AnalyticsService> {
+  _AnalyticsHolder(this.initial);
+
+  final AnalyticsService initial;
+
+  @override
+  AnalyticsService build() => initial;
+
+  void replace(AnalyticsService next) => state = next;
+}
+
+final _analyticsHolderProvider =
+    NotifierProvider<_AnalyticsHolder, AnalyticsService>(
+      () => throw UnimplementedError('Override with the test analytics'),
+    );
+
 /// Answers the country hint when the test says so.
 class _GeoHint extends Fake implements GeoBlockingService {
   final answer = Completer<GeoBlockResponse>();
@@ -832,6 +849,7 @@ void main() {
         const PopularViewSource(),
         const SearchViewSource('cats'),
         ProfileViewSource(testPubkeyFromSeed(13)),
+        const HashtagViewSource('funny'),
       ];
 
       Future<HomeFeedResult> Function() discoveryRequest(
@@ -949,7 +967,11 @@ void main() {
 
               verifyNever(discoveryRequest(repository));
               expect(nativeFeed(tester).videos, videos);
-              expect(feedContent(tester).loadMoreOnEndSwipe, isFalse);
+              // Hashtag already paged on an end swipe before ranking existed.
+              expect(
+                feedContent(tester).loadMoreOnEndSwipe,
+                source is HashtagViewSource,
+              );
               await tester.pumpWidget(const SizedBox.shrink());
               await tester.pump();
             },
@@ -991,7 +1013,12 @@ void main() {
           (ref) => ref.watch(_eligibilityProvider),
         ),
         nostrSessionProvider.overrideWith(_SwitchableViewerSession.new),
-        analyticsServiceProvider.overrideWithValue(analytics),
+        _analyticsHolderProvider.overrideWith(
+          () => _AnalyticsHolder(analytics),
+        ),
+        analyticsServiceProvider.overrideWith(
+          (ref) => ref.watch(_analyticsHolderProvider),
+        ),
       ];
 
       testWidgets(
@@ -1045,9 +1072,19 @@ void main() {
               'usage-data consent changes',
               (_, analytics) => analytics.changes.add(null),
             ),
+            (
+              'the analytics service is replaced',
+              (tester, _) {
+                final replacement = _ConsentingPlaybackAnalytics();
+                addTearDown(replacement.dispose);
+                containerOf(
+                  tester,
+                ).read(_analyticsHolderProvider.notifier).replace(replacement);
+              },
+            ),
           ]) {
         testWidgets(
-          'restores source order beyond the prepared clip when $change',
+          'restores source order when $change',
           (tester) async {
             final analytics = _ConsentingPrivacyAnalytics();
             addTearDown(analytics.dispose);
