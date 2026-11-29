@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
 
 /// A different crop or blur radius in bitmap pixels needs a different image.
@@ -12,6 +13,7 @@ typedef BakedPosterKey = ({Object source, Size layout, int width, int height});
 
 /// Transforms the source's first decoded frame into the finished band. Keeping
 /// the original provider's completer preserves its loading and cancellation.
+@immutable
 class BakedPosterImage extends ImageProvider<BakedPosterKey> {
   const BakedPosterImage(this.source, this.layout, this.width, this.height);
 
@@ -44,6 +46,18 @@ class BakedPosterImage extends ImageProvider<BakedPosterKey> {
     });
     return stream;
   }
+
+  // Value equality keeps a rebuilt Image from resolving the band again.
+  @override
+  bool operator ==(Object other) =>
+      other is BakedPosterImage &&
+      other.source == source &&
+      other.layout == layout &&
+      other.width == width &&
+      other.height == height;
+
+  @override
+  int get hashCode => Object.hash(source, layout, width, height);
 }
 
 class _PosterCodec implements ui.Codec {

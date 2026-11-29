@@ -67,6 +67,24 @@ Future<ImageInfo> _read(ImageStream stream) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   group(BakedPosterImage, () {
+    test('compares equal by source, band and bitmap size', () {
+      final source = MemoryImage(Uint8List(1));
+      const band = Size(360, 100);
+      final poster = BakedPosterImage(source, band, 96, 96);
+
+      expect(poster, BakedPosterImage(source, band, 96, 96));
+      expect(poster.hashCode, BakedPosterImage(source, band, 96, 96).hashCode);
+      expect(
+        poster,
+        isNot(BakedPosterImage(source, const Size(100, 360), 96, 96)),
+      );
+      expect(poster, isNot(BakedPosterImage(source, band, 48, 96)));
+      expect(poster, isNot(BakedPosterImage(source, band, 96, 48)));
+      expect(
+        poster,
+        isNot(BakedPosterImage(MemoryImage(Uint8List(1)), band, 96, 96)),
+      );
+    });
     test('equal bands share the cropped half-alpha image, resizing changes the crop', () async {
       final source = MemoryImage(await _stripedPoster());
       ImageStream band(Size size) => BakedPosterImage(

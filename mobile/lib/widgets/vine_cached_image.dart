@@ -115,21 +115,23 @@ class _VineCachedImageState extends State<VineCachedImage> {
   bool _hasImage = false;
   bool _loadedSynchronously = false;
 
-  ImageProvider<Object> get _imageProvider {
+  ImageProvider<Object> get _imageProvider => _providerFor(widget);
+
+  ImageProvider<Object> _providerFor(VineCachedImage image) {
     final provider = MediaCacheImageProvider(
-      widget.imageUrl,
+      image.imageUrl,
       cacheManager: _activeImageCache,
     );
     final ImageProvider<Object> sized =
-        widget.memCacheWidth == null && widget.memCacheHeight == null
+        image.memCacheWidth == null && image.memCacheHeight == null
         ? provider
         : ResizeImage(
             provider,
-            width: widget.memCacheWidth,
-            height: widget.memCacheHeight,
-            policy: widget.resizePolicy,
+            width: image.memCacheWidth,
+            height: image.memCacheHeight,
+            policy: image.resizePolicy,
           );
-    return widget.imageProviderBuilder?.call(sized) ?? sized;
+    return image.imageProviderBuilder?.call(sized) ?? sized;
   }
 
   @override
@@ -145,7 +147,10 @@ class _VineCachedImageState extends State<VineCachedImage> {
         oldWidget.memCacheWidth != widget.memCacheWidth ||
         oldWidget.memCacheHeight != widget.memCacheHeight ||
         oldWidget.resizePolicy != widget.resizePolicy ||
-        oldWidget.imageProviderBuilder != widget.imageProviderBuilder) {
+        // Builders are often fresh closures, so compare what they build: a
+        // re-resolve after an evicted failure would fetch the URL again.
+        (oldWidget.imageProviderBuilder != widget.imageProviderBuilder &&
+            _providerFor(oldWidget) != _imageProvider)) {
       _resolveImageStream(sameSource: oldWidget.imageUrl == widget.imageUrl);
     }
   }

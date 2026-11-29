@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 class _FakeImageCache extends Mock implements MediaCacheManager {}
@@ -146,6 +147,42 @@ void main() {
         resized.ready.complete(ImageInfo(image: old.clone()));
         await tester.pump();
         expect(visible()!.isCloneOf(next), isTrue);
+      },
+    );
+
+    testWidgets(
+      'does not refetch a failed image when its provider builder is rebuilt',
+      (tester) async {
+        const url = 'https://example.com/failed-poster.jpg';
+        final cache = _FakeImageCache();
+        when(
+          () => cache.getFileFromCache(any()),
+        ).thenAnswer((_) async => throw StateError('poster missing'));
+        debugImageCacheOverride = cache;
+        addTearDown(() => debugImageCacheOverride = null);
+
+        // A new closure on every build, as BlurredVideoBackdrop passes one.
+        Widget subject(Size band) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: VineCachedImage(
+            imageUrl: url,
+            imageProviderBuilder: (sized) =>
+                BakedPosterImage(sized, band, 8, 8),
+            errorWidget: _deadErrorBuilder,
+          ),
+        );
+
+        await tester.pumpWidget(subject(const Size(100, 40)));
+        await tester.pump();
+        expect(find.text('dead-render'), findsOneWidget);
+
+        for (var rebuild = 0; rebuild < 3; rebuild++) {
+          await tester.pumpWidget(subject(const Size(100, 40)));
+          await tester.pump();
+        }
+
+        expect(find.text('dead-render'), findsOneWidget);
+        verify(() => cache.getFileFromCache(any())).called(1);
       },
     );
 
