@@ -35,6 +35,15 @@ void main() {
           progress = QuestProgress.fromJson(loadFixture(name))!;
         });
 
+        test('ends at the start of local calendar day 46', () {
+          final joinDate = _localDate(progress.joinedAt!);
+          final deadline = joinDate
+              .add(const Duration(days: 45))
+              .subtract(_fixtureOffset);
+
+          expect(progress.deadline, equals(deadline));
+        });
+
         test('marks a day on time only when completed on its own day', () {
           final joinedAt = progress.joinedAt!;
           final joinDate = _localDate(joinedAt);

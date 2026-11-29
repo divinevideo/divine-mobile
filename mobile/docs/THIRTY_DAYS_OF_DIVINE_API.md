@@ -19,7 +19,7 @@ The pubkey that signed the auth event identifies the account whose progress is r
 
 Returns the account's progress (`QuestProgress`).
 
-- **`tz`.** An IANA zone such as `Europe/London`. The service stores the zone from the first call and uses it to unlock each day at local midnight. A later call with a different zone updates it from the next unlock onwards. A day that has already unlocked stays unlocked.
+- **`tz`.** An IANA zone such as `Europe/London`. The service stores the zone from the first call and uses it to unlock each day at local midnight. A later call with a different zone changes future unlocks. Days that already unlocked and the enrollment deadline keep their original times.
 - **`200`.** Returns the progress body. See [Progress body](#progress-body).
 - **`401`.** Returns `unauthorized`.
 
@@ -109,7 +109,8 @@ The example shows one day. A real body has all 30.
 
 - **`status`.** One of `active`, `completed`, `expired`, `holdout` or `not_eligible`. The app shows the quest only for `active` and `completed`. An account in `holdout` is part of the measurement group that gets no quest (#11633).
 - **`version`.** Required, an integer.
-- **`today`.** The current day number, from 1 to 45. It is required while `status` is `active` and absent otherwise.
+- **`today`.** The current day number, from 1 to 45. It is required while `status` is `active` and absent otherwise. If a time-zone change puts the local calendar past day 45 before the deadline, return 45 until the deadline.
+- **`deadline`.** The start of local calendar day 46 in the time zone saved on the first call. The join date in that zone counts as day 1. The deadline is exclusive and stays fixed when the zone changes.
 - **`days`.** Exactly 30 entries, one per day from 1 to 30. They may arrive in any order. Every entry needs an integer `day` and a non-empty `questId`. For `holdout` and `not_eligible`, `days` may be left out or sent as `[]`.
 - **`questId`.** An id only. The app maps it to localized copy, so the server never sends display text.
 - **`confirmation`.** One of `public`, `app` or `referral`:
@@ -131,7 +132,7 @@ The example shows one day. A real body has all 30.
 
 - **Unlocks.** Day 1 is the day the account joins. A new day unlocks at each local midnight after that.
 - **Protected accounts.** The service assigns alternative quest ids on days that would otherwise require an invite, a message, a group chat or a Rooms post. The substitutes count toward the same milestones and awards with no extra steps.
-- **Catch-up.** Any unlocked quest can be completed late. All 30 must be done within 45 days of joining to earn Ultimate Diviner.
+- **Catch-up.** Any unlocked quest can be completed late. All 30 must be done before `deadline` to earn Ultimate Diviner.
 - **On time.** A quest is on time when it is completed before the local midnight after it unlocked. A 30/30 on-time run earns `ultimate_on_time` as well as `ultimate`.
 - **Milestones.** Week badges are awarded at 7, 14 and 21 completed quests, in any order of days.
 - **Awards.** Awards are NIP-58 kind 8 events from the Divine issuer key. They appear in `awards` once they are published.
