@@ -10,6 +10,9 @@ import 'package:web_socket_channel/status.dart' as close_status;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'relay_base_web.dart' if (dart.library.io) 'relay_base_io.dart';
+import 'web_socket_defaults.dart';
+
+export 'web_socket_defaults.dart' show defaultWebSocketConnectionTimeout;
 
 /// Default interval for native WebSocket ping/pong liveness checks.
 const defaultWebSocketPingInterval = Duration(seconds: 30);
@@ -103,7 +106,7 @@ class WebSocketConfig {
     this.baseReconnectDelay = const Duration(seconds: 2),
     this.maxReconnectDelay = const Duration(seconds: 8),
     this.reconnectBudget = const Duration(seconds: 30),
-    this.connectionTimeout = const Duration(seconds: 10),
+    this.connectionTimeout = defaultWebSocketConnectionTimeout,
     this.retryInitialConnection = false,
     this.closeTimeout = const Duration(seconds: 2),
     this.heartbeatInterval = const Duration(seconds: 30),

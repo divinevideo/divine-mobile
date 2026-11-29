@@ -78,7 +78,10 @@ class RelayBase extends Relay {
         url: url,
         config: _connectionConfig,
         channelFactory:
-            _channelFactory ?? const PlatformWebSocketChannelFactory(),
+            _channelFactory ??
+            PlatformWebSocketChannelFactory(
+              connectionTimeout: _connectionConfig.connectionTimeout,
+            ),
         logger: (msg) {
           log("[$url] $msg");
           diagnose(

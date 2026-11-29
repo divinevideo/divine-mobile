@@ -7,6 +7,8 @@ import 'package:nostr_sdk/utils/loopback_host.dart';
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'web_socket_defaults.dart';
+
 /// Creates a WebSocket channel for non-web platforms.
 ///
 /// Remote hosts go through platform certificate validation; self-signed
@@ -23,10 +25,11 @@ HttpClient createSecureWebSocketHttpClient() {
 WebSocketChannel createSecureWebSocketChannel(
   Uri wsUrl, {
   Duration? pingInterval,
+  Duration connectionTimeout = defaultWebSocketConnectionTimeout,
 }) {
   final httpClient = createSecureWebSocketHttpClient();
   final socket = WebSocket.connect(wsUrl.toString(), customClient: httpClient)
-      .timeout(const Duration(seconds: 10))
+      .timeout(connectionTimeout)
       .then((socket) => socket..pingInterval = pingInterval)
       // The upgraded socket has already been detached from this client.
       // Closing the client also aborts a stalled or failed upgrade.

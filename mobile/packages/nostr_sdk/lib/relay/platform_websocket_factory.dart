@@ -18,15 +18,23 @@ class PlatformWebSocketChannelFactory implements WebSocketChannelFactory {
   /// {@macro platform_websocket_channel_factory}
   const PlatformWebSocketChannelFactory({
     this.pingInterval = defaultWebSocketPingInterval,
+    this.connectionTimeout = defaultWebSocketConnectionTimeout,
   });
 
   /// Interval at which native sockets send WebSocket ping control frames.
   final Duration? pingInterval;
 
+  /// Deadline for the native TLS upgrade, matching its connection manager.
+  final Duration connectionTimeout;
+
   @override
   WebSocketChannel create(Uri uri) {
     return uri.scheme == 'wss'
-        ? createSecureWebSocketChannel(uri, pingInterval: pingInterval)
+        ? createSecureWebSocketChannel(
+            uri,
+            pingInterval: pingInterval,
+            connectionTimeout: connectionTimeout,
+          )
         : createWebSocketChannel(uri, pingInterval: pingInterval);
   }
 }

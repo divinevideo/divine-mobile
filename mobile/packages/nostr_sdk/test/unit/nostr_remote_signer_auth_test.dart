@@ -240,6 +240,95 @@ void main() {
         await _waitForOpenConnections(server, 0);
       });
 
+      test(
+        'resume redials a retained request after reconnects have stopped',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          late Future<String?> result;
+          final request = await pendingRequest(
+            server,
+            onResult: (r) {
+              result = r;
+              r.ignore();
+            },
+          );
+          signer.pause();
+          // Model the terminal disconnected state after the socket manager has
+          // exhausted its automatic retry budget, without a wall-clock wait.
+          await signer.relays.single.disconnect();
+          await _waitForOpenConnections(server, 0);
+          signer.resume();
+          await _waitForRelayMessages(server, 4);
+          expect(server.connectionCount, 2);
+          expect(server.receivedMessages.map((frame) => frame.first), [
+            'REQ',
+            'EVENT',
+            'REQ',
+            'EVENT',
+          ]);
+          expect(server.receivedMessages[3], server.receivedMessages[1]);
+          final response = await buildResponse(
+            bunkerPriv,
+            payload: {'id': request.id, 'result': bunkerPub},
+          );
+          await signer.onMessage(signer.relays.single, [
+            'EVENT',
+            server.receivedMessages[2][1],
+            response.toJson(),
+          ]);
+          expect(await result, bunkerPub);
+        },
+      );
+
+      test('a chained request wakes idle relays while still paused', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        late Future<String?> firstResult;
+        final first = await pendingRequest(
+          server,
+          onResult: (r) {
+            firstResult = r;
+            r.ignore();
+          },
+        );
+        final second = NostrRemoteRequest('get_public_key', []);
+        final chained = firstResult.then(
+          (_) => signer.sendAndWaitForResult(second, timeout: 8),
+        );
+        chained.ignore();
+        signer.pause();
+        final firstResponse = await buildResponse(
+          bunkerPriv,
+          payload: {'id': first.id, 'result': 'connected'},
+        );
+        await signer.onMessage(signer.relays.single, [
+          'EVENT',
+          server.receivedMessages[0][1],
+          firstResponse.toJson(),
+        ]);
+        await _waitForRelayMessages(server, 4);
+        expect(signer.isPaused, isTrue);
+        expect(server.connectionCount, 2);
+        expect(server.receivedMessages.map((frame) => frame.first), [
+          'REQ',
+          'EVENT',
+          'REQ',
+          'EVENT',
+        ]);
+        final secondResponse = await buildResponse(
+          bunkerPriv,
+          payload: {'id': second.id, 'result': bunkerPub},
+        );
+        await signer.onMessage(signer.relays.single, [
+          'EVENT',
+          server.receivedMessages[2][1],
+          secondResponse.toJson(),
+        ]);
+        expect(await chained, bunkerPub);
+        await _waitForOpenConnections(server, 0);
+      });
+
       test('resume before the response keeps the socket after it', () async {
         final server = await TestRelayServer.start();
         addTearDown(server.close);

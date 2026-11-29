@@ -106,6 +106,7 @@ class NostrRemoteSigner extends NostrSigner {
   // The connection manager owns spontaneous reconnects for RelayBase.
   // Isolate-mode relays do not have a manager, so keep a bounded retry there.
   static const _maxIsolateRetries = 5;
+  static const _isolateRetryBaseDelay = Duration(milliseconds: 100);
   final Map<Relay, int> _isolateRetryCounts = {};
   final Map<Relay, Timer> _isolateRetries = {};
 
@@ -304,6 +305,8 @@ class NostrRemoteSigner extends NostrSigner {
         rethrow;
       }
     } else if (messageType == 'EOSE') {
+      // An answered inbox subscription proves this connection recovered;
+      // bound consecutive failures rather than all failures over its lifetime.
       _isolateRetryCounts.remove(relay);
     } else if (messageType == "NOTICE") {
       log('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
@@ -363,7 +366,9 @@ class NostrRemoteSigner extends NostrSigner {
     if (retry >= _maxIsolateRetries) return;
     _isolateRetryCounts[relay] = retry + 1;
     _isolateRetries[relay] = Timer(
-      Duration(milliseconds: 100 * (1 << retry)),
+      Duration(
+        milliseconds: _isolateRetryBaseDelay.inMilliseconds * (1 << retry),
+      ),
       () {
         _isolateRetries.remove(relay);
         unawaited(_connectIfDisconnected(relay));
@@ -489,6 +494,9 @@ class NostrRemoteSigner extends NostrSigner {
           DateTime.now().add(duration),
         );
         _pendingRequests[request.id] = pending;
+        // An explicit request is active work even while the app is paused.
+        // A preceding response may have suspended the now-idle sockets.
+        _relaysSuspended = false;
 
         // Reconnect on demand if a previous dial failed. A socket already
         // dialing sends this request after restoring its response subscription.
@@ -608,7 +616,7 @@ class NostrRemoteSigner extends NostrSigner {
     return _remotePubkeyTags!;
   }
 
-  /// Disconnects the signer relays until [resume].
+  /// Disconnects idle signer relays until [resume] or the next request.
   ///
   /// While a request awaits its response the relays stay connected, and they
   /// disconnect once the last pending request is answered or times out: the
@@ -639,7 +647,6 @@ class NostrRemoteSigner extends NostrSigner {
   void resume() {
     if (_isClosed || !_isPaused) return;
     _isPaused = false;
-    if (!_relaysSuspended) return;
     _relaysSuspended = false;
     // Let a close or second pause on this turn take priority over redialing.
     scheduleMicrotask(() {
