@@ -439,6 +439,9 @@ class _FullscreenFeedBody extends ConsumerWidget {
   }
 }
 
+/// How many recommendations one ranking request asks for.
+const _rankingRequestLimit = 50;
+
 /// Ranks the source for this route when the viewer is eligible as it opens.
 ///
 /// A later change of eligibility, viewer, consent or analytics service returns
@@ -493,7 +496,7 @@ class _RankedPlaybackFeedState extends ConsumerState<_RankedPlaybackFeed> {
             .read(videosRepositoryProvider)
             .getVideoDiscoveryPage(
               userPubkey: viewer,
-              limit: 50,
+              limit: _rankingRequestLimit,
               seedVideoId: seedVideoId,
               preferredLanguages: hints.preferredLanguages,
               viewerCountry: hints.viewerCountry,
