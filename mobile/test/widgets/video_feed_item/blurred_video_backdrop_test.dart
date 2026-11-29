@@ -1,10 +1,34 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:media_cache/media_cache.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+
+import 'poster_fixtures.dart';
+
+class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
+
+/// A centred box whose size follows [size], so a test can resize a backdrop
+/// that is already on screen.
+Widget _resizable(ValueListenable<Size> size, Widget child) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: Center(
+    child: ValueListenableBuilder<Size>(
+      valueListenable: size,
+      builder: (_, value, _) => SizedBox.fromSize(size: value, child: child),
+    ),
+  ),
+);
 
 void main() {
   group(BlurredVideoBackdrop, () {
@@ -292,6 +316,123 @@ void main() {
       final box = fallback as SizedBox;
       expect(box.width, equals(0));
       expect(box.height, equals(0));
+    });
+
+    group('settled poster size', () {
+      const first = Size(360, 550);
+      const second = Size(480, 590);
+
+      BakedPosterImage provider(WidgetTester tester) =>
+          tester.widget<Image>(find.byType(Image)).image as BakedPosterImage;
+
+      ui.Image? visible(WidgetTester tester) =>
+          tester.widget<RawImage>(find.byType(RawImage)).image;
+
+      testWidgets(
+        'keeps the file bitmap through a resize, then bakes the held size',
+        (tester) async {
+          final data = (await tester.runAsync(stripedPosterPng))!;
+          final dir = Directory.systemTemp.createTempSync('settle-poster-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final file = File('${dir.path}/poster.png')..writeAsBytesSync(data);
+          final loaded = (await tester.runAsync(
+            () => readFirstFrame(
+              BakedPosterImage(
+                ResizeImage(
+                  FileImage(file),
+                  width: 96,
+                  height: 96,
+                  policy: ResizeImagePolicy.fit,
+                ),
+                first,
+                96,
+                96,
+              ).resolve(ImageConfiguration.empty),
+            ),
+          ))!;
+          addTearDown(loaded.dispose);
+          final box = ValueNotifier(first);
+          addTearDown(box.dispose);
+
+          await tester.pumpWidget(
+            _resizable(box, BlurredVideoBackdrop(filePath: file.path)),
+          );
+          await tester.pump();
+          expect(provider(tester).layout, first);
+          expect(visible(tester)!.isCloneOf(loaded.image), isTrue);
+
+          box.value = second;
+          await tester.pump();
+          expect(provider(tester).layout, first);
+
+          await tester.pump();
+          await tester.pump();
+          expect(provider(tester).layout, second);
+          // The new bake is still decoding: the old pixels stay up meanwhile.
+          expect(visible(tester)!.isCloneOf(loaded.image), isTrue);
+        },
+      );
+
+      testWidgets(
+        'keeps the network bitmap through a resize, then bakes the held size',
+        (tester) async {
+          const url = 'https://example.com/settle-poster.jpg';
+          final cache = _MockMediaCacheManager();
+          // The resized bake never finishes loading in this test.
+          when(
+            () => cache.getFileFromCache(any()),
+          ).thenAnswer((_) => Completer<Never>().future);
+          debugImageCacheOverride = cache;
+          addTearDown(() => debugImageCacheOverride = null);
+
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder).drawColor(
+            const Color(0xff336699),
+            ui.BlendMode.src,
+          );
+          final picture = recorder.endRecording();
+          final baked = picture.toImageSync(8, 8);
+          picture.dispose();
+          final firstKey = await BakedPosterImage(
+            ResizeImage(
+              MediaCacheImageProvider(url, cacheManager: cache),
+              width: 96,
+              height: 96,
+              policy: ResizeImagePolicy.fit,
+            ),
+            first,
+            96,
+            96,
+          ).obtainKey(ImageConfiguration.empty);
+          PaintingBinding.instance.imageCache.putIfAbsent(
+            firstKey,
+            () => OneFrameImageStreamCompleter(
+              SynchronousFuture<ImageInfo>(ImageInfo(image: baked.clone())),
+            ),
+          );
+          addTearDown(() {
+            PaintingBinding.instance.imageCache.evict(firstKey);
+            baked.dispose();
+          });
+          final box = ValueNotifier(first);
+          addTearDown(box.dispose);
+
+          await tester.pumpWidget(
+            _resizable(box, const BlurredVideoBackdrop(url: url)),
+          );
+          expect(provider(tester).layout, first);
+          expect(visible(tester)!.isCloneOf(baked), isTrue);
+
+          box.value = second;
+          await tester.pump();
+          expect(provider(tester).layout, first);
+
+          await tester.pump();
+          await tester.pump();
+          expect(provider(tester).layout, second);
+          expect(visible(tester)!.isCloneOf(baked), isTrue);
+        },
+      );
     });
 
     group('letterbox bands', () {
