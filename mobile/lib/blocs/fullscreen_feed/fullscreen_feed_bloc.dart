@@ -86,6 +86,10 @@ const _maxConcurrentCacheDownloads = 1;
 /// - An [initialIndex] for starting playback position
 /// - A [MediaCacheManager] for cache resolution and background caching
 /// - An optional [BlossomAuthService] for authenticated content caching
+/// - An optional `onVideosFiltered` callback, called for each source list
+///   with the videos that survived filtering
+/// - An optional `onPlayableVideosChanged` callback, called whenever the
+///   playable list is replaced, with the clip then active
 ///
 /// The source BLoC/provider remains the single source of truth for the video
 /// list. This BLoC only manages fullscreen-specific state (current index,
@@ -113,6 +117,10 @@ class FullscreenFeedBloc
     ConfirmVideoUnavailable? confirmVideoUnavailable,
     VideoHideFilter? hideFilter,
     UnavailableVideoFilter? unavailableFilter,
+    void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+    onVideosFiltered,
+    void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+    onPlayableVideosChanged,
     FeedTuningRepository? feedTuningRepository,
     void Function(ClassicFeedFeedback)? recommendationFeedback,
   }) : _videosStream = videosStream,
@@ -129,6 +137,8 @@ class FullscreenFeedBloc
            confirmVideoUnavailable ?? _defaultConfirmVideoUnavailable,
        _hideFilter = hideFilter,
        _unavailableFilter = unavailableFilter,
+       _onVideosFiltered = onVideosFiltered,
+       _onPlayableVideosChanged = onPlayableVideosChanged,
        _feedTuningRepository = feedTuningRepository,
        _recommendationFeedback = recommendationFeedback,
        super(FullscreenFeedState(currentIndex: initialIndex)) {
@@ -171,6 +181,10 @@ class FullscreenFeedBloc
   final ConfirmVideoUnavailable _confirmVideoUnavailable;
   final VideoHideFilter? _hideFilter;
   final UnavailableVideoFilter? _unavailableFilter;
+  final void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+  _onVideosFiltered;
+  final void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+  _onPlayableVideosChanged;
   final FeedTuningRepository? _feedTuningRepository;
   final void Function(ClassicFeedFeedback)? _recommendationFeedback;
   StreamSubscription<bool>? _hasMoreSubscription;
@@ -243,6 +257,15 @@ class FullscreenFeedBloc
     }
   }
 
+  @override
+  void onChange(Change<FullscreenFeedState> change) {
+    super.onChange(change);
+    final next = change.nextState;
+    if (!identical(change.currentState.videos, next.videos)) {
+      _onPlayableVideosChanged?.call(next.videos, next.currentVideo);
+    }
+  }
+
   /// Handle feed started - subscribe to the videos stream using emit.forEach.
   ///
   /// emit.forEach automatically:
@@ -307,6 +330,7 @@ class FullscreenFeedBloc
         final videos = _applySessionRemovedFilter(
           _applyUnavailableFilter(_applyHideFilter(incoming)),
         );
+        _onVideosFiltered?.call(incoming, videos);
 
         Log.debug(
           'FullscreenFeedBloc: Videos updated, count=${videos.length}',
