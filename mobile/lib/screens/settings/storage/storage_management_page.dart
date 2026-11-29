@@ -644,25 +644,28 @@ class _LibrarySection extends StatelessWidget {
                 color: context.vineColors.primaryText,
               ),
             ),
-          if (status == StorageLibraryStatus.scanned && brokenCount > 0)
-            DivineButton(
-              label: l10n.settingsStorageRemoveBrokenButton,
-              type: DivineButtonType.error,
-              expanded: true,
-              onPressed: () => _confirmRemoveBroken(context),
-            )
-          else
-            SettingsSearchTarget(
-              id: SettingsSearchItem.settingsStorageScanButton.name,
-              child: DivineButton(
-                label: SettingsSearchItem.settingsStorageScanButton.title(l10n),
-                type: DivineButtonType.secondary,
-                expanded: true,
-                onPressed: busy
-                    ? null
-                    : () => context.read<StorageCubit>().scanLibrary(),
-              ),
-            ),
+          // One target for the slot, so Remove giving way to Scan again does
+          // not replay the highlight.
+          SettingsSearchTarget(
+            id: SettingsSearchItem.settingsStorageScanButton.name,
+            child: status == StorageLibraryStatus.scanned && brokenCount > 0
+                ? DivineButton(
+                    label: l10n.settingsStorageRemoveBrokenButton,
+                    type: DivineButtonType.error,
+                    expanded: true,
+                    onPressed: () => _confirmRemoveBroken(context),
+                  )
+                : DivineButton(
+                    label: SettingsSearchItem.settingsStorageScanButton.title(
+                      l10n,
+                    ),
+                    type: DivineButtonType.secondary,
+                    expanded: true,
+                    onPressed: busy
+                        ? null
+                        : () => context.read<StorageCubit>().scanLibrary(),
+                  ),
+          ),
         ],
       ),
     );
