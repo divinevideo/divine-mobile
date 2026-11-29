@@ -30,8 +30,8 @@ typedef PooledAgeRestrictedSha256Resolver = String? Function({
 ///
 /// [status] distinguishes completed playback from an initialization that was
 /// skipped. [errorType] carries the player's classification after a completed
-/// failure. An authorization denial or a 404 after a signed retry makes the
-/// video unavailable for this feed session. Transient failures stay retryable.
+/// failure. A 401 or 404 after a signed retry makes the video unavailable for
+/// this feed session; every other result stays retryable.
 typedef PooledRetryOutcome = ({
   VideoRetryResult status,
   VideoErrorType? errorType,
@@ -112,8 +112,8 @@ Future<void> retryAgeRestrictedPooledVideo({
         // applies these headers to every resolved playback source
         // (optimized/HLS/raw) for the retried item.
         final outcome = await retryPlayback(headers);
-        // Reload replaces the overlay that started the retry. The feed's
-        // cubit still owns the outcome after that overlay unmounts.
+        // Reload can unmount the overlay that started the retry; the feed's
+        // cubit still owns the outcome after it does.
         if (playbackStatusCubit.isClosed ||
             !playbackStatusCubit.state.isVerifying(video.id)) {
           return;
@@ -242,7 +242,8 @@ void _showVerifyAgeFailed(BuildContext context) {
   );
 }
 
-/// Surfaces a neutral unavailable message after valid auth was rejected.
+/// Surfaces a neutral unavailable message once a signed retry cannot
+/// recover the video.
 ///
 /// Uses the body copy rather than the title so the snackbar reads as a
 /// sentence instead of repeating the overlay heading verbatim.
@@ -253,8 +254,8 @@ void _showVideoUnavailable(BuildContext context) {
   );
 }
 
-/// A 404 that persists after the signed retry cannot be cleared by verifying
-/// again. Keep transport and decoder errors eligible for another attempt.
+/// Whether a signed retry ended in a 401 or 404, which verifying again
+/// cannot clear. Every other failure stays eligible for another attempt.
 bool _isUnavailableAfterViewerAuth(PooledRetryOutcome outcome) =>
     outcome.status == VideoRetryResult.failed &&
     (outcome.errorType == VideoErrorType.ageRestricted ||

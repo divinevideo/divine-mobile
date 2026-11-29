@@ -22,7 +22,7 @@ enum PlaybackStatus {
   /// Content not found — 404 or unresolved blob hash.
   notFound,
 
-  /// Playback is unavailable after authenticated access was rejected.
+  /// Playback is unavailable: a signed age-gate retry still got a 401 or 404.
   unavailable,
 
   /// Any other playback failure.
@@ -74,8 +74,8 @@ class VideoPlaybackStatusState extends Equatable {
   /// cannot reset the attempt budget.
   final Set<String> _autoRetryAttemptedIds;
 
-  /// Event IDs whose authenticated age-gate retry still failed for this feed
-  /// session. This downgrades the UI claim from age-gated to unavailable.
+  /// Event IDs whose signed age-gate retry got a 401 or 404 this feed
+  /// session. They render as unavailable and the automatic retry skips them.
   final Set<String> _authRetryExhaustedIds;
 
   /// Returns the status for [eventId], or [PlaybackStatus.ready] when no
@@ -92,7 +92,7 @@ class VideoPlaybackStatusState extends Equatable {
   bool hasAutoRetryAttempted(String eventId) =>
       _autoRetryAttemptedIds.contains(eventId);
 
-  /// Whether authenticated playback was retried and still failed for [eventId].
+  /// Whether a signed retry for [eventId] got a 401 or 404.
   bool hasAuthRetryExhausted(String eventId) =>
       _authRetryExhaustedIds.contains(eventId);
 

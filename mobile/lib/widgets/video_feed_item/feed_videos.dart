@@ -954,8 +954,8 @@ class _OverlayUnavailableMode extends _OverlayMode {
 }
 
 /// Retries [index] on [feedState] and reports the error the player classified
-/// afterwards, so the age-gate retry can tell a repeated auth rejection apart
-/// from an unrelated playback failure. #6253
+/// afterwards, so the age-gate retry can tell a 401 or 404 apart from a
+/// transient playback failure. #6253
 Future<PooledRetryOutcome> _retryFeedItem(
   InfiniteVideoFeedState? feedState,
   int index,
