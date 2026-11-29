@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/painting.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// A different crop or blur radius in bitmap pixels needs a different image.
 typedef BakedPosterKey = ({Object source, Size layout, int width, int height});
@@ -115,6 +116,18 @@ class _PosterCodec implements ui.Codec {
       } finally {
         picture.dispose();
       }
+    } on Object catch (error, stackTrace) {
+      // The image stream reports this silently, so a failed bake would
+      // otherwise look exactly like a video without a poster.
+      Log.warning(
+        'Baking a ${key.width}x${key.height} poster for a '
+        '${key.layout.width}x${key.layout.height} band failed',
+        name: 'BakedPosterImage',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      rethrow;
     } finally {
       frame.image.dispose();
     }

@@ -10,6 +10,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/video_metadata/metadata_hero_corners.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _GatedSource extends MemoryImage {
   const _GatedSource(super.bytes, this.ready);
@@ -84,6 +85,28 @@ void main() {
         poster,
         isNot(BakedPosterImage(MemoryImage(Uint8List(1)), band, 96, 96)),
       );
+    });
+    test('logs a bake that fails and still fails the stream', () async {
+      final logs = LogCaptureService();
+      await logs.clearAllLogs();
+      addTearDown(logs.clearAllLogs);
+      final source = MemoryImage(await _stripedPoster());
+
+      // A zero-size bitmap makes Picture.toImage reject inside the bake.
+      final stream = BakedPosterImage(
+        source,
+        const Size(360, 100),
+        0,
+        0,
+      ).resolve(ImageConfiguration.empty);
+      await expectLater(_read(stream), throwsA(anything));
+
+      final entries = logs.getRecentLogs().where(
+        (entry) => entry.name == 'BakedPosterImage',
+      );
+      expect(entries, hasLength(1));
+      expect(entries.single.level, LogLevel.warning);
+      expect(entries.single.error, isNotNull);
     });
     test('equal bands share the cropped half-alpha image, resizing changes the crop', () async {
       final source = MemoryImage(await _stripedPoster());
