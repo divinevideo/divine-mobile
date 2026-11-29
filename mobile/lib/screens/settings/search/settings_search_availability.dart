@@ -15,8 +15,11 @@ import 'package:openvine/utils/nostr_apps_platform_support.dart';
 /// Individual checks keep ordinary Settings pages independent of unrelated
 /// services.
 final ProviderFamily<bool, SettingsSearchRequirement>
-settingsSearchRequirementProvider =
-    Provider.family<bool, SettingsSearchRequirement>((ref, requirement) {
+settingsSearchRequirementProvider = Provider.autoDispose
+    .family<bool, SettingsSearchRequirement>((
+      ref,
+      requirement,
+    ) {
       return switch (requirement) {
         SettingsSearchRequirement.always => true,
         SettingsSearchRequirement.authenticated =>
@@ -59,8 +62,9 @@ settingsSearchRequirementProvider =
     });
 
 /// Search watches all visibility conditions only while a query is active.
-final settingsSearchAvailabilityProvider =
-    Provider<Set<SettingsSearchRequirement>>(
+final Provider<Set<SettingsSearchRequirement>>
+settingsSearchAvailabilityProvider =
+    Provider.autoDispose<Set<SettingsSearchRequirement>>(
       (ref) => {
         for (final requirement in SettingsSearchRequirement.values)
           if (ref.watch(settingsSearchRequirementProvider(requirement)))
