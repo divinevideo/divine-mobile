@@ -5,7 +5,12 @@
 /// instant on every device.
 DateTime? parseUtc(Object? value) {
   if (value is! String || !_hasOffset.hasMatch(value)) return null;
-  return DateTime.tryParse(value)?.toUtc();
+  final parsed = DateTime.tryParse(value);
+  // The suffix can also match the month and day of a compact date.
+  return parsed != null && parsed.isUtc ? parsed : null;
 }
 
-final _hasOffset = RegExp(r'(Z|[+-]\d{2}:?\d{2})$', caseSensitive: false);
+final _hasOffset = RegExp(
+  r'(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$',
+  caseSensitive: false,
+);

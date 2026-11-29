@@ -230,6 +230,20 @@ void main() {
         expect(QuestDay.fromJson(day)!.completedAt, isNull);
       });
 
+      test('rejects a date whose suffix looks like an offset', () {
+        final day = Map.of(_days(loadFixtureMap('progress_active.json')).first)
+          ..['completedAt'] = '2026-1105';
+
+        expect(QuestDay.fromJson(day)!.completedAt, isNull);
+      });
+
+      test('rejects a completion time with an out-of-range offset', () {
+        final day = Map.of(_days(loadFixtureMap('progress_active.json')).first)
+          ..['completedAt'] = '2026-11-20T13:00:00+05:60';
+
+        expect(QuestDay.fromJson(day)!.completedAt, isNull);
+      });
+
       test('returns null when day is not an int', () {
         final day = Map.of(_days(loadFixtureMap('progress_active.json')).first)
           ..['day'] = '3';
