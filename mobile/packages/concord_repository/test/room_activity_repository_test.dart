@@ -240,6 +240,14 @@ RoomActivityRepository _activity(List<_Room> rooms, {int Function()? now}) {
   return activity;
 }
 
+/// Reads [key] from [store] inside a fakeAsync zone.
+String? _readNow(FakeAsync async, AccountScopedStore store, String key) {
+  String? value;
+  unawaited(store.get(key).then((stored) => value = stored));
+  async.flushMicrotasks();
+  return value;
+}
+
 void main() {
   group('idle room scheduling', () {
     test('resume isolates a failed expiry and refreshes other rooms', () async {
@@ -304,6 +312,7 @@ void main() {
         await activity.setForeground(foreground: false);
         await room.ingest(kind: 9);
         expect(await room.store.get('sealed:index'), isNotEmpty);
+        expect(activity.summaries[room.channelId]!.historyLimited, isFalse);
         await activity.setForeground(foreground: true);
         expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
         expect(activity.summaries[room.channelId]!.historyLimited, isTrue);
@@ -431,17 +440,22 @@ void main() {
         unawaited(activity.start());
         async.flushMicrotasks();
         expect(activity.summaries[room.channelId]!.unreadCount, 1);
+        final errors = <Object>[];
+        final listening = room.repository.changes.listen(
+          (_) {},
+          onError: errors.add,
+        );
 
         room.store.failWrite = true;
         async
           ..elapse(const Duration(seconds: 5))
           ..flushMicrotasks();
         expect(activity.summaries[room.channelId]!.loadFailed, isTrue);
-        final reads = room.store.reads;
-        expect(reads, greaterThan(0));
+        expect(errors, hasLength(1));
         async.elapse(const Duration(minutes: 1));
-        expect(room.store.reads, reads);
+        expect(errors, hasLength(1));
         expect(async.pendingTimers, isEmpty);
+        unawaited(listening.cancel());
 
         room.store.failWrite = false;
         unawaited(activity.ensureStarted(room.channelId));
@@ -469,15 +483,18 @@ void main() {
 
         unawaited(activity.setForeground(foreground: false));
         async.flushMicrotasks();
+        expect(async.pendingTimers, isEmpty);
         final reads = room.store.reads;
         expect(reads, greaterThan(0));
         async.elapse(const Duration(minutes: 5));
         expect(room.store.reads, reads);
         expect(async.pendingTimers, isEmpty);
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNotNull);
 
         unawaited(activity.setForeground(foreground: true));
         async.flushMicrotasks();
         expect(activity.summaries[room.channelId]!.unreadCount, 0);
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
         expect(async.pendingTimers, isEmpty);
         unawaited(activity.close());
         async.flushMicrotasks();
@@ -532,6 +549,187 @@ void main() {
         expect(async.pendingTimers, isEmpty);
         unawaited(activity.close());
         async.flushMicrotasks();
+      });
+    });
+
+    group('deadlines', () {
+      RoomActivityRepository activityAt(FakeAsync async, _Room room) =>
+          RoomActivityRepository(
+            ownPubkey: _own,
+            channels: [room.source],
+            now: () => _now + async.elapsed.inSeconds,
+          );
+
+      void settle(FakeAsync async, RoomActivityRepository activity) {
+        unawaited(activity.close());
+        async.flushMicrotasks();
+      }
+
+      test('resume before a deadline re-arms it', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(room.seed([room.message('a', expiresAt: _now + 120)]));
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          unawaited(activity.setForeground(foreground: false));
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 60));
+          unawaited(activity.setForeground(foreground: true));
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(seconds: 59));
+          expect(activity.summaries[room.channelId]!.unreadCount, 1);
+          async
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 0);
+          expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
+          settle(async, activity);
+        });
+      });
+
+      test('a room started in the background waits for resume to expire', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(room.seed([room.message('a', expiresAt: _now + 120)]));
+          unawaited(activity.setForeground(foreground: false));
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 1);
+          expect(async.pendingTimers, isEmpty);
+          async.elapse(const Duration(minutes: 5));
+          expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNotNull);
+          unawaited(activity.setForeground(foreground: true));
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 0);
+          expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
+          settle(async, activity);
+        });
+      });
+
+      test('a sealed expiry fires at its deadline', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          unawaited(
+            room
+                .prepare(kind: 9, expiresAt: _now + 60)
+                .then(room.repository.ingestSealedWrap),
+          );
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
+          async.elapse(const Duration(seconds: 59));
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
+          async
+            ..elapse(const Duration(seconds: 1))
+            ..flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 0);
+          expect(
+            jsonDecode(_readNow(async, room.store, 'sealed:index')!),
+            isEmpty,
+          );
+          settle(async, activity);
+        });
+      });
+
+      test('the earliest of several expiries fires first', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(
+            room.seed([
+              room.message('a', expiresAt: _now + 60),
+              room.message('b', expiresAt: _now + 120),
+            ]),
+          );
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 2);
+          async
+            ..elapse(const Duration(seconds: 60))
+            ..flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 1);
+          async
+            ..elapse(const Duration(seconds: 60))
+            ..flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 0);
+          settle(async, activity);
+        });
+      });
+
+      test('a future-dated message turns current at the skew boundary', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(room.seed([room.message('a', createdAt: _now + 1000)]));
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.latestMessage, isNull);
+          async.elapse(const Duration(seconds: 99));
+          expect(activity.summaries[room.channelId]!.latestMessage, isNull);
+          async.elapse(const Duration(seconds: 1));
+          final summary = activity.summaries[room.channelId]!;
+          expect(summary.latestMessage?.id, 'a' * 64);
+          expect(summary.recentMessageCount, 1);
+          settle(async, activity);
+        });
+      });
+
+      test('the earliest recency boundary ages its message out first', () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = activityAt(async, room);
+          unawaited(
+            room.seed([
+              room.message('a', createdAt: _now - 60),
+              room.message('b', createdAt: _now - 30),
+            ]),
+          );
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 2);
+          async.elapse(const Duration(hours: 24) - const Duration(seconds: 60));
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 2);
+          async.elapse(const Duration(seconds: 1));
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
+          async.elapse(const Duration(seconds: 30));
+          expect(activity.summaries[room.channelId]!.recentMessageCount, 0);
+          settle(async, activity);
+        });
+      });
+
+      test('the room with the earliest boundary refreshes first', () {
+        fakeAsync((async) {
+          final first = _Room('12' * 32);
+          final second = _Room('13' * 32);
+          final activity = RoomActivityRepository(
+            ownPubkey: _own,
+            channels: [first.source, second.source],
+            now: () => _now + async.elapsed.inSeconds,
+          );
+          unawaited(first.seed([first.message('a', createdAt: _now - 60)]));
+          unawaited(second.seed([second.message('b', createdAt: _now - 30)]));
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async
+            ..flushMicrotasks()
+            ..elapse(const Duration(hours: 24) - const Duration(seconds: 59));
+          expect(activity.summaries[first.channelId]!.recentMessageCount, 0);
+          expect(activity.summaries[second.channelId]!.recentMessageCount, 1);
+          async.elapse(const Duration(seconds: 30));
+          expect(activity.summaries[second.channelId]!.recentMessageCount, 0);
+          settle(async, activity);
+        });
       });
     });
 
