@@ -104,7 +104,6 @@ void main() {
     late Set<String> unreadableInboxes;
     late Set<String> refusingRecipients;
     late Set<String> silentRecipients;
-    late Future<void> Function(String pubkey)? onInboxLookup;
     late FutureOr<void> Function(Event wrap)? onRecipientPublish;
     late Future<void> Function()? onOwnCopyPublish;
     late Future<void> Function()? onOwnCopyRefused;
@@ -142,7 +141,6 @@ void main() {
       unreadableInboxes = {};
       refusingRecipients = {};
       silentRecipients = {};
-      onInboxLookup = null;
       onRecipientPublish = null;
       onOwnCopyPublish = null;
       onOwnCopyRefused = null;
@@ -174,7 +172,6 @@ void main() {
         final filters = (invocation.positionalArguments.first as List)
             .cast<nostr_filter.Filter>();
         final pubkey = filters.first.authors!.single;
-        await onInboxLookup?.call(pubkey);
         if (unreadableInboxes.contains(pubkey)) {
           return (events: const <Event>[], timedOut: false, noRelays: true);
         }
