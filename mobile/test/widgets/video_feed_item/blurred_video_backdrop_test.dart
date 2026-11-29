@@ -10,6 +10,7 @@ import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -28,6 +29,11 @@ Widget _resizable(ValueListenable<Size> size, Widget child) => Directionality(
       builder: (_, value, _) => SizedBox.fromSize(size: value, child: child),
     ),
   ),
+);
+
+/// Images drawn through the decode-time bake; web never takes that path.
+Finder _bakedPosters() => find.byWidgetPredicate(
+  (widget) => widget is Image && widget.image is BakedPosterImage,
 );
 
 void main() {
@@ -71,7 +77,8 @@ void main() {
     });
 
     testWidgets(
-      'omits $ImageFiltered and dims poster when useRuntimeBlur is false',
+      'dims the network poster without baking it when useRuntimeBlur is '
+      'false',
       (tester) async {
         await tester.pumpWidget(
           WidgetsApp(
@@ -89,10 +96,55 @@ void main() {
           ),
         );
 
+        final poster = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(poster.imageProviderBuilder, isNull);
+        expect(poster.fit, BoxFit.cover);
+        expect(_bakedPosters(), findsNothing);
         expect(find.byType(ClipRect), findsOneWidget);
-        expect(find.byType(ImageFiltered), findsNothing);
         final opacity = tester.widget<Opacity>(find.byType(Opacity));
         expect(opacity.opacity, equals(0.25));
+      },
+    );
+
+    testWidgets(
+      'dims the local poster file without baking it when useRuntimeBlur is '
+      'false',
+      (tester) async {
+        await tester.pumpWidget(
+          WidgetsApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            color: const Color(0xFF000000),
+            builder: (_, _) => const SizedBox(
+              width: 400,
+              height: 800,
+              child: BlurredVideoBackdrop(
+                filePath: '/tmp/poster.jpg',
+                useRuntimeBlur: false,
+              ),
+            ),
+          ),
+        );
+
+        final poster = tester.widget<ClipThumbnailImage>(
+          find.byType(ClipThumbnailImage),
+        );
+        expect(poster.path, '/tmp/poster.jpg');
+        expect(poster.fit, BoxFit.cover);
+        expect(_bakedPosters(), findsNothing);
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(
+                  of: find.byType(ClipThumbnailImage),
+                  matching: find.byType(Opacity),
+                ),
+              )
+              .opacity,
+          equals(0.25),
+        );
       },
     );
 
@@ -103,7 +155,7 @@ void main() {
           buildWidget(videoAspectRatio: 1, useRuntimeBlur: false),
         );
 
-        expect(find.byType(ImageFiltered), findsNothing);
+        expect(_bakedPosters(), findsNothing);
         final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
         expect(opacities.map((o) => o.opacity), equals([0.25, 0.25]));
       },
