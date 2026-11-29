@@ -464,6 +464,58 @@ void main() {
       },
     );
 
+    testWidgets('drops the retry outcome when the feed clears playback status '
+        'mid-retry', (tester) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      final retryOutcome = Completer<PooledRetryOutcome>();
+      addTearDown(playbackStatusCubit.close);
+
+      when(
+        () => mediaAuthInterceptor.handleUnauthorizedMedia(
+          context: any(named: 'context'),
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+          category: 'video',
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+      );
+
+      await tester.pumpWidget(
+        _RetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          retryPlayback: (_) => retryOutcome.future,
+        ),
+      );
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+
+      await tester.tap(find.text('Verify'));
+      await tester.pump();
+      expect(playbackStatusCubit.state.isVerifying(_videoId), isTrue);
+
+      // Clearing the cubit drops every tracked status while the reload runs.
+      playbackStatusCubit.clear();
+      retryOutcome.complete((
+        status: VideoRetryResult.failed,
+        errorType: VideoErrorType.notFound,
+      ));
+      await tester.pump();
+
+      expect(
+        playbackStatusCubit.state.hasAuthRetryExhausted(_videoId),
+        isFalse,
+      );
+      expect(
+        playbackStatusCubit.state.statusFor(_videoId),
+        PlaybackStatus.ready,
+      );
+      expect(find.text(_unavailableText), findsNothing);
+    });
+
     testWidgets('drops the retry outcome when the feed closes its status '
         'cubit mid-retry', (tester) async {
       final mediaAuthInterceptor = _MockMediaAuthInterceptor();
@@ -1222,6 +1274,58 @@ void main() {
           serverUrl: 'https://media.divine.video',
         ),
       ).called(1);
+    });
+
+    testWidgets('drops the auto retry outcome when the feed clears playback '
+        'status mid-retry', (tester) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      final retryOutcome = Completer<PooledRetryOutcome>();
+      addTearDown(playbackStatusCubit.close);
+
+      when(
+        mediaAuthInterceptor.canAutoAuthorizeAdultMedia,
+      ).thenAnswer((_) async => true);
+      when(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+      );
+
+      await tester.pumpWidget(
+        _AutoRetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          retryPlayback: (_) => retryOutcome.future,
+        ),
+      );
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+      expect(playbackStatusCubit.state.isVerifying(_videoId), isTrue);
+
+      // Clearing the cubit drops every tracked status while the reload runs.
+      playbackStatusCubit.clear();
+      retryOutcome.complete((
+        status: VideoRetryResult.failed,
+        errorType: VideoErrorType.notFound,
+      ));
+      await tester.pump();
+
+      expect(
+        playbackStatusCubit.state.hasAuthRetryExhausted(_videoId),
+        isFalse,
+      );
+      expect(
+        playbackStatusCubit.state.statusFor(_videoId),
+        PlaybackStatus.ready,
+      );
     });
 
     testWidgets('drops the auto retry outcome when the feed closes its status '
