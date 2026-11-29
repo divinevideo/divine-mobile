@@ -108,6 +108,23 @@ void main() {
       expect(cubit.state.results, isEmpty);
     });
 
+    test(
+      'a query typed before the catalog arrives is matched once it does',
+      () {
+        const entry = SettingsSearchEntry(
+          id: 'appearance',
+          title: 'Appearance',
+          breadcrumb: 'App',
+        );
+        cubit.search('app');
+        expect(cubit.state.isSearching, isTrue);
+        expect(cubit.state.hasEntries, isFalse);
+        cubit.updateEntries([entry]);
+        expect(cubit.state.hasEntries, isTrue);
+        expect(cubit.state.results, [entry]);
+      },
+    );
+
     test('empty and cleared queries restore normal Settings', () {
       cubit.search('missing');
       expect(cubit.state.isSearching, isTrue);

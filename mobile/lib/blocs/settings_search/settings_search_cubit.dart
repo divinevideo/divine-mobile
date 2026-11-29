@@ -21,39 +21,56 @@ class SettingsSearchEntry extends Equatable {
   List<Object> get props => [id, title, breadcrumb, keywords];
 }
 
+/// The query, the catalog it is matched against, and the ranked matches.
 class SettingsSearchState extends Equatable {
-  const SettingsSearchState({this.query = '', this.results = const []});
+  const SettingsSearchState({
+    this.query = '',
+    this.entries = const [],
+    this.results = const [],
+  });
 
   final String query;
+
+  /// The searchable catalog; empty until the screen supplies one.
+  final List<SettingsSearchEntry> entries;
   final List<SettingsSearchEntry> results;
 
-  bool get isSearching => query.trim().isNotEmpty;
+  /// Whether [query] has any searchable text.
+  bool get isSearching => _normalize(query).isNotEmpty;
+
+  /// Whether empty [results] mean nothing matched, rather than that the
+  /// catalog has not arrived yet.
+  bool get hasEntries => entries.isNotEmpty;
 
   @override
-  List<Object> get props => [query, results];
+  List<Object> get props => [query, entries, results];
 }
 
 /// Filters locally; queries never leave this screen's lifetime.
 class SettingsSearchCubit extends Cubit<SettingsSearchState> {
   SettingsSearchCubit() : super(const SettingsSearchState());
 
-  List<SettingsSearchEntry> _entries = const [];
-
   void updateEntries(List<SettingsSearchEntry> entries) {
-    if (const ListEquality().equals(_entries, entries)) return;
-    _entries = List.unmodifiable(entries);
-    search(state.query);
+    if (const ListEquality<SettingsSearchEntry>().equals(
+      state.entries,
+      entries,
+    )) {
+      return;
+    }
+    _match(state.query, List.unmodifiable(entries));
   }
 
-  void search(String query) {
+  void search(String query) => _match(query, state.entries);
+
+  void _match(String query, List<SettingsSearchEntry> entries) {
     final normalized = _normalize(query);
     if (normalized.isEmpty) {
-      emit(SettingsSearchState(query: query));
+      emit(SettingsSearchState(query: query, entries: entries));
       return;
     }
     final words = normalized.split(' ');
     final matches = <({SettingsSearchEntry entry, int rank, int order})>[];
-    for (final (order, entry) in _entries.indexed) {
+    for (final (order, entry) in entries.indexed) {
       final title = _normalize(entry.title);
       final searchable = '$title ${_normalize(entry.keywords)}';
       if (!words.every(searchable.contains)) continue;
@@ -73,15 +90,16 @@ class SettingsSearchCubit extends Cubit<SettingsSearchState> {
     emit(
       SettingsSearchState(
         query: query,
+        entries: entries,
         results: List.unmodifiable(matches.map((match) => match.entry)),
       ),
     );
   }
-
-  // Decompose Latin accents without stripping vowel marks in other scripts.
-  static String _normalize(String value) => unicode
-      .nfd(value.toLowerCase())
-      .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
 }
+
+// Decompose Latin accents without stripping vowel marks in other scripts.
+String _normalize(String value) => unicode
+    .nfd(value.toLowerCase())
+    .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();

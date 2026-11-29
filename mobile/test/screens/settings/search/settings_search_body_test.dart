@@ -11,6 +11,7 @@ import 'package:openvine/features/appearance/models/appearance_mode.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/settings/appearance_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_body.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/screens/settings/search/settings_search_target.dart';
@@ -136,6 +137,51 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzzzz');
       await tester.pumpAndSettle();
       expect(find.text(french.settingsSearchNoResults), findsOneWidget);
+    });
+
+    // The catalog arrives a frame after the first keystroke, because the body
+    // only watches availability once a query exists.
+    testWidgets('never reports no results before the catalog arrives', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsSearchAvailabilityProvider.overrideWithValue(
+              SettingsSearchRequirement.values.toSet(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SettingsSearchBody(
+                child: Text(l10n.settingsConnectionsTitle),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const item = SettingsSearchItem.appearanceSettingsDark;
+
+      for (var keystroke = 0; keystroke < 2; keystroke++) {
+        await tester.enterText(find.byType(TextField), item.title(l10n));
+        for (var frame = 0; frame < 3; frame++) {
+          await tester.pump();
+          expect(
+            find.text(l10n.settingsSearchNoResults),
+            findsNothing,
+            reason: 'keystroke $keystroke, frame $frame',
+          );
+        }
+        expect(find.byKey(ValueKey(item.name)), findsOneWidget);
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.settingsConnectionsTitle), findsOneWidget);
+      }
     });
   });
 }

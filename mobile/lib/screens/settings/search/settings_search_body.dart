@@ -92,7 +92,7 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
                 hintText: context.l10n.settingsSearchHint,
                 onChanged: (query) {
                   _cubit.search(query);
-                  widget.onSearchingChanged?.call(query.trim().isNotEmpty);
+                  widget.onSearchingChanged?.call(_cubit.state.isSearching);
                 },
                 suffixIcon: state.query.isEmpty
                     ? null
@@ -110,7 +110,7 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
               ),
             ),
             Expanded(
-              child: !state.isSearching
+              child: !state.isSearching || !state.hasEntries
                   ? widget.child
                   : state.results.isEmpty
                   ? Center(
