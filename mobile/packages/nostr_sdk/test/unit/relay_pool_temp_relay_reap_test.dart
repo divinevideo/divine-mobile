@@ -1,4 +1,4 @@
-// ABOUTME: Pins which disconnected temp relays the idle sweep may reap.
+// ABOUTME: Pins which temp relays, connected or not, the idle sweep may reap.
 // ABOUTME: Reaping disposes the relay, so it must not cut off a reconnect a
 // ABOUTME: caller is still waiting on, nor a socket that never got to open.
 

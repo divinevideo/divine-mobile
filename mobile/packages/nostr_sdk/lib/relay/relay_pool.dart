@@ -537,11 +537,12 @@ class RelayPool {
   /// given up. Nothing else could catch it inside that window either: the REQ
   /// is sent with `skipReconnect`, so a dropped socket queues it silently; a
   /// half-open socket accepts it into a dead connection and answers nothing;
-  /// and the idle heartbeat needs 90s of silence. A feed load that started on
-  /// a bad socket was therefore guaranteed to burn its caller's full deadline
-  /// and show an empty screen, which is what made Android — where radio
-  /// transitions produce those sockets far more often — time out ~8x more than
-  /// iOS on the same code.
+  /// and the native ping needs up to two intervals (about 60s by default) to
+  /// notice a dead socket, while web has no liveness probe at all. A feed load
+  /// that started on a bad socket was therefore guaranteed to burn its
+  /// caller's full deadline and show an empty screen, which is what made
+  /// Android — where radio transitions produce those sockets far more often —
+  /// time out ~8x more than iOS on the same code.
   ///
   /// The default sits far above a healthy relay's round-trip (a few hundred ms)
   /// and well below the app's 30s feed deadline, so a repair still leaves the
@@ -4424,7 +4425,8 @@ class RelayPool {
   /// ALSO received no inbound frame of any kind since that frame was written,
   /// the socket is a half-open zombie (typically left behind by a connectivity
   /// flap). Nothing else repairs it: publish and REQ sends pass
-  /// `skipReconnect`, the idle heartbeat needs 90s+ of silence, and a zombie
+  /// `skipReconnect`, a missed native pong takes up to two ping intervals
+  /// (about 60s by default) and web has no liveness probe, and a zombie
   /// still reports `connected` to every health gate — so every retry inside
   /// that window would deterministically time out again. Force-cycle the
   /// connection so the next attempt runs on a live socket; the reconnect

@@ -21,6 +21,8 @@ class RelayBase extends Relay {
   final WebSocketChannelFactory? _channelFactory;
   final WebSocketConfig _connectionConfig;
 
+  /// [connectionConfig] configures the connection manager created on the
+  /// first connect.
   RelayBase(
     super.url,
     super.relayStatus, {

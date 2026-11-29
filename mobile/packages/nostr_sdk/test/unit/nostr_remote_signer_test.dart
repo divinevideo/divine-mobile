@@ -225,8 +225,8 @@ void main() {
         server.connectionCount,
         equals(1),
         reason:
-            'a reconnect resuming after close() opens a socket and arms a '
-            'heartbeat that nothing is left holding',
+            'a resume dial scheduled before close() must not open a socket '
+            'nothing is left holding',
       );
       expect(server.openConnectionCount, isZero);
     });
@@ -250,7 +250,8 @@ void main() {
       expect(server.connectionCount, equals(1));
     });
 
-    test('close during a request does not trip the relay iterator', () async {
+    test('close during a request returns null and leaves paused relays '
+        'closed', () async {
       final first = await TestRelayServer.start();
       final second = await TestRelayServer.start();
       addTearDown(first.close);

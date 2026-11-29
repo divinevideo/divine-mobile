@@ -621,13 +621,15 @@ class RelayManager {
     );
   }
 
-  /// Check health of all connected relays and disconnect any that are idle.
+  /// Marks relays the SDK reports unhealthy as disconnected.
   ///
-  /// This detects "zombie" connections that appear connected but have actually
-  /// died silently (common with WebSockets after ~2 minutes of idle time).
+  /// With the default `WebSocketConfig` this only catches a socket that is no
+  /// longer connected: native sockets close themselves on a missed pong, and
+  /// the idle check that also failed silently dead ("zombie") connections
+  /// runs only when `WebSocketConfig.idleTimeout` is set.
   void _checkRelayHealth() {
     for (final url in _configuredRelays) {
-      // A socket still being dialled fails its idle check by definition, and
+      // A socket still being dialled fails its health check by definition, and
       // demoting it gets the socket torn down mid-handshake (#8991).
       if (_dials.containsKey(url) || _isSocketConnecting(url)) continue;
       final relay = _relayPool.getRelay(url);

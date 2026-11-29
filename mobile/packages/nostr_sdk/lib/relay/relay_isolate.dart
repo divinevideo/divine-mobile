@@ -100,8 +100,8 @@ class RelayIsolate extends Relay {
   /// Sends a message to the relay via its isolate.
   ///
   /// [skipReconnect] is accepted for API compatibility with [Relay.send]
-  /// but has no effect here — isolate relays manage their own connection
-  /// lifecycle inside the worker isolate.
+  /// but has no effect here: the worker isolate never redials on its own, so
+  /// the owner reconnects through [connect].
   @override
   Future<bool> send(
     List message, {

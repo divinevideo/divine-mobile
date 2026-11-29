@@ -81,17 +81,21 @@ class WebSocketConfig {
 
   /// Interval for opt-in application-message inactivity checks.
   ///
-  /// When enabled, the connection manager periodically checks if the
-  /// connection appears idle (no messages received). If idle for longer
-  /// than [idleTimeout], the connection is considered dead and will be
-  /// disconnected.
+  /// The connection manager periodically checks if the connection appears
+  /// idle (no messages received). If idle for longer than [idleTimeout], the
+  /// connection is considered dead and will be disconnected. The check runs
+  /// only when both this and [idleTimeout] are non-zero; [Duration.zero]
+  /// disables it.
   final Duration heartbeatInterval;
 
   /// Maximum time without receiving a message before connection is
-  /// considered dead
+  /// considered dead.
   ///
-  /// Disabled by default. A live relay may have no Nostr events to send.
-  /// Native WebSocket transports probe liveness with control frames.
+  /// [Duration.zero], the default, disables idle detection, including the
+  /// idle check in [WebSocketConnectionManager.checkHealth]: a live relay may
+  /// have no Nostr events to send. The default and platform channel factories
+  /// instead set a native ping interval, so a socket that misses a pong
+  /// closes, independently of Nostr traffic.
   final Duration idleTimeout;
 
   const WebSocketConfig({
@@ -142,8 +146,10 @@ class DefaultWebSocketChannelFactory implements WebSocketChannelFactory {
 /// dropping the socket, it stays down until the next send or explicit
 /// connect.
 ///
-/// Application inactivity checks are opt-in. Native WebSockets send ping
-/// control frames and close on a missing pong, independently of Nostr traffic.
+/// Application inactivity checks are opt-in. The default and platform channel
+/// factories set a native ping interval, so a socket that misses a pong
+/// closes, independently of Nostr traffic; a custom factory gets no liveness
+/// check unless it sets one.
 ///
 /// Designed for testability with:
 /// - Injectable WebSocketChannelFactory for mocking
@@ -180,9 +186,12 @@ class WebSocketConnectionManager {
   int _reconnectAttempts = 0;
   bool _shouldReconnect = true;
 
-  // A caller-requested disconnect invalidates backoff waits from this socket,
-  // even when the caller has already allowed reconnects again on resume.
+  // A caller-requested disconnect ends every backoff loop started before it,
+  // even when a later connect() has already allowed reconnects again.
   int _disconnectGeneration = 0;
+
+  // The disconnect generation a retryInitialConnection loop is running for;
+  // connect() defers to that loop instead of dialing a competing socket.
   int? _initialRetryGeneration;
 
   /// Self-heal reconnects attempted back-to-back after short-lived
@@ -256,7 +265,10 @@ class WebSocketConnectionManager {
     developer.log('[WebSocketConnectionManager] $message');
   }
 
-  /// Connect to the WebSocket server
+  /// Connect to the WebSocket server.
+  ///
+  /// Returns false without dialing while already connecting or while a
+  /// [WebSocketConfig.retryInitialConnection] retry is running.
   Future<bool> connect() async {
     if (_disposed) {
       log('Connect refused: $url - manager is disposed');
