@@ -142,11 +142,50 @@ void main() {
           subject('https://example.com/replacement.jpg', replacement),
         );
         expect(visible(), isNull);
+        // A new URL fades in from scratch instead of inheriting the old one.
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          0,
+        );
         replacement.ready.complete(ImageInfo(image: next.clone()));
         await tester.pumpAndSettle();
         resized.ready.complete(ImageInfo(image: old.clone()));
         await tester.pump();
         expect(visible()!.isCloneOf(next), isTrue);
+      },
+    );
+
+    testWidgets(
+      'hands the size-capped provider to its provider builder',
+      (tester) async {
+        final cache = _FakeImageCache();
+        when(
+          () => cache.getFileFromCache(any()),
+        ).thenAnswer((_) => Completer<Never>().future);
+        debugImageCacheOverride = cache;
+        addTearDown(() => debugImageCacheOverride = null);
+        ImageProvider<Object>? received;
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VineCachedImage(
+              imageUrl: 'https://example.com/capped-poster.jpg',
+              memCacheWidth: 96,
+              memCacheHeight: 48,
+              resizePolicy: ResizeImagePolicy.fit,
+              imageProviderBuilder: (sized) => received = sized,
+            ),
+          ),
+        );
+
+        expect(
+          received,
+          isA<ResizeImage>()
+              .having((image) => image.width, 'width', 96)
+              .having((image) => image.height, 'height', 48)
+              .having((image) => image.policy, 'policy', ResizeImagePolicy.fit),
+        );
       },
     );
 
