@@ -11,6 +11,7 @@ void main() {
     Widget buildSubject({
       required ThemeData theme,
       Color? color,
+      bool blur = true,
       BoxBorder? border,
       List<BoxShadow>? boxShadow,
     }) {
@@ -22,6 +23,7 @@ void main() {
           child: MediaChromeBackdrop(
             borderRadius: BorderRadius.circular(12),
             color: color,
+            blur: blur,
             border: border,
             boxShadow: boxShadow,
             child: const SizedBox.square(dimension: 40),
@@ -48,6 +50,21 @@ void main() {
           find.byType(BackdropFilter),
         );
         expect(backdrop.filter, equals(ImageFilter.blur(sigmaX: 4, sigmaY: 4)));
+      });
+
+      testWidgets('paints the tint without blurring when blur is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            theme: VineTheme.theme,
+            color: VineTheme.scrim56,
+            blur: false,
+          ),
+        );
+
+        expect(find.byType(BackdropFilter), findsNothing);
+        expect(tintOf(tester).color, equals(VineTheme.scrim56));
       });
 
       testWidgets('tints with scrim-30 under the dark theme', (tester) async {
