@@ -38,6 +38,7 @@ The body carries only these two fields. The app never sends message content, rec
 | `200` | — | Recorded. Returns the updated progress body. Re-reporting a done quest also returns `200`, unchanged. |
 | `409` | `quest_locked` | That day has not unlocked yet. |
 | `410` | `deadline_passed` | The 45-day window has closed. |
+| `400` | `invalid_request` | The body is malformed, or `questId` is not the quest for that `day`. |
 | `422` | `not_app_reportable` | The quest is confirmed by the server or by a referral, not by an app report. |
 
 ### `POST /v1/quests/thirty-days/referral`
@@ -51,7 +52,9 @@ Records who invited this account. The app sends it once, after sign-up, when the
 | Status | Code | When |
 |---|---|---|
 | `204` | — | Recorded. |
+| `400` | `invalid_request` | `inviterPubkey` is not 64 lowercase hex characters. |
 | `409` | `already_recorded` | This account already has an inviter. |
+| `410` | `referral_window_closed` | More than 24 hours have passed since the account was created. |
 | `422` | `self_referral` | The inviter is the account itself. |
 
 A referral is accepted only within 24 hours of account creation. It credits the inviter only once the invited account finishes its own day 1.
@@ -74,6 +77,8 @@ Opts a finisher in to, or out of, the New Diviners spot in Explore. Body (`Quest
 Opting in does not feature anyone by itself. A person approves each finisher first.
 
 ## Progress body
+
+The example shows one day. A real body has all 30.
 
 ```json
 {
@@ -101,8 +106,9 @@ Opting in does not feature anyone by itself. A person approves each finisher fir
 ```
 
 - **`status`.** One of `active`, `completed`, `expired`, `holdout` or `not_eligible`. The app shows the quest only for `active` and `completed`. An account in `holdout` is part of the measurement group that gets no quest (#11633).
-- **`today`.** The current day number, from 1 to 45. It is present only while `status` is `active`.
-- **`days`.** Exactly 30 entries, one per day from 1 to 30. They may arrive in any order. `days` may be left out only for `holdout` and `not_eligible`.
+- **`version`.** Required, an integer.
+- **`today`.** The current day number, from 1 to 45. It is required while `status` is `active` and absent otherwise.
+- **`days`.** Exactly 30 entries, one per day from 1 to 30. They may arrive in any order. Every entry needs an integer `day` and a non-empty `questId`. For `holdout` and `not_eligible`, `days` may be left out or sent as `[]`.
 - **`questId`.** An id only. The app maps it to localized copy, so the server never sends display text.
 - **`confirmation`.** One of `public`, `app` or `referral`:
   - `public`: the service checks public Nostr events.
@@ -116,7 +122,7 @@ Opting in does not feature anyone by itself. A person approves each finisher fir
   - `awardEventId`: the kind 8 event id.
   - `badgeCoordinate`: `30009:<issuer hex>:<d>`.
   - `awardedAt`: when the award was published.
-- **Timestamps.** ISO-8601. The app normalizes them to UTC.
+- **Timestamps.** ISO-8601 with `Z` or a `±hh:mm` offset, such as `2026-11-20T13:00:00Z`. The app reads a timestamp without an offset as absent, because it would otherwise mean a different instant on every device.
 
 ## Rules
 
@@ -141,7 +147,16 @@ Within `/v1`, changes are additive only, and a breaking change moves to `/v2`. T
 | An award `kind` | That award is dropped. The rest of the progress is kept. |
 | An error `code` | Read as `unknown`. A `401` without a code reads as `unauthorized`. |
 
-A progress body that is not a JSON object, or that has no `status`, or has `days` that are not exactly 1 to 30 once each, is invalid. The app treats an invalid body as a failed request.
+The app rejects a progress body as invalid, and treats it as a failed request, when any of these holds:
+
+- it is not a JSON object
+- `version` is missing or not an integer
+- `status` is missing or not a string
+- `status` is `active` and `today` is missing or not an integer
+- `days` is missing when the status needs it, or does not hold days 1 to 30 exactly once each
+- any day has a missing or non-integer `day`, or a missing or empty `questId`
+
+An unknown field is ignored only where the table above says so. A missing required field is not an unknown one.
 
 ## Errors
 
@@ -155,11 +170,13 @@ Every error response has this body:
 
 | Code | Status |
 |---|---|
+| `invalid_request` | `400` |
 | `unauthorized` | `401` |
 | `not_finished` | `403` |
 | `quest_locked` | `409` |
 | `already_recorded` | `409` |
 | `deadline_passed` | `410` |
+| `referral_window_closed` | `410` |
 | `not_app_reportable` | `422` |
 | `self_referral` | `422` |
 

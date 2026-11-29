@@ -134,6 +134,30 @@ void main() {
         expect(progress.completedCount, equals(22));
       });
 
+      test('accepts an empty days list for holdout', () {
+        final progress = QuestProgress.fromJson(const {
+          'version': 1,
+          'status': 'holdout',
+          'days': <Object?>[],
+        });
+
+        expect(progress!.status, equals(QuestStatus.holdout));
+        expect(progress.days, isEmpty);
+      });
+
+      test('keeps an unknown quest reportable by the app', () {
+        final json = loadFixtureMap('progress_active.json');
+        _days(json)[2]
+          ..['questId'] = 'future_quest'
+          ..['confirmation'] = 'app';
+
+        final day3 = QuestProgress.fromJson(json)!.days[2];
+
+        expect(day3.questId, equals('future_quest'));
+        expect(day3.confirmation, equals(QuestConfirmation.app));
+        expect(day3.state, equals(QuestDayState.open));
+      });
+
       test('maps an unknown status to notEligible', () {
         final progress = QuestProgress.fromJson(const {
           'version': 1,
@@ -176,6 +200,13 @@ void main() {
         expect(day3.current, equals(2));
         expect(day3.target, equals(5));
         expect(day3.completedAt, isNull);
+      });
+
+      test('rejects a completion time without a UTC offset', () {
+        final day = Map.of(_days(loadFixtureMap('progress_active.json')).first)
+          ..['completedAt'] = '2026-11-20T13:00:00';
+
+        expect(QuestDay.fromJson(day)!.completedAt, isNull);
       });
 
       test('returns null when day is not an int', () {

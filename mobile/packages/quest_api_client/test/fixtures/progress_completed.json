@@ -10,7 +10,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-01T12:00:00Z",
+      "completedAt": "2026-11-20T17:00:00Z",
       "params": {}
     },
     {
@@ -19,7 +19,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-02T12:00:00Z",
+      "completedAt": "2026-11-21T17:00:00Z",
       "params": {}
     },
     {
@@ -28,7 +28,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-03T12:00:00Z",
+      "completedAt": "2026-11-22T17:00:00Z",
       "params": {}
     },
     {
@@ -37,7 +37,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-04T12:00:00Z",
+      "completedAt": "2026-11-23T17:00:00Z",
       "params": {}
     },
     {
@@ -46,7 +46,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": false,
-      "completedAt": "2026-12-05T12:00:00Z",
+      "completedAt": "2026-11-25T14:00:00Z",
       "params": {}
     },
     {
@@ -55,7 +55,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-06T12:00:00Z",
+      "completedAt": "2026-11-25T17:00:00Z",
       "params": {}
     },
     {
@@ -64,7 +64,7 @@
       "confirmation": "referral",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-07T12:00:00Z",
+      "completedAt": "2026-11-26T17:00:00Z",
       "params": {}
     },
     {
@@ -73,7 +73,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-08T12:00:00Z",
+      "completedAt": "2026-11-27T17:00:00Z",
       "params": {}
     },
     {
@@ -82,7 +82,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-09T12:00:00Z",
+      "completedAt": "2026-11-28T17:00:00Z",
       "params": {}
     },
     {
@@ -91,7 +91,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-10T12:00:00Z",
+      "completedAt": "2026-11-29T17:00:00Z",
       "params": {}
     },
     {
@@ -100,7 +100,7 @@
       "confirmation": "app",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-11T12:00:00Z",
+      "completedAt": "2026-11-30T17:00:00Z",
       "params": {}
     },
     {
@@ -109,7 +109,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-12T12:00:00Z",
+      "completedAt": "2026-12-01T17:00:00Z",
       "params": {}
     },
     {
@@ -118,7 +118,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-13T12:00:00Z",
+      "completedAt": "2026-12-02T17:00:00Z",
       "params": {}
     },
     {
@@ -127,7 +127,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-14T12:00:00Z",
+      "completedAt": "2026-12-03T17:00:00Z",
       "params": {}
     },
     {
@@ -136,7 +136,7 @@
       "confirmation": "referral",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-15T12:00:00Z",
+      "completedAt": "2026-12-04T17:00:00Z",
       "params": {}
     },
     {
@@ -145,7 +145,7 @@
       "confirmation": "app",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-16T12:00:00Z",
+      "completedAt": "2026-12-05T17:00:00Z",
       "params": {}
     },
     {
@@ -154,7 +154,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-17T12:00:00Z",
+      "completedAt": "2026-12-06T17:00:00Z",
       "params": {}
     },
     {
@@ -163,7 +163,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-18T12:00:00Z",
+      "completedAt": "2026-12-07T17:00:00Z",
       "params": {}
     },
     {
@@ -172,7 +172,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-19T12:00:00Z",
+      "completedAt": "2026-12-08T17:00:00Z",
       "params": {}
     },
     {
@@ -181,7 +181,7 @@
       "confirmation": "app",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-20T12:00:00Z",
+      "completedAt": "2026-12-09T17:00:00Z",
       "params": {}
     },
     {
@@ -190,7 +190,7 @@
       "confirmation": "app",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-21T12:00:00Z",
+      "completedAt": "2026-12-10T17:00:00Z",
       "params": {}
     },
     {
@@ -199,7 +199,7 @@
       "confirmation": "referral",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-22T12:00:00Z",
+      "completedAt": "2026-12-11T17:00:00Z",
       "params": {}
     },
     {
@@ -208,7 +208,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-23T12:00:00Z",
+      "completedAt": "2026-12-12T17:00:00Z",
       "params": {}
     },
     {
@@ -217,7 +217,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-24T12:00:00Z",
+      "completedAt": "2026-12-13T17:00:00Z",
       "params": {}
     },
     {
@@ -226,7 +226,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-25T12:00:00Z",
+      "completedAt": "2026-12-14T17:00:00Z",
       "params": {}
     },
     {
@@ -235,7 +235,7 @@
       "confirmation": "app",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-26T12:00:00Z",
+      "completedAt": "2026-12-15T17:00:00Z",
       "params": {}
     },
     {
@@ -244,7 +244,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-27T12:00:00Z",
+      "completedAt": "2026-12-16T17:00:00Z",
       "params": {}
     },
     {
@@ -253,7 +253,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-28T12:00:00Z",
+      "completedAt": "2026-12-17T17:00:00Z",
       "params": {}
     },
     {
@@ -262,7 +262,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-29T12:00:00Z",
+      "completedAt": "2026-12-18T17:00:00Z",
       "params": {}
     },
     {
@@ -271,7 +271,7 @@
       "confirmation": "public",
       "state": "done",
       "onTime": true,
-      "completedAt": "2026-12-30T12:00:00Z",
+      "completedAt": "2026-12-19T17:00:00Z",
       "params": {}
     }
   ],
@@ -280,25 +280,25 @@
       "kind": "week_1",
       "awardEventId": "292f9785fa8eac7af5f0919e2ce2df58fd07c48d507207851c739012e474dc52",
       "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-1",
-      "awardedAt": "2026-11-27T00:35:00Z"
+      "awardedAt": "2026-11-26T18:35:00Z"
     },
     {
       "kind": "week_2",
       "awardEventId": "2f21701bdc1865970b9ebc729f38d41af79bfb812f5c15178652392755e764ae",
       "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-2",
-      "awardedAt": "2026-12-04T00:35:00Z"
+      "awardedAt": "2026-12-03T18:35:00Z"
     },
     {
       "kind": "week_3",
       "awardEventId": "6f589da7f9b0946752e6baa99d01d2e10d28c19046b9293e07fe8c463de27001",
       "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-3",
-      "awardedAt": "2026-12-11T00:35:00Z"
+      "awardedAt": "2026-12-10T18:35:00Z"
     },
     {
       "kind": "ultimate",
       "awardEventId": "f21adfd19983708d38559239a8fd880fb9f91b864d07fe7a80b447068a5d0960",
       "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-ultimate",
-      "awardedAt": "2026-12-19T00:35:00Z"
+      "awardedAt": "2026-12-19T18:35:00Z"
     }
   ],
   "featuringOptIn": false

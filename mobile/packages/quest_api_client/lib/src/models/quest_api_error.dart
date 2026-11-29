@@ -23,6 +23,12 @@ enum QuestApiErrorCode {
   /// The request was not authenticated.
   unauthorized,
 
+  /// The body was malformed, or a report's quest does not belong to its day.
+  invalidRequest,
+
+  /// A referral arrived more than 24 hours after the account was created.
+  referralWindowClosed,
+
   /// A code this app version does not know, or no code at all.
   unknown,
 }
@@ -87,5 +93,7 @@ QuestApiErrorCode _codeFromWire(Object? value) => switch (value) {
   'self_referral' => QuestApiErrorCode.selfReferral,
   'not_finished' => QuestApiErrorCode.notFinished,
   'unauthorized' => QuestApiErrorCode.unauthorized,
+  'invalid_request' => QuestApiErrorCode.invalidRequest,
+  'referral_window_closed' => QuestApiErrorCode.referralWindowClosed,
   _ => QuestApiErrorCode.unknown,
 };

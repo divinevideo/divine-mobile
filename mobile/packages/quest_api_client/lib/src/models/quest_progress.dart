@@ -78,7 +78,7 @@ class QuestProgress extends Equatable {
   /// root, a missing status, an active status without `today`, or `days` that
   /// are not exactly 1 to [questDayCount], once each. An unknown status reads
   /// as [QuestStatus.notEligible], and only that and [QuestStatus.holdout] may
-  /// omit `days`.
+  /// omit `days` or send it empty.
   static QuestProgress? fromJson(Object? json) {
     if (json is! Map<String, Object?>) return null;
     final version = json['version'];
@@ -88,7 +88,7 @@ class QuestProgress extends Equatable {
     if (status == QuestStatus.active && today is! int) return null;
     final rawDays = json['days'];
     final List<QuestDay>? days;
-    if (rawDays == null && _mayOmitDays(status)) {
+    if (_mayOmitDays(status) && (rawDays == null || _isEmptyList(rawDays))) {
       days = const [];
     } else {
       days = _parseDays(rawDays);
@@ -139,6 +139,8 @@ List<QuestDay>? _parseDays(Object? json) {
 List<QuestAward> _parseAwards(Object? json) => json is List<Object?>
     ? json.map(QuestAward.fromJson).nonNulls.toList()
     : const [];
+
+bool _isEmptyList(Object? value) => value is List<Object?> && value.isEmpty;
 
 bool _mayOmitDays(QuestStatus status) =>
     status == QuestStatus.holdout || status == QuestStatus.notEligible;

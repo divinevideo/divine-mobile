@@ -27,7 +27,7 @@ void main() {
         expect(awards.last!.badgeCoordinate, startsWith('30009:'));
         expect(
           awards.last!.awardedAt,
-          equals(DateTime.utc(2026, 12, 19, 0, 35)),
+          equals(DateTime.utc(2026, 12, 19, 18, 35)),
         );
       });
 

@@ -28,6 +28,8 @@ void main() {
           'self_referral': QuestApiErrorCode.selfReferral,
           'not_finished': QuestApiErrorCode.notFinished,
           'unauthorized': QuestApiErrorCode.unauthorized,
+          'invalid_request': QuestApiErrorCode.invalidRequest,
+          'referral_window_closed': QuestApiErrorCode.referralWindowClosed,
         };
 
         for (final MapEntry(:key, :value) in codes.entries) {
