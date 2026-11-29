@@ -100,7 +100,7 @@ void main() {
             source: source,
             sourceRepository: StreamFeedRepository(videos: videos.stream),
             initialVideoId: anchor.id,
-            loadRanking: (seed) async => [last, fresh, second],
+            loadRanking: (seed) async => [last, extra, fresh, second],
           );
           addTearDown(repository.dispose);
           await repository
@@ -108,14 +108,15 @@ void main() {
               .firstWhere((list) => list.length == 5 && list[2] == last);
           repository.activateVideo(last);
 
-          // The next page drops an unseen video and adds two new ones.
+          // The next page drops an unseen video and adds two new ones, in the
+          // opposite order to their ranking.
           videos.add([anchor, prepared, second, last, fresh, extra]);
 
           expect(
             await repository
                 .watchView(source)
                 .firstWhere((list) => list.length == 6),
-            [anchor, prepared, last, second, fresh, extra],
+            [anchor, prepared, last, second, extra, fresh],
           );
         },
       );
