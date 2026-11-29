@@ -276,6 +276,7 @@ class RoomActivityRepository {
               !pending.contains(message.id),
         )
         .toList();
+    source.nextBoundary = _nextBoundary(messages, now);
     // A sender chooses its own created_at, so a message dated further ahead
     // than clock drift explains cannot be the latest one or recent activity.
     final current = messages
@@ -307,27 +308,33 @@ class RoomActivityRepository {
     _scheduleActivityRefresh();
   }
 
+  // When a message next enters or ages out of _publish's windows.
+  static int? _nextBoundary(Iterable<ChatMessage> messages, int now) {
+    int? next;
+    for (final message in messages) {
+      final boundary = message.createdAt > now + _maxFutureSkewSeconds
+          ? message.createdAt - _maxFutureSkewSeconds
+          : message.createdAt + _recentWindowSeconds + 1;
+      if (boundary > now && (next == null || boundary < next)) {
+        next = boundary;
+      }
+    }
+    return next;
+  }
+
   void _scheduleActivityRefresh() {
     _activityTimer?.cancel();
     _activityTimer = null;
     if (_closed || !_foreground) return;
-    final now = _now();
     int? next;
     for (final source in _sources.values.where((source) => source.started)) {
-      final pending = source.channel.repository.pendingIds.toSet();
-      for (final message
-          in source.channel.repository.timeline(now: now).messages) {
-        if (pending.contains(message.id)) continue;
-        final boundary = message.createdAt > now + _maxFutureSkewSeconds
-            ? message.createdAt - _maxFutureSkewSeconds
-            : message.createdAt + _recentWindowSeconds + 1;
-        if (boundary > now && (next == null || boundary < next)) {
-          next = boundary;
-        }
+      final boundary = source.nextBoundary;
+      if (boundary != null && (next == null || boundary < next)) {
+        next = boundary;
       }
     }
     if (next == null) return;
-    final seconds = (next - now).clamp(0, _maxDeadlineWaitSeconds);
+    final seconds = (next - _now()).clamp(0, _maxDeadlineWaitSeconds);
     _activityTimer = Timer(Duration(seconds: seconds), () {
       _activityTimer = null;
       _sources.values.where((source) => source.started).forEach(_publish);
@@ -402,6 +409,8 @@ class _ActivitySource {
   bool loading = true;
   AsyncError? loadError;
   bool historyLimited = false;
+  // Computed by each publish so scheduling never re-folds a timeline.
+  int? nextBoundary;
   Future<void>? starting;
   Future<void> writes = Future.value();
   // Owned here and cancelled by RoomActivityRepository._closeSource.

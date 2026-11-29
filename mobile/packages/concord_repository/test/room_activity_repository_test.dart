@@ -534,6 +534,33 @@ void main() {
       });
     });
 
+    test('a message from another channel arms no activity wakeup', () {
+      fakeAsync((async) {
+        final room = _Room('12' * 32);
+        final activity = RoomActivityRepository(
+          ownPubkey: _own,
+          channels: [room.source],
+          now: () => _now + async.elapsed.inSeconds,
+        );
+        final id = 'a' * 64;
+        unawaited(
+          room.store.writeBatch({
+            'index': id,
+            'msg:$id': 'Elsewhere',
+            'meta:$id': '${'13' * 32}|$_other|${_now - 60}|',
+            'sent:$id': '1',
+          }),
+        );
+        async.flushMicrotasks();
+        unawaited(activity.start());
+        async.flushMicrotasks();
+        expect(activity.summaries[room.channelId]!.recentMessageCount, 0);
+        expect(async.pendingTimers, isEmpty);
+        unawaited(activity.close());
+        async.flushMicrotasks();
+      });
+    });
+
     group('distant deadlines', () {
       // Checked before elapsing: a timer that refires at once would hang
       // elapse rather than fail it.
