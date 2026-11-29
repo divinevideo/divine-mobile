@@ -72,6 +72,71 @@ void main() {
         expect(QuestProgress.fromJson(json), isNull);
       });
     });
+
+    group('forward compatibility', () {
+      test('keeps an unknown quest id', () {
+        final progress = QuestProgress.fromJson(
+          loadFixture('progress_unknown_quest.json'),
+        );
+
+        final day4 = progress!.days[3];
+        expect(day4.questId, equals('future_quest'));
+        expect(day4.confirmation, equals(QuestConfirmation.unknown));
+        expect(day4.state, equals(QuestDayState.locked));
+      });
+
+      test('ignores unknown top-level fields', () {
+        final json = loadFixtureMap('progress_active.json')
+          ..['newField'] = {'nested': true};
+
+        expect(QuestProgress.fromJson(json), isNotNull);
+      });
+
+      test('parses holdout without days', () {
+        final progress = QuestProgress.fromJson(
+          loadFixture('progress_holdout.json'),
+        );
+
+        expect(progress!.status, equals(QuestStatus.holdout));
+        expect(progress.days, isEmpty);
+        expect(progress.isVisible, isFalse);
+      });
+
+      test('parses expired', () {
+        final progress = QuestProgress.fromJson(
+          loadFixture('progress_expired.json'),
+        );
+
+        expect(progress!.status, equals(QuestStatus.expired));
+        expect(progress.isVisible, isFalse);
+        expect(progress.completedCount, equals(22));
+      });
+
+      test('maps an unknown status to notEligible', () {
+        final progress = QuestProgress.fromJson(const {
+          'version': 1,
+          'status': 'paused_for_maintenance',
+        });
+
+        expect(progress!.status, equals(QuestStatus.notEligible));
+        expect(progress.isVisible, isFalse);
+      });
+
+      test('parses a higher additive version', () {
+        final json = loadFixtureMap('progress_active.json')..['version'] = 2;
+
+        final progress = QuestProgress.fromJson(json);
+
+        expect(progress!.version, equals(2));
+        expect(progress.days, hasLength(30));
+      });
+
+      test('still requires days while active', () {
+        final json = loadFixtureMap('progress_active.json')..remove('days');
+
+        expect(QuestProgress.fromJson(json), isNull);
+      });
+    });
   });
 
   group(QuestDay, () {

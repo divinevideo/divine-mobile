@@ -70,8 +70,10 @@ class QuestProgress extends Equatable {
   /// Parses the progress response body.
   ///
   /// Returns `null` when [json] is not a valid progress document: a non-object
-  /// root, a missing or unknown status, an active status without `today`, or
-  /// `days` that are not exactly 1 to [questDayCount], once each.
+  /// root, a missing status, an active status without `today`, or `days` that
+  /// are not exactly 1 to [questDayCount], once each. An unknown status reads
+  /// as [QuestStatus.notEligible], and only that and [QuestStatus.holdout] may
+  /// omit `days`.
   static QuestProgress? fromJson(Object? json) {
     if (json is! Map<String, Object?>) return null;
     final version = json['version'];
@@ -79,7 +81,13 @@ class QuestProgress extends Equatable {
     if (version is! int || status == null) return null;
     final today = json['today'];
     if (status == QuestStatus.active && today is! int) return null;
-    final days = _parseDays(json['days']);
+    final rawDays = json['days'];
+    final List<QuestDay>? days;
+    if (rawDays == null && _mayOmitDays(status)) {
+      days = const [];
+    } else {
+      days = _parseDays(rawDays);
+    }
     if (days == null) return null;
     return QuestProgress(
       version: version,
@@ -119,11 +127,14 @@ List<QuestDay>? _parseDays(Object? json) {
   return days.length == questDayCount ? days : null;
 }
 
+bool _mayOmitDays(QuestStatus status) =>
+    status == QuestStatus.holdout || status == QuestStatus.notEligible;
+
 QuestStatus? _statusFromWire(Object? value) => switch (value) {
   'active' => QuestStatus.active,
   'completed' => QuestStatus.completed,
   'expired' => QuestStatus.expired,
   'holdout' => QuestStatus.holdout,
-  'not_eligible' => QuestStatus.notEligible,
+  String() => QuestStatus.notEligible,
   _ => null,
 };

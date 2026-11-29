@@ -1,0 +1,280 @@
+{
+  "version": 1,
+  "status": "expired",
+  "joinedAt": "2026-11-20T08:00:00-05:00",
+  "deadline": "2027-01-04T05:00:00Z",
+  "days": [
+    {
+      "day": 1,
+      "questId": "profile_basics",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-01T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 2,
+      "questId": "like_videos",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-02T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 3,
+      "questId": "follow_creators",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-03T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 4,
+      "questId": "first_comment",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-04T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 5,
+      "questId": "first_video",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-05T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 6,
+      "questId": "follow_hashtag",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-06T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 7,
+      "questId": "invite_friend",
+      "confirmation": "referral",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-07T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 8,
+      "questId": "reply_comment",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-08T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 9,
+      "questId": "repost_video",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-09T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 10,
+      "questId": "post_with_sound",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-12-10T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 11,
+      "questId": "send_message",
+      "confirmation": "app",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-11T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 12,
+      "questId": "challenge_or_prompt",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-12T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 13,
+      "questId": "make_list",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-13T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 14,
+      "questId": "welcome_newcomer",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-14T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 15,
+      "questId": "invite_friend",
+      "confirmation": "referral",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-15T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 16,
+      "questId": "start_group_chat",
+      "confirmation": "app",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-16T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 17,
+      "questId": "invite_collaborator",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-17T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 18,
+      "questId": "reply_own_comment",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-18T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 19,
+      "questId": "daily_prompt",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-19T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 20,
+      "questId": "share_outside",
+      "confirmation": "app",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-20T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 21,
+      "questId": "share_to_group",
+      "confirmation": "app",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-21T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 22,
+      "questId": "invite_friend",
+      "confirmation": "referral",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-12-22T12:00:00Z",
+      "params": {}
+    },
+    {
+      "day": 23,
+      "questId": "post_with_friend",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 24,
+      "questId": "comment_new_creators",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 25,
+      "questId": "post_in_room",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 26,
+      "questId": "share_list",
+      "confirmation": "app",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 27,
+      "questId": "daily_prompt",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 28,
+      "questId": "repost_newcomer",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 29,
+      "questId": "thank_people",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 30,
+      "questId": "recap_video",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    }
+  ],
+  "awards": [],
+  "featuringOptIn": false
+}

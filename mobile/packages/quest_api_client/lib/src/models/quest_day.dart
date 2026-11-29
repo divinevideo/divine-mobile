@@ -24,6 +24,10 @@ enum QuestConfirmation {
 
   /// Confirmed when an invited friend joins and finishes their day 1.
   referral,
+
+  /// A confirmation method this app version does not know. The quest is still
+  /// shown and can still be reported.
+  unknown,
 }
 
 /// One day of the 30 Days of Divine calendar.
@@ -79,7 +83,6 @@ class QuestDay extends Equatable {
     final confirmation = _confirmationFromWire(json['confirmation']);
     final state = _stateFromWire(json['state']);
     if (day is! int || questId is! String || questId.isEmpty) return null;
-    if (confirmation == null || state == null) return null;
     final params = json['params'];
     return QuestDay(
       day: day,
@@ -110,16 +113,17 @@ class QuestDay extends Equatable {
 
 int? _intOrNull(Object? value) => value is int ? value : null;
 
-QuestConfirmation? _confirmationFromWire(Object? value) => switch (value) {
+QuestConfirmation _confirmationFromWire(Object? value) => switch (value) {
   'public' => QuestConfirmation.public,
   'app' => QuestConfirmation.app,
   'referral' => QuestConfirmation.referral,
-  _ => null,
+  _ => QuestConfirmation.unknown,
 };
 
-QuestDayState? _stateFromWire(Object? value) => switch (value) {
-  'locked' => QuestDayState.locked,
+/// An unknown state reads as locked, so a newer server never shows a quest
+/// as done or open that this app cannot interpret.
+QuestDayState _stateFromWire(Object? value) => switch (value) {
   'open' => QuestDayState.open,
   'done' => QuestDayState.done,
-  _ => null,
+  _ => QuestDayState.locked,
 };
