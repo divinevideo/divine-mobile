@@ -2,6 +2,7 @@
 // ABOUTME: shows nothing, and that a tap opens the series at this episode.
 
 import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -132,6 +133,26 @@ void main() {
             episodeCoordinate: _episode('day-2'),
           ),
         ).called(1);
+      });
+
+      testWidgets('its glyphs from the cached icon raster, unshadowed', (
+        tester,
+      ) async {
+        answerSeries(_series);
+        await pumpChip(
+          tester,
+          SeriesChip(video: _video(seriesCoordinate: _seriesCoordinate)),
+        );
+
+        // Over playing video, a live tinted SVG costs a saveLayer per frame.
+        final glyphs = tester
+            .widgetList<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon))
+            .toList();
+        expect(
+          glyphs.map((glyph) => glyph.icon),
+          containsAll([DivineIconName.listNumbers, DivineIconName.caretRight]),
+        );
+        expect(glyphs.every((glyph) => glyph.shadows.isEmpty), isTrue);
       });
 
       testWidgets('nothing for a video that names no series', (tester) async {
