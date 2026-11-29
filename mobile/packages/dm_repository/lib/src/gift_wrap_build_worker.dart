@@ -5,6 +5,7 @@
 // ABOUTME: the main isolate because they cannot cross an isolate boundary.
 // ABOUTME: Send-side twin of dm_decryption_worker.dart. See #5391.
 
+import 'package:dm_repository/src/dm_notify.dart';
 import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 
 /// Input payload for [buildGiftWrapBatch].
@@ -19,6 +20,7 @@ class BuildGiftWrapRequest {
     required this.privateKeyHex,
     required this.rumorJson,
     required this.receiverPublicKeys,
+    this.recipientNotify,
   });
 
   /// Hex-encoded sender private key used for NIP-44 ECDH and Schnorr signing.
@@ -29,6 +31,11 @@ class BuildGiftWrapRequest {
 
   /// Recipient public keys (hex) to wrap [rumorJson] for, one wrap each.
   final List<String> receiverPublicKeys;
+
+  /// Asks for a notify proof for the wrap addressed to
+  /// [DmNotifySpec.recipientPubkey], signed inside the build with that wrap's
+  /// ephemeral key, which never leaves it. `null` signs none.
+  final DmNotifySpec? recipientNotify;
 }
 
 /// Per-receiver build result. Either holds the signed gift wrap as JSON (the
@@ -38,11 +45,14 @@ class BuildGiftWrapRequest {
 /// [BuiltGiftWrapResult.failure] entry so one bad receiver cannot tank the
 /// whole batch.
 class BuiltGiftWrapResult {
-  const BuiltGiftWrapResult._({this.giftWrap, this.error});
+  const BuiltGiftWrapResult._({this.giftWrap, this.error, this.notifyProof});
 
-  /// Creates a successful result containing the signed [giftWrap].
-  const BuiltGiftWrapResult.success(Map<String, dynamic> giftWrap)
-    : this._(giftWrap: giftWrap);
+  /// Creates a successful result containing the signed [giftWrap], and the
+  /// [notifyProof] signed for it when one was asked for.
+  const BuiltGiftWrapResult.success(
+    Map<String, dynamic> giftWrap, {
+    Map<String, dynamic>? notifyProof,
+  }) : this._(giftWrap: giftWrap, notifyProof: notifyProof);
 
   /// Creates a failure result with the given [error] description.
   const BuiltGiftWrapResult.failure(String error) : this._(error: error);
@@ -52,6 +62,10 @@ class BuiltGiftWrapResult {
 
   /// Human-readable failure reason (null on success).
   final String? error;
+
+  /// The signed notify proof (kind 27235) for [giftWrap], as JSON, or `null`
+  /// when none was asked for or it could not be signed.
+  final Map<String, dynamic>? notifyProof;
 
   /// Whether this entry represents a successfully built gift wrap.
   bool get isSuccess => giftWrap != null;
@@ -69,18 +83,27 @@ Future<List<BuiltGiftWrapResult>> buildGiftWrapBatch(
 ) async {
   final results = <BuiltGiftWrapResult>[];
   for (final receiver in request.receiverPublicKeys) {
+    final notify = request.recipientNotify;
     try {
-      final wrap = await buildGiftWrapFromHex(
+      final built = await buildGiftWrapWithCompanionFromHex(
         senderPrivateKeyHex: request.privateKeyHex,
         rumorJson: request.rumorJson,
         receiverPublicKey: receiver,
+        companion: notify != null && notify.recipientPubkey == receiver
+            ? (wrap) => dmNotifyProofTemplate(giftWrap: wrap, spec: notify)
+            : null,
       );
-      if (wrap == null) {
+      if (built == null) {
         results.add(
           const BuiltGiftWrapResult.failure('gift wrap build returned null'),
         );
       } else {
-        results.add(BuiltGiftWrapResult.success(wrap.toJson()));
+        results.add(
+          BuiltGiftWrapResult.success(
+            built.wrap.toJson(),
+            notifyProof: built.companion?.toJson(),
+          ),
+        );
       }
     } on Object catch (e) {
       results.add(BuiltGiftWrapResult.failure('build failed: $e'));

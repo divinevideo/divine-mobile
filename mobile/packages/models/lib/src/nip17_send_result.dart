@@ -61,6 +61,8 @@ sealed class NIP17SendResult {
     required String recipientPubkey,
     bool selfWrapPublished = true,
     String? queuedRumorId,
+    Set<String> acceptedBy = const {},
+    Event? recipientNotifyProof,
   }) => NIP17SendSuccess(
     rumorEventId: rumorEventId,
     messageEventId: messageEventId,
@@ -68,6 +70,8 @@ sealed class NIP17SendResult {
     selfWrapPublished: selfWrapPublished,
     queuedRumorId: queuedRumorId,
     timestamp: DateTime.now(),
+    acceptedBy: acceptedBy,
+    recipientNotifyProof: recipientNotifyProof,
   );
 
   /// Build a failure result.
@@ -88,7 +92,9 @@ sealed class NIP17SendResult {
   /// signed recipient wrap an unconfirmed attempt wrote to a relay — see
   /// [NIP17SendFailure.unconfirmedRecipientWrap]. [recipientWrapRefused] marks
   /// a refusal that sending the same wrap again cannot get past — see
-  /// [NIP17SendResult.recipientWrapRefused].
+  /// [NIP17SendResult.recipientWrapRefused]. [recipientNotifyProof] is the
+  /// notify proof signed for [unconfirmedRecipientWrap] — see
+  /// [NIP17SendFailure.recipientNotifyProof].
   const factory NIP17SendResult.failure(
     String error, {
     bool retryablePending,
@@ -96,6 +102,7 @@ sealed class NIP17SendResult {
     bool reachedNoRelay,
     Event? unconfirmedRecipientWrap,
     bool recipientWrapRefused,
+    Event? recipientNotifyProof,
   }) = NIP17SendFailure;
 
   /// Build a blocked result: a send that is refused for good, such as a policy
@@ -223,7 +230,20 @@ final class NIP17SendSuccess extends NIP17SendResult {
     required this.selfWrapPublished,
     this.queuedRumorId,
     this.timestamp,
+    this.acceptedBy = const {},
+    this.recipientNotifyProof,
   });
+
+  /// The relays that answered `OK true` for the recipient wrap. Empty when
+  /// the send did not wait for an `OK`, or delivery was settled without a
+  /// new publish.
+  final Set<String> acceptedBy;
+
+  /// The NIP-98 notify proof the recipient wrap's ephemeral key signed when
+  /// the wrap was built, or `null` when none was asked for.
+  ///
+  /// A signed public event, not a secret; never printed by [toString].
+  final Event? recipientNotifyProof;
 
   @override
   final String rumorEventId;
@@ -255,7 +275,10 @@ final class NIP17SendSuccess extends NIP17SendResult {
         other.recipientPubkey == recipientPubkey &&
         other.selfWrapPublished == selfWrapPublished &&
         other.queuedRumorId == queuedRumorId &&
-        other.timestamp == timestamp;
+        other.timestamp == timestamp &&
+        other.acceptedBy.length == acceptedBy.length &&
+        other.acceptedBy.containsAll(acceptedBy) &&
+        other.recipientNotifyProof?.id == recipientNotifyProof?.id;
   }
 
   @override
@@ -266,6 +289,8 @@ final class NIP17SendSuccess extends NIP17SendResult {
     selfWrapPublished,
     queuedRumorId,
     timestamp,
+    Object.hashAllUnordered(acceptedBy),
+    recipientNotifyProof?.id,
   );
 
   @override
@@ -288,6 +313,7 @@ final class NIP17SendFailure extends NIP17SendResult {
     this.reachedNoRelay = false,
     this.unconfirmedRecipientWrap,
     this.recipientWrapRefused = false,
+    this.recipientNotifyProof,
   }) : blocked = false,
        _blockedDisposition = null,
        tooLong = false;
@@ -308,7 +334,8 @@ final class NIP17SendFailure extends NIP17SendResult {
        queuedRumorId = null,
        reachedNoRelay = false,
        unconfirmedRecipientWrap = null,
-       recipientWrapRefused = false;
+       recipientWrapRefused = false,
+       recipientNotifyProof = null;
 
   /// An oversized message (#7331): refused before any wrap build.
   ///
@@ -324,7 +351,8 @@ final class NIP17SendFailure extends NIP17SendResult {
       queuedRumorId = null,
       reachedNoRelay = false,
       unconfirmedRecipientWrap = null,
-      recipientWrapRefused = false;
+      recipientWrapRefused = false,
+      recipientNotifyProof = null;
 
   @override
   final String error;
@@ -357,6 +385,11 @@ final class NIP17SendFailure extends NIP17SendResult {
   /// every relay answered, or when one refused the wrap for good.
   final Event? unconfirmedRecipientWrap;
 
+  /// The notify proof signed for [unconfirmedRecipientWrap] when it was
+  /// built, kept with it so a retry that sends the same wrap again can still
+  /// ask for the recipient's alert. Never printed by [toString].
+  final Event? recipientNotifyProof;
+
   @override
   final bool recipientWrapRefused;
 
@@ -387,7 +420,8 @@ final class NIP17SendFailure extends NIP17SendResult {
         other.queuedRumorId == queuedRumorId &&
         other.reachedNoRelay == reachedNoRelay &&
         other.unconfirmedRecipientWrap?.id == unconfirmedRecipientWrap?.id &&
-        other.recipientWrapRefused == recipientWrapRefused;
+        other.recipientWrapRefused == recipientWrapRefused &&
+        other.recipientNotifyProof?.id == recipientNotifyProof?.id;
   }
 
   @override
@@ -401,6 +435,7 @@ final class NIP17SendFailure extends NIP17SendResult {
     reachedNoRelay,
     unconfirmedRecipientWrap?.id,
     recipientWrapRefused,
+    recipientNotifyProof?.id,
   );
 
   @override

@@ -13732,6 +13732,17 @@ class $OutgoingDmsTable extends OutgoingDms
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _recipientNotifyProofJsonMeta =
+      const VerificationMeta('recipientNotifyProofJson');
+  @override
+  late final GeneratedColumn<String> recipientNotifyProofJson =
+      GeneratedColumn<String>(
+        'recipient_notify_proof_json',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -13757,6 +13768,7 @@ class $OutgoingDmsTable extends OutgoingDms
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
+    recipientNotifyProofJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -13976,6 +13988,15 @@ class $OutgoingDmsTable extends OutgoingDms
         ),
       );
     }
+    if (data.containsKey('recipient_notify_proof_json')) {
+      context.handle(
+        _recipientNotifyProofJsonMeta,
+        recipientNotifyProofJson.isAcceptableOrUnknown(
+          data['recipient_notify_proof_json']!,
+          _recipientNotifyProofJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -14077,6 +14098,10 @@ class $OutgoingDmsTable extends OutgoingDms
         DriftSqlType.bool,
         data['${effectivePrefix}is_video_share'],
       )!,
+      recipientNotifyProofJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}recipient_notify_proof_json'],
+      ),
     );
   }
 
@@ -14217,6 +14242,14 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
   /// replay after restart, rechecks that the share sheet would still offer
   /// the recipient.
   final bool isVideoShare;
+
+  /// The NIP-98 notify proof (kind 27235, as JSON) the ephemeral key of
+  /// [unconfirmedRecipientWrapJson] signed when that wrap was built, so a
+  /// retry that sends the same wrap again can still ask the relay to alert
+  /// the recipient. A signed public event, not a secret. Null when no alert
+  /// was asked for; replaced with the wrap, and cleared once the recipient
+  /// wrap is delivered.
+  final String? recipientNotifyProofJson;
   const OutgoingDmRow({
     required this.id,
     required this.conversationId,
@@ -14241,6 +14274,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson,
     required this.skipNip04Fallback,
     required this.isVideoShare,
+    this.recipientNotifyProofJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -14290,6 +14324,11 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     }
     map['skip_nip04_fallback'] = Variable<bool>(skipNip04Fallback);
     map['is_video_share'] = Variable<bool>(isVideoShare);
+    if (!nullToAbsent || recipientNotifyProofJson != null) {
+      map['recipient_notify_proof_json'] = Variable<String>(
+        recipientNotifyProofJson,
+      );
+    }
     return map;
   }
 
@@ -14337,6 +14376,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           : Value(unconfirmedRecipientWrapJson),
       skipNip04Fallback: Value(skipNip04Fallback),
       isVideoShare: Value(isVideoShare),
+      recipientNotifyProofJson: recipientNotifyProofJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(recipientNotifyProofJson),
     );
   }
 
@@ -14379,6 +14421,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       ),
       skipNip04Fallback: serializer.fromJson<bool>(json['skipNip04Fallback']),
       isVideoShare: serializer.fromJson<bool>(json['isVideoShare']),
+      recipientNotifyProofJson: serializer.fromJson<String?>(
+        json['recipientNotifyProofJson'],
+      ),
     );
   }
   @override
@@ -14412,6 +14457,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       ),
       'skipNip04Fallback': serializer.toJson<bool>(skipNip04Fallback),
       'isVideoShare': serializer.toJson<bool>(isVideoShare),
+      'recipientNotifyProofJson': serializer.toJson<String?>(
+        recipientNotifyProofJson,
+      ),
     };
   }
 
@@ -14439,6 +14487,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     Value<String?> unconfirmedRecipientWrapJson = const Value.absent(),
     bool? skipNip04Fallback,
     bool? isVideoShare,
+    Value<String?> recipientNotifyProofJson = const Value.absent(),
   }) => OutgoingDmRow(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -14475,6 +14524,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
         : this.unconfirmedRecipientWrapJson,
     skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
     isVideoShare: isVideoShare ?? this.isVideoShare,
+    recipientNotifyProofJson: recipientNotifyProofJson.present
+        ? recipientNotifyProofJson.value
+        : this.recipientNotifyProofJson,
   );
   OutgoingDmRow copyWithCompanion(OutgoingDmsCompanion data) {
     return OutgoingDmRow(
@@ -14537,6 +14589,9 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
       isVideoShare: data.isVideoShare.present
           ? data.isVideoShare.value
           : this.isVideoShare,
+      recipientNotifyProofJson: data.recipientNotifyProofJson.present
+          ? data.recipientNotifyProofJson.value
+          : this.recipientNotifyProofJson,
     );
   }
 
@@ -14567,7 +14622,8 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
             'unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson, ',
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
-          ..write('isVideoShare: $isVideoShare')
+          ..write('isVideoShare: $isVideoShare, ')
+          ..write('recipientNotifyProofJson: $recipientNotifyProofJson')
           ..write(')'))
         .toString();
   }
@@ -14597,6 +14653,7 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
+    recipientNotifyProofJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -14625,7 +14682,8 @@ class OutgoingDmRow extends DataClass implements Insertable<OutgoingDmRow> {
           other.unconfirmedRecipientWrapJson ==
               this.unconfirmedRecipientWrapJson &&
           other.skipNip04Fallback == this.skipNip04Fallback &&
-          other.isVideoShare == this.isVideoShare);
+          other.isVideoShare == this.isVideoShare &&
+          other.recipientNotifyProofJson == this.recipientNotifyProofJson);
 }
 
 class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
@@ -14652,6 +14710,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
   final Value<String?> unconfirmedRecipientWrapJson;
   final Value<bool> skipNip04Fallback;
   final Value<bool> isVideoShare;
+  final Value<String?> recipientNotifyProofJson;
   final Value<int> rowid;
   const OutgoingDmsCompanion({
     this.id = const Value.absent(),
@@ -14677,6 +14736,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
+    this.recipientNotifyProofJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutgoingDmsCompanion.insert({
@@ -14703,6 +14763,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
+    this.recipientNotifyProofJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        conversationId = Value(conversationId),
@@ -14738,6 +14799,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Expression<String>? unconfirmedRecipientWrapJson,
     Expression<bool>? skipNip04Fallback,
     Expression<bool>? isVideoShare,
+    Expression<String>? recipientNotifyProofJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -14768,6 +14830,8 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
         'unconfirmed_recipient_wrap_json': unconfirmedRecipientWrapJson,
       if (skipNip04Fallback != null) 'skip_nip04_fallback': skipNip04Fallback,
       if (isVideoShare != null) 'is_video_share': isVideoShare,
+      if (recipientNotifyProofJson != null)
+        'recipient_notify_proof_json': recipientNotifyProofJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -14796,6 +14860,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     Value<String?>? unconfirmedRecipientWrapJson,
     Value<bool>? skipNip04Fallback,
     Value<bool>? isVideoShare,
+    Value<String?>? recipientNotifyProofJson,
     Value<int>? rowid,
   }) {
     return OutgoingDmsCompanion(
@@ -14824,6 +14889,8 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
           unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
       skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
       isVideoShare: isVideoShare ?? this.isVideoShare,
+      recipientNotifyProofJson:
+          recipientNotifyProofJson ?? this.recipientNotifyProofJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -14908,6 +14975,11 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
     if (isVideoShare.present) {
       map['is_video_share'] = Variable<bool>(isVideoShare.value);
     }
+    if (recipientNotifyProofJson.present) {
+      map['recipient_notify_proof_json'] = Variable<String>(
+        recipientNotifyProofJson.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -14942,6 +15014,7 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmRow> {
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
           ..write('isVideoShare: $isVideoShare, ')
+          ..write('recipientNotifyProofJson: $recipientNotifyProofJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -32077,6 +32150,7 @@ typedef $$OutgoingDmsTableCreateCompanionBuilder =
       Value<String?> unconfirmedRecipientWrapJson,
       Value<bool> skipNip04Fallback,
       Value<bool> isVideoShare,
+      Value<String?> recipientNotifyProofJson,
       Value<int> rowid,
     });
 typedef $$OutgoingDmsTableUpdateCompanionBuilder =
@@ -32104,6 +32178,7 @@ typedef $$OutgoingDmsTableUpdateCompanionBuilder =
       Value<String?> unconfirmedRecipientWrapJson,
       Value<bool> skipNip04Fallback,
       Value<bool> isVideoShare,
+      Value<String?> recipientNotifyProofJson,
       Value<int> rowid,
     });
 
@@ -32228,6 +32303,11 @@ class $$OutgoingDmsTableFilterComposer
 
   ColumnFilters<bool> get isVideoShare => $composableBuilder(
     column: $table.isVideoShare,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get recipientNotifyProofJson => $composableBuilder(
+    column: $table.recipientNotifyProofJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -32356,6 +32436,11 @@ class $$OutgoingDmsTableOrderingComposer
     column: $table.isVideoShare,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get recipientNotifyProofJson => $composableBuilder(
+    column: $table.recipientNotifyProofJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$OutgoingDmsTableAnnotationComposer
@@ -32472,6 +32557,11 @@ class $$OutgoingDmsTableAnnotationComposer
     column: $table.isVideoShare,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get recipientNotifyProofJson => $composableBuilder(
+    column: $table.recipientNotifyProofJson,
+    builder: (column) => column,
+  );
 }
 
 class $$OutgoingDmsTableTableManager
@@ -32529,6 +32619,7 @@ class $$OutgoingDmsTableTableManager
                     const Value.absent(),
                 Value<bool> skipNip04Fallback = const Value.absent(),
                 Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> recipientNotifyProofJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion(
                 id: id,
@@ -32554,6 +32645,7 @@ class $$OutgoingDmsTableTableManager
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
                 skipNip04Fallback: skipNip04Fallback,
                 isVideoShare: isVideoShare,
+                recipientNotifyProofJson: recipientNotifyProofJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -32582,6 +32674,7 @@ class $$OutgoingDmsTableTableManager
                     const Value.absent(),
                 Value<bool> skipNip04Fallback = const Value.absent(),
                 Value<bool> isVideoShare = const Value.absent(),
+                Value<String?> recipientNotifyProofJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => OutgoingDmsCompanion.insert(
                 id: id,
@@ -32607,6 +32700,7 @@ class $$OutgoingDmsTableTableManager
                 unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
                 skipNip04Fallback: skipNip04Fallback,
                 isVideoShare: isVideoShare,
+                recipientNotifyProofJson: recipientNotifyProofJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

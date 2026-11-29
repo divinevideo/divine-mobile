@@ -693,3 +693,11 @@ to the other participant. Group conversations and tickets that are not 64
 lowercase hex characters are skipped, and at most four tickets per peer and
 direction are kept. The table is in the `beforeOpen` repair probe and is
 dropped by salvage, since it rebuilds from the same DM history.
+
+Version 42 also adds nullable `outgoing_dms.recipient_notify_proof_json`: the
+NIP-98 notify proof the ephemeral key of the kept unconfirmed recipient wrap
+signed, so a retry that sends that same wrap again can still ask the relay to
+alert the recipient. It is written and cleared together with
+`unconfirmed_recipient_wrap_json`, and cleared when the recipient wrap is
+marked sent. It is added through the versioned-column step and listed in the
+`beforeOpen` repair probe.

@@ -1,0 +1,122 @@
+// ABOUTME: Tests the HTTP client that asks a Divine relay to alert a DM
+// ABOUTME: recipient, and the per-environment notify wiring.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openvine/models/environment_config.dart';
+import 'package:openvine/services/dm_notify_http_client.dart';
+
+final Uri _url = Uri.parse('https://relay.divine.video/api/dm/notify');
+final String _body = '{"wrapId":"${'a' * 64}","ticket":"${'b' * 64}"}';
+const _authorization = 'Nostr c2lnbmVk';
+
+Future<DmNotifyOutcome> _send(
+  Future<http.Response> Function(http.Request request) handler, {
+  Duration timeout = const Duration(seconds: 10),
+}) => DmNotifyHttpClient(
+  httpClient: MockClient(handler),
+  timeout: timeout,
+).send(url: _url, body: _body, authorization: _authorization);
+
+void main() {
+  group(DmNotifyHttpClient, () {
+    group('send', () {
+      test('POSTs the exact body bytes with the authorization', () async {
+        late http.Request seen;
+
+        final outcome = await _send((request) async {
+          seen = request;
+          return http.Response('', 202);
+        });
+
+        expect(outcome, DmNotifyOutcome.accepted);
+        expect(seen.method, 'POST');
+        expect(seen.url, _url);
+        expect(seen.headers['Authorization'], _authorization);
+        expect(seen.headers['Content-Type'], 'application/json');
+        expect(seen.bodyBytes, utf8.encode(_body));
+      });
+
+      test('reports a refusal the relay will repeat as rejected', () async {
+        for (final status in [400, 401, 403, 404, 410]) {
+          expect(
+            await _send((_) async => http.Response('', status)),
+            DmNotifyOutcome.rejected,
+            reason: 'status $status',
+          );
+        }
+      });
+
+      test('reports an overloaded or failing relay as retryable', () async {
+        for (final status in [408, 429, 500, 502, 503]) {
+          expect(
+            await _send((_) async => http.Response('', status)),
+            DmNotifyOutcome.retryable,
+            reason: 'status $status',
+          );
+        }
+      });
+
+      test('reports an unreachable relay as retryable instead of '
+          'throwing', () async {
+        expect(
+          await _send((_) async => throw http.ClientException('offline')),
+          DmNotifyOutcome.retryable,
+        );
+      });
+
+      test('reports a relay that does not answer in time as '
+          'retryable', () async {
+        final never = Completer<http.Response>();
+
+        expect(
+          await _send((_) => never.future, timeout: Duration.zero),
+          DmNotifyOutcome.retryable,
+        );
+      });
+    });
+  });
+
+  group('dmNotifyConfigFor', () {
+    test('posts to the relay host of production and names its relay', () {
+      final config = dmNotifyConfigFor(
+        environment: EnvironmentConfig.production,
+        client: DmNotifyHttpClient(
+          httpClient: MockClient((_) async {
+            return http.Response('', 200);
+          }),
+        ),
+        isEnabled: () => false,
+      );
+
+      expect(config.url, Uri.parse('https://relay.divine.video/api/dm/notify'));
+      expect(config.relayUrl, 'wss://relay.divine.video');
+      expect(config.isEnabled(), isFalse);
+    });
+
+    test('follows the environment to its own relay', () {
+      final config = dmNotifyConfigFor(
+        environment: const EnvironmentConfig(
+          environment: AppEnvironment.staging,
+        ),
+        client: DmNotifyHttpClient(
+          httpClient: MockClient((_) async {
+            return http.Response('', 200);
+          }),
+        ),
+        isEnabled: () => true,
+      );
+
+      expect(
+        config.url,
+        Uri.parse('https://relay.staging.divine.video/api/dm/notify'),
+      );
+      expect(config.relayUrl, 'wss://relay.staging.divine.video');
+    });
+  });
+}

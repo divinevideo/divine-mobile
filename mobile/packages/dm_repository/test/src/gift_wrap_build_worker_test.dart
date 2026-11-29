@@ -2,6 +2,8 @@
 // ABOUTME: build worker. Covers per-receiver ordering, round-trip decrypt, the
 // ABOUTME: never-throws contract, and a real compute() isolate run.
 
+import 'dart:convert';
+
 import 'package:dm_repository/dm_repository.dart';
 import 'package:dm_repository/src/compute.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,6 +116,80 @@ void main() {
       );
       expect(decrypted, isNotNull);
       expect(decrypted!.content, equals('from isolate'));
+    });
+
+    group('notify proof', () {
+      const url = 'https://relay.divine.video/api/dm/notify';
+      final ticket = 'b' * 64;
+
+      DmNotifySpec spec() => DmNotifySpec(
+        url: url,
+        recipientPubkey: recipientPubkey,
+        ticket: ticket,
+      );
+
+      test('is signed by the recipient wrap ephemeral key, for that wrap '
+          'only', () async {
+        final results = await buildGiftWrapBatch(
+          BuildGiftWrapRequest(
+            privateKeyHex: senderPrivateKey,
+            rumorJson: rumorJson(),
+            receiverPublicKeys: [recipientPubkey, senderPubkey],
+            recipientNotify: spec(),
+          ),
+        );
+
+        final wrap = Event.fromJson(results[0].giftWrap!);
+        final proof = Event.fromJson(results[0].notifyProof!);
+        expect(proof.pubkey, equals(wrap.pubkey));
+        expect(proof.isValid && proof.isSigned, isTrue);
+        expect(
+          dmNotifyPayloadOf(proof),
+          equals(
+            dmNotifyPayloadHash(
+              dmNotifyBody(wrapId: wrap.id, ticket: ticket),
+            ),
+          ),
+        );
+        expect(results[1].notifyProof, isNull);
+      });
+
+      test('is not signed without a notify request', () async {
+        final results = await buildGiftWrapBatch(
+          BuildGiftWrapRequest(
+            privateKeyHex: senderPrivateKey,
+            rumorJson: rumorJson(),
+            receiverPublicKeys: [recipientPubkey],
+          ),
+        );
+
+        expect(results.single.isSuccess, isTrue);
+        expect(results.single.notifyProof, isNull);
+      });
+
+      test(
+        'crosses a real compute() isolate with no secret beside it',
+        () async {
+          final results = await compute(
+            buildGiftWrapBatch,
+            BuildGiftWrapRequest(
+              privateKeyHex: senderPrivateKey,
+              rumorJson: rumorJson(),
+              receiverPublicKeys: [recipientPubkey],
+              recipientNotify: spec(),
+            ),
+          );
+
+          final proof = results.single.notifyProof!;
+          expect(
+            proof.keys,
+            unorderedEquals(
+              ['id', 'pubkey', 'created_at', 'kind', 'tags', 'content', 'sig'],
+            ),
+          );
+          expect(jsonEncode(proof), isNot(contains(senderPrivateKey)));
+        },
+      );
     });
   });
 }

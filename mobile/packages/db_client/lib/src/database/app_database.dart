@@ -885,6 +885,7 @@ class AppDatabase extends _$AppDatabase {
       ),
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
+      (42, 'outgoing_dms', 'recipient_notify_proof_json', 'TEXT NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       if (version >= added) {
@@ -2112,6 +2113,7 @@ class AppDatabase extends _$AppDatabase {
         if (schemaVersion >= 34) 'unconfirmed_recipient_wrap_json',
         if (schemaVersion >= 37) 'skip_nip04_fallback',
         if (schemaVersion >= 38) 'is_video_share',
+        if (schemaVersion >= 42) 'recipient_notify_proof_json',
       ],
       'processed_gift_wraps': [
         if (schemaVersion >= 39) 'verified_message_id',

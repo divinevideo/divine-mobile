@@ -127,6 +127,20 @@ void main() {
       );
     });
 
+    test('dmPushNotify is internal and off by default', () {
+      // The relay endpoint that sends the alert is not live yet, so asking
+      // for one would only spend a request the relay cannot serve.
+      expect(FeatureFlag.dmPushNotify.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushNotify),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.dmPushNotify),
+        'FF_DM_PUSH_NOTIFY',
+      );
+    });
+
     test('confirmationSignIn is internal and off by default', () {
       expect(
         FeatureFlag.confirmationSignIn.audience,

@@ -1536,6 +1536,15 @@ class OutgoingDms extends Table {
   BoolColumn get isVideoShare =>
       boolean().named('is_video_share').withDefault(const Constant(false))();
 
+  /// The NIP-98 notify proof (kind 27235, as JSON) the ephemeral key of
+  /// [unconfirmedRecipientWrapJson] signed when that wrap was built, so a
+  /// retry that sends the same wrap again can still ask the relay to alert
+  /// the recipient. A signed public event, not a secret. Null when no alert
+  /// was asked for; replaced with the wrap, and cleared once the recipient
+  /// wrap is delivered.
+  TextColumn get recipientNotifyProofJson =>
+      text().nullable().named('recipient_notify_proof_json')();
+
   @override
   Set<Column> get primaryKey => {id};
 

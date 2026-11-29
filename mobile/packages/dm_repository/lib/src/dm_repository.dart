@@ -23,6 +23,7 @@ import 'package:dm_repository/src/dm_decryption_worker.dart';
 import 'package:dm_repository/src/dm_early_deletions.dart';
 import 'package:dm_repository/src/dm_held_pool_wraps.dart';
 import 'package:dm_repository/src/dm_message_size.dart';
+import 'package:dm_repository/src/dm_notify.dart';
 import 'package:dm_repository/src/dm_push_tickets.dart';
 import 'package:dm_repository/src/dm_reactions_repository.dart';
 import 'package:dm_repository/src/dm_read_state_writer.dart';
@@ -730,8 +731,13 @@ class DmRepository {
     String Function()? sendBatchIdGenerator,
     String? environment,
     DmPushTickets? pushTickets,
+    DmNotifyConfig? notify,
+    @visibleForTesting
+    List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
        _pushTickets = pushTickets,
+       _notify = notify,
+       _alertRetryDelays = alertRetryDelays,
        _readMarkerDebounceDelay = readMarkerDebounceDelay,
        _readStateRetryDelay = readStateRetryDelay,
        _directMessagesDao = directMessagesDao,
@@ -774,6 +780,11 @@ class DmRepository {
   /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
   /// stored. Group rumors never carry one: members would see each other's.
   final DmPushTickets? _pushTickets;
+
+  /// Asks a Divine relay to alert a recipient who gave this account a push
+  /// ticket, once that relay confirms it stored the recipient's wrap. `null`,
+  /// or switched off, signs no proof and sends no request.
+  final DmNotifyConfig? _notify;
   final ConversationsDao _conversationsDao;
 
   /// Optional DAO for the durable outgoing-DM queue. When provided,
@@ -1161,6 +1172,14 @@ class DmRepository {
   /// each will republish. Cancelled by [stopListening] and [_resetState], so
   /// no retry outlives the session that signed its copy (#8506).
   final Map<Timer, _Nip04Copy> _nip04CopyRetryTimers = {};
+
+  /// Pending retries of recipient alert requests the notify relay asked to
+  /// have tried again. Cancelled with the session.
+  final Set<Timer> _alertRetryTimers = {};
+
+  /// Wraps whose recipient alert this repository has asked for, so a joined
+  /// attempt or a late `OK` never asks twice.
+  final Set<String> _alertedWrapIds = {};
 
   /// Backoff retry for deferred history drains. A relay reconnect cancels it,
   /// except while an ambiguous recovery refusal awaits confirmation: a
@@ -1729,6 +1748,7 @@ class DmRepository {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _cancelNip04CopyRetries();
+    _cancelRecipientAlertRetries();
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
     _readMarkerDebounce?.cancel();
@@ -1774,6 +1794,15 @@ class DmRepository {
     Duration(seconds: 2),
     Duration(seconds: 4),
   ];
+
+  /// Waits before asking again for a recipient alert the notify relay could
+  /// not take, one per retry. Short beside the relay's seven-day proof age,
+  /// because an alert minutes late is worth little.
+  static const _defaultAlertRetryDelays = [
+    Duration(seconds: 5),
+    Duration(seconds: 30),
+  ];
+  final List<Duration> _alertRetryDelays;
 
   /// Schedule a single reconnect attempt, cancelling any pending one.
   ///
@@ -3954,6 +3983,7 @@ class DmRepository {
     _liveCatchUp = null;
     _earlyDeletions.clear();
     _cancelNip04CopyRetries();
+    _cancelRecipientAlertRetries();
     _resetRecoveryRefusalConfirmationState();
     await _drainRelayReadySubscription?.cancel();
     _drainRelayReadySubscription = null;
@@ -8078,6 +8108,12 @@ class DmRepository {
             '$conversationId',
             category: LogCategory.system,
           );
+          _requestRecipientAlert(
+            owner: owner,
+            recipientPubkey: recipientPubkey,
+            result: result,
+            generation: generation,
+          );
         }
 
         // Fire NIP-04 fallback for interop with legacy clients. Skip
@@ -8138,6 +8174,7 @@ class DmRepository {
         outgoingDao: outgoingDao,
         rumorId: rumor.id,
         unconfirmedWrap: _unconfirmedWrapOf(result),
+        unconfirmedProof: _unconfirmedProofOf(result),
       );
       await _ensureConversationVisibleAfterSendFailure(
         conversationId: conversationId,
@@ -8159,6 +8196,7 @@ class DmRepository {
         reachedNoRelay: result.reachedNoRelay,
         wrapRefused: result.recipientWrapRefused,
         unconfirmedWrap: _unconfirmedWrapOf(result),
+        unconfirmedProof: _unconfirmedProofOf(result),
       );
       // Make a brand-new thread visible so the user can find the red bubble
       // to retry or delete it. A blocked result is handled terminally above
@@ -8194,6 +8232,8 @@ class DmRepository {
           selfWrapPublished: false,
           queuedRumorId: rumorId,
           timestamp: result.timestamp,
+          acceptedBy: result.acceptedBy,
+          recipientNotifyProof: result.recipientNotifyProof,
         ),
         NIP17SendSuccess() => result,
         NIP17SendFailure() => NIP17SendFailure(
@@ -8203,6 +8243,7 @@ class DmRepository {
           reachedNoRelay: result.reachedNoRelay,
           unconfirmedRecipientWrap: result.unconfirmedRecipientWrap,
           recipientWrapRefused: result.recipientWrapRefused,
+          recipientNotifyProof: result.recipientNotifyProof,
         ),
       };
 
@@ -9008,6 +9049,7 @@ class DmRepository {
             ? null
             : (wrap) => prebuiltOwnCopy ??= wrap,
         recipientWrap: _storedUnconfirmedWrap(row),
+        recipientWrapNotifyProof: _storedNotifyProof(row),
         publishRefusal: _beforeSharePublish(
           isVideoShare: isVideoShare,
           recipient: row.recipientPubkey,
@@ -9259,6 +9301,12 @@ class DmRepository {
             'Recovered full send and persisted locally in conversation '
             '${row.conversationId}',
             category: LogCategory.system,
+          );
+          _requestRecipientAlert(
+            owner: owner,
+            recipientPubkey: row.recipientPubkey,
+            result: finalized,
+            generation: generation,
           );
         }
 
@@ -10167,6 +10215,8 @@ class DmRepository {
     selfWrapPublished: published,
     queuedRumorId: result.queuedRumorId,
     timestamp: result.timestamp,
+    acceptedBy: result.acceptedBy,
+    recipientNotifyProof: result.recipientNotifyProof,
   );
 
   /// The recipient's finalization can run after another batch attempt has
@@ -10194,6 +10244,7 @@ class DmRepository {
     bool reachedNoRelay = false,
     bool wrapRefused = false,
     Event? unconfirmedWrap,
+    Event? unconfirmedProof,
   }) async {
     // A relay that stayed silent beside a refusal a retry can get past may
     // hold this attempt's wrap (#8441).
@@ -10201,6 +10252,7 @@ class DmRepository {
       outgoingDao: outgoingDao,
       rumorId: rumorId,
       wrap: unconfirmedWrap,
+      notifyProof: unconfirmedProof,
     );
     try {
       await outgoingDao.markRecipientWrapStatus(
@@ -10302,11 +10354,13 @@ class DmRepository {
     required OutgoingDmsDao outgoingDao,
     required String rumorId,
     Event? unconfirmedWrap,
+    Event? unconfirmedProof,
   }) async {
     await _keepUnconfirmedWrap(
       outgoingDao: outgoingDao,
       rumorId: rumorId,
       wrap: unconfirmedWrap,
+      notifyProof: unconfirmedProof,
     );
     try {
       await outgoingDao.incrementRetry(rumorId);
@@ -10337,16 +10391,25 @@ class DmRepository {
   /// again and a relay that stored it confirms it rather than storing a
   /// second one (#8441). Non-rethrowing: losing the wrap only means the next
   /// attempt builds a new one.
+  ///
+  /// [notifyProof], the proof the wrap's ephemeral key signed, is kept with
+  /// it so that attempt can still ask for the recipient's alert. A proof the
+  /// wrap's key did not sign is dropped.
   Future<void> _keepUnconfirmedWrap({
     required OutgoingDmsDao outgoingDao,
     required String rumorId,
     required Event? wrap,
+    Event? notifyProof,
   }) async {
     if (wrap == null) return;
     try {
       await outgoingDao.recordUnconfirmedRecipientWrap(
         id: rumorId,
         wrapJson: jsonEncode(wrap.toJson()),
+        notifyProofJson:
+            notifyProof != null && notifyProof.pubkey == wrap.pubkey
+            ? jsonEncode(notifyProof.toJson())
+            : null,
       );
     } on Object catch (e, stackTrace) {
       Log.error(
@@ -10454,6 +10517,33 @@ class DmRepository {
       unconfirmedRecipientWrap,
     NIP17SendSuccess() => null,
   };
+
+  /// The notify proof signed for [_unconfirmedWrapOf] [result].
+  static Event? _unconfirmedProofOf(NIP17SendResult result) => switch (result) {
+    NIP17SendFailure(:final recipientNotifyProof) => recipientNotifyProof,
+    NIP17SendSuccess() => null,
+  };
+
+  /// The notify proof kept with [row]'s unconfirmed wrap, or `null` when there
+  /// is none, it no longer parses, or that wrap's key did not sign it.
+  static Event? _storedNotifyProof(OutgoingDm row) {
+    final json = row.recipientNotifyProofJson;
+    if (json == null) return null;
+    final wrap = _storedUnconfirmedWrap(row);
+    if (wrap == null) return null;
+    try {
+      final proof = Event.fromJson(jsonDecode(json) as Map<String, dynamic>);
+      return proof.pubkey == wrap.pubkey ? proof : null;
+    } on Object catch (e) {
+      // Only the type: the proof is public, but nothing here needs it.
+      Log.warning(
+        'Ignoring the unreadable notify proof kept for queued DM ${row.id}: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+  }
 
   /// The recipient wrap the fallback pool accepted on a held attempt of
   /// [row] (#10012), or `null` when no attempt was held that way.
@@ -10617,7 +10707,41 @@ class DmRepository {
     bool withholdSelfWrap = false,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
+    Event? recipientWrapNotifyProof,
     NIP17SendResult? Function()? publishRefusal,
+  }) {
+    Future<NIP17SendResult> send(DmNotifySpec? recipientNotify) =>
+        _sendRumorBounded(
+          rumor: rumor,
+          recipientPubkey: recipientPubkey,
+          targetRelays: targetRelays,
+          selfWrapTargetRelays: selfWrapTargetRelays,
+          awaitRecipientOk: awaitRecipientOk,
+          withholdSelfWrap: withholdSelfWrap,
+          onSelfWrapDue: onSelfWrapDue,
+          recipientWrap: recipientWrap,
+          recipientWrapNotifyProof: recipientWrapNotifyProof,
+          publishRefusal: publishRefusal,
+          recipientNotify: recipientNotify,
+        );
+    // No ticket read unless an alert can follow, so a send with alerts off
+    // runs exactly as it did before they existed.
+    if (!_alertsApplyTo(rumor, recipientPubkey)) return send(null);
+    return _recipientNotifySpec(rumor.pubkey, recipientPubkey).then(send);
+  }
+
+  Future<NIP17SendResult> _sendRumorBounded({
+    required Event rumor,
+    required String recipientPubkey,
+    required List<String>? targetRelays,
+    required List<String>? selfWrapTargetRelays,
+    required bool awaitRecipientOk,
+    required bool withholdSelfWrap,
+    required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    required Event? recipientWrap,
+    required Event? recipientWrapNotifyProof,
+    required NIP17SendResult? Function()? publishRefusal,
+    required DmNotifySpec? recipientNotify,
   }) {
     return _messageService!
         .sendRumor(
@@ -10628,6 +10752,8 @@ class DmRepository {
           awaitRecipientOk: awaitRecipientOk,
           recipientWrap: recipientWrap,
           publishRefusal: publishRefusal,
+          recipientNotify: recipientNotify,
+          recipientWrapNotifyProof: recipientWrapNotifyProof,
           // A soft-unconfirmed message send must NOT publish the self-wrap:
           // the durable queue replays the full send until the recipient wrap
           // confirms (publishing both wraps then), while a soft self-wrap
@@ -11178,6 +11304,7 @@ class DmRepository {
             outgoingDao: outgoingDao,
             rumorId: queueIds[i],
             wrap: _unconfirmedWrapOf(published),
+            notifyProof: _unconfirmedProofOf(published),
           );
         }
         // An `OK` from the DEFAULT POOL is not delivery for a recipient
@@ -11281,6 +11408,9 @@ class DmRepository {
       ];
 
       var deliveredAfterDelete = false;
+      // Members whose delivery this transaction recorded, alerted after it
+      // commits.
+      final alertIndexes = <int>[];
       await _conversationsDao.runInTransaction(() async {
         if (_disposed || _resetGeneration != generation) return;
         // A Leave that landed after the rejoin above found nothing to rejoin,
@@ -11410,7 +11540,18 @@ class DmRepository {
             results[i] = _stampQueuedRow(results[i], queueIds[i]);
           }
         }
+        alertIndexes.addAll(liveSuccessIndexes);
       });
+      if (!_disposed && _resetGeneration == generation) {
+        for (final i in alertIndexes) {
+          _requestRecipientAlert(
+            owner: owner,
+            recipientPubkey: recipientPubkeys[i],
+            result: results[i],
+            generation: generation,
+          );
+        }
+      }
       // A delete took the batch while a member's publish was on the wire.
       if (deliveredAfterDelete && !batchHasOwnCopy && outgoingDao != null) {
         await _restoreOwnCopyRow(
@@ -12493,6 +12634,12 @@ class DmRepository {
 
     final rumorCreatedAt = createdAt ?? DmClock.now().nowSeconds;
     onRumorCreatedAt?.call(rumorCreatedAt);
+    final owner = _userPubkey;
+    final generation = _resetGeneration;
+    final recipientNotify =
+        _alertsApply(EventKind.fileMessage, owner, recipientPubkey)
+        ? await _recipientNotifySpec(owner, recipientPubkey)
+        : null;
     final result = await _messageService!.sendPrivateMessage(
       recipientPubkey: recipient,
       content: fileUrl,
@@ -12503,6 +12650,7 @@ class DmRepository {
       selfWrapTargetRelays: selfWrapRelays,
       awaitRecipientOk: true,
       selfWrapOnSoftUnconfirmed: false,
+      recipientNotify: recipientNotify,
     );
 
     if (result.success) {
@@ -12552,6 +12700,12 @@ class DmRepository {
           dmProtocol: existingFile?.dmProtocol,
         );
       });
+      _requestRecipientAlert(
+        owner: owner,
+        recipientPubkey: recipientPubkey,
+        result: result,
+        generation: generation,
+      );
     }
 
     return result;
@@ -13906,6 +14060,199 @@ class DmRepository {
       );
       return null;
     }
+  }
+
+  /// Whether a send of [rumor] to [recipientPubkey] may ask for an alert.
+  bool _alertsApplyTo(Event rumor, String recipientPubkey) =>
+      _alertsApply(rumor.kind, rumor.pubkey, recipientPubkey);
+
+  /// Alerts are asked for only for messages and files, never for reactions,
+  /// deletions, ticket handoffs or a copy to the sender, and only while the
+  /// switch is on.
+  bool _alertsApply(int kind, String owner, String recipientPubkey) {
+    final notify = _notify;
+    return notify != null &&
+        _pushTickets != null &&
+        (kind == EventKind.privateDirectMessage ||
+            kind == EventKind.fileMessage) &&
+        owner.isNotEmpty &&
+        recipientPubkey != owner &&
+        notify.isEnabled();
+  }
+
+  /// The notify proof to sign for the wrap to [recipient]: one only when
+  /// [recipient] gave [owner] a ticket. A failed read costs the alert, never
+  /// the message.
+  Future<DmNotifySpec?> _recipientNotifySpec(
+    String owner,
+    String recipient,
+  ) async {
+    final notify = _notify;
+    final ticket = await _receivedTicketFrom(owner, recipient);
+    if (notify == null || ticket == null) return null;
+    return DmNotifySpec(
+      url: notify.url.toString(),
+      recipientPubkey: recipient,
+      ticket: ticket,
+    );
+  }
+
+  /// The newest ticket [recipient] gave [owner], or `null`.
+  Future<String?> _receivedTicketFrom(String owner, String recipient) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return null;
+    try {
+      return await tickets.receivedFrom(owner, recipient);
+    } on Object catch (e) {
+      // Only the type, and no crash report: a database error can quote the
+      // ticket it read.
+      Log.warning(
+        'Could not read a DM push ticket; no alert for this message: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+  }
+
+  /// Asks the notify relay to alert [recipientPubkey] about [result]'s wrap,
+  /// detached from the send, which it never affects.
+  ///
+  /// Only for a delivered wrap that carries its notify proof and that the
+  /// notify relay itself confirmed: an `OK` from any other relay says nothing
+  /// about what the notify relay stored. Each wrap is asked about once per
+  /// session, however many attempts confirm it.
+  void _requestRecipientAlert({
+    required String owner,
+    required String recipientPubkey,
+    required NIP17SendResult result,
+    required int generation,
+  }) {
+    final notify = _notify;
+    if (notify == null || !notify.isEnabled()) return;
+    if (result is! NIP17SendSuccess) return;
+    final proof = result.recipientNotifyProof;
+    if (proof == null) return;
+    final notifyRelay = normalizeRelayUrl(notify.relayUrl) ?? notify.relayUrl;
+    final confirmedByNotifyRelay = result.acceptedBy.any(
+      (url) => (normalizeRelayUrl(url) ?? url) == notifyRelay,
+    );
+    if (!confirmedByNotifyRelay) return;
+    if (!_alertedWrapIds.add(result.messageEventId)) return;
+    _runRecipientAlert(
+      _RecipientAlert(
+        owner: owner,
+        recipientPubkey: recipientPubkey,
+        wrapId: result.messageEventId,
+        proof: proof,
+        generation: generation,
+      ),
+      attempt: 1,
+    );
+  }
+
+  void _runRecipientAlert(_RecipientAlert alert, {required int attempt}) {
+    unawaited(
+      _attemptRecipientAlert(alert, attempt: attempt).catchError((
+        Object e,
+        StackTrace stackTrace,
+      ) {
+        // Never the error itself: it could quote the request.
+        Log.warning(
+          'DM alert request threw: ${e.runtimeType}',
+          category: LogCategory.system,
+        );
+      }),
+    );
+  }
+
+  /// Sends [alert] as attempt number [attempt], and schedules the next one
+  /// while the relay asks to be tried again, within [_alertRetryDelays].
+  ///
+  /// The body is rebuilt from the ticket stored now and sent only when its
+  /// hash is the one the proof signed, so a ticket that changed since the
+  /// wrap was built ends the alert instead of sending a request the relay
+  /// would refuse. Logs carry no wrap id, ticket, proof or body.
+  Future<void> _attemptRecipientAlert(
+    _RecipientAlert alert, {
+    required int attempt,
+  }) async {
+    final notify = _notify;
+    if (notify == null || _ingestSessionEnded(alert.owner, alert.generation)) {
+      return;
+    }
+    final ticket = await _receivedTicketFrom(
+      alert.owner,
+      alert.recipientPubkey,
+    );
+    if (!DmPushTickets.isValidTicket(ticket) ||
+        _ingestSessionEnded(alert.owner, alert.generation)) {
+      return;
+    }
+    final body = dmNotifyBody(wrapId: alert.wrapId, ticket: ticket!);
+    if (dmNotifyPayloadHash(body) != dmNotifyPayloadOf(alert.proof)) {
+      Log.info(
+        'DM alert not requested: the ticket changed after the wrap was built',
+        category: LogCategory.system,
+      );
+      return;
+    }
+    final attempts = _alertRetryDelays.length + 1;
+    final DmNotifyOutcome outcome;
+    try {
+      outcome = await notify.client.send(
+        url: notify.url,
+        body: body,
+        authorization: dmNotifyAuthorization(alert.proof),
+      );
+    } on Object catch (e) {
+      Log.warning(
+        'DM alert request failed on attempt $attempt/$attempts: '
+        '${e.runtimeType}',
+        category: LogCategory.system,
+      );
+      return;
+    }
+    switch (outcome) {
+      case DmNotifyOutcome.accepted:
+        Log.info(
+          'DM alert requested on attempt $attempt/$attempts',
+          category: LogCategory.system,
+        );
+        return;
+      case DmNotifyOutcome.rejected:
+        Log.info(
+          'DM alert request refused by the relay on attempt '
+          '$attempt/$attempts',
+          category: LogCategory.system,
+        );
+        return;
+      case DmNotifyOutcome.retryable:
+        break;
+    }
+    if (attempt >= attempts ||
+        _ingestSessionEnded(alert.owner, alert.generation)) {
+      Log.info(
+        'DM alert request not answered after $attempt/$attempts attempts; '
+        'giving up, the message itself is delivered',
+        category: LogCategory.system,
+      );
+      return;
+    }
+    late final Timer retry;
+    retry = Timer(_alertRetryDelays[attempt - 1], () {
+      _alertRetryTimers.remove(retry);
+      _runRecipientAlert(alert, attempt: attempt + 1);
+    });
+    _alertRetryTimers.add(retry);
+  }
+
+  /// Cancels every pending alert retry, so none outlives its session.
+  void _cancelRecipientAlertRetries() {
+    for (final retry in _alertRetryTimers) {
+      retry.cancel();
+    }
+    _alertRetryTimers.clear();
   }
 
   /// Stores the push ticket a decrypted 1:1 [rumor] carries. Best-effort: a
@@ -15773,4 +16120,21 @@ class _LiveCatchUp {
     _newestHeldRumor = null;
     return held;
   }
+}
+
+/// One recipient alert request, as [DmRepository] retries it.
+class _RecipientAlert {
+  const _RecipientAlert({
+    required this.owner,
+    required this.recipientPubkey,
+    required this.wrapId,
+    required this.proof,
+    required this.generation,
+  });
+
+  final String owner;
+  final String recipientPubkey;
+  final String wrapId;
+  final Event proof;
+  final int generation;
 }

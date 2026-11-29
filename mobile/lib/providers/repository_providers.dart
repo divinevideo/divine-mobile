@@ -67,6 +67,7 @@ import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_default_signed_intent_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
+import 'package:openvine/services/dm_notify_http_client.dart';
 import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/immediate_completion_helper.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
@@ -1238,10 +1239,19 @@ DmRepository dmRepository(Ref ref) {
   // keepAlive and built only from SharedPreferences, so this instance
   // outlives every DM repository and a replay never reads a disposed Ref.
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  // Off until the relay's notify endpoint is live: with the flag off no
+  // proof is signed, no ticket is read and no request is sent.
+  final notifyClient = DmNotifyHttpClient();
+  ref.onDispose(notifyClient.close);
 
   final repository = DmRepository(
     nostrClient: nostrService,
     pushTickets: ref.watch(dmPushTicketsProvider),
+    notify: dmNotifyConfigFor(
+      environment: ref.read(currentEnvironmentProvider),
+      client: notifyClient,
+      isEnabled: () => featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
+    ),
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,

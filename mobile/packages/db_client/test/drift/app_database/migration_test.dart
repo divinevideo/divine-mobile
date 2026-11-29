@@ -572,6 +572,42 @@ void main() {
       );
     });
 
+    test('v42 gives a queued DM a place for its notify proof, keeping its '
+        'unconfirmed wrap', () async {
+      final schema = await verifier.schemaAt(41);
+      final rumorId = 'a' * 64;
+      schema.rawDatabase.execute(
+        'INSERT INTO outgoing_dms (id, conversation_id, recipient_pubkey, '
+        'content, created_at, rumor_event_json, recipient_wrap_status, '
+        'self_wrap_status, retry_count, queued_at, owner_pubkey, '
+        'unconfirmed_recipient_wrap_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+        [
+          rumorId,
+          'c' * 64,
+          'd' * 64,
+          'queued before the upgrade',
+          1700000000,
+          '{"id":"$rumorId","kind":14}',
+          'pending',
+          'pending',
+          1,
+          1700000000,
+          'b' * 64,
+          '{"id":"wrap","kind":1059}',
+        ],
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 42);
+
+      final row = await db.outgoingDmsDao.getById(rumorId);
+      expect(row!.recipientNotifyProofJson, isNull);
+      expect(row.unconfirmedRecipientWrapJson, '{"id":"wrap","kind":1059}');
+      expect(row.content, 'queued before the upgrade');
+      expect(row.retryCount, 1);
+    });
+
     test('a v41 target gains no push ticket table', () async {
       final schema = await verifier.schemaAt(40);
       final db = AppDatabase(schema.newConnection());

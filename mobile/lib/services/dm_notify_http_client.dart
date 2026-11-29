@@ -1,0 +1,75 @@
+// ABOUTME: Posts DM notify requests to a Divine relay over HTTP, and builds the
+// ABOUTME: notify wiring for the current environment.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:dm_repository/dm_repository.dart';
+import 'package:http/http.dart' as http;
+import 'package:openvine/models/environment_config.dart';
+
+/// [DmNotifyClient] over HTTP.
+///
+/// Never logs: the body carries the recipient's push ticket, and the
+/// repository logs each outcome without it.
+class DmNotifyHttpClient implements DmNotifyClient {
+  /// Creates the client. [timeout] bounds each request.
+  DmNotifyHttpClient({
+    http.Client? httpClient,
+    Duration timeout = const Duration(seconds: 10),
+  }) : _httpClient = httpClient ?? http.Client(),
+       _timeout = timeout;
+
+  final http.Client _httpClient;
+  final Duration _timeout;
+
+  @override
+  Future<DmNotifyOutcome> send({
+    required Uri url,
+    required String body,
+    required String authorization,
+  }) async {
+    try {
+      final response = await _httpClient
+          .post(
+            url,
+            headers: {
+              'Authorization': authorization,
+              'Content-Type': 'application/json',
+            },
+            // Bytes, so the body sent is exactly the one the proof hashed.
+            body: utf8.encode(body),
+          )
+          .timeout(_timeout);
+      return _outcomeOf(response.statusCode);
+    } on Object {
+      // Unreachable, timed out or reset: the relay may take a later attempt.
+      return DmNotifyOutcome.retryable;
+    }
+  }
+
+  static DmNotifyOutcome _outcomeOf(int status) {
+    if (status >= 200 && status < 300) return DmNotifyOutcome.accepted;
+    if (status == 408 || status == 429 || status >= 500) {
+      return DmNotifyOutcome.retryable;
+    }
+    return DmNotifyOutcome.rejected;
+  }
+
+  /// Closes the underlying HTTP client.
+  void close() => _httpClient.close();
+}
+
+/// The DM notify wiring for [environment]: its relay's HTTP origin, which
+/// signs and serves the endpoint, and the relay whose `OK` proves it stored a
+/// wrap.
+DmNotifyConfig dmNotifyConfigFor({
+  required EnvironmentConfig environment,
+  required DmNotifyClient client,
+  required bool Function() isEnabled,
+}) => DmNotifyConfig(
+  client: client,
+  url: Uri.parse('${environment.eventPublishBaseUrl}$dmNotifyPath'),
+  relayUrl: environment.relayUrl,
+  isEnabled: isEnabled,
+);

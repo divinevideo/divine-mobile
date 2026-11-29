@@ -2693,6 +2693,16 @@
             "default_dart": "const CustomExpression('0')",
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "recipient_notify_proof_json",
+            "getter_name": "recipientNotifyProofJson",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -5032,7 +5042,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"outgoing_dms\" (\"id\" TEXT NOT NULL, \"conversation_id\" TEXT NOT NULL, \"recipient_pubkey\" TEXT NOT NULL, \"content\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"rumor_event_json\" TEXT NOT NULL, \"message_kind\" INTEGER NOT NULL DEFAULT 14, \"reply_to_id\" TEXT NULL, \"recipient_wrap_status\" TEXT NOT NULL, \"self_wrap_status\" TEXT NOT NULL, \"recipient_wrap_event_id\" TEXT NULL, \"self_wrap_event_id\" TEXT NULL, \"retry_count\" INTEGER NOT NULL DEFAULT 0, \"recipient_wrap_last_error\" TEXT NULL, \"self_wrap_last_error\" TEXT NULL, \"last_attempt_at\" INTEGER NULL, \"queued_at\" INTEGER NOT NULL, \"owner_pubkey\" TEXT NOT NULL, \"send_batch_id\" TEXT NULL, \"environment\" TEXT NULL, \"unconfirmed_recipient_wrap_json\" TEXT NULL, \"skip_nip04_fallback\" INTEGER NOT NULL DEFAULT 0 CHECK (\"skip_nip04_fallback\" IN (0, 1)), \"is_video_share\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_video_share\" IN (0, 1)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"outgoing_dms\" (\"id\" TEXT NOT NULL, \"conversation_id\" TEXT NOT NULL, \"recipient_pubkey\" TEXT NOT NULL, \"content\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"rumor_event_json\" TEXT NOT NULL, \"message_kind\" INTEGER NOT NULL DEFAULT 14, \"reply_to_id\" TEXT NULL, \"recipient_wrap_status\" TEXT NOT NULL, \"self_wrap_status\" TEXT NOT NULL, \"recipient_wrap_event_id\" TEXT NULL, \"self_wrap_event_id\" TEXT NULL, \"retry_count\" INTEGER NOT NULL DEFAULT 0, \"recipient_wrap_last_error\" TEXT NULL, \"self_wrap_last_error\" TEXT NULL, \"last_attempt_at\" INTEGER NULL, \"queued_at\" INTEGER NOT NULL, \"owner_pubkey\" TEXT NOT NULL, \"send_batch_id\" TEXT NULL, \"environment\" TEXT NULL, \"unconfirmed_recipient_wrap_json\" TEXT NULL, \"skip_nip04_fallback\" INTEGER NOT NULL DEFAULT 0 CHECK (\"skip_nip04_fallback\" IN (0, 1)), \"is_video_share\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_video_share\" IN (0, 1)), \"recipient_notify_proof_json\" TEXT NULL, PRIMARY KEY (\"id\"));"
         }
       ]
     },

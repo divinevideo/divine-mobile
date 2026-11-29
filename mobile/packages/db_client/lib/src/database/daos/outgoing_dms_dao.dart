@@ -115,6 +115,7 @@ class OutgoingDm {
     this.sendBatchId,
     this.environment,
     this.unconfirmedRecipientWrapJson,
+    this.recipientNotifyProofJson,
     this.skipNip04Fallback = false,
     this.isVideoShare = false,
   }) : rumorId = _rumorIdFromJson(rumorEventJson) ?? id;
@@ -165,6 +166,10 @@ class OutgoingDm {
   /// The signed recipient gift wrap an attempt wrote to a relay without
   /// hearing its `OK`; see `OutgoingDms.unconfirmedRecipientWrapJson`.
   final String? unconfirmedRecipientWrapJson;
+
+  /// The notify proof signed for [unconfirmedRecipientWrapJson]; see
+  /// `OutgoingDms.recipientNotifyProofJson`.
+  final String? recipientNotifyProofJson;
 
   /// Suppresses the legacy kind-4 copy on every attempt, including a replay
   /// after restart.
@@ -217,6 +222,7 @@ class OutgoingDm {
     String? sendBatchId,
     String? environment,
     String? unconfirmedRecipientWrapJson,
+    String? recipientNotifyProofJson,
     bool? skipNip04Fallback,
     bool? isVideoShare,
   }) => OutgoingDm(
@@ -245,6 +251,8 @@ class OutgoingDm {
     isVideoShare: isVideoShare ?? this.isVideoShare,
     unconfirmedRecipientWrapJson:
         unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
+    recipientNotifyProofJson:
+        recipientNotifyProofJson ?? this.recipientNotifyProofJson,
   );
 
   // Full value equality. `id` alone is NOT sufficient: bloc states carry
@@ -279,7 +287,8 @@ class OutgoingDm {
           environment == other.environment &&
           skipNip04Fallback == other.skipNip04Fallback &&
           isVideoShare == other.isVideoShare &&
-          unconfirmedRecipientWrapJson == other.unconfirmedRecipientWrapJson;
+          unconfirmedRecipientWrapJson == other.unconfirmedRecipientWrapJson &&
+          recipientNotifyProofJson == other.recipientNotifyProofJson;
 
   @override
   int get hashCode => Object.hashAll([
@@ -306,6 +315,7 @@ class OutgoingDm {
     skipNip04Fallback,
     isVideoShare,
     unconfirmedRecipientWrapJson,
+    recipientNotifyProofJson,
   ]);
 
   @override
@@ -349,6 +359,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       skipNip04Fallback: Value(dm.skipNip04Fallback),
       isVideoShare: Value(dm.isVideoShare),
       unconfirmedRecipientWrapJson: Value(dm.unconfirmedRecipientWrapJson),
+      recipientNotifyProofJson: Value(dm.recipientNotifyProofJson),
     );
   }
 
@@ -377,6 +388,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       skipNip04Fallback: row.skipNip04Fallback,
       isVideoShare: row.isVideoShare,
       unconfirmedRecipientWrapJson: row.unconfirmedRecipientWrapJson,
+      recipientNotifyProofJson: row.recipientNotifyProofJson,
     );
   }
 
@@ -458,6 +470,10 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
                 : const Value.absent(),
             recipientWrapLastError: lastError != null
                 ? Value(lastError)
+                : const Value.absent(),
+            // A delivered wrap needs no proof for a retry.
+            recipientNotifyProofJson: status == OutgoingWrapStatus.sent
+                ? const Value(null)
                 : const Value.absent(),
             lastAttemptAt: Value(DateTime.now()),
           ),
@@ -553,11 +569,15 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// reached a relay without hearing its `OK`, so the next attempt re-sends
   /// that event rather than a new one (#8441).
   ///
+  /// [notifyProofJson] is the notify proof signed for that wrap. It replaces
+  /// any proof kept for an earlier wrap, so `null` forgets one.
+  ///
   /// Applies only while the recipient wrap is still `pending` or `failed`;
   /// returns `false` otherwise, and for a missing row.
   Future<bool> recordUnconfirmedRecipientWrap({
     required String id,
     required String wrapJson,
+    String? notifyProofJson,
   }) async {
     final rows =
         await (update(outgoingDms)..where(
@@ -571,18 +591,21 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
             .write(
               OutgoingDmsCompanion(
                 unconfirmedRecipientWrapJson: Value(wrapJson),
+                recipientNotifyProofJson: Value(notifyProofJson),
               ),
             );
     return rows > 0;
   }
 
-  /// Forgets the wrap [recordUnconfirmedRecipientWrap] kept for [id], so the
-  /// next attempt builds a new one. Returns `false` for a missing row.
+  /// Forgets the wrap [recordUnconfirmedRecipientWrap] kept for [id], with its
+  /// notify proof, so the next attempt builds a new one. Returns `false` for
+  /// a missing row.
   Future<bool> clearUnconfirmedRecipientWrap(String id) async {
     final rows = await (update(outgoingDms)..where((t) => t.id.equals(id)))
         .write(
           const OutgoingDmsCompanion(
             unconfirmedRecipientWrapJson: Value(null),
+            recipientNotifyProofJson: Value(null),
           ),
         );
     return rows > 0;

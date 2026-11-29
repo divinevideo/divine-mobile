@@ -196,7 +196,22 @@ class GiftWrapUtil {
     Nostr nostr,
     Event e,
     String receiverPublicKey,
-  ) async {
+  ) async =>
+      (await getGiftWrapEventWithCompanion(nostr, e, receiverPublicKey))?.wrap;
+
+  /// [getGiftWrapEvent], also signing the event [companion] builds for the
+  /// wrap with the wrap's own ephemeral key.
+  ///
+  /// The ephemeral key never leaves this function. [companion] receives the
+  /// signed wrap and returns an unsigned event whose `pubkey` is the wrap's;
+  /// one naming any other signer, or a builder that throws, yields no
+  /// companion and leaves the wrap as it is.
+  static Future<GiftWrapWithCompanion?> getGiftWrapEventWithCompanion(
+    Nostr nostr,
+    Event e,
+    String receiverPublicKey, {
+    EphemeralCompanionBuilder? companion,
+  }) async {
     // C3/C7/NIP-17: randomize created_at on BOTH the seal and the gift wrap,
     // independently, up to two days into the past, using a CSPRNG — so a relay
     // observer cannot correlate the two layers by timestamp nor learn the true
@@ -253,7 +268,35 @@ class GiftWrapUtil {
     );
     giftWrapEvent.sign(randomPrivateKey);
 
-    return giftWrapEvent;
+    return (
+      wrap: giftWrapEvent,
+      companion: _signCompanion(companion, giftWrapEvent, randomPrivateKey),
+    );
+  }
+}
+
+/// Builds the unsigned event to sign beside [giftWrap] with its ephemeral key.
+/// The returned event's `pubkey` must be the wrap's.
+typedef EphemeralCompanionBuilder = Event? Function(Event giftWrap);
+
+/// A signed NIP-59 gift wrap and the companion its ephemeral key signed, if
+/// one was asked for.
+typedef GiftWrapWithCompanion = ({Event wrap, Event? companion});
+
+Event? _signCompanion(
+  EphemeralCompanionBuilder? builder,
+  Event giftWrap,
+  String ephemeralPrivateKey,
+) {
+  if (builder == null) return null;
+  try {
+    final companion = builder(giftWrap);
+    if (companion == null || companion.pubkey != giftWrap.pubkey) return null;
+    companion.sign(ephemeralPrivateKey);
+    return companion;
+  } on Object catch (e) {
+    log('Gift-wrap companion was not signed: ${e.runtimeType}');
+    return null;
   }
 }
 
@@ -278,6 +321,21 @@ Future<Event?> buildGiftWrapFromHex({
   required String senderPrivateKeyHex,
   required Map<String, dynamic> rumorJson,
   required String receiverPublicKey,
+}) async => (await buildGiftWrapWithCompanionFromHex(
+  senderPrivateKeyHex: senderPrivateKeyHex,
+  rumorJson: rumorJson,
+  receiverPublicKey: receiverPublicKey,
+))?.wrap;
+
+/// [buildGiftWrapFromHex], also signing the event [companion] builds for the
+/// wrap with the wrap's own ephemeral key, as
+/// [GiftWrapUtil.getGiftWrapEventWithCompanion] does. The ephemeral key never
+/// leaves this function, so it stays inside the isolate that runs it.
+Future<GiftWrapWithCompanion?> buildGiftWrapWithCompanionFromHex({
+  required String senderPrivateKeyHex,
+  required Map<String, dynamic> rumorJson,
+  required String receiverPublicKey,
+  EphemeralCompanionBuilder? companion,
 }) async {
   final sealCreatedAt = GiftWrapUtil._randomizedPastTimestamp();
   final giftEventCreatedAt = GiftWrapUtil._randomizedPastTimestamp();
@@ -322,5 +380,8 @@ Future<Event?> buildGiftWrapFromHex({
   );
   giftWrapEvent.sign(randomPrivateKey);
 
-  return giftWrapEvent;
+  return (
+    wrap: giftWrapEvent,
+    companion: _signCompanion(companion, giftWrapEvent, randomPrivateKey),
+  );
 }
