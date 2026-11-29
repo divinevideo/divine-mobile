@@ -11368,11 +11368,12 @@ class DmRepository {
         }
 
         // Sibling dedup (same guard as _recoverFullSendLocked): a batch keeps
-        // ONE local message. While this send holds its siblings' keys no
-        // recovery can store it, so this guards that invariant rather than a
-        // race. Match on the durable batch id, not a content/timestamp window
-        // — two distinct sends of the same text carry different batch ids
-        // even in the same second.
+        // ONE local message. No recovery of these rows can store it while
+        // this send holds their keys, but the own copy published above can
+        // echo back through the receive path and be stored first. Match on
+        // the durable batch id, not a content/timestamp window — two
+        // distinct sends of the same text carry different batch ids even in
+        // the same second.
         final alreadyPersisted =
             outgoingDao != null &&
             await _directMessagesDao.hasMessageWithSendBatchId(
@@ -11400,8 +11401,8 @@ class DmRepository {
             replyToId: replyToId,
             tagsJson: localTags.isEmpty ? null : jsonEncode(localTags),
             ownerPubkey: owner,
-            // Stamp the persisted row with the batch id so the recovery path
-            // (and a racing sibling) dedup against it by exact match.
+            // Stamp the persisted row with the batch id so a later sibling's
+            // recovery dedups against it by exact match.
             sendBatchId: sendBatchId,
           );
         }
