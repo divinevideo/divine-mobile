@@ -65,6 +65,11 @@ Future<void> retryAgeRestrictedPooledVideo({
   if (playbackStatusCubit.state.isVerifying(video.id)) {
     return;
   }
+  // A signed retry already got a 401 or 404; verifying again cannot clear it.
+  if (playbackStatusCubit.state.hasAuthRetryExhausted(video.id)) {
+    _showVideoUnavailable(context);
+    return;
+  }
   playbackStatusCubit.markVerifying(video.id);
   try {
     final retryInput = _resolveRetryInput(video, resolveSha256);

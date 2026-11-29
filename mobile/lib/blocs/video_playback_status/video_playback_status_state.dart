@@ -96,6 +96,17 @@ class VideoPlaybackStatusState extends Equatable {
   bool hasAuthRetryExhausted(String eventId) =>
       _authRetryExhaustedIds.contains(eventId);
 
+  /// The status overlays render for [eventId]. An age gate whose signed retry
+  /// already got a 401 or 404 renders as [PlaybackStatus.unavailable], because
+  /// verifying again cannot clear it.
+  PlaybackStatus displayStatusFor(String eventId) {
+    final status = statusFor(eventId);
+    return status == PlaybackStatus.ageRestricted &&
+            hasAuthRetryExhausted(eventId)
+        ? PlaybackStatus.unavailable
+        : status;
+  }
+
   /// Returns a new state with [status] recorded for [eventId].
   ///
   /// If [eventId] already has an entry it is moved to most-recent. If the

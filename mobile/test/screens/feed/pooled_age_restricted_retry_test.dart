@@ -464,6 +464,44 @@ void main() {
       },
     );
 
+    testWidgets('does not sign again once a signed retry was exhausted', (
+      tester,
+    ) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      var retryCount = 0;
+      addTearDown(playbackStatusCubit.close);
+
+      await tester.pumpWidget(
+        _RetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          retryPlayback: (_) {
+            retryCount++;
+            return _retryRecovered;
+          },
+        ),
+      );
+      playbackStatusCubit
+        ..report(_videoId, PlaybackStatus.ageRestricted)
+        ..markAuthRetryExhausted(_videoId);
+
+      await tester.tap(find.text('Verify'));
+      await tester.pump();
+
+      expect(retryCount, isZero);
+      verifyNever(
+        () => mediaAuthInterceptor.handleUnauthorizedMedia(
+          context: any(named: 'context'),
+          sha256Hash: any(named: 'sha256Hash'),
+          url: any(named: 'url'),
+          serverUrl: any(named: 'serverUrl'),
+          category: any(named: 'category'),
+        ),
+      );
+      expect(find.text(_unavailableText), findsOneWidget);
+    });
+
     testWidgets('drops the retry outcome when the feed clears playback status '
         'mid-retry', (tester) async {
       final mediaAuthInterceptor = _MockMediaAuthInterceptor();

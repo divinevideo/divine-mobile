@@ -1452,7 +1452,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final deadMediaGuard = ref.watch(deadMediaFeedGuardProvider).asData?.value;
 
     final playbackStatus = context.select(
-      (VideoPlaybackStatusCubit cubit) => cubit.state.statusFor(video.id),
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.displayStatusFor(video.id),
     );
     final isVerifyingAge = context.select(
       (VideoPlaybackStatusCubit cubit) => cubit.state.isVerifying(video.id),
