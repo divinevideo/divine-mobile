@@ -143,6 +143,7 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Internal original-only mirror canary, after normal rendition selection.
   /// Only a selected B2 original bypasses event-ID disk caching and prefetch.
   /// Switching this off rebuilds subsequent playback with canonical sources.
+  /// Ignored for a slot retried with viewer-auth headers.
   final bool preferB2Original;
 
   /// Verified original, progressive MP4 and HLS master paths for this device.
@@ -2077,9 +2078,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// not currently in an error state.
   ///
   /// Mirrors the value handed to `errorBuilder`, so a caller that just awaited
-  /// [retryAt] can tell a repeated auth rejection apart from an unrelated
-  /// playback failure (network drop, decode error) that happened to land on
-  /// the same reload.
+  /// [retryAt] can tell a terminal response (401, 404) apart from a
+  /// transient failure (network drop, decode error) on the same reload.
   VideoErrorType? errorTypeAt(int index) {
     if (!_errors.contains(index)) return null;
     return _terminalErrorTypeAt(index) ??
