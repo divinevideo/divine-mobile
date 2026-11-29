@@ -1477,15 +1477,16 @@ class DmRepository {
   }
 
   /// Per-row recovery attempts currently in flight, keyed by primitive
-  /// (`full:<id>` / `self:<id>`). A manual Resend and a sweep pass can race
-  /// [recoverFullSend] on the same queue row: the second entrant would only
-  /// duplicate signer round-trips and wire copies (receiver-side rumor-id
-  /// dedup absorbs them) and then trip the cancel interlock in the winner's
-  /// shadow. The second entrant instead JOINS the in-flight attempt — it
-  /// awaits the stored future and returns that attempt's real outcome. The
-  /// previous shape (an instant synthetic retryable-pending failure) made a
-  /// manual Resend racing the 30s sweep a silent no-op: nothing was
-  /// published, no feedback surfaced, and the user read it as "resend does
+  /// (`full:<id>` / `self:<id>`), and the `full:` keys a group send reserves
+  /// for its rows before attempting them ([_holdRecoveryKey]). A manual Resend
+  /// and a sweep pass can race [recoverFullSend] on the same queue row: the
+  /// second entrant would only duplicate signer round-trips and wire copies
+  /// (receiver-side rumor-id dedup absorbs them) and then trip the cancel
+  /// interlock in the winner's shadow. The second entrant instead JOINS the
+  /// in-flight attempt — it awaits the stored future and returns that attempt's
+  /// real outcome. The previous shape (an instant synthetic retryable-pending
+  /// failure) made a manual Resend racing the 30s sweep a silent no-op: nothing
+  /// was published, no feedback surfaced, and the user read it as "resend does
   /// nothing" (#6046).
   final Map<String, Future<NIP17SendResult>> _recoveriesInFlight =
       <String, Future<NIP17SendResult>>{};
@@ -1535,8 +1536,9 @@ class DmRepository {
   /// against the row — [_recoverFullSendLocked] and [sendMessage]'s
   /// registered attempt finalize every branch inside their bodies — so a
   /// joiner that finalized again would charge one underlying attempt twice
-  /// (#8619). [sendGroupMessage] holds its siblings' keys with
-  /// [_holdRecoveryKey] instead, so it is never the joiner.
+  /// (#8619). [sendGroupMessage] holds its rows' `full:` keys with
+  /// [_holdRecoveryKey] instead, so it never joins a recovery of its own
+  /// rows.
   Future<NIP17SendResult> _joinOrStartRecovery(
     String key,
     Future<NIP17SendResult> Function() attempt,
@@ -7786,6 +7788,8 @@ class DmRepository {
   /// stable rumor remain available to the retry service across restarts.
   Future<void> _backgroundDeliveryTail = Future<void>.value();
 
+  /// Runs [delivery] behind earlier background deliveries. [onSettled] runs
+  /// once it settles; after a throw, only once the failed rows are recorded.
   void _continueDelivery<T>(
     Future<T> delivery,
     List<String> queueIds,

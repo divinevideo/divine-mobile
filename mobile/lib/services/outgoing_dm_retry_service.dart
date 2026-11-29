@@ -805,7 +805,8 @@ class OutgoingDmRetryService {
     }
   }
 
-  /// Reloads a row that was already selected in this account and environment.
+  /// Re-reads [candidate] by id, or null when the row is gone or no longer
+  /// belongs to the account and environment it was selected for.
   Future<OutgoingDm?> _refreshSweepCandidate(OutgoingDm candidate) async {
     final row = await _dao.getById(candidate.id);
     if (row == null ||
