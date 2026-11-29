@@ -77,6 +77,7 @@ class VineCachedImage extends StatefulWidget {
   final ResizeImagePolicy resizePolicy;
 
   /// Optionally transforms the sized cache provider before it is resolved.
+  /// [onImageDimensionsResolved] then reports the transformed image's size.
   final ImageProvider<Object> Function(ImageProvider<Object>)?
   imageProviderBuilder;
 

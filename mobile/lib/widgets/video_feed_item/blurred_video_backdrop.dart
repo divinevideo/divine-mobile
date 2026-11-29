@@ -17,9 +17,9 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// 32 × 32 blurhash bilinearly stretched — visually equivalent to a heavy
 /// gaussian blur of the poster at zero per-frame raster cost. The
 /// poster fallback bakes the cover crop, a [BakedPosterImage.blurSigma] blur
-/// and 50% opacity into a small bitmap on decode. Equal bars share the
-/// Flutter image-cache entry. On web the poster is dimmed but not baked (see
-/// [useRuntimeBlur]).
+/// and 50% opacity into a small bitmap on decode; bars of exactly the same
+/// size share one image-cache entry. On web the poster is dimmed but not
+/// baked (see [useRuntimeBlur]).
 ///
 /// When [videoAspectRatio] is known, the backdrop paints only the visible
 /// letterbox bars. Each bar has its own repaint boundary to isolate its
