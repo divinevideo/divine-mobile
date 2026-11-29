@@ -52,6 +52,9 @@ abstract class Relay {
   ///
   /// Request/response clients such as NIP-46 need the response subscription
   /// in place before writing requests that can receive an immediate reply.
+  /// Skipped when a newer socket replaced this one during the replay. A throw
+  /// is logged and reported as a [RelayDiagnosticSite.subscriptionReplay]
+  /// error.
   Future<void> Function(Relay)? onRequestsReplayed;
 
   /// Reports an unanswered publish discarded because the relay is read-only.
@@ -171,7 +174,7 @@ abstract class Relay {
   /// relay keeps no record of it, so without this a live subscription goes
   /// permanently silent after any reconnect and its caller can only fall back
   /// to a timeout. Mirrors the post-AUTH replay and the zombie reconnect in
-  /// `RelayPool`.
+  /// `RelayPool`. On a fresh socket it finishes with [onRequestsReplayed].
   Future<void> onConnected({
     String? source,
     void Function(String id)? onReplayFailure,
@@ -190,8 +193,26 @@ abstract class Relay {
     }, dropQueuedCloses: isFresh);
     if (isFresh) await _resendSavedPublishes(source);
     await _reissueSavedRequests(source, saved, onReplayFailure);
-    if (isFresh && generation == _connectionGeneration) {
-      await onRequestsReplayed?.call(this);
+    final requestsReplayed = onRequestsReplayed;
+    if (requestsReplayed == null ||
+        !isFresh ||
+        generation != _connectionGeneration) {
+      return;
+    }
+    // Callers drop this future, so a throw here would surface as an unhandled
+    // zone error on every fresh socket.
+    try {
+      await requestsReplayed(this);
+    } catch (e, stackTrace) {
+      // Logged as well: the NIP-46 signer's relays have no diagnostics sink.
+      log('onRequestsReplayed threw on ${relayStatus.addr}: $e');
+      diagnose(
+        RelayDiagnosticSite.subscriptionReplay,
+        RelayDiagnosticLevel.error,
+        'onRequestsReplayed threw after the saved REQs were re-issued',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 

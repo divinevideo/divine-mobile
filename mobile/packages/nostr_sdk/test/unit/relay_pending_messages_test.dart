@@ -9,6 +9,7 @@ class _RequeueingRelay extends Relay {
     String url, {
     required this.failedMessage,
     this.connectionIsFresh = true,
+    super.diagnosticsSink,
   }) : super(url, RelayStatus(url));
 
   final List<dynamic> failedMessage;
@@ -192,6 +193,61 @@ void main() {
       await relay.onConnected(source: 'connect()');
 
       expect(relay.sentMessages.map((m) => m.first), ['REQ']);
+    });
+  });
+
+  group('Relay onRequestsReplayed', () {
+    test('runs after the saved REQs are re-issued on a fresh socket', () async {
+      final order = <String>[];
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..saveSubscription(
+          Subscription(
+            [
+              {
+                'kinds': [24133],
+              },
+            ],
+            (_) {},
+            id: 'inbox',
+          ),
+        )
+        ..onRequestsReplayed = (r) async {
+          order.add(
+            'hook after ${(r as _RequeueingRelay).sentMessages.length} sends',
+          );
+        };
+
+      await relay.onConnected(source: 'stateStream-reconnect');
+
+      expect(order, equals(['hook after 1 sends']));
+    });
+
+    test('reports a throwing hook instead of leaving it unhandled', () async {
+      final diagnostics = <RelayDiagnostic>[];
+      final relay = _RequeueingRelay(
+        'wss://relay.example',
+        failedMessage: [],
+        diagnosticsSink: diagnostics.add,
+      )..onRequestsReplayed = (_) async => throw StateError('hook failed');
+
+      await expectLater(
+        relay.onConnected(source: 'stateStream-reconnect'),
+        completes,
+      );
+
+      expect(
+        diagnostics,
+        contains(
+          isA<RelayDiagnostic>()
+              .having(
+                (d) => d.site,
+                'site',
+                RelayDiagnosticSite.subscriptionReplay,
+              )
+              .having((d) => d.level, 'level', RelayDiagnosticLevel.error)
+              .having((d) => d.error, 'error', isA<StateError>()),
+        ),
+      );
     });
   });
 
