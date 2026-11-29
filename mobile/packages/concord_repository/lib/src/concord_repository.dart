@@ -546,33 +546,36 @@ class ConcordRepository {
     _pendingIds.clear();
     _controls.clear();
     await _restoreOutbox();
-    final index = await store.get('index');
-    _legacyExpirations.clear();
-    _legacyExpiryLoaded = true;
-    if (index == null || index.isEmpty) return List.unmodifiable(_pendingIds);
-    for (final id in index.split(',')) {
-      final body = await store.get('msg:$id');
-      if (body == null) continue;
-      final meta = (await store.get('meta:$id'))?.split('|');
-      _legacyExpirations[id] = meta != null && meta.length > 3
-          ? int.tryParse(meta[3])
-          : null;
-      _messages.add(
-        ChatMessage(
-          id: id,
-          channelId: meta != null && meta.isNotEmpty ? meta[0] : '',
-          author: meta != null && meta.length > 1 ? meta[1] : '',
-          body: body,
-          createdAt: meta != null && meta.length > 2
-              ? int.tryParse(meta[2]) ?? 0
-              : 0,
-          expiresAt: meta != null && meta.length > 3
-              ? int.tryParse(meta[3])
-              : null,
-        ),
-      );
-      if (await store.get('sent:$id') != '1') _pendingIds.add(id);
-    }
+    // Sends and purges rewrite the index from this map, so it is rebuilt on
+    // the same queue rather than while one of them is running.
+    await _serial(() async {
+      final index = await store.get('index');
+      _legacyExpirations.clear();
+      for (final id in (index ?? '').split(',').where((id) => id.isNotEmpty)) {
+        final meta = (await store.get('meta:$id'))?.split('|');
+        final expiresAt = meta != null && meta.length > 3
+            ? int.tryParse(meta[3])
+            : null;
+        // Kept even without a body, so a purge still removes its other rows.
+        _legacyExpirations[id] = expiresAt;
+        final body = await store.get('msg:$id');
+        if (body == null) continue;
+        _messages.add(
+          ChatMessage(
+            id: id,
+            channelId: meta != null && meta.isNotEmpty ? meta[0] : '',
+            author: meta != null && meta.length > 1 ? meta[1] : '',
+            body: body,
+            createdAt: meta != null && meta.length > 2
+                ? int.tryParse(meta[2]) ?? 0
+                : 0,
+            expiresAt: expiresAt,
+          ),
+        );
+        if (await store.get('sent:$id') != '1') _pendingIds.add(id);
+      }
+      _legacyExpiryLoaded = true;
+    });
     return List.unmodifiable(_pendingIds);
   }
 
