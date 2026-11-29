@@ -555,6 +555,7 @@ class ConcordRepository {
     await _serial(() async {
       final index = await store.get('index');
       _legacyExpirations.clear();
+      _legacyExpiryLoaded = false;
       for (final id in (index ?? '').split(',').where((id) => id.isNotEmpty)) {
         final meta = (await store.get('meta:$id'))?.split('|');
         final expiresAt = meta != null && meta.length > 3

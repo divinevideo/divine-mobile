@@ -15,14 +15,17 @@ class _FakeRelay implements RelayGateway {
   Future<void> publish(Map<String, dynamic> e) async => published.add(e);
 }
 
-/// Holds the first read of `meta:x` until [gate] completes.
+/// Holds the first read of `meta:x` until [gate] completes, and fails reads
+/// of [failKey].
 class _GatedStore extends InMemoryConcordStore {
   _GatedStore(super.pubkey);
   final gate = Completer<void>();
   final reachedGate = Completer<void>();
+  String? failKey;
 
   @override
   Future<String?> get(String key) async {
+    if (key == failKey) throw StateError('storage unavailable');
     if (key == 'meta:x' && !gate.isCompleted) {
       if (!reachedGate.isCompleted) reachedGate.complete();
       await gate.future;
@@ -211,6 +214,33 @@ void main() {
         containsAll(<String>['x', 'y']),
       );
     });
+    test(
+      'a restore that fails midway keeps a later purge on the store',
+      () async {
+        final store = _GatedStore('a' * 64);
+        await store.writeBatch({
+          'index': 'x,y',
+          'msg:x': 'expires',
+          'meta:x': 'general|${'a' * 64}|1|5',
+          'sent:x': '1',
+          'msg:y': 'stays',
+          'meta:y': 'general|${'a' * 64}|2|',
+          'sent:y': '1',
+        });
+        store.gate.complete();
+        final repo = ConcordRepository(
+          relay: _FakeRelay(),
+          store: store,
+          cipher: _Cipher(),
+        );
+        await repo.restore();
+        store.failKey = 'meta:y';
+        await expectLater(repo.restore(), throwsStateError);
+        store.failKey = null;
+        await repo.purgeExpired(now: 10);
+        expect(await store.get('index'), 'y');
+      },
+    );
     test('purgeExpired before restore keeps unexpired messages', () async {
       final store = InMemoryConcordStore('a' * 64);
       await ConcordRepository(
