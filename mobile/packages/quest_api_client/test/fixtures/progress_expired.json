@@ -275,6 +275,25 @@
       "params": {}
     }
   ],
-  "awards": [],
+  "awards": [
+    {
+      "kind": "week_1",
+      "awardEventId": "b26fcbfb41c9b56a07035493825a91f44dc554d3378f226e2597612c2a74c854",
+      "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-1",
+      "awardedAt": "2026-11-26T17:35:00Z"
+    },
+    {
+      "kind": "week_2",
+      "awardEventId": "f87bc9ffcc2707ca402a3445177758d420c8c04f6d57b59d5d1c9e45840d1fa5",
+      "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-2",
+      "awardedAt": "2026-12-20T15:35:00Z"
+    },
+    {
+      "kind": "week_3",
+      "awardEventId": "8d6d6018e4743faa25971edffd01985051374d0d1ee12577574d77f3210257e0",
+      "badgeCoordinate": "30009:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:thirty-days-week-3",
+      "awardedAt": "2026-12-20T15:35:00Z"
+    }
+  ],
   "featuringOptIn": false
 }

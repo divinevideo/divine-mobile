@@ -188,7 +188,7 @@ They live in `mobile/packages/quest_api_client/test/fixtures/`.
 |---|---|
 | `progress_active.json` | `GET /progress`, day 3 of an active run |
 | `progress_completed.json` | `GET /progress`, finished with week 1–3 and Ultimate Diviner awards |
-| `progress_expired.json` | `GET /progress`, deadline passed with 22 done |
+| `progress_expired.json` | `GET /progress`, deadline passed with 22 done and week 1–3 awards |
 | `progress_holdout.json` | `GET /progress`, an account in the holdout group |
 | `progress_unknown_quest.json` | `GET /progress` from a newer server, with an unknown quest, state and field |
 | `report_request.json` | `POST /reports` body |

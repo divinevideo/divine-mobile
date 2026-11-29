@@ -13,11 +13,21 @@ DateTime _localDate(DateTime utc) {
 
 void main() {
   group('fixtures', () {
-    for (final name in [
-      'progress_active.json',
-      'progress_completed.json',
-      'progress_expired.json',
-    ]) {
+    const expectedAwards = {
+      'progress_active.json': <QuestAwardKind>[],
+      'progress_completed.json': [
+        QuestAwardKind.week1,
+        QuestAwardKind.week2,
+        QuestAwardKind.week3,
+        QuestAwardKind.ultimate,
+      ],
+      'progress_expired.json': [
+        QuestAwardKind.week1,
+        QuestAwardKind.week2,
+        QuestAwardKind.week3,
+      ],
+    };
+    for (final MapEntry(key: name, value: kinds) in expectedAwards.entries) {
       group(name, () {
         late QuestProgress progress;
 
@@ -26,10 +36,19 @@ void main() {
         });
 
         test('marks a day on time only when completed on its own day', () {
-          final joinDate = _localDate(progress.joinedAt!);
-          for (final day in progress.days.where((d) => d.completedAt != null)) {
+          final joinedAt = progress.joinedAt!;
+          final joinDate = _localDate(joinedAt);
+          for (final day in progress.days) {
+            if (day.state != QuestDayState.done) {
+              expect(day.completedAt, isNull);
+              expect(day.onTime, isFalse);
+              continue;
+            }
+            final completedAt = day.completedAt!;
             final dueDate = joinDate.add(Duration(days: day.day - 1));
-            final doneDate = _localDate(day.completedAt!);
+            final doneDate = _localDate(completedAt);
+            expect(completedAt.isBefore(joinedAt), isFalse);
+            expect(completedAt.isBefore(progress.deadline!), isTrue);
             expect(
               doneDate.isBefore(dueDate),
               isFalse,
@@ -43,7 +62,7 @@ void main() {
           }
         });
 
-        test('awards each badge after the completion that earned it', () {
+        test('includes each earned badge at or after its completion', () {
           final completions =
               progress.days.map((d) => d.completedAt).nonNulls.toList()..sort();
           const threshold = {
@@ -53,11 +72,15 @@ void main() {
             QuestAwardKind.ultimate: 30,
             QuestAwardKind.ultimateOnTime: 30,
           };
+          expect(
+            progress.awards.map((award) => award.kind),
+            unorderedEquals(kinds),
+          );
           for (final award in progress.awards) {
             final earnedAt = completions[threshold[award.kind]! - 1];
             expect(
-              award.awardedAt.isAfter(earnedAt),
-              isTrue,
+              award.awardedAt.isBefore(earnedAt),
+              isFalse,
               reason: '${award.kind} awarded before it was earned',
             );
           }
