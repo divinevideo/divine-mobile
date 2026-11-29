@@ -508,6 +508,8 @@ void main() {
           // durable cleanup already failed and is waiting to retry.
           async.elapse(const Duration(seconds: 2));
           expect(activity.summaries[room.channelId]!.unreadCount, 0);
+          // Failed at 5 and at the 1 s retry; 7 falls inside the next wait.
+          expect(room.store.failedWrites, 2);
           expect(_readNow(async, room.store, 'msg:${'b' * 64}'), isNotNull);
           async.elapse(const Duration(minutes: 5));
           expect(room.store.failedWrites, inInclusiveRange(4, 15));
@@ -534,6 +536,30 @@ void main() {
         });
       },
     );
+
+    test('cleanup lands within a minute of storage recovering', () {
+      fakeAsync((async) {
+        final room = _Room('12' * 32);
+        final activity = RoomActivityRepository(
+          ownPubkey: _own,
+          channels: [room.source],
+          now: () => _now + async.elapsed.inSeconds,
+        );
+        unawaited(room.seed([room.message('a', expiresAt: _now + 5)]));
+        async.flushMicrotasks();
+        unawaited(activity.start());
+        async.flushMicrotasks();
+
+        room.store.failWrite = true;
+        async.elapse(const Duration(minutes: 30));
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNotNull);
+        room.store.failWrite = false;
+        async.elapse(const Duration(minutes: 1));
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
+        unawaited(activity.close());
+        async.flushMicrotasks();
+      });
+    });
 
     test('closing a room cancels its pending expiry retry', () {
       fakeAsync((async) {
