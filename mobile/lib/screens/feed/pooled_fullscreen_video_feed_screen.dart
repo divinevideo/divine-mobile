@@ -301,15 +301,25 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
         screen: this,
       );
     }
-    return _buildFeed(context, ref);
+    return _FullscreenFeedBody(screen: this);
   }
+}
 
-  Widget _buildFeed(
-    BuildContext context,
-    WidgetRef ref, {
-    RankedPlaybackFeedRepository? ranking,
-  }) {
-    final playbackRepository = ranking ?? feedRepository;
+/// The fullscreen feed for [screen], read through [ranking] when its source is
+/// ranked.
+class _FullscreenFeedBody extends ConsumerWidget {
+  const _FullscreenFeedBody({required this.screen, this.ranking});
+
+  final PooledFullscreenVideoFeedScreen screen;
+  final RankedPlaybackFeedRepository? ranking;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ranking = this.ranking;
+    final source = screen.source;
+    final onPageChanged = screen.onPageChanged;
+    final onActiveVideoChanged = screen.onActiveVideoChanged;
+    final playbackRepository = ranking ?? screen.feedRepository;
     final mediaCache = kIsWeb ? null : ref.read(mediaCacheProvider);
     final blossomAuthService = ref.read(blossomAuthServiceProvider);
     // Resolved once and handed to the bloc as plain objects / bound methods.
@@ -365,9 +375,9 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
         BlocProvider(
           create: (_) => FullscreenFeedBloc(
             videosStream: playbackRepository.watchView(source),
-            initialIndex: initialIndex,
-            initialVideoId: initialVideoId,
-            initialStableId: initialStableId,
+            initialIndex: screen.initialIndex,
+            initialVideoId: screen.initialVideoId,
+            initialStableId: screen.initialStableId,
             hasMoreStream: playbackRepository.watchHasMore(source),
             removedIdsStream: removedIdsStream,
             onLoadMore: () => unawaited(playbackRepository.loadMore(source)),
@@ -393,24 +403,24 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
         ),
       ],
       child: FullscreenFeedContent(
-        contextTitle: contextTitle,
-        sponsorName: sponsorName,
-        trafficSource: trafficSource,
-        sourceDetail: sourceDetail,
-        isAddYoursSeries: isAddYoursSeries,
-        autoOpenComments: autoOpenComments,
-        focusCommentId: focusCommentId,
+        contextTitle: screen.contextTitle,
+        sponsorName: screen.sponsorName,
+        trafficSource: screen.trafficSource,
+        sourceDetail: screen.sourceDetail,
+        isAddYoursSeries: screen.isAddYoursSeries,
+        autoOpenComments: screen.autoOpenComments,
+        focusCommentId: screen.focusCommentId,
         onPageChanged: onPageChanged == null || ranking == null
             ? onPageChanged
-            : (index) => onPageChanged?.call(ranking.sourceIndexOf(index)),
+            : (index) => onPageChanged(ranking.sourceIndexOf(index)),
         onActiveVideoChanged: ranking == null
             ? onActiveVideoChanged
             : (video) {
                 ranking.activateVideo(video);
                 onActiveVideoChanged?.call(video);
               },
-        dmReplyContext: dmReplyContext,
-        fromMessage: fromMessage,
+        dmReplyContext: screen.dmReplyContext,
+        fromMessage: screen.fromMessage,
         loadMoreOnEndSwipe:
             ranking != null ||
             source is SingleVideoViewSource ||
@@ -420,7 +430,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
           SingleVideoViewSource(:final video) => video.feedDedupKey,
           _ => null,
         },
-        onBack: onBack,
+        onBack: screen.onBack,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -507,7 +517,7 @@ class _RankedPlaybackFeedState extends ConsumerState<_RankedPlaybackFeed> {
         (_, _) => ranking.revokeRanking(),
       );
     }
-    return widget.screen._buildFeed(context, ref, ranking: ranking);
+    return _FullscreenFeedBody(screen: widget.screen, ranking: ranking);
   }
 
   @override
