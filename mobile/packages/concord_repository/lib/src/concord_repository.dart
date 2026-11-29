@@ -160,6 +160,10 @@ class ConcordRepository {
   // native, and the web fires any wait over about 24 days at once. Waiting at
   // most a week and re-arming avoids both.
   static const _maxDeadlineWait = Duration(days: 7);
+  static const _maxExpiryRetrySeconds = 60;
+  int _expiryRetrySeconds = 1;
+  int? _expiryRetryAt;
+  bool _expiryErrorReported = false;
   final _legacyExpirations = <String, int?>{};
   bool _legacyExpiryLoaded = false;
   bool _foreground = true;
@@ -198,39 +202,59 @@ class ConcordRepository {
     try {
       await purgeExpired(now: _now());
     } on Object catch (error, stack) {
-      // An open room only hears about failures through changes.
-      if (!_closed) _changes.addError(error, stack);
+      _reportExpiryFailure(error, stack);
       rethrow;
     }
   }
+
+  Iterable<int> get _expirationTimes =>
+      _legacyExpirations.values.whereType<int>().followedBy(
+        _sealed.values.map((record) => record['expiresAt']).whereType<int>(),
+      );
 
   void _scheduleExpiry() {
     _expiryTimer?.cancel();
     _expiryTimer = null;
     if (_closed || !_ready || !_foreground || _expiryPurges > 0) return;
+    final now = _now();
+    final retryAt = _expiryRetryAt;
     int? next;
-    for (final expiry in [
-      ..._legacyExpirations.values,
-      ..._sealed.values.map((record) => record['expiresAt']),
-    ].whereType<int>()) {
-      if (next == null || expiry < next) next = expiry;
+    for (final expiry in _expirationTimes) {
+      // Later messages still disappear at their deadlines while earlier
+      // durable removals wait for a retry.
+      final deadline = retryAt != null && retryAt > now && expiry <= now
+          ? retryAt
+          : expiry;
+      if (next == null || deadline < next) next = deadline;
     }
     if (next == null) return;
-    final seconds = (next - _now()).clamp(0, _maxDeadlineWait.inSeconds);
-    _expiryTimer = Timer(
-      Duration(seconds: seconds),
-      () {
-        _expiryTimer = null;
-        unawaited(
-          purgeExpired(now: _now()).catchError((
-            Object error,
-            StackTrace stack,
-          ) {
-            if (!_closed) _changes.addError(error, stack);
-          }),
-        );
-      },
-    );
+    final seconds = next <= now
+        ? 0
+        : (next - now).clamp(0, _maxDeadlineWait.inSeconds);
+    _expiryTimer = Timer(Duration(seconds: seconds), _onExpiryDeadline);
+  }
+
+  void _onExpiryDeadline() {
+    _expiryTimer = null;
+    final now = _now();
+    final retryAt = _expiryRetryAt;
+    if (retryAt != null && now < retryAt) {
+      // Fold the new display deadline without writing during the backoff.
+      _notify();
+      return;
+    }
+    unawaited(purgeExpired(now: now).catchError(_reportExpiryFailure));
+  }
+
+  void _reportExpiryFailure(Object error, StackTrace stack) {
+    if (_closed) return;
+    if (_expiryErrorReported) {
+      // More messages could have expired since the first failure.
+      _changes.add(null);
+      return;
+    }
+    _expiryErrorReported = true;
+    _changes.addError(error, stack);
   }
 
   Future<void> _loadLegacyExpirations() async {
@@ -633,11 +657,10 @@ class ConcordRepository {
 
   /// Purges expired messages from memory and the account-scoped store.
   ///
-  /// Throws the store's error; the next deadline then stays unarmed until a
-  /// later change or purge.
+  /// Throws the store's error. A running foreground room retries due work
+  /// on a capped backoff.
   Future<void> purgeExpired({required int now}) async {
     _expiryPurges++;
-    var succeeded = true;
     try {
       await _serial(() async {
         if (_closed) return;
@@ -687,16 +710,22 @@ class ConcordRepository {
         }
         _notify();
       });
+      _expiryRetryAt = null;
+      _expiryRetrySeconds = 1;
+      _expiryErrorReported = false;
     } on Object {
-      // Leave the due deadline unarmed rather than refire it at a failing
-      // store; the next change notification or purge re-arms it.
-      succeeded = false;
-      _expiryTimer?.cancel();
-      _expiryTimer = null;
+      final failedAt = _now();
+      if (_expirationTimes.any((expiry) => expiry <= failedAt)) {
+        _expiryRetryAt = failedAt + _expiryRetrySeconds;
+        _expiryRetrySeconds = (_expiryRetrySeconds * 2).clamp(
+          1,
+          _maxExpiryRetrySeconds,
+        );
+      }
       rethrow;
     } finally {
       _expiryPurges--;
-      if (succeeded) _scheduleExpiry();
+      _scheduleExpiry();
     }
   }
 

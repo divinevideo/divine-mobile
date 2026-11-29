@@ -1,6 +1,8 @@
 import 'package:concord_repository/concord_repository.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +34,15 @@ class _Auth extends Fake implements AuthService {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> setLifecycle(AppLifecycleState state) =>
+      binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.lifecycle.name,
+        SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+        (_) {},
+      );
+
   group('roomActivityRepositoryProvider', () {
     test(
       'shares room sessions and closes old sessions on account/access changes',
@@ -139,7 +150,7 @@ void main() {
     );
 
     test(
-      'follows the app lifecycle, including when built in the background',
+      'pauses only while hidden, including when built in the background',
       () async {
         final database = AppDatabase.test(NativeDatabase.memory());
         addTearDown(database.close);
@@ -156,6 +167,8 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
+        addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+        await setLifecycle(AppLifecycleState.paused);
         container.read(appForegroundProvider.notifier).setForeground(false);
         final subscription = container.listen<RoomActivityRepository?>(
           roomActivityRepositoryProvider,
@@ -167,11 +180,17 @@ void main() {
         await container.pump();
         final activity = container.read(roomActivityRepositoryProvider)!;
         expect(activity.foreground, isFalse);
+        await setLifecycle(AppLifecycleState.resumed);
         container.read(appForegroundProvider.notifier).setForeground(true);
         await container.pump();
         expect(container.read(roomActivityRepositoryProvider), same(activity));
         expect(activity.foreground, isTrue);
+        await setLifecycle(AppLifecycleState.inactive);
+        // The media gate is false under Control Center while chat is visible.
         container.read(appForegroundProvider.notifier).setForeground(false);
+        await container.pump();
+        expect(activity.foreground, isTrue);
+        await setLifecycle(AppLifecycleState.hidden);
         await container.pump();
         expect(activity.foreground, isFalse);
       },

@@ -67,6 +67,7 @@ class _Store extends InMemoryConcordStore {
   bool failRead = false;
   String? failReadKey;
   bool failWrite = false;
+  int failedWrites = 0;
   Completer<void>? reading;
   Completer<void>? resumeRead;
   Completer<void>? writing;
@@ -87,7 +88,10 @@ class _Store extends InMemoryConcordStore {
 
   @override
   Future<void> put(String key, String value) async {
-    if (failWrite) throw StateError('write unavailable');
+    if (failWrite) {
+      failedWrites++;
+      throw StateError('write unavailable');
+    }
     if (resumeWrite != null) {
       if (!writing!.isCompleted) writing!.complete();
       await resumeWrite!.future;
@@ -427,7 +431,111 @@ void main() {
       });
     });
 
-    test('a failed expiry reports failure without retrying a due timer', () {
+    test('retries a failed expiry when storage recovers in an idle room', () {
+      fakeAsync((async) {
+        final room = _Room('12' * 32);
+        final activity = RoomActivityRepository(
+          ownPubkey: _own,
+          channels: [room.source],
+          now: () => _now + async.elapsed.inSeconds,
+        );
+        unawaited(
+          room.seed([
+            room.message('a', expiresAt: _now + 5),
+            room.message('b', expiresAt: _now + 8),
+          ]),
+        );
+        async.flushMicrotasks();
+        unawaited(activity.start());
+        async.flushMicrotasks();
+        expect(activity.summaries[room.channelId]!.unreadCount, 2);
+        final errors = <Object>[];
+        final listening = room.repository.changes.listen(
+          (_) {},
+          onError: errors.add,
+        );
+
+        room.store.failWrite = true;
+        async.elapse(const Duration(seconds: 5));
+        expect(activity.summaries[room.channelId]!.loadFailed, isTrue);
+        expect(errors, hasLength(1));
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNotNull);
+
+        room.store.failWrite = false;
+        async.elapse(const Duration(minutes: 30));
+        expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
+        expect(_readNow(async, room.store, 'msg:${'b' * 64}'), isNull);
+        expect(activity.summaries[room.channelId]!.unreadCount, 0);
+        expect(async.pendingTimers, isEmpty);
+        unawaited(listening.cancel());
+        unawaited(activity.close());
+        async.flushMicrotasks();
+      });
+    });
+
+    test(
+      'backs off storage failures without delaying later display expiry',
+      () {
+        fakeAsync((async) {
+          final room = _Room('12' * 32);
+          final activity = RoomActivityRepository(
+            ownPubkey: _own,
+            channels: [room.source],
+            now: () => _now + async.elapsed.inSeconds,
+          );
+          unawaited(
+            room.seed([
+              room.message('a', expiresAt: _now + 5),
+              room.message('b', expiresAt: _now + 7),
+            ]),
+          );
+          async.flushMicrotasks();
+          unawaited(activity.start());
+          async.flushMicrotasks();
+          expect(activity.summaries[room.channelId]!.unreadCount, 2);
+          final errors = <Object>[];
+          final listening = room.repository.changes.listen(
+            (_) {},
+            onError: errors.add,
+          );
+
+          room.store.failWrite = true;
+          async.elapse(const Duration(seconds: 5));
+          expect(errors, hasLength(1));
+          expect(activity.summaries[room.channelId]!.unreadCount, 1);
+
+          // The second record disappears at its own deadline even though
+          // durable cleanup already failed and is waiting to retry.
+          async.elapse(const Duration(seconds: 2));
+          expect(activity.summaries[room.channelId]!.unreadCount, 0);
+          expect(_readNow(async, room.store, 'msg:${'b' * 64}'), isNotNull);
+          async.elapse(const Duration(minutes: 5));
+          expect(room.store.failedWrites, inInclusiveRange(4, 15));
+          expect(errors, hasLength(1));
+          expect(async.pendingTimers, hasLength(1));
+
+          final failedWrites = room.store.failedWrites;
+          unawaited(activity.setForeground(foreground: false));
+          async.flushMicrotasks();
+          expect(async.pendingTimers, isEmpty);
+          async.elapse(const Duration(minutes: 5));
+          expect(room.store.failedWrites, failedWrites);
+
+          // A fresh foreground transition reconciles the due work at once.
+          room.store.failWrite = false;
+          unawaited(activity.setForeground(foreground: true));
+          async.flushMicrotasks();
+          expect(_readNow(async, room.store, 'msg:${'a' * 64}'), isNull);
+          expect(_readNow(async, room.store, 'msg:${'b' * 64}'), isNull);
+          expect(async.pendingTimers, isEmpty);
+          unawaited(listening.cancel());
+          unawaited(activity.close());
+          async.flushMicrotasks();
+        });
+      },
+    );
+
+    test('closing a room cancels its pending expiry retry', () {
       fakeAsync((async) {
         final room = _Room('12' * 32);
         final activity = RoomActivityRepository(
@@ -439,31 +547,16 @@ void main() {
         async.flushMicrotasks();
         unawaited(activity.start());
         async.flushMicrotasks();
-        expect(activity.summaries[room.channelId]!.unreadCount, 1);
-        final errors = <Object>[];
-        final listening = room.repository.changes.listen(
-          (_) {},
-          onError: errors.add,
-        );
 
         room.store.failWrite = true;
-        async
-          ..elapse(const Duration(seconds: 5))
-          ..flushMicrotasks();
-        expect(activity.summaries[room.channelId]!.loadFailed, isTrue);
-        expect(errors, hasLength(1));
-        async.elapse(const Duration(minutes: 1));
-        expect(errors, hasLength(1));
-        expect(async.pendingTimers, isEmpty);
-        unawaited(listening.cancel());
-
-        room.store.failWrite = false;
-        unawaited(activity.ensureStarted(room.channelId));
-        async.flushMicrotasks();
-        expect(activity.summaries[room.channelId]!.loadFailed, isFalse);
-        expect(activity.summaries[room.channelId]!.unreadCount, 0);
+        async.elapse(const Duration(seconds: 5));
+        expect(room.store.failedWrites, 1);
+        expect(async.pendingTimers, hasLength(1));
         unawaited(activity.close());
         async.flushMicrotasks();
+        expect(async.pendingTimers, isEmpty);
+        async.elapse(const Duration(minutes: 5));
+        expect(room.store.failedWrites, 1);
       });
     });
 

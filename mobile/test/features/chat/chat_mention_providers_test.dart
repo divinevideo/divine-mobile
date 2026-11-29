@@ -6,6 +6,8 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -17,7 +19,6 @@ import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
-import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -56,6 +57,15 @@ final String _stranger = 'c' * 64;
 final String _mutedFriend = 'd' * 64;
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> setLifecycle(AppLifecycleState state) =>
+      binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.lifecycle.name,
+        SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+        (_) {},
+      );
+
   group('chatMentionRepositoryProvider', () {
     late AppDatabase database;
     late _Room room;
@@ -272,13 +282,17 @@ void main() {
                 states.add(invocation.namedArguments[#foreground] as bool);
               });
           final first = container();
-          first.read(appForegroundProvider.notifier).setForeground(false);
+          addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+          await setLifecycle(AppLifecycleState.paused);
           final source = await openedRoom(first);
           expect(states, [false]);
-          first.read(appForegroundProvider.notifier).setForeground(true);
+          await setLifecycle(AppLifecycleState.resumed);
           await first.pump();
           expect(states, [false, true]);
-          first.read(appForegroundProvider.notifier).setForeground(false);
+          await setLifecycle(AppLifecycleState.inactive);
+          await first.pump();
+          expect(states, [false, true]);
+          await setLifecycle(AppLifecycleState.hidden);
           await first.pump();
           expect(states, [false, true, false]);
           final closed = expectLater(
@@ -289,7 +303,6 @@ void main() {
           await closed;
           states.clear();
           final restored = container();
-          restored.read(appForegroundProvider.notifier).setForeground(false);
           await restored.read(chatMentionRepositoryProvider)!.initialize();
           await pumpEventQueue();
           expect(states, [false]);

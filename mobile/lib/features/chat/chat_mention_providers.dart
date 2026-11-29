@@ -2,6 +2,7 @@
 import 'package:concord_repository/concord_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/chat/chat_foreground_provider.dart';
 import 'package:openvine/features/chat/chat_mention_repository.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
@@ -9,7 +10,6 @@ import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
-import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -51,7 +51,7 @@ final chatMentionRepositoryProvider = Provider<ChatMentionRepository?>((ref) {
     );
   }
 
-  ref.listen<bool>(appForegroundProvider, (_, foreground) {
+  ref.listen<bool>(chatForegroundProvider, (_, foreground) {
     for (final room in rooms) {
       synchronizeRoom(room, foreground);
     }
@@ -93,7 +93,7 @@ final chatMentionRepositoryProvider = Provider<ChatMentionRepository?>((ref) {
           catalog.canSend &&
           catalog.communities.any((c) => c.channels.contains(channel));
       rooms.add(room);
-      synchronizeRoom(room, ref.read(appForegroundProvider));
+      synchronizeRoom(room, ref.read(chatForegroundProvider));
       return room;
     },
     startRoom: (channel, repository) async {
