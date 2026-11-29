@@ -1492,6 +1492,12 @@ void main() {
         find.byType(FeedVideos, skipOffstage: false),
       );
 
+      bool isSurfaceVisible(WidgetTester tester) => tester
+          .widget<InfiniteVideoFeed>(
+            find.byType(InfiniteVideoFeed, skipOffstage: false),
+          )
+          .isSurfaceVisible;
+
       Future<StreamController<String>> pumpFeed(WidgetTester tester) async {
         final controller = StreamController<String>.broadcast();
         addTearDown(controller.close);
@@ -1602,17 +1608,20 @@ void main() {
         await pumpFeed(tester);
         await tester.pump();
         expect(feedVideos(tester).isActive, isTrue);
+        expect(isSurfaceVisible(tester), isTrue);
 
         // Profile pushed over the shell pauses the feed.
         setObscured(tester, obscured: true);
         await tester.pump();
         expect(feedVideos(tester).isActive, isFalse);
+        expect(isSurfaceVisible(tester), isFalse);
 
         // Profile closed (shell revealed) while home is still the active
         // branch: the feed resumes.
         setObscured(tester, obscured: false);
         await tester.pump();
         expect(feedVideos(tester).isActive, isTrue);
+        expect(isSurfaceVisible(tester), isTrue);
 
         await drainAndDispose(tester);
       });
@@ -1627,6 +1636,7 @@ void main() {
         setBranchIndex(tester, 1); // Explore
         await tester.pump();
         expect(feedVideos(tester).isActive, isFalse);
+        expect(isSurfaceVisible(tester), isFalse);
         verifyNever(
           () => videoFeedBloc.add(
             const VideoFeedAutoRefreshRequested.homeTabReturn(),
@@ -1636,6 +1646,7 @@ void main() {
         setBranchIndex(tester, 0); // back to Home
         await tester.pump();
         expect(feedVideos(tester).isActive, isTrue);
+        expect(isSurfaceVisible(tester), isTrue);
         verify(
           () => videoFeedBloc.add(
             const VideoFeedAutoRefreshRequested.homeTabReturn(),
@@ -1659,12 +1670,15 @@ void main() {
           // A bottom sheet (comments/share) pauses the current player but must
           // NOT tear down the off-screen neighbours or prefetch.
           setBottomSheetOpen(tester, owner: bottomSheetOwner, open: true);
+          setObscured(tester, obscured: true);
           await tester.pump();
           expect(feedVideos(tester).isActive, isFalse);
+          expect(isSurfaceVisible(tester), isTrue);
           expect(feedVideos(tester).releaseNeighboursWhenInactive, isFalse);
 
           // Closing the sheet restores the release-on-background behaviour.
           setBottomSheetOpen(tester, owner: bottomSheetOwner, open: false);
+          setObscured(tester, obscured: false);
           await tester.pump();
           expect(feedVideos(tester).isActive, isTrue);
           expect(feedVideos(tester).releaseNeighboursWhenInactive, isTrue);
@@ -1684,6 +1698,7 @@ void main() {
         setPageOpen(tester, open: true);
         await tester.pump();
         expect(feedVideos(tester).isActive, isFalse);
+        expect(isSurfaceVisible(tester), isFalse);
         expect(feedVideos(tester).releaseNeighboursWhenInactive, isTrue);
 
         await drainAndDispose(tester);
@@ -1704,6 +1719,7 @@ void main() {
           setPageOpen(tester, open: true);
           await tester.pump();
           expect(feedVideos(tester).isActive, isFalse);
+          expect(isSurfaceVisible(tester), isFalse);
           expect(feedVideos(tester).releaseNeighboursWhenInactive, isTrue);
 
           await drainAndDispose(tester);

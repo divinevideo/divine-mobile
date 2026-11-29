@@ -2,6 +2,7 @@ package com.divinevideo.divine_video_player
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.MediaItem
@@ -27,6 +28,8 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
     private lateinit var binding: FlutterPlugin.FlutterPluginBinding
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
+    private val preloads = mutableSetOf<TemporaryPreload>()
+
     companion object {
         // The plugin instance of the UI FlutterEngine, which owns the
         // process-wide state: the native log sink, PlayerRegistry teardown and
@@ -47,6 +50,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
         // preceding onDetachedFromEngine. Dispose zombie players left over from
         // the previous Dart VM. main.dart also calls disposeAll() before
         // runApp() as belt-and-suspenders coverage.
+        finishPreloads()
         if (uiPluginInstance === this) PlayerRegistry.disposeAll()
 
         binding = flutterPluginBinding
@@ -69,6 +73,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
     }
 
     override fun onDetachedFromEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
+        finishPreloads()
         globalChannel.setMethodCallHandler(null)
         if (uiPluginInstance !== this) {
             // Background engine detaching — do not touch the UI engine's players.
@@ -164,9 +169,9 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                         binding.textureRegistry,
                         useLegacySurface = useLegacySurface,
                     )
-                    result.success(mapOf("textureId" to textureId, "playbackTelemetrySupported" to true))
+                    result.success(mapOf("textureId" to textureId, "playbackTelemetrySupported" to true, "surfaceActivitySupported" to true))
                 } else {
-                    result.success(mapOf("playbackTelemetrySupported" to true))
+                    result.success(mapOf("playbackTelemetrySupported" to true, "surfaceActivitySupported" to true))
                 }
             }
             "dispose" -> {
@@ -193,6 +198,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                 result.success(null)
             }
             "disposeAll" -> {
+                finishPreloads()
                 PlayerRegistry.disposeAll()
                 result.success(null)
             }
@@ -213,13 +219,6 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
             return
         }
 
-        val context: Context = binding.applicationContext
-        val preloadPlayer = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(
-                DefaultMediaSourceFactory(VideoCache.dataSourceFactory(context)),
-            )
-            .build()
-
         val mediaItems = clipsRaw.mapNotNull { map ->
             val uri = map["uri"] as? String ?: return@mapNotNull null
             val startMs = (map["startMs"] as? Number)?.toLong() ?: 0L
@@ -236,29 +235,69 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
         }
 
         if (mediaItems.isEmpty()) {
-            preloadPlayer.release()
             result.success(null)
             return
         }
 
-        preloadPlayer.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY ||
-                    playbackState == Player.STATE_IDLE
-                ) {
-                    preloadPlayer.release()
-                    result.success(null)
-                }
-            }
+        val context: Context = binding.applicationContext
+        val preloadPlayer = ExoPlayer.Builder(context)
+            .setLoadControl(FeedLoadControl.build())
+            .setMediaSourceFactory(
+                DefaultMediaSourceFactory(VideoCache.dataSourceFactory(context)),
+            )
+            .build()
 
-            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                preloadPlayer.release()
-                result.success(null)
-            }
-        })
+        lateinit var preload: TemporaryPreload
+        preload = TemporaryPreload(preloadPlayer, mainHandler) {
+            preloads.remove(preload)
+            result.success(null)
+        }
+        preloads.add(preload)
+        preload.start(mediaItems)
+    }
 
-        preloadPlayer.setMediaItems(mediaItems)
-        preloadPlayer.prepare()
+    private fun finishPreloads() {
+        preloads.toList().forEach { it.finish() }
+    }
+}
+
+/** One best-effort warmup. Readiness, errors, timeout and engine teardown can race. */
+internal class TemporaryPreload(
+    private val player: Player,
+    private val handler: Handler,
+    private val onFinished: () -> Unit,
+) : Player.Listener {
+    private val timeout = Runnable { finish() }
+    private var finished = false
+
+    fun start(mediaItems: List<MediaItem>) {
+        player.addListener(this)
+        // An unreachable source may stay buffering without a terminal callback.
+        handler.postDelayed(timeout, 10_000L)
+        try {
+            player.setMediaItems(mediaItems)
+            player.prepare()
+        } catch (error: RuntimeException) {
+            DivineVideoPlayerLog.warning("Preload could not prepare: ${error.javaClass.simpleName}")
+            finish()
+        }
+    }
+
+    override fun onPlaybackStateChanged(playbackState: Int) {
+        if (playbackState == Player.STATE_READY || playbackState == Player.STATE_IDLE ||
+            playbackState == Player.STATE_ENDED
+        ) finish()
+    }
+
+    override fun onPlayerError(error: androidx.media3.common.PlaybackException) = finish()
+
+    fun finish() {
+        if (finished) return
+        finished = true
+        handler.removeCallbacks(timeout)
+        player.removeListener(this)
+        player.release()
+        onFinished()
     }
 }
 

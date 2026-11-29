@@ -762,7 +762,9 @@ internal class DivineVideoPlayerInstance(
                 // until the next decoded frame arrives (i.e. not until play()).
                 // Seeking to the current position forces the codec to decode and
                 // display the frame at the current position without moving it.
-                if (!p.isPlaying && p.playbackState == Player.STATE_READY) {
+                if (!surfaceActive || backgrounded) {
+                    needsForegroundFrame = true
+                } else if (!p.isPlaying && p.playbackState == Player.STATE_READY) {
                     recordFrameEffectsMove(p.currentMediaItemIndex, p.currentPosition)
                     p.seekTo(p.currentPosition)
                 }
@@ -790,6 +792,11 @@ internal class DivineVideoPlayerInstance(
                 result.success(null)
             }
             "setClips" -> handleSetClips(call, result)
+            "setSurfaceActive" -> {
+                surfaceActive = call.argument<Boolean>("active") ?: true
+                if (surfaceActive) restoreForegroundFrameIfNeeded()
+                result.success(null)
+            }
             "play" -> handlePlay(result)
             "pause" -> handlePause(result)
             "stop" -> handleStop(result)
@@ -2260,6 +2267,8 @@ internal class DivineVideoPlayerInstance(
     // player's actual playing state in [onIsPlayingChanged], which these
     // calls reach through the player itself.
     private fun handlePlay(result: MethodChannel.Result) {
+        needsForegroundFrame = false
+        finishForegroundFrame()
         ensurePlayer().play()
         audioOverlayManager.resumeActive()
         result.success(null)
@@ -3067,14 +3076,31 @@ internal class DivineVideoPlayerInstance(
 
     /** Whether the player was playing before the app went to background. */
     private var wasPlayingBeforePause = false
+    private var surfaceActive = true
+    private var backgrounded = false
+    private var needsForegroundFrame = false
+    private var foregroundFramePause: Runnable? = null
+
+    private fun finishForegroundFrame() {
+        foregroundFramePause?.let {
+            mainHandler.removeCallbacks(it)
+            foregroundFramePause = null
+            player?.pause()
+            player?.volume = nominalPlayerVolume()
+        }
+    }
 
     /**
      * Called when the app moves to the background.
      * Pauses playback and remembers the previous state.
      */
     fun onAppBackgrounded() {
+        if (backgrounded) return
+        backgrounded = true
+        finishForegroundFrame()
         mainHandler.removeCallbacks(positionUpdater)
         wasPlayingBeforePause = player?.playWhenReady == true
+        needsForegroundFrame = player != null
         if (wasPlayingBeforePause) {
             player?.pause()
             audioOverlayManager.pauseAll()
@@ -3085,31 +3111,38 @@ internal class DivineVideoPlayerInstance(
     /**
      * Called when the app returns to the foreground.
      * Resumes playback only if it was playing before. For players that were
-     * already paused before backgrounding, seeks to the current position so
-     * ExoPlayer decodes and displays the current frame — without this the
-     * surface stays black on devices where the Surface is not destroyed and
-     * recreated on background (i.e. onSurfaceAvailable is never called).
+     * already paused, restores the retained surface when it is visible.
      */
     fun onAppForegrounded() {
-        val p = player
-        if (wasPlayingBeforePause) {
-            p?.play()
+        backgrounded = false
+        if (wasPlayingBeforePause && surfaceActive) {
+            needsForegroundFrame = false
+            player?.play()
             audioOverlayManager.resumeActive()
-            wasPlayingBeforePause = false
             sendStateUpdate()
-        } else if (p != null && !p.isPlaying && p.playbackState == Player.STATE_READY) {
-            // seekTo() does not reliably flush a frame to the surface on all
-            // devices. play() forces the decoder to output a frame; we
-            // immediately schedule a pause on the next main-thread loop so the
-            // video doesn't actually advance. Mute during this single frame
-            // to avoid an audible glitch.
-            p.volume = 0f
-            p.play()
-            mainHandler.post {
-                p.pause()
-                p.volume = nominalPlayerVolume()
-            }
+        } else {
+            restoreForegroundFrameIfNeeded()
         }
+        wasPlayingBeforePause = false
+    }
+
+    private fun restoreForegroundFrameIfNeeded() {
+        val p = player ?: return
+        if (!needsForegroundFrame || !surfaceActive || backgrounded) return
+        needsForegroundFrame = false
+        if (p.playWhenReady || p.playbackState != Player.STATE_READY) return
+        // Some devices keep their surface across backgrounding, but lose its
+        // contents. A seek alone cannot repaint it. Flush one muted frame
+        // when this surface is visible. A real play request supersedes it.
+        p.volume = 0f
+        val pause = Runnable {
+            foregroundFramePause = null
+            p.pause()
+            p.volume = nominalPlayerVolume()
+        }
+        foregroundFramePause = pause
+        p.play()
+        mainHandler.post(pause)
     }
 
     fun getPlayer(): ExoPlayer? = player
@@ -3150,6 +3183,7 @@ internal class DivineVideoPlayerInstance(
     }
 
     fun dispose() {
+        finishForegroundFrame()
         seekFrameGeneration++
         armedSeekGeneration = NO_ARMED_SEEK
         seekAwaitsFrame = false

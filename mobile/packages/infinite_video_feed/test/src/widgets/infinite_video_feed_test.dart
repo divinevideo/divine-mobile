@@ -60,6 +60,7 @@ class _NativePlayerHarness {
 
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
+  final surfaceActivity = <int, bool>{};
   final Map<int, int> failSetClipsAfter = <int, int>{};
   final Map<int, List<Exception>> setClipsFailures = <int, List<Exception>>{};
   final Set<int> _installedPlayerIds = <int>{};
@@ -78,6 +79,7 @@ class _NativePlayerHarness {
           await createDelay?.future;
           return <Object?, Object?>{
             'playbackTelemetrySupported': playbackTelemetrySupported,
+            'surfaceActivitySupported': true,
           };
         }
         return null;
@@ -97,6 +99,10 @@ class _NativePlayerHarness {
           methodCalls.add('player_$playerId:${call.method}');
           final callDelay = callDelays['player_$playerId:${call.method}'];
           if (callDelay != null) await callDelay.future;
+          if (call.method == 'setSurfaceActive') {
+            surfaceActivity[playerId] =
+                (call.arguments as Map)['active'] as bool;
+          }
           if (call.method == 'setVolume') {
             volumesSet.add((call.arguments as Map)['volume'] as double);
           }
@@ -5784,6 +5790,124 @@ void main() {
 
         expect(key.currentState!.currentIndex, equals(0));
         expect(tester.takeException(), isNull);
+      });
+    });
+
+    group('native surface activity', () {
+      testWidgets(
+        'a retained paused page can repaint only while its feed is visible',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install();
+          final videos = [_makeVideo('first'), _makeVideo('next')];
+          Future<void> showFeed({required bool visible}) async {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: videos,
+                  cache: cache,
+                  preloadGracePeriod: Duration.zero,
+                  prefetchCount: 0,
+                  isActive: false,
+                  isSurfaceVisible: visible,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+
+          try {
+            await showFeed(visible: false);
+            expect(harness.surfaceActivity, {0: false, 1: false});
+            await showFeed(visible: true);
+            expect(harness.surfaceActivity, {0: true, 1: false});
+            await showFeed(visible: false);
+            expect(harness.surfaceActivity, {0: false, 1: false});
+            expect(
+              harness.methodCalls.where((call) => call.endsWith(':play')),
+              isEmpty,
+            );
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'only the visible page repaints even when playback is gated',
+        (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install();
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: [_makeVideo('first'), _makeVideo('next')],
+                  cache: cache,
+                  preloadGracePeriod: Duration.zero,
+                  prefetchCount: 0,
+                  canAutoPlay: (_) => false,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(harness.surfaceActivity, {0: true, 1: false});
+            await tester.drag(find.byType(PageView), const Offset(0, -600));
+            await tester.pumpAndSettle();
+            expect(harness.surfaceActivity, {0: false, 1: true});
+            // A sheet or a focused composer pauses the feed while its
+            // current video stays on screen, so it must still repaint.
+            key.currentState!.pauseActive();
+            await tester.pump();
+            expect(harness.surfaceActivity, {0: false, 1: true});
+            key.currentState!.resumeActive();
+            await tester.pump();
+            expect(harness.surfaceActivity, {0: false, 1: true});
+            expect(
+              harness.methodCalls.where((call) => call.endsWith(':play')),
+              isEmpty,
+            );
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets('an inactive feed keeps its current page repainting', (
+        tester,
+      ) async {
+        DivineVideoPlayerController.resetIdCounterForTesting();
+        final harness = _NativePlayerHarness(tester);
+        await harness.install();
+        try {
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                videos: [_makeVideo('first'), _makeVideo('next')],
+                cache: cache,
+                preloadGracePeriod: Duration.zero,
+                prefetchCount: 0,
+                isActive: false,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(harness.surfaceActivity, {0: true, 1: false});
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+          await harness.dispose();
+        }
       });
     });
 

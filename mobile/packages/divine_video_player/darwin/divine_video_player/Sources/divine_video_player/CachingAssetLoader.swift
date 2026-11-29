@@ -135,6 +135,30 @@ private final class CachingAssetLoaderSessionRouter: NSObject, URLSessionDataDel
     }
 }
 
+/// URLSession suspend/resume calls nest. Change the balance exactly once per
+/// demand transition so a new range request can always resume the same body.
+struct KeptDownloadDemand {
+    private var suspended = false
+    /// Whether the download was ever held back, and so may have been dropped
+    /// by the server or the network while it waited.
+    private(set) var hasSuspended = false
+
+    mutating func update(
+        wantsCompleteFile: Bool, hasPendingRequest: Bool, receivedWholeBody: Bool,
+        suspend: () -> Void, resume: () -> Void
+    ) {
+        let shouldSuspend = !wantsCompleteFile && !hasPendingRequest && !receivedWholeBody
+        guard shouldSuspend != suspended else { return }
+        suspended = shouldSuspend
+        if shouldSuspend {
+            hasSuspended = true
+            suspend()
+        } else {
+            resume()
+        }
+    }
+}
+
 /// Streams a remote clip to `AVPlayer` through one download it keeps, so the
 /// clip's audio can be decoded from the same bytes without fetching them
 /// again — the Apple counterpart of decoding from ExoPlayer's cache on
@@ -206,6 +230,27 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     }
     private let queue = DispatchQueue(label: "co.divine.video_player.caching_asset_loader")
     private var download: URLSessionDataTask?
+    private var downloadDemand = KeptDownloadDemand()
+    // Feed neighbours read only what AVFoundation requests. Playback also
+    // wants the rest of a small file to prepare its gapless audio loop.
+    private var wantsCompleteFile: Bool
+
+    func setWantsCompleteFile(_ value: Bool) {
+        queue.async { [self] in
+            wantsCompleteFile = value
+            updateDownloadDemand()
+        }
+    }
+
+    private func updateDownloadDemand() {
+        guard !cancelled, failure == nil, let download else { return }
+        downloadDemand.update(
+            wantsCompleteFile: wantsCompleteFile, hasPendingRequest: !pending.isEmpty,
+            receivedWholeBody: contentLength == received,
+            suspend: download.suspend, resume: download.resume
+        )
+    }
+
     private let fileURL = FileManager.default.temporaryDirectory
         .appendingPathComponent("divine-loop-\(UUID().uuidString).mp4")
     private var writer: FileHandle?
@@ -221,19 +266,28 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Set once the file turned out too large to keep: every request the
     /// player makes is then fetched on its own.
     private var proxying = false
-    private var proxied: [Int: AVAssetResourceLoadingRequest] = [:]
-    private var proxiedTasks: [Int: URLSessionDataTask] = [:]
+    /// Set once a suspended download was dropped part-way: what arrived is
+    /// still answered from the file, and the rest is fetched on its own.
+    private var proxiesPastReceived = false
+    private struct ProxiedRequest {
+        let request: AVAssetResourceLoadingRequest
+        let task: URLSessionDataTask
+        /// Current position in the body when the server ignores Range.
+        var fullBodyOffset: Int64?
+    }
+    private var proxied: [Int: ProxiedRequest] = [:]
     private let httpFailureLock = NSLock()
     private var httpFailure: (status: Int, error: NSError)?
 
     /// A loader for [remoteURL], or nil for a URL it cannot serve.
-    init?(remoteURL: URL, headers: [String: String], onPlaybackNetwork: @escaping ([String: Any]) -> Void = { _ in }) {
+    init?(remoteURL: URL, headers: [String: String], wantsCompleteFile: Bool = true, onPlaybackNetwork: @escaping ([String: Any]) -> Void = { _ in }) {
         guard var components = URLComponents(url: remoteURL, resolvingAgainstBaseURL: false),
             let scheme = components.scheme?.lowercased(),
             scheme == "https" || scheme == "http"
         else { return nil }
         components.scheme = Self.schemePrefix + scheme
         guard let loaderURL = components.url else { return nil }
+        self.wantsCompleteFile = wantsCompleteFile
         self.remoteURL = remoteURL
         let requestsNoStore = headers.contains {
             $0.key.lowercased() == "cache-control" && $0.value.lowercased() == "no-store"
@@ -275,14 +329,13 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 download = nil
                 cancelTask(downloadTask)
             }
-            for task in proxiedTasks.values {
-                cancelTask(task)
-            }
-            proxiedTasks.removeAll()
             let error = NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)
             pending.forEach { $0.finishLoading(with: error) }
             pending.removeAll()
-            proxied.values.forEach { $0.finishLoading(with: error) }
+            for proxy in proxied.values {
+                cancelTask(proxy.task)
+                proxy.request.finishLoading(with: error)
+            }
             proxied.removeAll()
             dropFile()
         }
@@ -310,17 +363,16 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         didCancel loadingRequest: AVAssetResourceLoadingRequest
     ) {
         pending.removeAll { $0 === loadingRequest }
-        for (id, request) in proxied where request === loadingRequest {
+        updateDownloadDemand()
+        for (id, proxy) in proxied where proxy.request === loadingRequest {
             proxied[id] = nil
-            if let task = proxiedTasks.removeValue(forKey: id) {
-                cancelTask(task)
-            }
+            cancelTask(proxy.task)
         }
     }
 
-    private func cancelTask(_ task: URLSessionTask) {
+    private func cancelTask(_ task: URLSessionTask, outcome: String = "cancelled") {
         // The router stops forwarding callbacks as soon as we unregister.
-        observations.removeValue(forKey: task.taskIdentifier)?.finish(outcome: "cancelled")
+        observations.removeValue(forKey: task.taskIdentifier)?.finish(outcome: outcome)
         CachingAssetLoaderSessionRouter.shared.unregister(
             taskIdentifier: task.taskIdentifier,
             keepsDownload: keepsDownload
@@ -371,16 +423,19 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
     ) {
         observations[dataTask.taskIdentifier]?.headers()
-        if let request = proxied[dataTask.taskIdentifier] {
-            if let http = response as? HTTPURLResponse,
-                (!keepsDownload && http.statusCode == 202) || !(200..<300).contains(http.statusCode)
-            {
-                proxied[dataTask.taskIdentifier] = nil
-                request.finishLoading(with: recordHTTPFailure(http))
-                completionHandler(.cancel)
-                return
+        if let proxy = proxied[dataTask.taskIdentifier] {
+            if let http = response as? HTTPURLResponse {
+                if (!keepsDownload && http.statusCode == 202) || !(200..<300).contains(http.statusCode) {
+                    proxied[dataTask.taskIdentifier] = nil
+                    proxy.request.finishLoading(with: recordHTTPFailure(http))
+                    completionHandler(.cancel)
+                    return
+                }
+                if http.statusCode == 200 {
+                    proxied[dataTask.taskIdentifier]?.fullBodyOffset = 0
+                }
             }
-            answerContentInformation(request, from: response)
+            answerContentInformation(proxy.request, from: response)
             completionHandler(.allow)
             return
         }
@@ -430,8 +485,12 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
 
     private func onDidReceive(dataTask: URLSessionDataTask, chunk: Data) {
         observations[dataTask.taskIdentifier]?.received(chunk.count)
-        if let request = proxied[dataTask.taskIdentifier] {
-            request.dataRequest?.respond(with: chunk)
+        if let proxy = proxied[dataTask.taskIdentifier] {
+            if let offset = proxy.fullBodyOffset {
+                serveFullProxyBody(chunk, startingAt: offset, for: proxy)
+            } else {
+                proxy.request.dataRequest?.respond(with: chunk)
+            }
             return
         }
         guard dataTask === download, let writer else { return }
@@ -450,8 +509,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     private func onDidComplete(task: URLSessionTask, error: Error?) {
         let outcome = error == nil ? "complete" : (error as NSError?)?.code == NSURLErrorCancelled ? "cancelled" : "error"
         observations.removeValue(forKey: task.taskIdentifier)?.finish(outcome: outcome)
-        proxiedTasks.removeValue(forKey: task.taskIdentifier)
-        if let request = proxied.removeValue(forKey: task.taskIdentifier) {
+        if let request = proxied.removeValue(forKey: task.taskIdentifier)?.request {
             if let error {
                 request.finishLoading(with: error)
             } else {
@@ -462,6 +520,10 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         guard task === download, !cancelled else { return }
         download = nil
         if let error {
+            if failure == nil, downloadDemand.hasSuspended {
+                recoverDroppedDownload()
+                return
+            }
             if failure == nil { failure = error }
             serve()
             return
@@ -482,7 +544,9 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     // MARK: - Serving the kept download
 
     private func startIfNeeded() {
-        guard download == nil, !finished, failure == nil, !cancelled, !proxying else { return }
+        guard download == nil, !finished, failure == nil, !cancelled, !proxying,
+            !proxiesPastReceived
+        else { return }
         var request = URLRequest(url: remoteURL)
         for (field, value) in headers { request.setValue(value, forHTTPHeaderField: field) }
         let task = CachingAssetLoaderSessionRouter.shared.startDataTask(
@@ -516,6 +580,7 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
     /// Answers every waiting request as far as the bytes that have arrived
     /// allow, and finishes the ones that are complete.
     private func serve() {
+        defer { updateDownloadDemand() }
         pending.removeAll { request in
             if let failure {
                 request.finishLoading(with: failure)
@@ -547,8 +612,26 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
                 request.finishLoading()
                 return true
             }
+            if proxiesPastReceived && reached >= received {
+                proxy(request)
+                return true
+            }
             return false
         }
+    }
+
+    /// A feed neighbour's kept download can wait suspended for minutes, long
+    /// enough for the server or the network to drop it. Rather than failing
+    /// every request, answer what arrived and fetch the rest per request.
+    private func recoverDroppedDownload() {
+        guard received > 0 else {
+            switchToProxying(knownLength: contentLength)
+            return
+        }
+        proxiesPastReceived = true
+        try? writer?.close()
+        writer = nil
+        serve()
     }
 
     // MARK: - Fetching each request on its own
@@ -589,10 +672,34 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
             keepsDownload: keepsDownload,
             owner: self
         )
-        proxied[task.taskIdentifier] = request
-        proxiedTasks[task.taskIdentifier] = task
+        proxied[task.taskIdentifier] = ProxiedRequest(request: request, task: task)
         observe(task)
         task.resume()
+    }
+
+    /// An HTTP 200 body starts at byte zero even when we asked for a range.
+    /// Feed AVFoundation only the part of this chunk it is waiting for.
+    private func serveFullProxyBody(_ chunk: Data, startingAt offset: Int64, for proxy: ProxiedRequest) {
+        guard let dataRequest = proxy.request.dataRequest else { return }
+        let taskID = proxy.task.taskIdentifier
+        let chunkEnd = offset + Int64(chunk.count)
+        let requestEnd = dataRequest.requestsAllDataToEndOfResource
+            ? Int64.max
+            : dataRequest.requestedOffset + Int64(dataRequest.requestedLength)
+        let start = max(offset, dataRequest.currentOffset)
+        let end = min(chunkEnd, requestEnd)
+        if start < end {
+            let lowerBound = chunk.startIndex + Int(start - offset)
+            let upperBound = chunk.startIndex + Int(end - offset)
+            dataRequest.respond(with: chunk[lowerBound..<upperBound])
+        }
+        if dataRequest.currentOffset >= requestEnd {
+            proxied[taskID] = nil
+            cancelTask(proxy.task, outcome: "complete")
+            proxy.request.finishLoading()
+        } else {
+            proxied[taskID]?.fullBodyOffset = chunkEnd
+        }
     }
 
     /// Fills in what the player needs to know about the resource from a

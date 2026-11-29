@@ -1,11 +1,14 @@
 package com.divinevideo.divine_video_player
 
+import android.os.Handler
+import androidx.media3.common.Player
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.platform.PlatformViewRegistry
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertNotNull
@@ -55,6 +58,40 @@ class DivineVideoPlayerPluginTest {
 
     private fun attachActivity(plugin: DivineVideoPlayerPlugin) {
         plugin.onAttachedToActivity(mockk<ActivityPluginBinding>(relaxed = true))
+    }
+
+    @Test
+    fun `stalled preload times out and releases only once even if ready is queued`() {
+        val handler = mockk<Handler>(relaxed = true)
+        val player = mockk<Player>(relaxed = true)
+        val complete = mockk<() -> Unit>(relaxed = true)
+        val timeout = slot<Runnable>()
+        every { handler.postDelayed(capture(timeout), any<Long>()) } returns true
+        val preload = TemporaryPreload(player, handler, complete)
+
+        preload.start(emptyList())
+        timeout.captured.run()
+        preload.onPlaybackStateChanged(Player.STATE_READY)
+
+        verify(exactly = 1) { player.release() }
+        verify(exactly = 1) { complete() }
+        verify { handler.removeCallbacks(timeout.captured) }
+    }
+
+    @Test
+    fun `synchronous preload failure releases the codec and cancels the timeout`() {
+        val handler = mockk<Handler>(relaxed = true)
+        val player = mockk<Player>(relaxed = true)
+        every { player.prepare() } throws IllegalStateException("cannot prepare")
+        val complete = mockk<() -> Unit>(relaxed = true)
+        val preload = TemporaryPreload(player, handler, complete)
+
+        preload.start(emptyList())
+        preload.finish()
+
+        verify(exactly = 1) { player.release() }
+        verify(exactly = 1) { complete() }
+        verify { handler.removeCallbacks(any<Runnable>()) }
     }
 
     @Test
