@@ -428,6 +428,96 @@ void main() {
         },
       );
 
+      test(
+        'publishes to a recovered writer while an earlier spare stalls',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final root = 'ws://127.0.0.1:${server.port}';
+          final retained = '$root/retained';
+          final stalled = '$root/stalled';
+          final available = '$root/available';
+          final releaseHandshake = Completer<void>();
+          final sockets = <WebSocket>[];
+          final dialCounts = <String, int>{};
+          final publishedIds = <String>[];
+
+          server.listen((request) async {
+            if (!WebSocketTransformer.isUpgradeRequest(request)) {
+              request.response.statusCode = HttpStatus.notFound;
+              await request.response.close();
+              return;
+            }
+            final path = request.uri.path;
+            final count = dialCounts.update(
+              path,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+            if (path == '/retained' && count > 1) {
+              request.response.statusCode = HttpStatus.serviceUnavailable;
+              await request.response.close();
+              return;
+            }
+            if (path == '/stalled' && count > 1) {
+              await releaseHandshake.future;
+              request.response.statusCode = HttpStatus.serviceUnavailable;
+              await request.response.close();
+              return;
+            }
+            final socket = await WebSocketTransformer.upgrade(request);
+            sockets.add(socket);
+            socket.listen((raw) {
+              final frame = jsonDecode(raw as String) as List<dynamic>;
+              if (frame.first != 'EVENT') return;
+              final id = (frame[1] as Map<String, dynamic>)['id'] as String;
+              if (path == '/available') publishedIds.add(id);
+              socket.add(jsonEncode(['OK', id, true, '']));
+            });
+          });
+
+          final nostr = Nostr(
+            LocalNostrSigner(_key),
+            [],
+            (url) => RelayBase(url, RelayStatus(url)),
+          );
+          final manager = RelayManager(
+            config: RelayManagerConfig(
+              defaultRelayUrl: retained,
+              storage: InMemoryRelayStorage([retained, stalled, available]),
+            ),
+            relayPool: nostr.relayPool,
+          );
+          final client = NostrClient.forTesting(
+            nostr: nostr,
+            relayManager: manager,
+          );
+          addTearDown(() async {
+            releaseHandshake.complete();
+            await client.dispose();
+            for (final socket in sockets) {
+              await socket.close();
+            }
+            await server.close(force: true);
+          });
+          await manager.initialize();
+          expect(manager.connectedRelays, [retained, stalled, available]);
+          client.suspendIdleRelayConnections();
+          await nostr.relayPool.getRelay(retained)!.disconnect();
+          await pumpEventQueue();
+          expect(manager.connectedRelays, isEmpty);
+
+          final event = _note(available);
+          final outcome = await client.publishEventAwaitOk(
+            event,
+            timeout: const Duration(seconds: 4),
+          );
+          expect(dialCounts, containsPair('/stalled', 2));
+          expect(dialCounts, containsPair('/available', 2));
+          expect(publishedIds, [event.id]);
+          expect(outcome.acceptedBy, [available]);
+        },
+      );
+
       test('a spare promoted after a publish keeps both outbound queues', () {
         fakeAsync((async) {
           final harness = _Harness.start(

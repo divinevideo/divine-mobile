@@ -4088,7 +4088,22 @@ class RelayPool {
       removeTempRelay(relay.url);
     }
 
-    for (final relay in _relaysSnapshot()) {
+    final configuredRelays = _relaysSnapshot();
+    // A spare may still be handshaking after another writer recovers. Write
+    // to ready sockets first so the stalled dial cannot spend their deadline.
+    final readyRelays = deadline != null && (targetRelays?.isEmpty ?? true)
+        ? configuredRelays
+              .where(
+                (relay) =>
+                    relay.relayStatus.connected == ClientConnected.connected &&
+                    !relay.isSocketConnecting,
+              )
+              .toSet()
+        : const <Relay>{};
+    for (final relay in [
+      ...readyRelays,
+      ...configuredRelays.where((relay) => !readyRelays.contains(relay)),
+    ]) {
       final timeout = sendTimeout();
       if (timeout == Duration.zero) break;
 
