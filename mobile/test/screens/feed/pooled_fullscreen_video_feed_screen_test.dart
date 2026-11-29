@@ -52,8 +52,10 @@ import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
+import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
+import 'package:openvine/services/geo_blocking_service.dart';
 import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
@@ -73,6 +75,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/recording_consumption_analytics.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 import '../../test_data/video_test_data.dart';
 
 class _MockDiscoveryVideosRepository extends Mock implements VideosRepository {}
@@ -97,6 +100,43 @@ class _PrivacyChangingAnalytics extends RecordingConsumptionAnalytics {
 class _ConsentingPlaybackAnalytics extends RecordingConsumptionAnalytics {
   @override
   bool get initializedAnalyticsConsent => true;
+}
+
+class _ConsentingPrivacyAnalytics extends _ConsentingPlaybackAnalytics {
+  final changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get privacyChanges => changes.stream;
+}
+
+final String _rankedViewer = testPubkeyFromSeed(11);
+final String _otherViewer = testPubkeyFromSeed(12);
+
+/// A signed-in viewer for ranked playback that a test can switch.
+class _SwitchableViewerSession extends NostrSession {
+  @override
+  NostrSessionReadiness build() =>
+      NostrSessionReadiness.identityKnown(pubkey: _rankedViewer);
+
+  void switchTo(String pubkey) =>
+      state = NostrSessionReadiness.identityKnown(pubkey: pubkey);
+}
+
+class _SignedOutSession extends NostrSession {
+  @override
+  NostrSessionReadiness build() => const NostrSessionReadiness.signedOut();
+}
+
+/// Answers the country hint when the test says so.
+class _GeoHint extends Fake implements GeoBlockingService {
+  final answer = Completer<GeoBlockResponse>();
+
+  @override
+  Future<GeoBlockResponse> getGeoInfo() => answer.future;
+
+  void complete() => answer.complete(
+    GeoBlockResponse(blocked: false, country: '', region: '', city: ''),
+  );
 }
 
 /// Stands in for the Keycast eligibility answer behind the account gate.
@@ -774,6 +814,269 @@ void main() {
         },
       );
     }
+
+    group('ranked playback gates', () {
+      final sources = <ViewSource>[
+        const CategoryViewSource('animals'),
+        const PopularViewSource(),
+        const SearchViewSource('cats'),
+        ProfileViewSource(testPubkeyFromSeed(13)),
+      ];
+
+      Future<HomeFeedResult> Function() discoveryRequest(
+        VideosRepository repository,
+      ) =>
+          () => repository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            limit: any(named: 'limit'),
+            seedVideoId: any(named: 'seedVideoId'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          );
+
+      FullscreenFeedContent feedContent(WidgetTester tester) =>
+          tester.widget<FullscreenFeedContent>(
+            find.byType(FullscreenFeedContent),
+          );
+
+      ProviderContainer containerOf(WidgetTester tester) =>
+          ProviderScope.containerOf(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+      Future<_MockDiscoveryVideosRepository> pumpRanked(
+        WidgetTester tester, {
+        required ViewSource source,
+        required List<VideoEvent> videos,
+        required List<Override> overrides,
+        Future<HomeFeedResult>? recommendation,
+        _GeoHint? geo,
+      }) async {
+        final nativePlayer = _NativePlayerHarness(tester)..install();
+        addTearDown(nativePlayer.dispose);
+        final repository = _MockDiscoveryVideosRepository();
+        when(
+          discoveryRequest(repository),
+        ).thenAnswer(
+          (_) => recommendation ?? Completer<HomeFeedResult>().future,
+        );
+        final mediaCache = createMockMediaCacheManager();
+        when(
+          () => mediaCache.cacheFileCancellable(
+            any(),
+            key: any(named: 'key'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer(
+          (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
+        );
+        final videoService = createMockVideoEventService();
+        when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              mockMediaCacheManager: mediaCache,
+              additionalOverrides: [
+                ...overrides,
+                geoBlockingServiceProvider.overrideWithValue(
+                  geo ?? (_GeoHint()..complete()),
+                ),
+                pendingActionServiceProvider.overrideWithValue(null),
+                videosRepositoryProvider.overrideWithValue(repository),
+                videoEventServiceProvider.overrideWithValue(videoService),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: source,
+                // A live source that, like the screens' blocs, stays open.
+                feedRepository: StreamFeedRepository(
+                  videos: Stream.multi((stream) => stream.add(videos)),
+                ),
+                initialIndex: 0,
+                initialVideoId: videos.first.id,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        return repository;
+      }
+
+      for (final (reason, confirmedAdult, signedIn, consented) in [
+        ('a protected minor is not ruled out', false, true, true),
+        ('no viewer is signed in', true, false, true),
+        ('usage-data consent is off', true, true, false),
+      ]) {
+        for (final source in sources) {
+          testWidgets(
+            'sends no ranking request for ${source.runtimeType} when $reason',
+            (tester) async {
+              final analytics = consented
+                  ? _ConsentingPlaybackAnalytics()
+                  : RecordingConsumptionAnalytics();
+              addTearDown(analytics.dispose);
+              final videos = createTestVideos();
+              final repository = await pumpRanked(
+                tester,
+                source: source,
+                videos: videos,
+                overrides: [
+                  confirmedNotProtectedMinorProvider.overrideWithValue(
+                    confirmedAdult,
+                  ),
+                  nostrSessionProvider.overrideWith(
+                    signedIn
+                        ? _SwitchableViewerSession.new
+                        : _SignedOutSession.new,
+                  ),
+                  analyticsServiceProvider.overrideWithValue(analytics),
+                ],
+              );
+              await tester.pump();
+
+              verifyNever(discoveryRequest(repository));
+              expect(nativeFeed(tester).videos, videos);
+              expect(feedContent(tester).loadMoreOnEndSwipe, isFalse);
+              await tester.pumpWidget(const SizedBox.shrink());
+              await tester.pump();
+            },
+          );
+        }
+      }
+
+      for (final source in sources) {
+        testWidgets(
+          'ranks ${source.runtimeType} for an eligible consenting viewer',
+          (tester) async {
+            final analytics = _ConsentingPlaybackAnalytics();
+            addTearDown(analytics.dispose);
+            final repository = await pumpRanked(
+              tester,
+              source: source,
+              videos: createTestVideos(),
+              overrides: [
+                confirmedNotProtectedMinorProvider.overrideWithValue(true),
+                nostrSessionProvider.overrideWith(
+                  _SwitchableViewerSession.new,
+                ),
+                analyticsServiceProvider.overrideWithValue(analytics),
+              ],
+            );
+            await tester.pump();
+
+            verify(discoveryRequest(repository)).called(1);
+            expect(feedContent(tester).loadMoreOnEndSwipe, isTrue);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
+      List<Override> revocableOverrides(AnalyticsService analytics) => [
+        _eligibilityProvider.overrideWith(() => _Eligibility(initial: true)),
+        confirmedNotProtectedMinorProvider.overrideWith(
+          (ref) => ref.watch(_eligibilityProvider),
+        ),
+        nostrSessionProvider.overrideWith(_SwitchableViewerSession.new),
+        analyticsServiceProvider.overrideWithValue(analytics),
+      ];
+
+      testWidgets(
+        'sends no ranking request when eligibility is lost during the hint '
+        'lookup',
+        (tester) async {
+          final analytics = _ConsentingPlaybackAnalytics();
+          addTearDown(analytics.dispose);
+          final geo = _GeoHint();
+          final videos = createTestVideos();
+          final repository = await pumpRanked(
+            tester,
+            source: const PopularViewSource(),
+            videos: videos,
+            overrides: revocableOverrides(analytics),
+            geo: geo,
+          );
+          await tester.pump();
+          containerOf(
+            tester,
+          ).read(_eligibilityProvider.notifier).setEligible(false);
+          await tester.pump();
+
+          geo.complete();
+          await tester.pump();
+
+          verifyNever(discoveryRequest(repository));
+          expect(nativeFeed(tester).videos, videos);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+
+      for (final (change, revoke)
+          in <
+            (String, void Function(WidgetTester, _ConsentingPrivacyAnalytics))
+          >[
+            (
+              'protected-minor eligibility is lost',
+              (tester, _) => containerOf(
+                tester,
+              ).read(_eligibilityProvider.notifier).setEligible(false),
+            ),
+            (
+              'the viewer switches accounts',
+              (tester, _) => (containerOf(tester).read(
+                nostrSessionProvider.notifier,
+              ) as _SwitchableViewerSession).switchTo(_otherViewer),
+            ),
+            (
+              'usage-data consent changes',
+              (_, analytics) => analytics.changes.add(null),
+            ),
+          ]) {
+        testWidgets(
+          'restores source order beyond the prepared clip when $change',
+          (tester) async {
+            final analytics = _ConsentingPrivacyAnalytics();
+            addTearDown(analytics.dispose);
+            final grid = [
+              ...createTestVideos(),
+              createTestVideoEvent(
+                id: 'd' * 64,
+                pubkey: testPubkey,
+                videoUrl: 'https://example.com/video4.mp4',
+              ),
+            ];
+            final recommendation = Completer<HomeFeedResult>();
+            await pumpRanked(
+              tester,
+              source: const PopularViewSource(),
+              videos: grid,
+              overrides: revocableOverrides(analytics),
+              recommendation: recommendation.future,
+            );
+            recommendation.complete(HomeFeedResult(videos: [grid.last]));
+            await tester.pump();
+            await tester.pump();
+            expect(nativeFeed(tester).videos, [
+              grid[0],
+              grid[1],
+              grid[3],
+              grid[2],
+            ]);
+
+            revoke(tester, analytics);
+            await tester.pump();
+            await tester.pump();
+
+            expect(nativeFeed(tester).videos, grid);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+    });
 
     testWidgets(
       'selected Classics retain Classics attribution after the anchor',
