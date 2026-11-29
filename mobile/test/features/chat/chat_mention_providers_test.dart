@@ -282,7 +282,7 @@ void main() {
                 states.add(invocation.namedArguments[#foreground] as bool);
               });
           final first = container();
-          addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+          addTearDown(binding.resetInternalState);
           await setLifecycle(AppLifecycleState.paused);
           final source = await openedRoom(first);
           expect(states, [false]);

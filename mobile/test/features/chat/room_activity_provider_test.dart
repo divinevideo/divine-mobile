@@ -167,7 +167,7 @@ void main() {
           ],
         );
         addTearDown(container.dispose);
-        addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+        addTearDown(binding.resetInternalState);
         await setLifecycle(AppLifecycleState.paused);
         container.read(appForegroundProvider.notifier).setForeground(false);
         final subscription = container.listen<RoomActivityRepository?>(
