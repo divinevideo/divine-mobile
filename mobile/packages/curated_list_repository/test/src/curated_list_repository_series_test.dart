@@ -411,6 +411,77 @@ void main() {
         expect(reads(), equals(2));
       });
 
+      test('drops a pending write from a disposed repository', () async {
+        final dao = _HeldWritesCacheDao(now: () => now);
+        await CacheSync.init(dao: dao);
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final previous = createRepository();
+        final earlier = fetch(previous, episode1);
+        await dao.writeStarted.future;
+        await previous.dispose();
+
+        final replacement = createRepository();
+        final forgetting = replacement.forgetSeries(seriesCoordinate);
+        await pumpEventQueue();
+        dao.releaseWrites.complete();
+        expect((await earlier)?.seriesEpisodes, [episode1, episode2]);
+        await forgetting;
+
+        expect(
+          (await fetch(replacement, episode1))?.seriesEpisodes,
+          [episode1, episode2, episode3],
+        );
+        expect(reads(), 2);
+      });
+
+      test(
+        'another repository can invalidate an in-flight relay read',
+        () async {
+          final firstAnswer = Completer<List<Event>>();
+          final firstReadStarted = Completer<void>();
+          var reads = 0;
+          when(
+            () =>
+                nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async {
+            if (reads++ == 0) {
+              firstReadStarted.complete();
+              return firstAnswer.future;
+            }
+            return [
+              seriesEvent(
+                episodes: [episode1, episode2, episode3],
+                createdAt: 1778120100,
+              ),
+            ];
+          });
+          final repository = createRepository();
+          final before = fetch(repository, episode1);
+          await firstReadStarted.future;
+
+          await createRepository().forgetSeries(seriesCoordinate);
+          final after = fetch(repository, episode1);
+          await pumpEventQueue();
+          firstAnswer.complete([seriesEvent()]);
+
+          expect((await before)?.seriesEpisodes, [episode1, episode2]);
+          expect((await after)?.seriesEpisodes, [episode1, episode2, episode3]);
+          expect(
+            (await fetch(repository, episode1))?.seriesEpisodes,
+            [episode1, episode2, episode3],
+          );
+          expect(reads, 2);
+        },
+      );
+
       test('completes when the cache cannot drop the copy', () async {
         await CacheSync.init(dao: ThrowingCacheDao(throwOnDelete: true));
 

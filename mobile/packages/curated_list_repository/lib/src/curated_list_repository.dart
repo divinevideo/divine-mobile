@@ -727,19 +727,25 @@ class CuratedListRepository {
     dotAll: true,
   );
 
-  /// Relay reads of a series in flight, by cache key, so that the episodes of
-  /// one series in a feed share a single read.
-  final Map<String, Future<CuratedList?>> _seriesReads = {};
+  /// In-flight reads share this repository's relay client and cache generation.
+  final _seriesReads =
+      <String, ({int generation, Future<CuratedList?> result})>{};
 
-  /// Counts [forgetSeries] calls, so a relay read that started before one
-  /// does not cache the revision it read. It counts every series, so a read
-  /// of another series in flight skips its cache write too.
-  int _seriesForgets = 0;
+  /// CacheSync's series keys are shared across repository lifetimes. Keep
+  /// cache coordination only while a relay read or cache change uses it.
+  static final _seriesCacheStates = <String, _SeriesCacheState>{};
 
-  /// The last cache write or delete of each series, by cache key. Each change
-  /// waits for the one before it, so a write already under way cannot land
-  /// after a later delete and restore the copy it dropped.
-  final Map<String, Future<void>> _seriesCacheChanges = {};
+  static _SeriesCacheState _seriesCacheState(String key) =>
+      _seriesCacheStates.putIfAbsent(key, _SeriesCacheState.new);
+
+  static void _releaseIdleSeriesCacheState(
+    String key,
+    _SeriesCacheState state,
+  ) {
+    if (state.readers == 0 && state.pendingChange == null) {
+      _seriesCacheStates.remove(key);
+    }
+  }
 
   static String _seriesCacheKey(String seriesCoordinate) =>
       'global:series-list:v1:$seriesCoordinate';
@@ -791,28 +797,41 @@ class CuratedListRepository {
   ///
   /// Never throws: a cache that cannot drop the copy keeps it until its TTL
   /// expires.
-  Future<void> forgetSeries(String seriesCoordinate) async {
+  Future<void> forgetSeries(String seriesCoordinate) {
     final key = _seriesCacheKey(seriesCoordinate);
-    _seriesForgets++;
-    unawaited(_seriesReads.remove(key));
-    await _forgetCachedSeries(key);
+    _seriesCacheState(key).generation++;
+    return _forgetCachedSeries(key);
   }
 
-  /// Joins the relay read of [key] in flight, or starts one.
+  /// Joins the current relay read of [key] in this repository or starts one.
   Future<CuratedList?> _readSeriesOnce(
     String key, {
     required String pubkey,
     required String dTag,
   }) async {
+    final state = _seriesCacheState(key);
+    final generation = state.generation;
     final inFlight = _seriesReads[key];
-    if (inFlight != null) return inFlight;
+    if (inFlight != null && inFlight.generation == generation) {
+      return inFlight.result;
+    }
 
-    final read = _readSeriesFromRelays(key, pubkey: pubkey, dTag: dTag);
-    _seriesReads[key] = read;
+    state.readers++;
+    final read = _readSeriesFromRelays(
+      key,
+      pubkey: pubkey,
+      dTag: dTag,
+      canCache: () => state.generation == generation,
+    );
+    _seriesReads[key] = (generation: generation, result: read);
     try {
       return await read;
     } finally {
-      _seriesReads.removeWhere((_, pending) => identical(pending, read));
+      if (identical(_seriesReads[key]?.result, read)) {
+        _seriesReads.remove(key);
+      }
+      state.readers--;
+      _releaseIdleSeriesCacheState(key, state);
     }
   }
 
@@ -823,8 +842,8 @@ class CuratedListRepository {
     String key, {
     required String pubkey,
     required String dTag,
+    required bool Function() canCache,
   }) async {
-    final forgetsBefore = _seriesForgets;
     final List<Event> events;
     try {
       events = await _nostrClient.queryEvents(
@@ -852,7 +871,7 @@ class CuratedListRepository {
     if (list == null || !list.isSeries) return null;
 
     await _changeCachedSeries(key, () async {
-      if (_seriesForgets != forgetsBefore) return;
+      if (!canCache()) return;
       try {
         await CacheSync.write(
           key: key,
@@ -873,16 +892,20 @@ class CuratedListRepository {
     String key,
     Future<void> Function() change,
   ) async {
-    final earlier = _seriesCacheChanges[key];
-    final current = earlier == null ? change() : earlier.then((_) => change());
-    _seriesCacheChanges[key] = current;
+    final state = _seriesCacheState(key);
+    final earlier = state.pendingChange;
+    final completed = Completer<void>();
+    final tail = completed.future;
+    state.pendingChange = tail;
     try {
-      await current;
+      if (earlier != null) await earlier;
+      await change();
     } finally {
-      if (identical(_seriesCacheChanges[key], current)) {
-        // The removed change is current itself, already awaited.
-        unawaited(_seriesCacheChanges.remove(key));
+      completed.complete();
+      if (identical(state.pendingChange, tail)) {
+        state.pendingChange = null;
       }
+      _releaseIdleSeriesCacheState(key, state);
     }
   }
 
@@ -966,4 +989,10 @@ class CuratedListRepository {
       _subscriptionSnapshotsSubject.add(_subscriptionSnapshot);
     }
   }
+}
+
+class _SeriesCacheState {
+  int generation = 0;
+  int readers = 0;
+  Future<void>? pendingChange;
 }
