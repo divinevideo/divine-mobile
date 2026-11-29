@@ -262,9 +262,9 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
 
   /// Called whenever the active video index changes.
   ///
-  /// Receives the active video's index in [source] order, which on a ranked
-  /// route can differ from its position in the player. Used by embedded
-  /// surfaces (e.g. explore, search) to keep the URL in sync for deep-linking.
+  /// Receives the active video's index in the player's list, or, on a ranked
+  /// route, its index in [source] order. Used by embedded surfaces (e.g.
+  /// explore, search) to keep the URL in sync for deep-linking.
   final void Function(int index)? onPageChanged;
 
   /// Reports stable active identity after fullscreen filtering/removals.
@@ -306,8 +306,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   }
 }
 
-/// The fullscreen feed for [screen], read through [ranking] when its source is
-/// ranked.
+/// The fullscreen feed for [screen], read through [ranking] when one is given.
 class _FullscreenFeedBody extends ConsumerWidget {
   const _FullscreenFeedBody({required this.screen, this.ranking});
 
@@ -445,7 +444,8 @@ const _rankingRequestLimit = 50;
 /// Ranks the source for this route when the viewer is eligible as it opens.
 ///
 /// A later change of eligibility, viewer, consent or analytics service returns
-/// the unseen videos to source order for the rest of the route.
+/// the videos after the prepared clip to source order for the rest of the
+/// route.
 class _RankedPlaybackFeed extends ConsumerStatefulWidget {
   const _RankedPlaybackFeed({required this.screen, super.key});
 
