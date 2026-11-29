@@ -196,6 +196,8 @@ void main() {
         await tester.pumpWidget(
           MaterialApp(
             theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: MediaQuery(
               data: const MediaQueryData(
                 size: Size(800, 600),
