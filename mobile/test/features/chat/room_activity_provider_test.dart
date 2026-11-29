@@ -14,6 +14,8 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _Auth extends Fake implements AuthService {
   _Auth(this.currentPublicKeyHex);
   @override
@@ -143,7 +145,9 @@ void main() {
         addTearDown(database.close);
         final container = ProviderContainer(
           overrides: [
-            authServiceProvider.overrideWithValue(_Auth('01' * 32)),
+            authServiceProvider.overrideWithValue(
+              _Auth(testPubkeyFromSeed(1)),
+            ),
             databaseProvider.overrideWithValue(database),
             isFeatureEnabledProvider(
               FeatureFlag.concordChat,
