@@ -672,21 +672,19 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   late final ValueNotifier<double> _pagePosition;
   final _feedVideosKey = GlobalKey<FeedVideosState>();
 
-  /// Whether the in-player DM reply composer is focused. When true the reel
-  /// pauses so the user can type without the video playing under the keyboard.
+  /// Whether the in-player DM reply composer is focused.
   bool _replyComposerFocused = false;
 
   /// Whether the inline comment composer is focused.
   bool _inlineComposerFocused = false;
   bool _requestedPageForDrag = false;
 
-  /// Whether one of THIS screen's own bottom composers (inline comment or DM
-  /// reply) currently holds focus. Drives `resizeToAvoidBottomInset`: we only
-  /// want the reel to shrink for a keyboard we opened. A keyboard opened by a
-  /// modal on top — the share sheet's message field lives on the ROOT
-  /// navigator while this feed sits on a nested one, so `ModalRoute.isCurrent`
-  /// never flips — must NOT resize the reel, which re-lays-out the full-screen
-  /// video + overlay and janks badly on older devices (Galaxy S10, #5758).
+  /// Whether this screen's own inline comment or DM reply composer has focus.
+  ///
+  /// Pauses the reel, keeping its neighbours warm, and lets it resize for the
+  /// keyboard. A keyboard opened by a modal on top, such as the share sheet's
+  /// message field, must not resize the reel: re-laying out the full-screen
+  /// video and overlay janks badly on older devices (Galaxy S10, #5758).
   bool get _ownComposerFocused =>
       _replyComposerFocused || _inlineComposerFocused;
 
@@ -896,9 +894,9 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   Widget build(BuildContext context) {
     final branchSelected = AppShellBranchActivity.selectionOf(context);
     final overlay = ref.watch(overlayVisibilityProvider);
-    // Shell overlays pause branch feeds. The page token acquired before a
-    // root push can still be held while its destination fullscreen feed
-    // plays, so root feeds follow their own route instead.
+    // A root route or sheet leaves a branch route current, so branch feeds
+    // also pause on the shell signals. Root feeds skip them: the pause-aware
+    // push that opened one can still hold its page token while it plays.
     final branchCovered =
         branchSelected != null &&
         (ref.watch(shellObscuredProvider) || overlay.hasVisibleOverlay);

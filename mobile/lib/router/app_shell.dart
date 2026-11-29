@@ -326,11 +326,11 @@ class AppShellBranchContainer extends StatelessWidget {
   }
 }
 
-/// The selection of the shell branch that owns a descendant route.
+/// Tells routes inside a shell branch whether that branch is the selected tab.
 ///
-/// A branch can stay mounted with the current route on its navigator while
-/// another tab is on screen. Native playback follows selection independently
-/// of the [TickerMode] that mutes Flutter animations.
+/// A hidden branch keeps its current route, and native players ignore
+/// [TickerMode], so feeds read this to pause when their tab is hidden. A
+/// selected branch can still be covered by a root route or an overlay.
 class AppShellBranchActivity extends InheritedWidget {
   const AppShellBranchActivity({
     required this.isSelected,
@@ -340,7 +340,8 @@ class AppShellBranchActivity extends InheritedWidget {
 
   final bool isSelected;
 
-  /// Whether the owning branch is selected. Root routes have no owner.
+  /// Whether the owning branch is selected; `null` outside a shell branch,
+  /// such as on a root-navigator route.
   static bool? selectionOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<AppShellBranchActivity>()
       ?.isSelected;

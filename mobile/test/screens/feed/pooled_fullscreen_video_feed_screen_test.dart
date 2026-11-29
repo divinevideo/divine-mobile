@@ -640,8 +640,8 @@ void main() {
         final navigator = Navigator.of(source);
         final underlying = find.byType(InfiniteVideoFeed, skipOffstage: false);
 
-        // A pause-aware navigation owns the page token until it pops. The
-        // newly visible destination has no reason to wait for that token.
+        // Stands in for pushWithVideoPause, which holds a page token until
+        // the pop; the feed it opened must still play.
         overlay.setPageOpenForOwner(owner, isOpen: true);
         player.playedPlayers.clear();
         navigator.push<void>(
