@@ -1,0 +1,125 @@
+import 'package:equatable/equatable.dart';
+import 'package:meta/meta.dart';
+import 'package:quest_api_client/src/wire.dart';
+
+/// Where a day stands for the account.
+enum QuestDayState {
+  /// Not unlocked yet.
+  locked,
+
+  /// Unlocked and not done.
+  open,
+
+  /// Completed.
+  done,
+}
+
+/// How the quest service confirms a day's quest.
+enum QuestConfirmation {
+  /// Checked by the server against public Nostr events.
+  public,
+
+  /// Reported by the app.
+  app,
+
+  /// Confirmed when an invited friend joins and finishes their day 1.
+  referral,
+}
+
+/// One day of the 30 Days of Divine calendar.
+@immutable
+class QuestDay extends Equatable {
+  /// Creates a day.
+  const QuestDay({
+    required this.day,
+    required this.questId,
+    required this.confirmation,
+    required this.state,
+    this.onTime = false,
+    this.completedAt,
+    this.current,
+    this.target,
+    this.params = const {},
+  });
+
+  /// Day number, 1 to 30.
+  final int day;
+
+  /// Server-assigned quest id. The app maps it to localized copy.
+  final String questId;
+
+  /// How completion is confirmed.
+  final QuestConfirmation confirmation;
+
+  /// Where the day stands.
+  final QuestDayState state;
+
+  /// Whether the quest was completed on its own day.
+  final bool onTime;
+
+  /// When the quest was completed, in UTC.
+  final DateTime? completedAt;
+
+  /// Progress toward [target], for counted quests.
+  final int? current;
+
+  /// The count that completes a counted quest.
+  final int? target;
+
+  /// Quest-specific parameters, such as a prompt or challenge id.
+  final Map<String, Object?> params;
+
+  /// Parses one entry of the progress response's `days`.
+  ///
+  /// Returns `null` when [json] is not a valid day.
+  static QuestDay? fromJson(Object? json) {
+    if (json is! Map<String, Object?>) return null;
+    final day = json['day'];
+    final questId = json['questId'];
+    final confirmation = _confirmationFromWire(json['confirmation']);
+    final state = _stateFromWire(json['state']);
+    if (day is! int || questId is! String || questId.isEmpty) return null;
+    if (confirmation == null || state == null) return null;
+    final params = json['params'];
+    return QuestDay(
+      day: day,
+      questId: questId,
+      confirmation: confirmation,
+      state: state,
+      onTime: json['onTime'] == true,
+      completedAt: parseUtc(json['completedAt']),
+      current: _intOrNull(json['current']),
+      target: _intOrNull(json['target']),
+      params: params is Map<String, Object?> ? params : const {},
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    day,
+    questId,
+    confirmation,
+    state,
+    onTime,
+    completedAt,
+    current,
+    target,
+    params,
+  ];
+}
+
+int? _intOrNull(Object? value) => value is int ? value : null;
+
+QuestConfirmation? _confirmationFromWire(Object? value) => switch (value) {
+  'public' => QuestConfirmation.public,
+  'app' => QuestConfirmation.app,
+  'referral' => QuestConfirmation.referral,
+  _ => null,
+};
+
+QuestDayState? _stateFromWire(Object? value) => switch (value) {
+  'locked' => QuestDayState.locked,
+  'open' => QuestDayState.open,
+  'done' => QuestDayState.done,
+  _ => null,
+};

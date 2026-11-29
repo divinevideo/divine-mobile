@@ -1,0 +1,17 @@
+name: quest_api_client
+description: Wire models for the 30 Days of Divine quest service
+version: 0.1.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.11.0
+
+resolution: workspace
+
+dependencies:
+  equatable: ^2.0.7
+  meta: ^1.17.0
+
+dev_dependencies:
+  test: ^1.26.3
+  very_good_analysis: ^10.0.0

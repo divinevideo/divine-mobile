@@ -83,6 +83,7 @@ workspace:
   - packages/poll_repository
   - packages/publishing_suggestions
   - packages/profile_repository
+  - packages/quest_api_client
   - packages/reposts_repository
   - packages/sound_service
   - packages/sounds_repository
