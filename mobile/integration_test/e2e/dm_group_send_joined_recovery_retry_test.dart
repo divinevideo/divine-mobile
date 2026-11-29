@@ -63,9 +63,9 @@ void main() {
     unreadablePubkey,
   ]);
 
-  /// Long enough for the sweep to register the unreadable sibling's recovery
-  /// while the group loop is still parked on the deliverable sibling's OK;
-  /// well inside the OK-confirm window, so that sibling is still delivered.
+  /// Keeps the group send in flight while the retry or sweep reaches the
+  /// batch's rows; well inside the OK-confirm window, so that sibling is still
+  /// delivered.
   const deliverableOkDelay = Duration(seconds: 3);
   const recoveryOkDelay = Duration(seconds: 4);
 
@@ -219,9 +219,9 @@ void main() {
 
   setUp(() {
     // This suite exercises retry-attempt ownership, not the production inbox
-    // timeout. Keep the deliberately stalled lookup shorter than the delayed
-    // deliverable OK so the intended owner/joiner ordering is deterministic
-    // even when recipient reads require full relay settlement (#8630).
+    // timeout. A short budget for the deliberately stalled lookup keeps each
+    // arm fast, even when recipient reads require full relay settlement
+    // (#8630).
     DmRepository.inboxResolutionBudget = const Duration(seconds: 1);
   });
   tearDown(() {
