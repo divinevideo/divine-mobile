@@ -45,7 +45,7 @@ class QuestApiError implements Exception {
   /// Parses a failed response. Never throws.
   ///
   /// A body that is not the documented error object yields
-  /// [QuestApiErrorCode.unknown], except that a 401 without a code yields
+  /// [QuestApiErrorCode.unknown]. A 401 without a recognized code yields
   /// [QuestApiErrorCode.unauthorized].
   factory QuestApiError.fromResponse(int statusCode, String body) {
     final error = _errorObject(body);

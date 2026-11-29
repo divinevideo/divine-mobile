@@ -11,7 +11,7 @@ The contract between the app and the 30 Days of Divine quest service (epic #1162
 
 Every request carries NIP-98 HTTP auth: a signed kind 27235 event in the `Authorization: Nostr <base64>` header. Its `u` tag is the full request URL, including the query string, and its `method` tag is the HTTP method. A request without valid auth gets `401` with code `unauthorized`.
 
-The account is the pubkey that signed the auth event. No endpoint takes an account in its path or body.
+The pubkey that signed the auth event identifies the account whose progress is read or changed. The referral body identifies the inviter only.
 
 ## Endpoints
 
@@ -32,6 +32,8 @@ Reports an app-confirmed quest as done. Body (`QuestReport`):
 ```
 
 The body carries only these two fields. The app never sends message content, recipients or group members, and the service stores only the quest id, the day and the time it was reported.
+
+App reports are self-attestations. Quest badges confer no privileges and do not establish that a reported action took place.
 
 | Status | Code | When |
 |---|---|---|
@@ -57,7 +59,7 @@ Records who invited this account. The app sends it once, after sign-up, when the
 | `410` | `referral_window_closed` | More than 24 hours have passed since the account was created. |
 | `422` | `self_referral` | The inviter is the account itself. |
 
-A referral is accepted only within 24 hours of account creation. It credits the inviter only once the invited account finishes its own day 1.
+A referral is accepted only within 24 hours of account creation. It credits the inviter after the invited account finishes its own day 1. Each invited account can count toward at most one invite quest for that inviter.
 
 Recording a referral never gates sign-up. Anyone can join without an invite link.
 
@@ -115,6 +117,7 @@ The example shows one day. A real body has all 30.
   - `app`: the app reports the quest through `/reports`.
   - `referral`: an invited friend joins and finishes their own day 1.
 - **`state`.** One of `locked`, `open` or `done`.
+- **`completedAt` / `onTime`.** A done quest carries its completion timestamp and whether it was completed on its own day. Incomplete quests have no completion timestamp and their on-time flag is false.
 - **`current` / `target`.** Present for counted quests.
 - **`params`.** Quest-specific values, such as a prompt or challenge id.
 - **`awards`.** Badge awards already published for the account. Each award has:
@@ -127,6 +130,7 @@ The example shows one day. A real body has all 30.
 ## Rules
 
 - **Unlocks.** Day 1 is the day the account joins. A new day unlocks at each local midnight after that.
+- **Protected accounts.** The service assigns alternative quest ids on days that would otherwise require an invite, a message, a group chat or a Rooms post. The substitutes count toward the same milestones and awards with no extra steps.
 - **Catch-up.** Any unlocked quest can be completed late. All 30 must be done within 45 days of joining to earn Ultimate Diviner.
 - **On time.** A quest is on time when it is completed before the local midnight after it unlocked. A 30/30 on-time run earns `ultimate_on_time` as well as `ultimate`.
 - **Milestones.** Week badges are awarded at 7, 14 and 21 completed quests, in any order of days.
@@ -142,10 +146,10 @@ Within `/v1`, changes are additive only, and a breaking change moves to `/v2`. T
 | A top-level or day field | Ignored. |
 | `status` | Read as `not_eligible`, which hides the quest. |
 | `state` | Read as `locked`, so the app never shows a day as done or open when it cannot interpret it. |
-| `confirmation` | Read as `unknown`. The day is still shown. |
-| `questId` | Kept as is. The app shows a generic card, and the quest can still be completed. |
+| `confirmation` | Read as `unknown`. The day is still shown. The service decides whether it accepts an app report. |
+| `questId` | Kept as is. The app shows a generic card and uses the server-assigned id and day when reporting an app-confirmed quest. |
 | An award `kind` | That award is dropped. The rest of the progress is kept. |
-| An error `code` | Read as `unknown`. A `401` without a code reads as `unauthorized`. |
+| An error `code` | Read as `unknown`. A `401` without a recognized code reads as `unauthorized`. |
 
 The app rejects a progress body as invalid, and treats it as a failed request, when any of these holds:
 

@@ -26,7 +26,7 @@ enum QuestConfirmation {
   referral,
 
   /// A confirmation method this app version does not know. The quest is still
-  /// shown and can still be reported.
+  /// shown. The service decides whether it accepts an app report.
   unknown,
 }
 
