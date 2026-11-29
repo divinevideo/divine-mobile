@@ -175,7 +175,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     try {
       await _sourceRepository.loadMore(_source);
       if (!_sourceEnded.isCompleted && _furthestIndex != null) {
-        await _refreshRanking();
+        await _refreshRankingReported();
       }
     } on Exception catch (error, stackTrace) {
       if (_disposed) return;
@@ -191,12 +191,24 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     }
   }
 
-  void _refreshRankingDetached() => runDetached(
-    _refreshRanking(),
-    'refresh playback ranking',
-    logName: 'RankedPlaybackFeedRepository',
-    category: LogCategory.video,
-  );
+  void _refreshRankingDetached() => unawaited(_refreshRankingReported());
+
+  /// Refreshes the ranking and completes once it settles, whether or not it
+  /// failed; a failure goes through [runDetached] rather than to the caller.
+  Future<void> _refreshRankingReported() {
+    final refresh = _refreshRanking();
+    runDetached(
+      refresh,
+      'refresh playback ranking',
+      logName: 'RankedPlaybackFeedRepository',
+      category: LogCategory.video,
+    );
+    return refresh.then<void>(
+      (_) {},
+      // runDetached has logged and, if reportable, reported it.
+      onError: (Object _, StackTrace _) {},
+    );
+  }
 
   Future<void> _refreshRanking() async {
     if (_disposed || _revoked) return;

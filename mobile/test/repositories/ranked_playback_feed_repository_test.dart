@@ -308,6 +308,45 @@ void main() {
         expect(lists.last, ranked);
       });
 
+      test(
+        'reports a ranking error raised while loading a page and completes',
+        () async {
+          final originalReporter = detachedFailureReporter;
+          addTearDown(() => detachedFailureReporter = originalReporter);
+          final reporter = _RecordingCrashReporter();
+          detachedFailureReporter = reporter;
+          var rankings = 0;
+          final repository = RankedPlaybackFeedRepository(
+            source: source,
+            sourceRepository: originalFeed(loadMore: () async {}),
+            initialVideoId: anchor.id,
+            loadRanking: (seed) async {
+              rankings++;
+              if (rankings > 1) throw StateError('ranking bug');
+              return [last];
+            },
+          );
+          addTearDown(repository.dispose);
+          await repository
+              .watchView(source)
+              .firstWhere((list) => list.length == 5 && list[2] == last);
+          expect(reporter.errors, isEmpty);
+
+          await repository.loadMore(source);
+          await pumpEventQueue();
+
+          expect(rankings, 2);
+          expect(
+            reporter.errors.single,
+            isA<Reportable<Object>>().having(
+              (error) => error.unwrap(),
+              'unwrap',
+              isA<StateError>(),
+            ),
+          );
+        },
+      );
+
       test('surfaces a programming error from a source page', () async {
         final repository = RankedPlaybackFeedRepository(
           source: source,
