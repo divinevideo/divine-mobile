@@ -190,4 +190,36 @@ void main() {
       });
     });
   });
+  group(SettingsSearchList, () {
+    testWidgets('keeps the safe-area padding of a plain list', (tester) async {
+      Future<double> scrollExtent(String? setting) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(800, 600),
+                padding: EdgeInsets.only(bottom: 34),
+              ),
+              child: SettingsSearchDestination(
+                setting: setting,
+                child: const SettingsSearchList(
+                  children: [SizedBox(height: 1000)],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent;
+      }
+
+      final plain = await scrollExtent(null);
+      expect(plain, greaterThan(400));
+      expect(await scrollExtent('target'), plain);
+    });
+  });
 }

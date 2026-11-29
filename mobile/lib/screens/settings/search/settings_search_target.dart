@@ -94,11 +94,20 @@ class SettingsSearchList extends StatelessWidget {
     if (SettingsSearchDestination.of(context) == null) {
       return ListView(padding: padding, children: children);
     }
+    // Match ListView, which pads by the safe area when given no padding.
+    final safeArea = MediaQuery.paddingOf(context);
     return SingleChildScrollView(
-      padding: padding,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+      padding:
+          padding ??
+          EdgeInsets.only(top: safeArea.top, bottom: safeArea.bottom),
+      child: MediaQuery.removePadding(
+        context: context,
+        removeTop: padding == null,
+        removeBottom: padding == null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
       ),
     );
   }
