@@ -199,8 +199,9 @@ class RelayManager {
 
   /// Whether an active publish needs to recover a dormant writer.
   bool get needsBackgroundPublishRecovery =>
-      _publishWriterRecovery != null ||
-      (_suspendedWriterUrl != null && !_hasConnectedWriter);
+      (_publishSpareDials.isNotEmpty ||
+          _configuredRelays.any(_isSuspendedWriter)) &&
+      !_hasConnectedWriter;
 
   /// Whether an eligible writable socket already has a handshake underway.
   bool get hasWritableRelayConnecting => _configuredRelays.any((url) {
@@ -545,52 +546,98 @@ class RelayManager {
   /// deadline, while late dial results continue updating their own relay
   /// status (#7091). A relay that is already being dialled is joined rather
   /// than redialled, so no sweep opens a second socket to it (#8991).
-  Future<void> retryDisconnectedRelays({bool forPublish = false}) async {
-    // Publish recovery can promote a spare while an idle sweep is already
-    // waiting on the retained relay. Keep ordinary retries in their sweep.
-    final fallback = forPublish ? _recoverSuspendedWriter() : null;
+  Future<void> retryDisconnectedRelays({
+    bool forPublish = false,
+    Duration? publishBudget,
+  }) async {
     final retry = _retryUnsuspendedRelays();
-    if (fallback == null) return retry;
-    await Future.any([
-      retry,
-      fallback.then<void>((connected) async {
-        if (!connected) await retry;
-      }),
-    ]);
+    if (!forPublish || !needsBackgroundPublishRecovery) return retry;
+
+    final budget = publishBudget != null && publishBudget < reconnectSweepBudget
+        ? publishBudget
+        : reconnectSweepBudget;
+    final deadline = clock.now().add(budget);
+    final recovery = _recoverSuspendedWriter(deadline);
+    // Either path may provide the first writer. An unsuccessful sweep must
+    // leave the other path the rest of the caller's reconnect budget.
+    await _waitUntil(
+      Future.any([
+        retry.then((_) async {
+          if (!_hasConnectedWriter) await recovery;
+        }),
+        recovery.then((connected) async {
+          if (!connected) await retry;
+        }),
+      ]),
+      deadline,
+      'Publish reconnect',
+    );
   }
 
-  Future<bool>? _publishWriterRecovery;
+  final _publishSpareDials = <String, Future<bool>>{};
+  int _suspensionGeneration = 0;
 
   bool get _hasConnectedWriter => _relayPool.activeRelays().any(
     (relay) =>
         _configuredRelays.contains(relay.url) && relay.relayStatus.writeAccess,
   );
 
-  String? get _suspendedWriterUrl => _configuredRelays.where((url) {
-    return _relayPool.isConnectionSuspended(url) &&
-        _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
-  }).firstOrNull;
+  bool _isSuspendedWriter(String url) =>
+      _relayPool.isConnectionSuspended(url) &&
+      _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
 
-  Future<bool>? _recoverSuspendedWriter() {
-    if (_disposed) return null;
-    final running = _publishWriterRecovery;
-    if (running != null) return running;
-    final url = _suspendedWriterUrl;
-    if (url == null || _hasConnectedWriter) return null;
+  Future<bool> _recoverSuspendedWriter(DateTime deadline) async {
+    // A promoted writer is no longer suspended. Concurrent publishes still
+    // join its dial before opening another spare.
+    final candidates = [
+      ..._publishSpareDials.keys,
+      ..._configuredRelays.where(_isSuspendedWriter),
+    ];
+    for (var index = 0; index < candidates.length; index++) {
+      if (_hasConnectedWriter) return true;
+      final remaining = deadline.difference(clock.now());
+      if (_disposed || remaining <= Duration.zero) break;
+      final url = candidates[index];
+      var dial = _publishSpareDials[url];
+      if (dial == null) {
+        if (!_isSuspendedWriter(url)) continue;
+        dial = _dialSuspendedWriter(url);
+        _publishSpareDials[url] = dial;
+      }
+      // Give each remaining candidate a chance within the one deadline. A
+      // late dial still owns its socket and is shared by subsequent callers.
+      if (await dial.timeout(
+        remaining ~/ (candidates.length - index),
+        onTimeout: () => false,
+      )) {
+        return true;
+      }
+    }
+    return _hasConnectedWriter;
+  }
 
-    // Replacing this socket releases its suspension. It remains eligible for
-    // retries while backgrounded so this upload can carry on.
-    final recovery =
-        _dial(
-              url,
-              failureMessage: 'Publish relay reconnection failed',
-            )
-            .then((connected) {
-              _notifyStatusChange();
-              return connected;
-            })
-            .whenComplete(() => _publishWriterRecovery = null);
-    return _publishWriterRecovery = recovery;
+  Future<bool> _dialSuspendedWriter(String url) async {
+    final generation = _suspensionGeneration;
+    final dial = _dial(
+      url,
+      failureMessage: 'Publish relay reconnection failed',
+    );
+    final replacement = _relayPool.getRelay(url);
+    try {
+      final connected = await dial;
+      // Replacing the socket released its suspension. If it refused the
+      // active write, leave it dormant for ordinary background retries.
+      if (!connected &&
+          generation == _suspensionGeneration &&
+          !_disposed &&
+          replacement != null) {
+        _relayPool.suspendIdleConnection(replacement);
+      }
+      return connected;
+    } finally {
+      final _ = _publishSpareDials.remove(url);
+      _notifyStatusChange();
+    }
   }
 
   Future<void> _retryUnsuspendedRelays() {
@@ -720,6 +767,7 @@ class RelayManager {
   /// Suspends spare relay sockets after the app has been backgrounded.
   void suspendIdleRelayConnections() {
     if (_disposed) return;
+    _suspensionGeneration++;
     final defaultUrl = normalizeRelayUrl(_config.defaultRelayUrl);
     final writableRelay = _relayPool
         .activeRelays()
@@ -741,6 +789,7 @@ class RelayManager {
 
   /// Releases background suspension before the normal foreground reconnect.
   void resumeIdleRelayConnections() {
+    _suspensionGeneration++;
     if (_disposed || !_relayPool.resumeConnections()) return;
     // A running background sweep excluded the suspended relays. Its result
     // cannot satisfy the next foreground redial.
@@ -952,29 +1001,29 @@ class RelayManager {
 
   Future<bool> _connectToRelay(String url) async {
     try {
-      // Create relay instance
+      final previous = _relayPool.getRelay(url);
       Relay relay;
       if (_relayFactory != null) {
         relay = _relayFactory(url);
       } else {
-        // The replacement may inherit unanswered publishes, so preserve the
-        // existing write policy when recreating its socket.
-        final previous = _relayPool.getRelay(url);
         relay = RelayBase(
           url,
           RelayStatus(
             url,
+            readAccess: previous?.relayStatus.readAccess ?? true,
             writeAccess: previous?.relayStatus.writeAccess ?? true,
+            alwaysAuth: previous?.relayStatus.alwaysAuth ?? false,
           ),
           channelFactory: _config.webSocketChannelFactory,
           diagnosticsSink: _diagnosticsSink,
         );
       }
 
-      // Remove the old (possibly dead) relay from the pool first so that
-      // add() doesn't short-circuit on a duplicate URL. Without this,
-      // a stale relay object stays in the pool and no events flow through.
-      _relayPool.remove(url);
+      // Transfer queued EVENTs before removing the old socket. add() would
+      // otherwise keep the old object for this URL and skip the new dial.
+      _relayPool
+        ..transferQueuedPublishesTo(relay)
+        ..remove(url);
 
       // Add to pool and connect – autoSubscribe resends the live
       // subscriptions, and the pool hands the new relay the one-shot reads,

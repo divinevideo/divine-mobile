@@ -49,6 +49,102 @@ class _DelayedSigner extends LocalNostrSigner {
 void main() {
   group('RelayPool background suspension', () {
     test(
+      'only a writable replacement for the same URL inherits unsent EVENTs',
+      () async {
+        const url = 'wss://spare.example.com';
+        RelayBase makeRelay(String url) => RelayBase(
+          url,
+          RelayStatus(url),
+          channelFactory: FakeWebSocketChannelFactory(),
+        );
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          makeRelay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final old = makeRelay(url);
+        expect(await pool.add(old), isTrue);
+        await pumpEventQueue();
+        final ordinary = [
+          'EVENT',
+          {'id': 'a' * 64},
+        ];
+        final gated = [
+          'EVENT',
+          {'id': 'b' * 64},
+        ];
+        final auth = [
+          'AUTH',
+          {'id': 'c' * 64},
+        ];
+        old.pendingMessages.addAll([ordinary, auth]);
+        old.pendingAuthedMessages.add(gated);
+
+        for (final ineligible in [
+          makeRelay('wss://other.example.com'),
+          makeRelay(url)..relayStatus.writeAccess = false,
+        ]) {
+          pool.transferQueuedPublishesTo(ineligible);
+          expect(ineligible.pendingMessages, isEmpty);
+          expect(ineligible.pendingAuthedMessages, isEmpty);
+          ineligible.dispose();
+        }
+
+        final replacement = makeRelay(url);
+        addTearDown(replacement.dispose);
+        pool.transferQueuedPublishesTo(replacement);
+        expect(replacement.pendingMessages, [ordinary]);
+        expect(replacement.pendingAuthedMessages, [gated]);
+        expect(old.pendingMessages, [auth]);
+        expect(old.pendingAuthedMessages, isEmpty);
+      },
+    );
+
+    for (final requiresAuth in [false, true]) {
+      test(
+        'retains a spare with one queued frame (AUTH: $requiresAuth)',
+        () async {
+          const url = 'wss://spare.example.com';
+          final factory = FakeWebSocketChannelFactory();
+          RelayBase makeRelay(String url) =>
+              RelayBase(url, RelayStatus(url), channelFactory: factory);
+          final nostr = Nostr(
+            LocalNostrSigner('01'.padLeft(64, '0')),
+            [],
+            makeRelay,
+          );
+          addTearDown(nostr.close);
+          final pool = nostr.relayPool;
+          final relay = makeRelay(url);
+          expect(await pool.add(relay), isTrue);
+          await pumpEventQueue();
+
+          final queue = requiresAuth
+              ? relay.pendingAuthedMessages
+              : relay.pendingMessages;
+          queue.add([
+            'EVENT',
+            {'id': 'a' * 64},
+          ]);
+          pool.suspendIdleConnections(retainUrls: {});
+          await pumpEventQueue();
+          expect(factory.lastChannel!.isClosed, isFalse);
+          expect(queue, hasLength(1));
+
+          queue.clear();
+          factory.lastChannel!.simulateMessage(
+            jsonEncode(['NOTICE', 'settled']),
+          );
+          await pumpEventQueue();
+          expect(factory.lastChannel!.isClosed, isTrue);
+          expect(pool.isConnectionSuspended(url), isTrue);
+        },
+      );
+    }
+
+    test(
       'drains a spare after an AUTH that started before suspension fails',
       () async {
         const url = 'wss://spare.example.com';

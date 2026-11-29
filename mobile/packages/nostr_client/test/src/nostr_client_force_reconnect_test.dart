@@ -11,6 +11,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 
 const _key = '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
@@ -178,6 +179,8 @@ class _Harness {
       temps.add(temp);
       return temp;
     });
+    unawaited(nostr.refreshPublicKey());
+    async.flushMicrotasks();
     final manager = RelayManager(
       config: RelayManagerConfig(
         defaultRelayUrl: relays.first,
@@ -319,6 +322,198 @@ void main() {
         },
       );
     }
+
+    group('configured writes after extended background', () {
+      setUp(() => SharedPreferences.setMockInitialValues({}));
+
+      for (final retainReader in [false, true]) {
+        final operations = <String, Future<bool> Function(NostrClient)>{
+          'frame-accepted event': (client) async =>
+              await client.publishEvent(_note('published.example'))
+                  is PublishSuccess,
+          'deletion': (client) async =>
+              await client.deleteEvent('a' * 64) != null,
+          'profile': (client) async =>
+              await client.sendProfileAwaitOk(
+                    profileContent: {'name': 'fixture'},
+                  )
+                  is PublishSuccess,
+        };
+        for (final operation in operations.entries) {
+          test(
+            '${operation.key} reaches a spare (reader: $retainReader)',
+            () {
+              fakeAsync((async) {
+                final harness = _Harness.start(
+                  async,
+                  relays: [
+                    if (retainReader) _readOnlyUrl,
+                    _poolUrl,
+                    _otherPoolUrl,
+                  ],
+                  readOnly: {if (retainReader) _readOnlyUrl},
+                  failRedial: {_poolUrl},
+                );
+                final client = harness.client;
+                addTearDown(client.dispose);
+                client.suspendIdleRelayConnections();
+                unawaited(harness.latest(_poolUrl).disconnect());
+                async.flushMicrotasks();
+                expect(
+                  harness.latest(_otherPoolUrl).relayStatus.connected,
+                  ClientConnected.disconnect,
+                );
+                bool? published;
+                unawaited(
+                  operation
+                      .value(client)
+                      .then<void>((value) => published = value),
+                );
+                async.elapse(_answerDelay);
+                expect(published, isTrue);
+                expect(harness.latest(_otherPoolUrl).events, hasLength(1));
+                if (retainReader) {
+                  expect(harness.latest(_readOnlyUrl).events, isEmpty);
+                }
+              });
+            },
+          );
+        }
+      }
+
+      test(
+        'shares a stalled spare and tries the next within the publish budget',
+        () {
+          fakeAsync((async) {
+            const available = 'wss://available.example';
+            final stalled = Completer<void>();
+            final harness = _Harness.start(
+              async,
+              relays: [_poolUrl, _otherPoolUrl, available],
+              failRedial: {_poolUrl},
+              redialGates: {_otherPoolUrl: stalled.future},
+            );
+            addTearDown(harness.client.dispose);
+            harness.client.suspendIdleRelayConnections();
+            unawaited(harness.latest(_poolUrl).disconnect());
+            async.flushMicrotasks();
+            final accepted = <List<String>>[];
+            for (final content in [
+              'wss://first.example',
+              'wss://second.example',
+            ]) {
+              unawaited(
+                harness.client
+                    .publishEventAwaitOk(
+                      _note(content),
+                      timeout: const Duration(seconds: 12),
+                    )
+                    .then((outcome) => accepted.add(outcome.acceptedBy)),
+              );
+            }
+            async.flushMicrotasks();
+            expect(harness.dialled[_otherPoolUrl], hasLength(2));
+            expect(harness.dialled[available], hasLength(1));
+
+            async.elapse(const Duration(seconds: 12));
+            expect(accepted, [
+              [available],
+              [available],
+            ]);
+            expect(harness.dialled[available], hasLength(2));
+            expect(harness.latest(available).events, hasLength(2));
+            stalled.complete();
+            async.flushMicrotasks();
+          });
+        },
+      );
+
+      test('a spare promoted after a publish keeps both outbound queues', () {
+        fakeAsync((async) {
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl],
+            failRedial: {_poolUrl},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          async.flushMicrotasks();
+          final suspended = harness.latest(_otherPoolUrl);
+          expect(suspended.relayStatus.connected, ClientConnected.disconnect);
+          final queued = _note('wss://queued.example');
+          final gated = _note('wss://gated.example');
+          suspended.pendingMessages.add(['EVENT', queued.toJson()]);
+          suspended.pendingAuthedMessages.add(['EVENT', gated.toJson()]);
+
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          async.elapse(_answerDelay);
+          expect(publish.outcome?.acceptedBy, [_otherPoolUrl]);
+          final replacement = harness.latest(_otherPoolUrl);
+          expect(replacement.events, contains(queued.id));
+          expect(replacement.events, isNot(contains(gated.id)));
+          expect(replacement.pendingAuthedMessages, [
+            ['EVENT', gated.toJson()],
+          ]);
+        });
+      });
+
+      test('a spare failing after foreground can still reconnect', () {
+        fakeAsync((async) {
+          final stalled = Completer<void>();
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl],
+            failRedial: {_poolUrl, _otherPoolUrl},
+            redialGates: {_otherPoolUrl: stalled.future},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          expect(harness.dialled[_otherPoolUrl], hasLength(2));
+
+          harness.client.resumeIdleRelayConnections();
+          stalled.complete();
+          async.flushMicrotasks();
+          expect(publish.outcome?.failed, isTrue);
+          unawaited(harness.client.retryDisconnectedRelays());
+          async.flushMicrotasks();
+          expect(harness.dialled[_otherPoolUrl], hasLength(3));
+        });
+      });
+
+      test('continues to another suspended writer after the first refuses', () {
+        fakeAsync((async) {
+          const available = 'wss://available.example';
+          const unused = 'wss://unused.example';
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl, available, unused],
+            failRedial: {_poolUrl, _otherPoolUrl},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          async.elapse(_answerDelay);
+          expect(publish.outcome?.acceptedBy, [available]);
+          expect(harness.latest(available).events, hasLength(1));
+          expect(harness.dialled[unused], hasLength(1));
+
+          unawaited(harness.client.retryDisconnectedRelays());
+          async.flushMicrotasks();
+          expect(
+            harness.dialled[_otherPoolUrl],
+            hasLength(2),
+            reason: 'A failed active promotion stays dormant on idle retries',
+          );
+        });
+      });
+    });
 
     test('uses the handshaking socket without opening a second dial', () async {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

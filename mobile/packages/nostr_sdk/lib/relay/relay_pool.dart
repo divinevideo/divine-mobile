@@ -4565,6 +4565,34 @@ class RelayPool {
     }
   }
 
+  /// Moves unsent EVENTs across a socket replacement on the same configured
+  /// URL. Keep AUTH-gated events in their queue. Challenge responses belong
+  /// to the old socket, and saved subscriptions follow their own replay path.
+  void transferQueuedPublishesTo(Relay replacement) {
+    final old = _relays[replacement.url];
+    if (old == null ||
+        identical(old, replacement) ||
+        !old.relayStatus.writeAccess ||
+        !replacement.relayStatus.writeAccess) {
+      return;
+    }
+    bool isEvent(List<dynamic> frame) => frame.firstOrNull == 'EVENT';
+    replacement.pendingMessages.addAll(old.pendingMessages.where(isEvent));
+    replacement.pendingAuthedMessages.addAll(
+      old.pendingAuthedMessages.where(isEvent),
+    );
+    old.pendingMessages.removeWhere(isEvent);
+    old.pendingAuthedMessages.removeWhere(isEvent);
+  }
+
+  /// Restores a failed background promotion to the idle drain. A late
+  /// completion cannot suspend a newer socket registered for the same URL.
+  void suspendIdleConnection(Relay relay) {
+    if (_closed || !identical(_relays[relay.url], relay)) return;
+    _backgroundDraining.add(relay);
+    _finishBackgroundDrain(relay);
+  }
+
   Future<T> _afterRelayWork<T>(
     Relay relay,
     Future<T> work, {
