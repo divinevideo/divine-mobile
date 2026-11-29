@@ -87,6 +87,26 @@ void main() {
       }
     });
 
+    test('folds letters that do not decompose into a base and a mark', () {
+      for (final (title, query) in [
+        ('Chủ đề', 'chu de'),
+        ('Łódź', 'lodz'),
+        ('Søren', 'soren'),
+        ('Straße', 'strasse'),
+        ('Kısa', 'kisa'),
+      ]) {
+        final entry = SettingsSearchEntry(
+          id: title,
+          title: title,
+          breadcrumb: 'Settings',
+        );
+        cubit
+          ..updateEntries([entry])
+          ..search(query);
+        expect(cubit.state.results, [entry], reason: '$query -> $title');
+      }
+    });
+
     test('matches CJK substrings without requiring word boundaries', () {
       const entry = SettingsSearchEntry(
         id: 'language',
