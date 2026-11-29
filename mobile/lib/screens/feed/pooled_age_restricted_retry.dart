@@ -215,6 +215,12 @@ Future<void> autoRetryAgeRestrictedPooledVideo({
           return;
         }
         if (outcome.status != VideoRetryResult.played) {
+          Log.warning(
+            'Automatic age-gated playback retry ${outcome.status.name} for '
+            'event ${video.id}; errorType=${outcome.errorType}',
+            name: _logName,
+            category: LogCategory.video,
+          );
           if (!_isUnavailableAfterViewerAuth(outcome)) return;
           playbackStatusCubit.markAuthRetryExhausted(video.id);
           playbackStatusCubit.report(video.id, PlaybackStatus.unavailable);
