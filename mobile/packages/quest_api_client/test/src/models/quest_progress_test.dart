@@ -73,6 +73,28 @@ void main() {
       });
     });
 
+    group('equality', () {
+      test('two parses of the same document are equal', () {
+        expect(
+          QuestProgress.fromJson(loadFixture('progress_completed.json')),
+          equals(
+            QuestProgress.fromJson(loadFixture('progress_completed.json')),
+          ),
+        );
+      });
+
+      test('differs when a day changes', () {
+        final json = loadFixtureMap('progress_active.json');
+        final changed = loadFixtureMap('progress_active.json');
+        _days(changed)[2]['current'] = 3;
+
+        expect(
+          QuestProgress.fromJson(changed),
+          isNot(equals(QuestProgress.fromJson(json))),
+        );
+      });
+    });
+
     group('forward compatibility', () {
       test('keeps an unknown quest id', () {
         final progress = QuestProgress.fromJson(
@@ -161,6 +183,17 @@ void main() {
           ..['day'] = '3';
 
         expect(QuestDay.fromJson(day), isNull);
+      });
+    });
+    group('equality', () {
+      test('differs when the on-time mark differs', () {
+        final day = _days(loadFixtureMap('progress_active.json')).first;
+
+        expect(
+          QuestDay.fromJson(Map.of(day)..['onTime'] = false),
+          isNot(equals(QuestDay.fromJson(day))),
+        );
+        expect(QuestDay.fromJson(Map.of(day)), equals(QuestDay.fromJson(day)));
       });
     });
   });

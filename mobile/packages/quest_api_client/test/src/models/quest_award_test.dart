@@ -67,6 +67,19 @@ void main() {
         expect(QuestAward.fromJson(json), isNull);
       });
 
+      test('compares awards by value', () {
+        final award = _awards(loadFixtureMap('progress_completed.json')).first;
+
+        expect(
+          QuestAward.fromJson(Map.of(award)),
+          equals(QuestAward.fromJson(award)),
+        );
+        expect(
+          QuestAward.fromJson(Map.of(award)..['kind'] = 'week_2'),
+          isNot(equals(QuestAward.fromJson(award))),
+        );
+      });
+
       test('returns null when awardedAt is missing', () {
         final json = Map.of(
           _awards(loadFixtureMap('progress_completed.json')).first,
