@@ -7,7 +7,10 @@ import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
+import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:rxdart/rxdart.dart';
 
 VideoEvent _video(String id, {String? stableId}) => VideoEvent(
@@ -19,6 +22,23 @@ VideoEvent _video(String id, {String? stableId}) => VideoEvent(
   videoUrl: 'https://media.divine.video/$id.mp4',
   vineId: stableId,
 );
+
+class _RecordingCrashReporter implements CrashReporter {
+  final errors = <Object>[];
+
+  @override
+  Future<void> setCustomKey(String key, Object value) async {}
+
+  @override
+  void log(String message) {}
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stack, {
+    String? reason,
+  }) async => errors.add(error);
+}
 
 void main() {
   group(RankedPlaybackFeedRepository, () {
@@ -170,7 +190,7 @@ void main() {
         source: source,
         sourceRepository: originalFeed(),
         initialVideoId: anchor.id,
-        loadRanking: (seed) async => throw StateError('offline'),
+        loadRanking: (seed) async => throw TimeoutException('offline'),
       );
       addTearDown(repository.dispose);
       expect(
@@ -181,6 +201,47 @@ void main() {
       );
       await pumpEventQueue();
       expect(await repository.watchView(source).first, original);
+    });
+
+    test('reports a programming error from the ranking loader', () async {
+      final originalReporter = detachedFailureReporter;
+      addTearDown(() => detachedFailureReporter = originalReporter);
+      final reporter = _RecordingCrashReporter();
+      detachedFailureReporter = reporter;
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) async => throw StateError('ranking bug'),
+      );
+      addTearDown(repository.dispose);
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+      await pumpEventQueue();
+
+      expect(
+        reporter.errors.single,
+        isA<Reportable<Object>>().having(
+          (error) => error.unwrap(),
+          'unwrap',
+          isA<StateError>(),
+        ),
+      );
+      expect(await repository.watchView(source).first, original);
+    });
+
+    test('surfaces a programming error from a source page', () async {
+      final repository = RankedPlaybackFeedRepository(
+        source: source,
+        sourceRepository: originalFeed(
+          loadMore: () async => throw StateError('source bug'),
+        ),
+        initialVideoId: anchor.id,
+        loadRanking: (seed) async => [last],
+      );
+      addTearDown(repository.dispose);
+      await repository.watchView(source).firstWhere((list) => list.isNotEmpty);
+
+      await expectLater(repository.loadMore(source), throwsStateError);
     });
 
     test('uses a reached replay when ranking the next source page', () async {

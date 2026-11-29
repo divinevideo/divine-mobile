@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:feed_repository/feed_repository.dart';
 import 'package:models/models.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_identity.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -104,7 +105,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
       _furthestIndex = anchor;
       _seedVideoId = videos[anchor].id;
       _reachedIds.add(videos[anchor].id);
-      unawaited(_refreshRanking());
+      _refreshRankingDetached();
       return;
     }
     _reorder();
@@ -170,10 +171,11 @@ class RankedPlaybackFeedRepository implements FeedRepository {
       if (!_sourceEnded.isCompleted && _furthestIndex != null) {
         await _refreshRanking();
       }
-    } on Object catch (error, stackTrace) {
+    } on Exception catch (error, stackTrace) {
       if (_disposed) return;
       Log.warning(
-        'Playback source page unavailable (${error.runtimeType})',
+        'Playback source page unavailable for ${_source.runtimeType} '
+        '(${error.runtimeType})',
         name: 'RankedPlaybackFeedRepository',
         category: LogCategory.video,
         stackTrace: stackTrace,
@@ -182,6 +184,13 @@ class RankedPlaybackFeedRepository implements FeedRepository {
       if (!_disposed && !_sourceEnded.isCompleted) _videos.add(_videos.value);
     }
   }
+
+  void _refreshRankingDetached() => runDetached(
+    _refreshRanking(),
+    'refresh playback ranking',
+    logName: 'RankedPlaybackFeedRepository',
+    category: LogCategory.video,
+  );
 
   Future<void> _refreshRanking() async {
     if (_disposed || _revoked) return;
@@ -206,10 +215,11 @@ class RankedPlaybackFeedRepository implements FeedRepository {
       if (_disposed || _revoked || _rankingRefreshPending) return;
       _ranking = ranked.map((video) => video.feedDedupKey).toList();
       _reorder();
-    } on Object catch (error, stackTrace) {
+    } on Exception catch (error, stackTrace) {
       if (_disposed) return;
       Log.warning(
-        'Playback recommendations unavailable (${error.runtimeType})',
+        'Playback recommendations unavailable for ${_source.runtimeType} '
+        '(${error.runtimeType})',
         name: 'RankedPlaybackFeedRepository',
         category: LogCategory.video,
         stackTrace: stackTrace,
@@ -244,7 +254,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     switch (feedback) {
       case ClassicFeedInteraction(signal: ClassicFeedSignal.positive):
         _seedVideoId = feedback.videoId;
-        unawaited(_refreshRanking());
+        _refreshRankingDetached();
       case ClassicFeedInteraction(
         signal: ClassicFeedSignal.completed || ClassicFeedSignal.replay,
       ):
@@ -252,7 +262,7 @@ class RankedPlaybackFeedRepository implements FeedRepository {
       case ClassicFeedInteraction(signal: ClassicFeedSignal.less) ||
           ClassicFeedInteractionRetracted():
         if (_seedVideoId == feedback.videoId) _seedVideoId = null;
-        unawaited(_refreshRanking());
+        _refreshRankingDetached();
       case ClassicFeedInteraction(signal: ClassicFeedSignal.skip):
         if (_seedVideoId == feedback.videoId) _seedVideoId = null;
     }
