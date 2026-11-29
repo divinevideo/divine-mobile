@@ -86,6 +86,10 @@ const _maxConcurrentCacheDownloads = 1;
 /// - An [initialIndex] for starting playback position
 /// - A [MediaCacheManager] for cache resolution and background caching
 /// - An optional [BlossomAuthService] for authenticated content caching
+/// - An optional `onVideosFiltered` callback, called for each source list
+///   with the videos that survived filtering
+/// - An optional `onPlayableVideosChanged` callback, called whenever the
+///   playable list is replaced, with the clip then active
 ///
 /// The source BLoC/provider remains the single source of truth for the video
 /// list. This BLoC only manages fullscreen-specific state (current index,

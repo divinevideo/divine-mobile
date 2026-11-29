@@ -10,13 +10,18 @@ import 'package:openvine/utils/video_identity.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Reads video ranks from the recommendation service for the active viewer.
+/// Loads videos in recommendation order, seeded by the given video id when it
+/// is not null. Only their order is used; an empty list clears the ranking.
 typedef PlaybackRankingLoader = Future<List<VideoEvent>> Function(
   String? seedVideoId,
 );
 
 /// Reorders available source videos while preserving reached and prepared clips.
 class RankedPlaybackFeedRepository implements FeedRepository {
+  /// Ranks [sourceRepository]'s videos for [source] around [initialVideoId].
+  ///
+  /// [feedback] reseeds or refreshes the ranking only for videos the viewer
+  /// has reached. Any [privacyChanges] event revokes ranking for good.
   RankedPlaybackFeedRepository({
     required ViewSource source,
     required FeedRepository sourceRepository,
@@ -149,7 +154,8 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     return previous.elementAtOrNull(furthest + 1);
   }
 
-  /// Records whether the current source emission has any playable videos.
+  /// Records the bloc's filter result for this repository's latest list, and
+  /// ends the feed once a finished source has nothing playable.
   void recordFilterResult(List<VideoEvent> source, List<VideoEvent> playable) {
     _filterInput = source;
     _filterResultWasEmpty = playable.isEmpty;
@@ -227,7 +233,8 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     }
   }
 
-  /// Preserves positions already reached in the player.
+  /// Marks [video] reached: later reorders keep it and every clip above it in
+  /// place, and its feedback can reseed the ranking.
   void activateVideo(VideoEvent video) {
     final furthest = _furthestIndex;
     if (furthest == null) return;
@@ -269,7 +276,8 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     }
   }
 
-  /// Restores the source order for unseen videos and discards late ranks.
+  /// Stops ranking for good: videos after the prepared clip return to source
+  /// order, and rankings still in flight are ignored.
   void revokeRanking() {
     if (_disposed || _revoked) return;
     _revoked = true;
@@ -278,7 +286,8 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     _reorder();
   }
 
-  /// Stops observing the source and rejects concurrent recommendation reads.
+  /// Stops observing the source, closes the feed streams, and ignores rankings
+  /// still in flight.
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
