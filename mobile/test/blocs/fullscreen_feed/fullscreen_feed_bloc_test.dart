@@ -96,6 +96,10 @@ void main() {
       UnavailableVideoFilter? unavailableFilter,
       FeedTuningRepository? feedTuningRepository,
       void Function(ClassicFeedFeedback)? recommendationFeedback,
+      void Function(List<VideoEvent> source, List<VideoEvent> playable)?
+      onVideosFiltered,
+      void Function(List<VideoEvent> videos, VideoEvent? activeVideo)?
+      onPlayableVideosChanged,
     }) => FullscreenFeedBloc(
       videosStream: videosController.stream,
       initialIndex: initialIndex,
@@ -112,6 +116,8 @@ void main() {
       unavailableFilter: unavailableFilter,
       feedTuningRepository: feedTuningRepository,
       recommendationFeedback: recommendationFeedback,
+      onVideosFiltered: onVideosFiltered,
+      onPlayableVideosChanged: onPlayableVideosChanged,
     );
 
     ConfirmVideoUnavailable confirmerWith(
@@ -563,6 +569,28 @@ void main() {
     });
 
     group('FullscreenFeedStarted', () {
+      test('reports each source list with what survived filtering', () async {
+        final hidden = createTestVideo('hidden');
+        final kept = createTestVideo('kept');
+        final reports = <(List<VideoEvent>, List<VideoEvent>)>[];
+        final bloc = createBloc(
+          hideFilter: (video) => video == hidden,
+          onVideosFiltered: (source, playable) =>
+              reports.add((source, playable)),
+        );
+        addTearDown(bloc.close);
+        bloc.add(const FullscreenFeedStarted());
+        await pumpEventQueue();
+        final incoming = [hidden, kept];
+
+        videosController.add(incoming);
+        await pumpEventQueue();
+
+        expect(reports, hasLength(1));
+        expect(reports.single.$1, same(incoming));
+        expect(reports.single.$2, [kept]);
+      });
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'updates canLoadMore from hasMoreStream',
         build: () => createBloc(
@@ -1425,6 +1453,23 @@ void main() {
     });
 
     group('FullscreenFeedIndexChanged', () {
+      test('reports no playable-list change for an index change', () async {
+        var reports = 0;
+        final bloc = createBloc(onPlayableVideosChanged: (_, _) => reports++);
+        addTearDown(bloc.close);
+        bloc.add(const FullscreenFeedStarted());
+        await pumpEventQueue();
+        videosController.add([createTestVideo('a'), createTestVideo('b')]);
+        await pumpEventQueue();
+        expect(reports, 1);
+
+        bloc.add(const FullscreenFeedIndexChanged(1));
+        await pumpEventQueue();
+
+        expect(bloc.state.currentIndex, 1);
+        expect(reports, 1);
+      });
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'updates currentIndex',
         build: createBloc,
@@ -2385,6 +2430,34 @@ void main() {
     });
 
     group('FullscreenFeedVideoRemoved', () {
+      test(
+        'reports the playable list and its new active clip after a removal',
+        () async {
+          final reports = <(List<String>, String?)>[];
+          final bloc = createBloc(
+            onPlayableVideosChanged: (videos, active) => reports.add((
+              videos.map((video) => video.id).toList(),
+              active?.id,
+            )),
+          );
+          addTearDown(bloc.close);
+          bloc.add(const FullscreenFeedStarted());
+          await pumpEventQueue();
+          videosController.add([
+            createTestVideo('a'),
+            createTestVideo('b'),
+            createTestVideo('c'),
+          ]);
+          await pumpEventQueue();
+
+          bloc.add(const FullscreenFeedVideoRemoved('a'));
+          await pumpEventQueue();
+
+          expect(reports.last.$1, ['b', 'c']);
+          expect(reports.last.$2, 'b');
+        },
+      );
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'removes the video from state.videos and clamps the current index',
         build: () => createBloc(initialIndex: 1),

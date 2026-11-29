@@ -721,6 +721,11 @@ void main() {
               pubkey: testPubkey,
               videoUrl: 'https://example.com/video4.mp4',
             ),
+            createTestVideoEvent(
+              id: '9' * 64,
+              pubkey: testPubkey,
+              videoUrl: 'https://example.com/video5.mp4',
+            ),
           ];
           final hidden = createTestVideoEvent(
             id: 'f' * 64,
@@ -734,15 +739,15 @@ void main() {
           );
           final recommendation = Completer<HomeFeedResult>();
           final repository = _MockDiscoveryVideosRepository();
-          when(
-            () => repository.getVideoDiscoveryPage(
-              userPubkey: _classicsViewer,
-              limit: 50,
-              seedVideoId: grid.first.id,
-              preferredLanguages: any(named: 'preferredLanguages'),
-              viewerCountry: any(named: 'viewerCountry'),
-            ),
-          ).thenAnswer((_) => recommendation.future);
+          Future<HomeFeedResult> discovery() =>
+              repository.getVideoDiscoveryPage(
+                userPubkey: _rankedViewer,
+                limit: 50,
+                seedVideoId: grid.first.id,
+                preferredLanguages: any(named: 'preferredLanguages'),
+                viewerCountry: any(named: 'viewerCountry'),
+              );
+          when(discovery).thenAnswer((_) => recommendation.future);
           final mediaCache = createMockMediaCacheManager();
           when(
             () => mediaCache.cacheFileCancellable(
@@ -766,8 +771,13 @@ void main() {
                 mockMediaCacheManager: mediaCache,
                 additionalOverrides: [
                   confirmedNotProtectedMinorProvider.overrideWithValue(true),
-                  nostrSessionProvider.overrideWith(_KnownViewerSession.new),
+                  nostrSessionProvider.overrideWith(
+                    _SwitchableViewerSession.new,
+                  ),
                   analyticsServiceProvider.overrideWithValue(analytics),
+                  geoBlockingServiceProvider.overrideWithValue(
+                    _GeoHint()..complete(),
+                  ),
                   pendingActionServiceProvider.overrideWithValue(null),
                   videosRepositoryProvider.overrideWithValue(repository),
                   videoEventServiceProvider.overrideWithValue(videoService),
@@ -799,15 +809,16 @@ void main() {
           recommendation.complete(
             HomeFeedResult(videos: [unrelated, grid.last]),
           );
-          // The real preference helper allows up to 250 ms for a country hint.
-          await tester.pump(const Duration(milliseconds: 250));
           await tester.pump();
-          expect(
-            nativeFeed(tester).videos,
-            removeIndex == null
-                ? [grid[0], grid[1], grid[3], grid[2]]
-                : playable,
-          );
+          await tester.pump();
+          verify(discovery).called(1);
+          // The ranked clip moves up behind the active and prepared clips.
+          expect(nativeFeed(tester).videos, [
+            playable[0],
+            playable[1],
+            grid.last,
+            ...playable.skip(2).where((video) => video != grid.last),
+          ]);
           expect(bloc.state.currentVideo, playable.first);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
@@ -1125,6 +1136,9 @@ void main() {
                 confirmedNotProtectedMinorProvider.overrideWithValue(true),
                 nostrSessionProvider.overrideWith(_KnownViewerSession.new),
                 analyticsServiceProvider.overrideWithValue(analytics),
+                geoBlockingServiceProvider.overrideWithValue(
+                  _GeoHint()..complete(),
+                ),
                 pendingActionServiceProvider.overrideWithValue(null),
                 videosRepositoryProvider.overrideWithValue(repository),
                 videoEventServiceProvider.overrideWithValue(videoService),
@@ -1156,7 +1170,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(nativeFeed(tester).videos, videos);
-        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pump();
         verifyNever(
           () => repository.getVideoDiscoveryPage(
             userPubkey: any(named: 'userPubkey'),
