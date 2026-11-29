@@ -152,7 +152,7 @@ The app rejects a progress body as invalid, and treats it as a failed request, w
 - it is not a JSON object
 - `version` is missing or not an integer
 - `status` is missing or not a string
-- `status` is `active` and `today` is missing or not an integer
+- `status` is `active` and `today` is missing or outside the integer range 1 to 45
 - `days` is missing when the status needs it, or does not hold days 1 to 30 exactly once each
 - any day has a missing or non-integer `day`, or a missing or empty `questId`
 

@@ -25,6 +25,8 @@ enum QuestStatus {
 /// The number of days in the quest calendar.
 const int questDayCount = 30;
 
+const _questWindowDays = 45;
+
 /// An account's 30 Days of Divine progress, as the quest service reports it.
 @immutable
 class QuestProgress extends Equatable {
@@ -75,17 +77,21 @@ class QuestProgress extends Equatable {
   /// Parses the progress response body.
   ///
   /// Returns `null` when [json] is not a valid progress document: a non-object
-  /// root, a missing status, an active status without `today`, or `days` that
-  /// are not exactly 1 to [questDayCount], once each. An unknown status reads
-  /// as [QuestStatus.notEligible], and only that and [QuestStatus.holdout] may
-  /// omit `days` or send it empty.
+  /// root, a missing status, an active status without a valid `today`, or
+  /// `days` that are not exactly 1 to [questDayCount], once each. An unknown
+  /// status reads as [QuestStatus.notEligible]. Only that status and
+  /// [QuestStatus.holdout] may omit `days` or send it empty.
   static QuestProgress? fromJson(Object? json) {
     if (json is! Map<String, Object?>) return null;
     final version = json['version'];
     final status = _statusFromWire(json['status']);
     if (version is! int || status == null) return null;
-    final today = json['today'];
-    if (status == QuestStatus.active && today is! int) return null;
+    int? today;
+    if (status == QuestStatus.active) {
+      final value = json['today'];
+      if (value is! int || value < 1 || value > _questWindowDays) return null;
+      today = value;
+    }
     final rawDays = json['days'];
     final List<QuestDay>? days;
     if (_mayOmitDays(status) && (rawDays == null || _isEmptyList(rawDays))) {
@@ -98,7 +104,7 @@ class QuestProgress extends Equatable {
       version: version,
       status: status,
       joinedAt: parseUtc(json['joinedAt']),
-      today: today is int ? today : null,
+      today: today,
       deadline: parseUtc(json['deadline']),
       days: days,
       awards: _parseAwards(json['awards']),

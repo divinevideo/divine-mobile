@@ -71,6 +71,27 @@ void main() {
 
         expect(QuestProgress.fromJson(json), isNull);
       });
+
+      test('rejects active day numbers outside the 45-day window', () {
+        for (final today in [0, 46]) {
+          final json = loadFixtureMap('progress_active.json')
+            ..['today'] = today;
+
+          expect(QuestProgress.fromJson(json), isNull, reason: 'day $today');
+        }
+      });
+
+      test('accepts active day numbers during the catch-up window', () {
+        final json = loadFixtureMap('progress_active.json')..['today'] = 45;
+
+        expect(QuestProgress.fromJson(json)!.today, equals(45));
+      });
+
+      test('ignores today when progress is no longer active', () {
+        final json = loadFixtureMap('progress_expired.json')..['today'] = 45;
+
+        expect(QuestProgress.fromJson(json)!.today, isNull);
+      });
     });
 
     group('equality', () {
