@@ -684,6 +684,51 @@ void main() {
       );
     });
 
+    test("turning DM alerts off and on again keeps another device's "
+        'registered hash', () async {
+      // Device B registered hB; this device only knows its own hA.
+      remote = {'hA', 'hB'};
+      final subject = service(debounce: Duration.zero);
+      local.add((owner: owner, hashes: {'hA'}));
+      await pumpEventQueue();
+      expect(published, isEmpty, reason: 'nothing changed on the relay');
+
+      await subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        false,
+      );
+      await pumpEventQueue();
+      await subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        true,
+      );
+      await pumpEventQueue();
+
+      expect(
+        published,
+        equals([
+          ['hA', 'hB'],
+          ['hA', 'hB'],
+        ]),
+      );
+    });
+
+    test('holds a publish with DM alerts off while the published list '
+        'cannot be read', () async {
+      remote = {'hB'};
+      remoteReadable = false;
+      final subject = service();
+
+      await subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        false,
+      );
+      await pumpEventQueue();
+
+      expect(published, isEmpty);
+      expect(store.dirty[owner]?.directMessagesEnabled, isFalse);
+    });
+
     test('publishes nothing when the published list already matches', () {
       fakeAsync((async) {
         remote = {'h1', 'h2'};

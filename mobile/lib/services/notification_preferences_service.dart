@@ -462,10 +462,11 @@ class NotificationPreferencesService {
   }
 
   /// Runs [publish] after any publication already running for [pubkey], so
-  /// kind-3083 events stay ordered.
-  Future<bool> _serializePublication(
+  /// kind-3083 events stay ordered. Every publication goes through here: the
+  /// dirty outbox drain and the push-ticket republish alike.
+  Future<T> _serializePublication<T>(
     String pubkey,
-    Future<bool> Function() publish,
+    Future<T> Function() publish,
   ) {
     final previous = _publications[pubkey];
     final result = () async {
@@ -487,13 +488,19 @@ class NotificationPreferencesService {
     return result;
   }
 
-  /// Publishes [preferences], with the registered DM push-ticket hashes
-  /// while DM alerts are on.
+  /// Publishes [preferences] with the registered DM push-ticket hashes.
   ///
   /// The hashes are the union of this device's set and the latest published
   /// list, minus blocked and muted peers, so two devices never erase each
-  /// other's tickets. Fails closed: when the published list or the block list
-  /// cannot be read, nothing is published.
+  /// other's tickets. They are carried with DM alerts off too: each 3083
+  /// replaces the last, so a publish without them would drop the other
+  /// devices' tickets, and re-enabling alerts would read back an empty list.
+  ///
+  /// Fails closed whatever the alert setting: when the published list cannot
+  /// be read, nothing is published and the preferences stay dirty for the
+  /// readiness-driven retry, since publishing without the read-back would
+  /// erase tickets this device never saw. With alerts on, an unknown block
+  /// list holds the publish too.
   ///
   /// With [skipUnchanged], a hash set equal to the published one is recorded
   /// as delivered without publishing: kind 3083 is a regular event, so an
@@ -504,13 +511,17 @@ class NotificationPreferencesService {
     bool skipUnchanged = false,
   }) async {
     final dmTickets = _dmTickets;
-    if (dmTickets == null || !preferences.directMessagesEnabled) {
-      return _publishPreferences(pubkey, preferences);
-    }
+    if (dmTickets == null) return _publishPreferences(pubkey, preferences);
     final local = _localTicketHashes[pubkey];
     final published = await dmTickets.readPublished(pubkey);
     if (published == null) return false;
-    final hidden = await dmTickets.hiddenHashes(pubkey);
+    // With alerts off an unknown block list holds nothing back: no alert can
+    // fire, and the union adds no hash the published list lacked, because
+    // the local set is only known once the block list was. With alerts on it
+    // must be known, so a blocked contact's hash is removed.
+    final hidden =
+        await dmTickets.hiddenHashes(pubkey) ??
+        (preferences.directMessagesEnabled ? null : const <String>{});
     if (hidden == null) return false;
     final hashes = {...published, ...?local}..removeAll(hidden);
     if (skipUnchanged &&
@@ -866,8 +877,7 @@ class NotificationPreferencesService {
     final owner = _accountPreferences?.captureWrite();
     bool isCurrent() =>
         !_disposed && _currentPubkey() == pubkey && (owner?.isCurrent ?? true);
-    final result = () async {
-      await previous;
+    return _serializePublication(pubkey, () async {
       if (!isCurrent()) return NotificationPreferencesSyncOutcome.stillDirty;
       // Encryption, signing and acknowledgment stay ordered. Successful dirty
       // persistence can coalesce newer stored choices; failed persistence cannot.
@@ -911,20 +921,7 @@ class NotificationPreferencesService {
         if (!isCurrent()) return NotificationPreferencesSyncOutcome.stillDirty;
       }
       return _publishSnapshot(pubkey, latest, isCurrent, intent);
-    }();
-    final settled = result.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace _) {},
-    );
-    _publications[pubkey] = settled;
-    unawaited(
-      settled.then((_) {
-        if (identical(_publications[pubkey], settled)) {
-          unawaited(_publications.remove(pubkey));
-        }
-      }),
-    );
-    return result;
+    });
   }
 
   Future<NotificationPreferencesSyncOutcome> _publishSnapshot(

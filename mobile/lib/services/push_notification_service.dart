@@ -411,8 +411,10 @@ class PushNotificationService {
   ///
   /// When [dmTicketHashes] is given, the payload also registers those DM
   /// push-ticket hashes as `dmTicketHashes`, so the push service delivers a DM
-  /// alert only for a ticket the account issued. Pass them sorted, so a retry
-  /// of the same request re-sends the same event.
+  /// alert only for a ticket the account issued. Pass them with DM alerts off
+  /// too: this event replaces the last one, so leaving them out drops the
+  /// tickets other devices registered. Pass them sorted, so a retry of the
+  /// same request re-sends the same event.
   ///
   /// Does nothing on web ([kIsWeb] is true).
   Future<bool> updatePreferences(

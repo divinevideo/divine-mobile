@@ -280,19 +280,55 @@ notificationPreferencesDirtySyncBridgeProvider =
       return scheduleDirtyPreferencesDrain;
     });
 
+/// Where the 3083 publisher gets the DM push-ticket hashes it registers, and
+/// how it reads back and publishes them. `null` leaves the hashes out of the
+/// payload, which only tests of the dirty outbox alone want.
+final dmTicketRegistrationProvider = Provider<DmTicketRegistration?>((ref) {
+  final authService = ref.watch(authServiceProvider);
+
+  PushNotificationService? readyPushService(String pubkey) {
+    if (authService.currentIdentity?.pubkey != pubkey) return null;
+    final pushService = ref.read(pushNotificationServiceProvider);
+    final readiness = ref.read(nostrSessionProvider);
+    if (!readiness.isReadyForActiveClient || readiness.pubkey != pubkey) {
+      return null;
+    }
+    return pushService;
+  }
+
+  return DmTicketRegistration(
+    registeredHashes: ref.watch(dmTicketHashFeedProvider).stream,
+    hiddenHashes: (pubkey) =>
+        ref.read(dmPushTicketsProvider).hiddenHashes(pubkey),
+    readPublished: (pubkey) async {
+      final pushService = readyPushService(pubkey);
+      if (pushService == null) return null;
+      try {
+        return await pushService.fetchPublishedTicketHashes();
+      } on Object catch (e) {
+        Log.warning(
+          'Reading published push preferences failed: ${e.runtimeType}',
+          name: 'PushNotificationSync',
+          category: LogCategory.system,
+        );
+        return null;
+      }
+    },
+    publish: (pubkey, prefs, hashes) {
+      final pushService = readyPushService(pubkey);
+      if (pushService == null) return Future<bool>.value(false);
+      return _updateNotificationPreferencesSafely(
+        pushService,
+        prefs,
+        dmTicketHashes: hashes,
+      );
+    },
+  );
+});
+
 final notificationPreferencesServiceProvider =
     Provider<NotificationPreferencesService>((ref) {
       final authService = ref.watch(authServiceProvider);
-
-      PushNotificationService? readyPushService(String pubkey) {
-        if (authService.currentIdentity?.pubkey != pubkey) return null;
-        final pushService = ref.read(pushNotificationServiceProvider);
-        final readiness = ref.read(nostrSessionProvider);
-        if (!readiness.isReadyForActiveClient || readiness.pubkey != pubkey) {
-          return null;
-        }
-        return pushService;
-      }
 
       final service = NotificationPreferencesService(
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
@@ -317,35 +353,7 @@ final notificationPreferencesServiceProvider =
 
           return _updateNotificationPreferencesSafely(pushService, prefs);
         },
-        dmTickets: DmTicketRegistration(
-          registeredHashes: ref.watch(dmTicketHashFeedProvider).stream,
-          hiddenHashes: (pubkey) =>
-              ref.read(dmPushTicketsProvider).hiddenHashes(pubkey),
-          readPublished: (pubkey) async {
-            final pushService = readyPushService(pubkey);
-            if (pushService == null) return null;
-            try {
-              return await pushService.fetchPublishedTicketHashes();
-            } on Object catch (e) {
-              Log.warning(
-                'Reading published push preferences failed: '
-                '${e.runtimeType}',
-                name: 'PushNotificationSync',
-                category: LogCategory.system,
-              );
-              return null;
-            }
-          },
-          publish: (pubkey, prefs, hashes) {
-            final pushService = readyPushService(pubkey);
-            if (pushService == null) return Future<bool>.value(false);
-            return _updateNotificationPreferencesSafely(
-              pushService,
-              prefs,
-              dmTicketHashes: hashes,
-            );
-          },
-        ),
+        dmTickets: ref.watch(dmTicketRegistrationProvider),
       );
       ref.onDispose(service.dispose);
       return service;
