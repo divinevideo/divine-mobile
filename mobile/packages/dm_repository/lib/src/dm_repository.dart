@@ -1477,15 +1477,16 @@ class DmRepository {
   }
 
   /// Per-row recovery attempts currently in flight, keyed by primitive
-  /// (`full:<id>` / `self:<id>`). A manual Resend and a sweep pass can race
-  /// [recoverFullSend] on the same queue row: the second entrant would only
-  /// duplicate signer round-trips and wire copies (receiver-side rumor-id
-  /// dedup absorbs them) and then trip the cancel interlock in the winner's
-  /// shadow. The second entrant instead JOINS the in-flight attempt — it
-  /// awaits the stored future and returns that attempt's real outcome. The
-  /// previous shape (an instant synthetic retryable-pending failure) made a
-  /// manual Resend racing the 30s sweep a silent no-op: nothing was
-  /// published, no feedback surfaced, and the user read it as "resend does
+  /// (`full:<id>` / `self:<id>`), and the `full:` keys a group send reserves
+  /// for its rows before attempting them ([_holdRecoveryKey]). A manual Resend
+  /// and a sweep pass can race [recoverFullSend] on the same queue row: the
+  /// second entrant would only duplicate signer round-trips and wire copies
+  /// (receiver-side rumor-id dedup absorbs them) and then trip the cancel
+  /// interlock in the winner's shadow. The second entrant instead JOINS the
+  /// in-flight attempt — it awaits the stored future and returns that attempt's
+  /// real outcome. The previous shape (an instant synthetic retryable-pending
+  /// failure) made a manual Resend racing the 30s sweep a silent no-op: nothing
+  /// was published, no feedback surfaced, and the user read it as "resend does
   /// nothing" (#6046).
   final Map<String, Future<NIP17SendResult>> _recoveriesInFlight =
       <String, Future<NIP17SendResult>>{};
@@ -1535,8 +1536,9 @@ class DmRepository {
   /// against the row — [_recoverFullSendLocked] and [sendMessage]'s
   /// registered attempt finalize every branch inside their bodies — so a
   /// joiner that finalized again would charge one underlying attempt twice
-  /// (#8619). [sendGroupMessage] learns which side it was on from a flag the
-  /// closure sets when it actually runs.
+  /// (#8619). [sendGroupMessage] holds its rows' `full:` keys with
+  /// [_holdRecoveryKey] instead, so it never joins a recovery of its own
+  /// rows.
   Future<NIP17SendResult> _joinOrStartRecovery(
     String key,
     Future<NIP17SendResult> Function() attempt,
@@ -1546,6 +1548,32 @@ class DmRepository {
     final future = attempt();
     _recoveriesInFlight[key] = future;
     return future.whenComplete(() => _recoveriesInFlight.remove(key));
+  }
+
+  /// Holds [key] for an attempt the caller will run later, so a
+  /// [recoverFullSend] that lands in between joins it rather than publishing.
+  ///
+  /// Returns the release, to call on every path or a joiner waits forever:
+  /// with the row's final outcome once the row is finalized, or with a
+  /// failure when the send throws first. It frees the key before handing
+  /// the outcome to joiners, so a retry made by anyone who
+  /// already has the outcome runs its own attempt instead of joining this
+  /// finished one. Calls after the first do nothing.
+  void Function(NIP17SendResult) _holdRecoveryKey(String key) {
+    assert(
+      !_recoveriesInFlight.containsKey(key),
+      'a send holds a key nothing else can hold yet',
+    );
+    final completer = Completer<NIP17SendResult>();
+    final held = completer.future;
+    _recoveriesInFlight[key] = held;
+    return (outcome) {
+      if (completer.isCompleted) return;
+      if (identical(_recoveriesInFlight[key], held)) {
+        final _ = _recoveriesInFlight.remove(key);
+      }
+      completer.complete(outcome);
+    };
   }
 
   /// Broadcasts the user's pubkey whenever credentials are attached.
@@ -7693,11 +7721,11 @@ class DmRepository {
     final row = prep.row;
 
     // Register the attempt under the per-rumor recovery key, as the group
-    // send does for its publishes: a Retry or sweep recoverFullSend that
-    // lands while this send is in flight JOINS it instead of publishing a
-    // second recipient wrap of the same rumor (#10005).
+    // send does for each member (#8627): a Retry or sweep recoverFullSend
+    // that lands while this send is in flight JOINS it instead of publishing
+    // a second recipient wrap of the same rumor (#10005).
     //
-    // Unlike the group send, the key also spans finalization. A joiner must
+    // The key spans finalization, as the group send's keys do. A joiner must
     // receive an outcome the owner has already recorded against the row (see
     // [_joinOrStartRecovery]), and releasing the key before the row is
     // finalized would let a retry republish a row whose attempt has already
@@ -7760,17 +7788,23 @@ class DmRepository {
   /// stable rumor remain available to the retry service across restarts.
   Future<void> _backgroundDeliveryTail = Future<void>.value();
 
+  /// Runs [delivery] behind earlier background deliveries. [onSettled] runs
+  /// once it settles; after a throw, only once the failed rows are recorded.
   void _continueDelivery<T>(
     Future<T> delivery,
     List<String> queueIds,
-    int generation,
-  ) {
+    int generation, {
+    void Function(T? result, Object? error)? onSettled,
+  }) {
     // Queue writes remain fast even when a previous transport is slow.
     // Serialize initial transports to avoid a multi-share relay/signing burst.
     _backgroundDeliveryTail = () async {
+      T? result;
+      Object? failure;
       try {
-        await delivery;
+        result = await delivery;
       } on Object catch (error, stackTrace) {
+        failure = error;
         Log.error(
           'Background DM delivery failed; durable messages remain queued',
           category: LogCategory.system,
@@ -7793,6 +7827,7 @@ class DmRepository {
           );
         }
       } finally {
+        onSettled?.call(result, failure);
         _notifyRetryableWork();
       }
     }();
@@ -8744,9 +8779,9 @@ class DmRepository {
   /// or the row belongs to a different account.
   ///
   /// When a recovery for the same rumor is already in flight (a manual
-  /// Resend racing the reconnect sweep), or the original [sendMessage] is
-  /// still publishing it, the call JOINS that attempt and returns its outcome
-  /// instead of publishing a duplicate.
+  /// Resend racing the reconnect sweep), or the original [sendMessage] or
+  /// [sendGroupMessage] has not finished with it, the call JOINS that attempt
+  /// and returns its outcome instead of publishing a duplicate.
   ///
   /// [resetRetryBudget] zeroes the row's retry counter before dispatch. Pass
   /// `true` from the manual Resend path: each failed attempt burns the shared
@@ -9943,9 +9978,9 @@ class DmRepository {
 
   /// Publish the one own copy of group send [sendBatchId] (#10016), unless a
   /// row already records it or no live row is left: a retry finished the
-  /// batch, or the sender cancelled it. A caller that saw a member delivered,
-  /// by its own attempt or a retry it joined, passes [deliveredHere] and still
-  /// gets the copy after a cancel, unless this session already published it.
+  /// batch, or the sender cancelled it. A caller that saw a member delivered
+  /// passes [deliveredHere] and still gets the copy after a cancel, unless
+  /// this session already published it.
   ///
   /// The group send and a replay of a member's row both publish through here,
   /// joined under one key per batch. Once the copy lands, the batch records
@@ -9977,8 +10012,9 @@ class DmRepository {
         return _queuedForDelivery(callerRowId ?? rumor.id);
       }
       if (rows != null) {
-        // The original send may have recorded the copy on the caller's row
-        // and removed the other rows while its retry was on the wire.
+        // The original send, or a sibling's retry while this one was on the
+        // wire, may already have recorded the copy on the caller's row and
+        // removed the other rows.
         if (rows.any((row) => row.selfWrapStatus == OutgoingWrapStatus.sent)) {
           return _batchOwnCopyRecorded(rumor);
         }
@@ -10731,6 +10767,9 @@ class DmRepository {
   /// failed and the siblings already parked are best-effort deleted. Any row
   /// that cannot be deleted is returned with its `queuedRumorId` so retry can
   /// re-drive the surviving parked rumor instead of minting a fresh fan-out.
+  ///
+  /// A [recoverFullSend] for one of these rows issued before this send has
+  /// finalized the batch joins it rather than publishing again (#8627).
   @useResult
   Future<List<NIP17SendResult>> sendGroupMessage({
     required List<String> recipientPubkeys,
@@ -10916,7 +10955,7 @@ class DmRepository {
     // for the whole batch. If a parked row cannot be deleted, stamp that row's
     // id onto its failure so retry re-drives the surviving rumor instead of
     // minting a duplicating fresh fan-out (#7316).
-    if (outgoingDao != null) {
+    Future<List<NIP17SendResult>?> enqueueSiblings(OutgoingDmsDao dao) async {
       for (var i = 0; i < recipientPubkeys.length; i++) {
         if (!isCurrent()) {
           return [
@@ -10926,7 +10965,7 @@ class DmRepository {
         }
         final queueId = queueIds[i];
         try {
-          await outgoingDao.enqueue(
+          await dao.enqueue(
             OutgoingDm(
               id: queueId,
               conversationId: conversationId,
@@ -10961,7 +11000,7 @@ class DmRepository {
           for (var j = 0; j < i; j++) {
             final parkedRumorId = queueIds[j];
             try {
-              await outgoingDao.deleteById(parkedRumorId);
+              await dao.deleteById(parkedRumorId);
             } on Object catch (deleteError, deleteStackTrace) {
               _errorReporter?.call(
                 deleteError,
@@ -10988,39 +11027,79 @@ class DmRepository {
           return unwindResults;
         }
       }
+      return null;
     }
 
-    if (backgroundDelivery && outgoingDao != null) {
-      await _ensureConversationVisibleAfterSendFailure(
-        conversationId: conversationId,
-        participants: participants,
-        isGroup: true,
+    // Reserve each recovery key before its queue row can become visible.
+    // Hold it through finalization, including time spent behind earlier
+    // background deliveries (#8627).
+    final heldKeys = {
+      if (outgoingDao != null)
+        for (final id in queueIds.toSet()) id: _holdRecoveryKey('full:$id'),
+    };
+    // On an unexpected background failure, _continueDelivery records the
+    // failed queue rows. Joiners must wait for those writes too.
+    void releaseKeys(List<NIP17SendResult>? results, Object? error) {
+      for (var i = 0; i < queueIds.length; i++) {
+        final release = heldKeys.remove(queueIds[i]);
+        release?.call(
+          results?[i] ?? NIP17SendResult.failure('group send failed: $error'),
+        );
+      }
+    }
+
+    try {
+      if (outgoingDao != null) {
+        final queueFailure = await enqueueSiblings(outgoingDao);
+        if (queueFailure != null) {
+          releaseKeys(queueFailure, null);
+          return queueFailure;
+        }
+      }
+
+      if (backgroundDelivery && outgoingDao != null) {
+        await _ensureConversationVisibleAfterSendFailure(
+          conversationId: conversationId,
+          participants: participants,
+          isGroup: true,
+          content: content,
+          ownerPubkey: groupRumor.pubkey,
+          expectedGeneration: generation,
+        );
+      }
+      final delivery = _publishPreparedGroup(
+        recipientPubkeys: recipientPubkeys,
         content: content,
-        ownerPubkey: groupRumor.pubkey,
-        expectedGeneration: generation,
+        replyToId: replyToId,
+        additionalTags: additionalTags,
+        participants: participants,
+        conversationId: conversationId,
+        queueIds: queueIds,
+        sendBatchId: sendBatchId,
+        groupRumor: groupRumor,
+        batchCreatedAt: batchCreatedAt,
+        generation: generation,
+        startAfter: backgroundDelivery && outgoingDao != null
+            ? _backgroundDeliveryTail
+            : null,
       );
+      if (backgroundDelivery && outgoingDao != null) {
+        _continueDelivery(
+          delivery,
+          queueIds,
+          generation,
+          onSettled: releaseKeys,
+        );
+        return [for (final id in queueIds) _queuedForDelivery(id)];
+      }
+
+      final results = await delivery;
+      releaseKeys(results, null);
+      return results;
+    } on Object catch (error) {
+      releaseKeys(null, error);
+      rethrow;
     }
-    final delivery = _publishPreparedGroup(
-      recipientPubkeys: recipientPubkeys,
-      content: content,
-      replyToId: replyToId,
-      additionalTags: additionalTags,
-      participants: participants,
-      conversationId: conversationId,
-      queueIds: queueIds,
-      sendBatchId: sendBatchId,
-      groupRumor: groupRumor,
-      batchCreatedAt: batchCreatedAt,
-      generation: generation,
-      startAfter: backgroundDelivery && outgoingDao != null
-          ? _backgroundDeliveryTail
-          : null,
-    );
-    if (backgroundDelivery && outgoingDao != null) {
-      _continueDelivery(delivery, queueIds, generation);
-      return [for (final id in queueIds) _queuedForDelivery(id)];
-    }
-    return delivery;
   }
 
   Future<List<NIP17SendResult>> _publishPreparedGroup({
@@ -11079,14 +11158,6 @@ class DmRepository {
     // skips them too — a cancelled index must never resurrect a queue
     // transition or a thread.
     final cancelledBeforePublish = <int>{};
-    // Siblings whose outcome came from a recovery another caller already
-    // owned — the sweep's recoverFullSend registered `full:<queueId>` before
-    // this loop reached the row. That owner finalized the row inside its
-    // locked body, so the non-success pass below must not run the same
-    // transition again: a second _finalizeAfterRecipientUnconfirmed charged
-    // one underlying attempt twice, and a five-retry budget then covered four
-    // attempts (#8619). Only the durable handle is stamped for these.
-    final joinedRecovery = <int>{};
     // The copy the signer built beside a member's wrap, for the batch's one
     // own copy published after every member (#10016).
     Event? prebuiltOwnCopy;
@@ -11123,110 +11194,82 @@ class DmRepository {
         );
         continue;
       }
-      // Coalesce through the recovery lock: the sequential publishes of a
-      // group send can outlive the retry sweep's interrupted-send min-age
-      // (all sibling rows share the batch queuedAt), so a sweep
-      // recoverFullSend for this rumor may fire while THIS publish is still
-      // in flight. Registering the publish under the same per-rumor key
-      // makes the sweep JOIN the live attempt instead of dispatching a
-      // concurrent duplicate. The reverse interleaving (sweep registered
-      // first) hands back the recovery's real outcome, and the persistence
-      // transaction below dedups on it. That reverse interleaving is the
-      // common one once a sweep overlaps a batch at all: after both sides
-      // resume from a joined sibling, this loop still has to re-read the next
-      // row before it can register, while the sweep registers synchronously.
-      // A joined recovery can throw (ArgumentError after a mid-flight cancel);
-      // convert it to a plain failure so one bad join cannot abort the rest of
-      // the batch — _sendRumorWithTimeout itself classifies instead of
-      // throwing.
-      NIP17SendResult result;
+      // This send holds the row's recovery key until the row is finalized,
+      // so a retry that lands meanwhile joins this attempt (#8627). The
+      // message service returns its own failures as results, so a throw here
+      // is a defect: it is logged and reported, then becomes a plain failure
+      // so one sibling cannot abort the rest of the batch.
       final inbox = inboxByRecipient[pubkey];
-      // Set only when this call runs the attempt; a join never invokes the
-      // closure, so the flag is exact.
-      var attemptRanHere = false;
-      try {
-        result = await _joinOrStartRecovery('full:${queueIds[i]}', () async {
-          attemptRanHere = true;
-          if (_disposed || _resetGeneration != generation) {
-            return _queuedForDelivery(queueIds[i]);
-          }
-          // A sweep may have finished an unconfirmed attempt on this row
-          // before this loop reached it. Read its wrap under the row's key: a
-          // recovery can finish after the cancel check above read the row.
-          final keptRow = await outgoingDao?.getById(queueIds[i]);
-          // Held by the downgrade below, so no self-copy yet (#10012).
-          final held =
-              outgoingDao != null &&
-              inbox?.state == DmInboxResolution.unreadable;
-          final published = await _sendRumorWithTimeout(
-            rumor: groupRumor,
-            recipientPubkey: pubkey,
-            recipientWrap: keptRow == null
-                ? null
-                : _storedUnconfirmedWrap(keptRow),
-            targetRelays: inbox?.relays,
-            selfWrapTargetRelays: selfWrapRelays,
-            awaitRecipientOk: true,
-            withholdSelfWrap: held,
-            // Each member's send used to publish its own, N - 1 copies of one
-            // rumor; the batch publishes one below (#10016).
-            onSelfWrapDue: (wrap) => prebuiltOwnCopy ??= wrap,
-          );
-          // Kept while this key is held: the finalize pass below runs only
-          // after every sibling has published, and a retry of this row in
-          // between would otherwise build a second wrap (#8441).
-          if (outgoingDao != null) {
-            // Clear under the same key too: the later finalize pass must not
-            // erase a newer wrap that a recovery kept between siblings.
-            if (published.recipientWrapRefused) {
-              await _clearUnconfirmedWrap(
-                outgoingDao: outgoingDao,
-                rumorId: queueIds[i],
-              );
-            }
-            await _keepUnconfirmedWrap(
-              outgoingDao: outgoingDao,
-              rumorId: queueIds[i],
-              wrap: _unconfirmedWrapOf(published),
-            );
-          }
-          // An `OK` from the DEFAULT POOL is not delivery for a recipient
-          // whose inbox we never read: their wrap may sit on relays they never
-          // query, and finalizing this sibling deletes the one handle that
-          // could re-resolve and republish it (#8434). Per recipient, because
-          // the batch holds one queue row per member — a sibling we DID reach
-          // on its advertised inbox is still genuinely delivered.
-          //
-          // Applied INSIDE the closure, not around the join. A second entrant
-          // does not run this attempt; it awaits an in-flight recovery that
-          // resolved its own inbox and already applied this same rule. Judging
-          // that outcome out here would re-judge it against this send's older
-          // snapshot, and could hold a wrap that did reach the advertised
-          // inbox.
-          //
-          // Only when the queue is wired, mirroring `sendMessage`: with no row
-          // to preserve there is nothing to gain, and downgrading every
-          // sibling would leave `results.any(success)` false, skipping the
-          // local persist that puts the message in the sender's own thread.
-          //
-          // The held sibling's row records the pool's wrap here rather than in
-          // the finalize pass below, which runs after every sibling has
-          // published and outside this key (#10012).
-          if (outgoingDao == null || inbox == null) return published;
-          return _holdFallbackPoolDelivery(
+      Future<NIP17SendResult> attempt() async {
+        if (_disposed || _resetGeneration != generation) {
+          return _queuedForDelivery(queueIds[i]);
+        }
+        // Held by the downgrade below, so no self-copy yet (#10012).
+        final held =
+            outgoingDao != null && inbox?.state == DmInboxResolution.unreadable;
+        final published = await _sendRumorWithTimeout(
+          rumor: groupRumor,
+          recipientPubkey: pubkey,
+          targetRelays: inbox?.relays,
+          selfWrapTargetRelays: selfWrapRelays,
+          awaitRecipientOk: true,
+          withholdSelfWrap: held,
+          // Each member's send used to publish its own, N - 1 copies of one
+          // rumor; the batch publishes one below (#10016).
+          onSelfWrapDue: (wrap) => prebuiltOwnCopy ??= wrap,
+        );
+        // Kept on the row so a recovery after the app is killed sends this
+        // same wrap again instead of building a second one (#8441).
+        if (outgoingDao != null) {
+          await _keepUnconfirmedWrap(
             outgoingDao: outgoingDao,
-            rowId: queueIds[i],
-            rowStatus: OutgoingWrapStatus.pending,
-            published: published,
-            inboxState: inbox.state,
+            rumorId: queueIds[i],
+            wrap: _unconfirmedWrapOf(published),
           );
-        });
-      } on Object catch (e) {
-        result = NIP17SendResult.failure(
-          'joined in-flight recovery failed: $e',
+        }
+        // An `OK` from the DEFAULT POOL is not delivery for a recipient
+        // whose inbox we never read: their wrap may sit on relays they never
+        // query, and finalizing this sibling deletes the one handle that
+        // could re-resolve and republish it (#8434). Per recipient, because
+        // the batch holds one queue row per member — a sibling we DID reach
+        // on its advertised inbox is still genuinely delivered.
+        //
+        // Only when the queue is wired, mirroring `sendMessage`: with no row
+        // to preserve there is nothing to gain, and downgrading every
+        // sibling would leave `results.any(success)` false, skipping the
+        // local persist that puts the message in the sender's own thread.
+        //
+        // The held sibling's row records the pool's wrap here, beside the
+        // attempt that made it, rather than in the finalize pass below
+        // (#10012).
+        if (outgoingDao == null || inbox == null) return published;
+        return _holdFallbackPoolDelivery(
+          outgoingDao: outgoingDao,
+          rowId: queueIds[i],
+          rowStatus: OutgoingWrapStatus.pending,
+          published: published,
+          inboxState: inbox.state,
         );
       }
-      if (!attemptRanHere) joinedRecovery.add(i);
+
+      NIP17SendResult result;
+      try {
+        result = await attempt();
+      } on Object catch (e, stackTrace) {
+        Log.error(
+          'Group send to ${pubkeyForLogs(pubkey)} threw outside its result; '
+          'recorded as a failure for that member',
+          category: LogCategory.system,
+          error: e,
+          stackTrace: stackTrace,
+        );
+        _errorReporter?.call(
+          e,
+          stackTrace,
+          site: DmRepositoryReportableSites.groupMemberAttemptUnexpectedThrow,
+        );
+        result = NIP17SendResult.failure('group publish failed: $e');
+      }
       results.add(result);
     }
 
@@ -11234,12 +11277,10 @@ class DmRepository {
       return [for (final id in queueIds) _queuedForDelivery(id)];
     }
     // One own copy for the whole batch once any member has the message, the
-    // moment it is stored locally below. A replay of a member's row publishes
-    // through the same joined path, so the two share one copy (#10016).
-    var batchHasOwnCopy = joinedRecovery.any(
-      (i) => results[i].selfWrapPublished == true,
-    );
-    if (!batchHasOwnCopy && results.any((r) => r.success)) {
+    // moment it is stored locally below. A replay of a member's row before
+    // this send releases its key joins it, so the two share one copy (#10016).
+    var batchHasOwnCopy = false;
+    if (results.any((r) => r.success)) {
       final ownCopy = outgoingDao == null
           ? await _messageService!.publishSelfWrap(
               rumorEvent: groupRumor,
@@ -11255,14 +11296,14 @@ class DmRepository {
               selfWrapRelays: selfWrapRelays,
               generation: generation,
               prebuiltSelfWrap: prebuiltOwnCopy,
-              // A member has it, a joined retry's too, so the copy is due even
-              // after a cancel took the rows. The session set stops a second.
+              // A member has it, so the copy is due even after a cancel took
+              // the rows. The session set stops a second.
               deliveredHere: true,
             );
       batchHasOwnCopy = ownCopy.success;
     }
-    // Every delivered member carries the batch's outcome, a joined retry's
-    // too: it is one copy for all of them.
+    // Every delivered member carries the batch's outcome: it is one copy for
+    // all of them.
     for (var i = 0; i < results.length; i++) {
       final result = results[i];
       if (result is NIP17SendSuccess) {
@@ -11336,21 +11377,21 @@ class DmRepository {
         if (liveSuccessIndexes.isEmpty) {
           Log.info(
             'Group publish landed after every successful sibling row was '
-            'already removed or stopped (cancelled mid-flight, or finalized '
-            'by a concurrent recovery); skipping local persist for '
-            'conversation $conversationId.',
+            'already removed or stopped (cancelled mid-flight); skipping '
+            'local persist for conversation $conversationId.',
             category: LogCategory.system,
           );
           deliveredAfterDelete = true;
           return;
         }
 
-        // Sibling dedup (same guard as _recoverFullSendLocked): a group
-        // send's sequential publishes can outlive the retry sweep's
-        // interrupted-send min-age, so the sweep may recover a sibling and
-        // persist the batch's ONE local message first. Match on the durable
-        // batch id, not a content/timestamp window — two distinct sends of
-        // the same text carry different batch ids even in the same second.
+        // Sibling dedup (same guard as _recoverFullSendLocked): a batch keeps
+        // ONE local message. No recovery of these rows can store it while
+        // this send holds their keys, but the own copy published above can
+        // echo back through the receive path and be stored first. Match on
+        // the durable batch id, not a content/timestamp window — two
+        // distinct sends of the same text carry different batch ids even in
+        // the same second.
         final alreadyPersisted =
             outgoingDao != null &&
             await _directMessagesDao.hasMessageWithSendBatchId(
@@ -11378,8 +11419,8 @@ class DmRepository {
             replyToId: replyToId,
             tagsJson: localTags.isEmpty ? null : jsonEncode(localTags),
             ownerPubkey: owner,
-            // Stamp the persisted row with the batch id so the recovery path
-            // (and a racing sibling) dedup against it by exact match.
+            // Stamp the persisted row with the batch id so a later sibling's
+            // recovery dedups against it by exact match.
             sendBatchId: sendBatchId,
           );
         }
@@ -11426,9 +11467,7 @@ class DmRepository {
           sendBatchId: sendBatchId,
           rumor: groupRumor,
           recipientPubkey:
-              recipientPubkeys[results.indexWhere(
-                (r) => r.success,
-              )],
+              recipientPubkeys[results.indexWhere((r) => r.success)],
         );
       }
     }
@@ -11461,16 +11500,6 @@ class DmRepository {
         }
         final result = results[i];
         if (result.success) continue;
-        // A joined outcome was finalized by the recovery that owns it
-        // (#8619): charging, failure marks and the blocked disposition are
-        // all that owner's. Stamp the handle exactly as the surviving-row
-        // branches below do, so the caller can still re-drive the row.
-        if (joinedRecovery.contains(i)) {
-          if (!result.blocked) {
-            results[i] = _stampQueuedRow(result, queueIds[i]);
-          }
-          continue;
-        }
         if (result.blocked) {
           await _finalizeAfterRecipientBlocked(
             outgoingDao: outgoingDao,
@@ -11478,9 +11507,8 @@ class DmRepository {
             result: result,
           );
         } else if (result.retryablePending) {
-          // The attempt kept its wrap while it held the row's key. Keeping it
-          // again here could restore a wrap that a retry in between had seen
-          // refused (#8441).
+          // The attempt already kept its wrap on the row (#8441), so there is
+          // nothing to keep again here.
           await _finalizeAfterRecipientUnconfirmed(
             outgoingDao: outgoingDao,
             rumorId: queueIds[i],
