@@ -36,6 +36,40 @@ void main() {
       expect(cubit.state.results, [exact, prefix, words, synonym]);
     });
 
+    test('ranks a padded query like the bare one', () {
+      const exact = SettingsSearchEntry(
+        id: 'exact',
+        title: 'Audio',
+        breadcrumb: 'Create',
+      );
+      const prefix = SettingsSearchEntry(
+        id: 'prefix',
+        title: 'Audio sharing',
+        breadcrumb: 'Create',
+      );
+      cubit
+        ..updateEntries([prefix, exact])
+        ..search('  audio  ');
+      expect(cubit.state.results, [exact, prefix]);
+    });
+
+    test('keeps catalog order between equally ranked matches', () {
+      const first = SettingsSearchEntry(
+        id: 'first',
+        title: 'Audio sharing',
+        breadcrumb: 'Create',
+      );
+      const second = SettingsSearchEntry(
+        id: 'second',
+        title: 'Audio mix',
+        breadcrumb: 'Create',
+      );
+      cubit
+        ..updateEntries([first, second])
+        ..search('audio');
+      expect(cubit.state.results, [first, second]);
+    });
+
     test('normalizes case, whitespace and composed or decomposed accents', () {
       const entry = SettingsSearchEntry(
         id: 'notifications',

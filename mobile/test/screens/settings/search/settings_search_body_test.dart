@@ -20,8 +20,9 @@ class _MockAppearanceCubit extends MockCubit<AppearanceMode>
     implements AppearanceCubit {}
 
 void main() {
-  setUpAll(() => registerFallbackValue(AppearanceMode.system));
   group('Settings search', () {
+    setUpAll(() => registerFallbackValue(AppearanceMode.system));
+
     for (final mode in [AppearanceMode.dark, AppearanceMode.light]) {
       testWidgets(
         'finds a control, navigates without changing it, and preserves query on back ($mode)',
@@ -137,6 +138,37 @@ void main() {
       await tester.enterText(find.byType(TextField), 'zzzzzz');
       await tester.pumpAndSettle();
       expect(find.text(french.settingsSearchNoResults), findsOneWidget);
+    });
+
+    testWidgets('reads availability only once a query exists', (tester) async {
+      var builds = 0;
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsSearchAvailabilityProvider.overrideWith((ref) {
+              builds++;
+              return SettingsSearchRequirement.values.toSet();
+            }),
+          ],
+          child: MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SettingsSearchBody(
+                child: Text(l10n.settingsConnectionsTitle),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(builds, 0);
+
+      await tester.enterText(find.byType(TextField), 'a');
+      await tester.pumpAndSettle();
+      expect(builds, 1);
     });
 
     // The catalog arrives a frame after the first keystroke, because the body
