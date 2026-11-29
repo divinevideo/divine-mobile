@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show MaterialApp;
@@ -24,6 +25,30 @@ class _GatedSource extends MemoryImage {
     await ready;
     return decode(buffer, getTargetSize: getTargetSize);
   });
+}
+
+/// Fails its first load and decodes [bytes] on every later one.
+class _FailsOnce extends ImageProvider<_FailsOnce> {
+  _FailsOnce(this.bytes);
+
+  final Uint8List bytes;
+  int loads = 0;
+
+  @override
+  Future<_FailsOnce> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_FailsOnce key, ImageDecoderCallback decode) {
+    loads++;
+    if (loads == 1) {
+      return OneFrameImageStreamCompleter(
+        Future<ImageInfo>.error(StateError('offline')),
+      );
+    }
+    final image = MemoryImage(bytes);
+    return image.loadImage(image, decode);
+  }
 }
 
 Future<Uint8List> _stripedPoster() async {
@@ -86,6 +111,23 @@ void main() {
         isNot(BakedPosterImage(MemoryImage(Uint8List(1)), band, 96, 96)),
       );
     });
+    test(
+      'evicts the baked band when its source fails, so a later resolve retries',
+      () async {
+        final source = _FailsOnce(await _stripedPoster());
+        final poster = BakedPosterImage(source, const Size(360, 100), 96, 96);
+
+        await expectLater(
+          _read(poster.resolve(ImageConfiguration.empty)),
+          throwsStateError,
+        );
+        await pumpEventQueue();
+        final retried = await _read(poster.resolve(ImageConfiguration.empty));
+        addTearDown(retried.dispose);
+
+        expect(source.loads, 2);
+      },
+    );
     test('logs a bake that fails and still fails the stream', () async {
       final logs = LogCaptureService();
       await logs.clearAllLogs();
