@@ -10012,8 +10012,9 @@ class DmRepository {
         return _queuedForDelivery(callerRowId ?? rumor.id);
       }
       if (rows != null) {
-        // The original send may have recorded the copy on the caller's row
-        // and removed the other rows while its retry was on the wire.
+        // The original send, or a sibling's retry while this one was on the
+        // wire, may already have recorded the copy on the caller's row and
+        // removed the other rows.
         if (rows.any((row) => row.selfWrapStatus == OutgoingWrapStatus.sent)) {
           return _batchOwnCopyRecorded(rumor);
         }

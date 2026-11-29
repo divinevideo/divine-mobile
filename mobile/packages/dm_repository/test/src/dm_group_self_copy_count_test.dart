@@ -408,8 +408,9 @@ void main() {
           'failed', () async {
         final others = members.take(3).toList();
         ownCopiesPublish = false;
-        // A retry of a member's row records the batch's copy while this
-        // send's own attempt at it fails.
+        // Nothing else can record the copy while this send holds the
+        // members' keys (#8627), so the hook stands in for it: a copy recorded
+        // on the rows still wins over the send's own failed attempt.
         onOwnCopyRefused = () async {
           for (final row in await queueRows()) {
             await OutgoingDmsDao(db).markSelfWrapStatus(
