@@ -298,7 +298,7 @@ void main() {
 
         final batch = repository.sendGroupMessage(
           recipientPubkeys: [peer, secondPeer],
-          content: 'recovery reached the sibling first',
+          content: 'retry joined before the loop reached the sibling',
         );
         await firstStarted.future;
         final secondRow = (await outgoingDao.getAllForOwner(

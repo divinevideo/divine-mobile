@@ -49,6 +49,8 @@ class _FailingTransactionConversationsDao extends ConversationsDao {
       Future.error(StateError('database is locked'));
 }
 
+/// A queue that holds the first write marking a recipient wrap failed until
+/// the test completes [resume].
 class _HeldFailureOutgoingDmsDao extends OutgoingDmsDao {
   _HeldFailureOutgoingDmsDao(super.attachedDatabase);
 
@@ -701,8 +703,9 @@ void main() {
       }
     }
 
-    /// Puts a send to [peerD] at the head of the background queue, held in
-    /// its inbox read until the returned completer completes.
+    /// Releases discovery, then puts a send to [peerD] at the head of the
+    /// background queue, held in its inbox read until the returned completer
+    /// completes.
     Future<Completer<void>> queueBehindASlowSend() async {
       discovery.complete();
       final ahead = Completer<void>();

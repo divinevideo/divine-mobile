@@ -31589,8 +31589,8 @@ void main() {
         'a recovery that JOINS the group send in-flight attempt charges a '
         'soft-unconfirmed sibling exactly once — the group owns that attempt',
         () async {
-          // Group-first: B's publish is parked so the sweep's recoverFullSend
-          // finds the group's attempt already registered and joins it. The
+          // B's publish is parked so the sweep's recoverFullSend finds the
+          // group's attempt already registered and joins it. The
           // group ran the attempt, so the group is the one that finalizes
           // it; recoverFullSend hands the joined outcome back untouched.
           final bPublish = Completer<NIP17SendResult>();
@@ -31690,7 +31690,7 @@ void main() {
 
           final sendFuture = repository.sendGroupMessage(
             recipientPubkeys: [_validPubkeyB, _validPubkeyC],
-            content: 'joined a recovery the sweep owns',
+            content: 'retry joined the group send',
           );
           await pumpEventQueue();
           expect(enqueued, hasLength(2));
