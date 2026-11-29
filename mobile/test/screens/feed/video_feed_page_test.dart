@@ -2110,6 +2110,10 @@ void main() {
           await tester.pump();
 
           expect(tester.takeException(), isNull);
+          // The action hides the snackbar only after onPressed returns, so
+          // its absence proves the tap reached Retry.
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.text(l10n.commonRetry), findsNothing);
           verifyNever(
             () => videoFeedBloc.add(const VideoFeedRefreshRequested()),
           );
