@@ -1062,6 +1062,118 @@ void main() {
         isFalse,
       );
     });
+
+    testWidgets('records unavailable when the auto retry loses its caller and '
+        'returns 404', (tester) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      final hostVisible = ValueNotifier(true);
+      final retryOutcome = Completer<PooledRetryOutcome>();
+      addTearDown(playbackStatusCubit.close);
+      addTearDown(hostVisible.dispose);
+
+      when(
+        mediaAuthInterceptor.canAutoAuthorizeAdultMedia,
+      ).thenAnswer((_) async => true);
+      when(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+      );
+
+      await tester.pumpWidget(
+        _AutoRetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          hostVisible: hostVisible,
+          retryPlayback: (_) {
+            // The reload replaces the loading overlay that started the retry.
+            hostVisible.value = false;
+            return retryOutcome.future;
+          },
+        ),
+      );
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+      expect(find.text('Auto retry'), findsNothing);
+      expect(playbackStatusCubit.state.isVerifying(_videoId), isTrue);
+
+      retryOutcome.complete((
+        status: VideoRetryResult.failed,
+        errorType: VideoErrorType.notFound,
+      ));
+      await tester.pump();
+
+      expect(
+        playbackStatusCubit.state.statusFor(_videoId),
+        PlaybackStatus.unavailable,
+      );
+      expect(playbackStatusCubit.state.hasAuthRetryExhausted(_videoId), isTrue);
+      expect(playbackStatusCubit.state.isVerifying(_videoId), isFalse);
+    });
+
+    testWidgets('does not authorize again after a signed retry returned 404', (
+      tester,
+    ) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      var retryCount = 0;
+      addTearDown(playbackStatusCubit.close);
+
+      when(
+        mediaAuthInterceptor.canAutoAuthorizeAdultMedia,
+      ).thenAnswer((_) async => true);
+      when(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+      );
+
+      await tester.pumpWidget(
+        _AutoRetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          retryPlayback: (_) {
+            retryCount++;
+            return (
+              status: VideoRetryResult.failed,
+              errorType: VideoErrorType.notFound,
+            );
+          },
+        ),
+      );
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+      expect(retryCount, 1);
+      expect(playbackStatusCubit.state.hasAuthRetryExhausted(_videoId), isTrue);
+
+      // The loading overlay asks for the automatic retry again on reload.
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+
+      expect(retryCount, 1);
+      verify(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).called(1);
+    });
   });
 }
 
