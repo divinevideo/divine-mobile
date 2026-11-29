@@ -35,10 +35,16 @@ class SettingsSearchTarget extends StatefulWidget {
 
 class _SettingsSearchTargetState extends State<SettingsSearchTarget>
     with SingleTickerProviderStateMixin {
+  static const _highlightDuration = Duration(seconds: 2);
+  static const _highlightOpacity = 0.18;
+
+  /// Where the revealed control lands, as a fraction of the viewport height.
+  static const _revealAlignment = 0.3;
+
   late final _highlight = AnimationController(
     vsync: this,
     value: 1,
-    duration: const Duration(seconds: 2),
+    duration: _highlightDuration,
   );
   String? _revealed;
 
@@ -51,7 +57,7 @@ class _SettingsSearchTargetState extends State<SettingsSearchTarget>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       // Bounded settings lists mount offscreen controls so the target exists.
-      Scrollable.ensureVisible(context, alignment: 0.3);
+      Scrollable.ensureVisible(context, alignment: _revealAlignment);
       if (MediaQuery.disableAnimationsOf(context)) {
         _highlight.value = 0;
       } else {
@@ -74,7 +80,7 @@ class _SettingsSearchTargetState extends State<SettingsSearchTarget>
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         color: context.vineColors.accentPositive.withValues(
-          alpha: (1 - _highlight.value) * 0.18,
+          alpha: (1 - _highlight.value) * _highlightOpacity,
         ),
       ),
       child: child,
