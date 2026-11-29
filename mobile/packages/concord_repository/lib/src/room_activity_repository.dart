@@ -117,10 +117,12 @@ class RoomActivityRepository {
       Map.unmodifiable(_summaries);
   Stream<void> get changes => _changes.stream;
 
-  /// Whether deadline timers and change-driven refreshes are running.
+  /// Whether the last [setForeground] call put this in the foreground.
   bool get foreground => _foreground;
 
-  /// Stops room deadline timers in background and reconciles on return.
+  /// Pauses deadline timers and change-driven refreshes in the background;
+  /// returning reconciles each started room. Never throws: a failure marks
+  /// only that room's summary.
   Future<void> setForeground({required bool foreground}) async {
     if (_closed || _foreground == foreground) return;
     _foreground = foreground;

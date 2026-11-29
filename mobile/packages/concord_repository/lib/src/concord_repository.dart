@@ -156,8 +156,9 @@ class ConcordRepository {
   Stream<void> get changes => _changes.stream;
   StreamSubscription<Map<String, dynamic>>? _subscription;
   Timer? _expiryTimer;
-  // Deadlines come from message data. A longer single wait overflows
-  // Duration on native and fires at once on the web, so wait in steps.
+  // Deadlines come from message data: a far-off one can overflow Duration on
+  // native, and the web fires any wait over about 24 days at once. Waiting at
+  // most a week and re-arming avoids both.
   static const _maxDeadlineWait = Duration(days: 7);
   final _legacyExpirations = <String, int?>{};
   bool _legacyExpiryLoaded = false;
@@ -184,7 +185,10 @@ class ConcordRepository {
     if (!_closed) _changes.add(null);
   }
 
-  /// Suspends expiry wakeups in background and reconciles on return.
+  /// Pauses expiry timers in the background; returning purges what expired.
+  ///
+  /// Throws the store's error if that purge fails, after reporting it on
+  /// [changes].
   Future<void> setForeground({required bool foreground}) async {
     if (_closed || _foreground == foreground) return;
     _foreground = foreground;
@@ -618,6 +622,8 @@ class ConcordRepository {
   }
 
   Future<void> _acknowledgeLegacy(String id) => _serial(() async {
+    // A purge that ran first removed the id; a late receipt must not restore
+    // its rows.
     if (_closed || !_legacyExpirations.containsKey(id)) return;
     await store.put('sent:$id', '1');
     _pendingIds.remove(id);
@@ -625,6 +631,9 @@ class ConcordRepository {
   });
 
   /// Purges expired messages from memory and the account-scoped store.
+  ///
+  /// Throws the store's error; the next deadline then stays unarmed until a
+  /// later change or purge.
   Future<void> purgeExpired({required int now}) async {
     _expiryPurges++;
     var succeeded = true;
@@ -678,9 +687,8 @@ class ConcordRepository {
         _notify();
       });
     } on Object {
-      // Report the failure to the room instead of spinning an already-due
-      // deadline. A retry, new delivery or foreground reconciliation
-      // re-arms it.
+      // Leave the due deadline unarmed rather than refire it at a failing
+      // store; the next change notification or purge re-arms it.
       succeeded = false;
       _expiryTimer?.cancel();
       _expiryTimer = null;
@@ -691,6 +699,9 @@ class ConcordRepository {
     }
   }
 
+  /// Sends [body] on the legacy envelope path, persisting it before publish.
+  ///
+  /// Throws a [StateError] after [close], or the store's or relay's error.
   Future<StreamEnvelope> send({
     required String communityId,
     required String channelId,
@@ -707,8 +718,8 @@ class ConcordRepository {
       plaintext: body,
       createdAt: createdAt,
     );
-    // All legacy mutations share the expiry queue. In particular, a publish
-    // receipt cannot enqueue a write outside an in-flight expiry transaction.
+    // Persist before publish so an interrupted publish is recoverable. The
+    // write queue keeps this, each receipt and every purge in order.
     await _serial(() async {
       if (_closed) throw StateError('chat repository is closed');
       await _loadLegacyExpirations();
