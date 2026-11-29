@@ -190,7 +190,14 @@ class ConcordRepository {
     _foreground = foreground;
     _expiryTimer?.cancel();
     _expiryTimer = null;
-    if (foreground && _ready) await purgeExpired(now: _now());
+    if (!foreground || !_ready) return;
+    try {
+      await purgeExpired(now: _now());
+    } on Object catch (error, stack) {
+      // An open room only hears about failures through changes.
+      if (!_closed) _changes.addError(error, stack);
+      rethrow;
+    }
   }
 
   void _scheduleExpiry() {

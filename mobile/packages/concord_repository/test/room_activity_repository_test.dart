@@ -257,6 +257,25 @@ void main() {
       expect(activity.summaries[good.channelId]!.historyLimited, isTrue);
     });
 
+    test('a failed resume purge reaches the room listeners', () async {
+      var now = _now;
+      final room = _Room('12' * 32);
+      await room.seed([room.message('a', expiresAt: _now + 3)]);
+      final activity = _activity([room], now: () => now);
+      await activity.start();
+      final errors = <Object>[];
+      final listening = room.repository.changes.listen(
+        (_) {},
+        onError: errors.add,
+      );
+      addTearDown(listening.cancel);
+      await activity.setForeground(foreground: false);
+      room.store.failWrite = true;
+      now += 4;
+      await activity.setForeground(foreground: true);
+      expect(errors, [isA<StateError>()]);
+    });
+
     test(
       'resume exposes a failed history refresh as a retryable room',
       () async {
