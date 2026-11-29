@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
+import 'package:quest_api_client/src/models/quest_award.dart';
 import 'package:quest_api_client/src/models/quest_day.dart';
 import 'package:quest_api_client/src/wire.dart';
 
@@ -35,6 +36,7 @@ class QuestProgress extends Equatable {
     this.today,
     this.deadline,
     this.days = const [],
+    this.awards = const [],
     this.featuringOptIn = false,
   });
 
@@ -55,6 +57,9 @@ class QuestProgress extends Equatable {
 
   /// The 30 days, sorted by day number.
   final List<QuestDay> days;
+
+  /// Badge awards already published for the account.
+  final List<QuestAward> awards;
 
   /// Whether a finisher opted in to the New Diviners spot.
   final bool featuringOptIn;
@@ -96,6 +101,7 @@ class QuestProgress extends Equatable {
       today: today is int ? today : null,
       deadline: parseUtc(json['deadline']),
       days: days,
+      awards: _parseAwards(json['awards']),
       featuringOptIn: json['featuringOptIn'] == true,
     );
   }
@@ -108,6 +114,7 @@ class QuestProgress extends Equatable {
     today,
     deadline,
     days,
+    awards,
     featuringOptIn,
   ];
 }
@@ -126,6 +133,12 @@ List<QuestDay>? _parseDays(Object? json) {
   }
   return days.length == questDayCount ? days : null;
 }
+
+/// Drops an award this app cannot read rather than rejecting the whole
+/// progress document.
+List<QuestAward> _parseAwards(Object? json) => json is List<Object?>
+    ? json.map(QuestAward.fromJson).nonNulls.toList()
+    : const [];
 
 bool _mayOmitDays(QuestStatus status) =>
     status == QuestStatus.holdout || status == QuestStatus.notEligible;
