@@ -1,5 +1,6 @@
 // MPL-2.0
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:bip340/bip340.dart' as schnorr;
 import 'package:concord_protocol/concord_protocol.dart';
@@ -532,6 +533,23 @@ void main() {
         unawaited(activity.close());
         async.flushMicrotasks();
       });
+    });
+
+    test('a stored record with a malformed expiry still loads', () async {
+      final room = _Room('12' * 32);
+      final wrap = await room.prepare(kind: 9);
+      await room.store.writeBatch({
+        'sealed:index': jsonEncode(['record']),
+        'sealed:record': jsonEncode({
+          'wrap': wrap,
+          'pending': false,
+          'expiresAt': 'soon',
+        }),
+      });
+      final activity = _activity([room]);
+      await activity.start();
+      expect(activity.summaries[room.channelId]!.loadFailed, isFalse);
+      expect(activity.summaries[room.channelId]!.recentMessageCount, 1);
     });
 
     test('a message from another channel arms no activity wakeup', () {

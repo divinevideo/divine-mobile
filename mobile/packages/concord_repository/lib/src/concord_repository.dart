@@ -207,7 +207,7 @@ class ConcordRepository {
     int? next;
     for (final expiry in [
       ..._legacyExpirations.values,
-      ..._sealed.values.map((record) => record['expiresAt'] as int?),
+      ..._sealed.values.map((record) => record['expiresAt']),
     ].whereType<int>()) {
       if (next == null || expiry < next) next = expiry;
     }
