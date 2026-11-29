@@ -62,10 +62,12 @@ double _tintAlpha(WidgetTester tester) {
 
 void main() {
   group(SettingsSearchTarget, () {
-    testWidgets(
-      'reveals a below-viewport control without invoking its callback',
-      (tester) async {
-        var activated = false;
+    group('reveal', () {
+      Future<Rect> pumpBelowViewport(
+        WidgetTester tester, {
+        required String setting,
+        ValueChanged<bool>? onChanged,
+      }) async {
         await tester.pumpWidget(
           MaterialApp(
             theme: VineTheme.theme,
@@ -73,17 +75,18 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SettingsSearchDestination(
-                setting: 'target',
+                setting: setting,
                 child: SettingsSearchList(
                   children: [
                     const SizedBox(height: 1600),
                     SettingsSearchTarget(
                       id: 'target',
                       child: DivineSwitchTile(
-                        title: lookupAppLocalizations(const Locale('en'))
-                            .generalSettingsHoldToRecord,
+                        title: lookupAppLocalizations(
+                          const Locale('en'),
+                        ).generalSettingsHoldToRecord,
                         value: false,
-                        onChanged: (_) => activated = true,
+                        onChanged: onChanged ?? (_) {},
                       ),
                     ),
                     const SizedBox(height: 800),
@@ -94,15 +97,33 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final target = find.byType(DivineSwitchTile);
-        expect(tester.getRect(target).top, greaterThanOrEqualTo(0));
-        expect(
-          tester.getRect(target).bottom,
-          lessThanOrEqualTo(tester.view.physicalSize.height),
+        return tester.getRect(find.byType(DivineSwitchTile));
+      }
+
+      testWidgets('scrolls the requested control into view', (tester) async {
+        var activated = false;
+        final target = await pumpBelowViewport(
+          tester,
+          setting: 'target',
+          onChanged: (_) => activated = true,
         );
+        final viewport = tester.getRect(find.byType(Scaffold));
+
+        expect(target.top, greaterThanOrEqualTo(viewport.top));
+        expect(target.bottom, lessThanOrEqualTo(viewport.bottom));
         expect(activated, isFalse);
-      },
-    );
+      });
+
+      testWidgets('leaves the page at the top for another setting', (
+        tester,
+      ) async {
+        final target = await pumpBelowViewport(tester, setting: 'other');
+        final viewport = tester.getRect(find.byType(Scaffold));
+
+        expect(target.top, greaterThan(viewport.bottom));
+      });
+    });
+
     group('highlight', () {
       testWidgets('shows over an opaque card', (tester) async {
         final key = GlobalKey();
