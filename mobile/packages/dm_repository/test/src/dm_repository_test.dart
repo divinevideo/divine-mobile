@@ -31777,6 +31777,11 @@ void main() {
             isTrue,
             reason: 'the second recipient must still be attempted',
           );
+          expect(
+            reporterCalls.single.site,
+            DmRepositoryReportableSites.groupMemberAttemptUnexpectedThrow,
+          );
+          expect(reporterCalls.single.error, isA<StateError>());
         },
       );
 

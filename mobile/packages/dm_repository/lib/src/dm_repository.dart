@@ -11190,9 +11190,10 @@ class DmRepository {
         continue;
       }
       // This send holds the row's recovery key until the row is finalized,
-      // so a retry that lands meanwhile joins this attempt (#8627). A throw
-      // from the publish (a signer failing, say) becomes a plain failure so
-      // one sibling cannot abort the rest of the batch.
+      // so a retry that lands meanwhile joins this attempt (#8627). The
+      // message service returns its own failures as results, so a throw here
+      // is a defect: it is logged and reported, then becomes a plain failure
+      // so one sibling cannot abort the rest of the batch.
       final inbox = inboxByRecipient[pubkey];
       Future<NIP17SendResult> attempt() async {
         if (_disposed || _resetGeneration != generation) {
@@ -11249,7 +11250,19 @@ class DmRepository {
       NIP17SendResult result;
       try {
         result = await attempt();
-      } on Object catch (e) {
+      } on Object catch (e, stackTrace) {
+        Log.error(
+          'Group send to ${pubkeyForLogs(pubkey)} threw outside its result; '
+          'recorded as a failure for that member',
+          category: LogCategory.system,
+          error: e,
+          stackTrace: stackTrace,
+        );
+        _errorReporter?.call(
+          e,
+          stackTrace,
+          site: DmRepositoryReportableSites.groupMemberAttemptUnexpectedThrow,
+        );
         result = NIP17SendResult.failure('group publish failed: $e');
       }
       results.add(result);

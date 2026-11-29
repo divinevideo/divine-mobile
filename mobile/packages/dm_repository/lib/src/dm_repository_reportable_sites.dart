@@ -84,6 +84,12 @@ abstract class DmRepositoryReportableSites {
   static const String backgroundDeliveryUnexpectedThrow =
       'backgroundDelivery.unexpectedThrow';
 
+  /// `_publishPreparedGroup`: one member's attempt threw outside its result.
+  /// The message service returns its own failures, so this is a defect. The
+  /// member is recorded as failed and the rest of the batch still sends.
+  static const String groupMemberAttemptUnexpectedThrow =
+      'groupMemberAttempt.unexpectedThrow';
+
   /// `sendMessage` outer transaction catch: persisting the local
   /// message row or running `_finalizeAfterRecipientSuccess` threw
   /// after the recipient publish landed.
