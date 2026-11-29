@@ -16,6 +16,8 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:path/path.dart' as p;
 
+import '../helpers/test_pubkeys.dart';
+
 /// Mock NostrService that emits test events
 class MockNostrService implements NostrClient {
   final StreamController<Event> _eventController =
@@ -165,7 +167,7 @@ void main() {
       'event arrives, and routes it only once',
       () async {
         final event = Event(
-          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+          testPubkeyFromSeed(1),
           34236,
           [
             ['d', 'curated-video'],
