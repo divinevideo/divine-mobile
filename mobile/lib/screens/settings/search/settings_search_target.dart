@@ -69,9 +69,13 @@ class _SettingsSearchTargetState extends State<SettingsSearchTarget>
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _highlight,
-    builder: (context, child) => ColoredBox(
-      color: context.vineColors.accentPositive.withValues(
-        alpha: (1 - _highlight.value) * 0.18,
+    // In front of the child, so an opaque card or button cannot hide it.
+    builder: (context, child) => DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        color: context.vineColors.accentPositive.withValues(
+          alpha: (1 - _highlight.value) * 0.18,
+        ),
       ),
       child: child,
     ),
