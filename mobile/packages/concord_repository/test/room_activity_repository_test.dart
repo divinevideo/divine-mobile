@@ -598,6 +598,7 @@ void main() {
           unawaited(room.seed([room.message('a', expiresAt: _now + 120)]));
           unawaited(activity.setForeground(foreground: false));
           async.flushMicrotasks();
+          expect(activity.foreground, isFalse);
           unawaited(activity.start());
           async.flushMicrotasks();
           expect(activity.summaries[room.channelId]!.unreadCount, 1);

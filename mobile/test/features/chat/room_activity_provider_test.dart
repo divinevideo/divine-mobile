@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -132,6 +133,43 @@ void main() {
           open.ensureStarted(open.summaries.keys.first),
           throwsStateError,
         );
+      },
+    );
+
+    test(
+      'follows the app lifecycle, including when built in the background',
+      () async {
+        final database = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(database.close);
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(_Auth('01' * 32)),
+            databaseProvider.overrideWithValue(database),
+            isFeatureEnabledProvider(
+              FeatureFlag.concordChat,
+            ).overrideWith((ref) => true),
+            isDmRestrictedProvider.overrideWithValue(false),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        final subscription = container.listen<RoomActivityRepository?>(
+          roomActivityRepositoryProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        // The catalog settles one event later and rebuilds the activity once.
+        await pumpEventQueue();
+        await container.pump();
+        final activity = container.read(roomActivityRepositoryProvider)!;
+        expect(activity.foreground, isFalse);
+        container.read(appForegroundProvider.notifier).setForeground(true);
+        await container.pump();
+        expect(container.read(roomActivityRepositoryProvider), same(activity));
+        expect(activity.foreground, isTrue);
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        await container.pump();
+        expect(activity.foreground, isFalse);
       },
     );
 
