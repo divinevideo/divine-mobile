@@ -80,6 +80,26 @@ void main() {
       expect(repository.sourceIndexOf(2), 4);
     });
 
+    test(
+      'resolves a player index past a filtered clip to its source index',
+      () async {
+        final repository = RankedPlaybackFeedRepository(
+          source: source,
+          sourceRepository: originalFeed(),
+          initialVideoId: anchor.id,
+          loadRanking: (seed) async => [last, second],
+        );
+        addTearDown(repository.dispose);
+        await repository
+            .watchView(source)
+            .firstWhere((list) => list.length == 5 && list[2] == last);
+        repository.updatePlayableVideos([anchor, last, second, first], anchor);
+
+        expect(repository.sourceIndexOf(1), original.indexOf(last));
+        expect(repository.sourceIndexOf(3), original.indexOf(first));
+      },
+    );
+
     test('ranks from the replacement event for a selected stable id', () async {
       final replacement = _video('a' * 64, stableId: 'stable');
       final calls = <String?>[];

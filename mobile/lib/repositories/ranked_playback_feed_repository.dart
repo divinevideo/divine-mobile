@@ -239,9 +239,10 @@ class RankedPlaybackFeedRepository implements FeedRepository {
     _reachedIds.add(video.id);
   }
 
-  /// Resolves a player index back to the source order used by deep links.
+  /// Resolves an index in the player's playable list to the source order
+  /// deep links use.
   int sourceIndexOf(int index) {
-    final displayed = _videos.value;
+    final displayed = _playableVideos ?? _videos.value;
     if (index < 0 || index >= displayed.length) return index;
     final sourceIndex = _sourceVideos.indexWhere(
       (video) => video.feedDedupKey == displayed[index].feedDedupKey,
