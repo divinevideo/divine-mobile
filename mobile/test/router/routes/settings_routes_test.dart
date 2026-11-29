@@ -571,6 +571,54 @@ void main() {
       }
     });
 
+    group('setting query parameter', () {
+      const setting = 'probe';
+      final destinations = <String, Matcher>{
+        const SettingsAccountRouteData(setting: setting)
+            .location: isA<SettingsScreen>().having(
+          (s) => s.accountOnly,
+          'accountOnly',
+          isTrue,
+        ),
+        const ViewingSettingsRouteData(setting: setting).location:
+            isA<ViewingSettingsScreen>(),
+        const CreatingSettingsRouteData(setting: setting).location:
+            isA<CreatingSettingsScreen>(),
+        const NostrNetworkSettingsRouteData(setting: setting)
+            .location: isA<NostrSettingsScreen>().having(
+          (s) => s.networkOnly,
+          'networkOnly',
+          isTrue,
+        ),
+        const HelpAboutSettingsRouteData(setting: setting).location:
+            isA<HelpAboutSettingsScreen>(),
+        const LegalRouteData(setting: setting).location: isA<LegalScreen>(),
+        const AppearanceSettingsRouteData(setting: setting).location:
+            isA<AppearanceSettingsScreen>(),
+        const StorageManagementRouteData(setting: setting).location:
+            isA<StorageManagementPage>(),
+        const NotificationSettingsRouteData(setting: setting).location:
+            isA<NotificationSettingsScreen>(),
+        const SafetySettingsRouteData(setting: setting).location:
+            isA<SafetySettingsScreen>(),
+        const PrivacySettingsRouteData(setting: setting).location:
+            isA<PrivacySettingsScreen>(),
+      };
+
+      for (final MapEntry(key: location, value: matcher)
+          in destinations.entries) {
+        test('$location hands the setting to its screen', () {
+          expect(Uri.parse(location).queryParameters['setting'], setting);
+          expect(
+            _build(location),
+            isA<SettingsSearchDestination>()
+                .having((d) => d.setting, 'setting', setting)
+                .having((d) => d.child, 'child', matcher),
+          );
+        });
+      }
+    });
+
     group('badges', () {
       final naddr = _coordinate.toNaddr();
       final badgeScreens = <String, Matcher>{
