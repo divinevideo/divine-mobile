@@ -10,7 +10,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 
-/// Bridges the existing Settings visibility rules into the local search view.
+/// Adds local search to Settings, offering only items whose requirement holds.
 class SettingsSearchBody extends ConsumerStatefulWidget {
   const SettingsSearchBody({
     required this.child,
@@ -18,6 +18,8 @@ class SettingsSearchBody extends ConsumerStatefulWidget {
     super.key,
   });
   final Widget child;
+
+  /// When false, renders [child] alone, as the account-only Settings does.
   final bool enabled;
 
   @override

@@ -97,7 +97,8 @@ class SettingsSearchCubit extends Cubit<SettingsSearchState> {
   }
 }
 
-// Decompose Latin accents without stripping vowel marks in other scripts.
+// Decomposes, then drops U+0300-U+036F: Latin and Cyrillic letters lose their
+// accents and breves, while Indic, Arabic, Hebrew and kana marks are kept.
 String _normalize(String value) => unicode
     .nfd(value.toLowerCase())
     .replaceAll(RegExp(r'[\u0300-\u036f]'), '')

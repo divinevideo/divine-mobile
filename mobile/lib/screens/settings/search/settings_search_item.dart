@@ -6,7 +6,8 @@ import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 
-/// Conditions shared with the Settings surfaces; no preference values are read.
+/// Gates which [SettingsSearchItem]s search offers; keep each in step with the
+/// screen that renders the item. Never reads a control's current value.
 enum SettingsSearchRequirement {
   always,
   authenticated,

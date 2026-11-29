@@ -12,7 +12,8 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/utils/nostr_apps_platform_support.dart';
 
-/// Individual checks keep ordinary Settings pages independent of unrelated services.
+/// Individual checks keep ordinary Settings pages independent of unrelated
+/// services.
 final ProviderFamily<bool, SettingsSearchRequirement>
 settingsSearchRequirementProvider =
     Provider.family<bool, SettingsSearchRequirement>((ref, requirement) {
@@ -41,8 +42,9 @@ settingsSearchRequirementProvider =
           ref.watch(currentAuthStateProvider) == AuthState.authenticated &&
               ref.watch(authServiceProvider).authenticationSource ==
                   AuthenticationSource.divineOAuth,
-        // Mirrors whether accountPreferenceSyncProvider can bind, without creating
-        // the repository or starting preference synchronization for a search.
+        // Mirrors whether accountPreferenceSyncProvider can bind, without
+        // creating the repository or starting preference synchronization for
+        // a search.
         SettingsSearchRequirement.directMessages => ref.watch(
           nostrSessionProvider.select(
             (session) =>
