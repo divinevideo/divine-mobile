@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:clock/clock.dart';
+import 'package:web_socket_channel/status.dart' as close_status;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'relay_base_web.dart' if (dart.library.io) 'relay_base_io.dart';
@@ -449,7 +450,18 @@ class WebSocketConnectionManager {
   }
 
   void _onStreamDone() {
-    log('Stream closed by remote');
+    final code = _channel?.closeCode;
+    final reason = _channel?.closeReason ?? '';
+    // dart:io closes a socket whose ping went unanswered with 1001 and no
+    // reason, which otherwise reads exactly like an orderly relay close.
+    if (code == close_status.goingAway && reason.isEmpty) {
+      log(
+        'Stream closed with code 1001 and no reason: a liveness ping timed '
+        'out, or the relay went away',
+      );
+    } else {
+      log('Stream closed by remote (code: $code, reason: "$reason")');
+    }
     _handleDisconnect();
   }
 

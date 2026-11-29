@@ -9,6 +9,8 @@ import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:nostr_sdk/relay/platform_websocket_factory.dart';
+import 'package:nostr_sdk/relay/relay_base.dart';
+import 'package:nostr_sdk/relay/relay_diagnostics.dart';
 import 'package:nostr_sdk/relay/web_socket_connection_manager.dart';
 import 'package:test/test.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -78,8 +80,10 @@ class MockWebSocketChannel implements WebSocketChannel {
   @override
   int? get closeCode => _closeCode;
 
+  String? _closeReason;
+
   @override
-  String? get closeReason => null;
+  String? get closeReason => _closeReason;
 
   @override
   String? get protocol => null;
@@ -107,8 +111,9 @@ class MockWebSocketChannel implements WebSocketChannel {
   }
 
   /// Simulate the connection being closed by the server
-  void simulateClose() {
-    _closeCode = 1000;
+  void simulateClose({int code = 1000, String? reason}) {
+    _closeCode = code;
+    _closeReason = reason;
     _streamController.close();
   }
 
@@ -479,6 +484,39 @@ void main() {
     });
 
     group('disconnection', () {
+      test('logs the close code and reason of a remote close', () async {
+        await manager.connect();
+
+        mockFactory.lastChannel!.simulateClose(reason: 'restarting');
+        await pumpEventQueue();
+
+        expect(
+          logMessages,
+          contains(
+            'Stream closed by remote (code: 1000, reason: "restarting")',
+          ),
+        );
+      });
+
+      test(
+        'names a 1001 close with no reason as a possible missed pong',
+        () async {
+          await manager.connect();
+
+          mockFactory.lastChannel!.simulateClose(code: 1001);
+          await pumpEventQueue();
+
+          final line = logMessages.singleWhere(
+            (m) => m.startsWith('Stream closed with code 1001'),
+          );
+          expect(line, contains('liveness ping timed out'));
+          expect(
+            RelayBase.connectionDiagnosticLevelFor(line),
+            equals(RelayDiagnosticLevel.warning),
+          );
+        },
+      );
+
       test('disconnects cleanly', () async {
         await manager.connect();
 
