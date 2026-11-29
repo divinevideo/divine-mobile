@@ -218,8 +218,8 @@ class _BackdropContent extends StatelessWidget {
   }
 }
 
-/// Keeps drawing the current crop as a Hero or window changes size. A new
-/// bitmap is requested once the bounds survive a full frame unchanged.
+/// Keeps the current crop during resize and bakes the exact size once it
+/// settles. A newly emerging letterbox band also refreshes as it gains opacity.
 class _SettledPosterSize extends StatefulWidget {
   const _SettledPosterSize({
     required super.key,
@@ -242,6 +242,19 @@ class _SettledPosterSizeState extends State<_SettledPosterSize> {
     super.didUpdateWidget(oldWidget);
     final candidate = widget.size;
     if (candidate == oldWidget.size || candidate == _size) return;
+
+    // A Hero can start at the clip's aspect ratio. Its first subpixel bar
+    // blurs almost entirely into transparency. Refresh after each half-sigma
+    // of growth until the centre is near its full opacity at three sigmas.
+    // This bounds a growing band's intermediate bakes to six at any frame rate.
+    const sigma = BakedPosterImage.blurSigma;
+    final thickness = _size.shortestSide;
+    if (thickness < 3 * sigma &&
+        candidate.shortestSide - thickness >= sigma / 2) {
+      _size = candidate;
+      return;
+    }
+
     final binding = WidgetsBinding.instance;
     binding.scheduleFrameCallback((_) {
       binding.addPostFrameCallback((_) {

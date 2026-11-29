@@ -489,6 +489,114 @@ void main() {
       );
 
       testWidgets(
+        'new letterbox bars gain opacity during the metadata Hero flight',
+        (tester) async {
+          final bytes = (await tester.runAsync(stripedPosterPng))!;
+          final dir = Directory.systemTemp.createTempSync('emerging-bars-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final file = File('${dir.path}/poster.png')..writeAsBytesSync(bytes);
+          final bakes = [<BakedPosterImage>{}, <BakedPosterImage>{}];
+
+          Widget hero(Size size) => Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Hero(
+                tag: 'metadata-preview',
+                createRectTween: (begin, end) =>
+                    RectTween(begin: begin, end: end),
+                flightShuttleBuilder: (_, animation, _, _, to) =>
+                    MetadataHeroCorners(
+                      animation: animation,
+                      destinationBorderRadius: BorderRadius.zero,
+                      child: (to.widget as Hero).child,
+                    ),
+                child: BlurredVideoBackdrop(
+                  filePath: file.path,
+                  videoAspectRatio: 4 / 3,
+                ),
+              ),
+            ),
+          );
+          Future<void> fly(
+            Future<void> Function(Finder bars, double height) sample,
+          ) async {
+            final nav = GlobalKey<NavigatorState>();
+            await tester.pumpWidget(
+              MaterialApp(
+                navigatorKey: nav,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: hero(const Size(300, 225)),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(_bakedPosters(), findsNothing);
+            nav.currentState!.push<void>(
+              PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => hero(const Size(480, 590)),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            final shuttle = find.byType(MetadataHeroCorners);
+            final bars = find.descendant(
+              of: shuttle,
+              matching: _bakedPosters(),
+            );
+            for (var frame = 0; frame < 18; frame++) {
+              await tester.pump(const Duration(milliseconds: 16));
+              expect(bars, findsNWidgets(2));
+              await sample(bars, tester.getSize(bars.first).height);
+            }
+            await tester.pumpAndSettle();
+            await tester.pumpWidget(const SizedBox.shrink());
+          }
+
+          // Discover the requested crops, then warm those exact keys for replay.
+          // Disk/decoder scheduling cannot move a pixel observation to a later frame.
+          await fly((bars, _) async {
+            for (final (index, image)
+                in tester.widgetList<Image>(bars).indexed) {
+              bakes[index].add(image.image as BakedPosterImage);
+            }
+          });
+          await tester.runAsync(() async {
+            for (final bake in {...bakes.first, ...bakes.last}) {
+              await bake.evict();
+              (await readFirstFrame(bake.resolve(ImageConfiguration.empty)))
+                  .dispose();
+            }
+          });
+          final samples = <({double height, int alpha})>[];
+          await fly((bars, height) async {
+            final rasters = find.descendant(
+              of: bars,
+              matching: find.byType(RawImage),
+            );
+            for (final raw in tester.widgetList<RawImage>(rasters)) {
+              final bitmap = raw.image!;
+              final rgba = (await tester.runAsync(bitmap.toByteData))!;
+              final centre =
+                  (bitmap.height ~/ 2 * bitmap.width + bitmap.width ~/ 2) * 4;
+              samples.add((height: height, alpha: rgba.getUint8(centre + 3)));
+            }
+          });
+          expect(samples, hasLength(36));
+          expect(samples.first.height, inExclusiveRange(0, 1));
+          expect(samples.last.height, greaterThan(110));
+          for (final (:height, :alpha) in samples) {
+            if (height < 1) expect(alpha, lessThan(8));
+            if (height >= 60) expect(alpha, greaterThan(80));
+            if (height >= 110) expect(alpha, greaterThan(110));
+          }
+          for (final barBakes in bakes) {
+            // Initial bitmap plus at most six growing-band replacements.
+            expect(barBakes.length, lessThanOrEqualTo(7));
+          }
+        },
+      );
+
+      testWidgets(
         'a loaded metadata Hero stretches its current poster throughout its flight',
         (tester) async {
           final data = (await tester.runAsync(stripedPosterPng))!;
