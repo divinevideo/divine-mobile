@@ -105,7 +105,9 @@ class FeatureFlagRouteData extends GoRouteData with $FeatureFlagRouteData {
 )
 class SettingsAccountRouteData extends GoRouteData
     with $SettingsAccountRouteData {
-  const SettingsAccountRouteData({this.setting});
+  const SettingsAccountRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -123,7 +125,9 @@ class SettingsAccountRouteData extends GoRouteData
 )
 class ViewingSettingsRouteData extends GoRouteData
     with $ViewingSettingsRouteData {
-  const ViewingSettingsRouteData({this.setting});
+  const ViewingSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -154,7 +158,9 @@ class AppPreferencesSettingsRouteData extends GoRouteData
 )
 class CreatingSettingsRouteData extends GoRouteData
     with $CreatingSettingsRouteData {
-  const CreatingSettingsRouteData({this.setting});
+  const CreatingSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -186,7 +192,9 @@ class ConnectionsSettingsRouteData extends GoRouteData
 )
 class NostrNetworkSettingsRouteData extends GoRouteData
     with $NostrNetworkSettingsRouteData {
-  const NostrNetworkSettingsRouteData({this.setting});
+  const NostrNetworkSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -204,7 +212,9 @@ class NostrNetworkSettingsRouteData extends GoRouteData
 )
 class HelpAboutSettingsRouteData extends GoRouteData
     with $HelpAboutSettingsRouteData {
-  const HelpAboutSettingsRouteData({this.setting});
+  const HelpAboutSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -415,7 +425,9 @@ class FeatureRequestRouteData extends GoRouteData
   name: LegalScreen.routeName,
 )
 class LegalRouteData extends GoRouteData with $LegalRouteData {
-  const LegalRouteData({this.setting});
+  const LegalRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -496,7 +508,9 @@ class ChangePasswordRouteData extends GoRouteData
 )
 class AppearanceSettingsRouteData extends GoRouteData
     with $AppearanceSettingsRouteData {
-  const AppearanceSettingsRouteData({this.setting});
+  const AppearanceSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -514,7 +528,9 @@ class AppearanceSettingsRouteData extends GoRouteData
 )
 class StorageManagementRouteData extends GoRouteData
     with $StorageManagementRouteData {
-  const StorageManagementRouteData({this.setting});
+  const StorageManagementRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -667,7 +683,9 @@ class BlossomSettingsRouteData extends GoRouteData
 )
 class NotificationSettingsRouteData extends GoRouteData
     with $NotificationSettingsRouteData {
-  const NotificationSettingsRouteData({this.setting});
+  const NotificationSettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -710,7 +728,9 @@ class RelayDiagnosticRouteData extends GoRouteData
 )
 class SafetySettingsRouteData extends GoRouteData
     with $SafetySettingsRouteData {
-  const SafetySettingsRouteData({this.setting});
+  const SafetySettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
@@ -728,7 +748,9 @@ class SafetySettingsRouteData extends GoRouteData
 )
 class PrivacySettingsRouteData extends GoRouteData
     with $PrivacySettingsRouteData {
-  const PrivacySettingsRouteData({this.setting});
+  const PrivacySettingsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
 
   final String? setting;
 
