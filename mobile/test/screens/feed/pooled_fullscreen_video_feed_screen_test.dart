@@ -643,6 +643,7 @@ void main() {
         // A pause-aware navigation owns the page token until it pops. The
         // newly visible destination has no reason to wait for that token.
         overlay.setPageOpenForOwner(owner, isOpen: true);
+        player.playedPlayers.clear();
         navigator.push<void>(
           MaterialPageRoute(builder: (_) => buildContent()),
         );
@@ -659,7 +660,8 @@ void main() {
         expect(tester.widget<InfiniteVideoFeed>(destination).isActive, isTrue);
         expect(liveIndices(tester, feed: underlying.first), {1});
         expect(liveIndices(tester, feed: destination), {0, 1, 2});
-        expect(player.playedPlayers.last, isNot(current));
+        expect(player.playedPlayers, isNotEmpty);
+        expect(player.playedPlayers, isNot(contains(current)));
 
         navigator.pop();
         overlay.setPageOpenForOwner(owner, isOpen: false);
@@ -707,6 +709,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(nativeFeed(tester).isActive, isFalse);
+        expect(liveIndices(tester), {0, 1, 2});
 
         root.pop();
         await tester.pump();
@@ -748,6 +751,8 @@ void main() {
           container.read(appForegroundProvider.notifier).setForeground(true);
           await tester.pump();
           expect(nativeFeed(tester).isActive, isFalse);
+          await tester.pump();
+          expect(liveIndices(tester), {0, 1, 2});
 
           player.playedPlayers.clear();
           Navigator.of(context, rootNavigator: true).pop();
@@ -798,6 +803,105 @@ void main() {
           await removeFeed(tester);
         },
       );
+
+      testWidgets('pauses a branch feed while a page token is held', (
+        tester,
+      ) async {
+        final player = await pumpPlayingFeed(
+          tester,
+          wrapContent: (feed) => AppShellBranchContainer(
+            currentIndex: 0,
+            children: [
+              Navigator(
+                pages: [MaterialPage<void>(child: feed)],
+                onDidRemovePage: (_) {},
+              ),
+            ],
+          ),
+        );
+        final current = player.playedPlayers.last;
+        final overlay = providers(
+          tester,
+        ).read(overlayVisibilityProvider.notifier);
+        final owner = Object();
+        player.pausedPlayers.clear();
+
+        // The shell is not obscured yet: AppShell writes that flag only
+        // after the frame, so the page token is what pauses the feed.
+        overlay.setPageOpenForOwner(owner, isOpen: true);
+        await tester.pump();
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isFalse);
+        expect(player.pausedPlayers, contains(current));
+        expect(liveIndices(tester), {1});
+
+        player.playedPlayers.clear();
+        overlay.setPageOpenForOwner(owner, isOpen: false);
+        await tester.pump();
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isTrue);
+        expect(player.playedPlayers, contains(current));
+        expect(liveIndices(tester), {0, 1, 2});
+        await removeFeed(tester);
+      });
+
+      testWidgets('releases neighbours under a sheet that is not pause-aware', (
+        tester,
+      ) async {
+        final player = await pumpPlayingFeed(tester);
+        final current = player.playedPlayers.last;
+        final context = tester.element(find.byType(FullscreenFeedContent));
+        player.pausedPlayers.clear();
+
+        // A plain sheet takes no overlay owner, so it covers the root feed's
+        // route like any other route.
+        unawaited(
+          showModalBottomSheet<void>(
+            context: context,
+            builder: (_) => const SizedBox(height: 24),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isFalse);
+        expect(player.pausedPlayers, contains(current));
+        expect(liveIndices(tester), {1});
+
+        player.playedPlayers.clear();
+        Navigator.of(context).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(nativeFeed(tester).isActive, isTrue);
+        expect(player.playedPlayers, contains(current));
+        expect(liveIndices(tester), {0, 1, 2});
+        await removeFeed(tester);
+      });
+
+      testWidgets('releases neighbours of a visible feed in background', (
+        tester,
+      ) async {
+        final player = await pumpPlayingFeed(tester);
+        final current = player.playedPlayers.last;
+        final foreground = providers(
+          tester,
+        ).read(appForegroundProvider.notifier);
+        player.pausedPlayers.clear();
+
+        foreground.setForeground(false);
+        await tester.pump();
+        await tester.pump();
+        expect(player.pausedPlayers, contains(current));
+        expect(liveIndices(tester), {1});
+
+        player.playedPlayers.clear();
+        foreground.setForeground(true);
+        await tester.pump();
+        await tester.pump();
+        expect(player.playedPlayers, contains(current));
+        expect(liveIndices(tester), {0, 1, 2});
+        await removeFeed(tester);
+      });
     });
 
     DmReplyContext sharedReelDmContext() => DmReplyContext(
