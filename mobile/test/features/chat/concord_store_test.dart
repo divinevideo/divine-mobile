@@ -7,8 +7,12 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/chat/concord_store.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
+final String _account = testPubkeyFromSeed(1);
+
 void main() {
-  group('put / get / clearAccount', () {
+  group('legacy expiry on a Drift store', () {
     test('expiry owns the transaction before a late publish receipt', () async {
       final db = AppDatabase.test(NativeDatabase.memory());
       addTearDown(db.close);
@@ -23,7 +27,7 @@ void main() {
       final sending = repository.send(
         communityId: 'community',
         channelId: '12' * 32,
-        author: '34' * 32,
+        author: _account,
         body: 'Synthetic message',
         createdAt: 1,
         expiresAt: 2,
@@ -42,7 +46,9 @@ void main() {
       expect(await store.get('sent:$id'), isNull);
       expect(repository.pendingIds, isEmpty);
     });
+  });
 
+  group('put / get / clearAccount', () {
     test('a failed batch cannot leave an orphaned ciphertext record', () async {
       final db = AppDatabase.test(NativeDatabase.memory());
       addTearDown(db.close);
@@ -100,7 +106,7 @@ void main() {
 
 class _SlowDeleteStore extends DriftConcordStore {
   _SlowDeleteStore(AppDatabase db)
-    : super(dao: db.concordStoreDao, account: '34' * 32, scope: 'test');
+    : super(dao: db.concordStoreDao, account: _account, scope: 'test');
   final deleting = Completer<void>();
   final finishDeleting = Completer<void>();
   @override
