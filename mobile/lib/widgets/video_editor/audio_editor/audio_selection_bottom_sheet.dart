@@ -408,11 +408,12 @@ class _AudioSelectionBottomSheetState
     });
   }
 
-  /// Times the search the open tab sends for the debounced query and the
-  /// chosen kind.
+  /// Times the search the open tab sends for the debounced query, the chosen
+  /// kind and the tab's order.
   ///
-  /// A search still in flight when the query, the kind or the tab changes is
-  /// reported abandoned: the picker stops listening to it.
+  /// A search still in flight when the query, the kind or the order changes
+  /// is reported abandoned: the picker stops listening to it. For you and
+  /// Popular send the same search, so moving between them abandons nothing.
   void _syncSearchTiming() {
     final query = _sentSearchQuery;
     final sort = _searchSortOf(_category);
