@@ -12,6 +12,7 @@ class _FakeGoogle implements GoogleIdTokenSource {
   final initializations =
       <({String? clientId, String serverClientId, String nonce})>[];
   int signOuts = 0;
+  Object? initializeError;
   Object? authenticateError;
   String? idToken = 'google.id.token';
 
@@ -26,6 +27,8 @@ class _FakeGoogle implements GoogleIdTokenSource {
       serverClientId: serverClientId,
       nonce: nonce,
     ));
+    final error = initializeError;
+    if (error != null) throw error;
   }
 
   @override
@@ -220,6 +223,23 @@ void main() {
               (e) => e.failure,
               'failure',
               SocialIdentityFailure.failed,
+            ),
+          ),
+        );
+      });
+
+      test('maps a plugin setup error like a sign-in error', () async {
+        google.initializeError = const GoogleSignInException(
+          code: GoogleSignInExceptionCode.clientConfigurationError,
+        );
+
+        await expectLater(
+          buildService().obtainToken(SocialProvider.google),
+          throwsA(
+            isA<SocialIdentityException>().having(
+              (e) => e.failure,
+              'failure',
+              SocialIdentityFailure.unavailable,
             ),
           ),
         );

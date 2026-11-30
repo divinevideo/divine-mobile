@@ -190,11 +190,21 @@ class SocialIdentityService {
       }
     }
     final rawNonce = _generateRawNonce();
-    await _google.initialize(
-      clientId: clientId,
-      serverClientId: _googleServerClientId,
-      nonce: hashNonce(rawNonce),
-    );
+    try {
+      await _google.initialize(
+        clientId: clientId,
+        serverClientId: _googleServerClientId,
+        nonce: hashNonce(rawNonce),
+      );
+    } on GoogleSignInException catch (e) {
+      // The plugin may only be initialized once, so this failure is kept for
+      // the rest of the process rather than retried.
+      throw SocialIdentityException(
+        SocialProvider.google,
+        googleFailureFor(e.code),
+        e,
+      );
+    }
     return rawNonce;
   }
 
