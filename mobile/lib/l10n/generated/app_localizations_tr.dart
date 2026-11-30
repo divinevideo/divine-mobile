@@ -2300,6 +2300,33 @@ class AppLocalizationsTr extends AppLocalizations {
   String get metadataRepostedByLabel => 'Yeniden paylaşan';
 
   @override
+  String get metadataInListsLabel => 'Bulunduğu listeler';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count daha',
+      one: '+$count daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tümünü gör';
+
+  @override
+  String get videoListsTitle => 'Bu videonun bulunduğu listeler';
+
+  @override
+  String get videoListsEmpty => 'Herkese açık liste bulunamadı';
+
+  @override
+  String get videoListsIncomplete =>
+      'En son güncellenen listeler gösteriliyor.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count daha';
   }
@@ -3558,6 +3585,28 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get authSignInErrorGeneric =>
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
+
+  @override
+  String get authContinueWithApple => 'Apple ile devam et';
+
+  @override
+  String get authContinueWithGoogle => 'Google ile devam et';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Bu giriş seçeneği bu cihazda kullanılamıyor.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Bu e-postayla zaten bir Divine hesabı var. E-posta ve parolanla giriş yap.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Hesabını oluşturmak için e-postana ihtiyacımız var. Giriş yaparken paylaş ya da e-posta ve parola kullan.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Bu e-posta henüz doğrulanmadı. Önce Google veya Apple\'da doğrula, sonra tekrar dene.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9093,12 +9142,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'Hayalet kareyi değiştir';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Hayalet kare etkin';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Hayalet kare devre dışı';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15502,6 +15545,18 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Oturumun doldu. Bu değişikliği yapmak için tekrar giriş yap.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Google veya Apple ile giriş yaptın, bu yüzden henüz bir parolan yok. Bir tane belirlemen için e-postana bir bağlantı gönderebiliriz.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'Bana e-postayla bağlantı gönder';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Parolanı belirlemek için e-postandaki bağlantıya bak.';
 
   @override
   String get accountCredentialsRateLimited =>

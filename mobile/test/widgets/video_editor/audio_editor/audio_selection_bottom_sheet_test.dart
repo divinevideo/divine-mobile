@@ -14,6 +14,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show SoundListSort;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -21,6 +23,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
 import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/paged_sounds.dart';
 import 'package:openvine/models/saved_sound.dart';
@@ -120,6 +123,9 @@ class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
 class _MockSoundsRepository extends Mock implements SoundsRepository {}
 
+class _MockVideoSoundMatchCubit extends MockCubit<VideoSoundMatchState>
+    implements VideoSoundMatchCubit {}
+
 class _MockSongCatalogRepository extends Mock
     implements SongCatalogRepository {}
 
@@ -213,6 +219,7 @@ void main() {
       SoundsRepository? soundsRepository,
       List<String>? relaySearches,
       List<SoundKind?>? searchedKinds,
+      List<SoundListSort?>? searchedSorts,
       AudioEvent? consentSound,
       bool? consentResult,
       Completer<bool>? pendingConsent,
@@ -230,6 +237,7 @@ void main() {
       ValueSetter<AudioEvent?>? onPicked,
       List<GoRouterState>? openedSoundPages,
       SongCatalogRepository? songCatalog,
+      VideoSoundMatchCubit? videoSoundMatch,
     }) {
       final blocklist = _MockContentBlocklistRepository();
       when(() => blocklist.currentState).thenAnswer(
@@ -272,6 +280,7 @@ void main() {
                 pickAudioFile: pickAudioFile,
                 localAudioImportService: localAudioImportService,
                 telemetry: telemetry,
+                videoSoundMatch: videoSoundMatch,
               ),
             ),
             // What a host lays out below the picker, as the recorder does its
@@ -355,10 +364,11 @@ void main() {
             // Always overridden: without it a keystroke would build the real
             // repository, and with it a Nostr client, inside a widget test.
             soundSearchResultsProvider.overrideWith((ref, search) async {
-              final (query, :kind) = search;
+              final (query, :kind, :sort) = search;
               if (query.isNotEmpty) {
                 relaySearches?.add(query);
                 searchedKinds?.add(kind);
+                searchedSorts?.add(sort);
               }
               final pending = query.isEmpty
                   ? null
@@ -1183,6 +1193,85 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+    });
+
+    group('Sounds that fit the video', () {
+      Widget buildMatching(VideoSoundMatchState match) {
+        final cubit = _MockVideoSoundMatchCubit();
+        whenListen(
+          cubit,
+          const Stream<VideoSoundMatchState>.empty(),
+          initialState: match,
+        );
+        return buildWidget(
+          trendingSoundsAsync: const AsyncValue.data([]),
+          forYouSounds: [
+            _createTestAudioEvent(id: 'followed', title: 'Followed beat'),
+            _createTestAudioEvent(id: 'match-2', title: 'Wagging tail'),
+          ],
+          videoSoundMatch: cubit,
+        );
+      }
+
+      double top(WidgetTester tester, Finder finder) =>
+          tester.getTopLeft(finder).dy;
+
+      testWidgets('lead For you, as part of its list', (tester) async {
+        await tester.pumpWidget(
+          buildMatching(
+            VideoSoundMatchState(
+              status: VideoSoundMatchStatus.success,
+              sounds: [
+                _createTestAudioEvent(id: 'match-1', title: 'Puppy bounce'),
+                _createTestAudioEvent(id: 'match-2', title: 'Wagging tail'),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final puppy = find.text('Puppy bounce');
+        final wagging = find.text('Wagging tail');
+        expect(top(tester, puppy), lessThan(top(tester, wagging)));
+        expect(
+          top(tester, wagging),
+          lessThan(top(tester, find.text('Followed beat'))),
+        );
+        // A followed sound that also fits is listed once, with the matches.
+        expect(wagging, findsOneWidget);
+      });
+
+      testWidgets('are held a place while they are still being found', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildMatching(
+            const VideoSoundMatchState(status: VideoSoundMatchStatus.loading),
+          ),
+        );
+        // For you loads first; the placeholders shimmer, so nothing settles.
+        await tester.pump();
+        await tester.pump();
+
+        final placeholders = find.bySubtype<Skeletonizer>();
+        expect(placeholders, findsOneWidget);
+        expect(
+          top(tester, placeholders),
+          lessThan(top(tester, find.text('Followed beat'))),
+        );
+      });
+
+      testWidgets('leave For you as it is when none fit', (tester) async {
+        await tester.pumpWidget(
+          buildMatching(
+            const VideoSoundMatchState(status: VideoSoundMatchStatus.none),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.bySubtype<Skeletonizer>(), findsNothing);
+        expect(find.byType(AudioListTile), findsNWidgets(2));
       });
     });
 
@@ -2503,6 +2592,72 @@ void main() {
           expect(find.text('Stranger bomm'), findsOneWidget);
         });
 
+        testWidgets("searches For you and Popular in Funnelcake's order, New "
+            'newest first', (tester) async {
+          final sorts = <SoundListSort?>[];
+          await tester.pumpWidget(
+            buildWidget(
+              trendingSoundsAsync: AsyncValue.data(testSounds),
+              searchSource: SoundSearchSource.funnelcake,
+              searchedSorts: sorts,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+
+          await tester.enterText(find.byType(TextField).first, 'rain');
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.exploreTabPopular));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(l10n.exploreTabNew));
+          await tester.pumpAndSettle();
+
+          expect(sorts, [null, SoundListSort.recent]);
+        });
+
+        testWidgets('waits on New for its own answer rather than showing '
+            "Popular's", (tester) async {
+          final newest = Completer<List<AudioEvent>>();
+          final pending = <String, Completer<List<AudioEvent>>>{};
+          await tester.pumpWidget(
+            buildWidget(
+              trendingSoundsAsync: AsyncValue.data(testSounds),
+              searchSource: SoundSearchSource.funnelcake,
+              searchResults: {
+                'rain': [
+                  _createTestAudioEvent(id: 'trending', title: 'Rain hit'),
+                ],
+              },
+              pendingSearches: pending,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.text(l10n.exploreTabPopular));
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'rain');
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+          expect(find.text('Rain hit'), findsOneWidget);
+
+          pending['rain'] = newest;
+          await tester.tap(find.text(l10n.exploreTabNew));
+          // Not settled: the rows standing in for the answer shimmer.
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.text('Rain hit'), findsNothing);
+          expect(find.bySubtype<Skeletonizer>(), findsOneWidget);
+
+          newest.complete([
+            _createTestAudioEvent(id: 'newest', title: 'Rain today'),
+          ]);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Rain today'), findsOneWidget);
+        });
+
         testWidgets('loads the next page of what it found', (tester) async {
           final repository = _MockSoundsRepository();
           final onNextPage = _createTestAudioEvent(
@@ -2510,7 +2665,11 @@ void main() {
             title: 'Cool late',
           );
           when(
-            () => repository.searchSounds('cool', cursor: '25'),
+            () => repository.searchSounds(
+              'cool',
+              sort: SoundListSort.recent,
+              cursor: '25',
+            ),
           ).thenAnswer(
             (_) async => (
               sounds: [onNextPage],
@@ -2544,7 +2703,13 @@ void main() {
 
           expect(find.text('Cool beat'), findsOneWidget);
           expect(find.text('Cool late'), findsOneWidget);
-          verify(() => repository.searchSounds('cool', cursor: '25')).called(1);
+          verify(
+            () => repository.searchSounds(
+              'cool',
+              sort: SoundListSort.recent,
+              cursor: '25',
+            ),
+          ).called(1);
         });
       });
 
@@ -4419,6 +4584,38 @@ void main() {
 
           expect(monitor.traces.single.attributes, {'outcome': 'abandoned'});
           expect(monitor.traces.single.stops, 1);
+        });
+
+        testWidgets('times the search again on a tab with another order, and '
+            'only then', (tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              trendingSoundsAsync: AsyncValue.data(testSounds),
+              searchSource: SoundSearchSource.funnelcake,
+              pendingSearch: Completer(),
+              telemetry: telemetry,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'rain');
+          await tester.pump(const Duration(seconds: 1));
+
+          // For you and Popular send the same search, so only New's order and
+          // the way back from it start a new one.
+          for (final tab in [
+            l10n.exploreTabPopular,
+            l10n.exploreTabNew,
+            l10n.exploreTabPopular,
+          ]) {
+            await tester.tap(find.text(tab));
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+
+          expect(monitor.traces, hasLength(3));
+          expect(monitor.traces[0].attributes, {'outcome': 'abandoned'});
+          expect(monitor.traces[1].attributes, {'outcome': 'abandoned'});
+          expect(monitor.traces[2].stops, 0);
         });
       });
 

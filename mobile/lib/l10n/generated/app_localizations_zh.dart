@@ -2206,6 +2206,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataRepostedByLabel => '转发自';
 
   @override
+  String get metadataInListsLabel => '所在列表';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '还有 $count 个',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => '查看全部';
+
+  @override
+  String get videoListsTitle => '包含此视频的列表';
+
+  @override
+  String get videoListsEmpty => '未找到公开列表';
+
+  @override
+  String get videoListsIncomplete => '显示最近更新的列表。';
+
+  @override
   String metadataMoreReposters(int count) {
     return '还有 $count 人';
   }
@@ -3395,6 +3420,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => '出了点问题，请重试。';
+
+  @override
+  String get authContinueWithApple => '通过 Apple 继续';
+
+  @override
+  String get authContinueWithGoogle => '通过 Google 继续';
+
+  @override
+  String get authSocialSignInUnavailable => '此设备不支持这种登录方式。';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      '这个邮箱已经有 Divine 账号了。请用邮箱和密码登录。';
+
+  @override
+  String get authSocialSignInEmailMissing => '创建账号需要你的邮箱。登录时请共享邮箱，或改用邮箱和密码。';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      '这个邮箱还没有验证。请先在 Google 或 Apple 完成验证，再试一次。';
 
   @override
   String get authSignInOptionsHintPrefix => '不记得上次是怎么登录的？';
@@ -8634,12 +8679,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => '切换洋葱皮';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => '洋葱皮已开启';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => '洋葱皮已关闭';
 
   @override
   String get videoRecorderSoundLockedHint => '你的片段已与这个声音同步。删除片段即可选择其他声音。';
@@ -14679,6 +14718,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get accountCredentialsNeedsSignIn => '登录状态已过期。请重新登录后再更改。';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      '你是通过 Google 或 Apple 登录的，所以还没有密码。我们可以给你发一封邮件，里面有设置密码的链接。';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => '通过邮件发送链接';
+
+  @override
+  String get accountCredentialsPasswordSetupSent => '请查看邮箱，用里面的链接设置密码。';
 
   @override
   String get accountCredentialsRateLimited => '尝试次数太多，过几分钟再试。';

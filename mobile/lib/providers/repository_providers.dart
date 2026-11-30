@@ -836,6 +836,7 @@ class CuratedListsState extends _$CuratedListsState {
     // obtain and verify its own current receipt.
     ref.watch(currentAccountActivationReceiptProvider);
 
+    final providerRef = ref;
     final service = CuratedListService(
       draftArchive: SecureCuratedListDraftArchive(
         ref.watch(flutterSecureStorageProvider),
@@ -849,9 +850,16 @@ class CuratedListsState extends _$CuratedListsState {
       cacheWriteCoordinator: ref.watch(
         curatedListCacheWriteCoordinatorProvider,
       ),
+      // Read when an append needs it, not watched: the repository listens to
+      // this provider, so watching it here would be a cycle.
+      forgetCachedSeries: (seriesCoordinate) async {
+        if (!providerRef.mounted) return;
+        await providerRef
+            .read(curatedListRepositoryProvider)
+            .forgetSeries(seriesCoordinate);
+      },
     );
     _service = service;
-    final providerRef = ref;
     void onServiceChanged() {
       if (!providerRef.mounted || !identical(_service, service)) return;
       state = AsyncValue.data(service.lists);

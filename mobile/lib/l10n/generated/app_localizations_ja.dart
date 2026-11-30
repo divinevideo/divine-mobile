@@ -2194,6 +2194,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get metadataRepostedByLabel => 'リポスト元';
 
   @override
+  String get metadataInListsLabel => '含まれているリスト';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '他$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'すべて表示';
+
+  @override
+  String get videoListsTitle => 'この動画を含むリスト';
+
+  @override
+  String get videoListsEmpty => '公開リストが見つかりません';
+
+  @override
+  String get videoListsIncomplete => '最近更新されたリストを表示しています。';
+
+  @override
   String metadataMoreReposters(int count) {
     return '他$count人';
   }
@@ -3396,6 +3421,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => '問題が発生しました。もう一度お試しください。';
+
+  @override
+  String get authContinueWithApple => 'Appleで続ける';
+
+  @override
+  String get authContinueWithGoogle => 'Googleで続ける';
+
+  @override
+  String get authSocialSignInUnavailable => 'このサインイン方法はこのデバイスでは利用できません。';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'このメールアドレスにはすでに Divine アカウントがあります。メールアドレスとパスワードでサインインしてください。';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'アカウントの作成にはメールアドレスが必要です。サインイン時に共有するか、メールアドレスとパスワードを使ってください。';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'このメールアドレスはまだ認証されていません。先に Google または Apple で認証してから、もう一度お試しください。';
 
   @override
   String get authSignInOptionsHintPrefix => '前回どうやってログインしたか分かりませんか? ';
@@ -8719,12 +8765,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'ゴーストフレームを切り替え';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'ゴーストフレームを有効化';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'ゴーストフレームを無効化';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -14855,6 +14895,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'セッションが切れました。もう一度ログインしてから変更してください。';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Google または Apple でサインインしているため、まだパスワードがありません。パスワードを設定するためのリンクをメールでお送りできます。';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'リンクをメールで送信';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'パスワードを設定するためのリンクをメールでご確認ください。';
 
   @override
   String get accountCredentialsRateLimited => '試行が多すぎます。数分待ってからどうぞ。';

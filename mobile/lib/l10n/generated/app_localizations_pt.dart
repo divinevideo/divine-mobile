@@ -2391,6 +2391,34 @@ class AppLocalizationsPt extends AppLocalizations {
   String get metadataRepostedByLabel => 'Repostado por';
 
   @override
+  String get metadataInListsLabel => 'Em listas';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count mais',
+      many: '+$count mais',
+      one: '+$count mais',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Ver todas';
+
+  @override
+  String get videoListsTitle => 'Listas com este vídeo';
+
+  @override
+  String get videoListsEmpty => 'Nenhuma lista pública encontrada';
+
+  @override
+  String get videoListsIncomplete =>
+      'Mostrando as listas atualizadas mais recentemente.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count mais';
   }
@@ -3652,6 +3680,28 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Algo deu errado. Tente de novo.';
+
+  @override
+  String get authContinueWithApple => 'Continuar com a Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Continuar com o Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Esta opção de login não está disponível neste dispositivo.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Já existe uma conta Divine com este e-mail. Entre com seu e-mail e senha.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Precisamos do seu e-mail para criar sua conta. Compartilhe ao entrar ou use e-mail e senha.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Este e-mail ainda não foi verificado. Verifique primeiro no Google ou na Apple e tente de novo.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9262,12 +9312,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'Alternar quadro fantasma';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Quadro fantasma ativado';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Quadro fantasma desativado';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15724,6 +15768,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Sua sessão expirou. Entre de novo para fazer essa alteração.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Você entrou com o Google ou a Apple, então ainda não tem senha. Podemos enviar um link por e-mail para você criar uma.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'Enviar link por e-mail';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Confira seu e-mail: lá está o link para criar sua senha.';
 
   @override
   String get accountCredentialsRateLimited =>

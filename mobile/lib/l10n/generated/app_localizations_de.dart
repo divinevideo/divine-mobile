@@ -2398,6 +2398,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String get metadataRepostedByLabel => 'Repostet von';
 
   @override
+  String get metadataInListsLabel => 'In Listen';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count weitere',
+      one: '+$count weitere',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Alle anzeigen';
+
+  @override
+  String get videoListsTitle => 'Listen mit diesem Video';
+
+  @override
+  String get videoListsEmpty => 'Keine öffentlichen Listen gefunden';
+
+  @override
+  String get videoListsIncomplete =>
+      'Angezeigt werden die zuletzt geänderten Listen.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count weitere';
   }
@@ -3664,6 +3691,28 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get authSignInErrorGeneric =>
       'Etwas ist schiefgelaufen. Bitte versuch es noch mal.';
+
+  @override
+  String get authContinueWithApple => 'Mit Apple fortfahren';
+
+  @override
+  String get authContinueWithGoogle => 'Mit Google fortfahren';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Diese Anmeldung ist auf diesem Gerät nicht verfügbar.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Zu dieser E-Mail gibt es schon ein Divine-Konto. Melde dich mit E-Mail und Passwort an.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Wir brauchen deine E-Mail, um dein Konto einzurichten. Gib sie bei der Anmeldung frei oder nutz E-Mail und Passwort.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Diese E-Mail ist noch nicht bestätigt. Bestätige sie zuerst bei Google oder Apple und versuch es dann noch mal.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9302,12 +9351,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderToggleGhostFrameLabel =>
       'Geisterbild ein-/ausblenden';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Geisterbild aktiviert';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Geisterbild deaktiviert';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15757,6 +15800,17 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Deine Sitzung ist abgelaufen. Melde dich neu an, um das zu ändern.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Du hast dich mit Google oder Apple angemeldet, deshalb gibt es noch kein Passwort. Wir können dir einen Link schicken, mit dem du eins festlegst.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'Link per E-Mail schicken';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Schau in deine E-Mails: Mit dem Link darin legst du dein Passwort fest.';
 
   @override
   String get accountCredentialsRateLimited =>

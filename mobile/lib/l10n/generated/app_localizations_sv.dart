@@ -2362,6 +2362,32 @@ class AppLocalizationsSv extends AppLocalizations {
   String get metadataRepostedByLabel => 'Återpublicerad av';
 
   @override
+  String get metadataInListsLabel => 'I listor';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count till',
+      one: '+$count till',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Visa alla';
+
+  @override
+  String get videoListsTitle => 'Listor med den här videon';
+
+  @override
+  String get videoListsEmpty => 'Inga offentliga listor hittades';
+
+  @override
+  String get videoListsIncomplete => 'Visar de senast uppdaterade listorna.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count till';
   }
@@ -3617,6 +3643,28 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Något gick fel. Försök igen.';
+
+  @override
+  String get authContinueWithApple => 'Fortsätt med Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Fortsätt med Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Det här inloggningsalternativet finns inte på den här enheten.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Det finns redan ett Divine-konto med den här e-postadressen. Logga in med e-post och lösenord.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Vi behöver din e-post för att skapa ditt konto. Dela den när du loggar in, eller använd e-post och lösenord.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Den här e-postadressen är inte verifierad än. Verifiera den hos Google eller Apple först och försök sedan igen.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9174,12 +9222,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'Växla spökram';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Spökram aktiverad';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Spökram inaktiverad';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15590,6 +15632,17 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Din session tog slut. Logga in igen för att göra ändringen.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Du loggade in med Google eller Apple, så du har inget lösenord än. Vi kan mejla dig en länk så att du kan skapa ett.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'Mejla mig en länk';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Kolla din mejl efter en länk för att skapa ditt lösenord.';
 
   @override
   String get accountCredentialsRateLimited =>

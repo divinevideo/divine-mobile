@@ -2399,6 +2399,32 @@ class AppLocalizationsBg extends AppLocalizations {
   String get metadataRepostedByLabel => 'Повторно публикувано от';
 
   @override
+  String get metadataInListsLabel => 'В списъци';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'още $count',
+      one: 'още $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Виж всички';
+
+  @override
+  String get videoListsTitle => 'Списъци с това видео';
+
+  @override
+  String get videoListsEmpty => 'Няма намерени публични списъци';
+
+  @override
+  String get videoListsIncomplete => 'Показват се последно обновените списъци.';
+
+  @override
   String metadataMoreReposters(int count) {
     return 'още $count';
   }
@@ -3672,6 +3698,28 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Нещо се обърка. Опитай отново.';
+
+  @override
+  String get authContinueWithApple => 'Продължи с Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Продължи с Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Този начин за вход не е наличен на това устройство.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Вече има акаунт в Divine с този имейл. Влез с имейла и паролата си.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Трябва ни имейлът ти, за да създадем акаунта. Сподели го при входа или използвай имейл и парола.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Този имейл още не е потвърден. Потвърди го първо в Google или Apple и опитай отново.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9260,13 +9308,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderToggleGhostFrameLabel =>
       'Превключване на призрачна рамка';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Рамката призрак е активирана';
-
-  @override
-  String get videoRecorderGhostFrameDisabled =>
-      'Призрачната рамка е деактивирана';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15723,6 +15764,17 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Сесията ти изтече. Влез отново, за да направиш промяната.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Влезе с Google или Apple, затова още нямаш парола. Можем да ти изпратим линк по имейл, за да си зададеш такава.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'Изпрати ми линк по имейл';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Провери имейла си за линк, с който да зададеш паролата си.';
 
   @override
   String get accountCredentialsRateLimited =>

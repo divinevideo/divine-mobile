@@ -2372,6 +2372,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get metadataRepostedByLabel => 'أعاد نشره';
 
   @override
+  String get metadataInListsLabel => 'في القوائم';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count أخرى',
+      many: '+$count أخرى',
+      few: '+$count أخرى',
+      two: '+$count أخرى',
+      one: '+$count أخرى',
+      zero: '+$count أخرى',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'عرض الكل';
+
+  @override
+  String get videoListsTitle => 'القوائم التي تضم هذا الفيديو';
+
+  @override
+  String get videoListsEmpty => 'لم يتم العثور على قوائم عامة';
+
+  @override
+  String get videoListsIncomplete => 'يتم عرض القوائم التي تم تحديثها مؤخرًا.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count آخرين';
   }
@@ -3611,6 +3641,28 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'حدث خطأ ما. حاول مرة أخرى.';
+
+  @override
+  String get authContinueWithApple => 'المتابعة باستخدام Apple';
+
+  @override
+  String get authContinueWithGoogle => 'المتابعة باستخدام Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'خيار تسجيل الدخول هذا غير متاح على هذا الجهاز.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'يوجد حساب Divine بهذا البريد الإلكتروني بالفعل. يُرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'يلزم البريد الإلكتروني لإعداد الحساب. يُرجى مشاركته عند تسجيل الدخول، أو استخدام البريد الإلكتروني وكلمة المرور.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'هذا البريد الإلكتروني غير مُتحقَّق منه بعد. يُرجى التحقق منه لدى Google أو Apple أولًا، ثم المحاولة مرة أخرى.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9174,12 +9226,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'تبديل الإطار الشبحي';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'الإطار الشبحي مفعّل';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'الإطار الشبحي معطل';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15587,6 +15633,18 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'انتهت جلستك. سجّل الدخول من جديد لإجراء هذا التغيير.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'تم تسجيل الدخول باستخدام Google أو Apple، لذلك لا توجد كلمة مرور بعد. يمكننا إرسال رابط إلى بريدك الإلكتروني لتعيينها.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'أرسل لي رابطًا بالبريد الإلكتروني';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'تحقّق من بريدك الإلكتروني للعثور على رابط تعيين كلمة المرور.';
 
   @override
   String get accountCredentialsRateLimited => 'محاولات كثيرة. انتظر بضع دقائق.';

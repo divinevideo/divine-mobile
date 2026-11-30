@@ -388,13 +388,10 @@ class VideoMetadataUpdateService {
       }
 
       final video = VideoEvent.fromNostrEvent(latest, permissive: true);
-      // The merge starts from every signed tag, including legacy tags above
-      // the current publish limit.
-      final latestHashtags = HashtagExtractor.normalizeHashtags(video.hashtags)
-          .toSet();
-      final latestEditorState = editorStateFromPublishedVideo(
-        video,
-      ).copyWith(tags: latestHashtags);
+      // The seed keeps every valid signed tag, legacy ones above the publish
+      // limit included, so the merge starts from all of them.
+      final latestEditorState = editorStateFromPublishedVideo(video);
+      final latestHashtags = latestEditorState.tags;
       // A REST row can omit signed tags even when its event ID matches.
       final edits = _rebaseEdits(
         editorState,

@@ -29,6 +29,8 @@ void main() {
       bool? semanticToggled,
       String? semanticIdentifier,
       String? semanticLongPressHint,
+      bool? slashed,
+      bool? spin,
       ThemeData? theme,
     }) {
       return MaterialApp(
@@ -49,6 +51,9 @@ void main() {
               semanticToggled: semanticToggled,
               semanticIdentifier: semanticIdentifier,
               semanticLongPressHint: semanticLongPressHint,
+              slashed: slashed,
+              spin: spin,
+              spinTurns: -0.5,
             ),
           ),
         ),
@@ -64,6 +69,47 @@ void main() {
         expect(find.byType(DivineIcon), findsOneWidget);
         expect(find.byType(SvgPicture), findsOneWidget);
         expect(find.byType(DivineIconButton), findsOneWidget);
+      });
+
+      testWidgets('strikes the icon through in its own color when slashed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            onPressed: () {},
+            type: DivineIconButtonType.ghostOverMedia,
+            slashed: true,
+          ),
+        );
+
+        final slash = tester.widget<DivineIconSlash>(
+          find.byType(DivineIconSlash),
+        );
+        expect(slash.slashed, isTrue);
+        expect(slash.color, VineTheme.onSurface);
+      });
+
+      testWidgets('draws the icon without a slash when slashed is null', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(onPressed: () {}));
+
+        expect(find.byType(DivineIconSlash), findsNothing);
+        expect(find.byType(DivineIconSpin), findsNothing);
+      });
+
+      testWidgets('spins the icon by spinTurns when spin is set', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(onPressed: () {}, spin: false),
+        );
+
+        final spinner = tester.widget<DivineIconSpin>(
+          find.byType(DivineIconSpin),
+        );
+        expect(spinner.spin, isFalse);
+        expect(spinner.turns, -0.5);
       });
 
       testWidgets('applies semantic label', (tester) async {

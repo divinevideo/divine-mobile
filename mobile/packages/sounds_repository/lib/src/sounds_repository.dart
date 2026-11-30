@@ -22,6 +22,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:sounds_repository/src/sound_library_api_client.dart';
 import 'package:sounds_repository/src/sound_search_page_exception.dart';
+import 'package:sounds_repository/src/video_sound_query.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// One page of a sound list from Funnelcake's sound index: its sounds, in
@@ -85,6 +86,13 @@ typedef SoundSearchResults = ({
   String? nextCursor,
 });
 
+/// Sounds suggested for a video, best first, with Funnelcake's count of the
+/// videos using each, keyed by event id.
+typedef VideoSoundMatches = ({
+  List<AudioEvent> sounds,
+  Map<String, int> usageCounts,
+});
+
 /// Repository for managing audio events (Kind 1063) for audio reuse.
 ///
 /// Responsibilities:
@@ -108,11 +116,13 @@ class SoundsRepository {
     FunnelcakeApiClient? funnelcakeApiClient,
     Set<String> divineSoundPublishers = const {},
     bool Function(String pubkey)? blockFilter,
+    Random? random,
   }) : _nostrClient = nostrClient,
        _soundLibraryApiClient = soundLibraryApiClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _divineSoundPublishers = divineSoundPublishers,
-       _blockFilter = blockFilter;
+       _blockFilter = blockFilter,
+       _random = random ?? Random();
 
   /// Default cap on the Divine library sounds one [fetchDivineSounds] pulls.
   static const int maxDivineSounds = 500;
@@ -171,6 +181,9 @@ class SoundsRepository {
   /// see [withoutBlockedAuthors]. Asked on every call, so it follows the
   /// viewer's latest choice.
   final bool Function(String pubkey)? _blockFilter;
+
+  /// Shuffles the sounds [fetchSoundsForVideo] picks from.
+  final Random _random;
 
   /// BehaviorSubject replays last value to late subscribers
   final _soundsSubject = BehaviorSubject<List<AudioEvent>>.seeded(const []);
@@ -1024,6 +1037,12 @@ class SoundsRepository {
   /// them by its audio analysis, the relay search by their tags
   /// ([AudioEventKind.soundKind]), which most sounds lack.
   ///
+  /// With [SoundListSort.recent], Funnelcake orders equally good matches
+  /// newest first, ahead of Divine's own, for the New tab; the best matches
+  /// still lead.
+  /// [SoundListSort.trending], like no [sort], keeps its blended rank of use
+  /// and trend. The relays' answer is newest first either way.
+  ///
   /// Whoever answers, sounds by authors the viewer blocked or muted are left
   /// out, and the sounds found are cached like any other fetch.
   ///
@@ -1035,6 +1054,7 @@ class SoundsRepository {
   Future<SoundSearchResults> searchSounds(
     String query, {
     SoundKind? kind,
+    SoundListSort? sort,
     int limit = maxSearchResults,
     String? cursor,
   }) async {
@@ -1056,6 +1076,7 @@ class SoundsRepository {
           client,
           terms,
           kind: kind,
+          sort: sort,
           limit: limit,
           cursor: cursor,
         );
@@ -1069,6 +1090,7 @@ class SoundsRepository {
           client,
           terms,
           kind: kind,
+          sort: sort,
           limit: limit,
         );
       } on Exception catch (e) {
@@ -1088,6 +1110,7 @@ class SoundsRepository {
     FunnelcakeApiClient client,
     List<String> terms, {
     required SoundKind? kind,
+    required SoundListSort? sort,
     required int limit,
     String? cursor,
   }) async {
@@ -1095,6 +1118,7 @@ class SoundsRepository {
       await client.searchSounds(
         query: terms.join(' '),
         kind: kind,
+        sort: sort,
         limit: limit,
         cursor: cursor,
       ),
@@ -1228,6 +1252,126 @@ class SoundsRepository {
     usageCounts: const <String, int>{},
     nextCursor: null,
   );
+
+  /// How many sounds [fetchSoundsForVideo] suggests at most.
+  static const maxVideoSoundMatches = 12;
+
+  /// How many music matches [fetchSoundsForVideo] picks its suggestions
+  /// from, so videos with the same moods do not all get the same sounds.
+  @visibleForTesting
+  static const videoSoundPoolSize = 36;
+
+  /// How many sounds named after a video's subject [fetchSoundsForVideo]
+  /// mixes in, at most.
+  @visibleForTesting
+  static const maxSubjectMatches = 3;
+
+  /// Sounds that suit the video [query] describes, at most
+  /// [maxVideoSoundMatches].
+  ///
+  /// The music is picked at random from up to [videoSoundPoolSize] tracks
+  /// whose tags carry the video's moods, so two videos of people do not get
+  /// the same twelve. The sound library tags its music with a few feel words
+  /// each, so all of them together can match only a handful; then tracks
+  /// with the first two moods fill the pool. Up to [maxSubjectMatches]
+  /// sounds found by the query's subject, often a community sound titled
+  /// after it, are mixed in as every third sound.
+  ///
+  /// Each search is [searchSounds]'s, relay fallback included, so the
+  /// answer may be empty but is not an error for a search Funnelcake could
+  /// not answer.
+  Future<VideoSoundMatches> fetchSoundsForVideo(VideoSoundQuery query) async {
+    final subject = query.subject;
+    final (music, named) = await (
+      _musicForMoods(query.moods),
+      subject == null
+          ? Future.value(_noVideoMatches)
+          : _searchForVideo(subject, limit: maxSubjectMatches * 2),
+    ).wait;
+
+    final musicIds = {for (final sound in music.sounds) sound.id};
+    final namedSounds = named.sounds
+        .where((sound) => !musicIds.contains(sound.id))
+        .take(maxSubjectMatches)
+        .toList();
+    final sounds = <AudioEvent>[];
+    var nextMusic = 0;
+    var nextNamed = 0;
+    while (sounds.length < maxVideoSoundMatches) {
+      final namedTurn = sounds.length % 3 == 2;
+      if (nextNamed < namedSounds.length &&
+          (namedTurn || nextMusic >= music.sounds.length)) {
+        sounds.add(namedSounds[nextNamed++]);
+      } else if (nextMusic < music.sounds.length) {
+        sounds.add(music.sounds[nextMusic++]);
+      } else {
+        break;
+      }
+    }
+    return (
+      sounds: List<AudioEvent>.unmodifiable(sounds),
+      usageCounts: {...named.usageCounts, ...music.usageCounts},
+    );
+  }
+
+  static const VideoSoundMatches _noVideoMatches = (
+    sounds: <AudioEvent>[],
+    usageCounts: <String, int>{},
+  );
+
+  /// Up to [videoSoundPoolSize] tracks with all of [moods], then with the
+  /// first two while that leaves room, in a random order that puts tracks
+  /// more videos use first more often.
+  Future<VideoSoundMatches> _musicForMoods(List<String> moods) async {
+    final all = await _searchForVideo(
+      moods.join(' '),
+      kind: SoundKind.music,
+      limit: videoSoundPoolSize,
+    );
+    final wider = moods.length <= 2 || all.sounds.length >= videoSoundPoolSize
+        ? _noVideoMatches
+        : await _searchForVideo(
+            moods.take(2).join(' '),
+            kind: SoundKind.music,
+            limit: videoSoundPoolSize,
+          );
+    final found = <String>{};
+    final pool = [
+      ...all.sounds,
+      ...wider.sounds,
+    ].where((sound) => found.add(sound.id)).take(videoSoundPoolSize);
+    final usageCounts = {...wider.usageCounts, ...all.usageCounts};
+    // A weighted shuffle: each track draws a key of u^(1/weight), and the
+    // highest keys come first. A track used in 200 videos weighs about six
+    // times one nobody has used yet, so popular music leads without
+    // crowding out the rest.
+    final keyed = [
+      for (final sound in pool)
+        (
+          sound: sound,
+          key: pow(
+            _random.nextDouble(),
+            1 / (1 + log(1 + (usageCounts[sound.id] ?? 0))),
+          ),
+        ),
+    ]..sort((a, b) => b.key.compareTo(a.key));
+    return (
+      sounds: [for (final entry in keyed) entry.sound],
+      usageCounts: usageCounts,
+    );
+  }
+
+  /// The first page [searchSounds] finds for [query]. It never fails for
+  /// want of an answer: without Funnelcake it searches the relays, and a
+  /// relay that fails leaves fewer sounds rather than an error.
+  Future<VideoSoundMatches> _searchForVideo(
+    String query, {
+    required int limit,
+    SoundKind? kind,
+  }) async {
+    final results = await searchSounds(query, kind: kind, limit: limit);
+    return (sounds: results.sounds, usageCounts: results.usageCounts);
+  }
 
   /// Fetch a specific sound by event ID.
   ///

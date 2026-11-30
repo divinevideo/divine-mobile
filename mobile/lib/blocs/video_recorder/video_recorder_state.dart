@@ -71,6 +71,7 @@ class VideoRecorderBlocState extends Equatable {
     this.canSwitchCamera = true,
     this.isFrontCamera = false,
     this.isSwitchingCamera = false,
+    this.isFlippingCamera = false,
     this.previewTextureId,
     this.isDualCameraSupported = false,
     this.isDualCameraEnabled = false,
@@ -85,7 +86,7 @@ class VideoRecorderBlocState extends Equatable {
     this.countdownValue = 0,
     this.cameraRebuildCount = 0,
     this.aspectRatio = model.AspectRatio.vertical,
-    this.flashMode = DivineFlashMode.auto,
+    this.flashMode = DivineFlashMode.off,
     this.videoStabilizationMode = DivineVideoStabilizationMode.off,
     this.availableVideoStabilizationModes = const [
       DivineVideoStabilizationMode.off,
@@ -165,6 +166,13 @@ class VideoRecorderBlocState extends Equatable {
   /// the UI overlays a brief blur over that frozen frame to soften the cut.
   final bool isSwitchingCamera;
 
+  /// Whether the switch under way is a flip to the other lens.
+  ///
+  /// [isSwitchingCamera] also covers rebinds that keep the lens, such as
+  /// turning dual camera on or off; this is true only from the moment a flip
+  /// is dispatched until the other lens has rebound.
+  final bool isFlippingCamera;
+
   /// Flutter texture id backing the live preview, or null before the camera
   /// is ready. A lens switch rebinds the incoming camera onto a fresh texture,
   /// so this changes on switch; the preview is keyed on it to pick up the new
@@ -242,6 +250,9 @@ class VideoRecorderBlocState extends Equatable {
   final model.AspectRatio aspectRatio;
 
   /// Current flash mode.
+  ///
+  /// Starts off, as every camera sync sets it, so the flash control does not
+  /// animate a change nobody made when the recorder opens.
   final DivineFlashMode flashMode;
 
   /// Current video stabilization mode.
@@ -530,6 +541,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? canSwitchCamera,
     bool? isFrontCamera,
     bool? isSwitchingCamera,
+    bool? isFlippingCamera,
     int? previewTextureId,
     bool? isDualCameraSupported,
     bool? isDualCameraEnabled,
@@ -597,6 +609,7 @@ class VideoRecorderBlocState extends Equatable {
       canSwitchCamera: canSwitchCamera ?? this.canSwitchCamera,
       isFrontCamera: isFrontCamera ?? this.isFrontCamera,
       isSwitchingCamera: isSwitchingCamera ?? this.isSwitchingCamera,
+      isFlippingCamera: isFlippingCamera ?? this.isFlippingCamera,
       previewTextureId: previewTextureId ?? this.previewTextureId,
       isDualCameraSupported:
           isDualCameraSupported ?? this.isDualCameraSupported,
@@ -682,6 +695,7 @@ class VideoRecorderBlocState extends Equatable {
     canSwitchCamera,
     isFrontCamera,
     isSwitchingCamera,
+    isFlippingCamera,
     previewTextureId,
     isDualCameraSupported,
     isDualCameraEnabled,

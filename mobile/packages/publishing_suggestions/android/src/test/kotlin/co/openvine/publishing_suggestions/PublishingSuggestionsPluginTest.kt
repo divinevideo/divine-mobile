@@ -158,6 +158,36 @@ class PublishingSuggestionsPluginTest {
         assertNull(reply.error)
     }
 
+    @Test fun labelsFramesWithoutTheLanguageModelInAnyLanguage() = runTest(dispatcher) {
+        var labeled = listOf<Bitmap>()
+        val plugin = PublishingSuggestionsPlugin(
+            labelFrames = { frames ->
+                labeled = frames.toList()
+                listOf(mapOf("label" to "Dog", "confidence" to 0.9))
+            },
+            createModel = { error("Must not open model") },
+        )
+        val reply = Reply()
+        val frames = List(8) { png() }
+        plugin.onMethodCall(MethodCall("labels", mapOf("frames" to frames, "language" to "fr")), reply)
+        runCurrent()
+        assertEquals(listOf(mapOf("label" to "Dog", "confidence" to 0.9)), reply.value)
+        assertEquals(6, labeled.size)
+        assertEquals(1, reply.count)
+    }
+
+    @Test fun invalidFrameLabelsNothing() = runTest(dispatcher) {
+        val plugin = PublishingSuggestionsPlugin(
+            labelFrames = { error("Must not label") },
+            createModel = { error("Must not open model") },
+        )
+        val reply = Reply()
+        plugin.onMethodCall(MethodCall("labels", mapOf("frames" to listOf(byteArrayOf(1, 2, 3)))), reply)
+        runCurrent()
+        assertEquals("unavailable", reply.error)
+        assertEquals(1, reply.count)
+    }
+
     private fun png(): ByteArray {
         val bitmap = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888)
         return ByteArrayOutputStream().use {

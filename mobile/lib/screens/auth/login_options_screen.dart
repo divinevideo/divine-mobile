@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show AndroidPlugin;
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
+import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_result.dart';
@@ -25,7 +26,9 @@ import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth/forgot_password_dialog.dart';
+import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 import 'package:openvine/widgets/rounded_icon_button.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -78,7 +81,15 @@ class LoginOptionsScreen extends ConsumerWidget {
         authenticated: authService.authStateStream.map(
           (_) => authService.isAuthenticated,
         ),
-        child: const _LoginOptionsView(),
+        child: SocialSignInScope(
+          child: _LoginOptionsView(
+            // An account made with Google or Apple has no password, and once
+            // its session expires the router keeps it off the welcome screen
+            // with the provider buttons, so it signs back in here. Everyone
+            // else reaches them on the welcome screen.
+            offerProviderSignIn: authService.hasExpiredOAuthSession,
+          ),
+        ),
       ),
     );
   }
@@ -144,7 +155,9 @@ class _CommitAutofillOnAuthenticatedState
 
 /// Sign-in screen — View that consumes [DivineAuthCubit] state.
 class _LoginOptionsView extends StatelessWidget {
-  const _LoginOptionsView();
+  const _LoginOptionsView({required this.offerProviderSignIn});
+
+  final bool offerProviderSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +197,10 @@ class _LoginOptionsView extends StatelessWidget {
           child: BlocBuilder<DivineAuthCubit, DivineAuthState>(
             builder: (context, state) {
               if (state is DivineAuthFormState) {
-                return _SignInContent(state: state);
+                return _SignInContent(
+                  state: state,
+                  offerProviderSignIn: offerProviderSignIn,
+                );
               }
               return Center(
                 child: DivineCircularProgressIndicator(
@@ -201,9 +217,16 @@ class _LoginOptionsView extends StatelessWidget {
 
 /// Main content with email/password form and alternative login methods.
 class _SignInContent extends ConsumerStatefulWidget {
-  const _SignInContent({required this.state});
+  const _SignInContent({
+    required this.state,
+    required this.offerProviderSignIn,
+  });
 
   final DivineAuthFormState state;
+
+  /// Whether to show the Apple and Google buttons, under the age and terms
+  /// notice a provider tap accepts.
+  final bool offerProviderSignIn;
 
   @override
   ConsumerState<_SignInContent> createState() => _SignInContentState();
@@ -278,21 +301,24 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithAmber() async {
-    final isInstalled = await AndroidPlugin.existAndroidNostrSigner() ?? false;
-    if (!isInstalled) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.authAmberNotInstalled),
-          backgroundColor: VineTheme.error,
-        ),
-      );
-      return;
-    }
-
+    // Locks the screen from the tap, so a provider sign-in cannot start while
+    // the install check runs and then be retired by Amber's own sign-in.
     setState(() => _isConnectingAmber = true);
 
     try {
+      final isInstalled =
+          await AndroidPlugin.existAndroidNostrSigner() ?? false;
+      if (!isInstalled) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.authAmberNotInstalled),
+            backgroundColor: VineTheme.error,
+          ),
+        );
+        return;
+      }
+
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithAmber();
 
@@ -351,7 +377,14 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   @override
   Widget build(BuildContext context) {
     final isSubmitting = widget.state.isSubmitting;
-    final isDisabled = isSubmitting || _isConnectingAmber || _isConnectingNip07;
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
+    final isDisabled =
+        isSubmitting ||
+        socialSignInBusy ||
+        _isConnectingAmber ||
+        _isConnectingNip07;
     final isNip07Available = ref.watch(authServiceProvider).isNip07Available;
 
     return CustomScrollView(
@@ -513,6 +546,9 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                 const Spacer(),
 
                 // Alternative login methods
+                if (widget.offerProviderSignIn)
+                  _SocialSignInSection(enabled: !isDisabled),
+
                 DivineButton(
                   type: .secondary,
                   expanded: true,
@@ -561,6 +597,29 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The Apple and Google buttons under the age and terms notice, since a tap
+/// records that acceptance. Renders nothing where no provider is offered.
+class _SocialSignInSection extends StatelessWidget {
+  const _SocialSignInSection({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final offersProviders = context.select(
+      (SocialSignInCubit cubit) => cubit.state.availableProviders.isNotEmpty,
+    );
+    if (!offersProviders) return const SizedBox.shrink();
+    return Column(
+      children: [
+        const AuthTermsNotice(),
+        const SizedBox(height: 16),
+        SocialSignInButtons(enabled: enabled),
       ],
     );
   }

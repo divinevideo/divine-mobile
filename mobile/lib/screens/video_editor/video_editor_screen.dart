@@ -37,6 +37,9 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_frames.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/codec_heavy_surface_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -61,6 +64,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -200,6 +204,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Manually managed so [_extractWaveform] can dispatch events without
   /// needing a child context below [MultiBlocProvider].
   late final TimelineOverlayBloc _timelineOverlayBloc;
+
+  /// Finds the sounds that fit the clips as the editor opens, so the sound
+  /// picker lists them as soon as it opens. Manually managed, like
+  /// [_stickerBloc], because the picker is a bottom sheet outside this tree.
+  ///
+  /// Its dependencies are read once: the one search it runs happens right
+  /// after opening, and the account cannot change while the editor is open.
+  late final VideoSoundMatchCubit _videoSoundMatchCubit;
   late final CreationAnalyticsTracker _creationAnalyticsTracker;
 
   /// Times this open until the editor is usable; the canvas reports its
@@ -304,6 +316,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _stickerBloc = VideoEditorStickerBloc(
       stickerRepository: StickerRepository(),
       onPrecacheStickers: _precacheStickers,
+    );
+    _videoSoundMatchCubit = VideoSoundMatchCubit(
+      labeler: ref.read(frameLabelerProvider),
+      soundsRepository: ref.read(soundsRepositoryProvider),
+      readLook: videoSoundMatchLook,
     );
     // Captured while mounted: long clip renders (reverse / transform /
     // chroma-key, ~15-20s) can finish after this State unmounts. `ref` is
@@ -447,6 +464,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       // Clips are now loaded — initialize the clip editor BLoC.
       final clips = ref.read(clipManagerProvider).clips;
       _clipEditorBloc.add(ClipEditorInitialized(clips));
+      // Looked at now rather than when the sound picker opens, so its
+      // suggestions are ready by then.
+      _runDetached(
+        _videoSoundMatchCubit.suggest(() => loadVideoSoundMatchFrames(clips)),
+        'find sounds that fit the video',
+      );
 
       _isLoadingDraft.value = false;
       _reportClipsLoaded(clips);
@@ -514,6 +537,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       category: LogCategory.video,
     );
     _runDetached(_stickerBloc.close(), 'close sticker bloc');
+    _runDetached(_videoSoundMatchCubit.close(), 'close video sound match');
     _runDetached(_clipEditorBloc.close(), 'close clip editor bloc');
     _runDetached(_timelineOverlayBloc.close(), 'close timeline overlay bloc');
     _isLoadingDraft.dispose();
@@ -1264,7 +1288,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   }
 
   Future<void> _openMusicLibrary() async {
-    var result = await AudioSelectionBottomSheet.show(context);
+    var result = await AudioSelectionBottomSheet.show(
+      context,
+      videoSoundMatch: _videoSoundMatchCubit,
+    );
     if (!mounted || result == null) return;
 
     // Nostr sounds sometimes carry no duration tag, which otherwise persists a

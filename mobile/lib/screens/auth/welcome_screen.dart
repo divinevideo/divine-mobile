@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/blocs/welcome/welcome_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/guest_classics/guest_classics_entry.dart';
@@ -28,10 +29,11 @@ import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/auth/auth_hero_section.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
+import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/error_message.dart';
 import 'package:openvine/widgets/recovery_support_button.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Welcome screen — Page that provides [WelcomeBloc] and auth state.
 class WelcomeScreen extends ConsumerWidget {
@@ -102,35 +104,39 @@ class WelcomeScreen extends ConsumerWidget {
         authState == AuthState.checking ||
         authState == AuthState.authenticating;
 
-    return BlocProvider(
-      create: (_) =>
-          WelcomeBloc(
-            userProfilesDao: db.userProfilesDao,
-            authService: authService,
-            activationGate: AccountActivationCoordinator.forPreferences(
-              preferences,
+    return SocialSignInScope(
+      child: BlocProvider(
+        create: (_) =>
+            WelcomeBloc(
+              userProfilesDao: db.userProfilesDao,
+              authService: authService,
+              activationGate: AccountActivationCoordinator.forPreferences(
+                preferences,
+              ),
+              deletionPendingPubkeyHex: deletionPendingPubkeyHex,
+            )..add(
+              WelcomeStarted(
+                initialSelectedPubkeyHex: initialSelectedPubkeyHex,
+              ),
             ),
-            deletionPendingPubkeyHex: deletionPendingPubkeyHex,
-          )..add(
-            WelcomeStarted(initialSelectedPubkeyHex: initialSelectedPubkeyHex),
-          ),
-      child: _WelcomeView(
-        isAuthLoading: isAuthLoading,
-        guestEntry:
-            guestEntry &&
-            initialSelectedPubkeyHex == null &&
-            authState == AuthState.unauthenticated &&
-            deletionPendingPubkeyHex == null &&
-            authService.lastError == null &&
-            ref.watch(guestClassicsBaseProvider) != null,
-        cleanupRequired:
-            authService.lastFailureReason ==
-            AuthFailureReason.accountCleanupFailed,
-        lastError:
-            authService.lastFailureReason ==
-                AuthFailureReason.accountCleanupFailed
-            ? context.l10n.authAccountCleanupFailed
-            : authService.lastError,
+        child: _WelcomeView(
+          isAuthLoading: isAuthLoading,
+          guestEntry:
+              guestEntry &&
+              initialSelectedPubkeyHex == null &&
+              authState == AuthState.unauthenticated &&
+              deletionPendingPubkeyHex == null &&
+              authService.lastError == null &&
+              ref.watch(guestClassicsBaseProvider) != null,
+          cleanupRequired:
+              authService.lastFailureReason ==
+              AuthFailureReason.accountCleanupFailed,
+          lastError:
+              authService.lastFailureReason ==
+                  AuthFailureReason.accountCleanupFailed
+              ? context.l10n.authAccountCleanupFailed
+              : authService.lastError,
+        ),
       ),
     );
   }
@@ -227,6 +233,9 @@ class _WelcomeView extends ConsumerWidget {
         }
 
         final isLoading = isAuthLoading || state.isAccepting;
+        final socialSignInBusy = context.select(
+          (SocialSignInCubit cubit) => cubit.state.isBusy,
+        );
 
         final isReturningUser = state.hasReturningUsers;
         Widget welcome(VoidCallback? openClassics) => Scaffold(
@@ -239,6 +248,9 @@ class _WelcomeView extends ConsumerWidget {
                   leadingIcon: SvgIconSource(DivineIconName.x.assetPath),
                   leadingActionSemanticLabel: context.l10n.commonClose,
                   onLeadingPressed: () {
+                    // Closing signs an account in, which must not race a
+                    // sign-in already under way.
+                    if (isLoading || socialSignInBusy) return;
                     final bloc = context.read<WelcomeBloc>();
                     // If a specific account was pre-selected (account-switcher
                     // flow), cancel the switch and restore the previous account.
@@ -311,9 +323,17 @@ class _NewUserLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
     final content = Column(
       children: [
-        const Expanded(child: Center(child: AuthHeroSection())),
+        Expanded(
+          child: openClassics == null
+              ? const _FittedHero()
+              : const Center(child: AuthHeroSection()),
+        ),
+        const SizedBox(height: 16),
 
         if (lastError != null) ...[
           ErrorMessage(message: lastError),
@@ -336,24 +356,27 @@ class _NewUserLayout extends StatelessWidget {
           const SizedBox(height: 8),
           const _Under16Choices(),
           const SizedBox(height: 16),
-          const _TermsNotice(),
+          const AuthTermsNotice(),
           const SizedBox(height: 20),
           if (openClassics != null) ...[
             DivineButton(
               label: context.l10n.authWatchClassicsAsGuest,
               expanded: true,
               maxLines: 2,
-              onPressed: openClassics,
+              onPressed: socialSignInBusy ? null : openClassics,
             ),
             const SizedBox(height: 12),
           ],
+          const SocialSignInButtons(),
           DivineButton(
             label: context.l10n.authCreateNewAccount,
             expanded: true,
             semanticIdentifier: SemanticIds.authCreateAccountButton,
-            onPressed: () => context.read<WelcomeBloc>().add(
-              const WelcomeCreateAccountRequested(),
-            ),
+            onPressed: socialSignInBusy
+                ? null
+                : () => context.read<WelcomeBloc>().add(
+                    const WelcomeCreateAccountRequested(),
+                  ),
           ),
           const SizedBox(height: 12),
           DivineButton(
@@ -361,20 +384,53 @@ class _NewUserLayout extends StatelessWidget {
             expanded: true,
             type: .secondary,
             semanticIdentifier: SemanticIds.authSignInButton,
-            onPressed: () => context.read<WelcomeBloc>().add(
-              const WelcomeLoginOptionsRequested(),
-            ),
+            onPressed: socialSignInBusy
+                ? null
+                : () => context.read<WelcomeBloc>().add(
+                    const WelcomeLoginOptionsRequested(),
+                  ),
           ),
         ],
 
         const SizedBox(height: 32),
       ],
     );
-    if (openClassics == null) return content;
+    // Fills the screen while everything fits; scrolls when the actions alone
+    // do not, such as at large text on a small phone.
     return CustomScrollView(
       slivers: [
         SliverFillRemaining(hasScrollBody: false, child: content),
       ],
+    );
+  }
+}
+
+/// The hero at full width, scaled down only when the buttons below leave it
+/// less height than it needs: a small phone, a long headline, or the Google
+/// and Apple buttons. Where it fits it renders unscaled.
+class _FittedHero extends StatelessWidget {
+  const _FittedHero();
+
+  /// The height the hero claims when the actions overflow. The scroll view
+  /// sizes the column from intrinsic heights, which the LayoutBuilder below
+  /// cannot report, so the hero reports this instead.
+  static const double _minHeight = 120;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _minHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              child: const AuthHeroSection(),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -397,6 +453,9 @@ class _ReturningUserLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final account = state.selectedAccount;
     if (account == null) return const SizedBox.shrink();
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
     final displayName =
         account.profile?.bestDisplayName ??
         UserProfile.defaultDisplayNameFor(account.pubkeyHex);
@@ -434,7 +493,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
-              const _TermsNotice(),
+              const AuthTermsNotice(),
 
               const SizedBox(height: 20),
 
@@ -444,12 +503,17 @@ class _ReturningUserLayout extends StatelessWidget {
                 isLoading: isLoading,
                 expanded: true,
                 semanticIdentifier: SemanticIds.authContinueAsButton,
-                onPressed: () => context.read<WelcomeBloc>().add(
-                  const WelcomeLogBackInRequested(),
-                ),
+                onPressed: socialSignInBusy
+                    ? null
+                    : () => context.read<WelcomeBloc>().add(
+                        const WelcomeLogBackInRequested(),
+                      ),
               ),
 
               const SizedBox(height: 12),
+
+              // Sign in to another account with Apple or Google.
+              SocialSignInButtons(enabled: !isLoading),
 
               // Login with another account.
               DivineButton(
@@ -457,7 +521,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 expanded: true,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authUseAnotherAccountButton,
-                onPressed: isLoading
+                onPressed: isLoading || socialSignInBusy
                     ? null
                     : () => context.read<WelcomeBloc>().add(
                         const WelcomeLoginOptionsRequested(),
@@ -472,7 +536,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 expanded: true,
                 type: .secondary,
                 semanticIdentifier: SemanticIds.authCreateAccountButton,
-                onPressed: isLoading
+                onPressed: isLoading || socialSignInBusy
                     ? null
                     : () => context.read<WelcomeBloc>().add(
                         const WelcomeCreateAccountRequested(),
@@ -637,94 +701,6 @@ class _AvatarWithSwitchButton extends StatelessWidget {
       name: displayName,
       placeholderSeed: pubkeyHex,
       size: _avatarSize,
-    );
-  }
-}
-
-/// Passive terms notice text with clickable links.
-class _TermsNotice extends StatefulWidget {
-  const _TermsNotice();
-
-  @override
-  State<_TermsNotice> createState() => _TermsNoticeState();
-}
-
-class _TermsNoticeState extends State<_TermsNotice> {
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
-  late final TapGestureRecognizer _safetyRecognizer;
-  late final TapGestureRecognizer _ageAuthorizationRecognizer;
-
-  Future<void> _openUrl(String urlString) async {
-    final uri = Uri.parse(urlString);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _termsRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/terms');
-    _privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/privacy');
-    _safetyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/safety');
-    _ageAuthorizationRecognizer = TapGestureRecognizer()
-      ..onTap = () => context.push(MinorAccountReviewScreen.pathFor());
-  }
-
-  @override
-  void dispose() {
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
-    _safetyRecognizer.dispose();
-    _ageAuthorizationRecognizer.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final linkStyle = TextStyle(
-      color: context.vineColors.primaryText,
-      decoration: TextDecoration.underline,
-      decorationColor: context.vineColors.accentPositive,
-    );
-
-    return RichText(
-      textAlign: TextAlign.center,
-      textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
-        children: [
-          TextSpan(text: context.l10n.authTermsPrefix),
-          TextSpan(
-            text: context.l10n.authTermsAgeAuthorizationCta,
-            style: linkStyle,
-            recognizer: _ageAuthorizationRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAfterAgeAuthorization),
-          TextSpan(
-            text: context.l10n.authTermsOfService,
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          const TextSpan(text: ', '),
-          TextSpan(
-            text: context.l10n.authPrivacyPolicy,
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAnd),
-          TextSpan(
-            text: context.l10n.authSafetyStandards,
-            style: linkStyle,
-            recognizer: _safetyRecognizer,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      ),
     );
   }
 }

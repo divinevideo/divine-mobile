@@ -10,6 +10,14 @@ transcript text. `capabilities` never sends media or downloads anything.
 `prepare` is an explicit user action. `cancel` invalidates native work and
 repository retries. Model errors and private inputs are never logged.
 
+`FrameLabeler` labels sampled frames on the device so the editor's sound
+picker can lead with sounds that fit the video. Apple uses Vision's
+image classifier, Android ML Kit's image labeling; neither needs the system
+language model, so labels work on every supported OS version and in every
+language. Android's classifier is unbundled: its model comes from Google Play
+services (the manifest asks for it at install), so a device without them
+labels nothing.
+
 Text options and hashtags are separate. Suggested wording contains no hashtags
 or mentions; callers apply tags only when selected. Validation rejects empty,
 malformed, duplicate, and over-limit output.

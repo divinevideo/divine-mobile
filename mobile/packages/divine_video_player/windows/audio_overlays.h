@@ -34,11 +34,12 @@ struct AudioTrackSpec {
 
 // Plays overlay audio tracks in step with the video timeline.
 //
-// Each track has its own MediaPlayer. Update() follows the rules of the
-// Android AudioOverlayManager: a track plays while the video position is
+// Each track has its own MediaPlayer. Update() follows the window rules of
+// the Android AudioOverlayManager: a track plays while the video position is
 // inside its window, starts at the matching file position, and is moved
-// again only when it drifts more than 250 ms of video time. All calls happen
-// on the platform thread.
+// again only when it drifts more than 250 ms of video time. Unlike Android,
+// it does not aim its seeks ahead of the stall a seek causes. All calls
+// happen on the platform thread.
 class AudioOverlays {
  public:
   AudioOverlays() = default;

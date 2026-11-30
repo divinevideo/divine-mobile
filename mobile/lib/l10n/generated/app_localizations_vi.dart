@@ -2330,6 +2330,32 @@ class AppLocalizationsVi extends AppLocalizations {
   String get metadataRepostedByLabel => 'Được đăng lại bởi';
 
   @override
+  String get metadataInListsLabel => 'Có trong danh sách';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count danh sách nữa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Xem tất cả';
+
+  @override
+  String get videoListsTitle => 'Danh sách có video này';
+
+  @override
+  String get videoListsEmpty => 'Không tìm thấy danh sách công khai nào';
+
+  @override
+  String get videoListsIncomplete =>
+      'Đang hiển thị các danh sách được cập nhật gần đây nhất.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count người nữa';
   }
@@ -3587,6 +3613,28 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Có gì đó không ổn. Vui lòng thử lại.';
+
+  @override
+  String get authContinueWithApple => 'Tiếp tục với Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Tiếp tục với Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Cách đăng nhập này không khả dụng trên thiết bị này.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Email này đã có tài khoản Divine. Hãy đăng nhập bằng email và mật khẩu của bạn.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Chúng tôi cần email của bạn để tạo tài khoản. Hãy chia sẻ email khi đăng nhập, hoặc dùng email và mật khẩu.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Email này chưa được xác minh. Hãy xác minh với Google hoặc Apple trước, rồi thử lại.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9129,12 +9177,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'Bật/tắt khung ma';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Đã bật khung ma';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Đã tắt khung ma';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15514,6 +15556,18 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Phiên đăng nhập đã hết hạn. Đăng nhập lại để thực hiện thay đổi này.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Bạn đã đăng nhập bằng Google hoặc Apple nên chưa có mật khẩu. Chúng tôi có thể gửi email cho bạn một liên kết để tạo mật khẩu.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'Gửi liên kết qua email cho tôi';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Hãy kiểm tra email để tìm liên kết tạo mật khẩu.';
 
   @override
   String get accountCredentialsRateLimited =>

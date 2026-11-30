@@ -15,11 +15,6 @@ appId: co.openvine.app.staging
 # `checked:` rather than `text:`. **Maestro does not print the flag in its run
 # log** — see the note on that selector in e2e/maestro/README.md before
 # "fixing" a line here because the log looks bare.
-#
-# Each tap raises a 4-second confirmation snackbar floating over the bottom of
-# the screen. This util does not wait it out — where that banner lands relative
-# to the controls differs per mode, so the caller owns both the ordering and
-# the wait.
 
 - assertVisible:
     id: camera_ghost_frame_button

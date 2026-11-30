@@ -499,6 +499,66 @@ void main() {
     );
   });
 
+  group('pending auth attempt', () {
+    final lateKeys = SecureKeyContainer.fromPrivateKeyHex('3' * 64);
+    final lateOwner = lateKeys.publicKeyHex;
+    lateKeys.dispose();
+    final lateSession = KeycastSession(
+      bunkerUrl: 'https://keycast.example.com',
+      accessToken: 'synthetic-access-late',
+      expiresAt: DateTime.now().add(const Duration(days: 1)),
+      userPubkey: lateOwner,
+      refreshToken: 'synthetic-refresh-late',
+      authorizationHandle: 'synthetic-handle-late',
+    );
+
+    test('activates its session while no newer auth action ran', () async {
+      final auth = subject();
+      final attempt = auth.capturePendingAuthAttempt();
+
+      await auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt);
+
+      expect(auth.currentPublicKeyHex, lateOwner);
+      expect(jsonDecode(native['keycast_session']!)['user_pubkey'], lateOwner);
+    });
+
+    test('drops a session that arrives after another sign-in', () async {
+      final auth = subject();
+      final attempt = auth.capturePendingAuthAttempt();
+      final imported = await auth.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      final importedOwner = auth.currentPublicKeyHex;
+      expect(importedOwner, isNot(lateOwner));
+
+      await expectLater(
+        auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+
+      expect(auth.currentPublicKeyHex, importedOwner);
+      expect(auth.committedAccountActivationReceipt!.isCurrent, isTrue);
+      expect(native['keycast_session'], isNull);
+    });
+
+    test('drops a session that arrives after a sign-out', () async {
+      final auth = subject();
+      final imported = await auth.importFromHex('2' * 64);
+      expect(imported.success, isTrue);
+      final attempt = auth.capturePendingAuthAttempt();
+      await auth.signOut();
+      expect(auth.isAuthenticated, isFalse);
+
+      await expectLater(
+        auth.signInWithDivineOAuth(lateSession, pendingAttempt: attempt),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+
+      expect(auth.isAuthenticated, isFalse);
+      expect(auth.currentPublicKeyHex, isNull);
+      expect(native['keycast_session'], isNull);
+    });
+  });
+
   group('coupled OAuth native settlement', () {
     for (final slot in ['keycast_refresh_token', 'keycast_auth_handle']) {
       for (final outcome in ['success', 'refused', 'mismatch']) {

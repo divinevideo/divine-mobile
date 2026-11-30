@@ -2395,6 +2395,34 @@ class AppLocalizationsEs extends AppLocalizations {
   String get metadataRepostedByLabel => 'Reposteado por';
 
   @override
+  String get metadataInListsLabel => 'En listas';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count más',
+      many: '+$count más',
+      one: '+$count más',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Ver todas';
+
+  @override
+  String get videoListsTitle => 'Listas con este video';
+
+  @override
+  String get videoListsEmpty => 'No se encontraron listas públicas';
+
+  @override
+  String get videoListsIncomplete =>
+      'Se muestran las listas actualizadas más recientemente.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count más';
   }
@@ -3664,6 +3692,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'Algo salió mal. Inténtalo de nuevo.';
+
+  @override
+  String get authContinueWithApple => 'Continuar con Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Continuar con Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Esta forma de iniciar sesión no está disponible en este dispositivo.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'Ya existe una cuenta de Divine con este email. Iniciá sesión con tu email y contraseña.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Necesitamos tu email para crear tu cuenta. Compartilo al iniciar sesión o usá email y contraseña.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Ese email todavía no está verificado. Verificalo primero en Google o Apple y probá de nuevo.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9274,13 +9324,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoRecorderToggleGhostFrameLabel =>
       'Mostrar u ocultar fotograma fantasma';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Fotograma fantasma activado';
-
-  @override
-  String get videoRecorderGhostFrameDisabled =>
-      'Fotograma fantasma desactivado';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15757,6 +15800,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Tu sesión caducó. Inicia sesión otra vez para hacer este cambio.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Iniciaste sesión con Google o Apple, así que todavía no tenés contraseña. Te podemos mandar un enlace por correo para crear una.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend =>
+      'Mandame un enlace por correo';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Revisá tu correo: ahí vas a encontrar un enlace para crear tu contraseña.';
 
   @override
   String get accountCredentialsRateLimited =>

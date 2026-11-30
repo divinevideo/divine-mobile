@@ -21,6 +21,7 @@ List<RouteBase> get $appRoutes => [
   $pooledFullscreenVideoFeedRouteData,
   $videoLikersRouteData,
   $videoRepostersRouteData,
+  $videoListsRouteData,
 ];
 
 RouteBase get $videoRecorderRouteData => GoRouteData.$route(
@@ -557,6 +558,42 @@ mixin $VideoRepostersRouteData on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/video/${Uri.encodeComponent(_self.eventId)}/reposters',
+    queryParams: {if (_self.a != null) 'a': _self.a},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $videoListsRouteData => GoRouteData.$route(
+  path: '/video/:eventId/lists',
+  name: 'videoLists',
+  hasOverriddenOnExit: false,
+  factory: $VideoListsRouteData._fromState,
+);
+
+mixin $VideoListsRouteData on GoRouteData {
+  static VideoListsRouteData _fromState(GoRouterState state) =>
+      VideoListsRouteData(
+        eventId: state.pathParameters['eventId']!,
+        a: state.uri.queryParameters['a'],
+      );
+
+  VideoListsRouteData get _self => this as VideoListsRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/video/${Uri.encodeComponent(_self.eventId)}/lists',
     queryParams: {if (_self.a != null) 'a': _self.a},
   );
 

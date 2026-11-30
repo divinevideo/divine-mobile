@@ -334,6 +334,9 @@ void main() {
       expect(bloc.state.isStartingRecording, isFalse);
       expect(bloc.state.isStoppingRecording, isFalse);
       expect(bloc.state.zoomLevel, 1.0);
+      // The same as every camera sync sets, so the flash control does not
+      // animate a change nobody made when the recorder opens.
+      expect(bloc.state.flashMode, DivineFlashMode.off);
       expect(bloc.state.baseZoomLevel, 1.0);
       expect(bloc.state.snappedTo1x, isFalse);
     });
@@ -682,8 +685,8 @@ void main() {
             () => cameraService.setFlashMode(any()),
           ).thenAnswer((_) async => true);
         },
-        build: () => buildBloc()
-          ..emit(const VideoRecorderBlocState(flashMode: DivineFlashMode.off)),
+        // Starts on off, the default.
+        build: buildBloc,
         act: (bloc) async {
           bloc.add(const VideoRecorderFlashToggled());
           await pumpEventQueue();
@@ -691,12 +694,11 @@ void main() {
           await pumpEventQueue();
           bloc.add(const VideoRecorderFlashToggled());
         },
-        // off → torch → auto → off. Third state asserts flashMode: off
-        // explicitly; second state uses the default (auto) implicitly.
         expect: () => [
           const VideoRecorderBlocState(flashMode: DivineFlashMode.torch),
+          const VideoRecorderBlocState(flashMode: DivineFlashMode.auto),
+          // Back to off, the default.
           const VideoRecorderBlocState(),
-          const VideoRecorderBlocState(flashMode: DivineFlashMode.off),
         ],
       );
 
@@ -718,8 +720,8 @@ void main() {
       late Completer<bool> switchGate;
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'raises then clears isSwitchingCamera and propagates the new '
-        'previewTextureId on a successful switch',
+        'raises then clears isSwitchingCamera and isFlippingCamera and '
+        'propagates the new previewTextureId on a successful switch',
         setUp: () {
           when(
             () => cameraService.switchCamera(),
@@ -729,19 +731,19 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         expect: () => [
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isTrue,
-          ),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isTrue)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isTrue),
           isA<VideoRecorderBlocState>()
               .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isFalse)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isFalse)
               .having((s) => s.previewTextureId, 'previewTextureId', 42),
         ],
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
-        'still clears isSwitchingCamera via the finally when the switch fails',
+        'still clears isSwitchingCamera and isFlippingCamera via the finally '
+        'when the switch fails',
         setUp: () {
           when(
             () => cameraService.switchCamera(),
@@ -750,16 +752,12 @@ void main() {
         build: buildBloc,
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         expect: () => [
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isTrue,
-          ),
-          isA<VideoRecorderBlocState>().having(
-            (s) => s.isSwitchingCamera,
-            'isSwitchingCamera',
-            isFalse,
-          ),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isTrue)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isTrue),
+          isA<VideoRecorderBlocState>()
+              .having((s) => s.isSwitchingCamera, 'isSwitchingCamera', isFalse)
+              .having((s) => s.isFlippingCamera, 'isFlippingCamera', isFalse),
         ],
       );
 

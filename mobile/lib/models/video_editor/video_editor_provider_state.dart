@@ -38,6 +38,7 @@ class VideoEditorProviderState {
     this.title = '',
     this.description = '',
     this.tags = const {},
+    this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.metadataLimitReached = false,
@@ -121,6 +122,11 @@ class VideoEditorProviderState {
 
   /// List of hashtags/tags associated with the video for discovery.
   final Set<String> tags;
+
+  /// The part of [tags] the caption added, which goes again when the caption
+  /// loses its hashtag. Every other tag was there on its own, so typing
+  /// through its hashtag leaves it alone.
+  final Set<String> captionTags;
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -343,6 +349,7 @@ class VideoEditorProviderState {
     String? title,
     String? description,
     Set<String>? tags,
+    Set<String>? captionTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
@@ -406,6 +413,7 @@ class VideoEditorProviderState {
       title: title ?? this.title,
       description: description ?? this.description,
       tags: tags ?? this.tags,
+      captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,

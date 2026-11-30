@@ -55,6 +55,8 @@ void main() {
       TimerDuration timerDuration = TimerDuration.off,
       model.AspectRatio aspectRatio = model.AspectRatio.vertical,
       bool canSwitchCamera = true,
+      bool isSwitchingCamera = false,
+      bool isFlippingCamera = false,
       bool isFrontCamera = false,
       bool hasFlash = true,
       bool showGridLines = false,
@@ -85,6 +87,8 @@ void main() {
           timerDuration: timerDuration,
           aspectRatio: aspectRatio,
           canSwitchCamera: canSwitchCamera,
+          isSwitchingCamera: isSwitchingCamera,
+          isFlippingCamera: isFlippingCamera,
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
           showGridLines: showGridLines,
@@ -947,6 +951,137 @@ void main() {
       });
     });
 
+    // The icons show each setting at a glance; the ghost frame in particular
+    // has nothing to draw until something has been captured.
+    group('icon state', () {
+      bool isSlashed(WidgetTester tester, String label) => tester
+          .widget<DivineIconSlash>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(DivineIconSlash),
+            ),
+          )
+          .slashed;
+
+      DivineIconName iconOf(WidgetTester tester, String label) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .icon;
+
+      testWidgets('strikes through the settings that are off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.off,
+            isDualCameraSupported: true,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderToggleDualCameraLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isTrue, reason: label);
+        }
+      });
+
+      testWidgets('shows the settings that are on without a slash', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.torch,
+            showGridLines: true,
+            showLastClipOverlay: true,
+            isVideoStabilizationSupported: true,
+            videoStabilizationMode: DivineVideoStabilizationMode.standard,
+            availableVideoStabilizationModes: const [
+              DivineVideoStabilizationMode.off,
+              DivineVideoStabilizationMode.standard,
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isFalse, reason: label);
+        }
+      });
+
+      // A separate case: dual capture hides the stabilization control.
+      testWidgets('shows dual camera on without a slash', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(isDualCameraSupported: true, isDualCameraEnabled: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          isSlashed(tester, l10n.videoRecorderToggleDualCameraLabel),
+          isFalse,
+        );
+      });
+
+      for (final (mode, icon, slashed) in [
+        (DivineFlashMode.off, DivineIconName.lightning, true),
+        (DivineFlashMode.torch, DivineIconName.lightning, false),
+        (DivineFlashMode.auto, DivineIconName.lightningA, false),
+      ]) {
+        testWidgets('shows flash ${mode.name} as ${icon.name}, '
+            '${slashed ? '' : 'not '}struck through', (tester) async {
+          await tester.pumpWidget(buildWidget(flashMode: mode));
+          await tester.pumpAndSettle();
+
+          final label = l10n.videoRecorderToggleFlashLabel;
+          expect(iconOf(tester, label), icon);
+          expect(isSlashed(tester, label), slashed);
+        });
+      }
+
+      bool flipSpins(WidgetTester tester) => tester
+          .widget<DivineIconSpin>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderSwitchCameraLabel),
+              matching: find.byType(DivineIconSpin),
+            ),
+          )
+          .spin;
+
+      testWidgets('spins the flip arrows while the lens flips', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isSwitchingCamera: true, isFlippingCamera: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(flipSpins(tester), isTrue);
+      });
+
+      testWidgets('keeps the flip arrows still for a rebind on the same lens', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
+        await tester.pumpAndSettle();
+
+        expect(flipSpins(tester), isFalse);
+      });
+    });
+
     group('ghost frame button', () {
       // The ghost is the raw take, so over the keyed viewfinder it would show
       // the bare backdrop.
@@ -962,9 +1097,10 @@ void main() {
         );
       });
 
+      // The slash on the icon shows the new state, so no snackbar repeats it.
       testWidgets(
-        'tap dispatches $VideoRecorderShowLastClipOverlayToggled and '
-        'confirms it',
+        'tap dispatches $VideoRecorderShowLastClipOverlayToggled without a '
+        'snackbar',
         (tester) async {
           await tester.pumpWidget(buildWidget());
           await tester.pumpAndSettle();
@@ -979,10 +1115,7 @@ void main() {
               const VideoRecorderShowLastClipOverlayToggled(),
             ),
           ).called(1);
-          expect(
-            find.text(l10n.videoRecorderGhostFrameEnabled),
-            findsOneWidget,
-          );
+          expect(find.byType(SnackBar), findsNothing);
         },
       );
     });

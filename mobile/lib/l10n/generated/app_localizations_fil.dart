@@ -2364,6 +2364,33 @@ class AppLocalizationsFil extends AppLocalizations {
   String get metadataRepostedByLabel => 'Na-repost ni';
 
   @override
+  String get metadataInListsLabel => 'Nasa mga list';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count pa',
+      one: '+$count pa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tingnan lahat';
+
+  @override
+  String get videoListsTitle => 'Mga list na may video na ito';
+
+  @override
+  String get videoListsEmpty => 'Walang nahanap na pampublikong list';
+
+  @override
+  String get videoListsIncomplete =>
+      'Ipinapakita ang mga list na pinakahuling na-update.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count pa';
   }
@@ -3636,6 +3663,28 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'May nangyaring mali. Subukan ulit.';
+
+  @override
+  String get authContinueWithApple => 'Magpatuloy gamit ang Apple';
+
+  @override
+  String get authContinueWithGoogle => 'Magpatuloy gamit ang Google';
+
+  @override
+  String get authSocialSignInUnavailable =>
+      'Hindi available ang sign-in option na ito sa device na ito.';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'May Divine account na ang email na ito. Mag-sign in gamit ang email at password mo.';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'Kailangan namin ang email mo para ma-set up ang account mo. I-share ito pag nag-sign in ka, o gumamit ng email at password.';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'Hindi pa verified ang email na ito. I-verify muna ito sa Google o Apple, tapos subukan ulit.';
 
   @override
   String get authSignInOptionsHintPrefix =>
@@ -9242,12 +9291,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'I-toggle ang ghost frame';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Naka-enable ang ghost frame';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Naka-disable ang ghost frame';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15713,6 +15756,17 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'Nag-expire ang session mo. Mag-sign in ulit para gawin ito.';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'Nag-sign in ka gamit ang Google o Apple, kaya wala ka pang password. Puwede ka naming padalhan ng link sa email para mag-set ng isa.';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'I-email sa akin ang link';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'Tingnan ang email mo para sa link na magse-set ng password mo.';
 
   @override
   String get accountCredentialsRateLimited =>

@@ -3953,6 +3953,42 @@ abstract class AppLocalizations {
   /// **'Reposted by'**
   String get metadataRepostedByLabel;
 
+  /// Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list.
+  ///
+  /// In en, this message translates to:
+  /// **'In lists'**
+  String get metadataInListsLabel;
+
+  /// Button under the In lists section of the video info sheet, which shows at most three lists: opens the page with every public list that holds the video. {count} is how many lists the section does not show.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{+{count} more} other{+{count} more}}'**
+  String metadataMoreLists(int count);
+
+  /// Button under the In lists section of the video info sheet when the number of lists that hold the video is not known exactly: opens the page with every public list found.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get metadataAllLists;
+
+  /// Title of the page listing every public curated list that holds a video, opened from the In lists section of its info sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists with this video'**
+  String get videoListsTitle;
+
+  /// Shown on the page of lists that hold a video when no public list was found.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists found'**
+  String get videoListsEmpty;
+
+  /// Note under the lists on the page of lists that hold a video, when there may be more lists than the page could load.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the most recently updated lists.'**
+  String get videoListsIncomplete;
+
   /// Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.
   ///
   /// In en, this message translates to:
@@ -6082,6 +6118,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Please try again.'**
   String get authSignInErrorGeneric;
+
+  /// Sign in with Apple button label. Keep Apple's own wording for the locale where one exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Apple'**
+  String get authContinueWithApple;
+
+  /// Sign in with Google button label.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get authContinueWithGoogle;
+
+  /// Shown when Google or Apple sign-in cannot run on this device or build.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in option isn\'t available on this device.'**
+  String get authSocialSignInUnavailable;
+
+  /// Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically.
+  ///
+  /// In en, this message translates to:
+  /// **'This email already has a Divine account. Sign in with your email and password.'**
+  String get authSocialSignInAccountLinkRequired;
+
+  /// Shown when Google or Apple did not share an email address, so no account can be created.
+  ///
+  /// In en, this message translates to:
+  /// **'We need your email to set up your account. Share it when you sign in, or use email and password.'**
+  String get authSocialSignInEmailMissing;
+
+  /// Shown when Google or Apple reports the email address as unverified.
+  ///
+  /// In en, this message translates to:
+  /// **'That email isn\'t verified yet. Verify it with Google or Apple first, then try again.'**
+  String get authSocialSignInEmailNotVerified;
 
   /// Leading prose of the tappable hint under a failed sign-in, before the call-to-action span. Trailing space is intentional.
   ///
@@ -15386,18 +15458,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Toggle ghost frame'**
   String get videoRecorderToggleGhostFrameLabel;
-
-  /// No description provided for @videoRecorderGhostFrameEnabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Ghost frame enabled'**
-  String get videoRecorderGhostFrameEnabled;
-
-  /// No description provided for @videoRecorderGhostFrameDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Ghost frame disabled'**
-  String get videoRecorderGhostFrameDisabled;
 
   /// Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted.
   ///
@@ -26184,6 +26244,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your session ran out. Sign in again to make this change.'**
   String get accountCredentialsNeedsSignIn;
+
+  /// Shown when an account created with Google or Apple tries something that needs its password.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in with Google or Apple, so there\'s no password yet. We can email you a link to set one.'**
+  String get accountCredentialsPasswordNotSet;
+
+  /// Button under accountCredentialsPasswordNotSet that emails a link for setting a first password.
+  ///
+  /// In en, this message translates to:
+  /// **'Email me a link'**
+  String get accountCredentialsPasswordSetupSend;
+
+  /// Shown after the password-setup link was requested. Keycast does not say whether a link went out, so this asks to check the inbox rather than confirming delivery.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email for a link to set your password.'**
+  String get accountCredentialsPasswordSetupSent;
 
   /// No description provided for @accountCredentialsRateLimited.
   ///

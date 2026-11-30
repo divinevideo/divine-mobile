@@ -42,6 +42,7 @@ part 'curated_lists/curated_list_draft_restore.dart';
 part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
+part 'curated_lists/curated_list_series_append.dart';
 
 /// A metadata update's bounded rejection reason.
 enum CuratedListUpdateRejection { failed, privateListFull }
@@ -76,6 +77,7 @@ class CuratedListService extends ChangeNotifier {
     OnListUnsubscribedCallback? onListUnsubscribed,
     CuratedDefaultSignedIntentStore? defaultSignedIntentStore,
     CuratedListDraftArchive? draftArchive,
+    ForgetCachedSeries? forgetCachedSeries,
     Duration relaySyncTimeout = const Duration(seconds: 10),
     Duration maxPublishClockDrift = const Duration(seconds: 60),
   }) : _nostrService = nostrService,
@@ -83,6 +85,7 @@ class CuratedListService extends ChangeNotifier {
        _prefs = prefs,
        _defaultSignedIntentStore = defaultSignedIntentStore,
        _draftArchive = draftArchive,
+       _forgetCachedSeries = forgetCachedSeries,
        _sessions =
            sessionCoordinator ??
            CuratedListSessionCoordinator.forPreferences(
@@ -182,6 +185,7 @@ class CuratedListService extends ChangeNotifier {
   final SharedPreferences _prefs;
   final CuratedDefaultSignedIntentStore? _defaultSignedIntentStore;
   final CuratedListDraftArchive? _draftArchive;
+  final ForgetCachedSeries? _forgetCachedSeries;
   Future<bool>? _draftRestoration;
   bool _draftsRestored = false;
   late final CuratedListAccountAuthority _accountAuthority;
@@ -473,6 +477,21 @@ class CuratedListService extends ChangeNotifier {
       () => _createSeries(name),
       cancelled: const SeriesCreationFailed(),
     );
+  }
+
+  /// Appends the published video at [episodeCoordinate]
+  /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
+  /// (#8105). Appending an episode the series holds publishes nothing. The
+  /// series is read from the relays before it is changed.
+  Future<SeriesAppendResult> appendToSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesAppendUnauthenticated();
+    }
+    return _appendToSeries(seriesId, episodeCoordinate);
   }
 
   /// Unreadable accepted evidence must be repaired before changing lists.
@@ -1733,17 +1752,4 @@ class CuratedListService extends ChangeNotifier {
           listId: listId,
         )
       : Future.value();
-
-  /// See [CuratedListRelayGateway.fetchPublicListsContainingVideo].
-  Future<List<CuratedList>> fetchPublicListsContainingVideo(
-    String videoEventId,
-  ) => _canReadPublicLists
-      ? _relayGateway.fetchPublicListsContainingVideo(videoEventId)
-      : Future.value(const []);
-
-  /// See [CuratedListRelayGateway.streamPublicListsContainingVideo].
-  Stream<CuratedList> streamPublicListsContainingVideo(String videoEventId) =>
-      _canReadPublicLists
-      ? _relayGateway.streamPublicListsContainingVideo(videoEventId)
-      : const Stream.empty();
 }

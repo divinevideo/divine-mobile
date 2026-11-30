@@ -303,7 +303,8 @@ void main() {
           flashAtCapture.add(flash);
           return PhotoCaptureResult(filePath: '${tempDir.path}/still.jpg');
         });
-        final bloc = buildBloc()..emit(chromaKeyState);
+        final bloc = buildBloc()
+          ..emit(chromaKeyState.copyWith(flashMode: DivineFlashMode.auto));
         addTearDown(bloc.close);
 
         await detect(bloc);

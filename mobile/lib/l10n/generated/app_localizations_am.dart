@@ -2310,6 +2310,32 @@ class AppLocalizationsAm extends AppLocalizations {
   String get metadataRepostedByLabel => 'በድጋሚ የተለጠፈው በ';
 
   @override
+  String get metadataInListsLabel => 'በዝርዝሮች ውስጥ';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ተጨማሪ',
+      one: '+$count ተጨማሪ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String get videoListsTitle => 'ይህ ቪዲዮ ያለባቸው ዝርዝሮች';
+
+  @override
+  String get videoListsEmpty => 'ምንም ይፋዊ ዝርዝሮች አልተገኙም';
+
+  @override
+  String get videoListsIncomplete => 'በቅርብ የተዘመኑት ዝርዝሮች እየታዩ ነው።';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count ተጨማሪ';
   }
@@ -3540,6 +3566,27 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get authSignInErrorGeneric => 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።';
+
+  @override
+  String get authContinueWithApple => 'በApple ይቀጥሉ';
+
+  @override
+  String get authContinueWithGoogle => 'በGoogle ይቀጥሉ';
+
+  @override
+  String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
+
+  @override
+  String get authSocialSignInAccountLinkRequired =>
+      'ይህ ኢሜይል አስቀድሞ የDivine መለያ አለው። በኢሜይልዎ እና በይለፍ ቃልዎ ይግቡ።';
+
+  @override
+  String get authSocialSignInEmailMissing =>
+      'መለያዎን ለማዘጋጀት ኢሜይልዎ ያስፈልገናል። ሲገቡ ያጋሩት፣ ወይም ኢሜይል እና የይለፍ ቃል ይጠቀሙ።';
+
+  @override
+  String get authSocialSignInEmailNotVerified =>
+      'ይህ ኢሜይል ገና አልተረጋገጠም። መጀመሪያ በGoogle ወይም በApple ያረጋግጡት፣ ከዚያ እንደገና ይሞክሩ።';
 
   @override
   String get authSignInOptionsHintPrefix => 'ባለፈው ጊዜ እንዴት እንደገቡ እርግጠኛ አይደሉም? ';
@@ -8958,12 +9005,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderToggleGhostFrameLabel => 'የGhost ፍሬም ሁኔታ ቀይር';
-
-  @override
-  String get videoRecorderGhostFrameEnabled => 'Ghost ፍሬም በርቷል';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Ghost ፍሬም ጠፍቷል';
 
   @override
   String get videoRecorderSoundLockedHint =>
@@ -15206,6 +15247,17 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get accountCredentialsNeedsSignIn =>
       'ክፍለ ጊዜህ አልቋል። ይህን ለመቀየር እንደገና ግባ።';
+
+  @override
+  String get accountCredentialsPasswordNotSet =>
+      'በGoogle ወይም በApple ስለገቡ እስካሁን የይለፍ ቃል የለም። የይለፍ ቃል ለማዘጋጀት የሚያስችል ሊንክ በኢሜይል ልንልክልዎ እንችላለን።';
+
+  @override
+  String get accountCredentialsPasswordSetupSend => 'ሊንክ በኢሜይል ላኩልኝ';
+
+  @override
+  String get accountCredentialsPasswordSetupSent =>
+      'የይለፍ ቃልዎን ለማዘጋጀት የሚያስችለውን ሊንክ በኢሜይልዎ ውስጥ ይፈልጉ።';
 
   @override
   String get accountCredentialsRateLimited => 'በጣም ብዙ ሙከራ። ጥቂት ደቂቃ ቆይ።';
