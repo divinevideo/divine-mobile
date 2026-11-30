@@ -3,6 +3,7 @@
 // ABOUTME(WIP): read-only query methods, and in-memory state populated by the
 // ABOUTME(WIP): Page layer. Persistence and relay sync come in later phases.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -726,9 +727,28 @@ class CuratedListRepository {
     dotAll: true,
   );
 
-  /// Relay reads of a series in flight, by cache key, so that the episodes of
-  /// one series in a feed share a single read.
-  final Map<String, Future<CuratedList?>> _seriesReads = {};
+  /// In-flight reads share this repository's relay client and cache generation.
+  final _seriesReads =
+      <String, ({int generation, Future<CuratedList?> result})>{};
+
+  /// CacheSync's series keys are shared across repository lifetimes. Keep
+  /// cache coordination only while a relay read or cache change uses it.
+  static final _seriesCacheStates = <String, _SeriesCacheState>{};
+
+  static _SeriesCacheState _seriesCacheState(String key) =>
+      _seriesCacheStates.putIfAbsent(key, _SeriesCacheState.new);
+
+  static void _releaseIdleSeriesCacheState(
+    String key,
+    _SeriesCacheState state,
+  ) {
+    if (state.readers == 0 && state.pendingChange == null) {
+      _seriesCacheStates.remove(key);
+    }
+  }
+
+  static String _seriesCacheKey(String seriesCoordinate) =>
+      'global:series-list:v1:$seriesCoordinate';
 
   /// The series at [seriesCoordinate] (`30005:<pubkey>:<d-tag>`) when it is a
   /// list marked as a series and [episodeCoordinate] is one of its
@@ -747,7 +767,7 @@ class CuratedListRepository {
   }) async {
     final address = _seriesAddress.firstMatch(seriesCoordinate);
     if (address == null) return null;
-    final key = 'global:series-list:v1:$seriesCoordinate';
+    final key = _seriesCacheKey(seriesCoordinate);
 
     final cached = await _readCachedSeries(key);
     if (cached != null) {
@@ -766,30 +786,63 @@ class CuratedListRepository {
     return series;
   }
 
-  /// Joins the relay read of [key] in flight, or starts one.
+  /// Drops the cached copy of the series at [seriesCoordinate], so the next
+  /// [fetchSeriesContaining] reads it from relays. Call it once this device
+  /// has changed the series.
+  ///
+  /// A relay read already in flight still answers the lookups waiting on it,
+  /// but it may predate the change, so it neither caches what it read nor
+  /// answers a later lookup. A cache write already under way finishes first,
+  /// and its copy is dropped too.
+  ///
+  /// Never throws: a cache that cannot drop the copy keeps it until its TTL
+  /// expires.
+  Future<void> forgetSeries(String seriesCoordinate) {
+    final key = _seriesCacheKey(seriesCoordinate);
+    _seriesCacheState(key).generation++;
+    return _forgetCachedSeries(key);
+  }
+
+  /// Joins the current relay read of [key] in this repository or starts one.
   Future<CuratedList?> _readSeriesOnce(
     String key, {
     required String pubkey,
     required String dTag,
   }) async {
+    final state = _seriesCacheState(key);
+    final generation = state.generation;
     final inFlight = _seriesReads[key];
-    if (inFlight != null) return inFlight;
+    if (inFlight != null && inFlight.generation == generation) {
+      return inFlight.result;
+    }
 
-    final read = _readSeriesFromRelays(key, pubkey: pubkey, dTag: dTag);
-    _seriesReads[key] = read;
+    state.readers++;
+    final read = _readSeriesFromRelays(
+      key,
+      pubkey: pubkey,
+      dTag: dTag,
+      canCache: () => state.generation == generation,
+    );
+    _seriesReads[key] = (generation: generation, result: read);
     try {
       return await read;
     } finally {
-      _seriesReads.removeWhere((_, pending) => identical(pending, read));
+      if (identical(_seriesReads[key]?.result, read)) {
+        _seriesReads.remove(key);
+      }
+      state.readers--;
+      _releaseIdleSeriesCacheState(key, state);
     }
   }
 
   /// Reads the newest revision of the list by [pubkey] with [dTag] from
-  /// relays and caches it under [key] when it is marked as a series.
+  /// relays and caches it under [key] when it is marked as a series, unless
+  /// [forgetSeries] ran during the read.
   Future<CuratedList?> _readSeriesFromRelays(
     String key, {
     required String pubkey,
     required String dTag,
+    required bool Function() canCache,
   }) async {
     final List<Event> events;
     try {
@@ -817,17 +870,43 @@ class CuratedListRepository {
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
     if (list == null || !list.isSeries) return null;
 
-    try {
-      await CacheSync.write(
-        key: key,
-        value: list,
-        toJson: (list) => jsonEncode(list.toJson()),
-        ttl: kSeriesListCacheTtl,
-      );
-    } on Object {
-      // Not cached: the next read asks the relays again.
-    }
+    await _changeCachedSeries(key, () async {
+      if (!canCache()) return;
+      try {
+        await CacheSync.write(
+          key: key,
+          value: list,
+          toJson: (list) => jsonEncode(list.toJson()),
+          ttl: kSeriesListCacheTtl,
+        );
+      } on Object {
+        // Not cached: the next read asks the relays again.
+      }
+    });
     return list;
+  }
+
+  /// Runs [change] to the cached copy at [key] once the changes to it that
+  /// started earlier have finished. [change] must not throw.
+  Future<void> _changeCachedSeries(
+    String key,
+    Future<void> Function() change,
+  ) async {
+    final state = _seriesCacheState(key);
+    final earlier = state.pendingChange;
+    final completed = Completer<void>();
+    final tail = completed.future;
+    state.pendingChange = tail;
+    try {
+      if (earlier != null) await earlier;
+      await change();
+    } finally {
+      completed.complete();
+      if (identical(state.pendingChange, tail)) {
+        state.pendingChange = null;
+      }
+      _releaseIdleSeriesCacheState(key, state);
+    }
   }
 
   Future<CuratedList?> _readCachedSeries(String key) async {
@@ -842,13 +921,15 @@ class CuratedListRepository {
     }
   }
 
-  Future<void> _forgetCachedSeries(String key) async {
-    try {
-      await CacheSync.invalidate(key);
-    } on Object {
-      // The relay read below overwrites the entry when it finds the series.
-    }
-  }
+  Future<void> _forgetCachedSeries(String key) =>
+      _changeCachedSeries(key, () async {
+        try {
+          await CacheSync.invalidate(key);
+        } on Object {
+          // A copy left behind expires with its TTL; a lookup for an episode
+          // it lacks reads the relays anyway.
+        }
+      });
 
   // ---------------------------------------------------------------------------
   // Lifecycle
@@ -908,4 +989,10 @@ class CuratedListRepository {
       _subscriptionSnapshotsSubject.add(_subscriptionSnapshot);
     }
   }
+}
+
+class _SeriesCacheState {
+  int generation = 0;
+  int readers = 0;
+  Future<void>? pendingChange;
 }

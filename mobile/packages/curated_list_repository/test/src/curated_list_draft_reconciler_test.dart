@@ -47,6 +47,92 @@ void main() {
       expect(renamed.isSeries, isTrue);
       expect(renamed.videoEventIds, [a, b]);
     });
+    test('a queued append waits for review if the list stopped being a '
+        'public series', () {
+      final first = '34236:${base.pubkey}:first';
+      final second = '34236:${base.pubkey}:second';
+      final ordinary = base.copyWith(videoEventIds: [first]);
+      final series = ordinary.copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      CuratedList? replayOnSeries(CuratedList desired, CuratedList remote) =>
+          CuratedListDraftReconciler.reconcile(
+            CuratedListDraftReconciler.stage(series, desired),
+            remote,
+          );
+      final appended = series.copyWith(videoEventIds: [first, second]);
+
+      expect(replayOnSeries(appended, ordinary), isNull);
+      expect(
+        replayOnSeries(appended, series.copyWith(isPublic: false)),
+        isNull,
+      );
+
+      final renamed = replayOnSeries(
+        series.copyWith(name: 'Renamed'),
+        ordinary,
+      )!;
+      expect(renamed.name, 'Renamed');
+      expect(renamed.isSeries, isFalse);
+      expect(renamed.videoEventIds, [first]);
+
+      final private = series.copyWith(isPublic: false);
+      final madePrivate = replayOnSeries(
+        appended.copyWith(isPublic: false),
+        private,
+      )!;
+      expect(madePrivate.isPublic, isFalse);
+      expect(madePrivate.videoEventIds, [first, second]);
+    });
+    test(
+      'existing episodes can be reordered after the series marker is removed',
+      () {
+        final first = '34236:${base.pubkey}:first';
+        final second = '34236:${base.pubkey}:second';
+        final ordinary = base.copyWith(videoEventIds: [first, second]);
+        final series = ordinary.copyWith(
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        final reordered = CuratedListDraftReconciler.stage(
+          series,
+          series.copyWith(videoEventIds: [second, first]),
+        );
+
+        final merged = CuratedListDraftReconciler.reconcile(
+          reordered,
+          ordinary,
+        )!;
+
+        expect(merged.isSeries, isFalse);
+        expect(merged.videoEventIds, [second, first]);
+      },
+    );
+    test(
+      'a video that is not an episode can still be added after the series '
+      'marker is removed',
+      () {
+        final first = '34236:${base.pubkey}:first';
+        final ordinary = base.copyWith(videoEventIds: [first]);
+        final series = ordinary.copyWith(
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        final added = CuratedListDraftReconciler.stage(
+          series,
+          series.copyWith(videoEventIds: [first, c]),
+        );
+
+        final merged = CuratedListDraftReconciler.reconcile(added, ordinary)!;
+
+        expect(merged.isSeries, isFalse);
+        expect(merged.videoEventIds, [first, c]);
+      },
+    );
     test('an edit to a list that already was a series still replays', () {
       final series = base.copyWith(
         preservedTags: const [
