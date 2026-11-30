@@ -11,6 +11,8 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Provides the [SocialSignInCubit] that [SocialSignInButtons] read.
 class SocialSignInScope extends ConsumerWidget {
@@ -24,10 +26,19 @@ class SocialSignInScope extends ConsumerWidget {
     final authService = ref.watch(authServiceProvider);
     return BlocProvider(
       key: ValueKey((repository, authService)),
-      create: (_) => SocialSignInCubit(
-        repository: repository,
-        authService: authService,
-      ),
+      create: (_) {
+        final cubit = SocialSignInCubit(
+          repository: repository,
+          authService: authService,
+        );
+        runDetached(
+          cubit.confirmProviders(),
+          'confirm social sign-in providers',
+          logName: 'SocialSignInScope',
+          category: LogCategory.auth,
+        );
+        return cubit;
+      },
       child: SocialSignInFailureListener(child: child),
     );
   }

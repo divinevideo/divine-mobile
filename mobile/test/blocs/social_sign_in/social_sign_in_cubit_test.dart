@@ -36,6 +36,7 @@ void main() {
       repository = _MockRepository();
       authService = _MockAuthService();
       when(() => repository.isAvailable(any())).thenReturn(true);
+      when(() => repository.confirmAvailability()).thenAnswer((_) async {});
       when(() => authService.acceptTerms()).thenAnswer((_) async {});
       when(
         () => repository.signIn(any()),
@@ -83,6 +84,28 @@ void main() {
 
         expect(buildCubit().state.availableProviders, [SocialProvider.google]);
       });
+    });
+
+    group('confirmProviders', () {
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'offers a provider the device confirms afterwards',
+        setUp: () {
+          var confirmed = false;
+          when(
+            () => repository.isAvailable(SocialProvider.google),
+          ).thenAnswer((_) => confirmed);
+          when(() => repository.confirmAvailability()).thenAnswer((_) async {
+            confirmed = true;
+          });
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.confirmProviders(),
+        expect: () => [
+          const SocialSignInState(
+            availableProviders: [SocialProvider.apple, SocialProvider.google],
+          ),
+        ],
+      );
     });
 
     group('signIn', () {

@@ -121,24 +121,42 @@ class SocialIdentityService {
   /// Resolves to the raw nonce bound into every Google token.
   Future<String>? _googleInitialization;
 
+  /// The running iOS bundle once [confirmAvailability] has read it.
+  String? _confirmedBundleId;
+
   bool get _isIOS => !_isWeb && _platform == TargetPlatform.iOS;
   bool get _isAndroid => !_isWeb && _platform == TargetPlatform.android;
 
   /// Whether a sign-in button for [provider] belongs on this device.
+  ///
+  /// On iOS, Google stays unavailable until [confirmAvailability] has found
+  /// an iOS client for the running bundle.
   bool isAvailable(SocialProvider provider) => switch (provider) {
     SocialProvider.apple => _isIOS,
     SocialProvider.google =>
       _googleServerClientId.isNotEmpty &&
           (_isAndroid ||
               (_isIOS &&
-                  _googleIosClientIds.values.any((id) => id.isNotEmpty))),
+                  (_googleIosClientIds[_confirmedBundleId] ?? '').isNotEmpty)),
   };
+
+  /// Reads the running iOS bundle, so [isAvailable] can offer Google only
+  /// where that bundle has its own client. Does nothing elsewhere.
+  Future<void> confirmAvailability() async {
+    if (!_isIOS || _confirmedBundleId != null) return;
+    try {
+      _confirmedBundleId = await _readBundleId();
+    } on Exception {
+      // Google stays hidden; the next screen that asks reads it again.
+    }
+  }
 
   /// Shows the provider's native sheet and returns its ID token.
   ///
   /// Throws a [SocialIdentityException] when no token comes back, including
   /// when the person cancels.
-  Future<SocialIdentityToken> obtainToken(SocialProvider provider) {
+  Future<SocialIdentityToken> obtainToken(SocialProvider provider) async {
+    await confirmAvailability();
     if (!isAvailable(provider)) {
       throw SocialIdentityException(
         provider,

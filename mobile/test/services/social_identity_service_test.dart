@@ -91,11 +91,42 @@ void main() {
     );
 
     group('isAvailable', () {
-      test('offers Apple and Google on iOS', () {
+      test('offers Apple and Google on iOS', () async {
         final service = buildService();
+        await service.confirmAvailability();
 
         expect(service.isAvailable(SocialProvider.apple), isTrue);
         expect(service.isAvailable(SocialProvider.google), isTrue);
+      });
+
+      test('withholds Google on iOS until the bundle is confirmed', () {
+        final service = buildService();
+
+        expect(service.isAvailable(SocialProvider.google), isFalse);
+      });
+
+      test('hides Google on an iOS bundle without its own client', () async {
+        final service = buildService(
+          iosClientIds: const {'co.openvine.app': 'ios.apps'},
+        );
+        await service.confirmAvailability();
+
+        expect(service.isAvailable(SocialProvider.google), isFalse);
+      });
+
+      test('keeps Google hidden when the bundle cannot be read', () async {
+        final service = SocialIdentityService(
+          google: google,
+          apple: apple,
+          readBundleId: () async =>
+              throw PlatformException(code: 'unavailable'),
+          platform: TargetPlatform.iOS,
+          googleServerClientId: 'server.apps.googleusercontent.com',
+          googleIosClientIds: const {'co.openvine.app': 'ios.apps'},
+        );
+        await service.confirmAvailability();
+
+        expect(service.isAvailable(SocialProvider.google), isFalse);
       });
 
       test('offers only Google on Android', () {
@@ -119,17 +150,16 @@ void main() {
         expect(service.isAvailable(SocialProvider.google), isFalse);
       });
 
-      test('hides Google until its client IDs are configured', () {
-        expect(
-          buildService(serverClientId: '').isAvailable(SocialProvider.google),
-          isFalse,
+      test('hides Google until its client IDs are configured', () async {
+        final noServer = buildService(serverClientId: '');
+        final emptyIos = buildService(
+          iosClientIds: const {'co.openvine.app.staging': ''},
         );
-        expect(
-          buildService(
-            iosClientIds: const {'co.openvine.app': ''},
-          ).isAvailable(SocialProvider.google),
-          isFalse,
-        );
+        await noServer.confirmAvailability();
+        await emptyIos.confirmAvailability();
+
+        expect(noServer.isAvailable(SocialProvider.google), isFalse);
+        expect(emptyIos.isAvailable(SocialProvider.google), isFalse);
       });
     });
 
@@ -250,8 +280,9 @@ void main() {
         final service = SocialIdentityService(
           google: google,
           apple: apple,
+          // The first tap confirms the bundle, then its client lookup fails.
           readBundleId: () async {
-            if (lookups++ == 0) throw PlatformException(code: 'unavailable');
+            if (lookups++ == 1) throw PlatformException(code: 'unavailable');
             return 'co.openvine.app';
           },
           platform: TargetPlatform.iOS,

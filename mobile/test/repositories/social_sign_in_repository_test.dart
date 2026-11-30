@@ -51,6 +51,18 @@ void main() {
       ).thenAnswer((_) async => appleToken);
     });
 
+    group('confirmAvailability', () {
+      test('asks the device which providers it can offer', () async {
+        when(
+          () => identityService.confirmAvailability(),
+        ).thenAnswer((_) async {});
+
+        await repository.confirmAvailability();
+
+        verify(() => identityService.confirmAvailability()).called(1);
+      });
+    });
+
     group('signIn', () {
       test('sends the token to Keycast and exchanges the code it returns '
           'with the matching verifier', () async {

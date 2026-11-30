@@ -38,13 +38,27 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   }) : _repository = repository,
        _authService = authService,
        super(
-         SocialSignInState(
-           availableProviders: [
-             for (final provider in _displayOrder)
-               if (repository.isAvailable(provider)) provider,
-           ],
-         ),
+         SocialSignInState(availableProviders: _offeredBy(repository)),
        );
+
+  static List<SocialProvider> _offeredBy(SocialSignInRepository repository) => [
+    for (final provider in _displayOrder)
+      if (repository.isAvailable(provider)) provider,
+  ];
+
+  /// Rechecks the providers once availability that depends on the running
+  /// app is settled.
+  Future<void> confirmProviders() async {
+    await _repository.confirmAvailability();
+    emitIfOpen(
+      SocialSignInState(
+        availableProviders: _offeredBy(_repository),
+        status: state.status,
+        activeProvider: state.activeProvider,
+        failureReason: state.failureReason,
+      ),
+    );
+  }
 
   /// Apple first where it is offered, as Apple's guidelines show it.
   static const List<SocialProvider> _displayOrder = [

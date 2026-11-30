@@ -134,6 +134,9 @@ void main() {
     when(
       () => socialSignInRepository.isAvailable(any()),
     ).thenReturn(offerSocialSignIn);
+    when(
+      socialSignInRepository.confirmAvailability,
+    ).thenAnswer((_) async {});
     // A provider sign-in stays running, so a test can look at the screen
     // while it does.
     when(

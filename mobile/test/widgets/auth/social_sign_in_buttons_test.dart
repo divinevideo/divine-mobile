@@ -169,7 +169,10 @@ void main() {
   group(SocialSignInScope, () {
     late _MockRepository repository;
 
-    setUp(() => repository = _MockRepository());
+    setUp(() {
+      repository = _MockRepository();
+      when(() => repository.confirmAvailability()).thenAnswer((_) async {});
+    });
 
     setUpAll(() => registerFallbackValue(SocialProvider.google));
 
@@ -187,6 +190,27 @@ void main() {
       when(() => repository.isAvailable(any())).thenReturn(true);
 
       await pumpScope(tester);
+
+      expect(find.text(_l10n.authContinueWithApple), findsOneWidget);
+      expect(find.text(_l10n.authContinueWithGoogle), findsOneWidget);
+    });
+
+    testWidgets('adds a provider once the device confirms it', (
+      tester,
+    ) async {
+      var confirmed = false;
+      when(
+        () => repository.isAvailable(SocialProvider.apple),
+      ).thenReturn(true);
+      when(
+        () => repository.isAvailable(SocialProvider.google),
+      ).thenAnswer((_) => confirmed);
+      when(() => repository.confirmAvailability()).thenAnswer((_) async {
+        confirmed = true;
+      });
+
+      await pumpScope(tester);
+      await tester.pump();
 
       expect(find.text(_l10n.authContinueWithApple), findsOneWidget);
       expect(find.text(_l10n.authContinueWithGoogle), findsOneWidget);
