@@ -20,18 +20,20 @@ final class SeriesEpisodeAppended extends SeriesAppendResult {
   final CuratedList series;
 }
 
-/// The episode is the last in [series] on this device, but this device has
+/// The episode is in [series] as saved on this device, but this device has
 /// not recorded a relay accepting it. The row keeps
 /// [CuratedList.pendingRepublish] or a local edit draft, which the next sync
-/// publishes, so a published video is not failed for its series.
+/// publishes, so a published video is not failed for its series. A new
+/// episode is the last one. Appending it again before a relay accepts it
+/// gives this result again, and publishes nothing.
 final class SeriesEpisodeAppendedLocally extends SeriesAppendResult {
   const SeriesEpisodeAppendedLocally(this.series);
 
   final CuratedList series;
 }
 
-/// [series] already holds the episode, so this append published nothing. It
-/// may hold it on this device only, until the next sync publishes it.
+/// [series] held the episode in the last revision this device knows a relay
+/// accepted, so this append published nothing.
 final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
   const SeriesEpisodeAlreadyInSeries(this.series);
 
@@ -127,7 +129,12 @@ extension _CuratedListSeriesAppend on CuratedListService {
       return const SeriesAppendSeriesUnavailable();
     }
     if (series.videoEventIds.contains(episodeCoordinate)) {
-      return SeriesEpisodeAlreadyInSeries(series);
+      // An episode no relay has yet gets the first append's answer. A series
+      // held as a conflict never gets here: its relay evidence stops the
+      // operation first.
+      return _holdsOnThisDeviceOnly(series, episodeCoordinate)
+          ? _appendedLocally(authorScopedId, episodeCoordinate, series)
+          : SeriesEpisodeAlreadyInSeries(series);
     }
 
     final appended = series.copyWith(
@@ -151,13 +158,30 @@ extension _CuratedListSeriesAppend on CuratedListService {
     if (!_isCurrent(owner)) return const SeriesAppendFailed();
     final current = getListById(authorScopedId);
     if (accepted && current != null) return SeriesEpisodeAppended(current);
+    return _appendedLocally(authorScopedId, episodeCoordinate, current);
+  }
 
-    // Only what this device durably saved counts as appended locally.
+  /// Only what this device durably saved counts as appended locally: a save
+  /// that throws can leave the episode in the copy in memory alone.
+  SeriesAppendResult _appendedLocally(
+    String authorScopedId,
+    String episodeCoordinate,
+    CuratedList? current,
+  ) {
     final saved = _cacheStore.acknowledgedList(authorScopedId);
     if (saved == null || !saved.videoEventIds.contains(episodeCoordinate)) {
       return const SeriesAppendFailed();
     }
     return SeriesEpisodeAppendedLocally(current ?? saved);
+  }
+
+  /// Whether no relay is known to hold [episodeCoordinate] in [series]: a
+  /// pending edit added it after the revision a relay last accepted, which is
+  /// the edit's baseline, or the series as a whole waits to be republished.
+  bool _holdsOnThisDeviceOnly(CuratedList series, String episodeCoordinate) {
+    final draft = series.localEditDraft;
+    if (draft == null) return series.pendingRepublish;
+    return !draft.baseline.videoEventIds.contains(episodeCoordinate);
   }
 
   /// Whether [coordinate] addresses a kind-34236 video by [owner], the only
