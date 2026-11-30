@@ -2362,6 +2362,32 @@ class AppLocalizationsSv extends AppLocalizations {
   String get metadataRepostedByLabel => 'Återpublicerad av';
 
   @override
+  String get metadataInListsLabel => 'I listor';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count till',
+      one: '+$count till',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Visa alla';
+
+  @override
+  String get videoListsTitle => 'Listor med den här videon';
+
+  @override
+  String get videoListsEmpty => 'Inga offentliga listor hittades';
+
+  @override
+  String get videoListsIncomplete => 'Visar de senast uppdaterade listorna.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count till';
   }

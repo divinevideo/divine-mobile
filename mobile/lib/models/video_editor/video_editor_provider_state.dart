@@ -39,6 +39,7 @@ class VideoEditorProviderState {
     this.description = '',
     this.tags = const {},
     this.publishedTags = const {},
+    this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.metadataLimitReached = false,
@@ -126,6 +127,11 @@ class VideoEditorProviderState {
   /// The tags the published video carried when this edit began, empty for a
   /// new post. Only these may stay on a video above the hashtag limit.
   final Set<String> publishedTags;
+
+  /// The part of [tags] the caption added, which goes again when the caption
+  /// loses its hashtag. Every other tag was there on its own, so typing
+  /// through its hashtag leaves it alone.
+  final Set<String> captionTags;
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -348,6 +354,7 @@ class VideoEditorProviderState {
     String? title,
     String? description,
     Set<String>? tags,
+    Set<String>? captionTags,
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
@@ -412,6 +419,7 @@ class VideoEditorProviderState {
       description: description ?? this.description,
       tags: tags ?? this.tags,
       publishedTags: publishedTags,
+      captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,

@@ -3953,6 +3953,42 @@ abstract class AppLocalizations {
   /// **'Reposted by'**
   String get metadataRepostedByLabel;
 
+  /// Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list.
+  ///
+  /// In en, this message translates to:
+  /// **'In lists'**
+  String get metadataInListsLabel;
+
+  /// Button under the In lists section of the video info sheet, which shows at most three lists: opens the page with every public list that holds the video. {count} is how many lists the section does not show.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{+{count} more} other{+{count} more}}'**
+  String metadataMoreLists(int count);
+
+  /// Button under the In lists section of the video info sheet when the number of lists that hold the video is not known exactly: opens the page with every public list found.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get metadataAllLists;
+
+  /// Title of the page listing every public curated list that holds a video, opened from the In lists section of its info sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists with this video'**
+  String get videoListsTitle;
+
+  /// Shown on the page of lists that hold a video when no public list was found.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists found'**
+  String get videoListsEmpty;
+
+  /// Note under the lists on the page of lists that hold a video, when there may be more lists than the page could load.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the most recently updated lists.'**
+  String get videoListsIncomplete;
+
   /// Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.
   ///
   /// In en, this message translates to:

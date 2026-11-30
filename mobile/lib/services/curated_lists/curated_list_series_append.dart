@@ -1,0 +1,217 @@
+// ABOUTME: Appends a published episode to a series its creator owns. A relay
+// ABOUTME: that refuses the series leaves the episode saved for a retry.
+
+part of '../curated_list_service.dart';
+
+/// Drops the cached lookup copy of the series at [seriesCoordinate]
+/// (`30005:<pubkey>:<d-tag>`), so the next lookup reads relays.
+typedef ForgetCachedSeries = Future<void> Function(String seriesCoordinate);
+
+/// What [CuratedListService.appendToSeries] did.
+sealed class SeriesAppendResult {
+  const SeriesAppendResult();
+}
+
+/// The episode is the last in [series], which is saved on this device and
+/// which a relay accepted.
+final class SeriesEpisodeAppended extends SeriesAppendResult {
+  const SeriesEpisodeAppended(this.series);
+
+  final CuratedList series;
+}
+
+/// The episode is in [series] as saved on this device, but this device has
+/// not recorded a relay accepting it. The row keeps
+/// [CuratedList.pendingRepublish] or a local edit draft, which the next sync
+/// publishes, so a published video is not failed for its series. A new
+/// episode is the last one. Appending it again before a relay accepts it
+/// gives this result again, and publishes nothing.
+final class SeriesEpisodeAppendedLocally extends SeriesAppendResult {
+  const SeriesEpisodeAppendedLocally(this.series);
+
+  final CuratedList series;
+}
+
+/// [series] held the episode in the last revision this device knows a relay
+/// accepted, so this append published nothing.
+final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
+  const SeriesEpisodeAlreadyInSeries(this.series);
+
+  final CuratedList series;
+}
+
+/// This device holds no public series by that id that the signed-in account
+/// owns: the list is missing, is not a series, is private, or is someone
+/// else's.
+final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
+  const SeriesAppendSeriesUnavailable();
+}
+
+/// The episode is not a `34236:<pubkey>:<d-tag>` address by the signed-in
+/// account, so it cannot be an episode of that account's series.
+final class SeriesAppendInvalidEpisode extends SeriesAppendResult {
+  const SeriesAppendInvalidEpisode();
+}
+
+/// No account is signed in, so nothing was changed.
+final class SeriesAppendUnauthenticated extends SeriesAppendResult {
+  const SeriesAppendUnauthenticated();
+}
+
+/// The episode was not appended: the cache was unavailable or awaiting
+/// recovery, the series could not be read safely or changed, or the account
+/// changed. If the service stops or the account changes mid-append, the
+/// episode may already be saved, or accepted by a relay. If saving throws,
+/// it may still be in this device's unsaved copy of the series.
+final class SeriesAppendFailed extends SeriesAppendResult {
+  const SeriesAppendFailed();
+}
+
+extension _CuratedListSeriesAppend on CuratedListService {
+  Future<SeriesAppendResult> _appendToSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) async {
+    final owner = _relayGateway.currentAuthenticatedPubkey();
+    if (owner == null) {
+      _logAppendFailed(seriesId, episodeCoordinate);
+      return const SeriesAppendFailed();
+    }
+    if (!_isEpisodeBy(owner, episodeCoordinate)) {
+      return const SeriesAppendInvalidEpisode();
+    }
+    final series = getListById(seriesId);
+    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+      return const SeriesAppendSeriesUnavailable();
+    }
+
+    final result = await _serializeListOperation<SeriesAppendResult>(
+      series.authorScopedId,
+      () => _appendEpisode(series.authorScopedId, episodeCoordinate, owner),
+      // A relay that cannot be read keeps the episode as a local draft,
+      // which the next sync publishes.
+      allowOfflineDraft: true,
+      cancelled: const SeriesAppendFailed(),
+    );
+    switch (result) {
+      case SeriesEpisodeAppended() || SeriesEpisodeAppendedLocally():
+        await _forgetSeriesLookup('30005:$owner:${series.id}');
+      case SeriesAppendFailed():
+        _logAppendFailed(series.authorScopedId, episodeCoordinate);
+      case SeriesEpisodeAlreadyInSeries() ||
+          SeriesAppendSeriesUnavailable() ||
+          SeriesAppendInvalidEpisode() ||
+          SeriesAppendUnauthenticated():
+        break;
+    }
+    return result;
+  }
+
+  /// Most of the gates a failed append stops at log nothing, and the publish
+  /// flow carries on past it.
+  void _logAppendFailed(String seriesId, String episodeCoordinate) {
+    Log.warning(
+      'Episode $episodeCoordinate was not appended to series $seriesId',
+      name: 'CuratedListService',
+      category: LogCategory.system,
+    );
+  }
+
+  /// Runs in the series' mutation queue, after its relay read.
+  Future<SeriesAppendResult> _appendEpisode(
+    String authorScopedId,
+    String episodeCoordinate,
+    String owner,
+  ) async {
+    if (!_isCurrent(owner)) return const SeriesAppendFailed();
+    final series = getListById(authorScopedId);
+    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+      return const SeriesAppendSeriesUnavailable();
+    }
+    if (series.videoEventIds.contains(episodeCoordinate)) {
+      // An episode no relay has yet gets the first append's answer. A series
+      // held as a conflict never gets here: its relay evidence stops the
+      // operation first.
+      return _holdsOnThisDeviceOnly(series, episodeCoordinate)
+          ? _appendedLocally(authorScopedId, episodeCoordinate, series)
+          : SeriesEpisodeAlreadyInSeries(series);
+    }
+
+    final appended = series.copyWith(
+      videoEventIds: [...series.videoEventIds, episodeCoordinate],
+      updatedAt: clock.now(),
+    );
+    final bool accepted;
+    try {
+      accepted = await _commitListMutation(appended, confirmed: true);
+    } on Object catch (error, stackTrace) {
+      // A series that cannot be changed must not fail the video's publish.
+      Log.error(
+        'Appending $episodeCoordinate to series $authorScopedId failed',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const SeriesAppendFailed();
+    }
+    if (!_isCurrent(owner)) return const SeriesAppendFailed();
+    final current = getListById(authorScopedId);
+    if (accepted && current != null) return SeriesEpisodeAppended(current);
+    return _appendedLocally(authorScopedId, episodeCoordinate, current);
+  }
+
+  /// Only what this device durably saved counts as appended locally: a save
+  /// that throws can leave the episode in the copy in memory alone.
+  SeriesAppendResult _appendedLocally(
+    String authorScopedId,
+    String episodeCoordinate,
+    CuratedList? current,
+  ) {
+    final saved = _cacheStore.acknowledgedList(authorScopedId);
+    if (saved == null || !saved.videoEventIds.contains(episodeCoordinate)) {
+      return const SeriesAppendFailed();
+    }
+    return SeriesEpisodeAppendedLocally(current ?? saved);
+  }
+
+  /// Whether no relay is known to hold [episodeCoordinate] in [series]: a
+  /// pending edit added it after the revision a relay last accepted, which is
+  /// the edit's baseline, or the series as a whole waits to be republished.
+  bool _holdsOnThisDeviceOnly(CuratedList series, String episodeCoordinate) {
+    final draft = series.localEditDraft;
+    if (draft == null) return series.pendingRepublish;
+    return !draft.baseline.videoEventIds.contains(episodeCoordinate);
+  }
+
+  /// Whether [coordinate] addresses a kind-34236 video by [owner], the only
+  /// kind of reference [CuratedList.seriesEpisodes] counts as an episode.
+  bool _isEpisodeBy(String owner, String coordinate) {
+    final prefix = '${NIP71VideoKinds.addressableShortVideo}:$owner:';
+    return coordinate.length > prefix.length && coordinate.startsWith(prefix);
+  }
+
+  /// Whether [list] is a public series [owner] owns: a private one seals its
+  /// episodes, so no lookup could resolve them.
+  bool _isSeriesOwnedBy(String owner, CuratedList list) =>
+      list.isSeries && list.isPublic && list.pubkey == owner;
+
+  Future<void> _forgetSeriesLookup(String seriesCoordinate) async {
+    final forget = _forgetCachedSeries;
+    if (forget == null) return;
+    try {
+      await forget(seriesCoordinate);
+    } on Object catch (error, stackTrace) {
+      // Reaching the repository can throw while its provider fails to build.
+      // The episode is appended either way, and a stale lookup copy expires
+      // with its TTL.
+      Log.error(
+        'Forgetting the cached series $seriesCoordinate failed',
+        name: 'CuratedListService',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+}

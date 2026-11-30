@@ -1806,6 +1806,35 @@
   "metadataCollaboratorsLabel": "Collaborators",
   "metadataInspiredByLabel": "Inspired by",
   "metadataRepostedByLabel": "Reposted by",
+  "metadataInListsLabel": "In lists",
+  "@metadataInListsLabel": {
+    "description": "Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list."
+  },
+  "metadataMoreLists": "{count, plural, one{+{count} more} other{+{count} more}}",
+  "@metadataMoreLists": {
+    "description": "Button under the In lists section of the video info sheet, which shows at most three lists: opens the page with every public list that holds the video. {count} is how many lists the section does not show.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "metadataAllLists": "View all",
+  "@metadataAllLists": {
+    "description": "Button under the In lists section of the video info sheet when the number of lists that hold the video is not known exactly: opens the page with every public list found."
+  },
+  "videoListsTitle": "Lists with this video",
+  "@videoListsTitle": {
+    "description": "Title of the page listing every public curated list that holds a video, opened from the In lists section of its info sheet."
+  },
+  "videoListsEmpty": "No public lists found",
+  "@videoListsEmpty": {
+    "description": "Shown on the page of lists that hold a video when no public list was found."
+  },
+  "videoListsIncomplete": "Showing the most recently updated lists.",
+  "@videoListsIncomplete": {
+    "description": "Note under the lists on the page of lists that hold a video, when there may be more lists than the page could load."
+  },
   "metadataMoreReposters": "+{count} more",
   "@metadataMoreReposters": {
     "description": "Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.",

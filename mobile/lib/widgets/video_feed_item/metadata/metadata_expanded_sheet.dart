@@ -1,9 +1,10 @@
 // ABOUTME: Expanded video metadata bottom sheet opened by the info button.
 // ABOUTME: Header (date + title + badges + description + tags), stats,
 // ABOUTME: actions, creator, collaborators, inspired by, remixes, reposted by,
-// ABOUTME: sounds, links, verification. Actions run through the shared video
-// ABOUTME: actions blocs.
+// ABOUTME: lists, sounds, links, verification. Actions run through the shared
+// ABOUTME: video actions blocs.
 
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,12 +27,14 @@ import 'package:openvine/widgets/video_feed_item/actions/video_content_actions_s
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_badges_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_links_section.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_lists_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_remixes_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_sounds_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_stats_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_tags_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_user_chips.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_section.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/video_lists_cubit.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_remixes_cubit.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_reposters_cubit.dart';
 import 'package:openvine/widgets/video_reply_parent_link.dart';
@@ -63,9 +66,10 @@ class MetadataExpandedSheet extends StatelessWidget {
   /// a separate widget tree without access to the video feed's providers.
   ///
   /// Creates a [VideoRepostersCubit] to fetch reposter pubkeys from the
-  /// relay, and a [VideoRemixesCubit] to read the videos that use a clip of
-  /// [video], through the viewer's [stickerResponsesFilterProvider] as the
-  /// sheet opens. Both are scoped to the modal and auto-closed on dismiss.
+  /// relay, a [VideoRemixesCubit] to read the videos that use a clip of
+  /// [video], through the viewer's [stickerResponsesFilterProvider], and a
+  /// [VideoListsCubit] to read the public lists that hold [video], as the
+  /// sheet opens. All are scoped to the modal and auto-closed on dismiss.
   ///
   /// Creates the [VideoContentActionsBloc] the action row runs through, and
   /// an [OwnerVideoActionsCubit] when the signed-in viewer owns
@@ -82,6 +86,7 @@ class MetadataExpandedSheet extends StatelessWidget {
       videoResponsesRepositoryProvider,
     );
     final remixesFilter = container.read(stickerResponsesFilterProvider);
+    final curatedListRepository = container.read(curatedListRepositoryProvider);
     final viewerPubkey = signedInViewerPubkey(container);
     final isOwnVideo = isVideoByViewer(video, viewerPubkey);
     final isRemixOfViewers = isRemixOfViewersVideo(video, viewerPubkey);
@@ -106,6 +111,16 @@ class MetadataExpandedSheet extends StatelessWidget {
               videoResponsesRepository: videoResponsesRepository,
               addressableId: video.addressableId,
               filter: remixesFilter,
+            ),
+          ),
+          BlocProvider<VideoListsCubit>(
+            create: (_) => VideoListsCubit(
+              repository: curatedListRepository,
+              video: CuratedListVideo(
+                eventId: video.id,
+                address: video.addressableId,
+              ),
+              thumbnailCount: MetadataListsSection.maxVisibleLists,
             ),
           ),
           if (isOwnVideo)
@@ -177,6 +192,7 @@ class _MetadataContent extends StatelessWidget {
         MetadataInspiredBySection(video: video),
         MetadataRemixesSection(video: video),
         MetadataRepostedBySection(video: video),
+        MetadataListsSection(video: video),
         MetadataSoundsSection(video: video),
         MetadataLinksSection(video: video),
         MetadataVerificationSection(video: video),

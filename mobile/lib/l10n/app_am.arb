@@ -932,6 +932,12 @@
   "metadataCollaboratorsLabel": "ተባባሪዎች",
   "metadataInspiredByLabel": "ተመስጦ",
   "metadataRepostedByLabel": "በድጋሚ የተለጠፈው በ",
+  "metadataInListsLabel": "በዝርዝሮች ውስጥ",
+  "metadataMoreLists": "{count, plural, one{+{count} ተጨማሪ} other{+{count} ተጨማሪ}}",
+  "metadataAllLists": "ሁሉንም ይመልከቱ",
+  "videoListsTitle": "ይህ ቪዲዮ ያለባቸው ዝርዝሮች",
+  "videoListsEmpty": "ምንም ይፋዊ ዝርዝሮች አልተገኙም",
+  "videoListsIncomplete": "በቅርብ የተዘመኑት ዝርዝሮች እየታዩ ነው።",
   "metadataMoreReposters": "+{count} ተጨማሪ",
   "metadataLoopsLabel": "{count, plural, =1{ሉፕ} other{ሉፖች}}",
   "@metadataLoopsLabel": {

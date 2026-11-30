@@ -2364,6 +2364,33 @@ class AppLocalizationsUr extends AppLocalizations {
   String get metadataRepostedByLabel => 'ریپوسٹ کرنے والے';
 
   @override
+  String get metadataInListsLabel => 'فہرستوں میں';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count مزید',
+      one: '+$count مزید',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'سب دیکھیں';
+
+  @override
+  String get videoListsTitle => 'اس ویڈیو والی فہرستیں';
+
+  @override
+  String get videoListsEmpty => 'کوئی عوامی فہرست نہیں ملی';
+
+  @override
+  String get videoListsIncomplete =>
+      'حال ہی میں اپ ڈیٹ ہونے والی فہرستیں دکھائی جا رہی ہیں۔';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count مزید';
   }

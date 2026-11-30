@@ -2425,6 +2425,34 @@ class AppLocalizationsRo extends AppLocalizations {
   String get metadataRepostedByLabel => 'Redistribuit de';
 
   @override
+  String get metadataInListsLabel => 'În liste';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'încă $count',
+      few: 'încă $count',
+      one: 'încă $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Vezi toate';
+
+  @override
+  String get videoListsTitle => 'Liste cu acest videoclip';
+
+  @override
+  String get videoListsEmpty => 'Nu s-au găsit liste publice';
+
+  @override
+  String get videoListsIncomplete =>
+      'Se afișează listele actualizate cel mai recent.';
+
+  @override
   String metadataMoreReposters(int count) {
     return 'încă $count';
   }

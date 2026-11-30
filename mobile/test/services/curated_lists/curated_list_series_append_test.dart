@@ -1,0 +1,755 @@
+// ABOUTME: Verifies appending a published episode to an owned series: relay
+// ABOUTME: acceptance, a kept local append, refusals, and the lookup cache.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/curated_list_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+import '../../helpers/committed_list_account.dart';
+import '../../helpers/completed_owned_list_snapshot.dart';
+import '../../helpers/curated_list_publish_stubs.dart';
+import '../../helpers/test_pubkeys.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockAuthService extends Mock implements AuthService {}
+
+/// Can refuse the next write of the list cache that holds a coordinate.
+class _Storage extends InMemorySharedPreferencesStore {
+  _Storage() : super.empty();
+
+  /// The relay read before an append also writes the cache, so a refusal
+  /// keyed on the episode is the one that reaches the append's own save.
+  String? rejectWriteHolding;
+
+  /// Throws an [Error], not an [Exception], on that write instead.
+  String? throwOnWriteHolding;
+
+  @override
+  Future<bool> setValue(String type, String key, Object value) async {
+    bool holds(String? coordinate) =>
+        coordinate != null &&
+        key == 'flutter.${CuratedListService.listsStorageKey}' &&
+        value is String &&
+        value.contains(coordinate);
+    if (holds(throwOnWriteHolding)) {
+      throwOnWriteHolding = null;
+      throw StateError('list cache write failed');
+    }
+    if (holds(rejectWriteHolding)) {
+      rejectWriteHolding = null;
+      return false;
+    }
+    return super.setValue(type, key, value);
+  }
+}
+
+final String _owner = testPubkeyFromSeed(1);
+final String _otherOwner = testPubkeyFromSeed(2);
+final String _episode1 = '34236:$_owner:episode-1';
+final String _episode2 = '34236:$_owner:episode-2';
+
+void main() {
+  group(CuratedListService, () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+
+    late SharedPreferences prefs;
+    late SharedPreferencesStorePlatform previousStorage;
+    late _Storage storage;
+    late _MockNostrClient client;
+    late _MockAuthService auth;
+    late LocalNostrSigner signer;
+    late List<Event> sent;
+    late List<Event> relayEvents;
+    late List<String> forgotten;
+    late ForgetCachedSeries forgetCachedSeries;
+
+    Future<CuratedListService> buildService() async {
+      await stubCommittedListAccount(auth: auth, preferences: prefs);
+      final service = CuratedListService(
+        nostrService: client,
+        authService: auth,
+        prefs: prefs,
+        forgetCachedSeries: (coordinate) => forgetCachedSeries(coordinate),
+      );
+      addTearDown(service.dispose);
+      return service;
+    }
+
+    void answerPublishes(PublishOutcome Function(Event event) outcome) {
+      when(() => client.publishEventAwaitOk(any())).thenAnswer((i) async {
+        final event = i.positionalArguments.single as Event;
+        sent.add(event);
+        final result = outcome(event);
+        if (result.acceptedByAny) relayEvents.add(event);
+        return result;
+      });
+    }
+
+    void failCurrentVersionReads() {
+      when(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
+    }
+
+    Future<List<CuratedList>> savedLists() async {
+      final stored = await storage.getAll();
+      final raw = stored['flutter.${CuratedListService.listsStorageKey}'];
+      return (jsonDecode(raw as String? ?? '[]') as List)
+          .map((row) => CuratedList.fromJson(row as Map<String, dynamic>))
+          .toList();
+    }
+
+    Future<CuratedList> createSeries(CuratedListService service) async {
+      final result = await service.createSeries('Road trip');
+      return (result as SeriesCreated).series;
+    }
+
+    /// The series as another of the owner's devices published it, holding
+    /// [episodes], one second after this device's newest revision. Unless
+    /// [marked], that device made it an ordinary list.
+    Future<Event> publishedElsewhere(
+      CuratedList series,
+      List<String> episodes, {
+      bool marked = true,
+    }) async {
+      final revision = series.copyWith(
+        videoEventIds: episodes,
+        preservedTags: [
+          for (final tag in series.preservedTags)
+            if (marked || tag.first != 'series') tag,
+        ],
+      );
+      final event = Event(
+        _owner,
+        30005,
+        CuratedListConverter.toEventTags(revision),
+        'Curated video list: ${series.name}',
+        createdAt: sent.last.createdAt + 1,
+      );
+      await signer.signEvent(event);
+      return event;
+    }
+
+    /// Nothing was read from relays or sent since the last clearInteractions.
+    void verifyNoRelayWork() {
+      verifyNever(
+        () => client.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+          timeout: any(named: 'timeout'),
+        ),
+      );
+      verifyNever(() => client.publishEvent(any()));
+      verifyNever(() => client.publishEventAwaitOk(any()));
+    }
+
+    List<String> addressTags(Event event) => [
+      for (final tag in event.tags)
+        if (tag.first == 'a') tag[1],
+    ];
+
+    setUp(() async {
+      previousStorage = SharedPreferencesStorePlatform.instance;
+      storage = _Storage();
+      SharedPreferencesStorePlatform.instance = storage;
+      SharedPreferences.resetStatic();
+      prefs = await SharedPreferences.getInstance();
+      client = _MockNostrClient();
+      auth = _MockAuthService();
+      signer = LocalNostrSigner('1'.padLeft(64, '0'));
+      sent = [];
+      relayEvents = [];
+      forgotten = [];
+      forgetCachedSeries = (coordinate) async => forgotten.add(coordinate);
+      when(() => auth.isAuthenticated).thenReturn(true);
+      when(() => auth.currentPublicKeyHex).thenReturn(_owner);
+      stubListPublishing(client: client, auth: auth, pubkey: _owner);
+      stubAuthoritativeListRead(client, events: () => relayEvents);
+      when(
+        () => auth.createAndSignEvent(
+          kind: any(named: 'kind'),
+          content: any(named: 'content'),
+          tags: any(named: 'tags'),
+          createdAt: any(named: 'createdAt'),
+        ),
+      ).thenAnswer((i) async {
+        final event = Event(
+          _owner,
+          i.namedArguments[#kind] as int,
+          [
+            ...i.namedArguments[#tags] as List<List<String>>,
+            Nip89ClientTag.tag,
+          ],
+          i.namedArguments[#content] as String,
+          createdAt: i.namedArguments[#createdAt] as int?,
+        );
+        await signer.signEvent(event);
+        return event;
+      });
+      answerPublishes(acceptedOutcome);
+    });
+
+    tearDown(() {
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = previousStorage;
+    });
+
+    group('appendToSeries', () {
+      group('when a relay accepts the series', () {
+        test('appends the episode last and publishes the series', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          final appended = (result as SeriesEpisodeAppended).series;
+          expect(appended.seriesEpisodes, equals([_episode1]));
+          expect(appended.pendingRepublish, isFalse);
+          expect(appended.nostrEventId, equals(sent.last.id));
+          expect(sent, hasLength(2));
+          expect(sent.last.kind, equals(30005));
+          expect(sent.last.dTagValue, equals(series.id));
+          expect(addressTags(sent.last), equals([_episode1]));
+          expect(
+            CuratedListConverter.fromEvent(sent.last)!.isSeries,
+            isTrue,
+          );
+          expect(await savedLists(), contains(appended));
+        });
+
+        test('keeps the episodes in the order they were appended', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+
+          await service.appendToSeries(series.id, _episode1);
+          final result = await service.appendToSeries(
+            series.authorScopedId,
+            _episode2,
+          );
+
+          expect(
+            (result as SeriesEpisodeAppended).series.seriesEpisodes,
+            equals([_episode1, _episode2]),
+          );
+          expect(addressTags(sent.last), equals([_episode1, _episode2]));
+        });
+
+        test('keeps an episode another device appended first', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          relayEvents.add(await publishedElsewhere(series, [_episode2]));
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(
+            (result as SeriesEpisodeAppended).series.seriesEpisodes,
+            equals([_episode2, _episode1]),
+          );
+          expect(addressTags(sent.last), equals([_episode2, _episode1]));
+        });
+
+        test('forgets the cached series lookup before it completes', () async {
+          final forgetting = Completer<void>();
+          forgetCachedSeries = (coordinate) {
+            forgotten.add(coordinate);
+            return forgetting.future;
+          };
+          final service = await buildService();
+          final series = await createSeries(service);
+
+          var completed = false;
+          final appending = service
+              .appendToSeries(series.id, _episode1)
+              .whenComplete(() => completed = true);
+          await pumpEventQueue();
+
+          expect(forgotten, equals(['30005:$_owner:${series.id}']));
+          expect(completed, isFalse);
+          forgetting.complete();
+          expect(await appending, isA<SeriesEpisodeAppended>());
+        });
+
+        test('still reports the append when forgetting the lookup '
+            'fails', () async {
+          forgetCachedSeries = (_) async => throw StateError('cache');
+          final service = await buildService();
+          final series = await createSeries(service);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesEpisodeAppended>());
+          expect(
+            service.getListById(series.id)?.seriesEpisodes,
+            equals([_episode1]),
+          );
+        });
+      });
+
+      group('when no relay accepts the series', () {
+        test('keeps the episode marked for republishing', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(rejectedOutcome);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          final kept = (result as SeriesEpisodeAppendedLocally).series;
+          expect(kept.seriesEpisodes, equals([_episode1]));
+          expect(kept.pendingRepublish, isTrue);
+          expect(addressTags(sent.last), equals([_episode1]));
+          final saved = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(saved.seriesEpisodes, equals([_episode1]));
+          expect(saved.pendingRepublish, isTrue);
+          expect(forgotten, equals(['30005:$_owner:${series.id}']));
+        });
+
+        test('keeps the episode as a draft without sending when a relay '
+            'cannot be read, and sends it once relays answer', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          failCurrentVersionReads();
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(
+            (result as SeriesEpisodeAppendedLocally).series.seriesEpisodes,
+            equals([_episode1]),
+          );
+          expect(sent, hasLength(1));
+          final saved = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(saved.seriesEpisodes, equals([_episode1]));
+          expect(forgotten, equals(['30005:$_owner:${series.id}']));
+
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+          expect(await service.retryListSync(series.id), isTrue);
+          expect(sent, hasLength(2));
+          expect(addressTags(sent.last), equals([_episode1]));
+        });
+
+        test('does not send the draft episode once another device made the '
+            'series an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          failCurrentVersionReads();
+          await service.appendToSeries(series.id, _episode1);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+
+          expect(await service.retryListSync(series.id), isFalse);
+
+          expect(sent, hasLength(1));
+          expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
+        });
+
+        test('replays a queued removal after another device made the series '
+            'an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppended>(),
+          );
+          failCurrentVersionReads();
+          expect(
+            await service.removeVideoFromList(series.id, _episode1),
+            isFalse,
+          );
+          final saved = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(saved.localEditDraft?.baseline.videoEventIds, [_episode1]);
+          expect(saved.localEditDraft?.desired.videoEventIds, isEmpty);
+          relayEvents.add(
+            await publishedElsewhere(series, [
+              _episode1,
+              _episode2,
+            ], marked: false),
+          );
+          stubAuthoritativeListRead(client, events: () => relayEvents);
+
+          expect(await service.retryListSync(series.id), isTrue);
+          expect(sent, hasLength(3));
+          expect(addressTags(sent.last), [_episode2]);
+          expect(CuratedListConverter.fromEvent(sent.last)?.isSeries, isFalse);
+        });
+
+        test('does not resend a refused episode once another device made the '
+            'series an ordinary list', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(rejectedOutcome);
+          await service.appendToSeries(series.id, _episode1);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+          answerPublishes(acceptedOutcome);
+          final sentBefore = sent.length;
+
+          expect(await service.retryListSync(series.id), isFalse);
+
+          expect(sent, hasLength(sentBefore));
+          expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
+        });
+
+        test('answers a repeated append as appended locally until the next '
+            'sync sends the series', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(rejectedOutcome);
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppendedLocally>(),
+          );
+          final sentBefore = sent.length;
+
+          final repeated = await service.appendToSeries(series.id, _episode1);
+
+          expect(
+            (repeated as SeriesEpisodeAppendedLocally).series.seriesEpisodes,
+            equals([_episode1]),
+          );
+          expect(sent, hasLength(sentBefore));
+
+          // The sync that runs at startup and on a profile refresh sends it.
+          answerPublishes(acceptedOutcome);
+          when(
+            () => client.subscribe(
+              any(),
+              closeOnEose: true,
+              onEose: any(named: 'onEose'),
+            ),
+          ).thenAnswer((i) => completedOwnedListSnapshot(i, relayEvents));
+          await service.fetchUserListsFromRelays(force: true);
+          expect(sent, hasLength(sentBefore + 1));
+          expect(addressTags(sent.last), equals([_episode1]));
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAlreadyInSeries>(),
+          );
+        });
+
+        test('answers a repeated append as appended locally while the draft '
+            'waits for relays', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          failCurrentVersionReads();
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesEpisodeAppendedLocally>(),
+          );
+
+          final repeated = await service.appendToSeries(series.id, _episode1);
+
+          expect(
+            (repeated as SeriesEpisodeAppendedLocally).series.seriesEpisodes,
+            equals([_episode1]),
+          );
+          expect(sent, hasLength(1));
+        });
+
+        test('fails a repeated append once the series is held as a '
+            'conflict', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          answerPublishes(rejectedOutcome);
+          await service.appendToSeries(series.id, _episode1);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+          answerPublishes(acceptedOutcome);
+          expect(await service.retryListSync(series.id), isFalse);
+          final sentBefore = sent.length;
+
+          final repeated = await service.appendToSeries(series.id, _episode1);
+
+          expect(repeated, isA<SeriesAppendFailed>());
+          expect(sent, hasLength(sentBefore));
+          expect(service.getListById(series.id)?.hasRelayConflict, isTrue);
+        });
+      });
+
+      group('when the account changes during the send', () {
+        test('fails without forgetting the lookup', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          final dispatched = Completer<Event>();
+          final answer = Completer<PublishOutcome>();
+          when(() => client.publishEventAwaitOk(any())).thenAnswer((i) {
+            dispatched.complete(i.positionalArguments.single as Event);
+            return answer.future;
+          });
+
+          final appending = service.appendToSeries(series.id, _episode1);
+          final event = await dispatched.future;
+          when(() => auth.currentPublicKeyHex).thenReturn(_otherOwner);
+          answer.complete(acceptedOutcome(event));
+
+          expect(addressTags(event), equals([_episode1]));
+          expect(await appending, isA<SeriesAppendFailed>());
+          expect(forgotten, isEmpty);
+        });
+      });
+
+      group('when the series already holds the episode', () {
+        test('succeeds without publishing or forgetting the lookup', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          await service.appendToSeries(series.id, _episode1);
+          final sentBefore = sent.length;
+          forgotten.clear();
+          clearInteractions(client);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          verifyNever(() => client.publishEventAwaitOk(any()));
+
+          expect(
+            (result as SeriesEpisodeAlreadyInSeries).series.seriesEpisodes,
+            equals([_episode1]),
+          );
+          expect(sent, hasLength(sentBefore));
+          expect(forgotten, isEmpty);
+        });
+
+        test('succeeds when another device appended it first', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          relayEvents.add(await publishedElsewhere(series, [_episode1]));
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesEpisodeAlreadyInSeries>());
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+      });
+
+      group('refuses', () {
+        test('a list that is not a series', () async {
+          final service = await buildService();
+          final list = await service.createList(name: 'Favorites');
+          final sentBefore = sent.length;
+          clearInteractions(client);
+
+          final result = await service.appendToSeries(list!.id, _episode1);
+
+          verifyNoRelayWork();
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(service.getListById(list.id)?.videoEventIds, isEmpty);
+          expect(sent, hasLength(sentBefore));
+        });
+
+        test('a series this device does not hold', () async {
+          final service = await buildService();
+
+          final result = await service.appendToSeries('no-series', _episode1);
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(sent, isEmpty);
+          expect(forgotten, isEmpty);
+        });
+
+        test('a series by another account', () async {
+          final theirs = CuratedList(
+            id: 'their-story',
+            name: 'Their story',
+            pubkey: _otherOwner,
+            videoEventIds: const [],
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+            playOrder: PlayOrder.manual,
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          );
+          await prefs.setString(
+            CuratedListService.listsStorageKey,
+            jsonEncode([theirs.toJson()]),
+          );
+          final service = await buildService();
+          expect(service.getListById(theirs.authorScopedId), isNotNull);
+
+          final result = await service.appendToSeries(
+            theirs.authorScopedId,
+            _episode1,
+          );
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(sent, isEmpty);
+        });
+
+        test('a private series, whose episodes no lookup can see', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          expect(
+            await service.updateList(listId: series.id, isPublic: false),
+            isTrue,
+          );
+          final sentBefore = sent.length;
+          clearInteractions(client);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          verifyNoRelayWork();
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(sent, hasLength(sentBefore));
+        });
+
+        test('a series another device stopped marking as one', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          relayEvents.add(
+            await publishedElsewhere(series, const [], marked: false),
+          );
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesAppendSeriesUnavailable>());
+          expect(service.getListById(series.id)?.isSeries, isFalse);
+          expect(service.getListById(series.id)?.videoEventIds, isEmpty);
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+
+        for (final (name, episode) in [
+          ('an episode by another creator', '34236:$_otherOwner:episode-1'),
+          ('a normal-length video', '34235:$_owner:episode-1'),
+          ('an address without a d tag', '34236:$_owner:'),
+          ('an event id', 'e' * 64),
+        ]) {
+          test(name, () async {
+            final service = await buildService();
+            final series = await createSeries(service);
+            clearInteractions(client);
+
+            final result = await service.appendToSeries(series.id, episode);
+
+            verifyNoRelayWork();
+
+            expect(result, isA<SeriesAppendInvalidEpisode>());
+            expect(service.getListById(series.id)?.videoEventIds, isEmpty);
+            expect(sent, hasLength(1));
+            expect(forgotten, isEmpty);
+          });
+        }
+      });
+
+      group('appends nothing', () {
+        test('when the series cannot be saved', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          storage.rejectWriteHolding = _episode1;
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(storage.rejectWriteHolding, isNull);
+          expect(result, isA<SeriesAppendFailed>());
+          expect(service.getListById(series.id)?.videoEventIds, isEmpty);
+          expect(
+            (await savedLists())
+                .singleWhere((list) => list.id == series.id)
+                .videoEventIds,
+            isEmpty,
+          );
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+
+        test('when no account is signed in', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          when(() => auth.isAuthenticated).thenReturn(false);
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesAppendUnauthenticated>());
+          expect(sent, hasLength(1));
+        });
+
+        test('once the service has stopped', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          service.dispose();
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(result, isA<SeriesAppendFailed>());
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+      });
+
+      group('when saving the series throws', () {
+        test('fails without saving or publishing the episode', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          storage.throwOnWriteHolding = _episode1;
+
+          final result = await service.appendToSeries(series.id, _episode1);
+
+          expect(storage.throwOnWriteHolding, isNull);
+          expect(result, isA<SeriesAppendFailed>());
+          expect(
+            (await savedLists())
+                .singleWhere((list) => list.id == series.id)
+                .videoEventIds,
+            isEmpty,
+          );
+          expect(sent, hasLength(1));
+          expect(forgotten, isEmpty);
+        });
+
+        test('answers a repeated append as appended locally once the copy in '
+            'memory is saved', () async {
+          final service = await buildService();
+          final series = await createSeries(service);
+          storage.throwOnWriteHolding = _episode1;
+          expect(
+            await service.appendToSeries(series.id, _episode1),
+            isA<SeriesAppendFailed>(),
+          );
+
+          final repeated = await service.appendToSeries(series.id, _episode1);
+
+          expect(
+            (repeated as SeriesEpisodeAppendedLocally).series.seriesEpisodes,
+            equals([_episode1]),
+          );
+          final saved = (await savedLists()).singleWhere(
+            (list) => list.id == series.id,
+          );
+          expect(saved.seriesEpisodes, equals([_episode1]));
+          expect(saved.localEditDraft?.baseline.videoEventIds, isEmpty);
+          expect(sent, hasLength(1));
+        });
+      });
+    });
+  });
+}

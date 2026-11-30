@@ -28,6 +28,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -496,30 +497,34 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
     // Only extract hashtags when text changes, not when tags are manually edited
     final Set<String> requestedTags;
+    var captionTags = state.captionTags;
     if (tags != null) {
       // User manually edited tags - use only what they provided
       requestedTags = HashtagExtractor.normalizeHashtags(tags).toSet();
     } else {
       // Text changed - compare old and new hashtags to only update changed ones
-      final hashtagPattern = RegExp('#([a-zA-Z0-9]+)(?![a-zA-Z0-9])');
-      Set<String> extract(String text) => hashtagPattern
-          .allMatches(text)
-          .map((m) => m.group(1))
-          .whereType<String>()
-          .map(HashtagExtractor.normalizeVideoHashtag)
-          .nonNulls
-          .toSet();
-
-      final oldHashtags = extract('${state.title} ${state.description}');
-      final newHashtags = extract('$rawTitle $rawDescription');
+      final oldHashtags = captionHashtags(
+        title: state.title,
+        description: state.description,
+      );
+      final newHashtags = captionHashtags(
+        title: rawTitle,
+        description: rawDescription,
+      );
 
       // Find which hashtags were removed and which were added
       final removedHashtags = oldHashtags.difference(newHashtags);
       final addedHashtags = newHashtags.difference(oldHashtags);
 
-      // Update tags: remove old ones, add new ones, keep manually added tags
+      // A removed hashtag takes away only a tag the caption added. Typing
+      // `#tag10` passes through `#tag1`, which must not cost the video a
+      // `tag1` it already had.
+      final droppedTags = removedHashtags.intersection(captionTags);
+      captionTags = captionTags
+          .difference(droppedTags)
+          .union(addedHashtags.difference(state.tags));
       requestedTags = HashtagExtractor.normalizeHashtags(
-        state.tags.difference(removedHashtags).union(addedHashtags),
+        state.tags.difference(droppedTags).union(addedHashtags),
       ).toSet();
     }
 
@@ -572,6 +577,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       title: cleanedTitle,
       description: cleanedDescription,
       tags: allTags,
+      captionTags: captionTags.intersection(allTags),
       metadataLimitReached: false,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
@@ -1463,11 +1469,19 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
                 ScheduleTimeValidation.ok
         ? savedScheduledAt
         : null;
+    final restoredTags = HashtagExtractor.normalizeVideoHashtags(
+      draft.hashtags,
+    ).toSet();
 
     state = state.copyWith(
       title: draft.title,
       description: draft.description,
-      tags: HashtagExtractor.normalizeVideoHashtags(draft.hashtags).toSet(),
+      tags: restoredTags,
+      // A draft does not keep which tags its caption added; a tag the caption
+      // names counts as one, as for a published video.
+      captionTags: restoredTags.intersection(
+        captionHashtags(title: draft.title, description: draft.description),
+      ),
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,

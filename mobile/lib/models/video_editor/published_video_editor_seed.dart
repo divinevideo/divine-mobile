@@ -5,6 +5,7 @@ import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show VideoEvent, stripInspiredByAttribution, stripSoundCredit;
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/npub_hex.dart';
@@ -14,6 +15,7 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
   // The sound credit line is the publisher's, not part of the caption;
   // the update service puts it back on save.
   final content = stripSoundCredit(stripInspiredByAttribution(video.content));
+  final title = video.title ?? '';
   // Older events can carry mixed-case or over-long tags, and caption
   // hashtag extraction compares against normalized ones.
   final tags = HashtagExtractor.normalizeHashtags(video.hashtags).toSet();
@@ -22,10 +24,15 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     // Getter falls back to rawTags so the toggle survives a cache round-trip.
     allowAudioReuse: video.allowAudioReuse,
     allowVideoReuse: video.allowVideoReuse,
-    title: video.title ?? '',
+    title: title,
     description: content,
     tags: tags,
     publishedTags: tags,
+    // An event does not say which tags its caption added; a tag the caption
+    // names counts as one, so deleting that hashtag still removes it.
+    captionTags: tags.intersection(
+      captionHashtags(title: title, description: content),
+    ),
     contentWarnings: video.contentWarningLabels
         .map(ContentLabel.fromValue)
         .whereType<ContentLabel>()

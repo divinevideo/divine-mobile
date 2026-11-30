@@ -2300,6 +2300,33 @@ class AppLocalizationsTr extends AppLocalizations {
   String get metadataRepostedByLabel => 'Yeniden paylaşan';
 
   @override
+  String get metadataInListsLabel => 'Bulunduğu listeler';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count daha',
+      one: '+$count daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tümünü gör';
+
+  @override
+  String get videoListsTitle => 'Bu videonun bulunduğu listeler';
+
+  @override
+  String get videoListsEmpty => 'Herkese açık liste bulunamadı';
+
+  @override
+  String get videoListsIncomplete =>
+      'En son güncellenen listeler gösteriliyor.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count daha';
   }
