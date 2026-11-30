@@ -143,7 +143,10 @@ void main() {
     // A provider sign-in stays running, so a test can look at the screen
     // while it does.
     when(
-      () => socialSignInRepository.signIn(any()),
+      () => socialSignInRepository.signIn(
+        any(),
+        ensureCurrent: any(named: 'ensureCurrent'),
+      ),
     ).thenAnswer((_) => Completer<SocialSignInResult>().future);
     when(
       () => mockAuthService.capturePendingAuthAttempt(),

@@ -57,6 +57,10 @@ class SocialSignInRepository {
   /// The session is not saved; the caller activates it through
   /// `AuthService.signInWithDivineOAuth`.
   ///
+  /// [ensureCurrent] runs once the provider returns its token, before
+  /// Keycast is asked to sign in, link or create the account; throwing there
+  /// stops the sign-in with nothing sent.
+  ///
   /// A new account is enrolled in the Classics warmup before the code
   /// exchange, as a password sign-up is, so a failed exchange still starts
   /// its first sign-in in Classics.
@@ -66,8 +70,12 @@ class SocialSignInRepository {
   ///   including when the person cancelled.
   /// * [SocialSignInException] when Keycast refused the token or the code
   ///   could not be exchanged.
-  Future<SocialSignInResult> signIn(SocialProvider provider) async {
+  Future<SocialSignInResult> signIn(
+    SocialProvider provider, {
+    required void Function() ensureCurrent,
+  }) async {
     final token = await _identityService.obtainToken(provider);
+    ensureCurrent();
     final (result, verifier) = await _oauthClient.headlessSocialLogin(
       provider: provider,
       idToken: token.idToken,

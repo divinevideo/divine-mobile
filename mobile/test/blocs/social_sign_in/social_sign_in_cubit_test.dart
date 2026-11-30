@@ -52,7 +52,10 @@ void main() {
       when(() => repository.confirmAvailability()).thenAnswer((_) async {});
       when(() => authService.acceptTerms()).thenAnswer((_) async {});
       when(
-        () => repository.signIn(any()),
+        () => repository.signIn(
+          any(),
+          ensureCurrent: any(named: 'ensureCurrent'),
+        ),
       ).thenAnswer((_) async => result);
       when(activateAny).thenAnswer((_) async {});
       when(() => authService.isAuthenticated).thenReturn(true);
@@ -132,7 +135,10 @@ void main() {
           verifyInOrder([
             () => authService.capturePendingAuthAttempt(),
             () => authService.acceptTerms(),
-            () => repository.signIn(SocialProvider.apple),
+            () => repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
             () => authService.signInWithDivineOAuth(
               session,
               pendingAttempt: attempt,
@@ -145,7 +151,10 @@ void main() {
         'activates an account Keycast just created as newly registered',
         setUp: () =>
             when(
-              () => repository.signIn(any()),
+              () => repository.signIn(
+                any(),
+                ensureCurrent: any(named: 'ensureCurrent'),
+              ),
             ).thenAnswer(
               (_) async => const SocialSignInResult(session, created: true),
             ),
@@ -162,12 +171,18 @@ void main() {
 
       blocTest<SocialSignInCubit, SocialSignInState>(
         'goes back to idle when the person closes the sheet',
-        setUp: () => when(() => repository.signIn(any())).thenThrow(
-          const SocialIdentityException(
-            SocialProvider.apple,
-            SocialIdentityFailure.cancelled,
-          ),
-        ),
+        setUp: () =>
+            when(
+              () => repository.signIn(
+                any(),
+                ensureCurrent: any(named: 'ensureCurrent'),
+              ),
+            ).thenThrow(
+              const SocialIdentityException(
+                SocialProvider.apple,
+                SocialIdentityFailure.cancelled,
+              ),
+            ),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
         expect: () => [
@@ -179,12 +194,18 @@ void main() {
 
       blocTest<SocialSignInCubit, SocialSignInState>(
         'reports a provider that cannot sign in here as unavailable',
-        setUp: () => when(() => repository.signIn(any())).thenThrow(
-          const SocialIdentityException(
-            SocialProvider.apple,
-            SocialIdentityFailure.unavailable,
-          ),
-        ),
+        setUp: () =>
+            when(
+              () => repository.signIn(
+                any(),
+                ensureCurrent: any(named: 'ensureCurrent'),
+              ),
+            ).thenThrow(
+              const SocialIdentityException(
+                SocialProvider.apple,
+                SocialIdentityFailure.unavailable,
+              ),
+            ),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
         expect: () => [
@@ -217,7 +238,10 @@ void main() {
         blocTest<SocialSignInCubit, SocialSignInState>(
           'reports Keycast refusing with $failure as $reason',
           setUp: () => when(
-            () => repository.signIn(any()),
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
           ).thenThrow(SocialSignInException(failure)),
           build: buildCubit,
           act: (cubit) => cubit.signIn(SocialProvider.apple),
@@ -229,7 +253,12 @@ void main() {
         'logs a failure without the server or provider text',
         setUp: () {
           unawaited(LogCaptureService().clearAllLogs());
-          when(() => repository.signIn(any())).thenThrow(
+          when(
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenThrow(
             const SocialSignInException(
               SocialLoginFailure.unknown,
               'leaked-description person@example.test',
@@ -257,7 +286,10 @@ void main() {
       blocTest<SocialSignInCubit, SocialSignInState>(
         'reports an unexpected exception by type only',
         setUp: () => when(
-          () => repository.signIn(any()),
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
         ).thenThrow(const FormatException('person@example.test')),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
@@ -279,7 +311,10 @@ void main() {
       blocTest<SocialSignInCubit, SocialSignInState>(
         'keeps a programming error for crash reporting',
         setUp: () => when(
-          () => repository.signIn(any()),
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
         ).thenThrow(StateError('bad state')),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
@@ -328,18 +363,76 @@ void main() {
         ],
       );
 
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'does not ask Keycast once a newer auth action retired the attempt',
+        setUp: () {
+          when(
+            () => attempt.ensureCurrent(),
+          ).thenThrow(const AccountActivationRetiredException());
+          when(
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#ensureCurrent] as void Function())();
+            return result;
+          });
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.apple),
+        expect: () => [
+          inProgressApple,
+          inProgressApple.copyWith(status: SocialSignInStatus.idle),
+        ],
+        verify: (_) => verifyNever(activateAny),
+      );
+
+      test('does not ask Keycast once its screen closed', () async {
+        final sheet = Completer<void>();
+        var reachedKeycast = false;
+        when(
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenAnswer((invocation) async {
+          await sheet.future;
+          (invocation.namedArguments[#ensureCurrent] as void Function())();
+          reachedKeycast = true;
+          return result;
+        });
+        final cubit = buildCubit();
+
+        final signIn = cubit.signIn(SocialProvider.apple);
+        await pumpEventQueue();
+        await cubit.close();
+        sheet.complete();
+        await signIn;
+
+        expect(reachedKeycast, isFalse);
+      });
+
       test(
         'does not activate a session that arrives after it closed',
         () async {
           final pending = Completer<SocialSignInResult>();
           when(
-            () => repository.signIn(any()),
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
           ).thenAnswer((_) => pending.future);
           final cubit = buildCubit();
 
           final signIn = cubit.signIn(SocialProvider.apple);
           await pumpEventQueue();
-          verify(() => repository.signIn(SocialProvider.apple)).called(1);
+          verify(
+            () => repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).called(1);
           await cubit.close();
           pending.complete(result);
           await signIn;
@@ -360,7 +453,12 @@ void main() {
         terms.complete();
         await signIn;
 
-        verifyNever(() => repository.signIn(any()));
+        verifyNever(
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        );
       });
 
       blocTest<SocialSignInCubit, SocialSignInState>(
@@ -372,8 +470,18 @@ void main() {
           await first;
         },
         verify: (_) {
-          verify(() => repository.signIn(SocialProvider.apple)).called(1);
-          verifyNever(() => repository.signIn(SocialProvider.google));
+          verify(
+            () => repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).called(1);
+          verifyNever(
+            () => repository.signIn(
+              SocialProvider.google,
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          );
         },
       );
 

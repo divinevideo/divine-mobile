@@ -84,7 +84,15 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     try {
       await _authService.acceptTerms();
       if (isClosed) return;
-      final result = await _repository.signIn(provider);
+      final result = await _repository.signIn(
+        provider,
+        // Keycast may create or link an account, so neither a closed screen
+        // nor a retired attempt may reach it.
+        ensureCurrent: () {
+          if (isClosed) throw const AccountActivationRetiredException();
+          attempt.ensureCurrent();
+        },
+      );
       // The screen that started this attempt is gone, so it no longer owns
       // the sign-in; the unsaved session is dropped with it.
       if (isClosed) return;

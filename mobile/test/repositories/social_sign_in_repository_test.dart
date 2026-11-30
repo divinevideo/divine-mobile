@@ -17,6 +17,10 @@ class _MockIdentityService extends Mock implements SocialIdentityService {}
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
+class _Retired implements Exception {
+  const _Retired();
+}
+
 void main() {
   group(SocialSignInRepository, () {
     late _MockIdentityService identityService;
@@ -90,7 +94,10 @@ void main() {
         stubKeycastLogin(SocialLoginResult(success: true, code: 'auth-code'));
         stubExchange();
 
-        final result = await repository.signIn(SocialProvider.apple);
+        final result = await repository.signIn(
+          SocialProvider.apple,
+          ensureCurrent: () {},
+        );
 
         expect(result.session.bunkerUrl, 'bunker://session');
         expect(result.created, isFalse);
@@ -129,7 +136,7 @@ void main() {
         ).thenThrow(OAuthException('invalid_grant'));
 
         await expectLater(
-          repository.signIn(SocialProvider.apple),
+          repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(isA<SocialSignInException>()),
         );
 
@@ -147,7 +154,10 @@ void main() {
         );
         stubExchange();
 
-        final result = await repository.signIn(SocialProvider.apple);
+        final result = await repository.signIn(
+          SocialProvider.apple,
+          ensureCurrent: () {},
+        );
 
         expect(result.created, isTrue);
       });
@@ -162,7 +172,7 @@ void main() {
         );
         stubExchange();
 
-        await repository.signIn(SocialProvider.apple);
+        await repository.signIn(SocialProvider.apple, ensureCurrent: () {});
 
         expect(ClassicsWarmup.isEnrolled(preferences, newPubkey), isFalse);
       });
@@ -173,7 +183,7 @@ void main() {
         );
 
         await expectLater(
-          repository.signIn(SocialProvider.apple),
+          repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
             isA<SocialSignInException>().having(
               (e) => e.failure,
@@ -202,7 +212,7 @@ void main() {
         ).thenThrow(OAuthException('invalid_grant'));
 
         await expectLater(
-          repository.signIn(SocialProvider.apple),
+          repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
             isA<SocialSignInException>().having(
               (e) => e.failure,
@@ -224,7 +234,7 @@ void main() {
         ).thenThrow(TimeoutException('slow'));
 
         await expectLater(
-          repository.signIn(SocialProvider.apple),
+          repository.signIn(SocialProvider.apple, ensureCurrent: () {}),
           throwsA(
             isA<SocialSignInException>().having(
               (e) => e.failure,
@@ -234,6 +244,21 @@ void main() {
           ),
         );
       });
+
+      test(
+        'stops before Keycast once the caller no longer wants the result',
+        () async {
+          await expectLater(
+            repository.signIn(
+              SocialProvider.apple,
+              ensureCurrent: () => throw const _Retired(),
+            ),
+            throwsA(isA<_Retired>()),
+          );
+
+          verifyNoMoreInteractions(oauthClient);
+        },
+      );
 
       test('lets a provider failure through without calling Keycast', () async {
         when(() => identityService.obtainToken(SocialProvider.google))
@@ -245,7 +270,7 @@ void main() {
             );
 
         await expectLater(
-          repository.signIn(SocialProvider.google),
+          repository.signIn(SocialProvider.google, ensureCurrent: () {}),
           throwsA(isA<SocialIdentityException>()),
         );
         verifyNoMoreInteractions(oauthClient);

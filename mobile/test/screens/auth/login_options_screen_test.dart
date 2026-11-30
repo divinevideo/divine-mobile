@@ -83,7 +83,10 @@ void main() {
     // A provider sign-in stays running, so a test can look at the screen
     // while it does.
     when(
-      () => mockSocialSignIn.signIn(any()),
+      () => mockSocialSignIn.signIn(
+        any(),
+        ensureCurrent: any(named: 'ensureCurrent'),
+      ),
     ).thenAnswer((_) => Completer<SocialSignInResult>().future);
     when(
       () => mockAuthService.capturePendingAuthAttempt(),
@@ -372,7 +375,12 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        verify(() => mockSocialSignIn.signIn(SocialProvider.google)).called(1);
+        verify(
+          () => mockSocialSignIn.signIn(
+            SocialProvider.google,
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).called(1);
         final signInButton = tester.widget<DivineButton>(
           find.widgetWithText(DivineButton, l10n.authSignInButton),
         );
