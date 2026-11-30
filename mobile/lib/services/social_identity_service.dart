@@ -152,7 +152,12 @@ class SocialIdentityService {
   }
 
   Future<SocialIdentityToken> _obtainGoogleToken() async {
-    final rawNonce = await (_googleInitialization ??= _initializeGoogle());
+    // Resolved on every tap, so a failed bundle lookup is not kept with the
+    // one-time plugin setup below.
+    final clientId = await _googleClientId();
+    final rawNonce = await (_googleInitialization ??= _initializeGoogle(
+      clientId,
+    ));
     final String? idToken;
     try {
       idToken = await _google.authenticate();
@@ -178,17 +183,30 @@ class SocialIdentityService {
     );
   }
 
-  Future<String> _initializeGoogle() async {
-    String? clientId;
-    if (_isIOS) {
-      clientId = _googleIosClientIds[await _readBundleId()];
-      if (clientId == null || clientId.isEmpty) {
-        throw const SocialIdentityException(
-          SocialProvider.google,
-          SocialIdentityFailure.unavailable,
-        );
-      }
+  /// The iOS client for the running bundle, or null off iOS.
+  Future<String?> _googleClientId() async {
+    if (!_isIOS) return null;
+    final String bundleId;
+    try {
+      bundleId = await _readBundleId();
+    } on Exception catch (e) {
+      throw SocialIdentityException(
+        SocialProvider.google,
+        SocialIdentityFailure.failed,
+        e,
+      );
     }
+    final clientId = _googleIosClientIds[bundleId];
+    if (clientId == null || clientId.isEmpty) {
+      throw const SocialIdentityException(
+        SocialProvider.google,
+        SocialIdentityFailure.unavailable,
+      );
+    }
+    return clientId;
+  }
+
+  Future<String> _initializeGoogle(String? clientId) async {
     final rawNonce = _generateRawNonce();
     try {
       await _google.initialize(

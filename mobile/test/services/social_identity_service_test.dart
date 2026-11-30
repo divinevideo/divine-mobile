@@ -1,7 +1,7 @@
 // ABOUTME: Tests for SocialIdentityService: availability per platform, the
 // ABOUTME: nonce contract with Keycast, and how plugin errors are classified.
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:keycast_flutter/keycast_flutter.dart' show SocialProvider;
@@ -243,6 +243,39 @@ void main() {
             ),
           ),
         );
+      });
+
+      test('recovers on the next tap after a failed bundle lookup', () async {
+        var lookups = 0;
+        final service = SocialIdentityService(
+          google: google,
+          apple: apple,
+          readBundleId: () async {
+            if (lookups++ == 0) throw PlatformException(code: 'unavailable');
+            return 'co.openvine.app';
+          },
+          platform: TargetPlatform.iOS,
+          generateRawNonce: () => 'raw-nonce-${nonceCount++}',
+          googleServerClientId: 'server.apps.googleusercontent.com',
+          googleIosClientIds: const {
+            'co.openvine.app': 'ios.apps.googleusercontent.com',
+          },
+        );
+
+        await expectLater(
+          service.obtainToken(SocialProvider.google),
+          throwsA(
+            isA<SocialIdentityException>().having(
+              (e) => e.failure,
+              'failure',
+              SocialIdentityFailure.failed,
+            ),
+          ),
+        );
+        final token = await service.obtainToken(SocialProvider.google);
+
+        expect(token.idToken, isNotEmpty);
+        expect(google.initializations, hasLength(1));
       });
 
       test('refuses a bundle without its own iOS client', () async {
