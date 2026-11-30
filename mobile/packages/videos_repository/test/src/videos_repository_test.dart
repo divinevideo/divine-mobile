@@ -16191,6 +16191,86 @@ void main() {
         ).called(1);
       });
 
+      group('a first page read while the same read is in flight', () {
+        late Completer<RecommendationsResponse> firstPage;
+        late List<String?> requestedSeeds;
+        late VideosRepository repo;
+
+        setUp(() {
+          firstPage = Completer<RecommendationsResponse>();
+          requestedSeeds = [];
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              seedVideoId: any(named: 'seedVideoId'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenAnswer((invocation) {
+            requestedSeeds.add(invocation.namedArguments[#seed] as String?);
+            return firstPage.future;
+          });
+          repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+        });
+
+        RecommendationsResponse page() => RecommendationsResponse(
+          videos: [
+            _createVideoStats(
+              id: 'first-page-video',
+              pubkey: 'recommended-pubkey',
+              dTag: 'first-page-dtag',
+              videoUrl: 'https://example.com/first-page.mp4',
+            ),
+          ],
+          source: 'personalized',
+          nextCursor: 'server-cursor-2',
+          hasMore: true,
+        );
+
+        test('joins it instead of sending the request again', () async {
+          final startup = repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            revalidate: true,
+          );
+          final loadMore = repo.getRecommendedVideos(userPubkey: 'user-pubkey');
+          await pumpEventQueue();
+          firstPage.complete(page());
+
+          final results = await Future.wait([startup, loadMore]);
+
+          expect(requestedSeeds, hasLength(1));
+          for (final result in results) {
+            expect(result.videos.single.id, 'first-page-video');
+            expect(result.paginationCursor, 'server-cursor-2');
+          }
+        });
+
+        test('still sends a refresh, which reshuffles the session', () async {
+          final startup = repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            revalidate: true,
+          );
+          final refresh = repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            skipCache: true,
+          );
+          await pumpEventQueue();
+          firstPage.complete(page());
+          await Future.wait([startup, refresh]);
+
+          expect(requestedSeeds, hasLength(2));
+          expect(requestedSeeds.first, isNot(requestedSeeds.last));
+        });
+      });
+
       test(
         'keeps For You paginated after first-page timeout and recovers '
         'recommendations with its own seed after another feed loads',
