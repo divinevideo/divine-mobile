@@ -35,6 +35,8 @@ class SocialSignInRepository {
 
   /// Gets a token from [provider] and returns the Keycast session for the
   /// account it unlocks — signed in, linked by email, or newly created.
+  /// The session is not saved; the caller activates it through
+  /// `AuthService.signInWithDivineOAuth`.
   ///
   /// Throws:
   /// * [SocialIdentityException] when the provider produced no token,
@@ -55,9 +57,12 @@ class SocialSignInRepository {
     }
 
     try {
+      // AuthService saves the bound credentials under the activation lease,
+      // so an abandoned attempt never writes a session.
       final tokens = await _oauthClient.exchangeCode(
         code: code,
         verifier: verifier,
+        persistSession: false,
       );
       return KeycastSession.fromTokenResponse(tokens);
     } on OAuthException catch (e) {

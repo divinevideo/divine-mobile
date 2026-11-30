@@ -59,6 +59,7 @@ void main() {
           () => oauthClient.exchangeCode(
             code: any(named: 'code'),
             verifier: any(named: 'verifier'),
+            persistSession: any(named: 'persistSession'),
           ),
         ).thenAnswer(
           (_) async => const TokenResponse(bunkerUrl: 'bunker://session'),
@@ -79,6 +80,7 @@ void main() {
           () => oauthClient.exchangeCode(
             code: 'auth-code',
             verifier: 'pkce-verifier',
+            persistSession: false,
           ),
         ).called(1);
       });
@@ -102,6 +104,7 @@ void main() {
           () => oauthClient.exchangeCode(
             code: any(named: 'code'),
             verifier: any(named: 'verifier'),
+            persistSession: any(named: 'persistSession'),
           ),
         );
       });
@@ -112,6 +115,7 @@ void main() {
           () => oauthClient.exchangeCode(
             code: any(named: 'code'),
             verifier: any(named: 'verifier'),
+            persistSession: any(named: 'persistSession'),
           ),
         ).thenThrow(OAuthException('invalid_grant'));
 
@@ -133,6 +137,7 @@ void main() {
           () => oauthClient.exchangeCode(
             code: any(named: 'code'),
             verifier: any(named: 'verifier'),
+            persistSession: any(named: 'persistSession'),
           ),
         ).thenThrow(TimeoutException('slow'));
 

@@ -1,6 +1,8 @@
 // ABOUTME: Tests for SocialSignInCubit: which providers it offers, the
 // ABOUTME: sign-in sequence, and how each failure reaches the UI.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
@@ -203,6 +205,41 @@ void main() {
           inProgressApple.copyWith(status: SocialSignInStatus.idle),
         ],
       );
+
+      test(
+        'does not activate a session that arrives after it closed',
+        () async {
+          final pending = Completer<KeycastSession>();
+          when(
+            () => repository.signIn(any()),
+          ).thenAnswer((_) => pending.future);
+          final cubit = buildCubit();
+
+          final signIn = cubit.signIn(SocialProvider.apple);
+          await pumpEventQueue();
+          verify(() => repository.signIn(SocialProvider.apple)).called(1);
+          await cubit.close();
+          pending.complete(session);
+          await signIn;
+
+          verifyNever(() => authService.signInWithDivineOAuth(any()));
+        },
+      );
+
+      test('does not ask the provider once it closed during terms', () async {
+        final terms = Completer<void>();
+        when(() => authService.acceptTerms()).thenAnswer((_) => terms.future);
+        final cubit = buildCubit();
+
+        final signIn = cubit.signIn(SocialProvider.apple);
+        await pumpEventQueue();
+        verify(() => authService.acceptTerms()).called(1);
+        await cubit.close();
+        terms.complete();
+        await signIn;
+
+        verifyNever(() => repository.signIn(any()));
+      });
 
       blocTest<SocialSignInCubit, SocialSignInState>(
         'ignores a second tap while a sign-in runs',
