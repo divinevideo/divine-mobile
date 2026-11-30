@@ -9,6 +9,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
@@ -27,6 +28,8 @@ import 'package:openvine/models/known_account.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/minor_account_review_screen.dart';
@@ -39,6 +42,7 @@ import 'package:openvine/widgets/error_message.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/scroll.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
@@ -46,6 +50,11 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
 class _MockUserProfilesDao extends Mock implements UserProfilesDao {}
+
+class _MockSocialSignInRepository extends Mock
+    implements SocialSignInRepository {}
+
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
 
 const String _testPubkeyHex = syntheticTestPubkey;
 
@@ -84,6 +93,7 @@ void main() {
 
   setUpAll(() async {
     registerFallbackValue(AuthenticationSource.none);
+    registerFallbackValue(SocialProvider.google);
   });
 
   setUp(() async {
@@ -117,11 +127,32 @@ void main() {
   Widget createTestWidget({
     AuthState authState = AuthState.unauthenticated,
     String? initialSelectedPubkeyHex,
+    Locale? locale,
+    bool offerSocialSignIn = false,
     bool guestEntry = false,
     Future<GuestClassicsManifest?> Function(http.Client, {required bool muted})?
     guestLoader,
   }) {
+    final socialSignInRepository = _MockSocialSignInRepository();
+    when(
+      () => socialSignInRepository.isAvailable(any()),
+    ).thenReturn(offerSocialSignIn);
+    when(
+      socialSignInRepository.confirmAvailability,
+    ).thenAnswer((_) async {});
+    // A provider sign-in stays running, so a test can look at the screen
+    // while it does.
+    when(
+      () => socialSignInRepository.signIn(
+        any(),
+        ensureCurrent: any(named: 'ensureCurrent'),
+      ),
+    ).thenAnswer((_) => Completer<SocialSignInResult>().future);
+    when(
+      () => mockAuthService.capturePendingAuthAttempt(),
+    ).thenReturn(_MockPendingAuthAttempt());
     final app = MaterialApp.router(
+      locale: locale,
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: VineTheme.theme,
@@ -179,6 +210,9 @@ void main() {
         currentAuthStateProvider.overrideWithValue(authState),
         databaseProvider.overrideWithValue(mockDb),
         sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+        socialSignInRepositoryProvider.overrideWithValue(
+          socialSignInRepository,
+        ),
       ],
       child: app,
     );
@@ -277,6 +311,38 @@ void main() {
             sharedPreferences.getBool(TermsAcceptanceKeys.ageVerified16Plus),
             isTrue,
           );
+        },
+      );
+
+      testWidgets(
+        'ignores the guest Classics button while a provider sign-in runs',
+        (tester) async {
+          await useTallSurface(tester);
+          var loads = 0;
+          await tester.pumpWidget(
+            createTestWidget(
+              guestEntry: true,
+              offerSocialSignIn: true,
+              guestLoader: (_, {required muted}) async {
+                loads++;
+                return null;
+              },
+            ),
+          );
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.text(l10n.authContinueWithApple));
+          await tester.pump();
+          await tester.tap(find.text(l10n.authWatchClassicsAsGuest));
+          // The sign-in spinner never settles; a few frames let a live
+          // button reach the catalog load.
+          await tester.pump();
+          await tester.pump();
+          await tester.pump();
+
+          expect(loads, 0);
+          expect(find.text(l10n.authWatchClassicsAsGuest), findsOneWidget);
         },
       );
 
@@ -386,7 +452,6 @@ void main() {
       );
 
       testWidgets('displays $AuthHeroSection', (tester) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -394,7 +459,6 @@ void main() {
       });
 
       testWidgets('displays create account button', (tester) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -402,7 +466,6 @@ void main() {
       });
 
       testWidgets('displays login button', (tester) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -429,8 +492,96 @@ void main() {
         );
       });
 
+      testWidgets('shrinks the hero to fit when Google and Apple buttons '
+          'crowd a small phone', (tester) async {
+        // iPhone SE (375 x 667 pt, 20 pt status bar) with the German copy,
+        // whose headline wraps onto four lines.
+        tester.view
+          ..physicalSize = const Size(750, 1334)
+          ..devicePixelRatio = 2
+          ..padding = const FakeViewPadding(top: 40);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPadding);
+
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('de'), offerSocialSignIn: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('de'));
+        expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        final logo = tester.getRect(
+          find.descendant(
+            of: find.byType(AuthHeroSection),
+            matching: find.byType(SvgPicture),
+          ),
+        );
+        expect(
+          logo.bottom,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.text(l10n.authMinAgeNotice)).dy,
+          ),
+        );
+      });
+
+      testWidgets('scrolls to every action at large text on a small phone', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(750, 1334)
+          ..devicePixelRatio = 2
+          ..padding = const FakeViewPadding(top: 40);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPadding);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.75;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('de'), offerSocialSignIn: true),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final lastAction = find.bySemanticsIdentifier(
+          SemanticIds.authSignInButton,
+        );
+        await scrollUntilTappable(
+          tester,
+          lastAction,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(lastAction);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sign in'), findsOneWidget);
+      });
+
+      testWidgets('keeps the hero unscaled where everything fits', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final fitted = tester.widget<FittedBox>(
+          find.ancestor(
+            of: find.byType(AuthHeroSection),
+            matching: find.byType(FittedBox),
+          ),
+        );
+        expect(fitted.fit, BoxFit.scaleDown);
+        final hero = tester.getSize(find.byType(AuthHeroSection));
+        final shown = tester.getRect(find.byType(AuthHeroSection));
+        expect(shown.height, closeTo(hero.height, 0.5));
+      });
+
       testWidgets('displays terms notice with legal links', (tester) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -450,7 +601,6 @@ void main() {
         'renders Greenlight label, under-16 link, and terms above the auth buttons',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
-          await useTallSurface(tester);
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
@@ -506,7 +656,6 @@ void main() {
       testWidgets(
         'tapping create account opens account creation',
         (tester) async {
-          await useTallSurface(tester);
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
@@ -521,7 +670,6 @@ void main() {
       testWidgets('tapping login button calls acceptTerms and navigates', (
         tester,
       ) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -535,7 +683,6 @@ void main() {
       testWidgets(
         'tapping "Divine age authorization" navigates to the public family guide',
         (tester) async {
-          await useTallSurface(tester);
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
@@ -576,7 +723,6 @@ void main() {
       testWidgets(
         'tapping "Here are your choices." navigates to the public family guide',
         (tester) async {
-          await useTallSurface(tester);
           await tester.pumpWidget(createTestWidget());
           await tester.pumpAndSettle();
 
@@ -602,7 +748,6 @@ void main() {
       testWidgets(
         'localizes startup cleanup failure and retains login actions',
         (tester) async {
-          await useTallSurface(tester);
           when(() => mockAuthService.lastError)
               .thenReturn('Could not clear account data safely');
           when(() => mockAuthService.lastFailureReason)
@@ -634,7 +779,6 @@ void main() {
       );
 
       testWidgets('shows error when lastError is set', (tester) async {
-        await useTallSurface(tester);
         when(() => mockAuthService.lastError).thenReturn('Auth failed');
 
         await tester.pumpWidget(createTestWidget());
@@ -645,7 +789,6 @@ void main() {
       });
 
       testWidgets('does not show error when lastError is null', (tester) async {
-        await useTallSurface(tester);
         await tester.pumpWidget(createTestWidget());
         await tester.pumpAndSettle();
 
@@ -779,6 +922,71 @@ void main() {
           find.bySemanticsIdentifier(SemanticIds.authCreateAccountButton),
           findsOneWidget,
         );
+      });
+
+      testWidgets('offers Apple and Google right under "Continue as"', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(393, 852));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        double top(String label) =>
+            tester.getTopLeft(find.widgetWithText(DivineButton, label)).dy;
+
+        expect(tester.takeException(), isNull);
+        expect(
+          top('Continue as Test User'),
+          lessThan(top(l10n.authContinueWithApple)),
+        );
+        expect(
+          top(l10n.authContinueWithApple),
+          lessThan(top(l10n.authContinueWithGoogle)),
+        );
+        expect(
+          top(l10n.authContinueWithGoogle),
+          lessThan(top(l10n.authUseAnotherAccount)),
+        );
+      });
+
+      testWidgets('locks the other options while a provider sign-in runs', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.authContinueWithApple));
+        await tester.pump();
+
+        DivineButton button(String label) => tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, label),
+        );
+        expect(button(l10n.authContinueWithApple).isLoading, isTrue);
+        expect(button('Continue as Test User').onPressed, isNull);
+        expect(button(l10n.authUseAnotherAccount).onPressed, isNull);
+        expect(button(l10n.authCreateNewAccountShort).onPressed, isNull);
+      });
+
+      testWidgets('ignores the close button while a provider sign-in runs', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.authContinueWithApple));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pump();
+
+        verifyNever(() => mockAuthService.signInForAccount(any(), any()));
       });
 
       testWidgets('shows terms notice above returning-user action buttons', (
