@@ -168,7 +168,7 @@ void main() {
 
       test('keeps .png extension for PNG files', () async {
         final imageFile = File('${tempDir.path}/photo.png');
-        await imageFile.writeAsBytes([0x89, 0x50, 0x4E, 0x47]);
+        await imageFile.writeAsBytes(_pngBytes());
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(channel, (call) async {
@@ -455,6 +455,20 @@ void main() {
     });
 
     group('withoutExtension', () {
+      test('keeps dots in directories and leading filename dots', () {
+        expect(
+          ImageMetadataStripper.withoutExtension('/cache.v1/image'),
+          '/cache.v1/image',
+        );
+        expect(
+          ImageMetadataStripper.withoutExtension(r'C:\cache.v1\image'),
+          r'C:\cache.v1\image',
+        );
+        expect(
+          ImageMetadataStripper.withoutExtension('/cache/.hidden'),
+          '/cache/.hidden',
+        );
+      });
       test('removes .jpg extension', () {
         expect(
           ImageMetadataStripper.withoutExtension('/path/to/photo.jpg'),

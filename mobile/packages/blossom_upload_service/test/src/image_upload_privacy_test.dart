@@ -76,28 +76,37 @@ void main() {
       await directory.delete(recursive: true);
     });
 
-    test('does not contact a server when native stripping fails', () async {
-      final file = File('${directory.path}/image.jpg');
-      final original = Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]);
-      await file.writeAsBytes(original);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (_) async {
-            throw PlatformException(code: 'STRIP_FAILED');
-          });
+    test(
+      'rejects a nonempty partial native encode without uploading',
+      () async {
+        final file = File('${directory.path}/image.jpg');
+        final original = img.encodeJpg(img.Image(width: 2, height: 2));
+        await file.writeAsBytes(original);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              final arguments = call.arguments as Map;
+              await File(arguments['outputPath'] as String).writeAsBytes([
+                0xff,
+                0xd8,
+              ]);
+              throw PlatformException(code: 'ENCODE_FAILED');
+            });
 
-      final result = await service.uploadImage(
-        imageFile: file,
-        nostrPubkey: pubkey,
-      );
+        final result = await service.uploadImage(
+          imageFile: file,
+          nostrPubkey: pubkey,
+        );
 
-      expect(result.success, isFalse);
-      expect(await file.readAsBytes(), original);
-      verifyZeroInteractions(dio);
-    });
+        expect(result.success, isFalse);
+        expect(await file.readAsBytes(), original);
+        expect(File('${file.path}.stripped').existsSync(), isFalse);
+        verifyZeroInteractions(dio);
+      },
+    );
 
     test('does not contact a server when native output is missing', () async {
       final file = File('${directory.path}/image.jpg');
-      await file.writeAsBytes([0xff, 0xd8, 0xff, 0xd9]);
+      await file.writeAsBytes(img.encodeJpg(img.Image(width: 2, height: 2)));
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (_) async => null);
 
@@ -112,7 +121,7 @@ void main() {
 
     test('does not contact a server when native output is empty', () async {
       final file = File('${directory.path}/image.jpg');
-      await file.writeAsBytes([0xff, 0xd8, 0xff, 0xd9]);
+      await file.writeAsBytes(img.encodeJpg(img.Image(width: 2, height: 2)));
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             final arguments = call.arguments as Map;
@@ -129,6 +138,45 @@ void main() {
       expect(File('${file.path}.stripped').existsSync(), isFalse);
       verifyZeroInteractions(dio);
     });
+
+    test(
+      'uploads a sanitized file when the native plugin is missing',
+      () async {
+        final image = img.Image(width: 2, height: 3);
+        image.exif.gpsIfd['GPSLatitudeRef'] = img.IfdValueAscii('N');
+        final original = img.encodeJpg(image);
+        expect(
+          img.decodeJpgExif(original)?.gpsIfd['GPSLatitudeRef'],
+          isNotNull,
+        );
+        final file = File('${directory.path}/image.jpg');
+        await file.writeAsBytes(original);
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (_) async {
+              throw MissingPluginException();
+            });
+
+        final result = await service.uploadImage(
+          imageFile: file,
+          nostrPubkey: pubkey,
+          allowResumable: false,
+        );
+
+        expect(result.success, isTrue);
+        final cleaned = await file.readAsBytes();
+        expect(img.decodeJpgExif(cleaned)?.gpsIfd['GPSLatitudeRef'], isNull);
+        expect(result.videoId, HashUtil.sha256Hash(cleaned));
+        expect(result.videoId, isNot(HashUtil.sha256Hash(original)));
+        verify(
+          () => dio.put<dynamic>(
+            any(),
+            data: any(named: 'data'),
+            options: any(named: 'options'),
+            onSendProgress: any(named: 'onSendProgress'),
+          ),
+        ).called(1);
+      },
+    );
 
     test(
       'uploads sanitized PNG bytes with their actual content type',
@@ -163,7 +211,7 @@ void main() {
       },
     );
 
-    test('uses the native PNG output content type', () async {
+    test('uses the sanitized PNG file content type and hash', () async {
       final file = File('${directory.path}/image.png');
       final pixels = img.encodePng(img.Image(width: 2, height: 2));
       await file.writeAsBytes(pixels);
@@ -191,7 +239,7 @@ void main() {
               ).captured.single
               as Options;
       expect(options.headers!['Content-Type'], 'image/png');
-      expect(result.videoId, HashUtil.sha256Hash(pixels));
+      expect(result.videoId, HashUtil.sha256Hash(await file.readAsBytes()));
     });
 
     for (final filename in ['image.jpg', 'image.png', 'image.bin']) {

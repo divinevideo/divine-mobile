@@ -58,13 +58,19 @@ Uint8List _jpegBytesWithGps(String latitudeRef) {
 
 // Upload transport tests simulate successful native processing. Stripper
 // failures and the no-network guarantee live in image_upload_privacy_test.dart.
+Uint8List _validJpegBytes() => img.encodeJpg(img.Image(width: 2, height: 2));
+
 void _stubNativeImageStripper() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(
         const MethodChannel('image_metadata_stripper'),
         (call) async {
           final arguments = call.arguments as Map;
-          await File(arguments['inputPath'] as String).copy(
+          final input = File(arguments['inputPath'] as String);
+          if (img.decodeImage(await input.readAsBytes()) == null) {
+            throw const FormatException('Invalid synthetic native image');
+          }
+          await input.copy(
             arguments['outputPath'] as String,
           );
           return null;
@@ -3146,7 +3152,7 @@ void main() {
           'image_upload_fail_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -3194,7 +3200,7 @@ void main() {
           'image_upload_classification_',
         );
         return File('${tempDir.path}/$name')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       void arrangeAuthenticated() {
@@ -5415,7 +5421,7 @@ void main() {
           'image_success_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5479,7 +5485,7 @@ void main() {
             'image_resumable_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5552,7 +5558,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -5600,7 +5608,7 @@ void main() {
             'image_single_put_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // The server advertises resumable support...
           when(
@@ -5687,7 +5695,7 @@ void main() {
             'image_no_capability_probe_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // Stubbed so a stray probe would surface as a verify failure rather
           // than a null-return crash.
@@ -5829,7 +5837,7 @@ void main() {
             'image_resumable_init_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5912,7 +5920,7 @@ void main() {
             'image_resumable_result_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5981,7 +5989,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -6029,7 +6039,7 @@ void main() {
           'image_single_fallback_attempt_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6123,7 +6133,7 @@ void main() {
           'image_third_party_no_fallback_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6217,7 +6227,7 @@ void main() {
           'image_exc_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6310,7 +6320,7 @@ void main() {
           'image_retry_test_${tag}_',
         );
         return File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       DioException dioBadResponse(int statusCode) => DioException(
@@ -6701,7 +6711,9 @@ void main() {
               requestOptions: RequestOptions(path: '/sessions/up_retry_dio'),
               statusCode: 204,
               headers: Headers.fromMap({
-                DivineUploadHeaders.uploadOffset: ['3'],
+                DivineUploadHeaders.uploadOffset: [
+                  imageFile.lengthSync().toString(),
+                ],
               }),
             ),
           );
@@ -6864,7 +6876,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_retry_timeout'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -7229,7 +7243,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_resumable_408'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -8150,7 +8166,7 @@ void main() {
           'progress_409_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         // HEAD for capability (non-resumable)
         when(

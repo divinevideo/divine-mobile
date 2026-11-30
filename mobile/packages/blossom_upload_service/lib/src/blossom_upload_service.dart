@@ -2757,9 +2757,9 @@ class BlossomUploadService {
   /// This uses the same Blossom BUD-01 protocol as video
   /// uploads but with image MIME type.
   ///
-  /// Native callers should prefer this entry point because
-  /// [ImageMetadataStripper.stripMetadataInPlaceOrThrow] dispatches to a
-  /// hardware-accelerated platform stripper. The web image path cannot use
+  /// File callers use [ImageMetadataStripper.stripMetadataInPlaceOrThrow],
+  /// with native processing where available and a fail-closed Dart path for
+  /// PNG or a missing platform plugin. The web image path cannot use
   /// `dart:io` `File` against an `image_picker` blob URL — it should call
   /// [uploadImageBytes] instead, which strips via the pure-Dart bytes API.
   /// Returns failure without contacting servers when metadata removal fails.
