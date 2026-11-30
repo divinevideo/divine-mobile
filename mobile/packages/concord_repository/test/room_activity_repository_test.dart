@@ -270,6 +270,33 @@ void main() {
       expect(activity.summaries[good.channelId]!.historyLimited, isTrue);
     });
 
+    test('resume refreshes other rooms while one purge is held', () async {
+      var now = _now;
+      final stalled = _Room('12' * 32);
+      final good = _Room('34' * 32, historyLimit: 1);
+      await stalled.seed([stalled.message('a', expiresAt: _now + 3)]);
+      final activity = _activity([stalled, good], now: () => now);
+      await activity.start();
+      await activity.setForeground(foreground: false);
+      await good.ingest(kind: 9);
+      expect(activity.summaries[good.channelId]!.historyLimited, isFalse);
+      final release = Completer<void>();
+      stalled.store
+        ..writing = Completer<void>()
+        ..resumeWrite = release;
+      addTearDown(() {
+        if (!release.isCompleted) release.complete();
+      });
+      now += 4;
+      final resuming = activity.setForeground(foreground: true);
+      await stalled.store.writing!.future;
+      await pumpEventQueue();
+      expect(activity.summaries[good.channelId]!.historyLimited, isTrue);
+      release.complete();
+      await resuming;
+      expect(activity.summaries[stalled.channelId]!.loadFailed, isFalse);
+    });
+
     test('a failed resume purge reaches the room listeners', () async {
       var now = _now;
       final room = _Room('12' * 32);
@@ -286,6 +313,8 @@ void main() {
       room.store.failWrite = true;
       now += 4;
       await activity.setForeground(foreground: true);
+      // Broadcast listeners receive the error after the resume completes.
+      await pumpEventQueue();
       expect(errors, [isA<StateError>()]);
     });
 

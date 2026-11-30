@@ -130,19 +130,23 @@ class RoomActivityRepository {
     _activityTimer = null;
     await Future.wait<void>([
       for (final source in _sources.values)
-        source.channel.repository
-            .setForeground(foreground: foreground)
-            .catchError((Object error, StackTrace stack) {
-              _failed(source, error, stack);
-            }),
+        _setSourceForeground(source, foreground: foreground),
     ]);
-    if (_closed || !_foreground) return;
-    await Future.wait<void>([
-      for (final source in _sources.values.where((source) => source.started))
-        _refresh(source).catchError((Object error, StackTrace stack) {
-          _failed(source, error, stack);
-        }),
-    ]);
+  }
+
+  // Each room reconciles once its own purge settles, so a stalled room
+  // cannot hold back the other rooms' summaries.
+  Future<void> _setSourceForeground(
+    _ActivitySource source, {
+    required bool foreground,
+  }) async {
+    try {
+      await source.channel.repository.setForeground(foreground: foreground);
+      if (_closed || !foreground || !_foreground || !source.started) return;
+      await _refresh(source);
+    } on Object catch (error, stack) {
+      _failed(source, error, stack);
+    }
   }
 
   /// Throws [ArgumentError] for a channel outside the catalog.
