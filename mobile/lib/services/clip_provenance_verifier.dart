@@ -6,7 +6,6 @@ import 'dart:convert';
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:c2pa_flutter/c2pa_platform_interface.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -118,6 +117,9 @@ class ClipProvenanceVerifier {
 
   static const String _logName = 'ClipProvenanceVerifier';
 
+  /// The code a Pigeon call reports when no native plugin answers it.
+  static const String _pluginUnreachableCode = 'channel-error';
+
   static const String _createdAction = 'c2pa.created';
   static const String _openedAction = 'c2pa.opened';
   static const String _untrustedCode = 'signingCredential.untrusted';
@@ -171,11 +173,12 @@ class ClipProvenanceVerifier {
     final String? report;
     try {
       report = await _readManifestStore(filePath, settingsJsonFor(pem));
-    } on MissingPluginException {
-      return const ClipProvenanceResult(ClipProvenanceStatus.unavailable);
-    } on PlatformException catch (error) {
-      if (_isMissingManifest(error.message)) {
-        return const ClipProvenanceResult(ClipProvenanceStatus.noCredentials);
+    } on C2paManifestNotFoundException {
+      return const ClipProvenanceResult(ClipProvenanceStatus.noCredentials);
+    } on C2paException catch (error) {
+      if (error is C2paPlatformException &&
+          error.code == _pluginUnreachableCode) {
+        return const ClipProvenanceResult(ClipProvenanceStatus.unavailable);
       }
       Log.warning(
         'C2PA reader rejected the clip: ${error.code} ${error.message}',
@@ -419,14 +422,6 @@ class ClipProvenanceVerifier {
     return codes;
   }
 
-  static bool _isMissingManifest(String? message) {
-    final lower = message?.toLowerCase() ?? '';
-    return lower.contains('manifestnotfound') ||
-        lower.contains('jumbfnotfound') ||
-        lower.contains('no manifest') ||
-        lower.contains('no jumbf');
-  }
-
   static Future<String?> _readWithPlugin(
     String filePath,
     String settingsJson,
@@ -436,17 +431,16 @@ class ClipProvenanceVerifier {
       await settings.updateFromString(settingsJson, 'json');
       final context = await C2paContext.fromSettings(settings);
       try {
-        return await C2paPlatform.instance.readFileWithContext(
+        return await C2paPlatform.instance.readFileDetailed(
           filePath,
-          context.handle,
           false,
-          null,
+          contextHandle: context.handle,
         );
       } finally {
-        context.dispose();
+        await context.dispose();
       }
     } finally {
-      settings.dispose();
+      await settings.dispose();
     }
   }
 }

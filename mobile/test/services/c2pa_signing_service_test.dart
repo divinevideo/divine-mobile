@@ -28,7 +28,9 @@ void main() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(const IngredientConfig());
     registerFallbackValue(const ActionConfig(action: 'c2pa.edited'));
-    registerFallbackValue(RemoteSigner(configurationUrl: ''));
+    registerFallbackValue(const RemoteSigner(configurationUrl: ''));
+    registerFallbackValue(ManifestIntent.create);
+    registerFallbackValue(DigitalSourceType.digitalCapture);
   });
 
   group(C2paSigningService, () {
@@ -72,7 +74,9 @@ void main() {
       when(() => mockC2pa.readManifestFromFile(any())).thenAnswer(
         (invocation) async =>
             unattested.contains(invocation.positionalArguments.single)
-            ? const ManifestStoreInfo()
+            ? throw const C2paManifestNotFoundException(
+                'ManifestNotFound: no JUMBF data found',
+              )
             : const ManifestStoreInfo(activeManifest: 'urn:c2pa:x'),
       );
     }
@@ -87,6 +91,9 @@ void main() {
           config: any(named: 'config'),
         ),
       ).thenAnswer((_) async {});
+      when(() => builder.setIntent(any(), any())).thenAnswer((_) async {});
+      when(() => builder.addAction(any())).thenAnswer((_) async {});
+      when(builder.dispose).thenAnswer((_) async {});
       when(
         () => builder.signFile(
           sourcePath: any(named: 'sourcePath'),
@@ -97,6 +104,7 @@ void main() {
         File(
           invocation.namedArguments[#destPath] as String,
         ).writeAsBytesSync(signedBytes);
+        return BuilderFileSignResult(manifestSize: signedBytes.length);
       });
       return builder;
     }
@@ -104,9 +112,8 @@ void main() {
     group('failure classification', () {
       test('classifies iOS secure connection failures as TLS errors', () {
         final reason = C2paSigningService.classifyFailureReason(
-          PlatformException(
-            code: 'C2PA_ERROR',
-            message: 'A TLS error caused the secure connection to fail.',
+          const C2paSdkException(
+            'A TLS error caused the secure connection to fail.',
           ),
         );
 
@@ -115,9 +122,8 @@ void main() {
 
       test('classifies connection failures as network errors', () {
         final reason = C2paSigningService.classifyFailureReason(
-          PlatformException(
-            code: 'C2PA_ERROR',
-            message: 'Connection reset by peer',
+          const C2paSdkException(
+            'Connection reset by peer',
           ),
         );
 
@@ -126,9 +132,8 @@ void main() {
 
       test('classifies cannot-connect failures as network errors', () {
         final reason = C2paSigningService.classifyFailureReason(
-          PlatformException(
-            code: 'C2PA_ERROR',
-            message: 'Could not connect to the server.',
+          const C2paSdkException(
+            'Could not connect to the server.',
           ),
         );
 
@@ -145,9 +150,9 @@ void main() {
 
       test('classifies COSE signature failures as signing credentials', () {
         final reason = C2paSigningService.classifyFailureReason(
-          PlatformException(
-            code: 'ERROR',
-            message: 'Signature: internal error (COSE signature invalid)',
+          const C2paPlatformException(
+            'ERROR',
+            'Signature: internal error (COSE signature invalid)',
           ),
         );
 
@@ -159,9 +164,8 @@ void main() {
         final failingService = C2paSigningService(
           signingToken: _testSigningToken,
           c2pa: _FailingC2pa(
-            PlatformException(
-              code: 'C2PA_ERROR',
-              message: 'A TLS error caused the secure connection to fail.',
+            const C2paSdkException(
+              'A TLS error caused the secure connection to fail.',
             ),
           ),
         );
@@ -245,9 +249,9 @@ void main() {
             signingToken: _testSigningToken,
             c2pa: _WriteThenThrowC2pa(
               const [7, 7, 7],
-              PlatformException(
-                code: 'ERROR',
-                message: 'Signature: internal error (COSE signature invalid)',
+              const C2paPlatformException(
+                'ERROR',
+                'Signature: internal error (COSE signature invalid)',
               ),
             ),
           );
@@ -1111,12 +1115,15 @@ class _WritingC2pa extends C2pa {
   }
 
   @override
-  Future<ManifestStoreInfo?> readManifestFromFile(
+  Future<ManifestStoreInfo> readManifestFromFile(
     String path, {
     ReaderOptions options = const ReaderOptions(),
   }) async {
     readManifestCallCount += 1;
-    return manifest;
+    return manifest ??
+        (throw const C2paManifestNotFoundException(
+          'ManifestNotFound: no JUMBF data found',
+        ));
   }
 }
 
@@ -1137,7 +1144,7 @@ class _UnreadableManifestC2pa extends C2pa {
   }
 
   @override
-  Future<ManifestStoreInfo?> readManifestFromFile(
+  Future<ManifestStoreInfo> readManifestFromFile(
     String path, {
     ReaderOptions options = const ReaderOptions(),
   }) async {

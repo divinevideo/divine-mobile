@@ -6,10 +6,10 @@ import 'dart:io';
 
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/services/c2pa_identity_manifest_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -514,9 +514,9 @@ class C2paSigningService {
       final builder = await _c2pa.createBuilder(manifestJson);
       try {
         if (isEdit) {
-          builder.setIntent(ManifestIntent.edit);
+          await builder.setIntent(ManifestIntent.edit);
         } else {
-          builder.setIntent(
+          await builder.setIntent(
             ManifestIntent.create,
             onlyCaptures
                 ? DigitalSourceType.compositeCapture
@@ -543,7 +543,7 @@ class C2paSigningService {
           );
         }
         for (final action in actions) {
-          builder.addAction(
+          await builder.addAction(
             ActionConfig(
               action: action,
               softwareAgent: claimGenerator,
@@ -567,7 +567,14 @@ class C2paSigningService {
           rethrow;
         }
       } finally {
-        builder.dispose();
+        // Not awaited: dispose() waits for every queued builder call, so after
+        // a timeout it would wait for the very sign call the timeout gave up on.
+        runDetached(
+          builder.dispose(),
+          'dispose the C2PA builder',
+          logName: 'C2paSigningService',
+          category: LogCategory.video,
+        );
       }
 
       final signedFile = File(signedPath);
@@ -686,11 +693,11 @@ class C2paSigningService {
   /// does.
   ///
   /// Judged on the failure codes, not on [ManifestStoreInfo.validationStatus]:
-  /// the plugin reports `invalid` for any code at all, and this app loads no
-  /// C2PA trust anchors, so every ProofSign-signed file reads back with
-  /// `signingCredential.untrusted`. c2pa-rs still counts a manifest whose only
-  /// failure is that code as valid (C2PA 2.3, "valid manifest"); any other
-  /// code, such as `assertion.bmffHash.mismatch`, means the output is broken.
+  /// this app loads no C2PA trust anchors, so every ProofSign-signed file reads
+  /// back with `signingCredential.untrusted`. c2pa-rs still counts a manifest
+  /// whose only failure is that code as valid (C2PA 2.3, "valid manifest");
+  /// any other code, such as `assertion.bmffHash.mismatch`, means the output
+  /// is broken.
   static String? _describeUnusableManifest(ManifestStoreInfo? manifest) {
     if (manifest == null) return 'carries no readable C2PA manifest';
     if (manifest.activeManifest == null) {
@@ -749,8 +756,8 @@ class C2paSigningService {
     }
 
     final message = switch (error) {
-      PlatformException(:final code, :final message, :final details) =>
-        '$code $message $details'.toLowerCase(),
+      C2paException(:final code, :final message) =>
+        '$code $message'.toLowerCase(),
       _ => error.toString().toLowerCase(),
     };
 
@@ -806,6 +813,8 @@ class C2paSigningService {
   Future<ManifestStoreInfo?> readManifest(String filePath) async {
     try {
       return await _c2pa.readManifestFromFile(filePath);
+    } on C2paManifestNotFoundException {
+      return null;
     } catch (e) {
       Log.warning(
         'Failed to read C2PA manifest: $e',
