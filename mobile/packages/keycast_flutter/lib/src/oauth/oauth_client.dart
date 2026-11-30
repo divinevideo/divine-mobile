@@ -1166,7 +1166,6 @@ class KeycastOAuth {
     return ResendVerificationError.declined;
   }
 
-  /// The server's own message from a JSON error body, or null when absent.
   /// Whether Keycast refused because the account has no password to check:
   /// it was created with Google or Apple.
   static bool _isPasswordNotSet(http.Response response) {
@@ -1178,6 +1177,7 @@ class KeycastOAuth {
     }
   }
 
+  /// The server's own message from a JSON error body, or null when absent.
   static String? _errorMessageFrom(http.Response response) {
     try {
       final json = _decodeJsonObject(response.body);
