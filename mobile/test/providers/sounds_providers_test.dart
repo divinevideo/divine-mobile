@@ -1143,7 +1143,7 @@ void main() {
         final container = buildContainer();
         final search = soundSearchPagesProvider(
           'cool',
-          sort: SoundListSort.trending,
+          sort: SoundListSort.recent,
         );
         final subscription = container.listen(search, (_, _) {});
         addTearDown(subscription.close);
@@ -1154,7 +1154,7 @@ void main() {
         verify(
           () => mockRepository.searchSounds(
             'cool',
-            sort: SoundListSort.trending,
+            sort: SoundListSort.recent,
             cursor: '50',
           ),
         ).called(1);

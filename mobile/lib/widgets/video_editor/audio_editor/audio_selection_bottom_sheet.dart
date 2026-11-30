@@ -361,14 +361,18 @@ class _AudioSelectionBottomSheetState
   );
 
   /// How [category] orders the sounds a search finds equally well: New the
-  /// newest first, Popular the most trending. For you searches as Popular
-  /// does, as the accounts the viewer follows have too few sounds to search
-  /// on their own. `null` for the lists that send no search.
+  /// newest first. Popular keeps Funnelcake's own order, which already ranks
+  /// them by use and trend and puts talking clips and later copies of an
+  /// audio file after the rest; For you searches as Popular does, as the
+  /// accounts the viewer follows have too few sounds to search on their own.
+  /// `null` for Popular, For you and the lists that send no search.
   static SoundListSort? _searchSortOf(AudioCategory category) =>
       switch (category) {
-        AudioCategory.forYou || AudioCategory.popular => SoundListSort.trending,
         AudioCategory.newest => SoundListSort.recent,
-        AudioCategory.songs || AudioCategory.mySounds => null,
+        AudioCategory.forYou ||
+        AudioCategory.popular ||
+        AudioCategory.songs ||
+        AudioCategory.mySounds => null,
       };
 
   /// Follows the search the open tab sends: times it, and shows its answer
@@ -1218,8 +1222,8 @@ class _AudioSelectionBottomSheetState
       audioOf: (sound) => sound.audio,
     );
     // The open tab sends the search out, among every sound, with equally good
-    // matches in its own order: For you and Popular the most trending first,
-    // New the newest. My sounds keeps its query local, as there it is often a
+    // matches in its own order: New the newest first, For you and Popular in
+    // Funnelcake's. My sounds keeps its query local, as there it is often a
     // private label, which must not go out as a search.
     final sent = _sentSearch;
     final searchResults = ref.watch(_searchResultsOf(sent));

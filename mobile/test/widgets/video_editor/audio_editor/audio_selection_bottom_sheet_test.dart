@@ -2507,7 +2507,7 @@ void main() {
           expect(find.text('Stranger bomm'), findsOneWidget);
         });
 
-        testWidgets('searches For you and Popular most trending first, New '
+        testWidgets("searches For you and Popular in Funnelcake's order, New "
             'newest first', (tester) async {
           final sorts = <SoundListSort?>[];
           await tester.pumpWidget(
@@ -2528,7 +2528,7 @@ void main() {
           await tester.tap(find.text(l10n.exploreTabNew));
           await tester.pumpAndSettle();
 
-          expect(sorts, [SoundListSort.trending, SoundListSort.recent]);
+          expect(sorts, [null, SoundListSort.recent]);
         });
 
         testWidgets('waits on New for its own answer rather than showing '

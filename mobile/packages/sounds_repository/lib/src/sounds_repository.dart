@@ -1024,9 +1024,10 @@ class SoundsRepository {
   /// them by its audio analysis, the relay search by their tags
   /// ([AudioEventKind.soundKind]), which most sounds lack.
   ///
-  /// With a [sort], Funnelcake orders equally good matches newest or most
-  /// trending first, so each tab can search in its own order; the best
-  /// matches still lead. The relays' answer is newest first either way.
+  /// With [SoundListSort.recent], Funnelcake orders equally good matches
+  /// newest first, for the New tab; the best matches still lead.
+  /// [SoundListSort.trending], like no [sort], keeps its blended rank of use
+  /// and trend. The relays' answer is newest first either way.
   ///
   /// Whoever answers, sounds by authors the viewer blocked or muted are left
   /// out, and the sounds found are cached like any other fetch.
