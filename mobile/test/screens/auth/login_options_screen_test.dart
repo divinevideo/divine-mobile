@@ -392,6 +392,47 @@ void main() {
         );
       });
 
+      testWidgets('locks provider sign-in while the Amber install check runs', (
+        tester,
+      ) async {
+        const androidPlugin = MethodChannel('nostrmoPlugin');
+        final installCheck = Completer<bool>();
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(
+          androidPlugin,
+          (call) => installCheck.future,
+        );
+        addTearDown(
+          () => messenger.setMockMethodCallHandler(androidPlugin, null),
+        );
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final amberButton = find.text(l10n.authSignInWithAmber);
+        await scrollUntilTappable(
+          tester,
+          amberButton,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(amberButton);
+        await tester.pump();
+
+        DivineButton googleButton() => tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.authContinueWithGoogle),
+        );
+        expect(googleButton().onPressed, isNull);
+
+        installCheck.complete(false);
+        await tester.pumpAndSettle();
+
+        expect(googleButton().onPressed, isNotNull);
+      });
+
       testWidgets('signs in with the tapped provider and locks the other '
           'options while it runs', (tester) async {
         await tester.pumpWidget(

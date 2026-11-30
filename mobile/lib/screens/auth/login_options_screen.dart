@@ -301,21 +301,24 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   }
 
   Future<void> _connectWithAmber() async {
-    final isInstalled = await AndroidPlugin.existAndroidNostrSigner() ?? false;
-    if (!isInstalled) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.authAmberNotInstalled),
-          backgroundColor: VineTheme.error,
-        ),
-      );
-      return;
-    }
-
+    // Locks the screen from the tap, so a provider sign-in cannot start while
+    // the install check runs and then be retired by Amber's own sign-in.
     setState(() => _isConnectingAmber = true);
 
     try {
+      final isInstalled =
+          await AndroidPlugin.existAndroidNostrSigner() ?? false;
+      if (!isInstalled) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(context.l10n.authAmberNotInstalled),
+            backgroundColor: VineTheme.error,
+          ),
+        );
+        return;
+      }
+
       final authService = ref.read(authServiceProvider);
       final result = await authService.connectWithAmber();
 
