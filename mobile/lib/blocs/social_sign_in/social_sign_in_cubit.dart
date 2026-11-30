@@ -81,11 +81,14 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     try {
       await _authService.acceptTerms();
       if (isClosed) return;
-      final session = await _repository.signIn(provider);
+      final result = await _repository.signIn(provider);
       // The screen that started this attempt is gone, so it no longer owns
       // the sign-in; the unsaved session is dropped with it.
       if (isClosed) return;
-      await _authService.signInWithDivineOAuth(session);
+      await _authService.signInWithDivineOAuth(
+        result.session,
+        newlyRegistered: result.created,
+      );
       // signInWithDivineOAuth reports most failures through the auth state
       // instead of throwing.
       if (!_authService.isAuthenticated) {

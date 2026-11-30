@@ -3,6 +3,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/services/social_identity_service.dart';
 
@@ -19,5 +20,6 @@ final socialSignInRepositoryProvider = Provider<SocialSignInRepository>(
   (ref) => SocialSignInRepository(
     identityService: ref.watch(socialIdentityServiceProvider),
     oauthClient: ref.watch(oauthClientProvider),
+    preferences: ref.watch(sharedPreferencesProvider),
   ),
 );

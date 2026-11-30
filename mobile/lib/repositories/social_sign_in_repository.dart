@@ -2,7 +2,9 @@
 // ABOUTME: verifies the token, then the code is exchanged like a password login.
 
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/social_identity_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Thrown when Keycast refused the provider's token or the code exchange
 /// failed.
@@ -18,16 +20,29 @@ class SocialSignInException implements Exception {
       '${cause == null ? '' : ', $cause'})';
 }
 
+/// A Keycast session from a Google or Apple sign-in.
+class SocialSignInResult {
+  const SocialSignInResult(this.session, {required this.created});
+
+  final KeycastSession session;
+
+  /// Whether Keycast created the account for this sign-in.
+  final bool created;
+}
+
 /// Signs in to a Keycast account with Google or Apple.
 class SocialSignInRepository {
   SocialSignInRepository({
     required SocialIdentityService identityService,
     required KeycastOAuth oauthClient,
+    required SharedPreferences preferences,
   }) : _identityService = identityService,
-       _oauthClient = oauthClient;
+       _oauthClient = oauthClient,
+       _preferences = preferences;
 
   final SocialIdentityService _identityService;
   final KeycastOAuth _oauthClient;
+  final SharedPreferences _preferences;
 
   /// Whether a sign-in button for [provider] belongs on this device.
   bool isAvailable(SocialProvider provider) =>
@@ -42,12 +57,16 @@ class SocialSignInRepository {
   /// The session is not saved; the caller activates it through
   /// `AuthService.signInWithDivineOAuth`.
   ///
+  /// A new account is enrolled in the Classics warmup before the code
+  /// exchange, as a password sign-up is, so a failed exchange still starts
+  /// its first sign-in in Classics.
+  ///
   /// Throws:
   /// * [SocialIdentityException] when the provider produced no token,
   ///   including when the person cancelled.
   /// * [SocialSignInException] when Keycast refused the token or the code
   ///   could not be exchanged.
-  Future<KeycastSession> signIn(SocialProvider provider) async {
+  Future<SocialSignInResult> signIn(SocialProvider provider) async {
     final token = await _identityService.obtainToken(provider);
     final (result, verifier) = await _oauthClient.headlessSocialLogin(
       provider: provider,
@@ -59,6 +78,10 @@ class SocialSignInRepository {
     if (!result.success || code == null) {
       throw SocialSignInException(result.failure, result.errorDescription);
     }
+    final pubkey = result.pubkey;
+    if (result.created && pubkey != null && pubkey.isNotEmpty) {
+      await ClassicsWarmup.enroll(_preferences, pubkey);
+    }
 
     try {
       // AuthService saves the bound credentials under the activation lease,
@@ -68,7 +91,10 @@ class SocialSignInRepository {
         verifier: verifier,
         persistSession: false,
       );
-      return KeycastSession.fromTokenResponse(tokens);
+      return SocialSignInResult(
+        KeycastSession.fromTokenResponse(tokens),
+        created: result.created,
+      );
     } on OAuthException catch (e) {
       throw SocialSignInException(SocialLoginFailure.unknown, e);
     } on Exception catch (e) {

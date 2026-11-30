@@ -142,7 +142,7 @@ void main() {
     // while it does.
     when(
       () => socialSignInRepository.signIn(any()),
-    ).thenAnswer((_) => Completer<KeycastSession>().future);
+    ).thenAnswer((_) => Completer<SocialSignInResult>().future);
     final app = MaterialApp.router(
       locale: locale,
       localizationsDelegates: appLocalizationsDelegates,

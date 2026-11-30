@@ -26,6 +26,12 @@ void main() {
     late _MockRepository repository;
     late _MockAuthService authService;
     const session = KeycastSession(bunkerUrl: 'bunker://session');
+    const result = SocialSignInResult(session, created: false);
+
+    Future<void> activateAny() => authService.signInWithDivineOAuth(
+      any(),
+      newlyRegistered: any(named: 'newlyRegistered'),
+    );
 
     setUpAll(() {
       registerFallbackValue(_FakeKeycastSession());
@@ -40,10 +46,8 @@ void main() {
       when(() => authService.acceptTerms()).thenAnswer((_) async {});
       when(
         () => repository.signIn(any()),
-      ).thenAnswer((_) async => session);
-      when(
-        () => authService.signInWithDivineOAuth(any()),
-      ).thenAnswer((_) async {});
+      ).thenAnswer((_) async => result);
+      when(activateAny).thenAnswer((_) async {});
       when(() => authService.isAuthenticated).thenReturn(true);
     });
 
@@ -127,6 +131,24 @@ void main() {
       );
 
       blocTest<SocialSignInCubit, SocialSignInState>(
+        'activates an account Keycast just created as newly registered',
+        setUp: () =>
+            when(
+              () => repository.signIn(any()),
+            ).thenAnswer(
+              (_) async => const SocialSignInResult(session, created: true),
+            ),
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.apple),
+        verify: (_) => verify(
+          () => authService.signInWithDivineOAuth(
+            session,
+            newlyRegistered: true,
+          ),
+        ).called(1),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
         'goes back to idle when the person closes the sheet',
         setUp: () => when(() => repository.signIn(any())).thenThrow(
           const SocialIdentityException(
@@ -140,8 +162,7 @@ void main() {
           inProgressApple,
           inProgressApple.copyWith(status: SocialSignInStatus.idle),
         ],
-        verify: (_) =>
-            verifyNever(() => authService.signInWithDivineOAuth(any())),
+        verify: (_) => verifyNever(activateAny),
       );
 
       blocTest<SocialSignInCubit, SocialSignInState>(
@@ -271,7 +292,7 @@ void main() {
       blocTest<SocialSignInCubit, SocialSignInState>(
         'reports leftover data of the previous account',
         setUp: () => when(
-          () => authService.signInWithDivineOAuth(any()),
+          activateAny,
         ).thenThrow(const UserDataCleanupException('wipe failed')),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
@@ -285,7 +306,7 @@ void main() {
       blocTest<SocialSignInCubit, SocialSignInState>(
         'stays quiet when a newer sign-in took over',
         setUp: () => when(
-          () => authService.signInWithDivineOAuth(any()),
+          activateAny,
         ).thenThrow(const AccountActivationRetiredException()),
         build: buildCubit,
         act: (cubit) => cubit.signIn(SocialProvider.apple),
@@ -298,7 +319,7 @@ void main() {
       test(
         'does not activate a session that arrives after it closed',
         () async {
-          final pending = Completer<KeycastSession>();
+          final pending = Completer<SocialSignInResult>();
           when(
             () => repository.signIn(any()),
           ).thenAnswer((_) => pending.future);
@@ -308,10 +329,10 @@ void main() {
           await pumpEventQueue();
           verify(() => repository.signIn(SocialProvider.apple)).called(1);
           await cubit.close();
-          pending.complete(session);
+          pending.complete(result);
           await signIn;
 
-          verifyNever(() => authService.signInWithDivineOAuth(any()));
+          verifyNever(activateAny);
         },
       );
 
