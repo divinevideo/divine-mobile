@@ -1216,10 +1216,10 @@ class _AudioSelectionBottomSheetState
       titleOf: (sound) => sound.personalLabel ?? sound.audio.title,
       audioOf: (sound) => sound.audio,
     );
-    // The open tab sends the search out, among every sound and in its own
-    // order: For you and Popular the most trending first, New the newest. My
-    // sounds keeps its query local, as there it is often a private label,
-    // which must not go out as a search.
+    // The open tab sends the search out, among every sound, with equally good
+    // matches in its own order: For you and Popular the most trending first,
+    // New the newest. My sounds keeps its query local, as there it is often a
+    // private label, which must not go out as a search.
     final sent = _sentSearch;
     final searchResults = ref.watch(_searchResultsOf(sent));
     // Watched while the answer before stays on screen, so what this one
