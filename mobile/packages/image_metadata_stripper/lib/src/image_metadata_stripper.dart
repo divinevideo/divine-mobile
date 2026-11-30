@@ -74,12 +74,15 @@ class ImageMetadataStripper {
       final input = await imageFile.readAsBytes();
       ({Uint8List bytes, String filename})? processed;
       if (input.length >= 8 && img.PngDecoder().isValidFile(input)) {
-        processed = stripMetadataBytes(bytes: input, filename: imageFile.path);
+        processed = await stripMetadataBytesInBackground(
+          bytes: input,
+          filename: imageFile.path,
+        );
       } else {
         try {
           await stripMetadata(inputPath: imageFile.path, outputPath: tempPath);
         } on MissingPluginException {
-          processed = stripMetadataBytes(
+          processed = await stripMetadataBytesInBackground(
             bytes: input,
             filename: imageFile.path,
           );
@@ -122,6 +125,26 @@ class ImageMetadataStripper {
       // Best-effort cleanup of a partially written temp file.
     }
   }
+
+  /// Processes bytes off the UI isolate on native platforms.
+  ///
+  /// Uses Flutter's [compute]; on web it runs on the main isolate, following
+  /// Flutter's compute contract.
+  ///
+  /// Throws [FormatException] on processing failure.
+  static Future<({Uint8List bytes, String filename})>
+  stripMetadataBytesInBackground({
+    required Uint8List bytes,
+    required String filename,
+  }) => compute(
+    _stripBytesWorker,
+    (bytes: bytes, filename: filename),
+    debugLabel: 'image_metadata_stripping',
+  );
+
+  static ({Uint8List bytes, String filename}) _stripBytesWorker(
+    ({Uint8List bytes, String filename}) input,
+  ) => stripMetadataBytes(bytes: input.bytes, filename: input.filename);
 
   /// Strips EXIF metadata from raw image bytes using pure Dart.
   ///
@@ -278,6 +301,21 @@ class ImageMetadataStripper {
       final key = (transparency[0] << 8) | transparency[1];
       for (final pixel in decoded) {
         pixel.a = pixel.r.toInt() == key ? 0 : pixel.maxChannelValue;
+      }
+    } else if (info.colorType == img.PngColorType.rgb && transparency != null) {
+      if (transparency.length != 6) {
+        throw const FormatException('Invalid PNG RGB transparency key');
+      }
+      final red = (transparency[0] << 8) | transparency[1];
+      final green = (transparency[2] << 8) | transparency[3];
+      final blue = (transparency[4] << 8) | transparency[5];
+      for (final pixel in decoded) {
+        pixel.a =
+            pixel.r.toInt() == red &&
+                pixel.g.toInt() == green &&
+                pixel.b.toInt() == blue
+            ? 0
+            : pixel.maxChannelValue;
       }
     }
   }

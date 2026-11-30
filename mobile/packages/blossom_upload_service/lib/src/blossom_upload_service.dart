@@ -2874,10 +2874,11 @@ class BlossomUploadService {
 
       onProgress?.call(0.1);
 
-      final stripped = ImageMetadataStripper.stripMetadataBytes(
-        bytes: bytes,
-        filename: filename ?? 'upload.jpg',
-      );
+      final stripped =
+          await ImageMetadataStripper.stripMetadataBytesInBackground(
+            bytes: bytes,
+            filename: filename ?? 'upload.jpg',
+          );
       final processedBytes = stripped.bytes;
       final processedFilename = stripped.filename;
 

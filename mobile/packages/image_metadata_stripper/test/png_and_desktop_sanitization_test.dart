@@ -95,10 +95,148 @@ Uint8List _withExif(List<int> payload) {
   ]);
 }
 
+Uint8List _interlacedRgbPng({List<int> key = const [0, 0, 0, 0, 0, 0]}) {
+  final header = Uint8List(13);
+  ByteData.sublistView(header)
+    ..setUint32(0, 8)
+    ..setUint32(4, 8);
+  header[8] = 8;
+  header[9] = 2;
+  header[12] = 1;
+  const startsX = [0, 4, 0, 2, 0, 1, 0];
+  const startsY = [0, 0, 4, 0, 2, 0, 1];
+  const stepsX = [8, 8, 4, 4, 2, 2, 1];
+  const stepsY = [8, 8, 8, 4, 4, 2, 2];
+  final raw = <int>[];
+  for (var pass = 0; pass < 7; pass++) {
+    for (var y = startsY[pass]; y < 8; y += stepsY[pass]) {
+      raw.add(0);
+      for (var x = startsX[pass]; x < 8; x += stepsX[pass]) {
+        raw.addAll(x == 4 && y == 0 ? [0, 0, 0] : [255, 0, 0]);
+      }
+    }
+  }
+  return Uint8List.fromList([
+    137,
+    80,
+    78,
+    71,
+    13,
+    10,
+    26,
+    10,
+    ..._chunk('IHDR', header),
+    ..._chunk('tRNS', key),
+    ..._chunk('IDAT', zlib.encode(raw)),
+    ..._chunk('IEND', []),
+  ]);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PNG sample and orientation preservation', () {
+    test(
+      'background failures remain typed instead of returning input',
+      () async {
+        await expectLater(
+          ImageMetadataStripper.stripMetadataBytesInBackground(
+            bytes: Uint8List.fromList([0, 1, 2]),
+            filename: 'invalid.png',
+          ),
+          throwsFormatException,
+        );
+      },
+    );
+
+    test('rejects malformed RGB transparency keys', () {
+      expect(
+        () => ImageMetadataStripper.stripMetadataBytes(
+          bytes: _interlacedRgbPng(key: List<int>.filled(7, 0)),
+          filename: 'image.png',
+        ),
+        throwsFormatException,
+      );
+    });
+
+    test('preserves 16-bit RGB keyed alpha and opaque sample precision', () {
+      final header = Uint8List(13);
+      ByteData.sublistView(header)
+        ..setUint32(0, 2)
+        ..setUint32(4, 1);
+      header[8] = 16;
+      header[9] = 2;
+      final input = Uint8List.fromList([
+        137,
+        80,
+        78,
+        71,
+        13,
+        10,
+        26,
+        10,
+        ..._chunk('IHDR', header),
+        ..._chunk('tRNS', [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc]),
+        ..._chunk(
+          'IDAT',
+          zlib.encode([
+            0,
+            0x12,
+            0x34,
+            0x56,
+            0x78,
+            0x9a,
+            0xbc,
+            0,
+            0,
+            0x56,
+            0x78,
+            0x9a,
+            0xbc,
+          ]),
+        ),
+        ..._chunk('IEND', []),
+      ]);
+      final result = ImageMetadataStripper.stripMetadataBytes(
+        bytes: input,
+        filename: 'image.png',
+      );
+      final output = img.decodePng(result.bytes)!;
+      expect(output.format, img.Format.uint16);
+      expect(output.getPixel(0, 0).r, 0x1234);
+      expect(output.getPixel(0, 0).a, 0);
+      expect(output.getPixel(1, 0).g, 0x5678);
+      expect(output.getPixel(1, 0).a, 0xffff);
+    });
+
+    test(
+      'background sanitizer applies orientation and removes metadata',
+      () async {
+        final result =
+            await ImageMetadataStripper.stripMetadataBytesInBackground(
+              bytes: _orientedPng(),
+              filename: 'image.png',
+            );
+        final output = img.decodePng(result.bytes)!;
+        expect(output.width, 3);
+        expect(output.height, 2);
+        expect(output.getPixel(2, 0).r, 255);
+        expect(output.exif.isEmpty, isTrue);
+      },
+    );
+
+    test('preserves keyed RGB alpha across Adam7 passes', () {
+      final result = ImageMetadataStripper.stripMetadataBytes(
+        bytes: _interlacedRgbPng(),
+        filename: 'image.png',
+      );
+      final output = img.decodePng(result.bytes)!;
+      expect(output.getPixel(0, 0).r, 255);
+      expect(output.getPixel(0, 0).a, 255);
+      expect(output.getPixel(4, 0).r, 0);
+      expect(output.getPixel(4, 0).a, 0);
+    });
+
     test('bakes PNG eXIf orientation into asymmetric pixels', () {
       final result = ImageMetadataStripper.stripMetadataBytes(
         bytes: _orientedPng(),
@@ -254,6 +392,22 @@ void main() {
           .setMockMethodCallHandler(channel, null);
       await directory.delete(recursive: true);
     });
+
+    test(
+      'keeps interlaced PNG key pixels transparent in the file path',
+      () async {
+        final file = File('${directory.path}/image.png');
+        await file.writeAsBytes(_interlacedRgbPng());
+        final result = await ImageMetadataStripper.stripMetadataInPlaceOrThrow(
+          file,
+        );
+        final output = img.decodePng(await result.readAsBytes())!;
+        expect(output.getPixel(0, 0).r, 255);
+        expect(output.getPixel(0, 0).a, 255);
+        expect(output.getPixel(4, 0).r, 0);
+        expect(output.getPixel(4, 0).a, 0);
+      },
+    );
 
     test(
       'sanitizes a valid file when the native plugin is unavailable',
