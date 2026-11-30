@@ -1,5 +1,5 @@
 // ABOUTME: "Continue with Apple / Google" buttons for the welcome screen, and
-// ABOUTME: the scope that provides their SocialSignInCubit.
+// ABOUTME: the scope that provides their SocialSignInCubit and failure snackbar.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -28,6 +28,37 @@ class SocialSignInScope extends ConsumerWidget {
         repository: repository,
         authService: authService,
       ),
+      child: SocialSignInFailureListener(child: child),
+    );
+  }
+}
+
+/// Shows a snackbar when a Google or Apple sign-in fails.
+///
+/// Lives in [SocialSignInScope] rather than in [SocialSignInButtons], which
+/// the welcome screen hides while the app signs in, so a failure reported
+/// after that point still reaches the person.
+class SocialSignInFailureListener extends StatelessWidget {
+  const SocialSignInFailureListener({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<SocialSignInCubit, SocialSignInState>(
+      listenWhen: (previous, current) =>
+          current.status == SocialSignInStatus.failed &&
+          previous.status != SocialSignInStatus.failed,
+      listener: (context, state) {
+        final reason = state.failureReason;
+        if (reason == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(socialSignInFailureMessage(context.l10n, reason)),
+            backgroundColor: VineTheme.error,
+          ),
+        );
+      },
       child: child,
     );
   }
@@ -45,20 +76,7 @@ class SocialSignInButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<SocialSignInCubit, SocialSignInState>(
-      listenWhen: (previous, current) =>
-          current.status == SocialSignInStatus.failed &&
-          previous.status != SocialSignInStatus.failed,
-      listener: (context, state) {
-        final reason = state.failureReason;
-        if (reason == null) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(socialSignInFailureMessage(context.l10n, reason)),
-            backgroundColor: VineTheme.error,
-          ),
-        );
-      },
+    return BlocBuilder<SocialSignInCubit, SocialSignInState>(
       builder: (context, state) {
         if (state.availableProviders.isEmpty) return const SizedBox.shrink();
         return Padding(

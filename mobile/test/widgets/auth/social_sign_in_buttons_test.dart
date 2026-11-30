@@ -123,28 +123,46 @@ void main() {
 
         verify(() => cubit.signIn(SocialProvider.google)).called(1);
       });
+    });
+  });
 
-      testWidgets('explains a failure in a snackbar', (tester) async {
-        whenListen(
-          cubit,
-          Stream.value(
-            bothProviders.copyWith(
-              status: SocialSignInStatus.failed,
-              activeProvider: SocialProvider.google,
-              failureReason: SocialSignInFailureReason.accountLinkRequired,
-            ),
+  group(SocialSignInFailureListener, () {
+    late _MockSocialSignInCubit cubit;
+
+    const bothProviders = SocialSignInState(
+      availableProviders: [SocialProvider.apple, SocialProvider.google],
+    );
+
+    setUp(() => cubit = _MockSocialSignInCubit());
+
+    testWidgets('explains a failure in a snackbar while the buttons are '
+        'hidden', (tester) async {
+      whenListen(
+        cubit,
+        Stream.value(
+          bothProviders.copyWith(
+            status: SocialSignInStatus.failed,
+            activeProvider: SocialProvider.google,
+            failureReason: SocialSignInFailureReason.accountLinkRequired,
           ),
-          initialState: bothProviders,
-        );
+        ),
+        initialState: bothProviders,
+      );
 
-        await pumpButtons(tester);
-        await tester.pump();
+      await tester.pumpWidget(
+        _app(
+          BlocProvider<SocialSignInCubit>.value(
+            value: cubit,
+            child: const SocialSignInFailureListener(child: SizedBox()),
+          ),
+        ),
+      );
+      await tester.pump();
 
-        expect(
-          find.text(_l10n.authSocialSignInAccountLinkRequired),
-          findsOneWidget,
-        );
-      });
+      expect(
+        find.text(_l10n.authSocialSignInAccountLinkRequired),
+        findsOneWidget,
+      );
     });
   });
 
