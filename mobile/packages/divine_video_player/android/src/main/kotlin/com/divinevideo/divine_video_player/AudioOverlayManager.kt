@@ -278,8 +278,8 @@ internal class AudioOverlayManager(
     }
 
     /**
-     * How far [player]'s file is loaded ahead of its playhead, or
-     * [Long.MAX_VALUE] once it is loaded to its end.
+     * The position [player]'s file is loaded up to, or [Long.MAX_VALUE] once
+     * it is loaded to its end.
      */
     private fun loadedToMs(player: ExoPlayer): Long {
         val bufferedMs = player.bufferedPosition
