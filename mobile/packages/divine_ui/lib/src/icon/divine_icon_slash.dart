@@ -12,8 +12,9 @@ import 'package:flutter/widgets.dart';
 /// Honours [MediaQueryData.disableAnimations].
 ///
 /// The slash is drawn in [color], so pass the same colour the [child] icon is
-/// tinted with. The geometry is laid out on the 24-unit grid the Divine
-/// icons are drawn on and scales with the [child]'s box:
+/// tinted with. The geometry is laid out in 24ths of the [child]'s box and
+/// scales with it, so on the camera's 32-unit glyphs the slash is as heavy
+/// as their 3-unit strokes:
 ///
 /// ```dart
 /// DivineIconSlash(
