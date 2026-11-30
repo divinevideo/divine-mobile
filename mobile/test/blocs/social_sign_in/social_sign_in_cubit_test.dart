@@ -21,26 +21,33 @@ class _MockAuthService extends Mock implements AuthService {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
 
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
+
 void main() {
   group(SocialSignInCubit, () {
     late _MockRepository repository;
     late _MockAuthService authService;
+    late _MockPendingAuthAttempt attempt;
     const session = KeycastSession(bunkerUrl: 'bunker://session');
     const result = SocialSignInResult(session, created: false);
 
     Future<void> activateAny() => authService.signInWithDivineOAuth(
       any(),
       newlyRegistered: any(named: 'newlyRegistered'),
+      pendingAttempt: any(named: 'pendingAttempt'),
     );
 
     setUpAll(() {
       registerFallbackValue(_FakeKeycastSession());
       registerFallbackValue(SocialProvider.google);
+      registerFallbackValue(_MockPendingAuthAttempt());
     });
 
     setUp(() {
       repository = _MockRepository();
       authService = _MockAuthService();
+      attempt = _MockPendingAuthAttempt();
+      when(() => authService.capturePendingAuthAttempt()).thenReturn(attempt);
       when(() => repository.isAvailable(any())).thenReturn(true);
       when(() => repository.confirmAvailability()).thenAnswer((_) async {});
       when(() => authService.acceptTerms()).thenAnswer((_) async {});
@@ -123,9 +130,13 @@ void main() {
         ],
         verify: (_) {
           verifyInOrder([
+            () => authService.capturePendingAuthAttempt(),
             () => authService.acceptTerms(),
             () => repository.signIn(SocialProvider.apple),
-            () => authService.signInWithDivineOAuth(session),
+            () => authService.signInWithDivineOAuth(
+              session,
+              pendingAttempt: attempt,
+            ),
           ]);
         },
       );
@@ -144,6 +155,7 @@ void main() {
           () => authService.signInWithDivineOAuth(
             session,
             newlyRegistered: true,
+            pendingAttempt: attempt,
           ),
         ).called(1),
       );

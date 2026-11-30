@@ -78,6 +78,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       ),
     );
 
+    // Taken before the provider sheet opens: a sign-out, account switch or
+    // other sign-in while it or the Keycast exchange runs retires it.
+    final attempt = _authService.capturePendingAuthAttempt();
     try {
       await _authService.acceptTerms();
       if (isClosed) return;
@@ -88,6 +91,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       await _authService.signInWithDivineOAuth(
         result.session,
         newlyRegistered: result.created,
+        pendingAttempt: attempt,
       );
       // signInWithDivineOAuth reports most failures through the auth state
       // instead of throwing.
@@ -111,8 +115,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       addError(e, stackTrace);
       _fail(provider, SocialSignInFailureReason.accountCleanupFailed, e);
     } on AccountActivationRetiredException {
-      // A newer sign-in or account switch took over; it reports its own
-      // outcome.
+      // A newer sign-in, sign-out or account switch took over; it reports
+      // its own outcome.
       emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
     } catch (e, stackTrace) {
       // The bloc observer logs what addError gets. An exception's text can

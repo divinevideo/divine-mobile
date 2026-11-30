@@ -117,6 +117,20 @@ class AccountRollbackAuthority {
   }
 }
 
+/// An auth generation captured before a sign-in step that runs outside
+/// [AuthService], from [AuthService.capturePendingAuthAttempt].
+///
+/// Any later sign-in, sign-out or account switch retires it, so a session that
+/// arrives late can be dropped before it activates.
+class PendingAuthAttempt {
+  PendingAuthAttempt._(this._ensureCurrent);
+
+  final void Function() _ensureCurrent;
+
+  /// Throws [AccountActivationRetiredException] once a newer auth action ran.
+  void ensureCurrent() => _ensureCurrent();
+}
+
 /// One-use permission from the actual new-key generation path.
 ///
 /// Importing keys, restored sessions, source labels and local list absence

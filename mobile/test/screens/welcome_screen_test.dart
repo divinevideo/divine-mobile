@@ -54,6 +54,8 @@ class _MockUserProfilesDao extends Mock implements UserProfilesDao {}
 class _MockSocialSignInRepository extends Mock
     implements SocialSignInRepository {}
 
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
+
 const String _testPubkeyHex = syntheticTestPubkey;
 
 final _testProfile = UserProfile(
@@ -143,6 +145,9 @@ void main() {
     when(
       () => socialSignInRepository.signIn(any()),
     ).thenAnswer((_) => Completer<SocialSignInResult>().future);
+    when(
+      () => mockAuthService.capturePendingAuthAttempt(),
+    ).thenReturn(_MockPendingAuthAttempt());
     final app = MaterialApp.router(
       locale: locale,
       localizationsDelegates: appLocalizationsDelegates,

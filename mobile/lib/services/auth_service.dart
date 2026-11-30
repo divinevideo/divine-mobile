@@ -2958,19 +2958,35 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   void onSignerCallbackReceived({String? relayUrl}) =>
       _nostrConnect.onSignerCallbackReceived(relayUrl: relayUrl);
 
+  /// Captures the current auth generation before a sign-in step that runs
+  /// outside this service, such as a provider sheet or a token exchange.
+  ///
+  /// Pass it to [signInWithDivineOAuth] so a session that arrives after a
+  /// newer sign-in, sign-out or account switch is dropped. Capturing one
+  /// retires nothing.
+  PendingAuthAttempt capturePendingAuthAttempt() =>
+      PendingAuthAttempt._(_captureAuthAttempt());
+
   /// Sign in using OAuth 2.0 flow
+  ///
+  /// Throws [AccountActivationRetiredException] without touching the current
+  /// account when [pendingAttempt] was retired by a newer auth action.
   Future<void> signInWithDivineOAuth(
     KeycastSession session, {
     AuthRpcCapability? rpcCapability,
     bool allowPubkeyOnlyIdentity = false,
     bool newlyRegistered = false,
-  }) => _integrateDivineOAuth(
-    session,
-    rpcCapability: rpcCapability,
-    allowPubkeyOnlyIdentity: allowPubkeyOnlyIdentity,
-    newlyRegistered: newlyRegistered,
-    continuingSession: _captureContinuingAccountSession(),
-  );
+    PendingAuthAttempt? pendingAttempt,
+  }) async {
+    pendingAttempt?.ensureCurrent();
+    return _integrateDivineOAuth(
+      session,
+      rpcCapability: rpcCapability,
+      allowPubkeyOnlyIdentity: allowPubkeyOnlyIdentity,
+      newlyRegistered: newlyRegistered,
+      continuingSession: _captureContinuingAccountSession(),
+    );
+  }
 
   Future<void> _integrateDivineOAuth(
     KeycastSession session, {
