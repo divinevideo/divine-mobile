@@ -87,6 +87,7 @@ class SoundCandidate {
     this.creditLines = const [],
     this.expectedBytes,
     this.divineSoundId,
+    this.archiveEntry,
   });
 
   factory SoundCandidate.fromJson(Map<String, dynamic> json) {
@@ -106,6 +107,7 @@ class SoundCandidate {
           .cast<String>(),
       expectedBytes: json['expectedBytes'] as int?,
       divineSoundId: json['divineSoundId'] as String?,
+      archiveEntry: json['archiveEntry'] as String?,
     );
   }
 
@@ -148,6 +150,11 @@ class SoundCandidate {
   /// Divine sound accounts' events to it, so not the library's yet.
   final String? divineSoundId;
 
+  /// The file inside the zip at [downloadUrl] that holds this sound, for a
+  /// source that ships whole albums as zips; null when [downloadUrl] is the
+  /// sound itself.
+  final String? archiveEntry;
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'downloadUrl': downloadUrl,
@@ -163,6 +170,7 @@ class SoundCandidate {
     if (creditLines.isNotEmpty) 'creditLines': creditLines,
     'expectedBytes': ?expectedBytes,
     'divineSoundId': ?divineSoundId,
+    'archiveEntry': ?archiveEntry,
   };
 }
 
