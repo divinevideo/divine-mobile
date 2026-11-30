@@ -1232,7 +1232,8 @@ class _AudioSelectionBottomSheetState
     final songsQuery = _category == AudioCategory.songs ? _debouncedQuery : '';
 
     // The answer the community tabs show for the typed query: the last one
-    // that landed, until the next one does.
+    // that landed, until the next one does. A tab that orders its matches
+    // another way waits for its own instead.
     final shown = _shownSearch;
     final shownResults = shown == null
         ? null
