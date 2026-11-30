@@ -320,6 +320,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _videoSoundMatchCubit = VideoSoundMatchCubit(
       labeler: ref.read(frameLabelerProvider),
       soundsRepository: ref.read(soundsRepositoryProvider),
+      readLook: videoSoundMatchLook,
     );
     // Captured while mounted: long clip renders (reverse / transform /
     // chroma-key, ~15-20s) can finish after this State unmounts. `ref` is

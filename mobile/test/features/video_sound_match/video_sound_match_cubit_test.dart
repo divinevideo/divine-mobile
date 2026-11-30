@@ -30,8 +30,12 @@ void main() {
       sounds = _MockSoundsRepository();
     });
 
-    VideoSoundMatchCubit build() =>
-        VideoSoundMatchCubit(labeler: labeler, soundsRepository: sounds);
+    VideoSoundMatchCubit build({VideoLook look = VideoLook.plain}) =>
+        VideoSoundMatchCubit(
+          labeler: labeler,
+          soundsRepository: sounds,
+          readLook: (frames) async => look,
+        );
 
     group('suggest', () {
       blocTest<VideoSoundMatchCubit, VideoSoundMatchState>(
@@ -55,6 +59,25 @@ void main() {
             usageCounts: const {'match': 4},
           ),
         ],
+      );
+
+      blocTest<VideoSoundMatchCubit, VideoSoundMatchState>(
+        'searches calmer music for people in a dark video',
+        setUp: () {
+          when(() => labeler.label([frame])).thenAnswer(
+            (_) async => const [FrameLabel(label: 'people', confidence: 0.9)],
+          );
+          when(() => sounds.fetchSoundsForVideo(any())).thenAnswer(
+            (_) async => (sounds: [match], usageCounts: const <String, int>{}),
+          );
+        },
+        build: () => build(look: VideoLook.dark),
+        act: (cubit) => cubit.suggest(() async => [frame]),
+        verify: (_) => verify(
+          () => sounds.fetchSoundsForVideo(
+            const VideoSoundQuery(moods: ['grooving', 'relaxed', 'bass']),
+          ),
+        ).called(1),
       );
 
       blocTest<VideoSoundMatchCubit, VideoSoundMatchState>(

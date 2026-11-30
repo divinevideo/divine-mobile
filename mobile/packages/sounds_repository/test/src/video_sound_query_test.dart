@@ -85,13 +85,157 @@ void main() {
     test('suggests nothing for what it cannot place', () {
       expect(videoSoundQueryFor(const []), isNull);
       expect(
-        videoSoundQueryFor([seen('structure', 0.99), seen('people', 0.9)]),
+        videoSoundQueryFor([
+          seen('structure', 0.99),
+          seen('wood_processed', 0.9),
+        ]),
         isNull,
+      );
+    });
+
+    test('reads people as upbeat music when nothing else fits', () {
+      expect(
+        videoSoundQueryFor([seen('people', 0.9), seen('adult', 0.85)]),
+        const VideoSoundQuery(moods: ['bright', 'grooving', 'bouncy']),
+      );
+    });
+
+    test('lets any other scene win over people, however sure', () {
+      expect(
+        videoSoundQueryFor([
+          seen('people', 0.95),
+          seen('adult', 0.9),
+          seen('eyeglasses', 0.8),
+          seen('beach', 0.6),
+        ])?.moods,
+        ['bright', 'relaxed', 'grooving'],
+      );
+    });
+
+    test('adds a mood of a second everyday scene', () {
+      expect(
+        videoSoundQueryFor([
+          seen('people', 0.9),
+          seen('interior_room', 0.8),
+        ])?.moods,
+        ['bright', 'grooving', 'relaxed'],
+      );
+    });
+
+    test('reads a horse as uplifting music and searches its name', () {
+      expect(
+        videoSoundQueryFor([seen('horse', 0.9), seen('equestrian', 0.7)]),
+        const VideoSoundQuery(
+          moods: ['driving', 'bouncy', 'grooving'],
+          subject: 'horse',
+        ),
+      );
+    });
+
+    test('reads an animal it cannot name like other animals', () {
+      expect(
+        videoSoundQueryFor([seen('animal', 0.9), seen('mammal', 0.85)])?.moods,
+        ['bouncy', 'bright', 'uplifting'],
+      );
+    });
+
+    test('reads open sky as calm music when nothing else fits', () {
+      expect(
+        videoSoundQueryFor([seen('sky', 0.8), seen('outdoor', 0.7)])?.moods,
+        ['calming', 'relaxed', 'uplifting'],
+      );
+    });
+
+    test('reads people calmer in a dark video', () {
+      expect(
+        videoSoundQueryFor(
+          [seen('people', 0.9), seen('adult', 0.85)],
+          look: VideoLook.dark,
+        )?.moods,
+        ['grooving', 'relaxed', 'bass'],
+      );
+    });
+
+    test('reads people livelier in a colourful video', () {
+      expect(
+        videoSoundQueryFor(
+          [seen('people', 0.9), seen('adult', 0.85)],
+          look: VideoLook.vivid,
+        )?.moods,
+        ['bouncy', 'bright', 'uplifting'],
+      );
+    });
+
+    test("takes the second scene's mood for the look too", () {
+      expect(
+        videoSoundQueryFor(
+          [seen('people', 0.9), seen('interior_room', 0.8)],
+          look: VideoLook.dark,
+        )?.moods,
+        ['grooving', 'relaxed', 'calming'],
+      );
+    });
+
+    test('keeps the moods of a scene that has none for the look', () {
+      expect(
+        videoSoundQueryFor([
+          seen('dog', 0.92),
+          seen('canine', 0.92),
+        ], look: VideoLook.dark),
+        const VideoSoundQuery(
+          moods: ['bouncy', 'humorous', 'uplifting'],
+          subject: 'dog',
+        ),
+      );
+    });
+
+    test('reads a bedroom as a room, not as a vehicle', () {
+      // What Vision saw in a bedroom on an iPhone, its vague `conveyance`
+      // as sure as the pillows.
+      expect(
+        videoSoundQueryFor([
+          seen('structure', 0.87),
+          seen('bedding', 0.77),
+          seen('pillow', 0.75),
+          seen('conveyance', 0.74),
+          seen('bed', 0.68),
+          seen('interior_room', 0.61),
+        ])?.moods,
+        ['relaxed', 'grooving', 'calming'],
+      );
+    });
+
+    test('reads a toy figure as playful music', () {
+      // What Vision saw in a figurine on a wooden table.
+      expect(
+        videoSoundQueryFor([
+          seen('art', 0.66),
+          seen('statue', 0.66),
+          seen('toy', 0.46),
+          seen('figurine', 0.46),
+        ])?.moods,
+        ['humorous', 'bouncy', 'bright'],
       );
     });
 
     test('suggests nothing for a scene it is unsure of', () {
       expect(videoSoundQueryFor([seen('dog', 0.4)]), isNull);
+    });
+  });
+
+  group(VideoLook, () {
+    test('reads a dim video as dark', () {
+      expect(VideoLook.of(luma: 0.29, chroma: 0.5), VideoLook.dark);
+    });
+
+    test('reads a bright, colourful video as vivid', () {
+      expect(VideoLook.of(luma: 0.4, chroma: 0.18), VideoLook.vivid);
+    });
+
+    test('reads a bright grey or a dim colourful video as plain', () {
+      expect(VideoLook.of(luma: 0.6, chroma: 0.17), VideoLook.plain);
+      expect(VideoLook.of(luma: 0.39, chroma: 0.4), VideoLook.plain);
+      expect(VideoLook.of(luma: 0.3, chroma: 0.1), VideoLook.plain);
     });
   });
 

@@ -56,25 +56,32 @@ class VideoSoundMatchCubit extends Cubit<VideoSoundMatchState>
   VideoSoundMatchCubit({
     required FrameLabeler labeler,
     required SoundsRepository soundsRepository,
+    required Future<VideoLook> Function(List<Uint8List> frames) readLook,
   }) : _labeler = labeler,
        _soundsRepository = soundsRepository,
+       _readLook = readLook,
        super(const VideoSoundMatchState());
 
   final FrameLabeler _labeler;
   final SoundsRepository _soundsRepository;
 
+  /// How the frames look, dark, plain or vivid.
+  final Future<VideoLook> Function(List<Uint8List> frames) _readLook;
+
   /// Labels the frames [loadFrames] reads from the video on the device and
-  /// lists sounds whose mood fits what it saw. Runs once; asking again does
-  /// nothing.
+  /// lists sounds whose mood fits what it saw and how the frames look. Runs
+  /// once; asking again does nothing.
   Future<void> suggest(Future<List<Uint8List>> Function() loadFrames) async {
     if (state.status != VideoSoundMatchStatus.initial) return;
     emit(const VideoSoundMatchState(status: VideoSoundMatchStatus.loading));
     try {
-      final labels = await _labeler.label(await loadFrames());
+      final frames = await loadFrames();
+      final labels = await _labeler.label(frames);
+      final look = await _readLook(frames);
       final query = videoSoundQueryFor([
         for (final seen in labels)
           (label: seen.label, confidence: seen.confidence),
-      ]);
+      ], look: look);
       if (query == null) {
         emitIfOpen(const VideoSoundMatchState(status: .none));
         return;

@@ -116,11 +116,13 @@ class SoundsRepository {
     FunnelcakeApiClient? funnelcakeApiClient,
     Set<String> divineSoundPublishers = const {},
     bool Function(String pubkey)? blockFilter,
+    Random? random,
   }) : _nostrClient = nostrClient,
        _soundLibraryApiClient = soundLibraryApiClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _divineSoundPublishers = divineSoundPublishers,
-       _blockFilter = blockFilter;
+       _blockFilter = blockFilter,
+       _random = random ?? Random();
 
   /// Default cap on the Divine library sounds one [fetchDivineSounds] pulls.
   static const int maxDivineSounds = 500;
@@ -179,6 +181,9 @@ class SoundsRepository {
   /// see [withoutBlockedAuthors]. Asked on every call, so it follows the
   /// viewer's latest choice.
   final bool Function(String pubkey)? _blockFilter;
+
+  /// Shuffles the sounds [fetchSoundsForVideo] picks from.
+  final Random _random;
 
   /// BehaviorSubject replays last value to late subscribers
   final _soundsSubject = BehaviorSubject<List<AudioEvent>>.seeded(const []);
@@ -1240,10 +1245,10 @@ class SoundsRepository {
   /// How many sounds [fetchSoundsForVideo] suggests at most.
   static const maxVideoSoundMatches = 12;
 
-  /// With fewer music matches than this for all of a video's moods,
-  /// [fetchSoundsForVideo] also searches its first two.
+  /// How many music matches [fetchSoundsForVideo] picks its suggestions
+  /// from, so videos with the same moods do not all get the same sounds.
   @visibleForTesting
-  static const minMoodMatches = 6;
+  static const videoSoundPoolSize = 36;
 
   /// How many sounds named after a video's subject [fetchSoundsForVideo]
   /// mixes in, at most.
@@ -1253,12 +1258,13 @@ class SoundsRepository {
   /// Sounds that suit the video [query] describes, at most
   /// [maxVideoSoundMatches].
   ///
-  /// Music whose tags carry the video's moods comes first. The sound
-  /// library tags its music with a few feel words each, so all of them
-  /// together can match only a handful; then the first two moods are
-  /// searched too and their matches follow. Up to [maxSubjectMatches] sounds
-  /// found by the query's subject, often a community sound titled after it,
-  /// are mixed in as every third sound.
+  /// The music is picked at random from up to [videoSoundPoolSize] tracks
+  /// whose tags carry the video's moods, so two videos of people do not get
+  /// the same twelve. The sound library tags its music with a few feel words
+  /// each, so all of them together can match only a handful; then tracks
+  /// with the first two moods fill the pool. Up to [maxSubjectMatches]
+  /// sounds found by the query's subject, often a community sound titled
+  /// after it, are mixed in as every third sound.
   ///
   /// Each search is [searchSounds]'s, relay fallback included, so the
   /// answer may be empty but is not an error for a search Funnelcake could
@@ -1302,27 +1308,45 @@ class SoundsRepository {
     usageCounts: <String, int>{},
   );
 
-  /// Music with all of [moods], then with the first two when that finds
-  /// fewer than [minMoodMatches].
+  /// Up to [videoSoundPoolSize] tracks with all of [moods], then with the
+  /// first two while that leaves room, in a random order that puts tracks
+  /// more videos use first more often.
   Future<VideoSoundMatches> _musicForMoods(List<String> moods) async {
     final all = await _searchForVideo(
       moods.join(' '),
       kind: SoundKind.music,
-      limit: maxVideoSoundMatches,
+      limit: videoSoundPoolSize,
     );
-    if (moods.length <= 2 || all.sounds.length >= minMoodMatches) return all;
-    final wider = await _searchForVideo(
-      moods.take(2).join(' '),
-      kind: SoundKind.music,
-      limit: maxVideoSoundMatches,
-    );
-    final found = {for (final sound in all.sounds) sound.id};
+    final wider = moods.length <= 2 || all.sounds.length >= videoSoundPoolSize
+        ? _noVideoMatches
+        : await _searchForVideo(
+            moods.take(2).join(' '),
+            kind: SoundKind.music,
+            limit: videoSoundPoolSize,
+          );
+    final found = <String>{};
+    final pool = [
+      ...all.sounds,
+      ...wider.sounds,
+    ].where((sound) => found.add(sound.id)).take(videoSoundPoolSize);
+    final usageCounts = {...wider.usageCounts, ...all.usageCounts};
+    // A weighted shuffle: each track draws a key of u^(1/weight), and the
+    // highest keys come first. A track used in 200 videos weighs about six
+    // times one nobody has used yet, so popular music leads without
+    // crowding out the rest.
+    final keyed = [
+      for (final sound in pool)
+        (
+          sound: sound,
+          key: pow(
+            _random.nextDouble(),
+            1 / (1 + log(1 + (usageCounts[sound.id] ?? 0))),
+          ),
+        ),
+    ]..sort((a, b) => b.key.compareTo(a.key));
     return (
-      sounds: [
-        ...all.sounds,
-        ...wider.sounds.where((sound) => found.add(sound.id)),
-      ],
-      usageCounts: {...wider.usageCounts, ...all.usageCounts},
+      sounds: [for (final entry in keyed) entry.sound],
+      usageCounts: usageCounts,
     );
   }
 
