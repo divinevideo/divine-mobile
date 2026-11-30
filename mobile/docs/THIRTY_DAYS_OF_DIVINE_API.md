@@ -9,7 +9,7 @@ The contract between the app and the 30 Days of Divine quest service (epic #1162
 
 ## Authentication
 
-Every request carries NIP-98 HTTP auth: a signed kind 27235 event in the `Authorization: Nostr <base64>` header. Its `u` tag is the full request URL, including the query string, and its `method` tag is the HTTP method. A request without valid auth gets `401` with code `unauthorized`.
+Every request carries a signed kind 27235 NIP-98 event in the `Authorization: Nostr <base64>` header. The server verifies the signature and event ID, checks timestamp freshness, and requires the `u` and `method` tags to match the full public request URL including the query string and the HTTP method. For a request with a body, the client includes a `payload` tag with the SHA-256 hex digest of the exact bytes it sends. The server requires that digest to match the received body. Invalid auth returns `401` with code `unauthorized`.
 
 The pubkey that signed the auth event identifies the account whose progress is read or changed. The referral body identifies the inviter only.
 
