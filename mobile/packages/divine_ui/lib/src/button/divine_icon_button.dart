@@ -1,5 +1,6 @@
 import 'package:divine_ui/src/app_bar/icon_source.dart';
 import 'package:divine_ui/src/icon/divine_icon.dart';
+import 'package:divine_ui/src/icon/divine_icon_slash.dart';
 import 'package:divine_ui/src/icon/shadowed_divine_icon.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -106,6 +107,7 @@ class DivineIconButton extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
     super.key,
   }) : iconSource = null;
 
@@ -131,6 +133,7 @@ class DivineIconButton extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
     super.key,
   }) : icon = null,
        iconSource = icon;
@@ -202,6 +205,13 @@ class DivineIconButton extends StatelessWidget {
   /// Only meaningful when [onLongPress] is set.
   final String? semanticLongPressHint;
 
+  /// Strikes the icon through, for a toggle whose icon shows when it is off;
+  /// the slash animates in and out as this changes (see [DivineIconSlash]).
+  ///
+  /// `null` draws the icon as it is. Screen readers still need
+  /// [semanticToggled] to hear the state.
+  final bool? slashed;
+
   @override
   Widget build(BuildContext context) {
     return _DivineIconButtonContent(
@@ -220,6 +230,7 @@ class DivineIconButton extends StatelessWidget {
       semanticValue: semanticValue,
       semanticToggled: semanticToggled,
       semanticLongPressHint: semanticLongPressHint,
+      slashed: slashed,
     );
   }
 }
@@ -241,6 +252,7 @@ class _DivineIconButtonContent extends StatelessWidget {
     this.semanticValue,
     this.semanticToggled,
     this.semanticLongPressHint,
+    this.slashed,
   });
 
   final DivineIconName? icon;
@@ -258,6 +270,7 @@ class _DivineIconButtonContent extends StatelessWidget {
   final String? semanticValue;
   final bool? semanticToggled;
   final String? semanticLongPressHint;
+  final bool? slashed;
 
   static const _borderWidth = 2.0;
 
@@ -377,6 +390,13 @@ class _DivineIconButtonContent extends StatelessWidget {
     final iconColor = _resolveIconColor(colors);
     final borderColor = _borderColor(colors);
     var iconWidget = _iconWidget(context, iconColor);
+    if (slashed case final slashed?) {
+      iconWidget = DivineIconSlash(
+        slashed: slashed,
+        color: iconColor,
+        child: iconWidget,
+      );
+    }
     if (tooltip != null) {
       iconWidget = Tooltip(
         message: tooltip,

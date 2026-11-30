@@ -153,6 +153,30 @@ void main() {
         handle.dispose();
       });
 
+      testWidgets('strikes the ghost through while it is off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<DivineIconSlash>(find.byType(DivineIconSlash)).slashed,
+          isTrue,
+        );
+      });
+
+      testWidgets('shows the ghost without a slash while it is on', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(showLastClipOverlay: true));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<DivineIconSlash>(find.byType(DivineIconSlash)).slashed,
+          isFalse,
+        );
+      });
+
       testWidgets('announces the ghost frame as untoggled when off', (
         tester,
       ) async {

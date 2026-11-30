@@ -29,6 +29,7 @@ void main() {
       bool? semanticToggled,
       String? semanticIdentifier,
       String? semanticLongPressHint,
+      bool? slashed,
       ThemeData? theme,
     }) {
       return MaterialApp(
@@ -49,6 +50,7 @@ void main() {
               semanticToggled: semanticToggled,
               semanticIdentifier: semanticIdentifier,
               semanticLongPressHint: semanticLongPressHint,
+              slashed: slashed,
             ),
           ),
         ),
@@ -64,6 +66,32 @@ void main() {
         expect(find.byType(DivineIcon), findsOneWidget);
         expect(find.byType(SvgPicture), findsOneWidget);
         expect(find.byType(DivineIconButton), findsOneWidget);
+      });
+
+      testWidgets('strikes the icon through in its own color when slashed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            onPressed: () {},
+            type: DivineIconButtonType.ghostOverMedia,
+            slashed: true,
+          ),
+        );
+
+        final slash = tester.widget<DivineIconSlash>(
+          find.byType(DivineIconSlash),
+        );
+        expect(slash.slashed, isTrue);
+        expect(slash.color, VineTheme.onSurface);
+      });
+
+      testWidgets('draws the icon without a slash when slashed is null', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildTestWidget(onPressed: () {}));
+
+        expect(find.byType(DivineIconSlash), findsNothing);
       });
 
       testWidgets('applies semantic label', (tester) async {

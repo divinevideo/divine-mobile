@@ -76,6 +76,7 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
               semanticLabel: l10n.videoRecorderToggleGhostFrameLabel,
               semanticIdentifier: SemanticIds.cameraGhostFrameButton,
               semanticToggled: state.showLastClipOverlay,
+              slashed: !state.showLastClipOverlay,
               size: .small,
               type: .ghostSecondary,
               onPressed: () {

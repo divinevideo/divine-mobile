@@ -307,6 +307,9 @@ class _GhostFrameButton extends StatelessWidget {
       identifier: SemanticIds.cameraGhostFrameButton,
       sortKey: _ghostFrameReadingOrder,
       toggled: isVisible,
+      // Shows the state at a glance: the ghost frame has nothing to draw
+      // until the first clip is taken.
+      iconSlashed: !isVisible,
       onTap: () {
         final willEnable = !isVisible;
         context.read<VideoRecorderBloc>().add(
@@ -477,6 +480,7 @@ class _RailButton extends StatelessWidget {
     this.toggled,
     this.expanded,
     this.iconTurns,
+    this.iconSlashed,
     this.highlighted = false,
     super.key,
   });
@@ -511,6 +515,10 @@ class _RailButton extends StatelessWidget {
   /// changes; `null` leaves the icon as drawn.
   final double? iconTurns;
 
+  /// Strikes the icon through, animated when it changes, for a toggle whose
+  /// icon shows when it is off; `null` leaves the icon as drawn.
+  final bool? iconSlashed;
+
   /// Where a screen reader reads this control among the rail's controls.
   final OrdinalSortKey sortKey;
 
@@ -522,15 +530,23 @@ class _RailButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final alpha = onTap != null ? 255 : 100;
     final caption = this.caption;
+    final iconColor = (highlighted ? VineTheme.vineGreen : VineTheme.whiteText)
+        .withAlpha(alpha);
     // Drawn over the live preview, so it is re-rasterized on every camera
     // frame: a live tinted SVG is a colour-filter saveLayer each time, the
     // baked glyph is one image draw.
     Widget iconWidget = ShadowedDivineIcon(
       icon: icon,
-      color: (highlighted ? VineTheme.vineGreen : VineTheme.whiteText)
-          .withAlpha(alpha),
+      color: iconColor,
       shadows: const [],
     );
+    if (iconSlashed case final slashed?) {
+      iconWidget = DivineIconSlash(
+        slashed: slashed,
+        color: iconColor,
+        child: iconWidget,
+      );
+    }
     if (iconTurns case final turns?) {
       iconWidget = AnimatedRotation(
         turns: turns,
