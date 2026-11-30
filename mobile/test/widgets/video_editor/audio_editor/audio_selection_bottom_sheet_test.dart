@@ -4500,6 +4500,38 @@ void main() {
           expect(monitor.traces.single.attributes, {'outcome': 'abandoned'});
           expect(monitor.traces.single.stops, 1);
         });
+
+        testWidgets('times the search again on a tab with another order, and '
+            'only then', (tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              trendingSoundsAsync: AsyncValue.data(testSounds),
+              searchSource: SoundSearchSource.funnelcake,
+              pendingSearch: Completer(),
+              telemetry: telemetry,
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, 'rain');
+          await tester.pump(const Duration(seconds: 1));
+
+          // For you and Popular send the same search, so only New's order and
+          // the way back from it start a new one.
+          for (final tab in [
+            l10n.exploreTabPopular,
+            l10n.exploreTabNew,
+            l10n.exploreTabPopular,
+          ]) {
+            await tester.tap(find.text(tab));
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+
+          expect(monitor.traces, hasLength(3));
+          expect(monitor.traces[0].attributes, {'outcome': 'abandoned'});
+          expect(monitor.traces[1].attributes, {'outcome': 'abandoned'});
+          expect(monitor.traces[2].stops, 0);
+        });
       });
 
       group('picks', () {
