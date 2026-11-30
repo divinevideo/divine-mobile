@@ -199,6 +199,18 @@ Future<bool> confirmScheduledCancel(BuildContext context) async {
   return confirmed ?? false;
 }
 
+/// The context a row's follow-up sheets open from, once its actions sheet
+/// has closed.
+///
+/// Not the row's own: every drafts reload swaps the scroll view this section
+/// lives in for a spinner, which unmounts the row while its actions sheet is
+/// still open. The sheets open on the root navigator, which outlives it.
+BuildContext _sheetContextOutlivingRow(BuildContext rowContext) =>
+    Navigator.of(rowContext, rootNavigator: true).context;
+
+/// What the creator picked in a scheduled post's actions sheet.
+enum _ScheduledPostAction { retry, reschedule, publishNow, cancel }
+
 enum _SectionHeaderKind { scheduled, drafts }
 
 /// The small label that names a run of rows, with a rule under the last
@@ -348,7 +360,9 @@ class _ScheduledPostTile extends StatelessWidget {
   Future<void> _openActions(BuildContext context, String title) async {
     final l10n = context.l10n;
     final bloc = context.read<ScheduledPostsBloc>();
+    final sheetContext = _sheetContextOutlivingRow(context);
     final failed = item.status == ScheduledPostStatus.failed;
+    _ScheduledPostAction? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,
       title: Text(
@@ -362,27 +376,38 @@ class _ScheduledPostTile extends StatelessWidget {
           VineBottomSheetActionData(
             iconPath: DivineIconName.arrowsClockwise.assetPath,
             label: l10n.libraryScheduledActionRetry,
-            onTap: () => bloc.add(ScheduledPostsRetryRequested(item.eventId)),
+            onTap: () => chosen = .retry,
           ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.clockCountdown.assetPath,
           label: l10n.libraryScheduledActionReschedule,
-          onTap: () => _reschedule(context, bloc),
+          onTap: () => chosen = .reschedule,
         ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.paperPlaneTilt.assetPath,
           label: l10n.libraryScheduledActionPublishNow,
-          onTap: () =>
-              bloc.add(ScheduledPostsPublishNowRequested(item.eventId)),
+          onTap: () => chosen = .publishNow,
         ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.x.assetPath,
           label: l10n.libraryScheduledActionCancel,
           isDestructive: true,
-          onTap: () => _confirmCancel(context, bloc),
+          onTap: () => chosen = .cancel,
         ),
       ],
     );
+    final action = chosen;
+    if (action == null || !sheetContext.mounted) return;
+    switch (action) {
+      case .retry:
+        bloc.add(ScheduledPostsRetryRequested(item.eventId));
+      case .reschedule:
+        await _reschedule(sheetContext, bloc);
+      case .publishNow:
+        bloc.add(ScheduledPostsPublishNowRequested(item.eventId));
+      case .cancel:
+        await _confirmCancel(sheetContext, bloc);
+    }
   }
 
   Future<void> _reschedule(
@@ -446,6 +471,8 @@ class _RemotePostTile extends StatelessWidget {
   Future<void> _openActions(BuildContext context, String title) async {
     final l10n = context.l10n;
     final bloc = context.read<ScheduledPostsBloc>();
+    final sheetContext = _sheetContextOutlivingRow(context);
+    var cancel = false;
     await VineBottomSheetActionMenu.show(
       context: context,
       title: Text(
@@ -457,16 +484,16 @@ class _RemotePostTile extends StatelessWidget {
           iconPath: DivineIconName.x.assetPath,
           label: l10n.libraryScheduledActionCancel,
           isDestructive: true,
-          onTap: () async {
-            // Withdrawing is as final here as it is for a local row, and the
-            // creator cannot see what they are withdrawing — the relay gives
-            // no title. It asks the same question.
-            if (!await confirmScheduledCancel(context)) return;
-            bloc.add(ScheduledPostsCancelRemoteRequested(entry.eventId));
-          },
+          onTap: () => cancel = true,
         ),
       ],
     );
+    if (!cancel || !sheetContext.mounted) return;
+    // Withdrawing is as final here as it is for a local row, and the creator
+    // cannot see what they are withdrawing — the relay gives no title. It
+    // asks the same question.
+    if (!await confirmScheduledCancel(sheetContext)) return;
+    bloc.add(ScheduledPostsCancelRemoteRequested(entry.eventId));
   }
 }
 
