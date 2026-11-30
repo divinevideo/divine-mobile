@@ -18,12 +18,16 @@ Uint8List _chunk(String type, List<int> data) {
   return bytes;
 }
 
-Uint8List _orientedPng({bool littleEndian = false}) {
+Uint8List _orientedPng({bool littleEndian = false, int orientation = 6}) {
   final pixels = img.Image(width: 2, height: 3, numChannels: 4)
     ..setPixelRgba(0, 0, 255, 0, 0, 255)
+    ..setPixelRgba(1, 0, 0, 0, 255, 255)
+    ..setPixelRgba(0, 1, 255, 255, 0, 255)
+    ..setPixelRgba(1, 1, 0, 255, 255, 255)
+    ..setPixelRgba(0, 2, 255, 0, 255, 255)
     ..setPixelRgba(1, 2, 0, 255, 0, 255);
   final png = img.encodePng(pixels);
-  final exif = img.ExifData()..imageIfd.orientation = 6;
+  final exif = img.ExifData()..imageIfd.orientation = orientation;
   exif.imageIfd['ImageDescription'] = img.IfdValueAscii('synthetic-image');
   final buffer = img.OutputBuffer();
   exif.write(buffer);
@@ -47,7 +51,7 @@ Uint8List _orientedPng({bool littleEndian = false}) {
           0,
           0,
           0,
-          6,
+          orientation,
           0,
           0,
           0,
@@ -136,6 +140,43 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PNG sample and orientation preservation', () {
+    const red = 0xff0000;
+    const blue = 0x0000ff;
+    const yellow = 0xffff00;
+    const cyan = 0x00ffff;
+    const magenta = 0xff00ff;
+    const green = 0x00ff00;
+    const orientedColors = [
+      [red, blue, yellow, cyan, magenta, green],
+      [blue, red, cyan, yellow, green, magenta],
+      [green, magenta, cyan, yellow, blue, red],
+      [magenta, green, yellow, cyan, red, blue],
+      [red, yellow, magenta, blue, cyan, green],
+      [magenta, yellow, red, green, cyan, blue],
+      [green, cyan, blue, magenta, yellow, red],
+      [blue, cyan, green, red, yellow, magenta],
+    ];
+    for (var orientation = 1; orientation <= 8; orientation++) {
+      test('applies EXIF orientation $orientation on an odd-height image', () {
+        final result = ImageMetadataStripper.stripMetadataBytes(
+          bytes: _orientedPng(orientation: orientation),
+          filename: 'image.png',
+        );
+        final output = img.decodePng(result.bytes)!;
+        expect(output.width, orientation >= 5 ? 3 : 2);
+        expect(output.height, orientation >= 5 ? 2 : 3);
+        expect(
+          output
+              .map(
+                (p) => (p.r.toInt() << 16) | (p.g.toInt() << 8) | p.b.toInt(),
+              )
+              .toList(),
+          orientedColors[orientation - 1],
+        );
+        expect(output.exif.isEmpty, isTrue);
+      });
+    }
+
     test(
       'background failures remain typed instead of returning input',
       () async {
@@ -392,6 +433,33 @@ void main() {
           .setMockMethodCallHandler(channel, null);
       await directory.delete(recursive: true);
     });
+
+    test(
+      'rotates a single-row PNG by 180 degrees before dropping EXIF',
+      () async {
+        final source = img.Image(width: 2, height: 1, numChannels: 4)
+          ..setPixelRgba(0, 0, 255, 0, 0, 255)
+          ..setPixelRgba(1, 0, 0, 0, 255, 255);
+        final pixels = img.encodePng(source);
+        final buffer = img.OutputBuffer();
+        (img.ExifData()..imageIfd.orientation = 3).write(buffer);
+        final file = File('${directory.path}/image.png');
+        await file.writeAsBytes([
+          ...pixels.take(33),
+          ..._chunk('eXIf', buffer.getBytes()),
+          ...pixels.skip(33),
+        ]);
+        final result = await ImageMetadataStripper.stripMetadataInPlaceOrThrow(
+          file,
+        );
+        final output = img.decodePng(await result.readAsBytes())!;
+        expect(output.width, 2);
+        expect(output.height, 1);
+        expect(output.getPixel(0, 0).b, 255);
+        expect(output.getPixel(1, 0).r, 255);
+        expect(output.exif.isEmpty, isTrue);
+      },
+    );
 
     test(
       'keeps interlaced PNG key pixels transparent in the file path',

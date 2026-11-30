@@ -180,14 +180,18 @@ class ImageMetadataStripper {
         if (pngExif != null) decoded.exif = pngExif;
         _restorePngTransparency(decoded, decoder.info);
       }
-      final oriented = img
-          .bakeOrientation(decoded)
-          .convert(
-            format: isPng && decoded.format == img.Format.uint16
-                ? img.Format.uint16
-                : img.Format.uint8,
-            numChannels: 4,
-          );
+      // image 4.7.2's combined flip skips an odd middle row. Its copy rotation
+      // visits every pixel, including a single-row image.
+      final oriented =
+          (decoded.exif.imageIfd.orientation == 3
+                  ? img.copyRotate(decoded, angle: 180)
+                  : img.bakeOrientation(decoded))
+              .convert(
+                format: isPng && decoded.format == img.Format.uint16
+                    ? img.Format.uint16
+                    : img.Format.uint8,
+                numChannels: 4,
+              );
       final pixels = oriented.getBytes(order: img.ChannelOrder.rgba);
       // Image.from/clone retain metadata; construct from pixel bytes instead.
       final clean = img.Image.fromBytes(
