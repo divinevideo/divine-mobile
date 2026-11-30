@@ -1754,12 +1754,12 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => '发送';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '发送给$name';
   }
+
+  @override
+  String get shareRecipientGestureHint => '轻点即可发送，长按可添加留言。';
 
   @override
   String get shareMessageHint => '附上一句话（可选）...';
@@ -1994,6 +1994,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return '第 $episode 集';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return '第 $episode 集';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2194,6 +2204,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => '转发自';
+
+  @override
+  String get metadataInListsLabel => '所在列表';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '还有 $count 个',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => '查看全部';
+
+  @override
+  String get videoListsTitle => '包含此视频的列表';
+
+  @override
+  String get videoListsEmpty => '未找到公开列表';
+
+  @override
+  String get videoListsIncomplete => '显示最近更新的列表。';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9282,6 +9317,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '色调';
 
   @override
+  String get videoEditorFilterSettingsOpen => '滤镜设置';
+
+  @override
+  String get videoEditorFilterLightTitle => '光线';
+
+  @override
+  String get videoEditorFilterLightReset => '重置光线';
+
+  @override
+  String get videoEditorFilterColorReset => '重置颜色';
+
+  @override
+  String get videoEditorFilterOverlayTitle => '叠加';
+
+  @override
+  String get videoEditorFilterOverlayReset => '重置叠加';
+
+  @override
+  String get videoEditorFilterCastTitle => '偏色';
+
+  @override
+  String get videoEditorFilterCastReset => '重置偏色';
+
+  @override
+  String get videoEditorFilterBalanceTitle => '色彩平衡';
+
+  @override
+  String get videoEditorFilterBalanceReset => '重置色彩平衡';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => '数量';
 
   @override
@@ -9522,6 +9592,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波长';
+
+  @override
+  String get videoEditorEffectSettingStrength => '强度';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -16460,4 +16533,28 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get emailConfirmationCapReached => '新账号每小时的上限就是这些。确认邮箱即可解除限制。';
+
+  @override
+  String get findPeopleTitle => '寻找用户';
+
+  @override
+  String get findPeopleDescription => '关注活跃创作者和已恢复的 Vine 存档。';
+
+  @override
+  String get findPeopleSuggested => '为你推荐';
+
+  @override
+  String get findPeopleArchive => '已恢复的 Vine 存档';
+
+  @override
+  String get findPeopleEmpty => '暂时没有更多推荐。试着搜索某个人吧。';
+
+  @override
+  String get findPeopleDismiss => '忽略推荐';
+
+  @override
+  String get findPeopleLoadMore => '加载更多';
+
+  @override
+  String get findPeopleContinueWatching => '继续观看';
 }

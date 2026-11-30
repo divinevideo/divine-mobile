@@ -298,6 +298,19 @@ void main() {
         expect(container.read(videoEditorProvider).tags, contains('manual'));
       });
 
+      test('keeps a manually added tag when the caption types through its '
+          'hashtag', () {
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..updateMetadata(tags: {'cat'})
+          ..updateMetadata(description: '#cat')
+          ..updateMetadata(description: '#cats');
+
+        expect(container.read(videoEditorProvider).tags, {'cat', 'cats'});
+
+        notifier.updateMetadata(description: '');
+        expect(container.read(videoEditorProvider).tags, {'cat'});
+      });
+
       test('extracts hashtag from title field', () {
         final notifier = container.read(videoEditorProvider.notifier);
 
@@ -2767,6 +2780,34 @@ void main() {
       expect(container.read(videoEditorProvider).tags, equals({'funny'}));
     });
 
+    test(
+      'keeps all legacy tags through metadata edits and explicit removals',
+      () {
+        final tags = {for (var i = 0; i < 15; i++) 'tag$i'};
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..initFromPublishedVideo(buildVideo(hashtags: tags.toList()));
+        expect(container.read(videoEditorProvider).tags, tags);
+
+        notifier.updateMetadata(title: 'Retitled', description: 'New caption');
+        expect(container.read(videoEditorProvider).tags, tags);
+
+        final remaining = tags.difference({'tag0'});
+        notifier.updateMetadata(tags: remaining);
+        expect(container.read(videoEditorProvider).tags, remaining);
+
+        notifier.updateMetadata(description: 'New caption #newtag');
+        expect(container.read(videoEditorProvider).tags, remaining);
+
+        final roomForOne = tags.skip(6).toSet();
+        notifier.updateMetadata(tags: roomForOne);
+        notifier.updateMetadata(tags: {...roomForOne, 'replacement'});
+        expect(container.read(videoEditorProvider).tags, {
+          ...roomForOne,
+          'replacement',
+        });
+      },
+    );
+
     test('drops a mixed-case tag once the caption loses its hashtag', () {
       final notifier = container.read(videoEditorProvider.notifier)
         ..initFromPublishedVideo(
@@ -2776,6 +2817,20 @@ void main() {
       notifier.updateMetadata(description: 'meet');
 
       expect(container.read(videoEditorProvider).tags, isEmpty);
+    });
+
+    test('keeps a tag the video had when the caption types through its '
+        'hashtag', () {
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..initFromPublishedVideo(
+          buildVideo(content: 'meet #tag10', hashtags: ['tag1', 'tag10']),
+        );
+
+      notifier
+        ..updateMetadata(description: 'meet #tag1')
+        ..updateMetadata(description: 'meet #tag10');
+
+      expect(container.read(videoEditorProvider).tags, {'tag1', 'tag10'});
     });
 
     test('seeds allowAudioReuse from live nostrEventTags', () {
@@ -3325,6 +3380,36 @@ void main() {
 
         expect(result, isTrue);
         expect(container.read(videoEditorProvider).tags, equals({'funny'}));
+      });
+
+      test('drops a restored tag once the caption loses its hashtag', () async {
+        final draft = DivineVideoDraft.create(
+          id: 'draft-1',
+          clips: [
+            DivineVideoClip(
+              id: 'present',
+              video: EditorVideo.file(clipVideoPath),
+              thumbnailPath: clipThumbnailPath,
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime.now(),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'Title',
+          description: 'meet #funny',
+          hashtags: {'funny', 'manual'},
+          selectedApproach: 'video',
+        );
+        when(
+          () => mockDraftStorage.getDraftById('draft-1'),
+        ).thenAnswer((_) async => draft);
+        final notifier = container.read(videoEditorProvider.notifier);
+        expect(await notifier.restoreDraft('draft-1'), isTrue);
+
+        notifier.updateMetadata(description: 'meet');
+
+        expect(container.read(videoEditorProvider).tags, {'manual'});
       });
 
       test(

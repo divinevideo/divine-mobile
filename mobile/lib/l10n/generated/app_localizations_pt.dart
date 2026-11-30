@@ -1911,12 +1911,13 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Enviar';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Enviar para $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Toque para enviar. Toque e segure para adicionar uma mensagem.';
 
   @override
   String get shareMessageHint => 'Adicione uma mensagem opcional...';
@@ -2167,6 +2168,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ep. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Episódio $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2378,6 +2389,34 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Repostado por';
+
+  @override
+  String get metadataInListsLabel => 'Em listas';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count mais',
+      many: '+$count mais',
+      one: '+$count mais',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Ver todas';
+
+  @override
+  String get videoListsTitle => 'Listas com este vídeo';
+
+  @override
+  String get videoListsEmpty => 'Nenhuma lista pública encontrada';
+
+  @override
+  String get videoListsIncomplete =>
+      'Mostrando as listas atualizadas mais recentemente.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9923,6 +9962,41 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tons';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Ajustes do filtro';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Luz';
+
+  @override
+  String get videoEditorFilterLightReset => 'Redefinir luz';
+
+  @override
+  String get videoEditorFilterColorReset => 'Redefinir cor';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Sobreposição';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Redefinir sobreposição';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Dominante de cor';
+
+  @override
+  String get videoEditorFilterCastReset => 'Redefinir dominante de cor';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Equilíbrio de cor';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Redefinir equilíbrio de cor';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Quantidade';
 
   @override
@@ -10166,6 +10240,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Comprimento de onda';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Intensidade';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17633,4 +17710,30 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Esse é o limite por hora para contas novas. Confirme seu e-mail para liberar.';
+
+  @override
+  String get findPeopleTitle => 'Encontrar pessoas';
+
+  @override
+  String get findPeopleDescription =>
+      'Siga criadores ativos e arquivos restaurados do Vine.';
+
+  @override
+  String get findPeopleSuggested => 'Sugestão para você';
+
+  @override
+  String get findPeopleArchive => 'Arquivo restaurado do Vine';
+
+  @override
+  String get findPeopleEmpty =>
+      'Não há mais sugestões por enquanto. Tente procurar alguém.';
+
+  @override
+  String get findPeopleDismiss => 'Dispensar sugestão';
+
+  @override
+  String get findPeopleLoadMore => 'Carregar mais';
+
+  @override
+  String get findPeopleContinueWatching => 'Continuar assistindo';
 }

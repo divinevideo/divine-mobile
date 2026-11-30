@@ -59,7 +59,7 @@ class VideoPlaybackStatusCubit extends Cubit<VideoPlaybackStatusState> {
     return true;
   }
 
-  /// Marks that authenticated playback retry still failed for [eventId].
+  /// Marks that a signed retry for [eventId] got a 401 or 404.
   void markAuthRetryExhausted(String eventId) {
     if (state.hasAuthRetryExhausted(eventId)) return;
     emit(state.withAuthRetryExhausted(eventId));

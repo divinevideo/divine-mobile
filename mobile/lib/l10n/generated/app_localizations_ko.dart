@@ -1750,12 +1750,12 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => '보내기';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '$name에게 보내기';
   }
+
+  @override
+  String get shareRecipientGestureHint => '탭하면 전송돼요. 길게 누르면 메시지를 추가할 수 있어요.';
 
   @override
   String get shareMessageHint => '메시지 추가 (선택)...';
@@ -1992,6 +1992,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return '$episode화';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return '$episode화';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2193,6 +2203,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => '리포스트';
+
+  @override
+  String get metadataInListsLabel => '포함된 목록';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '외 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => '모두 보기';
+
+  @override
+  String get videoListsTitle => '이 동영상이 포함된 목록';
+
+  @override
+  String get videoListsEmpty => '공개 목록이 없습니다';
+
+  @override
+  String get videoListsIncomplete => '최근에 업데이트된 목록을 표시합니다.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9387,6 +9422,41 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '틴트';
 
   @override
+  String get videoEditorFilterSettingsOpen => '필터 설정';
+
+  @override
+  String get videoEditorFilterLightTitle => '라이트';
+
+  @override
+  String get videoEditorFilterLightReset => '라이트 초기화';
+
+  @override
+  String get videoEditorFilterColorReset => '컬러 초기화';
+
+  @override
+  String get videoEditorFilterOverlayTitle => '오버레이';
+
+  @override
+  String get videoEditorFilterOverlayReset => '오버레이 초기화';
+
+  @override
+  String get videoEditorFilterCastTitle => '색조';
+
+  @override
+  String get videoEditorFilterCastReset => '색조 초기화';
+
+  @override
+  String get videoEditorFilterBalanceTitle => '컬러 밸런스';
+
+  @override
+  String get videoEditorFilterBalanceReset => '컬러 밸런스 초기화';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => '개수';
 
   @override
@@ -9627,6 +9697,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '파장';
+
+  @override
+  String get videoEditorEffectSettingStrength => '강도';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -16679,4 +16752,28 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       '새 계정의 시간당 한도에 도달했어요. 이메일을 인증하면 한도가 풀려요.';
+
+  @override
+  String get findPeopleTitle => '사람 찾기';
+
+  @override
+  String get findPeopleDescription => '활동 중인 크리에이터와 복원된 Vine 아카이브를 팔로우하세요.';
+
+  @override
+  String get findPeopleSuggested => '추천 사용자';
+
+  @override
+  String get findPeopleArchive => '복원된 Vine 아카이브';
+
+  @override
+  String get findPeopleEmpty => '지금은 더 이상 추천이 없어요. 사람을 검색해 보세요.';
+
+  @override
+  String get findPeopleDismiss => '추천 숨기기';
+
+  @override
+  String get findPeopleLoadMore => '더 불러오기';
+
+  @override
+  String get findPeopleContinueWatching => '계속 시청하기';
 }

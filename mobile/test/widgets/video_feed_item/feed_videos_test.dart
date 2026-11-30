@@ -220,8 +220,14 @@ VideoEvent _makeVideo({
 // ---------------------------------------------------------------------------
 
 extension _PlaybackCubitStub on _MockVideoPlaybackStatusCubit {
-  void stub(PlaybackStatus status, String videoId) {
-    final baseState = VideoPlaybackStatusState();
+  void stub(
+    PlaybackStatus status,
+    String videoId, {
+    bool authRetryExhausted = false,
+  }) {
+    final baseState = authRetryExhausted
+        ? VideoPlaybackStatusState().withAuthRetryExhausted(videoId)
+        : VideoPlaybackStatusState();
     when(() => state).thenReturn(
       status == PlaybackStatus.ready
           ? baseState
@@ -867,6 +873,39 @@ void main() {
         await tester.pump();
 
         expect(find.byType(ModeratedContentOverlay), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'does not offer Verify age once a signed retry was exhausted',
+      (tester) async {
+        final video = _makeVideo();
+        final cubit = _MockVideoPlaybackStatusCubit()
+          ..stub(
+            PlaybackStatus.ageRestricted,
+            video.id,
+            authRetryExhausted: true,
+          );
+
+        await _pumpFeedVideos(
+          tester,
+          videos: [video],
+          videoPlaybackStatusCubit: cubit,
+        );
+        await tester.pump();
+
+        final overlay = tester.widget<ModeratedContentOverlay>(
+          find.byType(ModeratedContentOverlay),
+        );
+        expect(overlay.status, PlaybackStatus.unavailable);
+        expect(overlay.onVerifyAge, isNull);
+        expect(
+          find.text(
+            lookupAppLocalizations(const Locale('en'))
+                .videoErrorVerifyAgeButton,
+          ),
+          findsNothing,
+        );
       },
     );
 

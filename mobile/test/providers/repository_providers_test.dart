@@ -1,7 +1,8 @@
 // ABOUTME: Tests for the repository Riverpod providers.
 // ABOUTME: Pins the vanish-source priming that keeps #8208 from regressing
 // ABOUTME: and the contact-list flush when relays come back (#8331), and
-// ABOUTME: that a disposed container's curated-list sync stays quiet (#10288).
+// ABOUTME: that a disposed container's curated-list sync stays quiet (#10288),
+// ABOUTME: and that a series append drops the repository's cached series.
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,6 +12,8 @@ import 'package:comments_repository/comments_repository.dart'
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart'
     show ContentPolicyEngine, ContentPolicyState;
+import 'package:curated_list_repository/curated_list_repository.dart'
+    show CuratedListRepository;
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,6 +81,9 @@ class _MockFollowRepository extends Mock implements FollowRepository {}
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockAppDatabase extends Mock implements AppDatabase {}
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
 
 class _MockUserProfilesDao extends Mock implements UserProfilesDao {}
 
@@ -803,6 +809,82 @@ void main() {
 
           expect(prefs.getString(CuratedListService.listsStorageKey), isNull);
         });
+      },
+    );
+  });
+
+  group('curatedListsStateProvider series appends', () {
+    late SharedPreferences prefs;
+    late _MockCuratedListRepository repository;
+
+    setUpAll(() => registerFallbackValue(<Filter>[]));
+
+    setUp(() async {
+      final now = DateTime(2026, 11, 28);
+      final series = CuratedList(
+        id: 'road-trip',
+        name: 'Road trip',
+        videoEventIds: const [],
+        pubkey: pubkey,
+        createdAt: now,
+        updatedAt: now,
+        playOrder: PlayOrder.manual,
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+        nostrEventId: 'f' * 64,
+      );
+      SharedPreferences.setMockInitialValues({
+        CuratedListService.listsStorageKey: jsonEncode([series.toJson()]),
+      });
+      prefs = await SharedPreferences.getInstance();
+      repository = _MockCuratedListRepository();
+      when(() => repository.forgetSeries(any())).thenAnswer((_) async {});
+    });
+
+    test(
+      'forgets the repository copy of the series an episode joined',
+      () async {
+        final auth = _MockAuthService();
+        when(() => auth.isAuthenticated).thenReturn(true);
+        when(() => auth.currentPublicKeyHex).thenReturn(pubkey);
+        when(
+          () => auth.accountActivationChanges,
+        ).thenAnswer((_) => const Stream.empty());
+        await stubCommittedListAccount(auth: auth, preferences: prefs);
+        final client = _MockNostrClient();
+        stubListPublishing(client: client, auth: auth, pubkey: pubkey);
+        when(
+          () => client.subscribe(
+            any(),
+            closeOnEose: true,
+            onEose: any(named: 'onEose'),
+          ),
+        ).thenAnswer((_) => const Stream.empty());
+        final container = ProviderContainer(
+          overrides: [
+            nostrServiceProvider.overrideWithValue(client),
+            authServiceProvider.overrideWithValue(auth),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            curatedListRepositoryProvider.overrideWithValue(repository),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.listen(curatedListsStateProvider, (_, _) {});
+        await container.read(curatedListsStateProvider.future);
+        final service = container
+            .read(curatedListsStateProvider.notifier)
+            .service!;
+
+        final result = await service.appendToSeries(
+          'road-trip',
+          '34236:$pubkey:episode-1',
+        );
+
+        expect(result, isA<SeriesEpisodeAppended>());
+        verify(
+          () => repository.forgetSeries('30005:$pubkey:road-trip'),
+        ).called(1);
       },
     );
   });

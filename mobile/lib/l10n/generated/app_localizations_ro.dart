@@ -1945,12 +1945,13 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Trimite';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Trimite către $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Atinge pentru a trimite. Ține apăsat pentru a adăuga un mesaj.';
 
   @override
   String get shareMessageHint => 'Adaugă un mesaj opțional...';
@@ -2202,6 +2203,16 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ep. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Episodul $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2412,6 +2423,34 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Redistribuit de';
+
+  @override
+  String get metadataInListsLabel => 'În liste';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'încă $count',
+      few: 'încă $count',
+      one: 'încă $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Vezi toate';
+
+  @override
+  String get videoListsTitle => 'Liste cu acest videoclip';
+
+  @override
+  String get videoListsEmpty => 'Nu s-au găsit liste publice';
+
+  @override
+  String get videoListsIncomplete =>
+      'Se afișează listele actualizate cel mai recent.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -10049,6 +10088,41 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Nuanțe';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Setări filtru';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Lumină';
+
+  @override
+  String get videoEditorFilterLightReset => 'Resetează lumina';
+
+  @override
+  String get videoEditorFilterColorReset => 'Resetează culoarea';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Suprapunere';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Resetează suprapunerea';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Dominantă de culoare';
+
+  @override
+  String get videoEditorFilterCastReset => 'Resetează dominanta de culoare';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Balans de culoare';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Resetează balansul de culoare';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Număr';
 
   @override
@@ -10292,6 +10366,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Lungime de undă';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Intensitate';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17791,4 +17868,30 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Asta e limita pe oră pentru conturile noi. Confirmă-ți emailul ca s-o ridici.';
+
+  @override
+  String get findPeopleTitle => 'Găsește oameni';
+
+  @override
+  String get findPeopleDescription =>
+      'Urmărește creatori activi și arhive Vine restaurate.';
+
+  @override
+  String get findPeopleSuggested => 'Sugestie pentru tine';
+
+  @override
+  String get findPeopleArchive => 'Arhivă Vine restaurată';
+
+  @override
+  String get findPeopleEmpty =>
+      'Nu mai sunt sugestii acum. Încearcă să cauți pe cineva.';
+
+  @override
+  String get findPeopleDismiss => 'Ascunde sugestia';
+
+  @override
+  String get findPeopleLoadMore => 'Încarcă mai mult';
+
+  @override
+  String get findPeopleContinueWatching => 'Continuă vizionarea';
 }

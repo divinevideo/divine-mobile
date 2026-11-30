@@ -1895,12 +1895,13 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'بھیجیں';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '$name کو بھیجیں';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'بھیجنے کے لیے تھپتھپائیں۔ پیغام شامل کرنے کے لیے دبا کر رکھیں۔';
 
   @override
   String get shareMessageHint => 'اختیاری پیغام شامل کریں...';
@@ -2146,6 +2147,16 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'قسط $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'قسط $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2351,6 +2362,33 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'ریپوسٹ کرنے والے';
+
+  @override
+  String get metadataInListsLabel => 'فہرستوں میں';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count مزید',
+      one: '+$count مزید',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'سب دیکھیں';
+
+  @override
+  String get videoListsTitle => 'اس ویڈیو والی فہرستیں';
+
+  @override
+  String get videoListsEmpty => 'کوئی عوامی فہرست نہیں ملی';
+
+  @override
+  String get videoListsIncomplete =>
+      'حال ہی میں اپ ڈیٹ ہونے والی فہرستیں دکھائی جا رہی ہیں۔';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9833,6 +9871,41 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'رنگ';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'فلٹر کی ترتیبات';
+
+  @override
+  String get videoEditorFilterLightTitle => 'روشنی';
+
+  @override
+  String get videoEditorFilterLightReset => 'روشنی ری سیٹ کریں';
+
+  @override
+  String get videoEditorFilterColorReset => 'رنگ ری سیٹ کریں';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'اوورلے';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'اوورلے ری سیٹ کریں';
+
+  @override
+  String get videoEditorFilterCastTitle => 'رنگ کی جھلک';
+
+  @override
+  String get videoEditorFilterCastReset => 'رنگ کی جھلک ری سیٹ کریں';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'رنگوں کا توازن';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'رنگوں کا توازن ری سیٹ کریں';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'تعداد';
 
   @override
@@ -10076,6 +10149,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'لہر کی لمبائی';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'شدت';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17457,4 +17533,30 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'نئے اکاؤنٹس کے لیے فی گھنٹہ کی حد یہی ہے۔ یہ حد ختم کرنے کے لیے اپنی ای میل کی تصدیق کریں۔';
+
+  @override
+  String get findPeopleTitle => 'لوگوں کو تلاش کریں';
+
+  @override
+  String get findPeopleDescription =>
+      'فعال تخلیق کاروں اور بحال شدہ Vine آرکائیوز کو فالو کریں۔';
+
+  @override
+  String get findPeopleSuggested => 'آپ کے لیے تجویز کردہ';
+
+  @override
+  String get findPeopleArchive => 'بحال شدہ Vine آرکائیو';
+
+  @override
+  String get findPeopleEmpty =>
+      'فی الحال مزید تجاویز نہیں ہیں۔ کسی کو تلاش کر کے دیکھیں۔';
+
+  @override
+  String get findPeopleDismiss => 'تجویز ہٹائیں';
+
+  @override
+  String get findPeopleLoadMore => 'مزید لوڈ کریں';
+
+  @override
+  String get findPeopleContinueWatching => 'دیکھنا جاری رکھیں';
 }

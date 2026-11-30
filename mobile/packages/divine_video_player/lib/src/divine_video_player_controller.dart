@@ -79,8 +79,8 @@ class DivineVideoPlayerController {
   /// [bufferProfile] caps how much media each native player buffers into
   /// memory. Defaults to [VideoBufferProfile.full] (platform defaults);
   /// short-form many-player surfaces like the feed should pass
-  /// [VideoBufferProfile.feed] to bound per-player heap use. Only Android
-  /// acts on it today. See [VideoBufferProfile].
+  /// [VideoBufferProfile.feed] to bound read-ahead on Android and Apple
+  /// platforms.
   ///
   /// [exclusivePlayback] opts this controller into the app-wide rule that
   /// only one video plays at a time. Defaults to `true`, which is right for
@@ -472,6 +472,7 @@ class DivineVideoPlayerController {
         await _disposePlayer();
         return;
       }
+      _supportsSurfaceActivity = result?['surfaceActivitySupported'] == true;
       _supportsPlaybackTelemetry =
           result?['playbackTelemetrySupported'] == true;
       if ((useTexture || _isWindows) && result != null) {
@@ -515,6 +516,7 @@ class DivineVideoPlayerController {
       _playbackNetworkEvents.stream;
 
   bool _supportsPlaybackTelemetry = false;
+  bool _supportsSurfaceActivity = false;
 
   /// Native binary supports measured callbacks and correlation revocation.
   /// Older binaries fail closed, including when applying a Dart-only update.
@@ -671,6 +673,16 @@ class DivineVideoPlayerController {
 
   static Map<String, dynamic>? _equalizerMap(AudioEqualizer? equalizer) =>
       equalizer == null || equalizer.isFlat ? null : equalizer.toMap();
+
+  /// Whether this player's surface should repaint when the app foregrounds.
+  /// Standalone players are active by default.
+  Future<void> setSurfaceActive({required bool active}) async {
+    _ensureInitialized();
+    if (!_supportsSurfaceActivity) return;
+    await _methodChannel.invokeMethod<void>('setSurfaceActive', {
+      'active': active,
+    });
+  }
 
   /// Sets the volume (0.0 silent, 1.0 full).
   Future<void> setVolume(double volume) async {

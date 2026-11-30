@@ -61,6 +61,9 @@ class DraftsTab extends StatelessWidget {
   }
 }
 
+/// What the person picked in a draft's options sheet.
+enum _DraftOption { post, share, edit, duplicate, convertToClip, delete }
+
 class _DraftsList extends ConsumerWidget {
   const _DraftsList({required this.showRecordButton, this.scheduled});
 
@@ -161,7 +164,11 @@ class _DraftsList extends ConsumerWidget {
               else ...[
                 SliverList.builder(
                   itemCount: drafts.length,
-                  itemBuilder: (context, index) {
+                  // The actions get the list's context, not the item
+                  // builder's: that one belongs to this sliver, which the
+                  // next reload replaces even while a draft's options sheet
+                  // is still open.
+                  itemBuilder: (_, index) {
                     final draft = drafts[index];
                     return DraftListTile(
                       draft: draft,
@@ -186,7 +193,7 @@ class _DraftsList extends ConsumerWidget {
     WidgetRef ref,
     DraftSummary draft,
   ) async {
-    var shareDraft = false;
+    _DraftOption? chosen;
     await VineBottomSheetActionMenu.show(
       context: context,
       title: DraftListTile(draft: draft, enableShrink: true),
@@ -195,40 +202,55 @@ class _DraftsList extends ConsumerWidget {
           VineBottomSheetActionData(
             iconPath: DivineIconName.paperPlaneTilt.assetPath,
             label: context.l10n.libraryDraftActionPost,
-            onTap: () => _postDraft(context, ref, draft),
+            onTap: () => chosen = .post,
           ),
         if (!kIsWeb && draft.canPost)
           VineBottomSheetActionData(
             iconPath: DivineIconName.chatCircle.assetPath,
             label: context.l10n.libraryDraftActionShare,
-            onTap: () => shareDraft = true,
+            onTap: () => chosen = .share,
           ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.pencilSimple.assetPath,
           label: context.l10n.libraryDraftActionEdit,
-          onTap: () => _openDraft(context, ref, draft),
+          onTap: () => chosen = .edit,
         ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.copySimple.assetPath,
           label: context.l10n.libraryDraftActionDuplicate,
-          onTap: () => _duplicateDraft(context, draft),
+          onTap: () => chosen = .duplicate,
         ),
         if (draft.canPost)
           VineBottomSheetActionData(
             iconPath: DivineIconName.filmSlate.assetPath,
             label: context.l10n.libraryDraftActionConvertToClip,
-            onTap: () => _convertDraftToClip(context, draft),
+            onTap: () => chosen = .convertToClip,
           ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.trash.assetPath,
           label: context.l10n.libraryDraftActionDelete,
           isDestructive: true,
-          onTap: () => _deleteDraft(context, ref, draft),
+          onTap: () => chosen = .delete,
         ),
       ],
     );
-    if (shareDraft && context.mounted) {
-      await showDraftDmShare(context, ref, draft.id);
+    // Acts once the sheet is gone, and only while the list that opened it
+    // still exists.
+    final option = chosen;
+    if (option == null || !context.mounted) return;
+    switch (option) {
+      case .post:
+        await _postDraft(context, ref, draft);
+      case .share:
+        await showDraftDmShare(context, ref, draft.id);
+      case .edit:
+        await _openDraft(context, ref, draft);
+      case .duplicate:
+        _duplicateDraft(context, draft);
+      case .convertToClip:
+        _convertDraftToClip(context, draft);
+      case .delete:
+        await _deleteDraft(context, ref, draft);
     }
   }
 

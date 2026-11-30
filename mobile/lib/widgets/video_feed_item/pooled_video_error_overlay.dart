@@ -53,7 +53,7 @@ class PooledVideoErrorOverlay extends ConsumerStatefulWidget {
   /// button's loading state (which also disables it, preventing double taps).
   final bool isVerifying;
 
-  /// Whether authenticated retry already failed for this video in this session.
+  /// Whether a signed retry got a 401 or 404 for this video in this session.
   final bool isAuthRetryExhausted;
 
   /// Whether the account is a protected minor and cannot unlock adult media.

@@ -1,4 +1,4 @@
-// ABOUTME: Rules every published video's hashtags follow: length, count,
+// ABOUTME: Hashtag rules: length, the count a new publish may carry,
 // ABOUTME: separators and lowercase normalization, plus fallback suggestions.
 
 /// The hashtag rules shared by the editor, publishing and suggestions.
@@ -6,7 +6,10 @@ class HashtagExtractor {
   /// Maximum allowed length for a single hashtag.
   static const int maxHashtagLength = 50;
 
-  /// Maximum number of hashtags a single video may carry.
+  /// Maximum number of hashtags a new video may carry.
+  ///
+  /// An edit can retain valid tags above this limit from older builds or
+  /// other clients. A new tag needs room within the limit.
   static const int maxHashtagsPerVideo = 10;
 
   /// Separators between hashtags in typed or pasted text: any whitespace
@@ -35,17 +38,16 @@ class HashtagExtractor {
     return isWithinLengthLimit(tag) ? tag : null;
   }
 
-  /// Normalizes every tag with [normalizeVideoHashtag], drops invalid ones
-  /// and duplicates, and keeps at most [maxHashtagsPerVideo], in order.
-  static List<String> normalizeVideoHashtags(Iterable<String> rawTags) {
-    final result = <String>{};
-    for (final raw in rawTags) {
-      if (result.length >= maxHashtagsPerVideo) break;
-      final tag = normalizeVideoHashtag(raw);
-      if (tag != null) result.add(tag);
-    }
-    return result.toList();
-  }
+  /// Normalizes every tag with [normalizeVideoHashtag], dropping invalid ones
+  /// and duplicates, in order, with no count limit.
+  ///
+  /// Editing uses this to retain valid tags above [maxHashtagsPerVideo].
+  static List<String> normalizeHashtags(Iterable<String> rawTags) =>
+      rawTags.map(normalizeVideoHashtag).whereType<String>().toSet().toList();
+
+  /// Applies the new-publish limit to the result of [normalizeHashtags].
+  static List<String> normalizeVideoHashtags(Iterable<String> rawTags) =>
+      normalizeHashtags(rawTags).take(maxHashtagsPerVideo).toList();
 
   /// Common hashtags for Divine content, used as a fallback when the
   /// Funnelcake API is unavailable.

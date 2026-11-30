@@ -79,6 +79,8 @@ TagsPickerInputParseResult parseTagsPickerInput({
 /// Responsibilities:
 ///   * normalize, deduplicate and cap tokens before adding them to
 ///     [TagsPickerState.selectedTags], using the [HashtagExtractor] rules
+///   * normalize and deduplicate the initial tags without applying the count
+///     limit, so valid legacy tags above the limit stay available for editing
 ///   * debounce-restart hashtag search requests against [HashtagRepository]
 ///   * filter the resulting suggestions against already-selected tags
 class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
@@ -89,7 +91,7 @@ class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
   }) : _hashtagRepository = hashtagRepository,
        super(
          TagsPickerState(
-           selectedTags: HashtagExtractor.normalizeVideoHashtags(
+           selectedTags: HashtagExtractor.normalizeHashtags(
              initialTags,
            ).toSet(),
            stickerTags: stickerTags,

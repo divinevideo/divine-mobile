@@ -1850,12 +1850,12 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'ይላኩ';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'ወደ $name ላክ';
   }
+
+  @override
+  String get shareRecipientGestureHint => 'ለመላክ ይንኩ። መልእክት ለመጨመር ተጭነው ይያዙ።';
 
   @override
   String get shareMessageHint => 'አማራጭ መልእክት አክል...';
@@ -2097,6 +2097,16 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'ክፍል $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'ክፍል $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2298,6 +2308,32 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'በድጋሚ የተለጠፈው በ';
+
+  @override
+  String get metadataInListsLabel => 'በዝርዝሮች ውስጥ';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ተጨማሪ',
+      one: '+$count ተጨማሪ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String get videoListsTitle => 'ይህ ቪዲዮ ያለባቸው ዝርዝሮች';
+
+  @override
+  String get videoListsEmpty => 'ምንም ይፋዊ ዝርዝሮች አልተገኙም';
+
+  @override
+  String get videoListsIncomplete => 'በቅርብ የተዘመኑት ዝርዝሮች እየታዩ ነው።';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9612,6 +9648,41 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ቀለሞች';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'የማጣሪያ ቅንብሮች';
+
+  @override
+  String get videoEditorFilterLightTitle => 'ብርሃን';
+
+  @override
+  String get videoEditorFilterLightReset => 'ብርሃንን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterColorReset => 'ቀለምን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'ተደራቢ';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'ተደራቢን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterCastTitle => 'የቀለም ቅልም';
+
+  @override
+  String get videoEditorFilterCastReset => 'የቀለም ቅልምን ዳግም አስጀምር';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'የቀለም ሚዛን';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'የቀለም ሚዛንን ዳግም አስጀምር';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'ብዛት';
 
   @override
@@ -9852,6 +9923,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'የሞገድ ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'ጥንካሬ';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17038,4 +17112,28 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'ለአዲስ መለያዎች የሰዓት ገደቡ ይህ ነው። ገደቡን ለማንሳት ኢሜይልዎን ያረጋግጡ።';
+
+  @override
+  String get findPeopleTitle => 'ሰዎችን ፈልግ';
+
+  @override
+  String get findPeopleDescription => 'ንቁ ፈጣሪዎችን እና የተመለሱ የVine ማህደሮችን ተከተል።';
+
+  @override
+  String get findPeopleSuggested => 'ለእርስዎ የተጠቆመ';
+
+  @override
+  String get findPeopleArchive => 'የተመለሰ የVine ማህደር';
+
+  @override
+  String get findPeopleEmpty => 'አሁን ተጨማሪ ጥቆማዎች የሉም። አንድ ሰው ለመፈለግ ይሞክሩ።';
+
+  @override
+  String get findPeopleDismiss => 'ጥቆማውን አስወግድ';
+
+  @override
+  String get findPeopleLoadMore => 'ተጨማሪ ጫን';
+
+  @override
+  String get findPeopleContinueWatching => 'መመልከትዎን ይቀጥሉ';
 }

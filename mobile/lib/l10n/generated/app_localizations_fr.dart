@@ -1930,12 +1930,13 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Envoyer';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Envoyer à $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Appuie pour envoyer. Maintiens appuyé pour ajouter un message.';
 
   @override
   String get shareMessageHint => 'Ajouter un message (facultatif)...';
@@ -2188,6 +2189,16 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ép. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Épisode $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2399,6 +2410,34 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Reposté par';
+
+  @override
+  String get metadataInListsLabel => 'Dans des listes';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count autres',
+      many: '+$count autres',
+      one: '+$count autre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tout voir';
+
+  @override
+  String get videoListsTitle => 'Listes avec cette vidéo';
+
+  @override
+  String get videoListsEmpty => 'Aucune liste publique trouvée';
+
+  @override
+  String get videoListsIncomplete =>
+      'Affichage des listes mises à jour le plus récemment.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9982,6 +10021,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Teintes';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Réglages du filtre';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Lumière';
+
+  @override
+  String get videoEditorFilterLightReset => 'Réinitialiser la lumière';
+
+  @override
+  String get videoEditorFilterColorReset => 'Réinitialiser la couleur';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Superposition';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Réinitialiser la superposition';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Dominante de couleur';
+
+  @override
+  String get videoEditorFilterCastReset =>
+      'Réinitialiser la dominante de couleur';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Balance des couleurs';
+
+  @override
+  String get videoEditorFilterBalanceReset =>
+      'Réinitialiser la balance des couleurs';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Nombre';
 
   @override
@@ -10225,6 +10301,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Longueur d\'onde';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Intensité';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17730,4 +17809,30 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'C\'est la limite horaire pour les nouveaux comptes. Confirme ton e-mail pour la lever.';
+
+  @override
+  String get findPeopleTitle => 'Trouver des personnes';
+
+  @override
+  String get findPeopleDescription =>
+      'Suis des créateurs actifs et des archives Vine restaurées.';
+
+  @override
+  String get findPeopleSuggested => 'Suggestion pour toi';
+
+  @override
+  String get findPeopleArchive => 'Archive Vine restaurée';
+
+  @override
+  String get findPeopleEmpty =>
+      'Plus de suggestions pour le moment. Essaie de rechercher quelqu’un.';
+
+  @override
+  String get findPeopleDismiss => 'Masquer la suggestion';
+
+  @override
+  String get findPeopleLoadMore => 'Afficher plus';
+
+  @override
+  String get findPeopleContinueWatching => 'Continuer à regarder';
 }

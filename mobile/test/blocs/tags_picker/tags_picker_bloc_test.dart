@@ -624,7 +624,7 @@ void main() {
     });
 
     group('initial tags', () {
-      test('are normalized like committed tags', () async {
+      test('are normalized like committed tags but not capped', () async {
         final bloc = createBloc(
           initial: {
             'FunnyDivines',
@@ -632,11 +632,44 @@ void main() {
             ...ten.map((t) => t.toUpperCase()),
           },
         );
-        expect(bloc.state.selectedTags, hasLength(10));
-        expect(bloc.state.selectedTags, contains('funnydivines'));
+        expect(bloc.state.selectedTags, {'funnydivines', ...ten});
         expect(bloc.state.selectedTags, isNot(contains(tooLong)));
         await bloc.close();
       });
+
+      test(
+        'keep a legacy fifteen and add a tag only after six removals',
+        () async {
+          final legacy = {for (var i = 0; i < 15; i++) 'tag$i'};
+          final bloc = createBloc(initial: legacy);
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.tagsToRemoveForRoom, 6);
+
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, legacy);
+          expect(bloc.state.notice, TagsPickerNotice.tagLimitReached);
+
+          for (var i = 0; i < 5; i++) {
+            bloc.add(TagsPickerTagRemoved('tag$i'));
+          }
+          bloc.add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 5; i < 15; i++) 'tag$i',
+          });
+
+          bloc
+            ..add(const TagsPickerTagRemoved('tag5'))
+            ..add(const TagsPickerTagsAdded(['replacement']));
+          await pumpEventQueue();
+          expect(bloc.state.selectedTags, {
+            for (var i = 6; i < 15; i++) 'tag$i',
+            'replacement',
+          });
+          await bloc.close();
+        },
+      );
     });
 
     group('suggestions', () {

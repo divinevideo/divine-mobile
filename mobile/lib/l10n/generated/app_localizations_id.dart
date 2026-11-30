@@ -1828,12 +1828,13 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Kirim';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Kirim ke $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Ketuk untuk mengirim. Tekan lama untuk menambahkan pesan.';
 
   @override
   String get shareMessageHint => 'Tambahkan pesan opsional...';
@@ -2077,6 +2078,16 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ep $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Episode $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2282,6 +2293,32 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Di-repost oleh';
+
+  @override
+  String get metadataInListsLabel => 'Dalam daftar';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lainnya',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Lihat semua';
+
+  @override
+  String get videoListsTitle => 'Daftar berisi video ini';
+
+  @override
+  String get videoListsEmpty => 'Tidak ada daftar publik';
+
+  @override
+  String get videoListsIncomplete =>
+      'Menampilkan daftar yang terakhir diperbarui.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9738,6 +9775,41 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Rona';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Pengaturan filter';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Cahaya';
+
+  @override
+  String get videoEditorFilterLightReset => 'Atur ulang cahaya';
+
+  @override
+  String get videoEditorFilterColorReset => 'Atur ulang warna';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Lapisan';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Atur ulang lapisan';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Rona warna';
+
+  @override
+  String get videoEditorFilterCastReset => 'Atur ulang rona warna';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Keseimbangan warna';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Atur ulang keseimbangan warna';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Jumlah';
 
   @override
@@ -9980,6 +10052,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Panjang gelombang';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Kekuatan';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17347,4 +17422,29 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Itu batas per jam untuk akun baru. Konfirmasi emailmu untuk menghapus batas ini.';
+
+  @override
+  String get findPeopleTitle => 'Temukan orang';
+
+  @override
+  String get findPeopleDescription =>
+      'Ikuti kreator aktif dan arsip Vine yang dipulihkan.';
+
+  @override
+  String get findPeopleSuggested => 'Disarankan untukmu';
+
+  @override
+  String get findPeopleArchive => 'Arsip Vine yang dipulihkan';
+
+  @override
+  String get findPeopleEmpty => 'Belum ada saran lain. Coba cari seseorang.';
+
+  @override
+  String get findPeopleDismiss => 'Abaikan saran';
+
+  @override
+  String get findPeopleLoadMore => 'Muat lagi';
+
+  @override
+  String get findPeopleContinueWatching => 'Terus menonton';
 }

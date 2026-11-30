@@ -1888,12 +1888,13 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Skicka';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Skicka till $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Tryck för att skicka. Håll ned för att lägga till ett meddelande.';
 
   @override
   String get shareMessageHint => 'Lägg till valfritt meddelande...';
@@ -2142,6 +2143,16 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Avsn. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Avsnitt $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2349,6 +2360,32 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Återpublicerad av';
+
+  @override
+  String get metadataInListsLabel => 'I listor';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count till',
+      one: '+$count till',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Visa alla';
+
+  @override
+  String get videoListsTitle => 'Listor med den här videon';
+
+  @override
+  String get videoListsEmpty => 'Inga offentliga listor hittades';
+
+  @override
+  String get videoListsIncomplete => 'Visar de senast uppdaterade listorna.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9832,6 +9869,41 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Toner';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Filterinställningar';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Ljus';
+
+  @override
+  String get videoEditorFilterLightReset => 'Återställ ljus';
+
+  @override
+  String get videoEditorFilterColorReset => 'Återställ färg';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Överlägg';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Återställ överlägg';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Färgstick';
+
+  @override
+  String get videoEditorFilterCastReset => 'Återställ färgstick';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Färgbalans';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Återställ färgbalans';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Antal';
 
   @override
@@ -10075,6 +10147,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Våglängd';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Styrka';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17477,4 +17552,30 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Det är timgränsen för nya konton. Bekräfta din e-post för att ta bort den.';
+
+  @override
+  String get findPeopleTitle => 'Hitta personer';
+
+  @override
+  String get findPeopleDescription =>
+      'Följ aktiva kreatörer och återställda Vine-arkiv.';
+
+  @override
+  String get findPeopleSuggested => 'Föreslaget för dig';
+
+  @override
+  String get findPeopleArchive => 'Återställt Vine-arkiv';
+
+  @override
+  String get findPeopleEmpty =>
+      'Inga fler förslag just nu. Prova att söka efter någon.';
+
+  @override
+  String get findPeopleDismiss => 'Dölj förslaget';
+
+  @override
+  String get findPeopleLoadMore => 'Ladda fler';
+
+  @override
+  String get findPeopleContinueWatching => 'Fortsätt titta';
 }

@@ -90,6 +90,30 @@ bool isFeedEndSwipe(ScrollNotification notification) => switch (notification) {
   _ => false,
 };
 
+/// Whether the route containing a feed can show its video surface.
+class FeedSurfaceVisibility extends InheritedWidget {
+  /// Overrides surface visibility for the feeds in [child].
+  const FeedSurfaceVisibility({
+    required this.isVisible,
+    required super.child,
+    super.key,
+  });
+
+  /// Whether these feeds can show their current video surface.
+  final bool isVisible;
+
+  /// Finds the nearest override. A feed is visible by default.
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FeedSurfaceVisibility>()
+          ?.isVisible ??
+      true;
+
+  @override
+  bool updateShouldNotify(FeedSurfaceVisibility oldWidget) =>
+      isVisible != oldWidget.isVisible;
+}
+
 class FeedVideos extends ConsumerStatefulWidget {
   const FeedVideos({
     required this.videos,
@@ -99,6 +123,9 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.currentIndex = 0,
     this.scrollPhysics,
     this.loadMoreOnEndSwipe = false,
+    this.interstitialIndex,
+    this.interstitialBuilder,
+    this.onInterstitialChanged,
     this.shouldPortraitExpand = true,
     this.showTopScrim = false,
     this.isActive = true,
@@ -126,6 +153,11 @@ class FeedVideos extends ConsumerStatefulWidget {
 
   /// Allows a swipe past the last video to request more, even with one video.
   final bool loadMoreOnEndSwipe;
+
+  /// Optional non-video page; public indices remain video-only.
+  final int? interstitialIndex;
+  final WidgetBuilder? interstitialBuilder;
+  final ValueChanged<bool>? onInterstitialChanged;
   final String? contextTitle;
   final bool shouldPortraitExpand;
 
@@ -328,6 +360,17 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
   }
 
+  Future<void> _autoAdvanceToPage(int currentIndex, int targetIndex) async {
+    final feedState = _feedKey.currentState;
+    if (feedState == null) return;
+    if (targetIndex == currentIndex + 1 &&
+        feedState.hasInterstitialBefore(targetIndex)) {
+      await feedState.nextPage();
+      return;
+    }
+    await _animateToPage(targetIndex);
+  }
+
   Future<PooledRetryOutcome> _retryPooledVideoAt(
     int index,
     Map<String, String> httpHeaders,
@@ -372,7 +415,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           hasMore: widget.hasMore,
           isLoadingMore: widget.isLoadingMore,
         ),
-        animateToPage: (index) => unawaited(_animateToPage(index)),
+        animateToPage: (index) =>
+            unawaited(_autoAdvanceToPage(currentIndex, index)),
       );
     }
   }
@@ -471,7 +515,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         hasMore: widget.hasMore,
         isLoadingMore: widget.isLoadingMore,
       ),
-      animateToPage: (index) => unawaited(_animateToPage(index)),
+      animateToPage: (index) =>
+          unawaited(_autoAdvanceToPage(currentIndex, index)),
       requestLoadMore: widget.onNearEnd,
     );
   }
@@ -582,6 +627,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           key: _feedKey,
           videos: widget.videos,
           isActive: isFeedActive,
+          isSurfaceVisible: FeedSurfaceVisibility.of(context),
           // On web, each live HtmlElementView <video> splits the CanvasKit
           // layer tree into an extra WebGL overlay surface and triggers shader
           // recompilation during swipes. Initialize only the active video's
@@ -608,6 +654,16 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           scrollPhysics: widget.loadMoreOnEndSwipe
               ? const AlwaysScrollableScrollPhysics()
               : widget.scrollPhysics,
+          interstitialIndex: widget.interstitialIndex,
+          interstitialBuilder: widget.interstitialBuilder,
+          onInterstitialChanged: (visible) {
+            if (visible) {
+              _suppressAutoAdvance();
+            } else {
+              _resumeAutoAdvanceAfterSwipe();
+            }
+            widget.onInterstitialChanged?.call(visible);
+          },
           onNearEnd: widget.onNearEnd,
           onForwardBoundary: widget.onForwardBoundary,
           prefetchOnMount: widget.prefetchOnMount,
@@ -923,8 +979,8 @@ class _OverlayUnavailableMode extends _OverlayMode {
 }
 
 /// Retries [index] on [feedState] and reports the error the player classified
-/// afterwards, so the age-gate retry can tell a repeated auth rejection apart
-/// from an unrelated playback failure. #6253
+/// afterwards, so the age-gate retry can tell a 401 or 404 apart from a
+/// transient playback failure. #6253
 Future<PooledRetryOutcome> _retryFeedItem(
   InfiniteVideoFeedState? feedState,
   int index,
@@ -1421,7 +1477,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final deadMediaGuard = ref.watch(deadMediaFeedGuardProvider).asData?.value;
 
     final playbackStatus = context.select(
-      (VideoPlaybackStatusCubit cubit) => cubit.state.statusFor(video.id),
+      (VideoPlaybackStatusCubit cubit) =>
+          cubit.state.displayStatusFor(video.id),
     );
     final isVerifyingAge = context.select(
       (VideoPlaybackStatusCubit cubit) => cubit.state.isVerifying(video.id),

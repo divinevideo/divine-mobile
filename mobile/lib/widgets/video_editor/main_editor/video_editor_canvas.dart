@@ -77,6 +77,7 @@ import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_player
 import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_width.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_preview.dart';
 import 'package:openvine/widgets/video_editor/eyedropper/eyedropper_source.dart';
+import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/hit_test_expander.dart';
 import 'package:openvine/widgets/video_editor/main_editor/interactive_card_safe_area_guide.dart';
 import 'package:openvine/widgets/video_editor/main_editor/playhead_interpolator.dart';
@@ -4203,10 +4204,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               onUndo: () => _syncDrawCapabilities(scope, drawBloc),
             ),
             filterEditorCallbacks: FilterEditorCallbacks(
-              onInit: () {
-                final filterBloc = context.read<VideoEditorFilterBloc>();
-                filterBloc.add(const VideoEditorFilterEditorInitialized());
-              },
+              onAfterViewInit: () => syncVideoEditorFilterPreview(
+                scope,
+                context.read<VideoEditorFilterBloc>().state,
+              ),
             ),
             tuneEditorCallbacks: TuneEditorCallbacks(
               // A new session starts neutral; an edit session seeds the bottom-bar

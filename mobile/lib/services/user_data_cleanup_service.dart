@@ -27,6 +27,7 @@ import 'package:openvine/services/audio_sharing_preference_service.dart';
 import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth/pending_account_cleanup.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/content_reporting_service.dart';
@@ -41,6 +42,7 @@ import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/services/find_people_dismissal_store.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
@@ -326,6 +328,8 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    ClassicsWarmup.storagePrefix,
+    FindPeopleDismissalStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
     FunnelcakeCreatorHighlightsRepository.invitePrefix,
@@ -512,6 +516,7 @@ class UserDataCleanupService {
     if (!await CuratedListRelayEvidence.removeOwner(_prefs, userPubkey)) {
       throw const CuratedListRecoveryException();
     }
+    await remove(ClassicsWarmup.storageKey(userPubkey));
     await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
@@ -522,6 +527,7 @@ class UserDataCleanupService {
     for (final key in AgeVerificationService.accountKeys(userPubkey)) {
       await remove(key);
     }
+    await remove(FindPeopleDismissalStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
@@ -840,6 +846,9 @@ class UserDataCleanupService {
     // Preserve owner-scoped libraries on an ordinary identity switch. Their
     // sync cursors must be removed with their data on a destructive deletion,
     // so a refused removal cannot later publish false remote tombstones.
+    if ((deleteUserData || forgetAccount) && userPubkey != null) {
+      await remove(ClassicsWarmup.storageKey(userPubkey));
+    }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
       await remove(PrefsCuratedListStore.pendingDefaultDeletionKey(userPubkey));
       await remove(SavedSoundsService.accountStorageKey(userPubkey));
@@ -851,6 +860,7 @@ class UserDataCleanupService {
       }
       for (final key in [
         SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
+        FindPeopleDismissalStore.storageKey(userPubkey),
         FollowingCacheRecord.storageKey(userPubkey),
         followingPrefetchMarkerKey(userPubkey),
         MinorAccountReviewStatusStore.storageKey(userPubkey),

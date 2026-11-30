@@ -1922,12 +1922,13 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Senden';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'An $name senden';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Tippe zum Senden. Halte gedrückt, um eine Nachricht hinzuzufügen.';
 
   @override
   String get shareMessageHint => 'Optionale Nachricht hinzufügen...';
@@ -2179,6 +2180,16 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Folge $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Folge $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2385,6 +2396,33 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Repostet von';
+
+  @override
+  String get metadataInListsLabel => 'In Listen';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count weitere',
+      one: '+$count weitere',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Alle anzeigen';
+
+  @override
+  String get videoListsTitle => 'Listen mit diesem Video';
+
+  @override
+  String get videoListsEmpty => 'Keine öffentlichen Listen gefunden';
+
+  @override
+  String get videoListsIncomplete =>
+      'Angezeigt werden die zuletzt geänderten Listen.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9959,6 +9997,41 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Farbtöne';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Filter-Einstellungen';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Licht';
+
+  @override
+  String get videoEditorFilterLightReset => 'Licht zurücksetzen';
+
+  @override
+  String get videoEditorFilterColorReset => 'Farbe zurücksetzen';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Überlagerung';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Überlagerung zurücksetzen';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Farbstich';
+
+  @override
+  String get videoEditorFilterCastReset => 'Farbstich zurücksetzen';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Farbbalance';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Farbbalance zurücksetzen';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Anzahl';
 
   @override
@@ -10202,6 +10275,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Wellenlänge';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Stärke';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17662,4 +17738,30 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Das ist das Stundenlimit für neue Konten. Bestätige deine E-Mail, um es aufzuheben.';
+
+  @override
+  String get findPeopleTitle => 'Leute finden';
+
+  @override
+  String get findPeopleDescription =>
+      'Folge aktiven Kreativen und wiederhergestellten Vine-Archiven.';
+
+  @override
+  String get findPeopleSuggested => 'Für dich vorgeschlagen';
+
+  @override
+  String get findPeopleArchive => 'Wiederhergestelltes Vine-Archiv';
+
+  @override
+  String get findPeopleEmpty =>
+      'Im Moment keine weiteren Vorschläge. Suche nach jemandem.';
+
+  @override
+  String get findPeopleDismiss => 'Vorschlag ausblenden';
+
+  @override
+  String get findPeopleLoadMore => 'Mehr laden';
+
+  @override
+  String get findPeopleContinueWatching => 'Weiterschauen';
 }

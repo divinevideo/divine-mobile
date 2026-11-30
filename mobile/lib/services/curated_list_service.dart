@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:collection/collection.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
@@ -28,17 +29,20 @@ import 'package:openvine/services/curated_lists/prefs_curated_list_store.dart';
 import 'package:openvine/utils/curated_list_privacy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:uuid/uuid.dart';
 
 export 'package:openvine/models/curated_list_callbacks.dart';
 export 'package:openvine/services/curated_lists/curated_list_account_authority.dart'
     show CuratedListAccountBoundaryException;
 
+part 'curated_lists/curated_list_creation.dart';
 part 'curated_lists/curated_list_deletion.dart';
 part 'curated_lists/curated_list_draft_recovery.dart';
 part 'curated_lists/curated_list_draft_restore.dart';
 part 'curated_lists/curated_list_playlist.dart';
 part 'curated_lists/curated_list_publication.dart';
 part 'curated_lists/curated_list_recovery_service.dart';
+part 'curated_lists/curated_list_series_append.dart';
 
 /// A metadata update's bounded rejection reason.
 enum CuratedListUpdateRejection { failed, privateListFull }
@@ -73,6 +77,7 @@ class CuratedListService extends ChangeNotifier {
     OnListUnsubscribedCallback? onListUnsubscribed,
     CuratedDefaultSignedIntentStore? defaultSignedIntentStore,
     CuratedListDraftArchive? draftArchive,
+    ForgetCachedSeries? forgetCachedSeries,
     Duration relaySyncTimeout = const Duration(seconds: 10),
     Duration maxPublishClockDrift = const Duration(seconds: 60),
   }) : _nostrService = nostrService,
@@ -80,6 +85,7 @@ class CuratedListService extends ChangeNotifier {
        _prefs = prefs,
        _defaultSignedIntentStore = defaultSignedIntentStore,
        _draftArchive = draftArchive,
+       _forgetCachedSeries = forgetCachedSeries,
        _sessions =
            sessionCoordinator ??
            CuratedListSessionCoordinator.forPreferences(
@@ -179,6 +185,7 @@ class CuratedListService extends ChangeNotifier {
   final SharedPreferences _prefs;
   final CuratedDefaultSignedIntentStore? _defaultSignedIntentStore;
   final CuratedListDraftArchive? _draftArchive;
+  final ForgetCachedSeries? _forgetCachedSeries;
   Future<bool>? _draftRestoration;
   bool _draftsRestored = false;
   late final CuratedListAccountAuthority _accountAuthority;
@@ -456,6 +463,37 @@ class CuratedListService extends ChangeNotifier {
     );
   }
 
+  /// Creates an empty public series named [name] (#8105).
+  ///
+  /// A successful result requires relay acceptance and a saved local copy.
+  /// A rejected send leaves no series for the picker or background backfill.
+  Future<SeriesCreationResult> createSeries(String name) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesCreationUnauthenticated();
+    }
+    return _serializeListOperation(
+      _createListOperationId,
+      () => _createSeries(name),
+      cancelled: const SeriesCreationFailed(),
+    );
+  }
+
+  /// Appends the published video at [episodeCoordinate]
+  /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
+  /// (#8105). Appending an episode the series holds publishes nothing. The
+  /// series is read from the relays before it is changed.
+  Future<SeriesAppendResult> appendToSeries(
+    String seriesId,
+    String episodeCoordinate,
+  ) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesAppendUnauthenticated();
+    }
+    return _appendToSeries(seriesId, episodeCoordinate);
+  }
+
   /// Unreadable accepted evidence must be repaired before changing lists.
   bool get recoveryNeedsRepair {
     if (_cacheStore.hasUnreadableListSnapshot) return true;
@@ -482,107 +520,6 @@ class CuratedListService extends ChangeNotifier {
       }
     } finally {
       _recoveryPreparations--;
-    }
-  }
-
-  Future<CuratedList?> _createList({
-    required String name,
-    bool duringInitialization = false,
-    String? id,
-    String? description,
-    String? imageUrl,
-    bool isPublic = true,
-    List<String> tags = const [],
-    bool isCollaborative = false,
-    List<String> allowedCollaborators = const [],
-    String? thumbnailEventId,
-    PlayOrder playOrder = PlayOrder.chronological,
-  }) async {
-    try {
-      if (!hasValidCuratedListVisibility(isPublic, isCollaborative)) {
-        Log.warning(
-          'Cannot create a private collaborative list - private items are '
-          'encrypted to the owner only',
-          name: 'CuratedListService',
-          category: LogCategory.system,
-        );
-        return null;
-      }
-
-      if (!isCurrentSession || recoveryNeedsRepair) return null;
-      final now = clock.now();
-      final listId = id ?? _cacheIndex.nextLocalId(now);
-      final ownerPubkey = _relayGateway.currentAuthenticatedPubkey();
-
-      final newList = CuratedList(
-        id: listId,
-        name: name,
-        description: description,
-        imageUrl: imageUrl,
-        videoEventIds: const [],
-        pubkey: ownerPubkey,
-        createdAt: now,
-        updatedAt: now,
-        isPublic: isPublic,
-        tags: tags,
-        isCollaborative: isCollaborative,
-        allowedCollaborators: allowedCollaborators,
-        thumbnailEventId: thumbnailEventId,
-        playOrder: playOrder,
-      );
-
-      if (!_defaultAuthority.authorizeCreation(newList)) return null;
-      if (ownerPubkey != null) {
-        if (_cacheStore.wasListDeleted(ownerPubkey, listId) &&
-            !await _recovery.retirePermissions(ownerPubkey, listId)) {
-          return null;
-        }
-        await _cacheStore.forgetListDeletion(ownerPubkey, listId);
-      }
-
-      _lists.add(newList);
-      if (!await _saveLists()) {
-        _lists.remove(newList);
-        notifyListeners();
-        if (duringInitialization) {
-          throw const CuratedCacheWriteException(
-            CuratedCacheWriteStatus.storageRejected,
-          );
-        }
-        return null;
-      }
-
-      if (_authService.isAuthenticated) {
-        if (duringInitialization) {
-          await _publishListToNostr(
-            newList,
-            confirmed: true,
-            duringInitialization: true,
-          );
-        } else {
-          await _serializeListOperation(listId, () async {
-            final current = getListById(listId);
-            if (current == null || current.nostrEventId != null) return;
-            await _publishListToNostr(current, confirmed: true);
-          });
-        }
-      }
-
-      Log.info(
-        'Created new curated list: $name ($listId)',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-
-      return isCurrentSession ? getListById(listId) ?? newList : null;
-    } catch (e) {
-      Log.error(
-        'Failed to create curated list: $e',
-        name: 'CuratedListService',
-        category: LogCategory.system,
-      );
-      if (duringInitialization) rethrow;
-      return null;
     }
   }
 
@@ -1815,17 +1752,4 @@ class CuratedListService extends ChangeNotifier {
           listId: listId,
         )
       : Future.value();
-
-  /// See [CuratedListRelayGateway.fetchPublicListsContainingVideo].
-  Future<List<CuratedList>> fetchPublicListsContainingVideo(
-    String videoEventId,
-  ) => _canReadPublicLists
-      ? _relayGateway.fetchPublicListsContainingVideo(videoEventId)
-      : Future.value(const []);
-
-  /// See [CuratedListRelayGateway.streamPublicListsContainingVideo].
-  Stream<CuratedList> streamPublicListsContainingVideo(String videoEventId) =>
-      _canReadPublicLists
-      ? _relayGateway.streamPublicListsContainingVideo(videoEventId)
-      : const Stream.empty();
 }

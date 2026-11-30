@@ -1935,12 +1935,13 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'పంపండి';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '$nameకు పంపు';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'పంపడానికి తట్టండి. సందేశాన్ని జోడించడానికి నొక్కి పట్టుకోండి.';
 
   @override
   String get shareMessageHint => 'ఐచ్ఛిక సందేశాన్ని జోడించండి...';
@@ -2190,6 +2191,16 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'ఎపిసోడ్ $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'ఎపిసోడ్ $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2397,6 +2408,33 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'ద్వారా మళ్లీ పోస్ట్ చేయబడింది';
+
+  @override
+  String get metadataInListsLabel => 'జాబితాలలో';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$countమరిన్ని',
+      one: '+$countమరిన్ని',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'అన్నీ చూడండి';
+
+  @override
+  String get videoListsTitle => 'ఈ వీడియో ఉన్న జాబితాలు';
+
+  @override
+  String get videoListsEmpty => 'పబ్లిక్ జాబితాలు ఏవీ కనుగొనబడలేదు';
+
+  @override
+  String get videoListsIncomplete =>
+      'ఇటీవల అప్‌డేట్ చేసిన జాబితాలు చూపబడుతున్నాయి.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -10092,6 +10130,41 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'రంగులు';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'ఫిల్టర్ సెట్టింగ్‌లు';
+
+  @override
+  String get videoEditorFilterLightTitle => 'వెలుతురు';
+
+  @override
+  String get videoEditorFilterLightReset => 'వెలుతురును రీసెట్ చేయి';
+
+  @override
+  String get videoEditorFilterColorReset => 'రంగును రీసెట్ చేయి';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'ఓవర్‌లే';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'ఓవర్‌లేను రీసెట్ చేయి';
+
+  @override
+  String get videoEditorFilterCastTitle => 'రంగు ఛాయ';
+
+  @override
+  String get videoEditorFilterCastReset => 'రంగు ఛాయను రీసెట్ చేయి';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'రంగుల సమతుల్యత';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'రంగుల సమతుల్యతను రీసెట్ చేయి';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'సంఖ్య';
 
   @override
@@ -10334,6 +10407,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'తరంగదైర్ఘ్యం';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'తీవ్రత';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17840,4 +17916,30 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'కొత్త ఖాతాలకు గంటకు ఉన్న పరిమితి ఇదే. దాన్ని తొలగించడానికి మీ ఇమెయిల్‌ను నిర్ధారించండి.';
+
+  @override
+  String get findPeopleTitle => 'వ్యక్తులను కనుగొనండి';
+
+  @override
+  String get findPeopleDescription =>
+      'చురుకైన సృష్టికర్తలను, పునరుద్ధరించిన Vine ఆర్కైవ్‌లను అనుసరించండి.';
+
+  @override
+  String get findPeopleSuggested => 'మీ కోసం సూచించబడింది';
+
+  @override
+  String get findPeopleArchive => 'పునరుద్ధరించిన Vine ఆర్కైవ్';
+
+  @override
+  String get findPeopleEmpty =>
+      'ప్రస్తుతానికి మరిన్ని సూచనలు లేవు. ఎవరినైనా వెతకండి.';
+
+  @override
+  String get findPeopleDismiss => 'సూచనను తీసివేయండి';
+
+  @override
+  String get findPeopleLoadMore => 'మరిన్ని లోడ్ చేయండి';
+
+  @override
+  String get findPeopleContinueWatching => 'చూడటం కొనసాగించండి';
 }

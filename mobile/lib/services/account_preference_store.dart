@@ -185,6 +185,10 @@ class AccountPreferenceStore {
     final generation = ++_generation;
     _bound = true;
     _repository = repository;
+    // Reads serve this account from here on, so notify now: listeners that
+    // compare values then see the projection's notification below as no
+    // change. A legacy seed can still change them, and notifies again.
+    _notifyChanges();
     await _subscription?.cancel();
     if (_closed || generation != _generation) return;
     _subscription = repository.changes.listen((_) {

@@ -3,17 +3,22 @@
 // ABOUTME(WIP): read-only query methods, and in-memory state populated by the
 // ABOUTME(WIP): Page layer. Persistence and relay sync come in later phases.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:cache_sync/cache_sync.dart';
 import 'package:curated_list_repository/src/curated_list_converter.dart';
 import 'package:curated_list_repository/src/curated_list_search_result.dart';
+import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart';
+import 'package:curated_list_repository/src/curated_list_video.dart';
+import 'package:curated_list_repository/src/lists_holding_video.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show legacyVideoCoordinateFor;
 import 'package:rxdart/rxdart.dart';
 
 /// Filter callback for search surfaces owned by a list author.
@@ -57,6 +62,10 @@ const kCuratedListSearchIndexTimeout = Duration(seconds: 5);
 
 /// Most video lists one search asks FunnelCake's list index for.
 const kCuratedListSearchIndexLimit = 50;
+
+/// Most list events each relay is asked for per name of the video, when
+/// reading the lists that hold a video.
+const kListsHoldingVideoLimit = 50;
 
 /// How long a series read from relays is served from the cache.
 ///
@@ -118,6 +127,11 @@ class CuratedListRepository {
   final FunnelcakeApiClient _funnelcakeApiClient;
   final BlockedCuratedListFilter? _blockFilter;
   final CuratedListVideoFilter? _videoFilter;
+  late final _thumbnailResolver = CuratedListThumbnailResolver(
+    nostrClient: _nostrClient,
+    funnelcakeApiClient: _funnelcakeApiClient,
+    hidesPreview: _shouldHidePreview,
+  );
   final Map<String, CuratedList> _subscribedLists = {};
   final Map<String, CuratedList> _ownLists = {};
   bool _hasCompleteSubscriptionSnapshot = false;
@@ -712,6 +726,125 @@ class CuratedListRepository {
   }
 
   // ---------------------------------------------------------------------------
+  // Lists holding a video
+  // ---------------------------------------------------------------------------
+
+  /// The public lists with videos that hold [video], by authors who are not
+  /// blocked, the most recently updated first.
+  ///
+  /// A list names a video by its coordinate, by the `34236:` coordinate Divine
+  /// wrote for a Kind 34235 video before #10776, or by the event id of one of
+  /// its versions, so the relays are asked for all of them. A relay can still
+  /// serve an older revision that names the video after its author took it
+  /// out, so each list found is read again by its own coordinate, and only a
+  /// list whose newest revision still holds [video] is kept. When that second
+  /// read fails, the revisions the first one found decide.
+  ///
+  /// The read asks each relay for at most [kListsHoldingVideoLimit] lists per
+  /// name. When as many came back for one name, a relay may have held back
+  /// more, and the result is not [ListsHoldingVideo.isComplete].
+  ///
+  /// A private list is never found: its items are sealed to its owner. An
+  /// event id that is not 64 lowercase hex characters is not asked for, since
+  /// a relay that cannot parse it closes the whole read. No lists, and not
+  /// complete, when the relays cannot be read.
+  Future<ListsHoldingVideo> fetchPublicListsHolding(
+    CuratedListVideo video,
+  ) async {
+    final address = video.address;
+    final addresses = [
+      ?address,
+      if (address != null) ?legacyVideoCoordinateFor(address),
+    ];
+    final eventId = _hexEventId.hasMatch(video.eventId) ? video.eventId : null;
+    if (addresses.isEmpty && eventId == null) {
+      return const ListsHoldingVideo(lists: [], isComplete: true);
+    }
+
+    final List<Event> found;
+    try {
+      found = await _nostrClient.queryEvents(
+        [
+          if (addresses.isNotEmpty)
+            Filter(
+              kinds: [_curatedListKind],
+              a: addresses,
+              limit: kListsHoldingVideoLimit,
+            ),
+          if (eventId != null)
+            Filter(
+              kinds: [_curatedListKind],
+              e: [eventId],
+              limit: kListsHoldingVideoLimit,
+            ),
+        ],
+        timeout: kPublicCuratedListsRelayReadTimeout,
+      );
+    } on Exception {
+      return const ListsHoldingVideo(lists: [], isComplete: false);
+    }
+
+    final isComplete =
+        !_reachedLimit(found, 'a', addresses.toSet()) &&
+        !_reachedLimit(found, 'e', {?eventId});
+    final candidates = _publicListsWithVideos(found, where: video.isIn);
+    if (candidates.isEmpty) {
+      return ListsHoldingVideo(lists: const [], isComplete: isComplete);
+    }
+
+    final wanted = {for (final list in candidates) list.authorScopedId};
+    final current = await _readRevisionsOf(candidates);
+    final lists = _publicListsWithVideos(
+      [...found, ...current],
+      where: (list) => wanted.contains(list.authorScopedId) && video.isIn(list),
+    )..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return ListsHoldingVideo(lists: lists, isComplete: isComplete);
+  }
+
+  /// A NIP-01 event id: 64 lowercase hex characters.
+  static final _hexEventId = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Whether as many [events] name one of [values] in a [tagName] tag as the
+  /// read asked for.
+  ///
+  /// Each relay answers with at most [kListsHoldingVideoLimit] of them, so
+  /// fewer distinct events in total means no relay held any back.
+  bool _reachedLimit(List<Event> events, String tagName, Set<String> values) {
+    if (values.isEmpty) return false;
+    final naming = {
+      for (final event in events)
+        if (event.tags.any(
+          (tag) =>
+              tag.length > 1 && tag[0] == tagName && values.contains(tag[1]),
+        ))
+          event.id,
+    };
+    return naming.length >= kListsHoldingVideoLimit;
+  }
+
+  /// The revisions of [lists] the relays hold, read by coordinate, or none
+  /// when the read fails.
+  ///
+  /// Asking for every author and every d-tag also matches pairs that are not
+  /// among [lists]; the caller keeps only the coordinates it asked about.
+  Future<List<Event>> _readRevisionsOf(List<CuratedList> lists) async {
+    try {
+      return await _nostrClient.queryEvents(
+        [
+          Filter(
+            kinds: [_curatedListKind],
+            authors: {for (final list in lists) ?list.pubkey}.toList(),
+            d: {for (final list in lists) list.id}.toList(),
+          ),
+        ],
+        timeout: kPublicCuratedListsRelayReadTimeout,
+      );
+    } on Exception {
+      return const [];
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Series
   // ---------------------------------------------------------------------------
 
@@ -720,9 +853,28 @@ class CuratedListRepository {
     dotAll: true,
   );
 
-  /// Relay reads of a series in flight, by cache key, so that the episodes of
-  /// one series in a feed share a single read.
-  final Map<String, Future<CuratedList?>> _seriesReads = {};
+  /// In-flight reads share this repository's relay client and cache generation.
+  final _seriesReads =
+      <String, ({int generation, Future<CuratedList?> result})>{};
+
+  /// CacheSync's series keys are shared across repository lifetimes. Keep
+  /// cache coordination only while a relay read or cache change uses it.
+  static final _seriesCacheStates = <String, _SeriesCacheState>{};
+
+  static _SeriesCacheState _seriesCacheState(String key) =>
+      _seriesCacheStates.putIfAbsent(key, _SeriesCacheState.new);
+
+  static void _releaseIdleSeriesCacheState(
+    String key,
+    _SeriesCacheState state,
+  ) {
+    if (state.readers == 0 && state.pendingChange == null) {
+      _seriesCacheStates.remove(key);
+    }
+  }
+
+  static String _seriesCacheKey(String seriesCoordinate) =>
+      'global:series-list:v1:$seriesCoordinate';
 
   /// The series at [seriesCoordinate] (`30005:<pubkey>:<d-tag>`) when it is a
   /// list marked as a series and [episodeCoordinate] is one of its
@@ -741,7 +893,7 @@ class CuratedListRepository {
   }) async {
     final address = _seriesAddress.firstMatch(seriesCoordinate);
     if (address == null) return null;
-    final key = 'global:series-list:v1:$seriesCoordinate';
+    final key = _seriesCacheKey(seriesCoordinate);
 
     final cached = await _readCachedSeries(key);
     if (cached != null) {
@@ -760,30 +912,63 @@ class CuratedListRepository {
     return series;
   }
 
-  /// Joins the relay read of [key] in flight, or starts one.
+  /// Drops the cached copy of the series at [seriesCoordinate], so the next
+  /// [fetchSeriesContaining] reads it from relays. Call it once this device
+  /// has changed the series.
+  ///
+  /// A relay read already in flight still answers the lookups waiting on it,
+  /// but it may predate the change, so it neither caches what it read nor
+  /// answers a later lookup. A cache write already under way finishes first,
+  /// and its copy is dropped too.
+  ///
+  /// Never throws: a cache that cannot drop the copy keeps it until its TTL
+  /// expires.
+  Future<void> forgetSeries(String seriesCoordinate) {
+    final key = _seriesCacheKey(seriesCoordinate);
+    _seriesCacheState(key).generation++;
+    return _forgetCachedSeries(key);
+  }
+
+  /// Joins the current relay read of [key] in this repository or starts one.
   Future<CuratedList?> _readSeriesOnce(
     String key, {
     required String pubkey,
     required String dTag,
   }) async {
+    final state = _seriesCacheState(key);
+    final generation = state.generation;
     final inFlight = _seriesReads[key];
-    if (inFlight != null) return inFlight;
+    if (inFlight != null && inFlight.generation == generation) {
+      return inFlight.result;
+    }
 
-    final read = _readSeriesFromRelays(key, pubkey: pubkey, dTag: dTag);
-    _seriesReads[key] = read;
+    state.readers++;
+    final read = _readSeriesFromRelays(
+      key,
+      pubkey: pubkey,
+      dTag: dTag,
+      canCache: () => state.generation == generation,
+    );
+    _seriesReads[key] = (generation: generation, result: read);
     try {
       return await read;
     } finally {
-      _seriesReads.removeWhere((_, pending) => identical(pending, read));
+      if (identical(_seriesReads[key]?.result, read)) {
+        _seriesReads.remove(key);
+      }
+      state.readers--;
+      _releaseIdleSeriesCacheState(key, state);
     }
   }
 
   /// Reads the newest revision of the list by [pubkey] with [dTag] from
-  /// relays and caches it under [key] when it is marked as a series.
+  /// relays and caches it under [key] when it is marked as a series, unless
+  /// [forgetSeries] ran during the read.
   Future<CuratedList?> _readSeriesFromRelays(
     String key, {
     required String pubkey,
     required String dTag,
+    required bool Function() canCache,
   }) async {
     final List<Event> events;
     try {
@@ -811,17 +996,43 @@ class CuratedListRepository {
     final list = newest == null ? null : CuratedListConverter.fromEvent(newest);
     if (list == null || !list.isSeries) return null;
 
-    try {
-      await CacheSync.write(
-        key: key,
-        value: list,
-        toJson: (list) => jsonEncode(list.toJson()),
-        ttl: kSeriesListCacheTtl,
-      );
-    } on Object {
-      // Not cached: the next read asks the relays again.
-    }
+    await _changeCachedSeries(key, () async {
+      if (!canCache()) return;
+      try {
+        await CacheSync.write(
+          key: key,
+          value: list,
+          toJson: (list) => jsonEncode(list.toJson()),
+          ttl: kSeriesListCacheTtl,
+        );
+      } on Object {
+        // Not cached: the next read asks the relays again.
+      }
+    });
     return list;
+  }
+
+  /// Runs [change] to the cached copy at [key] once the changes to it that
+  /// started earlier have finished. [change] must not throw.
+  Future<void> _changeCachedSeries(
+    String key,
+    Future<void> Function() change,
+  ) async {
+    final state = _seriesCacheState(key);
+    final earlier = state.pendingChange;
+    final completed = Completer<void>();
+    final tail = completed.future;
+    state.pendingChange = tail;
+    try {
+      if (earlier != null) await earlier;
+      await change();
+    } finally {
+      completed.complete();
+      if (identical(state.pendingChange, tail)) {
+        state.pendingChange = null;
+      }
+      _releaseIdleSeriesCacheState(key, state);
+    }
   }
 
   Future<CuratedList?> _readCachedSeries(String key) async {
@@ -836,13 +1047,15 @@ class CuratedListRepository {
     }
   }
 
-  Future<void> _forgetCachedSeries(String key) async {
-    try {
-      await CacheSync.invalidate(key);
-    } on Object {
-      // The relay read below overwrites the entry when it finds the series.
-    }
-  }
+  Future<void> _forgetCachedSeries(String key) =>
+      _changeCachedSeries(key, () async {
+        try {
+          await CacheSync.invalidate(key);
+        } on Object {
+          // A copy left behind expires with its TTL; a lookup for an episode
+          // it lacks reads the relays anyway.
+        }
+      });
 
   // ---------------------------------------------------------------------------
   // Lifecycle
@@ -866,10 +1079,6 @@ class CuratedListRepository {
   // Thumbnail resolution
   // ---------------------------------------------------------------------------
 
-  /// Regular expression matching a 64-character lowercase hex string
-  /// (Nostr event ID). Non-matching entries are addressable coordinates.
-  static final _hexEventIdPattern = RegExp(r'^[0-9a-f]{64}$');
-
   /// Resolves up to [maxThumbnails] thumbnail URLs for each of [lists].
   ///
   /// Reuses the search and discovery thumbnail pipeline for callers that
@@ -879,214 +1088,19 @@ class CuratedListRepository {
     int maxThumbnails = 5,
   }) => _resolveAllThumbnails(lists, maxThumbnails: maxThumbnails);
 
-  /// Resolves thumbnail URLs for a batch of [lists] concurrently.
+  /// Resolves thumbnail URLs for a batch of [lists] together.
   ///
-  /// Each list gets up to [maxThumbnails] thumbnail URLs populated from
-  /// its [CuratedList.videoEventIds]. Resolution is best-effort — lists
-  /// that fail silently keep their original (empty) thumbnailUrls.
+  /// Each list gets up to [maxThumbnails] thumbnail URLs from its
+  /// [CuratedList.videoEventIds], in list order, as
+  /// [CuratedListThumbnailResolver] describes. Slots no video fills stay
+  /// placeholders in the UI.
   Future<List<CuratedList>> _resolveAllThumbnails(
     List<CuratedList> lists, {
     required int maxThumbnails,
-  }) async {
-    final futures = lists.map(
-      (list) => _resolveThumbnails(list, maxThumbnails: maxThumbnails),
-    );
-    return Future.wait(futures);
-  }
-
-  /// Resolves up to [maxThumbnails] thumbnail URLs for a single [list].
-  ///
-  /// Strategy per video reference:
-  /// 1. Hex event ID → try FunnelCake API (`getVideoStats`), use
-  ///    parsed video metadata and its thumbnail.
-  /// 2. If FunnelCake fails or a permitted result has no thumbnail → fall back
-  ///    to Nostr relay, parse as `VideoEvent`, use `effectiveThumbnailUrl`.
-  /// 3. Addressable coordinate → query relay with appropriate filter,
-  ///    parse as `VideoEvent`, use `effectiveThumbnailUrl`.
-  /// 4. Apply the current author and video policy; hidden or unresolved videos
-  ///    become placeholders in the UI.
-  ///
-  /// Returns the list with [CuratedList.thumbnailUrls] populated.
-  Future<CuratedList> _resolveThumbnails(
-    CuratedList list, {
-    required int maxThumbnails,
-  }) async {
-    if (list.videoEventIds.isEmpty) {
-      return list.copyWith(thumbnailUrls: const []);
-    }
-
-    final candidates = list.videoEventIds.take(maxThumbnails).toList();
-
-    // Phase 1: Try FunnelCake for each hex ID (parallel HTTP calls).
-    final fcResults = await Future.wait(candidates.map(_tryFunnelcake));
-
-    // Phase 2: Only unavailable or permitted thumbnail-less REST results may
-    // fall back. Less complete relay metadata must not erase a known denial.
-    final deniedRefs = <String>{};
-    final needsRelay = <String>[];
-    for (var i = 0; i < candidates.length; i++) {
-      final video = fcResults[i];
-      if (video != null && _shouldHidePreview(video)) {
-        deniedRefs.add(candidates[i]);
-      } else if (video?.effectiveThumbnailUrl == null) {
-        needsRelay.add(candidates[i]);
-      }
-    }
-
-    final relayVideos = await _batchRelayVideos(needsRelay);
-
-    // Merge results in candidate order.
-    final urls = <String>[];
-    for (var i = 0; i < candidates.length; i++) {
-      if (deniedRefs.contains(candidates[i])) continue;
-      final restVideo = fcResults[i];
-      final video = restVideo?.effectiveThumbnailUrl != null
-          ? restVideo
-          : relayVideos[candidates[i]];
-      if (video == null || _shouldHidePreview(video)) {
-        continue;
-      }
-      final url = video.effectiveThumbnailUrl;
-      if (url != null) urls.add(url);
-    }
-
-    return list.copyWith(thumbnailUrls: urls);
-  }
-
-  /// Tries FunnelCake API for a hex event ID.
-  ///
-  /// Returns parsed video metadata, or `null` if [videoRef] is not a hex ID
-  /// or FunnelCake has no metadata. Thumbnail-less metadata still carries
-  /// policy evidence and cannot be discarded before deciding to use a relay.
-  Future<VideoEvent?> _tryFunnelcake(String videoRef) async {
-    if (!_hexEventIdPattern.hasMatch(videoRef)) return null;
-    try {
-      final stats = await _funnelcakeApiClient.getVideoStats(videoRef);
-      if (stats != null) {
-        return stats.toVideoEvent();
-      }
-    } on Exception {
-      // Fall through to relay fallback.
-    }
-    return null;
-  }
+  }) => _thumbnailResolver.resolve(lists, maxThumbnails: maxThumbnails);
 
   bool _shouldHidePreview(VideoEvent video) =>
       _isBlocked(video.pubkey) || (_videoFilter?.call(video) ?? false);
-
-  /// Resolves relay-side video metadata for a batch of video references.
-  ///
-  /// Batches all relay lookups into a single `queryEvents` call: hex IDs
-  /// go into one `Filter(ids: [...])` and addressable coordinates become
-  /// individual filters in the same request.
-  ///
-  /// Returns parsed videos keyed by their exact event ID or coordinate.
-  Future<Map<String, VideoEvent>> _batchRelayVideos(List<String> refs) async {
-    if (refs.isEmpty) return {};
-
-    final hexIds = <String>[];
-    final coordRefs = <String>[];
-    final coordFilters = <Filter>[];
-
-    for (final ref in refs) {
-      if (_hexEventIdPattern.hasMatch(ref)) {
-        hexIds.add(ref);
-      } else {
-        final filter = _buildAddressableFilter(ref);
-        if (filter != null) {
-          coordRefs.add(ref);
-          coordFilters.add(filter);
-        }
-      }
-    }
-
-    final filters = <Filter>[
-      if (hexIds.isNotEmpty) Filter(ids: hexIds),
-      ...coordFilters,
-    ];
-
-    if (filters.isEmpty) return {};
-
-    List<Event> events;
-    try {
-      events = await _nostrClient.queryEvents(filters);
-    } on Exception {
-      return {};
-    }
-
-    // Select raw revisions before parsing or discarding thumbnail-less videos.
-    // A current revision must not reveal an older revision's thumbnail when
-    // its metadata is hidden, unavailable, or unparseable.
-    final selectedEvents = <String, Event>{};
-    for (final event in events) {
-      // An immutable event ID remains independent of coordinate revisions.
-      if (hexIds.contains(event.id)) {
-        selectedEvents[event.id] = event;
-      }
-
-      // NIP-01 coordinates use the first raw d-tag, including an empty d-tag.
-      for (final ref in coordRefs) {
-        final parts = ref.split(':');
-        if (int.tryParse(parts[0]) == event.kind &&
-            parts[1] == event.pubkey &&
-            parts.sublist(2).join(':') == event.dTagValue) {
-          final selected = selectedEvents[ref];
-          if (selected == null ||
-              event.createdAt > selected.createdAt ||
-              (event.createdAt == selected.createdAt &&
-                  event.id.compareTo(selected.id) < 0)) {
-            selectedEvents[ref] = event;
-          }
-          break;
-        }
-      }
-    }
-
-    final results = <String, VideoEvent>{};
-    for (final entry in selectedEvents.entries) {
-      try {
-        final videoEvent = VideoEvent.fromNostrEvent(
-          entry.value,
-          permissive: true,
-        );
-        if (!_hexEventIdPattern.hasMatch(entry.key)) {
-          final parts = entry.key.split(':');
-          // Policy lookups must use the same identity as the requested
-          // coordinate. Contradictory parsed metadata cannot revive an older
-          // image or redirect this preview to a different coordinate.
-          if (int.tryParse(parts[0]) != videoEvent.eventKind ||
-              parts[1] != videoEvent.pubkey ||
-              parts.sublist(2).join(':') != videoEvent.addressableDTag) {
-            continue;
-          }
-        }
-        if (videoEvent.effectiveThumbnailUrl == null) continue;
-        results[entry.key] = videoEvent;
-      } on Object {
-        // Skip unparseable events (e.g. non-video kinds throw
-        // ArgumentError from VideoEvent.fromNostrEvent).
-        continue;
-      }
-    }
-
-    return results;
-  }
-
-  /// Builds a [Filter] for an addressable coordinate (`kind:pubkey:d-tag`).
-  ///
-  /// Returns `null` if the coordinate format is invalid.
-  static Filter? _buildAddressableFilter(String coordinate) {
-    final parts = coordinate.split(':');
-    if (parts.length < 3) return null;
-
-    final kind = int.tryParse(parts[0]);
-    if (kind == null) return null;
-
-    final pubkey = parts[1];
-    final dTag = parts.sublist(2).join(':');
-
-    return Filter(kinds: [kind], authors: [pubkey], d: [dTag], limit: 1);
-  }
 
   // ---------------------------------------------------------------------------
   // Private helpers
@@ -1101,4 +1115,10 @@ class CuratedListRepository {
       _subscriptionSnapshotsSubject.add(_subscriptionSnapshot);
     }
   }
+}
+
+class _SeriesCacheState {
+  int generation = 0;
+  int readers = 0;
+  Future<void>? pendingChange;
 }

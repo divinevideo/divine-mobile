@@ -1940,12 +1940,13 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Wyślij';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Wyślij do $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Dotknij, aby wysłać. Przytrzymaj, aby dodać wiadomość.';
 
   @override
   String get shareMessageHint => 'Dodaj opcjonalną wiadomość...';
@@ -2203,6 +2204,16 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Odc. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Odcinek $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2416,6 +2427,35 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Repostowane przez';
+
+  @override
+  String get metadataInListsLabel => 'Na listach';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count więcej',
+      many: '+$count więcej',
+      few: '+$count więcej',
+      one: '+$count więcej',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Pokaż wszystkie';
+
+  @override
+  String get videoListsTitle => 'Listy z tym filmem';
+
+  @override
+  String get videoListsEmpty => 'Nie znaleziono list publicznych';
+
+  @override
+  String get videoListsIncomplete =>
+      'Wyświetlane są ostatnio zaktualizowane listy.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -10051,6 +10091,41 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Odcienie';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Ustawienia filtra';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Światło';
+
+  @override
+  String get videoEditorFilterLightReset => 'Resetuj światło';
+
+  @override
+  String get videoEditorFilterColorReset => 'Resetuj kolor';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Nakładka';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Resetuj nakładkę';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Zafarb';
+
+  @override
+  String get videoEditorFilterCastReset => 'Resetuj zafarb';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Balans kolorów';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Resetuj balans kolorów';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Liczba';
 
   @override
@@ -10294,6 +10369,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Długość fali';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Siła';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17805,4 +17883,30 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'To limit godzinowy dla nowych kont. Potwierdź e-mail, żeby go znieść.';
+
+  @override
+  String get findPeopleTitle => 'Znajdź ludzi';
+
+  @override
+  String get findPeopleDescription =>
+      'Obserwuj aktywnych twórców i przywrócone archiwa Vine.';
+
+  @override
+  String get findPeopleSuggested => 'Propozycja dla ciebie';
+
+  @override
+  String get findPeopleArchive => 'Przywrócone archiwum Vine';
+
+  @override
+  String get findPeopleEmpty =>
+      'Na razie nie ma więcej propozycji. Spróbuj kogoś wyszukać.';
+
+  @override
+  String get findPeopleDismiss => 'Odrzuć propozycję';
+
+  @override
+  String get findPeopleLoadMore => 'Wczytaj więcej';
+
+  @override
+  String get findPeopleContinueWatching => 'Oglądaj dalej';
 }

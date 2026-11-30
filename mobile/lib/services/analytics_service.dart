@@ -16,6 +16,7 @@ import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/product_event_queue.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/services/view_event_retry_service.dart';
+import 'package:openvine/utils/playback_loops.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:uuid/uuid.dart';
@@ -114,7 +115,7 @@ class AnalyticsService implements BackgroundAwareService {
   final DateTime Function() _now;
   final bool _productAnalyticsEnabled;
 
-  /// Separate release gate for engagement and depth, default-off in every
+  /// Separate release gate for engagement, depth and suggestion follows, off in every
   /// environment. Enable only after contract/server acceptance and the recorded
   /// consent and identity decisions. Existing playback uses its own release gate.
   final bool _consumptionAnalyticsEnabled;
@@ -521,6 +522,32 @@ class AnalyticsService implements BackgroundAwareService {
     ),
   );
 
+  /// Records recommendation outcomes without a suggested account identifier.
+  Future<String?> peopleSuggestionRecorded({
+    required ProductAnalyticsV2PeopleDiscoverySource discoverySource,
+    required ProductAnalyticsV2PeopleSuggestionAction action,
+    required int position,
+  }) {
+    if (action == ProductAnalyticsV2PeopleSuggestionAction.followed &&
+        !_consumptionAnalyticsEnabled) {
+      return Future.value();
+    }
+    if (position < productAnalyticsV2PeopleSuggestionRecordedPositionMinimum ||
+        position > productAnalyticsV2PeopleSuggestionRecordedPositionMaximum) {
+      return Future.value();
+    }
+    return _trackProductEvent(
+      (envelope) => ProductAnalyticsV2PeopleSuggestionRecordedEvent(
+        envelope: envelope,
+        properties: ProductAnalyticsV2PeopleSuggestionRecordedProperties(
+          discoverySource: discoverySource,
+          action: action,
+          position: position,
+        ),
+      ),
+    );
+  }
+
   Future<String?> recordPlaybackSession({
     required String playbackSessionId,
     required String contentId,
@@ -902,7 +929,10 @@ class AnalyticsService implements BackgroundAwareService {
       final ratio =
           loopCount ??
           (totalDuration != null && totalDuration > Duration.zero
-              ? watchDuration.inMicroseconds / totalDuration.inMicroseconds
+              ? loopsInPlayback(
+                  watched: watchDuration,
+                  clipLength: totalDuration,
+                )
               : null);
       if (ratio != null && ratio.isFinite && ratio > 0) {
         recordRecommendationInteraction(

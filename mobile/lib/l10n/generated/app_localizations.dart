@@ -3235,17 +3235,17 @@ abstract class AppLocalizations {
   /// **'Selected {name}'**
   String shareSelectedRecipientAnnouncement(String name);
 
-  /// Button that sends a video directly to one share-sheet recipient.
-  ///
-  /// In en, this message translates to:
-  /// **'Send'**
-  String get shareRecipientSend;
-
-  /// Screen reader label for the button that sends a video to this recipient.
+  /// Screen reader label for a share-sheet contact. Tapping the contact sends the video to them.
   ///
   /// In en, this message translates to:
   /// **'Send to {name}'**
   String shareRecipientSendTo(String name);
+
+  /// Instructions above the contact avatars in the share sheet. A tap sends immediately; holding an avatar opens the optional message composer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to send. Hold to add a message.'**
+  String get shareRecipientGestureHint;
 
   /// No description provided for @shareMessageHint.
   ///
@@ -3635,6 +3635,18 @@ abstract class AppLocalizations {
     String total,
   );
 
+  /// On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Ep {episode}'**
+  String videoSeriesEpisodeBadge(String episode);
+
+  /// Screen reader label of the episode number on a thumbnail in a series' grid; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}'**
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode);
+
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
   /// In en, this message translates to:
@@ -3940,6 +3952,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reposted by'**
   String get metadataRepostedByLabel;
+
+  /// Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list.
+  ///
+  /// In en, this message translates to:
+  /// **'In lists'**
+  String get metadataInListsLabel;
+
+  /// Button under the In lists section of the video info sheet, which shows at most three lists: opens the page with every public list that holds the video. {count} is how many lists the section does not show.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{+{count} more} other{+{count} more}}'**
+  String metadataMoreLists(int count);
+
+  /// Button under the In lists section of the video info sheet when the number of lists that hold the video is not known exactly: opens the page with every public list found.
+  ///
+  /// In en, this message translates to:
+  /// **'View all'**
+  String get metadataAllLists;
+
+  /// Title of the page listing every public curated list that holds a video, opened from the In lists section of its info sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists with this video'**
+  String get videoListsTitle;
+
+  /// Shown on the page of lists that hold a video when no public list was found.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists found'**
+  String get videoListsEmpty;
+
+  /// Note under the lists on the page of lists that hold a video, when there may be more lists than the page could load.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the most recently updated lists.'**
+  String get videoListsIncomplete;
 
   /// Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.
   ///
@@ -16581,6 +16629,72 @@ abstract class AppLocalizations {
   /// **'Tints'**
   String get videoEditorFilterCategoryTints;
 
+  /// Label and tooltip of the button under the opacity slider of the video editor's colour filter editor that shows the picked filter's settings in place of the filter picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter settings'**
+  String get videoEditorFilterSettingsOpen;
+
+  /// Title of the card in a colour filter's settings with its brightness, exposure, contrast and fade.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get videoEditorFilterLightTitle;
+
+  /// Button that puts a colour filter's brightness, exposure, contrast and fade back to the filter's own values.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset light'**
+  String get videoEditorFilterLightReset;
+
+  /// Button that puts a colour filter's temperature, tint, saturation, hue and sepia back to the filter's own values.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset color'**
+  String get videoEditorFilterColorReset;
+
+  /// Title of the card in a colour filter's settings with the colour the filter lays over the picture, and how much of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay'**
+  String get videoEditorFilterOverlayTitle;
+
+  /// Button that puts a colour filter's overlay colour and its strength back to the filter's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset overlay'**
+  String get videoEditorFilterOverlayReset;
+
+  /// Title of the card in a colour filter's settings with the colour the filter adds to the whole picture, such as the red of a red tint, and how strongly.
+  ///
+  /// In en, this message translates to:
+  /// **'Color cast'**
+  String get videoEditorFilterCastTitle;
+
+  /// Button that puts a colour filter's added colour and its strength back to the filter's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset color cast'**
+  String get videoEditorFilterCastReset;
+
+  /// Title of the card in a colour filter's settings with how much of each colour the filter keeps, set as one colour, and how strongly.
+  ///
+  /// In en, this message translates to:
+  /// **'Color balance'**
+  String get videoEditorFilterBalanceTitle;
+
+  /// Button that puts a colour filter's colour balance and its strength back to the filter's own.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset color balance'**
+  String get videoEditorFilterBalanceReset;
+
+  /// Title of a card in a colour filter's settings when the filter has more than one card of the same kind, such as two overlays: the card's title and its number, for example 'Overlay 2'. The number is already written in the locale's digits.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} {number}'**
+  String videoEditorFilterSettingsNumberedTitle(String title, String number);
+
   /// Slider label in the Drops effect settings: how many glass drops float over the video (1 to 5).
   ///
   /// In en, this message translates to:
@@ -17048,6 +17162,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wavelength'**
   String get videoEditorEffectSettingWavelength;
+
+  /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Strength'**
+  String get videoEditorEffectSettingStrength;
 
   /// Name of a video effect on the timeline, and what screen readers announce for it, when the effect fires on the beat of the music. {effect} is the effect's name, for example 'Zoom Pulse on the beat'. Keep it short.
   ///
@@ -29278,6 +29398,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That\'s the hourly limit for new accounts. Confirm your email to lift it.'**
   String get emailConfirmationCapReached;
+
+  /// Find people discovery screen copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Find people'**
+  String get findPeopleTitle;
+
+  /// Find people discovery screen copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow active creators and restored Vine archives.'**
+  String get findPeopleDescription;
+
+  /// Generic recommendation label. Do not imply mutual follows or recent activity.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested for you'**
+  String get findPeopleSuggested;
+
+  /// Provenance label for restored Vine archive accounts; does not imply the creator is active or has claimed the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored Vine archive'**
+  String get findPeopleArchive;
+
+  /// Find people discovery screen copy.
+  ///
+  /// In en, this message translates to:
+  /// **'No more suggestions right now. Try searching for someone.'**
+  String get findPeopleEmpty;
+
+  /// Find people discovery screen copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss suggestion'**
+  String get findPeopleDismiss;
+
+  /// Find people discovery screen copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get findPeopleLoadMore;
+
+  /// Button leaving the optional people recommendation card in the video feed.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep watching'**
+  String get findPeopleContinueWatching;
 }
 
 class _AppLocalizationsDelegate

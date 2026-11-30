@@ -1863,12 +1863,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Gửi';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Gửi cho $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Chạm để gửi. Nhấn giữ để thêm lời nhắn.';
 
   @override
   String get shareMessageHint => 'Thêm tin nhắn (không bắt buộc)...';
@@ -2112,6 +2113,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Tập $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Tập $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2317,6 +2328,32 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Được đăng lại bởi';
+
+  @override
+  String get metadataInListsLabel => 'Có trong danh sách';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count danh sách nữa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Xem tất cả';
+
+  @override
+  String get videoListsTitle => 'Danh sách có video này';
+
+  @override
+  String get videoListsEmpty => 'Không tìm thấy danh sách công khai nào';
+
+  @override
+  String get videoListsIncomplete =>
+      'Đang hiển thị các danh sách được cập nhật gần đây nhất.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9786,6 +9823,41 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tông màu';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Cài đặt bộ lọc';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Ánh sáng';
+
+  @override
+  String get videoEditorFilterLightReset => 'Đặt lại ánh sáng';
+
+  @override
+  String get videoEditorFilterColorReset => 'Đặt lại màu';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Lớp phủ';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Đặt lại lớp phủ';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Ám màu';
+
+  @override
+  String get videoEditorFilterCastReset => 'Đặt lại ám màu';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Cân bằng màu';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Đặt lại cân bằng màu';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Số lượng';
 
   @override
@@ -10028,6 +10100,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Bước sóng';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Cường độ';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17399,4 +17474,30 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Đó là giới hạn mỗi giờ cho tài khoản mới. Xác nhận email để gỡ giới hạn nhé.';
+
+  @override
+  String get findPeopleTitle => 'Tìm người';
+
+  @override
+  String get findPeopleDescription =>
+      'Theo dõi các nhà sáng tạo đang hoạt động và kho Vine được khôi phục.';
+
+  @override
+  String get findPeopleSuggested => 'Gợi ý cho bạn';
+
+  @override
+  String get findPeopleArchive => 'Kho Vine được khôi phục';
+
+  @override
+  String get findPeopleEmpty =>
+      'Hiện chưa có thêm gợi ý. Hãy thử tìm kiếm ai đó.';
+
+  @override
+  String get findPeopleDismiss => 'Ẩn gợi ý';
+
+  @override
+  String get findPeopleLoadMore => 'Tải thêm';
+
+  @override
+  String get findPeopleContinueWatching => 'Tiếp tục xem';
 }

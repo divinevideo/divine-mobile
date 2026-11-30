@@ -1905,12 +1905,13 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Verzenden';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Versturen naar $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Tik om te versturen. Houd ingedrukt om een bericht toe te voegen.';
 
   @override
   String get shareMessageHint => 'Voeg optioneel een bericht toe...';
@@ -2159,6 +2160,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Afl. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Aflevering $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2365,6 +2376,33 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Gerepost door';
+
+  @override
+  String get metadataInListsLabel => 'In lijsten';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count meer',
+      one: '+$count meer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Alles bekijken';
+
+  @override
+  String get videoListsTitle => 'Lijsten met deze video';
+
+  @override
+  String get videoListsEmpty => 'Geen openbare lijsten gevonden';
+
+  @override
+  String get videoListsIncomplete =>
+      'De laatst bijgewerkte lijsten worden getoond.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9877,6 +9915,41 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tinten';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Filterinstellingen';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Licht';
+
+  @override
+  String get videoEditorFilterLightReset => 'Licht herstellen';
+
+  @override
+  String get videoEditorFilterColorReset => 'Kleur herstellen';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Overlay';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Overlay herstellen';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Kleurzweem';
+
+  @override
+  String get videoEditorFilterCastReset => 'Kleurzweem herstellen';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Kleurbalans';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Kleurbalans herstellen';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Aantal';
 
   @override
@@ -10119,6 +10192,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Golflengte';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Sterkte';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17550,4 +17626,30 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Dat is de limiet per uur voor nieuwe accounts. Bevestig je e-mail om die op te heffen.';
+
+  @override
+  String get findPeopleTitle => 'Mensen vinden';
+
+  @override
+  String get findPeopleDescription =>
+      'Volg actieve makers en herstelde Vine-archieven.';
+
+  @override
+  String get findPeopleSuggested => 'Voorgesteld voor jou';
+
+  @override
+  String get findPeopleArchive => 'Hersteld Vine-archief';
+
+  @override
+  String get findPeopleEmpty =>
+      'Momenteel geen verdere suggesties. Zoek eens naar iemand.';
+
+  @override
+  String get findPeopleDismiss => 'Suggestie verbergen';
+
+  @override
+  String get findPeopleLoadMore => 'Meer laden';
+
+  @override
+  String get findPeopleContinueWatching => 'Verder kijken';
 }

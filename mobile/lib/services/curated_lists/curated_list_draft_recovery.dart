@@ -125,7 +125,14 @@ extension _CuratedListDraftRecovery on CuratedListService {
             _cacheStore.canClaimLocalList(list, '$owner:${list.id}'));
   }
 
-  Future<bool> _commitListMutation(CuratedList updatedList) async {
+  /// Saves [updatedList] and, while signed in, publishes it. True means it was
+  /// sent, or with [confirmed] that a relay accepted it; signed out, only that
+  /// it was saved. Signed in, an offline draft is saved but not sent, and
+  /// returns false.
+  Future<bool> _commitListMutation(
+    CuratedList updatedList, {
+    bool confirmed = false,
+  }) async {
     if (recoveryNeedsRepair) return false;
     final listIndex = _lists.indexWhere(
       (list) => list.authorScopedId == updatedList.authorScopedId,
@@ -196,6 +203,7 @@ extension _CuratedListDraftRecovery on CuratedListService {
     if (_authService.isAuthenticated &&
         !await _publishListToNostr(
           ownedUpdate.copyWith(localEditDraft: draft),
+          confirmed: confirmed,
         )) {
       final currentIndex = _lists.indexWhere(
         (list) => list.authorScopedId == ownedUpdate.authorScopedId,

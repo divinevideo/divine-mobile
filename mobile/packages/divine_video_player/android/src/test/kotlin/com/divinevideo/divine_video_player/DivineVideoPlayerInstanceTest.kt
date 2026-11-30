@@ -279,6 +279,32 @@ class DivineVideoPlayerInstanceTest {
     }
 
     @Test
+    fun `foreground does not start a hidden paused feed decoder`() {
+        val feed = feedInstance()
+        feed.onMethodCall(MethodCall("play", null), mockk(relaxed = true))
+        feed.onMethodCall(MethodCall("setSurfaceActive", mapOf("active" to false)), mockk(relaxed = true))
+        every { mockPlayer.playWhenReady } returns false
+        every { mockPlayer.isPlaying } returns false
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        clearMocks(mockPlayer, answers = false, recordedCalls = true)
+
+        feed.onAppBackgrounded()
+        feed.onAppForegrounded()
+
+        verify(exactly = 0) { mockPlayer.play() }
+        // Becoming visible with autoplay disabled still restores the lost
+        // picture. An immediate real play must win over the scheduled pause.
+        feed.onMethodCall(MethodCall("setSurfaceActive", mapOf("active" to true)), mockk(relaxed = true))
+        verify(exactly = 1) { mockPlayer.play() }
+        val pause = slot<Runnable>()
+        verify { mockHandler.post(capture(pause)) }
+        feed.onMethodCall(MethodCall("play", null), mockk(relaxed = true))
+        verify { mockHandler.removeCallbacks(pause.captured) }
+        verify(exactly = 2) { mockPlayer.play() }
+        feed.dispose()
+    }
+
+    @Test
     fun `backgrounding also pauses and restores a buffering playback request`() {
         materializePlayer()
         every { mockPlayer.playWhenReady } returns true

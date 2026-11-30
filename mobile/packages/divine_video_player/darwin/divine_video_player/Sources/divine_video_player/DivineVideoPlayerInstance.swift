@@ -115,7 +115,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// [ClipAudioLoop]. The player is muted while it plays.
     private var clipAudioLoop: ClipAudioLoop?
     private var clipAudioGeneration = 0
-    private var clipAudioSyncTimer: Timer?
+    private var surfaceActive = true
+    private let bufferProfile: PlayerBufferProfile
+    private let clipAudioSyncClock = ClipAudioSyncClock()
+    private var deferredClipAudioLoop = false
     private var clipAudioSyncTicks = 0
     private var clipAudioStartRetry: DispatchWorkItem?
     private var clipAudioTakeover: DispatchWorkItem?
@@ -367,8 +370,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     init(
         messenger: FlutterBinaryMessenger,
         playerId: Int,
-        debugLabel: String? = nil
+        debugLabel: String? = nil,
+        bufferProfile: PlayerBufferProfile = .full
     ) {
+        self.bufferProfile = bufferProfile
         self.playerId = playerId
         logTarget = debugLabel.map { "Player \(playerId) (\($0))" }
             ?? "Player \(playerId)"
@@ -449,6 +454,12 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             result(nil)
         case "setClips":
             handleSetClips(call, result: result)
+        case "setSurfaceActive":
+            if let args = call.arguments as? [String: Any], let active = args["active"] as? Bool {
+                surfaceActive = active
+                if active && !isBackgrounded { textureOutput?.restoreForegroundFrameIfNeeded() }
+            }
+            result(nil)
         case "play":
             // A finished item stays finished, as on Android: it plays again
             // from wherever the next seek puts it.
@@ -630,6 +641,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                     self.remoteClipLoader?.cancel()
                 }
                 self.remoteClipLoader = built.streamedLoop?.loader
+                self.updateFeedDownloadDemand()
                 self.clipOffsets = offsets
                 self.textureOutput?.setClipOffsets(offsets)
                 self.clipDurations = durations
@@ -644,6 +656,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 // cycles from video decode/render on weaker devices, showing up
                 // as dropped or stuttering frames during sped-up preview.
                 playerItem.audioTimePitchAlgorithm = .timeDomain
+                self.bufferProfile.configure(playerItem)
                 self.templateItem = playerItem
                 self.currentPlaybackPilotProvider = pilotProvider
 
@@ -1199,7 +1212,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             if clipsRaw.count == 1, startMs == 0, clipVol == 1.0, clipSpeed == 1.0,
                 trimToCommonTrackEnd,
                 url.pathExtension.lowercased() != "m3u8",
-                let clipLoader = CachingAssetLoader(remoteURL: url, headers: httpHeaders, onPlaybackNetwork: { [weak self] sample in
+                let clipLoader = CachingAssetLoader(remoteURL: url, headers: httpHeaders, wantsCompleteFile: bufferProfile != .feed, onPlaybackNetwork: { [weak self] sample in
                     DispatchQueue.main.async(execute: DispatchWorkItem { [weak self] in self?.eventSink?(sample) })
                 })
             {
@@ -1829,6 +1842,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         releaseClipAudioLoop()
         let generation = clipAudioGeneration
         guard isLooping, speed == 1.0 else { return }
+        if bufferProfile == .feed && (isBackgrounded || player?.timeControlStatus != .playing) {
+            deferredClipAudioLoop = true
+            return
+        }
         let source: ClipAudioLoop.Source
         let shapesVolumes: Bool
         if clipCount == 1, let direct = clipLoopSource {
@@ -1911,17 +1928,13 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             realignClipAudioLoop()
         }
         clipAudioSyncTicks = 0
-        startClipAudioSyncIfNeeded()
+        updateClipAudioSync()
     }
 
-    private func startClipAudioSyncIfNeeded() {
-        guard !isBackgrounded, clipAudioLoop != nil, clipAudioSyncTimer == nil else { return }
-        clipAudioSyncTimer = Timer.scheduledTimer(
-            withTimeInterval: Self.clipAudioSyncInterval,
-            repeats: true
-        ) { [weak self] _ in
-            DispatchQueue.main.async { self?.checkClipAudioLoop() }
-        }
+    private func updateClipAudioSync() {
+        clipAudioSyncClock.update(
+            status: player?.timeControlStatus, hasLoop: clipAudioLoop != nil, backgrounded: isBackgrounded
+        ) { [weak self] in self?.checkClipAudioLoop() }
     }
 
     /// Starts the loop against the picture while the player plays, and stops
@@ -2034,11 +2047,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// Gives the sound back to the player, and drops any decode still
     /// running.
     private func releaseClipAudioLoop() {
+        deferredClipAudioLoop = false
         clipAudioGeneration += 1
         clipAudioDecoding = false
         clipAudioLoopShapesVolumes = false
-        clipAudioSyncTimer?.invalidate()
-        clipAudioSyncTimer = nil
+        clipAudioSyncClock.stop()
         clipAudioStartRetry?.cancel()
         clipAudioStartRetry = nil
         clipAudioTakeover?.cancel()
@@ -2050,16 +2063,25 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         player?.volume = Float(volume)
     }
 
+    private func updateFeedDownloadDemand() {
+        if bufferProfile == .feed {
+            remoteClipLoader?.setWantsCompleteFile(!isBackgrounded && player?.timeControlStatus == .playing)
+        }
+    }
+
     private func observeTimeControl() {
         timeControlObservation?.invalidate()
         timeControlObservation = player?.observe(\.timeControlStatus, options: [.new]) {
             [weak self] _, _ in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if let player = self.player, player.timeControlStatus != .paused {
+                if self.player?.timeControlStatus == .playing {
                     self.textureOutput?.playbackDidStart()
+                    if self.deferredClipAudioLoop && !self.isBackgrounded { self.startClipAudioLoop() }
                 }
                 self.realignClipAudioLoop()
+                self.updateClipAudioSync()
+                self.updateFeedDownloadDemand()
                 // The time observer is silent while a wait holds the clock.
                 self.sendStateUpdate()
             }
@@ -2074,7 +2096,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     }
 
     private var clipAudioDriftChecks = 0
-    private static let clipAudioSyncInterval: TimeInterval = 0.5
     private static let clipAudioSyncLogEvery = 20
     private static let clipAudioDriftChecksToReplace = 2
     private static let clipAudioReplaceThreshold = 0.030
@@ -2309,6 +2330,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// previous looper's items, outputs and decoders when looping is switched
     /// off, instead of holding them until dispose.
     private func prewarmLoopingOutputs() {
+        playerLooper?.loopingPlayerItems.forEach(bufferProfile.configure)
         textureOutput?.prewarm(items: playerLooper?.loopingPlayerItems ?? [])
         // The looper prerolls the next lap's audio ahead of the join, so an
         // edge fade handed over only when an item becomes current misses the
@@ -2789,8 +2811,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // disposes the engine's players before the shell is destroyed
         // (#9342).
         textureOutput?.suspendFrameDelivery()
-        clipAudioSyncTimer?.invalidate()
-        clipAudioSyncTimer = nil
+        clipAudioSyncClock.stop()
         wasPlayingBeforePause = player?.rate ?? 0 > 0
         if wasPlayingBeforePause {
             player?.pause()
@@ -2801,19 +2822,21 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             sendStateUpdate()
         }
         isBackgrounded = true
+        updateFeedDownloadDemand()
     }
 
     func onAppForegrounded() {
         isBackgrounded = false
         textureOutput?.resumeFrameDelivery()
-        startClipAudioSyncIfNeeded()
-        if wasPlayingBeforePause || resumesSeekOnForeground {
+        if surfaceActive { textureOutput?.restoreForegroundFrameIfNeeded() }
+        updateClipAudioSync()
+        if surfaceActive && (wasPlayingBeforePause || resumesSeekOnForeground) {
             player?.play()
             player?.rate = Float(speed)
             audioOverlayManager.resumeActive(speed: speed)
-            wasPlayingBeforePause = false
-            resumesSeekOnForeground = false
         }
+        wasPlayingBeforePause = false
+        resumesSeekOnForeground = false
         // Resync unconditionally: a status change suppressed by the gate
         // while backgrounded (e.g. a paused item that failed on a dropped
         // connection) would otherwise leave Dart on stale state until the

@@ -223,16 +223,18 @@ class BlossomUploadResult {
   /// SHA-256 hash of the uploaded file.
   final String? videoId;
 
-  /// Primary HLS URL from server.
+  /// URL of the uploaded blob: `{server}/{sha256}` on the server that stored
+  /// it, or the server's own `url` for a background upload.
   final String? url;
 
-  /// R2 MP4 URL (always available immediately).
+  /// `{server}/{sha256}` on the server that stored the blob, or the server's
+  /// own `fallbackUrl` for a background upload.
   final String? fallbackUrl;
 
   /// BunnyStream MP4 URL (may be processing).
   final String? streamingMp4Url;
 
-  /// BunnyStream HLS URL (same as url).
+  /// BunnyStream HLS URL.
   final String? streamingHlsUrl;
 
   /// Auto-generated thumbnail.
@@ -705,11 +707,19 @@ class BlossomUploadService {
     // 1. Check for custom configured server
     final isCustomServerEnabled = await isBlossomEnabled();
     if (isCustomServerEnabled) {
-      final customServerUrl = await getBlossomServer();
-      if (customServerUrl != null && customServerUrl.isNotEmpty) {
+      final customServerUrl = _publicServerBase(await getBlossomServer());
+      if (customServerUrl != null) {
         servers.add(customServerUrl);
         Log.info(
           'Using custom configured server: $customServerUrl',
+          name: 'BlossomUploadService',
+          category: LogCategory.video,
+        );
+      } else {
+        // The saved address is not logged: it is the value that failed to
+        // parse, so it may carry anything the user typed.
+        Log.warning(
+          'Ignoring the custom Blossom server: not an http(s) URL',
           name: 'BlossomUploadService',
           category: LogCategory.video,
         );
@@ -723,6 +733,42 @@ class BlossomUploadService {
 
     return servers;
   }
+
+  /// The public base of a saved Blossom server address, or `null` when it is
+  /// not an absolute http(s) URL.
+  ///
+  /// The base keeps the scheme, host, port and path without a trailing slash,
+  /// and drops user info, query and fragment. Uploads, their logs and the
+  /// links published for uploaded blobs all use this base, so a credential
+  /// typed into the address reaches none of them. Blossom authenticates with
+  /// the Nostr `Authorization` header, so nothing the base drops is needed to
+  /// upload.
+  static String? _publicServerBase(String? savedAddress) {
+    final uri = Uri.tryParse(savedAddress?.trim() ?? '');
+    if (uri == null ||
+        !(uri.isScheme('http') || uri.isScheme('https')) ||
+        uri.host.isEmpty) {
+      return null;
+    }
+    var path = uri.path;
+    while (path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
+    }
+    return Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+      path: path,
+    ).toString();
+  }
+
+  /// The link [serverUrl] serves the blob with [fileHash] at.
+  ///
+  /// BUD-01 serves every blob at `{server}/{sha256}`, so the link names the
+  /// server that accepted the upload: a custom server keeps the blob only
+  /// there, and a link on the default server would 404. [serverUrl] comes
+  /// from [_getServerUrlsForUpload], so it is already a public base.
+  String _blobUrl(String serverUrl, String fileHash) => '$serverUrl/$fileHash';
 
   /// Get the configured Blossom server URL.
   ///
@@ -747,9 +793,10 @@ class BlossomUploadService {
     }
   }
 
-  /// Check if custom Blossom server is enabled
-  /// When false (default), uploads go to Divine's Blossom server
-  /// When true, uploads go to the user's custom configured server
+  /// Whether uploads try the user's custom Blossom server first.
+  ///
+  /// Defaults to true. When true, uploads go to the custom server and fall
+  /// back to the default server; when false, they go only to the default.
   Future<bool> isBlossomEnabled() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_useBlossomKey) ??
@@ -1644,6 +1691,7 @@ class BlossomUploadService {
 
     return _parseUploadResponse(
       response,
+      serverUrl: serverUrl,
       fileHash: fileHash,
       onProgress: onProgress,
     );
@@ -1696,6 +1744,7 @@ class BlossomUploadService {
 
   BlossomUploadResult _parseUploadResponse(
     Response<dynamic> response, {
+    required String serverUrl,
     required String fileHash,
     void Function(double)? onProgress,
   }) {
@@ -1763,7 +1812,7 @@ class BlossomUploadService {
     }
 
     if (response.statusCode == 409) {
-      final existingUrl = '$_defaultServerUrl/$fileHash';
+      final existingUrl = _blobUrl(serverUrl, fileHash);
       onProgress?.call(1);
 
       return BlossomUploadResult(
@@ -1898,6 +1947,7 @@ class BlossomUploadService {
       );
       return _parseUploadResponse(
         response,
+        serverUrl: serverUrl,
         fileHash: fileHash,
         onProgress: onProgress,
       );
@@ -2133,7 +2183,7 @@ class BlossomUploadService {
             // Construct the canonical Blossom URL from server + hash
             // Per Blossom spec (BUD-01), blobs are always at {server}/{sha256}
             // This is deterministic and doesn't depend on server response
-            final canonicalUrl = '$_defaultServerUrl/$fileHash';
+            final canonicalUrl = _blobUrl(serverUrl, fileHash);
 
             Log.info(
               'Video uploaded to: $serverUrl',
@@ -2239,9 +2289,10 @@ class BlossomUploadService {
   /// app suspension.
   ///
   /// Unlike [uploadVideo], this does not chunk or fall back across servers — an
-  /// OS background transfer is a single request to the default server. The
-  /// returned future completes when the transfer reaches a terminal state,
-  /// which — after the app was suspended mid-upload — is when it resumes.
+  /// OS background transfer is a single request to the first configured server
+  /// (the custom one when enabled). The returned future completes when the
+  /// transfer reaches a terminal state, which — after the app was suspended
+  /// mid-upload — is when it resumes.
   ///
   /// [taskId] correlates the transfer; pass a stable id (e.g. the pending-
   /// upload id) so it can be reconciled after a relaunch. Returns a failure
@@ -2587,7 +2638,7 @@ class BlossomUploadService {
   }) {
     switch (event.status) {
       case BlossomBackgroundTransferStatus.completed:
-        final canonicalUrl = '$serverUrl/$fileHash';
+        final canonicalUrl = _blobUrl(serverUrl, fileHash);
         final body = event.responseBody;
         final decoded = body == null ? null : _tryDecodeJsonMap(body);
         String? responseUrl;
@@ -2641,7 +2692,7 @@ class BlossomUploadService {
         // content-addressed URL on the server the file was actually uploaded
         // to (not necessarily the default when a custom server is configured).
         if (statusCode == 409) {
-          final existingUrl = '$serverUrl/$fileHash';
+          final existingUrl = _blobUrl(serverUrl, fileHash);
           return BlossomUploadResult(
             success: true,
             url: existingUrl,
@@ -2943,8 +2994,8 @@ class BlossomUploadService {
         );
 
         if (result.success) {
-          // Construct canonical Blossom URL from server + hash
-          final canonicalUrl = '$_defaultServerUrl/$fileHash';
+          // BUD-01 URL on the server that stored the blob.
+          final canonicalUrl = _blobUrl(serverUrl, fileHash);
 
           Log.info(
             'Image uploaded to: $serverUrl',
@@ -3163,8 +3214,8 @@ class BlossomUploadService {
           );
 
           if (result.success) {
-            // Construct canonical Blossom URL from server + hash
-            final canonicalUrl = '$_defaultServerUrl/$fileHash';
+            // BUD-01 URL on the server that stored the blob.
+            final canonicalUrl = _blobUrl(serverUrl, fileHash);
 
             Log.info(
               'Audio uploaded to: $serverUrl',
@@ -3298,7 +3349,7 @@ class BlossomUploadService {
           );
 
           if (result.success) {
-            final canonicalUrl = '$_defaultServerUrl/$fileHash';
+            final canonicalUrl = _blobUrl(serverUrl, fileHash);
 
             Log.info(
               'Subtitle uploaded to: $serverUrl, '
@@ -3420,7 +3471,7 @@ class BlossomUploadService {
 
         if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
         if (result.success) {
-          final canonicalUrl = '$_defaultServerUrl/$fileHash';
+          final canonicalUrl = _blobUrl(serverUrl, fileHash);
           return BlossomUploadResult(
             success: true,
             url: canonicalUrl,

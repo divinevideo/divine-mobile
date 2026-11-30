@@ -67,6 +67,7 @@ void main() {
   /// `receiveBroadcastStream()`.
   Future<void> initController({
     bool? playbackTelemetrySupported,
+    bool? surfaceActivitySupported,
     int? textureId,
   }) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -93,9 +94,12 @@ void main() {
                     EventChannel('divine_video_player/player_$id/events'),
                     _TestStreamHandler(eventController),
                   );
-              if (playbackTelemetrySupported != null || textureId != null) {
+              if (playbackTelemetrySupported != null ||
+                  surfaceActivitySupported != null ||
+                  textureId != null) {
                 return {
                   'playbackTelemetrySupported': ?playbackTelemetrySupported,
+                  'surfaceActivitySupported': ?surfaceActivitySupported,
                   'textureId': ?textureId,
                 };
               }
@@ -329,6 +333,22 @@ void main() {
             globalCalls.first.arguments,
             containsPair('bufferProfile', VideoBufferProfile.feed.wireValue),
           );
+        },
+      );
+
+      test('forwards surface activity to a capable native player', () async {
+        await initController(surfaceActivitySupported: true);
+        await controller.setSurfaceActive(active: false);
+        expect(playerCalls.last.method, 'setSurfaceActive');
+        expect(playerCalls.last.arguments, {'active': false});
+      });
+
+      test(
+        'accepts surface activity on a player without native support',
+        () async {
+          await initController();
+          await controller.setSurfaceActive(active: false);
+          expect(playerCalls, isEmpty);
         },
       );
 

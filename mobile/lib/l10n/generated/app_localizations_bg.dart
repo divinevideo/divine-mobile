@@ -1919,12 +1919,13 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Изпрати';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Изпращане до $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Докосни, за да изпратиш. Задръж, за да добавиш съобщение.';
 
   @override
   String get shareMessageHint => 'Добави съобщение (по избор)...';
@@ -2177,6 +2178,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Еп. $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Епизод $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2386,6 +2397,32 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Повторно публикувано от';
+
+  @override
+  String get metadataInListsLabel => 'В списъци';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'още $count',
+      one: 'още $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Виж всички';
+
+  @override
+  String get videoListsTitle => 'Списъци с това видео';
+
+  @override
+  String get videoListsEmpty => 'Няма намерени публични списъци';
+
+  @override
+  String get videoListsIncomplete => 'Показват се последно обновените списъци.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9922,6 +9959,41 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Оттенъци';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Настройки на филтъра';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Светлина';
+
+  @override
+  String get videoEditorFilterLightReset => 'Нулирай светлината';
+
+  @override
+  String get videoEditorFilterColorReset => 'Нулирай цвета';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Наслагване';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Нулирай наслагването';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Цветен оттенък';
+
+  @override
+  String get videoEditorFilterCastReset => 'Нулирай цветния оттенък';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Цветови баланс';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Нулирай цветовия баланс';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Брой';
 
   @override
@@ -10165,6 +10237,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Дължина на вълната';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Сила';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17612,4 +17687,30 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Това е лимитът на час за нови акаунти. Потвърди имейла си, за да го махнеш.';
+
+  @override
+  String get findPeopleTitle => 'Намери хора';
+
+  @override
+  String get findPeopleDescription =>
+      'Следвай активни творци и възстановени архиви от Vine.';
+
+  @override
+  String get findPeopleSuggested => 'Предложено за теб';
+
+  @override
+  String get findPeopleArchive => 'Възстановен архив от Vine';
+
+  @override
+  String get findPeopleEmpty =>
+      'Засега няма повече предложения. Потърси някого.';
+
+  @override
+  String get findPeopleDismiss => 'Скрий предложението';
+
+  @override
+  String get findPeopleLoadMore => 'Зареди още';
+
+  @override
+  String get findPeopleContinueWatching => 'Продължи да гледаш';
 }

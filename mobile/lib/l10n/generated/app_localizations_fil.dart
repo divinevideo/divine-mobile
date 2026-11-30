@@ -1890,12 +1890,13 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Ipadala';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'Ipadala kay $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'I-tap para ipadala. Pindutin nang matagal para magdagdag ng mensahe.';
 
   @override
   String get shareMessageHint => 'Magdagdag ng optional na mensahe...';
@@ -2144,6 +2145,16 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'Ep $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'Episode $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2351,6 +2362,33 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Na-repost ni';
+
+  @override
+  String get metadataInListsLabel => 'Nasa mga list';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count pa',
+      one: '+$count pa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tingnan lahat';
+
+  @override
+  String get videoListsTitle => 'Mga list na may video na ito';
+
+  @override
+  String get videoListsEmpty => 'Walang nahanap na pampublikong list';
+
+  @override
+  String get videoListsIncomplete =>
+      'Ipinapakita ang mga list na pinakahuling na-update.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9901,6 +9939,41 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Mga kulay';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Mga setting ng filter';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Ilaw';
+
+  @override
+  String get videoEditorFilterLightReset => 'I-reset ang ilaw';
+
+  @override
+  String get videoEditorFilterColorReset => 'I-reset ang kulay';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Overlay';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'I-reset ang overlay';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Bahid ng kulay';
+
+  @override
+  String get videoEditorFilterCastReset => 'I-reset ang bahid ng kulay';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Balanse ng kulay';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'I-reset ang balanse ng kulay';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Bilang';
 
   @override
@@ -10144,6 +10217,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Haba ng alon';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Lakas';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17607,4 +17683,30 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Iyan na ang limit kada oras para sa mga bagong account. I-confirm ang email mo para matanggal ito.';
+
+  @override
+  String get findPeopleTitle => 'Maghanap ng mga tao';
+
+  @override
+  String get findPeopleDescription =>
+      'Sundan ang mga aktibong creator at naibalik na archive ng Vine.';
+
+  @override
+  String get findPeopleSuggested => 'Iminungkahi para sa iyo';
+
+  @override
+  String get findPeopleArchive => 'Naibalik na archive ng Vine';
+
+  @override
+  String get findPeopleEmpty =>
+      'Wala nang mungkahi ngayon. Subukang maghanap ng isang tao.';
+
+  @override
+  String get findPeopleDismiss => 'Alisin ang mungkahi';
+
+  @override
+  String get findPeopleLoadMore => 'Mag-load pa';
+
+  @override
+  String get findPeopleContinueWatching => 'Magpatuloy sa panonood';
 }

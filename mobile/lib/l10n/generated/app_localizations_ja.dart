@@ -1740,12 +1740,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => '送信';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '$nameに送信';
   }
+
+  @override
+  String get shareRecipientGestureHint => 'タップで送信、長押しでメッセージを追加できます。';
 
   @override
   String get shareMessageHint => 'メッセージを追加 (任意)...';
@@ -1981,6 +1981,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return '第$episode話';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return '第$episode話';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2182,6 +2192,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'リポスト元';
+
+  @override
+  String get metadataInListsLabel => '含まれているリスト';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '他$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'すべて表示';
+
+  @override
+  String get videoListsTitle => 'この動画を含むリスト';
+
+  @override
+  String get videoListsEmpty => '公開リストが見つかりません';
+
+  @override
+  String get videoListsIncomplete => '最近更新されたリストを表示しています。';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9368,6 +9403,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ティント';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'フィルター設定';
+
+  @override
+  String get videoEditorFilterLightTitle => 'ライト';
+
+  @override
+  String get videoEditorFilterLightReset => 'ライトをリセット';
+
+  @override
+  String get videoEditorFilterColorReset => 'カラーをリセット';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'オーバーレイ';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'オーバーレイをリセット';
+
+  @override
+  String get videoEditorFilterCastTitle => '色味';
+
+  @override
+  String get videoEditorFilterCastReset => '色味をリセット';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'カラーバランス';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'カラーバランスをリセット';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => '数';
 
   @override
@@ -9608,6 +9678,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波長';
+
+  @override
+  String get videoEditorEffectSettingStrength => '強さ';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -16661,4 +16734,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       '新しいアカウントの1時間あたりの上限に達しました。メールアドレスを認証すると、上限が解除されます。';
+
+  @override
+  String get findPeopleTitle => 'ユーザーを探す';
+
+  @override
+  String get findPeopleDescription => '活動中のクリエイターや復元されたVineアーカイブをフォローしよう。';
+
+  @override
+  String get findPeopleSuggested => 'あなたへのおすすめ';
+
+  @override
+  String get findPeopleArchive => '復元されたVineアーカイブ';
+
+  @override
+  String get findPeopleEmpty => '今のところ他のおすすめはありません。ユーザーを検索してみてください。';
+
+  @override
+  String get findPeopleDismiss => 'おすすめを非表示';
+
+  @override
+  String get findPeopleLoadMore => 'もっと読み込む';
+
+  @override
+  String get findPeopleContinueWatching => '視聴を続ける';
 }

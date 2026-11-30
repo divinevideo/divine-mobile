@@ -1280,18 +1280,18 @@
       }
     }
   },
-  "shareRecipientSend": "Send",
-  "@shareRecipientSend": {
-    "description": "Button that sends a video directly to one share-sheet recipient."
-  },
   "shareRecipientSendTo": "Send to {name}",
   "@shareRecipientSendTo": {
-    "description": "Screen reader label for the button that sends a video to this recipient.",
+    "description": "Screen reader label for a share-sheet contact. Tapping the contact sends the video to them.",
     "placeholders": {
       "name": {
         "type": "String"
       }
     }
+  },
+  "shareRecipientGestureHint": "Tap to send. Hold to add a message.",
+  "@shareRecipientGestureHint": {
+    "description": "Instructions above the contact avatars in the share sheet. A tap sends immediately; holding an avatar opens the optional message composer."
   },
   "shareMessageHint": "Add optional message...",
   "videoActionUnlike": "Unlike video",
@@ -1556,6 +1556,24 @@
       }
     }
   },
+  "videoSeriesEpisodeBadge": "Ep {episode}",
+  "@videoSeriesEpisodeBadge": {
+    "description": "On the thumbnail of a video in a series' grid: which episode it is, such as 'Ep 3'; episode is an already formatted number. Kept short: Ep abbreviates Episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "videoSeriesEpisodeBadgeSemanticLabel": "Episode {episode}",
+  "@videoSeriesEpisodeBadgeSemanticLabel": {
+    "description": "Screen reader label of the episode number on a thumbnail in a series' grid; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
     "description": "On an Add yours sticker in the player: how many people answered its prompt with a video.",
@@ -1788,6 +1806,35 @@
   "metadataCollaboratorsLabel": "Collaborators",
   "metadataInspiredByLabel": "Inspired by",
   "metadataRepostedByLabel": "Reposted by",
+  "metadataInListsLabel": "In lists",
+  "@metadataInListsLabel": {
+    "description": "Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list."
+  },
+  "metadataMoreLists": "{count, plural, one{+{count} more} other{+{count} more}}",
+  "@metadataMoreLists": {
+    "description": "Button under the In lists section of the video info sheet, which shows at most three lists: opens the page with every public list that holds the video. {count} is how many lists the section does not show.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "metadataAllLists": "View all",
+  "@metadataAllLists": {
+    "description": "Button under the In lists section of the video info sheet when the number of lists that hold the video is not known exactly: opens the page with every public list found."
+  },
+  "videoListsTitle": "Lists with this video",
+  "@videoListsTitle": {
+    "description": "Title of the page listing every public curated list that holds a video, opened from the In lists section of its info sheet."
+  },
+  "videoListsEmpty": "No public lists found",
+  "@videoListsEmpty": {
+    "description": "Shown on the page of lists that hold a video when no public list was found."
+  },
+  "videoListsIncomplete": "Showing the most recently updated lists.",
+  "@videoListsIncomplete": {
+    "description": "Note under the lists on the page of lists that hold a video, when there may be more lists than the page could load."
+  },
   "metadataMoreReposters": "+{count} more",
   "@metadataMoreReposters": {
     "description": "Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.",
@@ -7484,6 +7531,58 @@
   "@videoEditorFilterCategoryTints": {
     "description": "Name of a group in the colour filter picker of the video editor: filters that lay one strong colour, such as red or blue, over the whole picture."
   },
+  "videoEditorFilterSettingsOpen": "Filter settings",
+  "@videoEditorFilterSettingsOpen": {
+    "description": "Label and tooltip of the button under the opacity slider of the video editor's colour filter editor that shows the picked filter's settings in place of the filter picker."
+  },
+  "videoEditorFilterLightTitle": "Light",
+  "@videoEditorFilterLightTitle": {
+    "description": "Title of the card in a colour filter's settings with its brightness, exposure, contrast and fade."
+  },
+  "videoEditorFilterLightReset": "Reset light",
+  "@videoEditorFilterLightReset": {
+    "description": "Button that puts a colour filter's brightness, exposure, contrast and fade back to the filter's own values."
+  },
+  "videoEditorFilterColorReset": "Reset color",
+  "@videoEditorFilterColorReset": {
+    "description": "Button that puts a colour filter's temperature, tint, saturation, hue and sepia back to the filter's own values."
+  },
+  "videoEditorFilterOverlayTitle": "Overlay",
+  "@videoEditorFilterOverlayTitle": {
+    "description": "Title of the card in a colour filter's settings with the colour the filter lays over the picture, and how much of it."
+  },
+  "videoEditorFilterOverlayReset": "Reset overlay",
+  "@videoEditorFilterOverlayReset": {
+    "description": "Button that puts a colour filter's overlay colour and its strength back to the filter's own."
+  },
+  "videoEditorFilterCastTitle": "Color cast",
+  "@videoEditorFilterCastTitle": {
+    "description": "Title of the card in a colour filter's settings with the colour the filter adds to the whole picture, such as the red of a red tint, and how strongly."
+  },
+  "videoEditorFilterCastReset": "Reset color cast",
+  "@videoEditorFilterCastReset": {
+    "description": "Button that puts a colour filter's added colour and its strength back to the filter's own."
+  },
+  "videoEditorFilterBalanceTitle": "Color balance",
+  "@videoEditorFilterBalanceTitle": {
+    "description": "Title of the card in a colour filter's settings with how much of each colour the filter keeps, set as one colour, and how strongly."
+  },
+  "videoEditorFilterBalanceReset": "Reset color balance",
+  "@videoEditorFilterBalanceReset": {
+    "description": "Button that puts a colour filter's colour balance and its strength back to the filter's own."
+  },
+  "videoEditorFilterSettingsNumberedTitle": "{title} {number}",
+  "@videoEditorFilterSettingsNumberedTitle": {
+    "description": "Title of a card in a colour filter's settings when the filter has more than one card of the same kind, such as two overlays: the card's title and its number, for example 'Overlay 2'. The number is already written in the locale's digits.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "videoEditorDropsCountLabel": "Number",
   "@videoEditorDropsCountLabel": {
     "description": "Slider label in the Drops effect settings: how many glass drops float over the video (1 to 5)."
@@ -7807,6 +7906,10 @@
   "videoEditorEffectSettingWavelength": "Wavelength",
   "@videoEditorEffectSettingWavelength": {
     "description": "Slider label in a video effect's settings: how tall the wave effect's waves are."
+  },
+  "videoEditorEffectSettingStrength": "Strength",
+  "@videoEditorEffectSettingStrength": {
+    "description": "Slider label in a colour filter's settings: how strongly the filter's colour shows."
   },
   "videoEditorEffectOnBeatLabel": "{effect} on the beat",
   "@videoEditorEffectOnBeatLabel": {
@@ -13180,9 +13283,13 @@
   "updateNotNow": "Not now",
   "updateAction": "Update",
   "announcementViewContest": "View contest",
-  "@announcementViewContest": {"description": "Button opening an official contest after its native announcement description."},
+  "@announcementViewContest": {
+    "description": "Button opening an official contest after its native announcement description."
+  },
   "featuredFeedUnavailable": "This featured feed is no longer available.",
-  "@featuredFeedUnavailable": {"description": "Safe destination when a campaign points to a missing, ended, or disabled featured feed."},
+  "@featuredFeedUnavailable": {
+    "description": "Safe destination when a campaign points to a missing, ended, or disabled featured feed."
+  },
   "updateNewIn": "New in {version}:",
   "@updateNewIn": {
     "description": "Heading before highlights for an available app update.",
@@ -14381,7 +14488,9 @@
   "@inviteFriendsLinkNote": {
     "description": "Note under the invite message explaining that the Divine download link is always appended. {url} is the link; keep it unchanged.",
     "placeholders": {
-      "url": {"type": "String"}
+      "url": {
+        "type": "String"
+      }
     }
   },
   "inviteFriendsShare": "Share",
@@ -14998,5 +15107,37 @@
   "emailConfirmationCapReached": "That's the hourly limit for new accounts. Confirm your email to lift it.",
   "@emailConfirmationCapReached": {
     "description": "Pop-up when an account that has not confirmed its email hits the hourly limit on posts, comments or reports."
+  },
+  "findPeopleTitle": "Find people",
+  "findPeopleDescription": "Follow active creators and restored Vine archives.",
+  "findPeopleSuggested": "Suggested for you",
+  "findPeopleArchive": "Restored Vine archive",
+  "findPeopleEmpty": "No more suggestions right now. Try searching for someone.",
+  "findPeopleDismiss": "Dismiss suggestion",
+  "findPeopleLoadMore": "Load more",
+  "findPeopleContinueWatching": "Keep watching",
+  "@findPeopleTitle": {
+    "description": "Find people discovery screen copy."
+  },
+  "@findPeopleDescription": {
+    "description": "Find people discovery screen copy."
+  },
+  "@findPeopleSuggested": {
+    "description": "Generic recommendation label. Do not imply mutual follows or recent activity."
+  },
+  "@findPeopleArchive": {
+    "description": "Provenance label for restored Vine archive accounts; does not imply the creator is active or has claimed the account."
+  },
+  "@findPeopleEmpty": {
+    "description": "Find people discovery screen copy."
+  },
+  "@findPeopleDismiss": {
+    "description": "Find people discovery screen copy."
+  },
+  "@findPeopleLoadMore": {
+    "description": "Find people discovery screen copy."
+  },
+  "@findPeopleContinueWatching": {
+    "description": "Button leaving the optional people recommendation card in the video feed."
   }
 }

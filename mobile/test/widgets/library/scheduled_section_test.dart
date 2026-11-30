@@ -87,12 +87,11 @@ void main() {
     publishBloc = _MockBackgroundPublishBloc();
     when(() => publishBloc.state).thenReturn(const BackgroundPublishState());
     draftsBloc = _MockDraftsLibraryBloc();
-    when(
-      () => draftsBloc.state,
-    ).thenReturn(const DraftsLibraryLoaded(drafts: []));
+    when(() => draftsBloc.state)
+        .thenReturn(const DraftsLibraryLoaded(drafts: []));
   });
 
-  Widget buildWidget() {
+  Widget buildWidget({Widget? host}) {
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -106,9 +105,11 @@ void main() {
           ],
           // The scope above resolves the repository; the sliver is what
           // renders, so the test supplies the scroll view it lives in.
-          child: const ScheduledPostsDraftsRefresher(
-            child: CustomScrollView(slivers: [ScheduledSectionSliver()]),
-          ),
+          child:
+              host ??
+              const ScheduledPostsDraftsRefresher(
+                child: CustomScrollView(slivers: [ScheduledSectionSliver()]),
+              ),
         ),
       ),
     );
@@ -141,9 +142,8 @@ void main() {
       uploads.add(const BackgroundPublishState());
       await tester.pump();
 
-      verify(
-        () => draftsBloc.add(const DraftsLibraryLoadRequested()),
-      ).called(1);
+      verify(() => draftsBloc.add(const DraftsLibraryLoadRequested()))
+          .called(1);
     });
   });
 
@@ -215,9 +215,7 @@ void main() {
         expect(find.byType(Divider), findsOneWidget);
       });
 
-      testWidgets('a scheduled row with its time and no badge', (
-        tester,
-      ) async {
+      testWidgets('a scheduled row with its time and no badge', (tester) async {
         when(() => bloc.state).thenReturn(
           ScheduledPostsState(
             status: ScheduledPostsStatus.loaded,
@@ -335,9 +333,7 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('cancel asks first and only then dispatches', (
-        tester,
-      ) async {
+      testWidgets('cancel asks first and only then dispatches', (tester) async {
         await openMenu(tester);
 
         await tester.tap(find.text(en.libraryScheduledActionCancel));
@@ -350,9 +346,8 @@ void main() {
         await tester.tap(find.text(en.libraryScheduledCancelConfirm));
         await tester.pumpAndSettle();
 
-        verify(
-          () => bloc.add(any(that: isA<ScheduledPostsCancelRequested>())),
-        ).called(1);
+        verify(() => bloc.add(any(that: isA<ScheduledPostsCancelRequested>())))
+            .called(1);
       });
 
       testWidgets('change time opens the picker', (tester) async {
@@ -364,5 +359,138 @@ void main() {
         expect(find.byType(ScheduleDateTimeSheet), findsOneWidget);
       });
     });
+
+    // Every drafts reload swaps the scroll view this section lives in for a
+    // spinner, which unmounts the row whose actions sheet is still open. The
+    // actions that open a second sheet must still open it once the first one
+    // closes.
+    group('when the drafts list reloads behind the actions sheet', () {
+      Future<StreamController<DraftsLibraryState>> openActions(
+        WidgetTester tester,
+      ) async {
+        final drafts = StreamController<DraftsLibraryState>();
+        addTearDown(drafts.close);
+        whenListen(
+          draftsBloc,
+          drafts.stream,
+          initialState: const DraftsLibraryLoaded(drafts: []),
+        );
+        await tester.pumpWidget(buildWidget(host: const _DraftsTabHost()));
+        await tester.tap(find.byType(DivineIconButton));
+        await tester.pumpAndSettle();
+        return drafts;
+      }
+
+      Future<void> reloadDrafts(
+        WidgetTester tester,
+        StreamController<DraftsLibraryState> drafts,
+      ) async {
+        // One pump delivers each state, the next builds it.
+        drafts.add(const DraftsLibraryLoading());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CustomScrollView), findsNothing);
+        drafts.add(const DraftsLibraryLoaded(drafts: []));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('change time still opens the picker and dispatches', (
+        tester,
+      ) async {
+        when(() => bloc.state).thenReturn(
+          ScheduledPostsState(
+            status: ScheduledPostsStatus.loaded,
+            items: [item()],
+          ),
+        );
+        final drafts = await openActions(tester);
+
+        await reloadDrafts(tester, drafts);
+        await tester.tap(find.text(en.libraryScheduledActionReschedule));
+        await tester.pumpAndSettle();
+        expect(find.byType(ScheduleDateTimeSheet), findsOneWidget);
+
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIconButton &&
+                widget.icon == DivineIconName.check,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => bloc.add(any(that: isA<ScheduledPostsRescheduleRequested>())),
+        ).called(1);
+      });
+
+      testWidgets('cancel still asks first and then dispatches', (
+        tester,
+      ) async {
+        when(() => bloc.state).thenReturn(
+          ScheduledPostsState(
+            status: ScheduledPostsStatus.loaded,
+            items: [item()],
+          ),
+        );
+        final drafts = await openActions(tester);
+
+        await reloadDrafts(tester, drafts);
+        await tester.tap(find.text(en.libraryScheduledActionCancel));
+        await tester.pumpAndSettle();
+        expect(find.text(en.libraryScheduledCancelTitle), findsOneWidget);
+
+        await tester.tap(find.text(en.libraryScheduledCancelConfirm));
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.libraryScheduledCancelTitle), findsNothing);
+        verify(() => bloc.add(any(that: isA<ScheduledPostsCancelRequested>())))
+            .called(1);
+      });
+
+      testWidgets('cancelling a post from another device still asks first '
+          'and then dispatches', (tester) async {
+        when(() => bloc.state).thenReturn(
+          ScheduledPostsState(
+            status: ScheduledPostsStatus.loaded,
+            remotePosts: [
+              RemoteScheduledPost(eventId: 'f' * 64, publishAt: publishAt),
+            ],
+          ),
+        );
+        final drafts = await openActions(tester);
+
+        await reloadDrafts(tester, drafts);
+        await tester.tap(find.text(en.libraryScheduledActionCancel));
+        await tester.pumpAndSettle();
+        expect(find.text(en.libraryScheduledCancelTitle), findsOneWidget);
+
+        await tester.tap(find.text(en.libraryScheduledCancelConfirm));
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.libraryScheduledCancelTitle), findsNothing);
+        verify(
+          () => bloc.add(any(that: isA<ScheduledPostsCancelRemoteRequested>())),
+        ).called(1);
+      });
+    });
   });
+}
+
+/// Hosts the section the way the drafts tab does: the scroll view it lives
+/// in exists only while the drafts are loaded.
+class _DraftsTabHost extends StatelessWidget {
+  const _DraftsTabHost();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<DraftsLibraryBloc, DraftsLibraryState>(
+      builder: (context, state) => state is DraftsLibraryLoading
+          // Stands in for the drafts tab's spinner, which would keep
+          // pumpAndSettle from ever settling.
+          ? const SizedBox.shrink()
+          : const CustomScrollView(slivers: [ScheduledSectionSliver()]),
+    );
+  }
 }

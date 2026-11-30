@@ -21,6 +21,25 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
+/// Holds every write until [releaseWrites] completes, as a slow disk would.
+class _HeldWritesCacheDao extends FakeCacheDao {
+  _HeldWritesCacheDao({super.now});
+
+  final writeStarted = Completer<void>();
+  final releaseWrites = Completer<void>();
+
+  @override
+  Future<void> write({
+    required String key,
+    required String payload,
+    Duration? ttl,
+  }) async {
+    if (!writeStarted.isCompleted) writeStarted.complete();
+    await releaseWrites.future;
+    await super.write(key: key, payload: payload, ttl: ttl);
+  }
+}
+
 void main() {
   group('CuratedListRepository.fetchSeriesContaining', () {
     final author = 'a' * 64;
@@ -284,6 +303,193 @@ void main() {
 
       expect(await fetch(repository, episode1), isNull);
       expect(await fetch(repository, episode1), isNotNull);
+    });
+
+    group('after forgetSeries', () {
+      test('reads a series again that its cached copy holds', () async {
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final repository = createRepository();
+        await fetch(repository, episode1);
+
+        await repository.forgetSeries(seriesCoordinate);
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads(), equals(2));
+      });
+
+      test('starts a new read instead of joining one in flight', () async {
+        final answers = <Completer<List<Event>>>[];
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((_) {
+          final answer = Completer<List<Event>>();
+          answers.add(answer);
+          return answer.future;
+        });
+        final repository = createRepository();
+
+        final before = fetch(repository, episode1);
+        await pumpEventQueue();
+        await repository.forgetSeries(seriesCoordinate);
+        final after = fetch(repository, episode3);
+        await pumpEventQueue();
+
+        expect(answers, hasLength(2));
+        answers[0].complete([seriesEvent()]);
+        answers[1].complete([
+          seriesEvent(
+            episodes: [episode1, episode2, episode3],
+            createdAt: 1778120100,
+          ),
+        ]);
+        expect(await before, isNotNull);
+        expect(await after, isNotNull);
+      });
+
+      test('does not cache what a read in flight returns', () async {
+        final firstAnswer = Completer<List<Event>>();
+        var reads = 0;
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenAnswer((_) async {
+          if (reads++ == 0) return firstAnswer.future;
+          return [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ];
+        });
+        final repository = createRepository();
+
+        final inFlight = fetch(repository, episode1);
+        await pumpEventQueue();
+        await repository.forgetSeries(seriesCoordinate);
+        firstAnswer.complete([seriesEvent()]);
+        expect((await inFlight)?.seriesEpisodes, equals([episode1, episode2]));
+
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads, equals(2));
+      });
+
+      test('drops a copy whose write was already under way', () async {
+        final dao = _HeldWritesCacheDao(now: () => now);
+        await CacheSync.init(dao: dao);
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final repository = createRepository();
+
+        final earlier = fetch(repository, episode1);
+        await dao.writeStarted.future;
+        final forgetting = repository.forgetSeries(seriesCoordinate);
+        await pumpEventQueue();
+        dao.releaseWrites.complete();
+        expect((await earlier)?.seriesEpisodes, equals([episode1, episode2]));
+        await forgetting;
+
+        final series = await fetch(repository, episode1);
+
+        expect(series?.seriesEpisodes, equals([episode1, episode2, episode3]));
+        expect(reads(), equals(2));
+      });
+
+      test('drops a pending write from a disposed repository', () async {
+        final dao = _HeldWritesCacheDao(now: () => now);
+        await CacheSync.init(dao: dao);
+        final reads = answerRelays([
+          [seriesEvent()],
+          [
+            seriesEvent(
+              episodes: [episode1, episode2, episode3],
+              createdAt: 1778120100,
+            ),
+          ],
+        ]);
+        final previous = createRepository();
+        final earlier = fetch(previous, episode1);
+        await dao.writeStarted.future;
+        await previous.dispose();
+
+        final replacement = createRepository();
+        final forgetting = replacement.forgetSeries(seriesCoordinate);
+        await pumpEventQueue();
+        dao.releaseWrites.complete();
+        expect((await earlier)?.seriesEpisodes, [episode1, episode2]);
+        await forgetting;
+
+        expect(
+          (await fetch(replacement, episode1))?.seriesEpisodes,
+          [episode1, episode2, episode3],
+        );
+        expect(reads(), 2);
+      });
+
+      test(
+        'another repository can invalidate an in-flight relay read',
+        () async {
+          final firstAnswer = Completer<List<Event>>();
+          final firstReadStarted = Completer<void>();
+          var reads = 0;
+          when(
+            () =>
+                nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async {
+            if (reads++ == 0) {
+              firstReadStarted.complete();
+              return firstAnswer.future;
+            }
+            return [
+              seriesEvent(
+                episodes: [episode1, episode2, episode3],
+                createdAt: 1778120100,
+              ),
+            ];
+          });
+          final repository = createRepository();
+          final before = fetch(repository, episode1);
+          await firstReadStarted.future;
+
+          await createRepository().forgetSeries(seriesCoordinate);
+          final after = fetch(repository, episode1);
+          await pumpEventQueue();
+          firstAnswer.complete([seriesEvent()]);
+
+          expect((await before)?.seriesEpisodes, [episode1, episode2]);
+          expect((await after)?.seriesEpisodes, [episode1, episode2, episode3]);
+          expect(
+            (await fetch(repository, episode1))?.seriesEpisodes,
+            [episode1, episode2, episode3],
+          );
+          expect(reads, 2);
+        },
+      );
+
+      test('completes when the cache cannot drop the copy', () async {
+        await CacheSync.init(dao: ThrowingCacheDao(throwOnDelete: true));
+
+        await expectLater(
+          createRepository().forgetSeries(seriesCoordinate),
+          completes,
+        );
+      });
     });
 
     group('when the cache fails', () {

@@ -1886,12 +1886,13 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'إرسال';
-
-  @override
   String shareRecipientSendTo(String name) {
     return 'إرسال إلى $name';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'النقر للإرسال. الضغط المطوّل لإضافة رسالة.';
 
   @override
   String get shareMessageHint => 'أضف رسالة اختيارية...';
@@ -2145,6 +2146,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return 'الحلقة $episode';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return 'الحلقة $episode';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2359,6 +2370,36 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'أعاد نشره';
+
+  @override
+  String get metadataInListsLabel => 'في القوائم';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count أخرى',
+      many: '+$count أخرى',
+      few: '+$count أخرى',
+      two: '+$count أخرى',
+      one: '+$count أخرى',
+      zero: '+$count أخرى',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'عرض الكل';
+
+  @override
+  String get videoListsTitle => 'القوائم التي تضم هذا الفيديو';
+
+  @override
+  String get videoListsEmpty => 'لم يتم العثور على قوائم عامة';
+
+  @override
+  String get videoListsIncomplete => 'يتم عرض القوائم التي تم تحديثها مؤخرًا.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9844,6 +9885,41 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ألوان';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'إعدادات الفلتر';
+
+  @override
+  String get videoEditorFilterLightTitle => 'الإضاءة';
+
+  @override
+  String get videoEditorFilterLightReset => 'إعادة ضبط الإضاءة';
+
+  @override
+  String get videoEditorFilterColorReset => 'إعادة ضبط اللون';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'التراكب';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'إعادة ضبط التراكب';
+
+  @override
+  String get videoEditorFilterCastTitle => 'مسحة لونية';
+
+  @override
+  String get videoEditorFilterCastReset => 'إعادة ضبط المسحة اللونية';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'توازن الألوان';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'إعادة ضبط توازن الألوان';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'العدد';
 
   @override
@@ -10087,6 +10163,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'طول الموجة';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'القوة';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17491,4 +17570,30 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'هذا هو الحد المسموح به في الساعة للحسابات الجديدة. تأكيد البريد الإلكتروني يرفع هذا الحد.';
+
+  @override
+  String get findPeopleTitle => 'العثور على أشخاص';
+
+  @override
+  String get findPeopleDescription =>
+      'تابع المبدعين النشطين وأرشيفات Vine المستعادة.';
+
+  @override
+  String get findPeopleSuggested => 'مقترح لك';
+
+  @override
+  String get findPeopleArchive => 'أرشيف Vine مستعاد';
+
+  @override
+  String get findPeopleEmpty =>
+      'لا توجد اقتراحات أخرى الآن. جرّب البحث عن شخص.';
+
+  @override
+  String get findPeopleDismiss => 'إخفاء الاقتراح';
+
+  @override
+  String get findPeopleLoadMore => 'تحميل المزيد';
+
+  @override
+  String get findPeopleContinueWatching => 'متابعة المشاهدة';
 }

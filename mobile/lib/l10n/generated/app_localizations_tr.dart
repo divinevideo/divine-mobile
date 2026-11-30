@@ -1829,12 +1829,13 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get shareRecipientSend => 'Gönder';
-
-  @override
   String shareRecipientSendTo(String name) {
     return '$name adlı kişiye gönder';
   }
+
+  @override
+  String get shareRecipientGestureHint =>
+      'Göndermek için dokun. Mesaj eklemek için basılı tut.';
 
   @override
   String get shareMessageHint => 'Opsiyonel mesaj ekle...';
@@ -2081,6 +2082,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoSeriesEpisodeBadge(String episode) {
+    return '$episode. bölüm';
+  }
+
+  @override
+  String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
+    return '$episode. bölüm';
+  }
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -2287,6 +2298,33 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataRepostedByLabel => 'Yeniden paylaşan';
+
+  @override
+  String get metadataInListsLabel => 'Bulunduğu listeler';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count daha',
+      one: '+$count daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tümünü gör';
+
+  @override
+  String get videoListsTitle => 'Bu videonun bulunduğu listeler';
+
+  @override
+  String get videoListsEmpty => 'Herkese açık liste bulunamadı';
+
+  @override
+  String get videoListsIncomplete =>
+      'En son güncellenen listeler gösteriliyor.';
 
   @override
   String metadataMoreReposters(int count) {
@@ -9749,6 +9787,41 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tonlar';
 
   @override
+  String get videoEditorFilterSettingsOpen => 'Filtre ayarları';
+
+  @override
+  String get videoEditorFilterLightTitle => 'Işık';
+
+  @override
+  String get videoEditorFilterLightReset => 'Işığı sıfırla';
+
+  @override
+  String get videoEditorFilterColorReset => 'Rengi sıfırla';
+
+  @override
+  String get videoEditorFilterOverlayTitle => 'Kaplama';
+
+  @override
+  String get videoEditorFilterOverlayReset => 'Kaplamayı sıfırla';
+
+  @override
+  String get videoEditorFilterCastTitle => 'Renk kayması';
+
+  @override
+  String get videoEditorFilterCastReset => 'Renk kaymasını sıfırla';
+
+  @override
+  String get videoEditorFilterBalanceTitle => 'Renk dengesi';
+
+  @override
+  String get videoEditorFilterBalanceReset => 'Renk dengesini sıfırla';
+
+  @override
+  String videoEditorFilterSettingsNumberedTitle(String title, String number) {
+    return '$title $number';
+  }
+
+  @override
   String get videoEditorDropsCountLabel => 'Sayı';
 
   @override
@@ -9991,6 +10064,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Dalga boyu';
+
+  @override
+  String get videoEditorEffectSettingStrength => 'Yoğunluk';
 
   @override
   String videoEditorEffectOnBeatLabel(String effect) {
@@ -17381,4 +17457,30 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get emailConfirmationCapReached =>
       'Yeni hesaplar için saatlik sınır bu kadar. Sınırı kaldırmak için e-postanı doğrula.';
+
+  @override
+  String get findPeopleTitle => 'Kişileri bul';
+
+  @override
+  String get findPeopleDescription =>
+      'Aktif içerik üreticilerini ve geri yüklenen Vine arşivlerini takip et.';
+
+  @override
+  String get findPeopleSuggested => 'Senin için önerildi';
+
+  @override
+  String get findPeopleArchive => 'Geri yüklenen Vine arşivi';
+
+  @override
+  String get findPeopleEmpty =>
+      'Şimdilik başka öneri yok. Birini aramayı dene.';
+
+  @override
+  String get findPeopleDismiss => 'Öneriyi gizle';
+
+  @override
+  String get findPeopleLoadMore => 'Daha fazla yükle';
+
+  @override
+  String get findPeopleContinueWatching => 'İzlemeye devam et';
 }
