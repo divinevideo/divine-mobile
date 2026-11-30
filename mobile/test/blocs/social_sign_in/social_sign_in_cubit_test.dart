@@ -199,6 +199,42 @@ void main() {
       );
 
       blocTest<SocialSignInCubit, SocialSignInState>(
+        'reports an unexpected exception by type only',
+        setUp: () => when(
+          () => repository.signIn(any()),
+        ).thenThrow(const FormatException('person@example.test')),
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.apple),
+        expect: () => [
+          inProgressApple,
+          failedApple(SocialSignInFailureReason.failed),
+        ],
+        errors: () => [
+          isA<UnexpectedSocialSignInFailure>()
+              .having((e) => e.causeType, 'causeType', FormatException)
+              .having(
+                (e) => e.toString(),
+                'toString',
+                isNot(contains('person@example.test')),
+              ),
+        ],
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'keeps a programming error for crash reporting',
+        setUp: () => when(
+          () => repository.signIn(any()),
+        ).thenThrow(StateError('bad state')),
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.apple),
+        expect: () => [
+          inProgressApple,
+          failedApple(SocialSignInFailureReason.failed),
+        ],
+        errors: () => [isA<StateError>()],
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
         'fails when the app sign-in did not authenticate',
         setUp: () => when(() => authService.isAuthenticated).thenReturn(false),
         build: buildCubit,

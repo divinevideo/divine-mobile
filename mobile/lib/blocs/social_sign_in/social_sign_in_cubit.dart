@@ -14,6 +14,17 @@ import 'package:unified_logger/unified_logger.dart';
 
 part 'social_sign_in_state.dart';
 
+/// An unexpected sign-in failure, reduced to its type so that server or
+/// plugin text never reaches a log.
+class UnexpectedSocialSignInFailure implements Exception {
+  const UnexpectedSocialSignInFailure(this.causeType);
+
+  final Type causeType;
+
+  @override
+  String toString() => 'UnexpectedSocialSignInFailure($causeType)';
+}
+
 /// Signs in with Google or Apple.
 ///
 /// Tapping a provider counts as accepting the terms, like the other buttons
@@ -87,7 +98,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       // outcome.
       emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
     } catch (e, stackTrace) {
-      addError(e, stackTrace);
+      // The bloc observer logs what addError gets. An exception's text can
+      // come from a server or plugin, so only its type goes there; a
+      // programming error keeps its own object for crash reporting.
+      addError(
+        e is Error ? e : UnexpectedSocialSignInFailure(e.runtimeType),
+        stackTrace,
+      );
       // A thrown string would otherwise be logged verbatim.
       _fail(provider, SocialSignInFailureReason.failed, '${e.runtimeType}');
     }
