@@ -1089,6 +1089,12 @@
   "metadataCollaboratorsLabel": "Cộng tác viên",
   "metadataInspiredByLabel": "Lấy cảm hứng từ",
   "metadataRepostedByLabel": "Được đăng lại bởi",
+  "metadataInListsLabel": "Có trong danh sách",
+  "metadataMoreLists": "{count, plural, other{+{count} danh sách nữa}}",
+  "metadataAllLists": "Xem tất cả",
+  "videoListsTitle": "Danh sách có video này",
+  "videoListsEmpty": "Không tìm thấy danh sách công khai nào",
+  "videoListsIncomplete": "Đang hiển thị các danh sách được cập nhật gần đây nhất.",
   "metadataMoreReposters": "+{count} người nữa",
   "metadataLoopsLabel": "{count, plural, =1{Loop} other{Loop}}",
   "@metadataLoopsLabel": {

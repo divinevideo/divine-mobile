@@ -1,6 +1,7 @@
 // ABOUTME: Video routes (recorder, detail, sounds, editor, metadata, subtitle, fullscreen, engagement, creator invite)
 // ABOUTME: Typed with go_router_builder; conventions in .claude/rules/routing.md.
 
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:models/models.dart' show AudioEvent, VideoEvent;
@@ -25,6 +26,7 @@ import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_engagement/video_engagement_list_screen.dart';
+import 'package:openvine/screens/video_lists/video_lists_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
@@ -508,6 +510,47 @@ class VideoRepostersRouteData extends GoRouteData
         coordinate: a,
         type: VideoEngagementType.reposters,
       );
+}
+
+/// The public lists that hold a video, reached from the In lists section of
+/// its info sheet.
+@TypedGoRoute<VideoListsRouteData>(
+  path: VideoListsScreen.path,
+  name: VideoListsScreen.routeName,
+)
+class VideoListsRouteData extends GoRouteData with $VideoListsRouteData {
+  const VideoListsRouteData({
+    required this.eventId,
+    @TypedQueryParameter(name: VideoListsScreen.coordinateQueryParameter)
+    this.a,
+  });
+
+  /// The video in any form the detail route accepts.
+  final String eventId;
+
+  /// The video's `kind:pubkey:d-tag` coordinate, named after the `a` tag.
+  final String? a;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final ref = VideoRouteRef.parse(eventId);
+    if (ref == null) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidVideoId);
+    }
+    // A list holds a video by its coordinate or by a version's event id, so
+    // the page asks by both. An naddr carries the coordinate; an explicit
+    // `?a=` from the sheet wins, and an empty one is not explicit.
+    final coordinate = a;
+    return VideoListsScreen(
+      videoRouteId: eventId,
+      video: CuratedListVideo(
+        eventId: ref.eventId ?? '',
+        address: coordinate == null || coordinate.isEmpty
+            ? ref.addressableId
+            : coordinate,
+      ),
+    );
+  }
 }
 
 /// Builds an engagement list for whichever form of the video [eventId]

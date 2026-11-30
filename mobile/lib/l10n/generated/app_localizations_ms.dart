@@ -2342,6 +2342,32 @@ class AppLocalizationsMs extends AppLocalizations {
   String get metadataRepostedByLabel => 'Disiarkan semula oleh';
 
   @override
+  String get metadataInListsLabel => 'Dalam senarai';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lagi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Lihat semua';
+
+  @override
+  String get videoListsTitle => 'Senarai dengan video ini';
+
+  @override
+  String get videoListsEmpty => 'Tiada senarai awam ditemui';
+
+  @override
+  String get videoListsIncomplete =>
+      'Memaparkan senarai yang dikemas kini terkini.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count lagi';
   }

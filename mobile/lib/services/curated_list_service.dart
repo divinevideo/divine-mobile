@@ -1752,17 +1752,4 @@ class CuratedListService extends ChangeNotifier {
           listId: listId,
         )
       : Future.value();
-
-  /// See [CuratedListRelayGateway.fetchPublicListsContainingVideo].
-  Future<List<CuratedList>> fetchPublicListsContainingVideo(
-    String videoEventId,
-  ) => _canReadPublicLists
-      ? _relayGateway.fetchPublicListsContainingVideo(videoEventId)
-      : Future.value(const []);
-
-  /// See [CuratedListRelayGateway.streamPublicListsContainingVideo].
-  Stream<CuratedList> streamPublicListsContainingVideo(String videoEventId) =>
-      _canReadPublicLists
-      ? _relayGateway.streamPublicListsContainingVideo(videoEventId)
-      : const Stream.empty();
 }

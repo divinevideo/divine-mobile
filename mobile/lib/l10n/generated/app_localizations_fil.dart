@@ -2364,6 +2364,33 @@ class AppLocalizationsFil extends AppLocalizations {
   String get metadataRepostedByLabel => 'Na-repost ni';
 
   @override
+  String get metadataInListsLabel => 'Nasa mga list';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count pa',
+      one: '+$count pa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Tingnan lahat';
+
+  @override
+  String get videoListsTitle => 'Mga list na may video na ito';
+
+  @override
+  String get videoListsEmpty => 'Walang nahanap na pampublikong list';
+
+  @override
+  String get videoListsIncomplete =>
+      'Ipinapakita ang mga list na pinakahuling na-update.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count pa';
   }

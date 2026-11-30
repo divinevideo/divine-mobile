@@ -30,6 +30,7 @@ import 'package:openvine/screens/subtitle_editor/subtitle_editor_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/screens/video_editor/video_editor_screen.dart';
 import 'package:openvine/screens/video_engagement/video_engagement_list_screen.dart';
+import 'package:openvine/screens/video_lists/video_lists_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
@@ -174,6 +175,7 @@ void main() {
             '/pooled-video-feed',
             '/video/:eventId/likers',
             '/video/:eventId/reposters',
+            '/video/:eventId/lists',
           ]),
           reason:
               'The engagement lists must stay flat and top-level: nested, '
@@ -201,6 +203,7 @@ void main() {
             'pooled-video-feed',
             'videoLikers',
             'videoReposters',
+            'videoLists',
           ]),
         );
       });
@@ -248,7 +251,7 @@ void main() {
               route.name != InviteFriendsScreen.routeName,
         );
 
-        expect(others, hasLength(12));
+        expect(others, hasLength(13));
         for (final route in others) {
           expect(route.parentNavigatorKey, isNull, reason: route.path);
         }
@@ -556,6 +559,11 @@ void main() {
           expectRoundTrip(
             VideoRepostersRouteData(eventId: value).location,
             VideoEngagementListScreen.repostersRouteName,
+            'eventId',
+          );
+          expectRoundTrip(
+            VideoListsRouteData(eventId: value).location,
+            VideoListsScreen.routeName,
             'eventId',
           );
         });

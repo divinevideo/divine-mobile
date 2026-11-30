@@ -1089,6 +1089,12 @@
   "metadataCollaboratorsLabel": "协作者",
   "metadataInspiredByLabel": "灵感来自",
   "metadataRepostedByLabel": "转发自",
+  "metadataInListsLabel": "所在列表",
+  "metadataMoreLists": "{count, plural, other{还有 {count} 个}}",
+  "metadataAllLists": "查看全部",
+  "videoListsTitle": "包含此视频的列表",
+  "videoListsEmpty": "未找到公开列表",
+  "videoListsIncomplete": "显示最近更新的列表。",
   "metadataMoreReposters": "还有 {count} 人",
   "metadataLoopsLabel": "{count, plural, =1{次循环} other{次循环}}",
   "@metadataLoopsLabel": {

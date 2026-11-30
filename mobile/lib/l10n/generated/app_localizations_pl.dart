@@ -2429,6 +2429,35 @@ class AppLocalizationsPl extends AppLocalizations {
   String get metadataRepostedByLabel => 'Repostowane przez';
 
   @override
+  String get metadataInListsLabel => 'Na listach';
+
+  @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count więcej',
+      many: '+$count więcej',
+      few: '+$count więcej',
+      one: '+$count więcej',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Pokaż wszystkie';
+
+  @override
+  String get videoListsTitle => 'Listy z tym filmem';
+
+  @override
+  String get videoListsEmpty => 'Nie znaleziono list publicznych';
+
+  @override
+  String get videoListsIncomplete =>
+      'Wyświetlane są ostatnio zaktualizowane listy.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count więcej';
   }

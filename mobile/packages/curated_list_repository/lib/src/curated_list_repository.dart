@@ -11,11 +11,14 @@ import 'package:cache_sync/cache_sync.dart';
 import 'package:curated_list_repository/src/curated_list_converter.dart';
 import 'package:curated_list_repository/src/curated_list_search_result.dart';
 import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart';
+import 'package:curated_list_repository/src/curated_list_video.dart';
+import 'package:curated_list_repository/src/lists_holding_video.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show legacyVideoCoordinateFor;
 import 'package:rxdart/rxdart.dart';
 
 /// Filter callback for search surfaces owned by a list author.
@@ -59,6 +62,10 @@ const kCuratedListSearchIndexTimeout = Duration(seconds: 5);
 
 /// Most video lists one search asks FunnelCake's list index for.
 const kCuratedListSearchIndexLimit = 50;
+
+/// Most list events each relay is asked for per name of the video, when
+/// reading the lists that hold a video.
+const kListsHoldingVideoLimit = 50;
 
 /// How long a series read from relays is served from the cache.
 ///
@@ -716,6 +723,125 @@ class CuratedListRepository {
       merged[list.authorScopedId] = list;
     }
     yield List.unmodifiable(merged.values.toList());
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lists holding a video
+  // ---------------------------------------------------------------------------
+
+  /// The public lists with videos that hold [video], by authors who are not
+  /// blocked, the most recently updated first.
+  ///
+  /// A list names a video by its coordinate, by the `34236:` coordinate Divine
+  /// wrote for a Kind 34235 video before #10776, or by the event id of one of
+  /// its versions, so the relays are asked for all of them. A relay can still
+  /// serve an older revision that names the video after its author took it
+  /// out, so each list found is read again by its own coordinate, and only a
+  /// list whose newest revision still holds [video] is kept. When that second
+  /// read fails, the revisions the first one found decide.
+  ///
+  /// The read asks each relay for at most [kListsHoldingVideoLimit] lists per
+  /// name. When as many came back for one name, a relay may have held back
+  /// more, and the result is not [ListsHoldingVideo.isComplete].
+  ///
+  /// A private list is never found: its items are sealed to its owner. An
+  /// event id that is not 64 lowercase hex characters is not asked for, since
+  /// a relay that cannot parse it closes the whole read. No lists, and not
+  /// complete, when the relays cannot be read.
+  Future<ListsHoldingVideo> fetchPublicListsHolding(
+    CuratedListVideo video,
+  ) async {
+    final address = video.address;
+    final addresses = [
+      ?address,
+      if (address != null) ?legacyVideoCoordinateFor(address),
+    ];
+    final eventId = _hexEventId.hasMatch(video.eventId) ? video.eventId : null;
+    if (addresses.isEmpty && eventId == null) {
+      return const ListsHoldingVideo(lists: [], isComplete: true);
+    }
+
+    final List<Event> found;
+    try {
+      found = await _nostrClient.queryEvents(
+        [
+          if (addresses.isNotEmpty)
+            Filter(
+              kinds: [_curatedListKind],
+              a: addresses,
+              limit: kListsHoldingVideoLimit,
+            ),
+          if (eventId != null)
+            Filter(
+              kinds: [_curatedListKind],
+              e: [eventId],
+              limit: kListsHoldingVideoLimit,
+            ),
+        ],
+        timeout: kPublicCuratedListsRelayReadTimeout,
+      );
+    } on Exception {
+      return const ListsHoldingVideo(lists: [], isComplete: false);
+    }
+
+    final isComplete =
+        !_reachedLimit(found, 'a', addresses.toSet()) &&
+        !_reachedLimit(found, 'e', {?eventId});
+    final candidates = _publicListsWithVideos(found, where: video.isIn);
+    if (candidates.isEmpty) {
+      return ListsHoldingVideo(lists: const [], isComplete: isComplete);
+    }
+
+    final wanted = {for (final list in candidates) list.authorScopedId};
+    final current = await _readRevisionsOf(candidates);
+    final lists = _publicListsWithVideos(
+      [...found, ...current],
+      where: (list) => wanted.contains(list.authorScopedId) && video.isIn(list),
+    )..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return ListsHoldingVideo(lists: lists, isComplete: isComplete);
+  }
+
+  /// A NIP-01 event id: 64 lowercase hex characters.
+  static final _hexEventId = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Whether as many [events] name one of [values] in a [tagName] tag as the
+  /// read asked for.
+  ///
+  /// Each relay answers with at most [kListsHoldingVideoLimit] of them, so
+  /// fewer distinct events in total means no relay held any back.
+  bool _reachedLimit(List<Event> events, String tagName, Set<String> values) {
+    if (values.isEmpty) return false;
+    final naming = {
+      for (final event in events)
+        if (event.tags.any(
+          (tag) =>
+              tag.length > 1 && tag[0] == tagName && values.contains(tag[1]),
+        ))
+          event.id,
+    };
+    return naming.length >= kListsHoldingVideoLimit;
+  }
+
+  /// The revisions of [lists] the relays hold, read by coordinate, or none
+  /// when the read fails.
+  ///
+  /// Asking for every author and every d-tag also matches pairs that are not
+  /// among [lists]; the caller keeps only the coordinates it asked about.
+  Future<List<Event>> _readRevisionsOf(List<CuratedList> lists) async {
+    try {
+      return await _nostrClient.queryEvents(
+        [
+          Filter(
+            kinds: [_curatedListKind],
+            authors: {for (final list in lists) ?list.pubkey}.toList(),
+            d: {for (final list in lists) list.id}.toList(),
+          ),
+        ],
+        timeout: kPublicCuratedListsRelayReadTimeout,
+      );
+    } on Exception {
+      return const [];
+    }
   }
 
   // ---------------------------------------------------------------------------
