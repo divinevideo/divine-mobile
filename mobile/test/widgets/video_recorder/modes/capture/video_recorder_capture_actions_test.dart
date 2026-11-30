@@ -56,6 +56,7 @@ void main() {
       model.AspectRatio aspectRatio = model.AspectRatio.vertical,
       bool canSwitchCamera = true,
       bool isSwitchingCamera = false,
+      bool isFlippingCamera = false,
       bool isFrontCamera = false,
       bool hasFlash = true,
       bool showGridLines = false,
@@ -87,6 +88,7 @@ void main() {
           aspectRatio: aspectRatio,
           canSwitchCamera: canSwitchCamera,
           isSwitchingCamera: isSwitchingCamera,
+          isFlippingCamera: isFlippingCamera,
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
           showGridLines: showGridLines,
@@ -950,7 +952,7 @@ void main() {
     });
 
     // The icons show each setting at a glance; the ghost frame in particular
-    // has nothing to draw until the first clip is taken.
+    // has nothing to draw until something has been captured.
     group('icon state', () {
       bool isSlashed(WidgetTester tester, String label) => tester
           .widget<DivineIconSlash>(
@@ -960,6 +962,15 @@ void main() {
             ),
           )
           .slashed;
+
+      DivineIconName iconOf(WidgetTester tester, String label) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .icon;
 
       testWidgets('strikes through the settings that are off', (
         tester,
@@ -1012,19 +1023,62 @@ void main() {
         }
       });
 
-      testWidgets('spins the flip arrows while the camera switches', (
+      // A separate case: dual capture hides the stabilization control.
+      testWidgets('shows dual camera on without a slash', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(isDualCameraSupported: true, isDualCameraEnabled: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          isSlashed(tester, l10n.videoRecorderToggleDualCameraLabel),
+          isFalse,
+        );
+      });
+
+      for (final (mode, icon, slashed) in [
+        (DivineFlashMode.off, DivineIconName.lightning, true),
+        (DivineFlashMode.torch, DivineIconName.lightning, false),
+        (DivineFlashMode.auto, DivineIconName.lightningA, false),
+      ]) {
+        testWidgets('shows flash ${mode.name} as ${icon.name}, '
+            '${slashed ? '' : 'not '}struck through', (tester) async {
+          await tester.pumpWidget(buildWidget(flashMode: mode));
+          await tester.pumpAndSettle();
+
+          final label = l10n.videoRecorderToggleFlashLabel;
+          expect(iconOf(tester, label), icon);
+          expect(isSlashed(tester, label), slashed);
+        });
+      }
+
+      bool flipSpins(WidgetTester tester) => tester
+          .widget<DivineIconSpin>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderSwitchCameraLabel),
+              matching: find.byType(DivineIconSpin),
+            ),
+          )
+          .spin;
+
+      testWidgets('spins the flip arrows while the lens flips', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isSwitchingCamera: true, isFlippingCamera: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(flipSpins(tester), isTrue);
+      });
+
+      testWidgets('keeps the flip arrows still for a rebind on the same lens', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
         await tester.pumpAndSettle();
 
-        final spin = tester.widget<DivineIconSpin>(
-          find.descendant(
-            of: findByTooltip(l10n.videoRecorderSwitchCameraLabel),
-            matching: find.byType(DivineIconSpin),
-          ),
-        );
-        expect(spin.spin, isTrue);
+        expect(flipSpins(tester), isFalse);
       });
     });
 

@@ -17,7 +17,7 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
         isRecording: b.state.isRecording,
         hasRecordingInFlight: b.state.hasRecordingInFlight,
         canSwitchCamera: b.state.canSwitchCamera,
-        isSwitchingCamera: b.state.isSwitchingCamera,
+        isFlippingCamera: b.state.isFlippingCamera,
         isFrontCamera: b.state.isFrontCamera,
         showGridLines: b.state.showGridLines,
         showLastClipOverlay: b.state.showLastClipOverlay,
@@ -37,8 +37,8 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
           children: [
             DivineIconButton(
               icon: .arrowsCounterClockwise,
-              // Turns the way its arrows point as soon as the switch starts.
-              spin: state.isSwitchingCamera,
+              // Turns the way its arrows point as soon as the flip starts.
+              spin: state.isFlippingCamera,
               spinTurns: -0.5,
               semanticLabel: l10n.videoRecorderSwitchCameraLabel,
               semanticIdentifier: SemanticIds.cameraSwitchCameraButton,

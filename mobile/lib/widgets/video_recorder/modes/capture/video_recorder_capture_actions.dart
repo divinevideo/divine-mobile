@@ -67,7 +67,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         timer: b.state.timerDuration,
         aspectRatio: b.state.aspectRatio,
         canSwitchCamera: b.state.canSwitchCamera,
-        isSwitchingCamera: b.state.isSwitchingCamera,
+        isFlippingCamera: b.state.isFlippingCamera,
         isFrontCamera: b.state.isFrontCamera,
         hasFlash: b.state.hasFlash,
         isShutterActive: b.state.isShutterActive,
@@ -92,7 +92,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         _RailButton(
           key: const ValueKey(SemanticIds.cameraTimerButton),
           icon: state.timer.icon,
-          // Rings like an alarm clock as the countdown changes.
+          // Rings like an alarm clock as the timer setting changes.
           iconWiggle: (
             trigger: state.timer,
             style: DivineIconWiggleStyle.rotate,
@@ -227,8 +227,8 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                           ),
                           icon: .arrowsClockwise,
                           // Turns in the direction its arrows point as soon
-                          // as the switch starts.
-                          iconSpin: state.isSwitchingCamera,
+                          // as the flip starts.
+                          iconSpin: state.isFlippingCamera,
                           label: l10n.videoRecorderSwitchCameraLabel,
                           caption: isExpanded
                               ? l10n.videoRecorderRailFlipLabel
@@ -327,7 +327,7 @@ class _GhostFrameButton extends StatelessWidget {
       sortKey: _ghostFrameReadingOrder,
       toggled: isVisible,
       // Shows the state at a glance: the ghost frame has nothing to draw
-      // until the first clip is taken.
+      // until something has been captured.
       iconSlashed: !isVisible,
       onTap: () => context.read<VideoRecorderBloc>().add(
         const VideoRecorderShowLastClipOverlayToggled(),

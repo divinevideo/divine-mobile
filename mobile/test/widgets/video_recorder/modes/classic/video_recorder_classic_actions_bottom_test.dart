@@ -44,6 +44,7 @@ void main() {
       bool isFrontCamera = false,
       bool canSwitchCamera = true,
       bool isSwitchingCamera = false,
+      bool isFlippingCamera = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
@@ -57,6 +58,7 @@ void main() {
           isFrontCamera: isFrontCamera,
           canSwitchCamera: canSwitchCamera,
           isSwitchingCamera: isSwitchingCamera,
+          isFlippingCamera: isFlippingCamera,
         ),
       );
       return ProviderScope(
@@ -185,21 +187,34 @@ void main() {
         expect(slashOf(tester, DivineIconName.ghost), isFalse);
       });
 
-      testWidgets('spins the flip arrows counter-clockwise while switching', (
+      DivineIconButton flipButton(WidgetTester tester) =>
+          tester.widget<DivineIconButton>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineIconButton &&
+                  w.icon == DivineIconName.arrowsCounterClockwise,
+            ),
+          );
+
+      testWidgets('spins the flip arrows counter-clockwise while flipping', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isSwitchingCamera: true, isFlippingCamera: true),
+        );
+        await tester.pumpAndSettle();
+
+        expect(flipButton(tester).spin, isTrue);
+        expect(flipButton(tester).spinTurns, isNegative);
+      });
+
+      testWidgets('keeps the flip arrows still for a rebind on the same lens', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
         await tester.pumpAndSettle();
 
-        final flip = tester.widget<DivineIconButton>(
-          find.byWidgetPredicate(
-            (w) =>
-                w is DivineIconButton &&
-                w.icon == DivineIconName.arrowsCounterClockwise,
-          ),
-        );
-        expect(flip.spin, isTrue);
-        expect(flip.spinTurns, isNegative);
+        expect(flipButton(tester).spin, isFalse);
       });
 
       testWidgets('announces the ghost frame as untoggled when off', (
