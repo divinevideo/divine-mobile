@@ -328,9 +328,6 @@ class _NewUserLayout extends StatelessWidget {
     );
     final content = Column(
       children: [
-        // The guest layout scrolls instead, and its SliverFillRemaining asks
-        // the column for an intrinsic height, which _FittedHero's
-        // LayoutBuilder cannot report.
         Expanded(
           child: openClassics == null
               ? const _FittedHero()
@@ -398,7 +395,8 @@ class _NewUserLayout extends StatelessWidget {
         const SizedBox(height: 32),
       ],
     );
-    if (openClassics == null) return content;
+    // Fills the screen while everything fits; scrolls when the actions alone
+    // do not, such as at large text on a small phone.
     return CustomScrollView(
       slivers: [
         SliverFillRemaining(hasScrollBody: false, child: content),
@@ -413,15 +411,23 @@ class _NewUserLayout extends StatelessWidget {
 class _FittedHero extends StatelessWidget {
   const _FittedHero();
 
+  /// The height the hero claims when the actions overflow. The scroll view
+  /// sizes the column from intrinsic heights, which the LayoutBuilder below
+  /// cannot report, so the hero reports this instead.
+  static const double _minHeight = 120;
+
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => Center(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: SizedBox(
-            width: constraints.maxWidth,
-            child: const AuthHeroSection(),
+    return SizedBox(
+      height: _minHeight,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: constraints.maxWidth,
+              child: const AuthHeroSection(),
+            ),
           ),
         ),
       ),

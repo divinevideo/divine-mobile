@@ -42,6 +42,7 @@ import 'package:openvine/widgets/error_message.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/scroll.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
@@ -515,6 +516,61 @@ void main() {
             tester.getTopLeft(find.text(l10n.authMinAgeNotice)).dy,
           ),
         );
+      });
+
+      testWidgets('scrolls to every action at large text on a small phone', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(750, 1334)
+          ..devicePixelRatio = 2
+          ..padding = const FakeViewPadding(top: 40);
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPadding);
+        tester.platformDispatcher.textScaleFactorTestValue = 1.75;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+        await tester.pumpWidget(
+          createTestWidget(locale: const Locale('de'), offerSocialSignIn: true),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final lastAction = find.bySemanticsIdentifier(
+          SemanticIds.authSignInButton,
+        );
+        await scrollUntilTappable(
+          tester,
+          lastAction,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(lastAction);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sign in'), findsOneWidget);
+      });
+
+      testWidgets('keeps the hero unscaled where everything fits', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final fitted = tester.widget<FittedBox>(
+          find.ancestor(
+            of: find.byType(AuthHeroSection),
+            matching: find.byType(FittedBox),
+          ),
+        );
+        expect(fitted.fit, BoxFit.scaleDown);
+        final hero = tester.getSize(find.byType(AuthHeroSection));
+        final shown = tester.getRect(find.byType(AuthHeroSection));
+        expect(shown.height, closeTo(hero.height, 0.5));
       });
 
       testWidgets('displays terms notice with legal links', (tester) async {
