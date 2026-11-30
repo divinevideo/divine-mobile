@@ -22,6 +22,7 @@ import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/services/subtitle_language_preference_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/fake_account_state.dart';
 
@@ -29,6 +30,24 @@ const _accountA =
     '1111111111111111111111111111111111111111111111111111111111111111';
 const _accountB =
     '2222222222222222222222222222222222222222222222222222222222222222';
+
+/// Holds the device write of [heldKey] until [release] completes.
+class _HeldDeviceWrite extends InMemorySharedPreferencesStore {
+  _HeldDeviceWrite(this.heldKey) : super.empty();
+
+  final String heldKey;
+  final entered = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.$heldKey' && !entered.isCompleted) {
+      entered.complete();
+      await release.future;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -409,6 +428,64 @@ void main() {
       await pumpEventQueue();
       expect(notifications, 0);
     });
+  });
+
+  group('bind', () {
+    test(
+      'tells listeners about the account values before projecting them',
+      () async {
+        final originalBackend = SharedPreferencesStorePlatform.instance;
+        SharedPreferences.setMockInitialValues({});
+        final backend = _HeldDeviceWrite(
+          AccountPreferenceStore.notificationMigrationStorageKey(_accountB),
+        );
+        SharedPreferencesStorePlatform.instance = backend;
+        final devicePreferences = await SharedPreferences.getInstance();
+        final signedOut = AccountPreferenceStore(devicePreferences)..detach();
+        final filters = ContentFilterService(
+          ageVerificationService: AgeVerificationService(
+            preferences: devicePreferences,
+          ),
+          accountPreferences: signedOut,
+        );
+        final account = FakeAccountState(_accountB, {
+          'content_filter/flashing-lights': 'show',
+        });
+        Future<void>? binding;
+        addTearDown(() async {
+          if (!backend.release.isCompleted) backend.release.complete();
+          await binding;
+          filters.dispose();
+          signedOut.dispose();
+          await account.close();
+          SharedPreferences.resetStatic();
+          SharedPreferencesStorePlatform.instance = originalBackend;
+        });
+        await filters.initialize();
+        await pumpEventQueue();
+        expect(
+          filters.getPreference(ContentLabel.flashingLights),
+          ContentFilterPreference.warn,
+        );
+        var notifications = 0;
+        filters.addListener(() => notifications++);
+
+        binding = signedOut.bind(account);
+        await backend.entered.future;
+        await pumpEventQueue();
+
+        expect(
+          filters.getPreference(ContentLabel.flashingLights),
+          ContentFilterPreference.show,
+        );
+        expect(notifications, 1);
+
+        backend.release.complete();
+        await binding;
+        await pumpEventQueue();
+        expect(notifications, 1);
+      },
+    );
   });
 
   // The outgoing account's store stays bound while its container outlives a
