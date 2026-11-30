@@ -1377,6 +1377,116 @@ void main() {
         expect(result.hasMore, isTrue);
       },
     );
+
+    test(
+      'getRecommendedVideos reads one larger page when most recommendations '
+      'were seen',
+      () async {
+        final requestedLimits = <int>[];
+        when(
+          () => mockFunnelcake.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          requestedLimits.add(invocation.namedArguments[#limit] as int);
+          if (invocation.namedArguments[#cursor] == null) {
+            return RecommendationsResponse(
+              videos: [
+                for (var i = 0; i < 9; i++) _stats('seen-first-$i'),
+                _stats('fresh-first'),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'c1',
+            );
+          }
+          return RecommendationsResponse(
+            videos: [
+              for (var i = 0; i < 32; i++) _stats('seen-second-$i'),
+              for (var i = 0; i < 8; i++) _stats('fresh-second-$i'),
+            ],
+            source: 'personalized',
+            hasMore: true,
+            nextCursor: 'c2',
+          );
+        });
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id.startsWith('seen-'),
+          ),
+        );
+
+        final result = await repo.getRecommendedVideos(
+          userPubkey: 'u',
+          limit: 10,
+        );
+
+        // One unseen in ten: four more unseen need a page of forty.
+        expect(requestedLimits, equals([10, 40]));
+        expect(result.videos, hasLength(9));
+        expect(result.videos.first.id, equals('fresh-first'));
+        expect(result.paginationCursor, equals('c2'));
+        expect(result.recommendationPageCount, equals(2));
+      },
+    );
+
+    test(
+      'getRecommendedVideos reads the candidate budget of a caught-up viewer '
+      'in three requests',
+      () async {
+        final requestedLimits = <int>[];
+        when(
+          () => mockFunnelcake.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          final limit = invocation.namedArguments[#limit] as int;
+          final page = requestedLimits.length;
+          requestedLimits.add(limit);
+          return RecommendationsResponse(
+            videos: [for (var i = 0; i < limit; i++) _stats('seen-$page-$i')],
+            source: 'personalized',
+            hasMore: true,
+            nextCursor: 'cursor-$page',
+          );
+        });
+        when(
+          () => mockFunnelcake.getWatchingVideos(
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+          ),
+        ).thenAnswer((_) async => [_stats('popular-unseen')]);
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id.startsWith('seen-'),
+          ),
+        );
+
+        final result = await repo.getRecommendedVideos(userPubkey: 'u');
+
+        // Eight pages of the default 25 candidates, read as 25 + 100 + 75.
+        expect(requestedLimits, equals([25, 100, 75]));
+        expect(result.videos.map((v) => v.id), equals(['popular-unseen']));
+      },
+    );
   });
 
   group('filterOutRecentlySeenVideos helper', () {
