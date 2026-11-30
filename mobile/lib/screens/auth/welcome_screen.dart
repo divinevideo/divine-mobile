@@ -366,7 +366,7 @@ class _NewUserLayout extends StatelessWidget {
               label: context.l10n.authWatchClassicsAsGuest,
               expanded: true,
               maxLines: 2,
-              onPressed: openClassics,
+              onPressed: socialSignInBusy ? null : openClassics,
             ),
             const SizedBox(height: 12),
           ],

@@ -303,6 +303,38 @@ void main() {
       );
 
       testWidgets(
+        'ignores the guest Classics button while a provider sign-in runs',
+        (tester) async {
+          await useTallSurface(tester);
+          var loads = 0;
+          await tester.pumpWidget(
+            createTestWidget(
+              guestEntry: true,
+              offerSocialSignIn: true,
+              guestLoader: (_, {required muted}) async {
+                loads++;
+                return null;
+              },
+            ),
+          );
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.text(l10n.authContinueWithApple));
+          await tester.pump();
+          await tester.tap(find.text(l10n.authWatchClassicsAsGuest));
+          // The sign-in spinner never settles; a few frames let a live
+          // button reach the catalog load.
+          await tester.pump();
+          await tester.pump();
+          await tester.pump();
+
+          expect(loads, 0);
+          expect(find.text(l10n.authWatchClassicsAsGuest), findsOneWidget);
+        },
+      );
+
+      testWidgets(
         'a failed consent write leaves the guest catalog untouched',
         (tester) async {
           await useTallSurface(tester);
