@@ -38,6 +38,7 @@ class VideoEditorProviderState {
     this.title = '',
     this.description = '',
     this.tags = const {},
+    this.publishedTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
     this.metadataLimitReached = false,
@@ -121,6 +122,10 @@ class VideoEditorProviderState {
 
   /// List of hashtags/tags associated with the video for discovery.
   final Set<String> tags;
+
+  /// The tags the published video carried when this edit began, empty for a
+  /// new post. Only these may stay on a video above the hashtag limit.
+  final Set<String> publishedTags;
 
   /// Whether the audio from the original video can be reused in other videos.
   ///
@@ -406,6 +411,7 @@ class VideoEditorProviderState {
       title: title ?? this.title,
       description: description ?? this.description,
       tags: tags ?? this.tags,
+      publishedTags: publishedTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
       metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,

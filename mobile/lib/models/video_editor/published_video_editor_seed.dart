@@ -14,6 +14,9 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
   // The sound credit line is the publisher's, not part of the caption;
   // the update service puts it back on save.
   final content = stripSoundCredit(stripInspiredByAttribution(video.content));
+  // Older events can carry mixed-case or over-long tags, and caption
+  // hashtag extraction compares against normalized ones.
+  final tags = HashtagExtractor.normalizeHashtags(video.hashtags).toSet();
 
   return VideoEditorProviderState(
     // Getter falls back to rawTags so the toggle survives a cache round-trip.
@@ -21,9 +24,8 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     allowVideoReuse: video.allowVideoReuse,
     title: video.title ?? '',
     description: content,
-    // Older events can carry mixed-case or over-long tags, and caption
-    // hashtag extraction compares against normalized ones.
-    tags: HashtagExtractor.normalizeHashtags(video.hashtags).toSet(),
+    tags: tags,
+    publishedTags: tags,
     contentWarnings: video.contentWarningLabels
         .map(ContentLabel.fromValue)
         .whereType<ContentLabel>()

@@ -35,6 +35,15 @@ class HashtagExtractor {
     return isWithinLengthLimit(tag) ? tag : null;
   }
 
+  /// Whether a video may carry [tags]: at most [maxHashtagsPerVideo], or more
+  /// only when every one is among [publishedTags], the tags it was published
+  /// with. An edit can keep and restore a legacy video's extra tags, but never
+  /// add a new one above the limit.
+  static bool isWithinCountLimit(
+    Set<String> tags, {
+    Set<String> publishedTags = const {},
+  }) => tags.length <= maxHashtagsPerVideo || publishedTags.containsAll(tags);
+
   /// Normalizes and deduplicates tags in order without applying a count limit.
   ///
   /// Existing videos can exceed the current publish limit. Editing must expose
