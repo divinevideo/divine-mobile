@@ -143,12 +143,15 @@ class _AudioSelectionBottomSheetState
   String _debouncedQuery = '';
   Timer? _searchDebounce;
 
-  /// The search whose answer the community tabs show, once one has landed.
+  /// The search whose answer the community tabs show, once one has landed;
+  /// only the tabs that order their matches as it did show it.
   ///
   /// Kept while the next search is in flight, under a bar that says so, so
   /// the list changes once, when the next answer lands. Narrowing the loaded
   /// rows as typed meanwhile would show other rows first, which Funnelcake's
-  /// ranked, typo-tolerant answer then swaps out about a second later.
+  /// ranked, typo-tolerant answer then swaps out about a second later. A tab
+  /// that orders its matches another way shows rows standing in for its own
+  /// answer until that lands.
   _SoundSearch? _shownSearch;
 
   /// Who answered the last search, or `null` before any was answered.
