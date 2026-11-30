@@ -1,5 +1,7 @@
+import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/aspect_ratio_icon_stretch.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_action_bar.dart';
 
 class VideoEditorTimelineControls extends StatelessWidget {
@@ -424,6 +426,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onKeyframes != null)
           TimelineActionButton(
             icon: isOnKeyframe ? .diamondFill : .diamond,
+            iconSwapTransition: _keyframeFill(filling: isOnKeyframe),
             label: context.l10n.videoEditorKeyframesLabel,
             semanticLabel:
                 keyframesSemanticLabel ??
@@ -582,6 +585,10 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onSwitchAspectRatio != null)
           TimelineActionButton(
             icon: isSquareVideo ? .cropPortrait : .cropSquare,
+            // The icon shows the format a tap switches to.
+            iconSwapTransition: aspectRatioIconStretch(
+              toSquare: !isSquareVideo,
+            ),
             label: isSquareVideo
                 ? context.l10n.videoEditorMakeVerticalLabel
                 : context.l10n.videoEditorMakeSquareLabel,
@@ -601,4 +608,21 @@ class VideoEditorTimelineControls extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Fills the keyframe diamond from its centre as the playhead lands on a
+/// keyframe, and empties it back into the centre as it leaves: the outline
+/// stays put while the filled diamond grows or shrinks inside it.
+DivineIconSwapTransitionBuilder _keyframeFill({required bool filling}) {
+  return (child, progress, {required incoming}) {
+    // The filled diamond comes in while filling and goes out while emptying;
+    // the outline is drawn as is.
+    if (progress >= 1 || incoming != filling) return child;
+    return Transform.scale(
+      scale: filling
+          ? Curves.easeOutBack.transform(progress)
+          : 1 - Curves.easeIn.transform(progress),
+      child: child,
+    );
+  };
 }

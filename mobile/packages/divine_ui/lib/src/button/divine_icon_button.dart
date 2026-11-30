@@ -2,6 +2,7 @@ import 'package:divine_ui/src/app_bar/icon_source.dart';
 import 'package:divine_ui/src/icon/divine_icon.dart';
 import 'package:divine_ui/src/icon/divine_icon_slash.dart';
 import 'package:divine_ui/src/icon/divine_icon_spin.dart';
+import 'package:divine_ui/src/icon/divine_icon_swap.dart';
 import 'package:divine_ui/src/icon/shadowed_divine_icon.dart';
 import 'package:divine_ui/src/theme/vine_theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -111,6 +112,7 @@ class DivineIconButton extends StatelessWidget {
     this.slashed,
     this.spin,
     this.spinTurns = 0.5,
+    this.iconSwapTransition,
     super.key,
   }) : iconSource = null;
 
@@ -139,6 +141,7 @@ class DivineIconButton extends StatelessWidget {
     this.slashed,
     this.spin,
     this.spinTurns = 0.5,
+    this.iconSwapTransition,
     super.key,
   }) : icon = null,
        iconSource = icon;
@@ -227,6 +230,13 @@ class DivineIconButton extends StatelessWidget {
   /// negative value turns it counter-clockwise.
   final double spinTurns;
 
+  /// How the icon animates when it changes, such as
+  /// [DivineIconSwap.popTransition] for play and pause (see
+  /// [DivineIconSwap]). A change of colour alone does not animate.
+  ///
+  /// `null` swaps the icon at once.
+  final DivineIconSwapTransitionBuilder? iconSwapTransition;
+
   @override
   Widget build(BuildContext context) {
     return _DivineIconButtonContent(
@@ -248,6 +258,7 @@ class DivineIconButton extends StatelessWidget {
       slashed: slashed,
       spin: spin,
       spinTurns: spinTurns,
+      iconSwapTransition: iconSwapTransition,
     );
   }
 }
@@ -272,6 +283,7 @@ class _DivineIconButtonContent extends StatelessWidget {
     this.slashed,
     this.spin,
     this.spinTurns = 0.5,
+    this.iconSwapTransition,
   });
 
   final DivineIconName? icon;
@@ -292,6 +304,7 @@ class _DivineIconButtonContent extends StatelessWidget {
   final bool? slashed;
   final bool? spin;
   final double spinTurns;
+  final DivineIconSwapTransitionBuilder? iconSwapTransition;
 
   static const _borderWidth = 2.0;
 
@@ -411,6 +424,13 @@ class _DivineIconButtonContent extends StatelessWidget {
     final iconColor = _resolveIconColor(colors);
     final borderColor = _borderColor(colors);
     var iconWidget = _iconWidget(context, iconColor);
+    if (iconSwapTransition case final transition?) {
+      iconWidget = DivineIconSwap(
+        swapKey: icon ?? iconSource,
+        transitionBuilder: transition,
+        child: iconWidget,
+      );
+    }
     if (spin case final spin?) {
       iconWidget = DivineIconSpin(
         spin: spin,

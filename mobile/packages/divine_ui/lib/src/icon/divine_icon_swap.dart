@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 /// Draws one side of a [DivineIconSwap] at [progress], which runs from 0
@@ -60,6 +62,28 @@ class DivineIconSwap extends StatefulWidget {
       opacity: incoming ? fade : 1 - fade,
       child: Transform.scale(scale: scale, child: child),
     );
+  }
+
+  /// A swap between two icons that are each other turned by [turns], such as
+  /// a caret pointing down and one pointing up: the new icon turns into place
+  /// from where the old one pointed, so it reads as one icon turning. A
+  /// negative [turns] turns it counter-clockwise.
+  ///
+  /// The old icon is not drawn while the new one turns, since at the same
+  /// angle it would lie exactly under it. At rest the new icon is drawn
+  /// upright, with no transform.
+  static DivineIconSwapTransitionBuilder turnTransition({
+    required double turns,
+  }) {
+    return (child, progress, {required incoming}) {
+      if (!incoming) return const SizedBox.shrink();
+      if (progress >= 1) return child;
+      final remaining = 1 - Curves.easeOutCubic.transform(progress);
+      return Transform.rotate(
+        angle: -turns * remaining * 2 * math.pi,
+        child: child,
+      );
+    };
   }
 
   @override

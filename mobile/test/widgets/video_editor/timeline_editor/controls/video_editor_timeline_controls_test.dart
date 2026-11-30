@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for VideoEditorTimelineControls.
 // ABOUTME: Verifies optional buttons and callback invocation.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -176,6 +177,68 @@ void main() {
           hasShapeMask: true,
         );
         expect(set.type, TimelineActionButtonType.primary);
+      });
+    });
+
+    group('keyframes button', () {
+      Widget buildSubject({required bool isOnKeyframe}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VideoEditorTimelineControls(
+            onKeyframes: () {},
+            isOnKeyframe: isOnKeyframe,
+            onDone: () {},
+          ),
+        ),
+      );
+
+      Finder diamond(DivineIconName icon) => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == icon,
+      );
+
+      /// How far the swap scales the [icon] diamond, or `null` when it draws
+      /// it as is.
+      double? scaleOf(WidgetTester tester, DivineIconName icon) {
+        final transform = find.ancestor(
+          of: diamond(icon),
+          matching: find.descendant(
+            of: find.byType(DivineIconSwap),
+            matching: find.byType(Transform),
+          ),
+        );
+        if (transform.evaluate().isEmpty) return null;
+        return tester.widget<Transform>(transform.first).transform.storage[0];
+      }
+
+      testWidgets('grows the fill inside the outline onto a keyframe', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(isOnKeyframe: false));
+        await tester.pumpWidget(buildSubject(isOnKeyframe: true));
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(scaleOf(tester, .diamond), isNull);
+        expect(scaleOf(tester, .diamondFill), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+
+        expect(diamond(.diamond), findsNothing);
+        expect(scaleOf(tester, .diamondFill), isNull);
+      });
+
+      testWidgets('shrinks the fill away off a keyframe', (tester) async {
+        await tester.pumpWidget(buildSubject(isOnKeyframe: true));
+        await tester.pumpWidget(buildSubject(isOnKeyframe: false));
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(scaleOf(tester, .diamond), isNull);
+        expect(scaleOf(tester, .diamondFill), inExclusiveRange(0, 1));
+
+        await tester.pumpAndSettle();
+
+        expect(diamond(.diamondFill), findsNothing);
+        expect(scaleOf(tester, .diamond), isNull);
       });
     });
 

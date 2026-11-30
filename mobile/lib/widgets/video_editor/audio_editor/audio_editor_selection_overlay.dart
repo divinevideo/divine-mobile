@@ -323,6 +323,7 @@ class _PlayPauseButton extends StatelessWidget {
               child: DivineIconButton(
                 type: .ghostSecondary,
                 icon: showsPause ? .pauseFill : .playFill,
+                iconSwapTransition: DivineIconSwap.popTransition,
                 semanticLabel: showsPause
                     ? context.l10n.videoEditorAudioPausePreviewSemanticLabel
                     : context.l10n.videoEditorAudioPlayPreviewSemanticLabel,
