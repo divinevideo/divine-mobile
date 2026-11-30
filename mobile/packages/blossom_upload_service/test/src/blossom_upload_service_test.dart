@@ -5789,7 +5789,7 @@ void main() {
           });
 
           final result = await service.uploadImageBytes(
-            bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+            bytes: img.encodeJpg(img.Image(width: 2, height: 2)),
             nostrPubkey: _testPublicKey,
             filename: 'thumbnail.jpg',
             allowResumable: false,
