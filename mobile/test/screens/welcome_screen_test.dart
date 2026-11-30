@@ -873,6 +873,23 @@ void main() {
         expect(button(l10n.authCreateNewAccountShort).onPressed, isNull);
       });
 
+      testWidgets('ignores the close button while a provider sign-in runs', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(800, 1200));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.text(l10n.authContinueWithApple));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pump();
+
+        verifyNever(() => mockAuthService.signInForAccount(any(), any()));
+      });
+
       testWidgets('shows terms notice above returning-user action buttons', (
         tester,
       ) async {

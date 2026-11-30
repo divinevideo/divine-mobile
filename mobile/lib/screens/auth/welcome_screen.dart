@@ -233,6 +233,9 @@ class _WelcomeView extends ConsumerWidget {
         }
 
         final isLoading = isAuthLoading || state.isAccepting;
+        final socialSignInBusy = context.select(
+          (SocialSignInCubit cubit) => cubit.state.isBusy,
+        );
 
         final isReturningUser = state.hasReturningUsers;
         Widget welcome(VoidCallback? openClassics) => Scaffold(
@@ -245,6 +248,9 @@ class _WelcomeView extends ConsumerWidget {
                   leadingIcon: SvgIconSource(DivineIconName.x.assetPath),
                   leadingActionSemanticLabel: context.l10n.commonClose,
                   onLeadingPressed: () {
+                    // Closing signs an account in, which must not race a
+                    // sign-in already under way.
+                    if (isLoading || socialSignInBusy) return;
                     final bloc = context.read<WelcomeBloc>();
                     // If a specific account was pre-selected (account-switcher
                     // flow), cancel the switch and restore the previous account.
