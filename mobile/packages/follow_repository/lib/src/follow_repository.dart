@@ -1060,10 +1060,8 @@ class FollowRepository {
       }
     }
 
-    // Backs watchMyFollowingCached() for the current user too, so an invalid
-    // entry would surface as a ghost row on the own-Following screen and be
-    // persisted to Drift by CacheSync. Count follows the sanitized list so the
-    // header cannot disagree with the rows.
+    // Invalid entries must not surface as ghost rows or be persisted by
+    // CacheSync. Count follows the sanitized list so it matches the rows.
     final sanitized = _sanitizePubkeys(
       following,
       source: 'Kind 3 event from $pubkey',
@@ -1074,8 +1072,8 @@ class FollowRepository {
 
   // ---- CacheSync-backed stale-while-revalidate watchers --------------------
   //
-  // These wrap [watchMyFollowers], [watchMyFollowing], [getFollowers], and
-  // [getOthersFollowing] with [CacheSync] so consumers (BLoCs) get
+  // These wrap repository snapshots and network refreshes with [CacheSync]
+  // so consumers (BLoCs) get
   // cache-first emissions followed by live data without knowing about
   // [CacheSync] or cache-key conventions. Cache keys are private to this
   // repository — changing them invalidates every cached entry on every user's
@@ -1094,10 +1092,10 @@ class FollowRepository {
   /// Best-effort invalidation of the cached following-list snapshot.
   ///
   /// `follow`/`unfollow` and the offline-sync/merge paths mutate the in-memory
-  /// list and SharedPreferences but never the CacheSync disk entry. Without
-  /// this, the next [watchMyFollowingCached] read serves a pre-mutation
-  /// snapshot and the follow-button state reverts (#5144). Invalidation is
-  /// non-fatal: a cache failure must not fail an otherwise-successful follow.
+  /// list and SharedPreferences but never the CacheSync disk entry. Retire
+  /// that pre-mutation snapshot as well. The own-Following watcher reads
+  /// membership from the repository even if invalidation fails (#5144).
+  /// A cache failure must not fail an otherwise-successful follow.
   Future<void> _invalidateMyFollowingCache() async {
     final pubkey = _nostrClient.publicKey;
     if (pubkey.isEmpty) return;
@@ -1183,40 +1181,44 @@ class FollowRepository {
         .where((result) => result.isLive || !deliveredDurable);
   }
 
-  /// Cache-backed stream of the current user's following list.
+  /// Cache-backed refresh of the current user's repository-owned follows.
   ///
-  /// Emits a [CacheResult.cached] if disk-cached data exists, then a single
-  /// [CacheResult.live] once the network fetch resolves. If no contact list
-  /// arrives and the relay response is inconclusive, emits an error and
-  /// preserves the cached snapshot.
+  /// Both phases use [followingPubkeys], including pending local edits. The
+  /// separate profile-list cache must never replace the repository's selected
+  /// contact list. A relay refresh updates that selection through the same
+  /// timestamp ordering and pending-edit reconciliation used before publishing.
   ///
-  /// Uses [CacheSync.watchOne] rather than [CacheSync.watchStream] for the
-  /// same reason as [watchMyFollowersCached]: [watchMyFollowing] emits from
-  /// a [BehaviorSubject] seeded by `initialize()`'s LocalStorage /
-  /// PersonalEventCache reads. Subscribing via [CacheSync.watchStream]
-  /// would replay that pre-network in-memory snapshot and CacheSync would
-  /// incorrectly tag it as [CacheResult.live] before the network refresh
-  /// has actually run, breaking the new `isRefreshing` / [CacheResult.isLive]
-  /// contract.
-  ///
-  /// Ongoing follow/unfollow reactivity is handled by [followingStream]
-  /// (the in-memory single source of truth). Local follows and unfollows and
-  /// cross-device kind 3 updates invalidate the [_myFollowingCacheKey] entry
-  /// via [_invalidateMyFollowingCache], so the next [watchMyFollowingCached]
-  /// read (on a later mount) never serves a pre-mutation snapshot (#5144).
-  ///
-  /// When no account is signed in, it emits an error, as
-  /// [streamMyFollowers] does, and touches no cache entry or relay.
+  /// A replay or inconclusive refresh remains [CacheResult.cached]; only a
+  /// conclusive read is [CacheResult.live] and written to the profile cache.
+  /// Ongoing changes arrive on [followingStream].
+  /// Resolves the account before reading the cache or contacting relays.
+  /// Emits an error when no account is signed in.
   Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() async* {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
+    var refreshed = false;
+    bool isCurrentOwner() => !_isDisposed && owner == _nostrClient.publicKey;
+    FollowingSnapshot snapshot() {
+      final pubkeys = followingPubkeys;
+      return FollowingSnapshot(pubkeys: pubkeys, count: pubkeys.length);
+    }
+
     yield* CacheSync.watchOne<FollowingSnapshot>(
       key: _myFollowingCacheKey(owner),
-      fetch: () => fetchMyFollowingSnapshot(owner),
+      fetch: () async {
+        if (isCurrentOwner()) refreshed = await refreshFollowingForFeed();
+        return snapshot();
+      },
       fromJson: FollowingSnapshot.fromJson,
-      toJson: (s) => s.toJson(),
+      toJson: (s) => refreshed && isCurrentOwner() ? s.toJson() : '',
       ttl: _profileListCacheTtl,
-    );
+    ).takeWhile((_) => isCurrentOwner()).map((result) {
+      // Re-read at delivery: an edit may have happened during cache I/O.
+      final current = snapshot();
+      return result.isLive && refreshed
+          ? CacheResult.live(current)
+          : CacheResult.cached(current);
+    });
   }
 
   /// Cache-backed stream of another user's followers.

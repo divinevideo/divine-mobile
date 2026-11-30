@@ -96,6 +96,110 @@ void main() {
       when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
     });
 
+    for (final unfollow in [false, true]) {
+      test(
+        'own Following keeps a withheld ${unfollow ? 'unfollow' : 'follow'} '
+        'across a new mount',
+        () async {
+          SharedPreferences.setMockInitialValues({
+            'following_list_$owner':
+                '{"v":2,"created_at":1000,'
+                '"id":"${'a' * 64}","pubkeys":["$alice"]}',
+          });
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              events: [
+                contactList(createdAt: 1000, follows: [alice]),
+              ],
+              timedOut: true,
+              noRelays: false,
+            ),
+          );
+          // The independent relay view has not received the withheld edit.
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [
+              contactList(createdAt: 1000, follows: [alice]),
+            ],
+          );
+          final repository = buildRepository();
+          addTearDown(repository.dispose);
+          await repository.initialize();
+          if (unfollow) {
+            await repository.unfollow(alice);
+          } else {
+            expect(
+              await repository.followWithResult(bob),
+              FollowOutcome.queued,
+            );
+          }
+          final expected = unfollow ? <String>[] : [alice, bob];
+
+          for (var mount = 0; mount < 2; mount++) {
+            final results = await repository.watchMyFollowingCached().toList();
+            expect(results, isNotEmpty);
+            for (final result in results) {
+              expect(result.data.pubkeys, expected);
+              expect(result.data.count, expected.length);
+              expect(result.isLive, isFalse);
+            }
+          }
+          verifyNever(
+            () => mockNostrClient.sendContactList(
+              any(),
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              targetRelays: any(named: 'targetRelays'),
+            ),
+          );
+        },
+      );
+    }
+
+    test(
+      'own Following refresh adopts a newer cross-device unfollow',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner':
+              '{"v":2,"created_at":1000,'
+              '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}',
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [
+              contactList(createdAt: 2000, follows: [alice]),
+            ],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+
+        final results = await repository.watchMyFollowingCached().toList();
+        expect(results.last.isLive, isTrue);
+        expect(results.last.data.pubkeys, [alice]);
+        expect(repository.followingPubkeys, [alice]);
+        final cached = await CacheSync.read<FollowingSnapshot>(
+          key: '$owner:my_following',
+          fromJson: FollowingSnapshot.fromJson,
+        );
+        expect(cached?.pubkeys, [alice]);
+      },
+    );
+
     // The live shape. `cacheUserEvent` is called only from
     // `_broadcastContactList`, so PersonalEventCache holds the last event THIS
     // device published. A cross-device unfollow arrives over the subscription,

@@ -46,7 +46,6 @@ void main() {
       // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
       when(() => mockFollowRepository.followingPubkeys).thenReturn(const []);
-      when(() => mockFollowRepository.isInitialized).thenReturn(false);
       when(
         () => mockFollowRepository.followingStream,
       ).thenAnswer((_) => const Stream<List<String>>.empty());
@@ -136,21 +135,19 @@ void main() {
     group('MyFollowingListLoadRequested', () {
       group('stale cached snapshot', () {
         test(
-          'keeps the authoritative list when an initialized repository is '
-          'followed by a stale cached snapshot',
+          'a fresh mount keeps a pending follow from the repository watcher',
           () async {
             final followed = validPubkey('followed');
             when(
               () => mockFollowRepository.followingPubkeys,
             ).thenReturn([followed]);
-            when(() => mockFollowRepository.isInitialized).thenReturn(true);
-            // The 30 second cache entry survived a restart and predates the
-            // follow, so it serves an empty list before revalidating.
+            // A follow made before this bloc mounted is still local. The
+            // repository watcher preserves it when the refresh is inconclusive.
             when(() => mockFollowRepository.watchMyFollowingCached())
                 .thenAnswer(
                   (_) => Stream.value(
-                    const CacheResult.cached(
-                      FollowingSnapshot(pubkeys: <String>[], count: 0),
+                    CacheResult.cached(
+                      FollowingSnapshot(pubkeys: [followed], count: 1),
                     ),
                   ),
                 );
@@ -185,8 +182,7 @@ void main() {
         );
 
         blocTest<MyFollowingBloc, MyFollowingState>(
-          'uses the cached list for first paint while the repository is not '
-          'initialized',
+          'uses the repository watcher cached list for first paint',
           setUp: () {
             when(() => mockFollowRepository.watchMyFollowingCached())
                 .thenAnswer(
@@ -209,13 +205,12 @@ void main() {
         );
 
         test(
-          'takes the live list even when the repository is initialized',
+          'takes the repository watcher live list after refresh',
           () async {
             final followed = validPubkey('followed');
             when(
               () => mockFollowRepository.followingPubkeys,
             ).thenReturn(const []);
-            when(() => mockFollowRepository.isInitialized).thenReturn(true);
             when(() => mockFollowRepository.watchMyFollowingCached())
                 .thenAnswer(
                   (_) => Stream.value(

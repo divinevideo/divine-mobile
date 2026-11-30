@@ -59,12 +59,32 @@ class _TestableFollowRepository extends FollowRepository {
     required this.myFollowingStream,
     required this.othersFollowersResult,
     required this.othersFollowingResult,
+    this.initialFollowing = const [],
+    this.refreshConclusive = true,
+    this.refreshGate,
     this.myFollowersResult = const [],
     this.myFollowerCountResult = 0,
     this.othersFollowerCountResult = 0,
     Stream<FollowersSnapshot>? myFollowersStream,
   }) : _myFollowersStream = myFollowersStream,
        super(indexerRelayUrls: const []);
+
+  final List<String> initialFollowing;
+  final bool refreshConclusive;
+  final Completer<void>? refreshGate;
+  List<String>? refreshedFollowing;
+  int refreshFollowingCallCount = 0;
+
+  @override
+  List<String> get followingPubkeys => refreshedFollowing ?? initialFollowing;
+
+  @override
+  Future<bool> refreshFollowingForFeed() async {
+    refreshFollowingCallCount++;
+    await refreshGate?.future;
+    refreshedFollowing = othersFollowingResult.pubkeys;
+    return refreshConclusive;
+  }
 
   final List<String> myFollowersResult;
   final int myFollowerCountResult;
@@ -325,94 +345,122 @@ void main() {
       expect(dao.lastTtl, const Duration(seconds: 30));
     });
 
-    test('emits live result from a fresh own-following fetch, '
-        'NOT from the watchMyFollowing BehaviorSubject replay', () async {
-      final repo = _TestableFollowRepository(
-        nostrClient: mockNostrClient,
-        // BehaviorSubject replay value — must be IGNORED by the new
-        // watchOne-based implementation so CacheSync alone owns
-        // stale/live semantics.
-        myFollowingStream: Stream.value(
-          const FollowingSnapshot(pubkeys: ['in_memory_replay'], count: 1),
-        ),
-        othersFollowersResult: const [],
-        othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['network'],
-          count: 1,
-        ),
-      );
+    test(
+      'refreshes repository state instead of querying another user list',
+      () async {
+        final repo = _TestableFollowRepository(
+          nostrClient: mockNostrClient,
+          initialFollowing: const ['local'],
+          myFollowingStream: const Stream.empty(),
+          othersFollowersResult: const [],
+          othersFollowingResult: const FollowingSnapshot(
+            pubkeys: ['selected'],
+            count: 1,
+          ),
+        );
+        final events = await repo.watchMyFollowingCached().toList();
+        expect(events.single.isLive, isTrue);
+        expect(events.single.data.pubkeys, ['selected']);
+        expect(repo.refreshFollowingCallCount, 1);
+        expect(repo.getOthersFollowingCallCount, 0);
+      },
+    );
 
-      final events = await repo.watchMyFollowingCached().take(1).toList();
-
-      expect(events, hasLength(1));
-      expect(events[0].isLive, isTrue);
-      expect(events[0].data.pubkeys, ['network']);
-      expect(repo.fetchMyFollowingSnapshotCallCount, 1);
-    });
-
-    test('emits cached (stale) then live (fresh) — proves CacheSync owns '
-        'the single stale/live boundary', () async {
+    test('cache replay uses repository membership and remains stale', () async {
       await dao.write(
-        key: 'bob:my_following',
+        key: 'current-user:my_following',
         payload: const FollowingSnapshot(pubkeys: ['disk'], count: 1).toJson(),
       );
-      when(() => mockNostrClient.publicKey).thenReturn('bob');
-
+      final refreshGate = Completer<void>();
       final repo = _TestableFollowRepository(
+        refreshGate: refreshGate,
         nostrClient: mockNostrClient,
-        // In-memory replay should NEVER be mis-tagged as live by the
-        // wrapper. This is the regression check for the reviewer's
-        // "double cache layer" concern.
-        myFollowingStream: Stream.value(
-          const FollowingSnapshot(pubkeys: ['in_memory_replay'], count: 1),
-        ),
+        initialFollowing: const ['local'],
+        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['network'],
+          pubkeys: ['selected'],
           count: 1,
         ),
       );
-
-      final events = await repo.watchMyFollowingCached().take(2).toList();
-
-      expect(events, hasLength(2));
-      expect(events[0].isLive, isFalse);
-      expect(events[0].data.pubkeys, ['disk']);
-      expect(events[1].isLive, isTrue);
-      // Must be ['network'] from fetchMyFollowingSnapshot(), NOT
-      // ['in_memory_replay'] from the BehaviorSubject.
-      expect(events[1].data.pubkeys, ['network']);
-      expect(repo.fetchMyFollowingSnapshotCallCount, 1);
+      final iterator = StreamIterator(repo.watchMyFollowingCached());
+      addTearDown(iterator.cancel);
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.isLive, isFalse);
+      expect(iterator.current.data.pubkeys, ['local']);
+      refreshGate.complete();
+      expect(await iterator.moveNext(), isTrue);
+      expect(iterator.current.isLive, isTrue);
+      expect(iterator.current.data.pubkeys, ['selected']);
+      expect(await iterator.moveNext(), isFalse);
     });
 
-    test('uses current-user scoped cache key', () async {
-      await dao.write(
-        key: 'alice:my_following',
-        payload: const FollowingSnapshot(
-          pubkeys: ['alice_cached'],
-          count: 1,
-        ).toJson(),
-      );
-      when(() => mockNostrClient.publicKey).thenReturn('bob');
+    test(
+      'inconclusive refresh is stale and does not write the cache',
+      () async {
+        final repo = _TestableFollowRepository(
+          nostrClient: mockNostrClient,
+          refreshConclusive: false,
+          myFollowingStream: const Stream.empty(),
+          othersFollowersResult: const [],
+          othersFollowingResult: const FollowingSnapshot(
+            pubkeys: ['pending'],
+            count: 1,
+          ),
+        );
+        final events = await repo.watchMyFollowingCached().toList();
+        expect(events.single.isLive, isFalse);
+        expect(events.single.data.pubkeys, ['pending']);
+        expect(dao.rawRead('current-user:my_following'), isNull);
+      },
+    );
 
+    for (final dispose in [false, true]) {
+      test(
+        'drops a late refresh after ${dispose ? 'disposal' : 'account change'}',
+        () async {
+          final gate = Completer<void>();
+          final repo = _TestableFollowRepository(
+            nostrClient: mockNostrClient,
+            refreshGate: gate,
+            myFollowingStream: const Stream.empty(),
+            othersFollowersResult: const [],
+            othersFollowingResult: const FollowingSnapshot(
+              pubkeys: ['old-account'],
+              count: 1,
+            ),
+          );
+          final results = repo.watchMyFollowingCached().toList();
+          // Wait until the fetch has started before ending this account's scope.
+          await pumpEventQueue();
+          expect(repo.refreshFollowingCallCount, 1);
+          if (dispose) {
+            await repo.dispose();
+          } else {
+            when(() => mockNostrClient.publicKey).thenReturn('another-user');
+          }
+          gate.complete();
+          expect(await results, isEmpty);
+          expect(dao.rawRead('current-user:my_following'), isNull);
+          if (!dispose) await repo.dispose();
+        },
+      );
+    }
+
+    test('uses current-user scoped cache key', () async {
+      when(() => mockNostrClient.publicKey).thenReturn('bob');
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: Stream.value(
-          const FollowingSnapshot(pubkeys: ['bob_in_memory'], count: 1),
-        ),
+        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['bob_live'],
+          pubkeys: ['selected'],
           count: 1,
         ),
       );
-
-      final events = await repo.watchMyFollowingCached().take(1).toList();
-
-      expect(events, hasLength(1));
-      expect(events[0].isLive, isTrue);
-      // Bob's own pubkey was used to query — not Alice's cached entry.
-      expect(events[0].data.pubkeys, ['bob_live']);
+      await repo.watchMyFollowingCached().drain<void>();
+      expect(dao.rawRead('bob:my_following'), isNotNull);
+      expect(dao.rawRead('current-user:my_following'), isNull);
     });
   });
 
