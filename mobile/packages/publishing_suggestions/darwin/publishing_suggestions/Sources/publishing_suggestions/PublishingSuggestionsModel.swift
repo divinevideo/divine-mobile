@@ -41,6 +41,29 @@ struct DevicePublishingSuggestionsModel: PublishingSuggestionsModel {
 
 /// Shared decoding path used before model inference.
 enum PublishingFrameLabels {
+  /// At most this many frames are labeled in one request.
+  static let maxLabeledFrames = 6
+
+  /// Each frame's labels at or above [minimumConfidence], most confident
+  /// first and at most [limit] per frame, as channel maps with `label` and
+  /// `confidence`. Runs on every OS version Vision's classifier supports, with
+  /// no system language model.
+  static func scored(
+    frames: [Data],
+    minimumConfidence: Float = 0.3,
+    limit: Int = 10
+  ) throws -> [[String: Any]] {
+    try frames.prefix(maxLabeledFrames).flatMap { data -> [[String: Any]] in
+      let request = VNClassifyImageRequest()
+      try VNImageRequestHandler(data: data).perform([request])
+      return (request.results ?? [])
+        .filter { $0.confidence >= minimumConfidence }
+        .sorted { $0.confidence > $1.confidence }
+        .prefix(limit)
+        .map { ["label": $0.identifier, "confidence": Double($0.confidence)] }
+    }
+  }
+
   static func classify(frames: [Data]) throws -> [[String]] {
     try frames.prefix(3).map { data -> [String] in
       let request = VNClassifyImageRequest()

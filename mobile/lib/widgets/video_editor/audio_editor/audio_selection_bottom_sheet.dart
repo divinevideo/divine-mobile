@@ -21,6 +21,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/divine_sound_extensions.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/models/paged_sounds.dart';
@@ -65,6 +66,7 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
     required this.scrollController,
     this.localAudioImportService,
     this.pickAudioFile,
+    this.videoSoundMatch,
     @visibleForTesting this.audioService,
     @visibleForTesting this.telemetry,
     super.key,
@@ -75,12 +77,20 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
   final ScrollController scrollController;
   final LocalAudioImportService? localAudioImportService;
   final Future<XFile?> Function()? pickAudioFile;
+
+  /// The sounds that fit the video being edited, which For you lists first.
+  /// The editor finds them as it opens, so they are usually there before the
+  /// picker is; without a video, as in the camera, there is none.
+  final VideoSoundMatchCubit? videoSoundMatch;
   final AudioPlaybackService? audioService;
   final SoundPickerTelemetry? telemetry;
 
   /// Presents the picker as a full-height sheet, closed by dragging it down.
   /// It has no title row, so the lists get the room.
-  static Future<AudioEvent?> show(BuildContext context) {
+  static Future<AudioEvent?> show(
+    BuildContext context, {
+    VideoSoundMatchCubit? videoSoundMatch,
+  }) {
     return VineBottomSheet.show<AudioEvent>(
       context: context,
       maxChildSize: 1,
@@ -96,8 +106,10 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
           body: sheet,
         ),
       ),
-      buildScrollBody: (scrollController) =>
-          AudioSelectionBottomSheet(scrollController: scrollController),
+      buildScrollBody: (scrollController) => AudioSelectionBottomSheet(
+        scrollController: scrollController,
+        videoSoundMatch: videoSoundMatch,
+      ),
     );
   }
 
@@ -1409,6 +1421,56 @@ class _AudioSelectionBottomSheetState
       },
     );
 
+    // For you, led by the sounds that fit the video in [match], once it has
+    // found them, as one list; [matchCovers] are their covers.
+    Widget forYouContent(
+      VideoSoundMatchState? match,
+      AsyncValue<Map<String, SoundCover?>>? matchCovers,
+    ) {
+      final matched = [
+        for (final sound in match?.sounds ?? const <AudioEvent>[])
+          if (_isOfKind(sound) && !_cannotBeReused(sound, matchCovers)) sound,
+      ];
+      final matchedIds = {for (final sound in matched) sound.id};
+      return _SoundsContent(
+        scrollController: listScrollController,
+        selectionCardHeight: _selectionCardHeight,
+        // Rows that stand in for the matches still being found, so they
+        // take their place rather than push the list down when they land.
+        leading: match?.status == VideoSoundMatchStatus.loading
+            ? const _MatchingRows()
+            : null,
+        sounds: [
+          ...matched,
+          for (final sound in _rankedForYou(followedPages, divineSounds))
+            if (!matchedIds.contains(sound.id)) sound,
+        ],
+        selectedSound: _selectedItem,
+        audioService: _audioService,
+        onSelect: _selectSound,
+        onShowDetails: _showDetails,
+        usageCounts: {
+          ...?match?.usageCounts,
+          ...?forYouAsync.value?.usageCounts,
+        },
+        coversBySourceVideo: matchCovers?.value == null
+            ? forYouCovers
+            : {...?forYouCovers, ...?matchCovers?.value},
+        paging: forYouAsync.value,
+        onLoadMore: kind == null
+            ? ref.read(forYouSoundsProvider.notifier).loadMore
+            : ref
+                  .read(
+                    soundsOfKindProvider(
+                      kind,
+                      SoundListOfKind.followed,
+                    ).notifier,
+                  )
+                  .loadMore,
+        emptyState: emptyState,
+      );
+    }
+
     // Its own Material, so the rows' ink shows over the sheet's background.
     final lists = Material(
       type: MaterialType.transparency,
@@ -1422,30 +1484,10 @@ class _AudioSelectionBottomSheetState
           // empty lookup still leaves a list rather than an error.
           else if (!forYouAsync.hasValue && !forYouAsync.hasError)
             loadingState
+          else if (widget.videoSoundMatch != null)
+            _VideoMatchBuilder(builder: forYouContent)
           else
-            _SoundsContent(
-              scrollController: listScrollController,
-              selectionCardHeight: _selectionCardHeight,
-              sounds: _rankedForYou(followedPages, divineSounds),
-              selectedSound: _selectedItem,
-              audioService: _audioService,
-              onSelect: _selectSound,
-              onShowDetails: _showDetails,
-              usageCounts: {...?forYouAsync.value?.usageCounts},
-              coversBySourceVideo: forYouCovers,
-              paging: forYouAsync.value,
-              onLoadMore: kind == null
-                  ? ref.read(forYouSoundsProvider.notifier).loadMore
-                  : ref
-                        .read(
-                          soundsOfKindProvider(
-                            kind,
-                            SoundListOfKind.followed,
-                          ).notifier,
-                        )
-                        .loadMore,
-              emptyState: emptyState,
-            ),
+            forYouContent(null, null),
           popularListIn(AudioCategory.popular),
           searchOrBrowse(
             browse: nostrSoundsAsync,
@@ -1641,14 +1683,75 @@ class _AudioSelectionBottomSheetState
       ],
     );
 
-    final clearedPicker = _KeyboardClearance(child: picker);
-    if (songCatalog == null) return clearedPicker;
+    Widget providedPicker = _KeyboardClearance(child: picker);
+    if (widget.videoSoundMatch case final videoSoundMatch?) {
+      // The editor owns it: the matches outlive the picker, so reopening it
+      // shows them at once.
+      providedPicker = BlocProvider<VideoSoundMatchCubit>.value(
+        value: videoSoundMatch,
+        child: providedPicker,
+      );
+    }
+    if (songCatalog == null) return providedPicker;
     // Above the lists rather than inside the Songs one, which is built only
     // while it shows: the songs it loaded are still there on coming back.
     return BlocProvider<SongCatalogCubit>(
       key: ValueKey(songCatalog),
       create: (_) => SongCatalogCubit(repository: songCatalog),
-      child: clearedPicker,
+      child: providedPicker,
+    );
+  }
+}
+
+/// Builds For you with the sounds [VideoSoundMatchCubit] found for the
+/// video, and their covers.
+class _VideoMatchBuilder extends ConsumerWidget {
+  const _VideoMatchBuilder({required this.builder});
+
+  final Widget Function(
+    VideoSoundMatchState match,
+    AsyncValue<Map<String, SoundCover?>> covers,
+  )
+  builder;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final match = context.select((VideoSoundMatchCubit cubit) => cubit.state);
+    final covers = ref.watch(
+      savedSoundSourcesProvider(SoundSourceReferences(match.sounds)),
+    );
+    return builder(match, covers);
+  }
+}
+
+/// Placeholder rows at the top of For you while the sounds that fit the
+/// video are still being found.
+class _MatchingRows extends StatelessWidget {
+  const _MatchingRows();
+
+  static const _rowCount = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: context.l10n.commonLoading,
+      child: ExcludeSemantics(
+        child: Skeletonizer(
+          effect: vineSkeletonEffectOf(context),
+          child: Column(
+            children: [
+              for (var index = 0; index < _rowCount; index++)
+                SoundListTile(
+                  title: BoneMock.title,
+                  duration: 5,
+                  details: [BoneMock.words(2)],
+                  colorSeed: 'match$index',
+                  onTap: null,
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
