@@ -2197,6 +2197,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get metadataInListsLabel => '含まれているリスト';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '他$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'すべて表示';
+
+  @override
+  String get videoListsTitle => 'この動画を含むリスト';
+
+  @override
+  String get videoListsEmpty => '公開リストが見つかりません';
+
+  @override
+  String get videoListsIncomplete => '最近更新されたリストを表示しています。';
+
+  @override
   String metadataMoreReposters(int count) {
     return '他$count人';
   }

@@ -2298,6 +2298,29 @@ class AppLocalizationsId extends AppLocalizations {
   String get metadataInListsLabel => 'Dalam daftar';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lainnya',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Lihat semua';
+
+  @override
+  String get videoListsTitle => 'Daftar berisi video ini';
+
+  @override
+  String get videoListsEmpty => 'Tidak ada daftar publik';
+
+  @override
+  String get videoListsIncomplete =>
+      'Menampilkan daftar yang terakhir diperbarui.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count lainnya';
   }

@@ -2413,6 +2413,30 @@ class AppLocalizationsTe extends AppLocalizations {
   String get metadataInListsLabel => 'జాబితాలలో';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$countమరిన్ని',
+      one: '+$countమరిన్ని',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'అన్నీ చూడండి';
+
+  @override
+  String get videoListsTitle => 'ఈ వీడియో ఉన్న జాబితాలు';
+
+  @override
+  String get videoListsEmpty => 'పబ్లిక్ జాబితాలు ఏవీ కనుగొనబడలేదు';
+
+  @override
+  String get videoListsIncomplete =>
+      'ఇటీవల అప్‌డేట్ చేసిన జాబితాలు చూపబడుతున్నాయి.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$countమరిన్ని';
   }

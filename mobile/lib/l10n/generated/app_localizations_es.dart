@@ -2398,6 +2398,31 @@ class AppLocalizationsEs extends AppLocalizations {
   String get metadataInListsLabel => 'En listas';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count más',
+      many: '+$count más',
+      one: '+$count más',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Ver todas';
+
+  @override
+  String get videoListsTitle => 'Listas con este video';
+
+  @override
+  String get videoListsEmpty => 'No se encontraron listas públicas';
+
+  @override
+  String get videoListsIncomplete =>
+      'Se muestran las listas actualizadas más recientemente.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count más';
   }

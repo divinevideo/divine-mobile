@@ -1090,6 +1090,11 @@
   "metadataInspiredByLabel": "متاثر از",
   "metadataRepostedByLabel": "ریپوسٹ کرنے والے",
   "metadataInListsLabel": "فہرستوں میں",
+  "metadataMoreLists": "{count, plural, one{+{count} مزید} other{+{count} مزید}}",
+  "metadataAllLists": "سب دیکھیں",
+  "videoListsTitle": "اس ویڈیو والی فہرستیں",
+  "videoListsEmpty": "کوئی عوامی فہرست نہیں ملی",
+  "videoListsIncomplete": "حال ہی میں اپ ڈیٹ ہونے والی فہرستیں دکھائی جا رہی ہیں۔",
   "metadataMoreReposters": "+{count} مزید",
   "metadataLoopsLabel": "{count, plural, =1{لوپ} other{لوپ}}",
   "@metadataLoopsLabel": {

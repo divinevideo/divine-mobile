@@ -1,29 +1,33 @@
-// ABOUTME: In lists section of the video info sheet: the public lists that
-// ABOUTME: hold this video, each opening its list after the sheet closes.
+// ABOUTME: In lists section of the video info sheet: up to three public lists
+// ABOUTME: that hold this video, and a button to the page with all of them.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/providers/user_profile_providers.dart';
-import 'package:openvine/router/routes/lists_routes.dart';
-import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/curated_list_row.dart';
 import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_lists_cubit.dart';
-import 'package:openvine/widgets/vine_cached_image.dart';
 
-/// The public lists that hold the video, read by the [VideoListsCubit] the
+/// The public lists that hold [video], read by the [VideoListsCubit] the
 /// sheet provides.
 ///
-/// Renders nothing without the cubit, while the read runs, and when no list
-/// holds the video.
+/// Shows at most [maxVisibleLists] of them. When there are more, or the read
+/// may have missed some, a button opens [VideoListsRouteData] with all of
+/// them. Renders nothing without the cubit, while the read runs, and when no
+/// list holds the video.
 class MetadataListsSection extends StatelessWidget {
-  const MetadataListsSection({super.key});
+  const MetadataListsSection({required this.video, super.key});
+
+  /// Most lists the section shows itself.
+  static const maxVisibleLists = 3;
+
+  final VideoEvent video;
 
   @override
   Widget build(BuildContext context) {
@@ -32,148 +36,77 @@ class MetadataListsSection extends StatelessWidget {
     return BlocBuilder<VideoListsCubit, VideoListsState>(
       bloc: cubit,
       builder: (context, state) {
-        if (state.lists.isEmpty) return const SizedBox.shrink();
+        final lists = state.lists;
+        if (lists.isEmpty) return const SizedBox.shrink();
+        final hidden = lists.length - maxVisibleLists;
+        final l10n = context.l10n;
+        final moreLabel = !state.isComplete
+            ? l10n.metadataAllLists
+            : hidden > 0
+            ? l10n.metadataMoreLists(hidden)
+            : null;
         return MetadataSection(
-          label: context.l10n.metadataInListsLabel,
+          label: l10n.metadataInListsLabel,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              for (final list in state.lists)
-                _ListRow(key: ValueKey(list.authorScopedId), list: list),
+              for (final list in lists.take(maxVisibleLists))
+                CuratedListRow(
+                  key: ValueKey(list.authorScopedId),
+                  list: list,
+                  onTap: () => _openList(context, list),
+                ),
+              if (moreLabel != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DivineButton(
+                    label: moreLabel,
+                    type: DivineButtonType.secondary,
+                    size: DivineButtonSize.small,
+                    onPressed: () => _openAllLists(context),
+                  ),
+                ),
             ],
           ),
         );
       },
     );
   }
-}
 
-/// One list: its cover, its name and who curates it. A tap closes the sheet
-/// and opens the list.
-class _ListRow extends ConsumerWidget {
-  const _ListRow({required this.list, super.key});
-
-  final CuratedList list;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.vineColors;
-    final curator = list.pubkey;
-    final curatorName = curator == null
-        ? null
-        : ref.watch(fetchUserProfileProvider(curator)).value?.bestDisplayName ??
-              UserProfile.generatedNameFor(curator);
-
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _open(context),
-          child: Row(
-            spacing: 12,
-            children: [
-              _ListCover(list: list),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      list.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.titleSmallFont(
-                        color: colors.primaryText,
-                      ),
-                    ),
-                    if (curatorName != null)
-                      Text(
-                        context.l10n.listByAuthor(curatorName),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: VineTheme.bodySmallFont(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              DivineIcon(
-                icon: DivineIconName.caretRight,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      ),
+  void _openList(BuildContext context, CuratedList list) {
+    final destination = curatedListDestination(list);
+    _openAfterSheetCloses(
+      context,
+      destination.location,
+      extra: destination.extra,
+      purpose: 'open a list holding the video',
     );
   }
 
-  void _open(BuildContext context) {
-    final curator = list.pubkey;
-    final extra = CuratedListRouteExtra(
-      listName: list.name,
-      videoIds: list.videoEventIds,
-      authorPubkey: curator,
-      list: list,
+  void _openAllLists(BuildContext context) {
+    _openAfterSheetCloses(
+      context,
+      VideoListsRouteData(eventId: video.id, a: video.addressableId).location,
+      purpose: 'open the lists holding the video',
     );
-    final location = curator == null
-        ? CuratedListFeedRouteData(listId: list.id).location
-        : CuratedListByAuthorRouteData(
-            pubkey: curator,
-            listId: list.id,
-          ).location;
+  }
+
+  void _openAfterSheetCloses(
+    BuildContext context,
+    String location, {
+    required String purpose,
+    Object? extra,
+  }) {
     runDetached(
       presentAfterSheetDismiss<void>(
         context,
         (hostContext) =>
             hostContext.pushWithVideoPause<void>(location, extra: extra),
       ),
-      'open a list holding the video',
+      purpose,
       logName: 'MetadataListsSection',
       category: LogCategory.ui,
-    );
-  }
-}
-
-/// A list's cover: its own image, else its first video's thumbnail, else a
-/// list icon.
-class _ListCover extends StatelessWidget {
-  const _ListCover({required this.list});
-
-  static const double _size = 56;
-
-  final CuratedList list;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.vineColors;
-    final url = list.imageUrl ?? list.thumbnailUrls.firstOrNull;
-    final placeholder = ColoredBox(
-      color: colors.surfaceContainer,
-      child: Center(
-        child: DivineIcon(
-          icon: DivineIconName.playlist,
-          color: colors.onSurfaceVariant,
-        ),
-      ),
-    );
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox.square(
-          dimension: _size,
-          child: url == null
-              ? placeholder
-              : VineCachedImage(
-                  imageUrl: url,
-                  placeholder: (_, _) => placeholder,
-                  errorWidget: (_, _, _) => placeholder,
-                ),
-        ),
-      ),
     );
   }
 }

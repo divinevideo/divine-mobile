@@ -120,6 +120,7 @@ class MetadataExpandedSheet extends StatelessWidget {
                 eventId: video.id,
                 address: video.addressableId,
               ),
+              thumbnailCount: MetadataListsSection.maxVisibleLists,
             ),
           ),
           if (isOwnVideo)
@@ -191,7 +192,7 @@ class _MetadataContent extends StatelessWidget {
         MetadataInspiredBySection(video: video),
         MetadataRemixesSection(video: video),
         MetadataRepostedBySection(video: video),
-        const MetadataListsSection(),
+        MetadataListsSection(video: video),
         MetadataSoundsSection(video: video),
         MetadataLinksSection(video: video),
         MetadataVerificationSection(video: video),

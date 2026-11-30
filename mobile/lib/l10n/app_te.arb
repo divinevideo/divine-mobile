@@ -1367,6 +1367,11 @@
   "metadataInspiredByLabel": "ప్రేరణ",
   "metadataRepostedByLabel": "ద్వారా మళ్లీ పోస్ట్ చేయబడింది",
   "metadataInListsLabel": "జాబితాలలో",
+  "metadataMoreLists": "{count, plural, one{+{count}మరిన్ని} other{+{count}మరిన్ని}}",
+  "metadataAllLists": "అన్నీ చూడండి",
+  "videoListsTitle": "ఈ వీడియో ఉన్న జాబితాలు",
+  "videoListsEmpty": "పబ్లిక్ జాబితాలు ఏవీ కనుగొనబడలేదు",
+  "videoListsIncomplete": "ఇటీవల అప్‌డేట్ చేసిన జాబితాలు చూపబడుతున్నాయి.",
   "metadataMoreReposters": "+{count}మరిన్ని",
   "@metadataMoreReposters": {
     "description": "Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.",

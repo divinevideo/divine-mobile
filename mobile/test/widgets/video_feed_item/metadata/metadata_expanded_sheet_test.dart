@@ -3122,7 +3122,9 @@ void main() {
       curatedListRepository = _MockCuratedListRepository();
       when(
         () => curatedListRepository.fetchPublicListsHolding(any()),
-      ).thenAnswer((_) async => const []);
+      ).thenAnswer(
+        (_) async => const ListsHoldingVideo(lists: [], isComplete: true),
+      );
       videoResponsesRepository = _MockVideoResponsesRepository();
       when(
         () => videoResponsesRepository.fetchRemixesOf(
@@ -3395,7 +3397,9 @@ void main() {
                   .having((it) => it.address, 'address', video.addressableId),
             ),
           ),
-        ).thenAnswer((_) async => [list]);
+        ).thenAnswer(
+          (_) async => ListsHoldingVideo(lists: [list], isComplete: true),
+        );
         when(
           () => curatedListRepository.resolveListThumbnails(
             [list],

@@ -2375,6 +2375,33 @@ class AppLocalizationsAr extends AppLocalizations {
   String get metadataInListsLabel => 'في القوائم';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count أخرى',
+      many: '+$count أخرى',
+      few: '+$count أخرى',
+      two: '+$count أخرى',
+      one: '+$count أخرى',
+      zero: '+$count أخرى',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'عرض الكل';
+
+  @override
+  String get videoListsTitle => 'القوائم التي تضم هذا الفيديو';
+
+  @override
+  String get videoListsEmpty => 'لم يتم العثور على قوائم عامة';
+
+  @override
+  String get videoListsIncomplete => 'يتم عرض القوائم التي تم تحديثها مؤخرًا.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count آخرين';
   }

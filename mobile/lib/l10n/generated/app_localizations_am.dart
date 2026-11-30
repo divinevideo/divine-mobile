@@ -2313,6 +2313,29 @@ class AppLocalizationsAm extends AppLocalizations {
   String get metadataInListsLabel => 'በዝርዝሮች ውስጥ';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ተጨማሪ',
+      one: '+$count ተጨማሪ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String get videoListsTitle => 'ይህ ቪዲዮ ያለባቸው ዝርዝሮች';
+
+  @override
+  String get videoListsEmpty => 'ምንም ይፋዊ ዝርዝሮች አልተገኙም';
+
+  @override
+  String get videoListsIncomplete => 'በቅርብ የተዘመኑት ዝርዝሮች እየታዩ ነው።';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count ተጨማሪ';
   }

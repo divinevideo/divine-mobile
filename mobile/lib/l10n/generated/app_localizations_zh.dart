@@ -2209,6 +2209,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataInListsLabel => '所在列表';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '还有 $count 个',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => '查看全部';
+
+  @override
+  String get videoListsTitle => '包含此视频的列表';
+
+  @override
+  String get videoListsEmpty => '未找到公开列表';
+
+  @override
+  String get videoListsIncomplete => '显示最近更新的列表。';
+
+  @override
   String metadataMoreReposters(int count) {
     return '还有 $count 人';
   }

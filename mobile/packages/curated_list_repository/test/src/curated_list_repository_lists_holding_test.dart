@@ -116,7 +116,9 @@ void main() {
       );
       answerRelays(found: [list], current: [list]);
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+      final lists = (await createRepository().fetchPublicListsHolding(
+        video,
+      )).lists;
 
       expect(lists.map((list) => list.name), equals(['Faves']));
       expect(lists.single.pubkey, equals(curator));
@@ -131,7 +133,9 @@ void main() {
       );
       answerRelays(found: [list], current: [list]);
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+      final lists = (await createRepository().fetchPublicListsHolding(
+        video,
+      )).lists;
 
       expect(lists, hasLength(1));
     });
@@ -174,7 +178,9 @@ void main() {
         );
         answerRelays(found: [stale], current: [newest]);
 
-        final lists = await createRepository().fetchPublicListsHolding(video);
+        final lists = (await createRepository().fetchPublicListsHolding(
+          video,
+        )).lists;
 
         expect(lists, isEmpty);
       },
@@ -199,7 +205,9 @@ void main() {
           return [list];
         });
 
-        final lists = await createRepository().fetchPublicListsHolding(video);
+        final lists = (await createRepository().fetchPublicListsHolding(
+          video,
+        )).lists;
 
         expect(lists, hasLength(1));
       },
@@ -222,7 +230,9 @@ void main() {
       );
       answerRelays(found: [mine], current: [mine, unrelated]);
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+      final lists = (await createRepository().fetchPublicListsHolding(
+        video,
+      )).lists;
 
       expect(lists.map((list) => list.name), equals(['Faves']));
     });
@@ -244,9 +254,10 @@ void main() {
       );
       answerRelays(found: [blocked, allowed], current: [blocked, allowed]);
 
-      final lists = await createRepository(
+      final result = await createRepository(
         blockFilter: (pubkey) => pubkey == otherCurator,
       ).fetchPublicListsHolding(video);
+      final lists = result.lists;
 
       expect(lists.map((list) => list.name), equals(['Faves']));
     });
@@ -269,7 +280,9 @@ void main() {
       );
       answerRelays(found: [older, newer], current: [older, newer]);
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+      final lists = (await createRepository().fetchPublicListsHolding(
+        video,
+      )).lists;
 
       expect(lists.map((list) => list.name), equals(['Newer', 'Older']));
     });
@@ -277,20 +290,114 @@ void main() {
     test('does not read again when no list holds the video', () async {
       answerRelays(found: const []);
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+      final lists = (await createRepository().fetchPublicListsHolding(
+        video,
+      )).lists;
 
       expect(lists, isEmpty);
       expect(capturedReads(), hasLength(1));
     });
 
-    test('returns no lists when the relays cannot be read', () async {
-      when(
-        () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenThrow(Exception('offline'));
+    test(
+      'returns no lists, not complete, when the relays cannot be read',
+      () async {
+        when(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        ).thenThrow(Exception('offline'));
 
-      final lists = await createRepository().fetchPublicListsHolding(video);
+        final result = await createRepository().fetchPublicListsHolding(video);
 
-      expect(lists, isEmpty);
+        expect(result.lists, isEmpty);
+        expect(result.isComplete, isFalse);
+      },
+    );
+
+    test('does not ask by an event id that is not hex', () async {
+      answerRelays(found: const []);
+
+      await createRepository().fetchPublicListsHolding(
+        CuratedListVideo(eventId: 'clip', address: address),
+      );
+
+      final [filters] = capturedReads();
+      expect(filters.single.a, isNotNull);
+      expect(filters.single.e, isNull);
+    });
+
+    test(
+      'asks nothing for a video with neither coordinate nor event id',
+      () async {
+        answerRelays(found: const []);
+
+        final result = await createRepository().fetchPublicListsHolding(
+          const CuratedListVideo(eventId: 'clip'),
+        );
+
+        expect(result.lists, isEmpty);
+        expect(result.isComplete, isTrue);
+        verifyNever(
+          () => nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+        );
+      },
+    );
+
+    group('isComplete', () {
+      List<Event> listsNaming(List<String> item, int count) => [
+        for (var i = 0; i < count; i++)
+          listEvent(
+            pubkey: curator,
+            dTag: 'list-$i',
+            items: [item],
+            createdAt: 1778120000 + i,
+          ),
+      ];
+
+      test('is true when fewer lists came back than were asked for', () async {
+        final found = listsNaming(['a', address], kListsHoldingVideoLimit - 1);
+        answerRelays(found: found, current: found);
+
+        final result = await createRepository().fetchPublicListsHolding(video);
+
+        expect(result.lists, hasLength(kListsHoldingVideoLimit - 1));
+        expect(result.isComplete, isTrue);
+      });
+
+      test('is false when as many lists name the coordinate as were asked '
+          'for', () async {
+        final found = listsNaming(['a', address], kListsHoldingVideoLimit);
+        answerRelays(found: found, current: found);
+
+        final result = await createRepository().fetchPublicListsHolding(video);
+
+        expect(result.lists, hasLength(kListsHoldingVideoLimit));
+        expect(result.isComplete, isFalse);
+      });
+
+      test('is false when as many lists name the event id as were asked '
+          'for', () async {
+        final found = listsNaming(['e', eventId], kListsHoldingVideoLimit);
+        answerRelays(found: found, current: found);
+
+        final result = await createRepository().fetchPublicListsHolding(video);
+
+        expect(result.isComplete, isFalse);
+      });
+
+      test(
+        'is false when the lists that reached the limit all drop out',
+        () async {
+          answerRelays(
+            found: listsNaming(['a', address], kListsHoldingVideoLimit),
+          );
+
+          final result = await createRepository(
+            blockFilter: (pubkey) => pubkey == curator,
+          ).fetchPublicListsHolding(video);
+
+          expect(result.lists, isEmpty);
+          expect(result.isComplete, isFalse);
+        },
+      );
     });
   });
 }

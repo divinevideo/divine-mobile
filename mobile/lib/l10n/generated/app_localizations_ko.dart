@@ -2208,6 +2208,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get metadataInListsLabel => '포함된 목록';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '외 $count개',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => '모두 보기';
+
+  @override
+  String get videoListsTitle => '이 동영상이 포함된 목록';
+
+  @override
+  String get videoListsEmpty => '공개 목록이 없습니다';
+
+  @override
+  String get videoListsIncomplete => '최근에 업데이트된 목록을 표시합니다.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '외 $count명';
   }

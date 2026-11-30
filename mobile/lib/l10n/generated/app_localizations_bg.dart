@@ -2402,6 +2402,29 @@ class AppLocalizationsBg extends AppLocalizations {
   String get metadataInListsLabel => 'В списъци';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'още $count',
+      one: 'още $count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Виж всички';
+
+  @override
+  String get videoListsTitle => 'Списъци с това видео';
+
+  @override
+  String get videoListsEmpty => 'Няма намерени публични списъци';
+
+  @override
+  String get videoListsIncomplete => 'Показват се последно обновените списъци.';
+
+  @override
   String metadataMoreReposters(int count) {
     return 'още $count';
   }

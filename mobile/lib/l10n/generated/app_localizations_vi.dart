@@ -2333,6 +2333,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get metadataInListsLabel => 'Có trong danh sách';
 
   @override
+  String metadataMoreLists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count danh sách nữa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get metadataAllLists => 'Xem tất cả';
+
+  @override
+  String get videoListsTitle => 'Danh sách có video này';
+
+  @override
+  String get videoListsEmpty => 'Không tìm thấy danh sách công khai nào';
+
+  @override
+  String get videoListsIncomplete =>
+      'Đang hiển thị các danh sách được cập nhật gần đây nhất.';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count người nữa';
   }

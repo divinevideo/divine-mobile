@@ -11,6 +11,7 @@ import 'package:curated_list_repository/src/curated_list_converter.dart';
 import 'package:curated_list_repository/src/curated_list_search_result.dart';
 import 'package:curated_list_repository/src/curated_list_thumbnail_resolver.dart';
 import 'package:curated_list_repository/src/curated_list_video.dart';
+import 'package:curated_list_repository/src/lists_holding_video.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -738,9 +739,15 @@ class CuratedListRepository {
   /// list whose newest revision still holds [video] is kept. When that second
   /// read fails, the revisions the first one found decide.
   ///
-  /// A private list is never found: its items are sealed to its owner. Empty
-  /// when the relays cannot be read.
-  Future<List<CuratedList>> fetchPublicListsHolding(
+  /// The read asks each relay for at most [kListsHoldingVideoLimit] lists per
+  /// name. When as many came back for one name, a relay may have held back
+  /// more, and the result is not [ListsHoldingVideo.isComplete].
+  ///
+  /// A private list is never found: its items are sealed to its owner. An
+  /// event id that is not 64 lowercase hex characters is not asked for, since
+  /// a relay that cannot parse it closes the whole read. No lists, and not
+  /// complete, when the relays cannot be read.
+  Future<ListsHoldingVideo> fetchPublicListsHolding(
     CuratedListVideo video,
   ) async {
     final address = video.address;
@@ -748,6 +755,11 @@ class CuratedListRepository {
       ?address,
       if (address != null) ?legacyVideoCoordinateFor(address),
     ];
+    final eventId = _hexEventId.hasMatch(video.eventId) ? video.eventId : null;
+    if (addresses.isEmpty && eventId == null) {
+      return const ListsHoldingVideo(lists: [], isComplete: true);
+    }
+
     final List<Event> found;
     try {
       found = await _nostrClient.queryEvents(
@@ -758,27 +770,55 @@ class CuratedListRepository {
               a: addresses,
               limit: kListsHoldingVideoLimit,
             ),
-          Filter(
-            kinds: [_curatedListKind],
-            e: [video.eventId],
-            limit: kListsHoldingVideoLimit,
-          ),
+          if (eventId != null)
+            Filter(
+              kinds: [_curatedListKind],
+              e: [eventId],
+              limit: kListsHoldingVideoLimit,
+            ),
         ],
         timeout: kPublicCuratedListsRelayReadTimeout,
       );
     } on Exception {
-      return const [];
+      return const ListsHoldingVideo(lists: [], isComplete: false);
     }
 
+    final isComplete =
+        !_reachedLimit(found, 'a', addresses.toSet()) &&
+        !_reachedLimit(found, 'e', {?eventId});
     final candidates = _publicListsWithVideos(found, where: video.isIn);
-    if (candidates.isEmpty) return const [];
+    if (candidates.isEmpty) {
+      return ListsHoldingVideo(lists: const [], isComplete: isComplete);
+    }
 
     final wanted = {for (final list in candidates) list.authorScopedId};
     final current = await _readRevisionsOf(candidates);
-    return _publicListsWithVideos(
+    final lists = _publicListsWithVideos(
       [...found, ...current],
       where: (list) => wanted.contains(list.authorScopedId) && video.isIn(list),
     )..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return ListsHoldingVideo(lists: lists, isComplete: isComplete);
+  }
+
+  /// A NIP-01 event id: 64 lowercase hex characters.
+  static final _hexEventId = RegExp(r'^[0-9a-f]{64}$');
+
+  /// Whether as many [events] name one of [values] in a [tagName] tag as the
+  /// read asked for.
+  ///
+  /// Each relay answers with at most [kListsHoldingVideoLimit] of them, so
+  /// fewer distinct events in total means no relay held any back.
+  bool _reachedLimit(List<Event> events, String tagName, Set<String> values) {
+    if (values.isEmpty) return false;
+    final naming = {
+      for (final event in events)
+        if (event.tags.any(
+          (tag) =>
+              tag.length > 1 && tag[0] == tagName && values.contains(tag[1]),
+        ))
+          event.id,
+    };
+    return naming.length >= kListsHoldingVideoLimit;
   }
 
   /// The revisions of [lists] the relays hold, read by coordinate, or none
