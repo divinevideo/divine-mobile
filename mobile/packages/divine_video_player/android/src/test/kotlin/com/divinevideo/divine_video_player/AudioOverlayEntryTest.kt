@@ -4,6 +4,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -40,6 +41,86 @@ class AudioOverlayEntryTest {
         assertEquals(3_000L, entry.videoMsOf(1_500L))
     }
 
+    @Test
+    fun `lets a track within the threshold play on`() {
+        val entry = entry(speed = 1.0)
+
+        assertNull(entry.correctionSeekMs(10_000L, 9_800L, THRESHOLD_MS))
+    }
+
+    /**
+     * Ticks every 200 ms; each seek stops the track for 300 ms, as one did on
+     * a Galaxy S26. Seeking to the picture left it 300 ms behind, past the
+     * threshold, so it was seeked again every ~0.6 s forever.
+     */
+    @Test
+    fun `seeks ahead by what its last seek cost, then plays on`() {
+        val entry = entry(speed = 1.0)
+        assertEquals(10_000L, entry.correctionSeekMs(10_000L, 9_600L, THRESHOLD_MS))
+
+        // Still stopped at the seek.
+        assertNull(entry.correctionSeekMs(10_200L, 10_000L, THRESHOLD_MS))
+        // Sounding again, 300 ms behind: that is what the seek cost.
+        assertEquals(10_700L, entry.correctionSeekMs(10_400L, 10_100L, THRESHOLD_MS))
+        assertEquals(300L, entry.seekLeadMs)
+        assertNull(entry.correctionSeekMs(10_600L, 10_700L, THRESHOLD_MS))
+        // Sounding again, on the picture.
+        assertNull(entry.correctionSeekMs(10_800L, 10_800L, THRESHOLD_MS))
+        assertNull(entry.correctionSeekMs(11_000L, 11_000L, THRESHOLD_MS))
+        assertEquals(300L, entry.seekLeadMs)
+    }
+
+    @Test
+    fun `seeks less far ahead once a seek costs less`() {
+        val entry = learnedLead300()
+
+        // Stopped only 100 ms by this seek, it plays 200 ms ahead.
+        assertNull(entry.correctionSeekMs(10_600L, 10_800L, THRESHOLD_MS))
+
+        assertEquals(100L, entry.seekLeadMs)
+    }
+
+    @Test
+    fun `starts ahead by the lead without learning from the start`() {
+        val entry = learnedLead300()
+        entry.correctionSeekMs(10_800L, 10_800L, THRESHOLD_MS)
+
+        assertEquals(20_300L, entry.startTargetFor(20_000L))
+        // Still stopped at the start, then sounding late: not a seek's cost.
+        assertNull(entry.correctionSeekMs(20_200L, 20_300L, THRESHOLD_MS))
+        assertNull(entry.correctionSeekMs(20_400L, 20_350L, THRESHOLD_MS))
+        assertEquals(300L, entry.seekLeadMs)
+    }
+
+    @Test
+    fun `seeks again when a seek never sounds`() {
+        val entry = entry(speed = 1.0)
+        entry.correctionSeekMs(10_000L, 9_600L, THRESHOLD_MS)
+
+        assertNull(entry.correctionSeekMs(10_800L, 10_000L, THRESHOLD_MS))
+        assertEquals(11_100L, entry.correctionSeekMs(11_100L, 10_000L, THRESHOLD_MS))
+        assertEquals(0L, entry.seekLeadMs)
+    }
+
+    @Test
+    fun `seeks back when the video loops before the track sounds again`() {
+        val entry = entry(speed = 1.0)
+        entry.correctionSeekMs(12_000L, 11_600L, THRESHOLD_MS)
+
+        assertEquals(10_100L, entry.correctionSeekMs(10_100L, 12_000L, THRESHOLD_MS))
+        assertEquals(0L, entry.seekLeadMs)
+    }
+
+    /** An entry whose last seek cost 300 ms, now seeked 300 ms ahead to 10.7 s. */
+    private fun learnedLead300(): AudioOverlayEntry {
+        val entry = entry(speed = 1.0)
+        entry.correctionSeekMs(10_000L, 9_600L, THRESHOLD_MS)
+        entry.correctionSeekMs(10_200L, 10_000L, THRESHOLD_MS)
+        entry.correctionSeekMs(10_400L, 10_100L, THRESHOLD_MS)
+        assertEquals(300L, entry.seekLeadMs)
+        return entry
+    }
+
     /** A track whose slot starts at video 5 s and whose trim starts at file 10 s. */
     private fun entry(speed: Double) = AudioOverlayEntry(
         player = mockk<ExoPlayer>(relaxed = true),
@@ -49,4 +130,8 @@ class AudioOverlayEntryTest {
         trackEndMs = null,
         speed = speed,
     )
+
+    private companion object {
+        const val THRESHOLD_MS = 250L
+    }
 }
