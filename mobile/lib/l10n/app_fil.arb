@@ -673,6 +673,7 @@
   "metadataCollaboratorsLabel": "Mga Collaborator",
   "metadataInspiredByLabel": "Inspirasyon mula kay",
   "metadataRepostedByLabel": "Na-repost ni",
+  "metadataInListsLabel": "Nasa mga list",
   "metadataMoreReposters": "+{count} pa",
   "metadataLoopsLabel": "{count, plural, =1{Loop} other{Loops}}",
   "metadataLikesLabel": "Mga Like",

@@ -2406,6 +2406,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get metadataRepostedByLabel => 'Ripubblicato da';
 
   @override
+  String get metadataInListsLabel => 'Nelle liste';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count altri';
   }

@@ -2300,6 +2300,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get metadataRepostedByLabel => 'Yeniden paylaşan';
 
   @override
+  String get metadataInListsLabel => 'Bulunduğu listeler';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count daha';
   }

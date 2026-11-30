@@ -3953,6 +3953,12 @@ abstract class AppLocalizations {
   /// **'Reposted by'**
   String get metadataRepostedByLabel;
 
+  /// Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list.
+  ///
+  /// In en, this message translates to:
+  /// **'In lists'**
+  String get metadataInListsLabel;
+
   /// Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.
   ///
   /// In en, this message translates to:

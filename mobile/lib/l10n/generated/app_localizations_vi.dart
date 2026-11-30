@@ -2330,6 +2330,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get metadataRepostedByLabel => 'Được đăng lại bởi';
 
   @override
+  String get metadataInListsLabel => 'Có trong danh sách';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count người nữa';
   }

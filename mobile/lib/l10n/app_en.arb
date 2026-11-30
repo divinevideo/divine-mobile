@@ -1806,6 +1806,10 @@
   "metadataCollaboratorsLabel": "Collaborators",
   "metadataInspiredByLabel": "Inspired by",
   "metadataRepostedByLabel": "Reposted by",
+  "metadataInListsLabel": "In lists",
+  "@metadataInListsLabel": {
+    "description": "Section header in the video info sheet (opened with About on a video) listing the public curated video lists that hold this video. Each row opens its list."
+  },
   "metadataMoreReposters": "+{count} more",
   "@metadataMoreReposters": {
     "description": "Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.",

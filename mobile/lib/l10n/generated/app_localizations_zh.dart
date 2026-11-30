@@ -2206,6 +2206,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get metadataRepostedByLabel => '转发自';
 
   @override
+  String get metadataInListsLabel => '所在列表';
+
+  @override
   String metadataMoreReposters(int count) {
     return '还有 $count 人';
   }

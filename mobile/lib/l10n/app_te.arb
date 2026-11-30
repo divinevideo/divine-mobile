@@ -1366,6 +1366,7 @@
   "metadataCollaboratorsLabel": "సహకారులు",
   "metadataInspiredByLabel": "ప్రేరణ",
   "metadataRepostedByLabel": "ద్వారా మళ్లీ పోస్ట్ చేయబడింది",
+  "metadataInListsLabel": "జాబితాలలో",
   "metadataMoreReposters": "+{count}మరిన్ని",
   "@metadataMoreReposters": {
     "description": "Chip in the video metadata sheet opening the full reposters list, showing how many reposters are not displayed.",

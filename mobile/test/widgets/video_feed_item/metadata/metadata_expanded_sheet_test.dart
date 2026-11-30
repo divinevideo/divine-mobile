@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:collaborator_repository/collaborator_repository.dart';
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_actions_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_badges_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_expanded_sheet.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_lists_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_remixes_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_sounds_section.dart';
@@ -87,6 +89,9 @@ class _MockRepostsRepository extends Mock implements RepostsRepository {}
 
 class _MockVideoResponsesRepository extends Mock
     implements VideoResponsesRepository {}
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
 
 class _MockVideoEventService extends Mock implements VideoEventService {
   @override
@@ -3105,11 +3110,19 @@ void main() {
     late _MockBookmarksRepository bookmarksRepository;
     late _MockRepostsRepository repostsRepository;
     late _MockVideoResponsesRepository videoResponsesRepository;
+    late _MockCuratedListRepository curatedListRepository;
     late _MockVideoEventService videoEventService;
 
-    setUpAll(() => registerFallbackValue(_makeVideo()));
+    setUpAll(() {
+      registerFallbackValue(_makeVideo());
+      registerFallbackValue(const CuratedListVideo(eventId: ''));
+    });
 
     setUp(() {
+      curatedListRepository = _MockCuratedListRepository();
+      when(
+        () => curatedListRepository.fetchPublicListsHolding(any()),
+      ).thenAnswer((_) async => const []);
       videoResponsesRepository = _MockVideoResponsesRepository();
       when(
         () => videoResponsesRepository.fetchRemixesOf(
@@ -3172,6 +3185,7 @@ void main() {
       videoResponsesRepositoryProvider.overrideWithValue(
         videoResponsesRepository,
       ),
+      curatedListRepositoryProvider.overrideWithValue(curatedListRepository),
       videoEventServiceProvider.overrideWithValue(videoEventService),
       isFeatureEnabledProvider(
         FeatureFlag.debugTools,
@@ -3357,6 +3371,63 @@ void main() {
         expect(
           topOf(MetadataRemixesSection),
           lessThan(topOf(MetadataRepostedBySection)),
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
+      'lists the public lists that hold the video after Reposted by',
+      (tester) async {
+        final video = _makeVideo(title: 'Source', addressableDTag: 'source-d');
+        final list = CuratedList(
+          id: 'faves',
+          name: 'Faves',
+          pubkey: _thirdPartyViewer,
+          videoEventIds: [video.addressableId!],
+          createdAt: DateTime.utc(2026, 11),
+          updatedAt: DateTime.utc(2026, 11),
+        );
+        when(
+          () => curatedListRepository.fetchPublicListsHolding(
+            any(
+              that: isA<CuratedListVideo>()
+                  .having((it) => it.eventId, 'eventId', video.id)
+                  .having((it) => it.address, 'address', video.addressableId),
+            ),
+          ),
+        ).thenAnswer((_) async => [list]);
+        when(
+          () => curatedListRepository.resolveListThumbnails(
+            [list],
+            maxThumbnails: 1,
+          ),
+        ).thenAnswer((_) async => [list]);
+        when(
+          () => repostsRepository.fetchEventReposters(
+            eventId: any(named: 'eventId'),
+            addressableId: any(named: 'addressableId'),
+          ),
+        ).thenAnswer(
+          (_) async => const RepostersPage(pubkeys: [_thirdPartyViewer]),
+        );
+
+        await openSheet(tester, video: video, viewerPubkey: _creatorPubkey);
+
+        final l10n = _l10n(tester);
+        expect(
+          find.text(l10n.metadataRepostedByLabel, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.metadataInListsLabel, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(find.text('Faves', skipOffstage: false), findsOneWidget);
+        double topOf(Type type) =>
+            tester.getTopLeft(find.byType(type, skipOffstage: false)).dy;
+        expect(
+          topOf(MetadataRepostedBySection),
+          lessThan(topOf(MetadataListsSection)),
         );
       },
     );

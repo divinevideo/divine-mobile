@@ -2378,6 +2378,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get metadataRepostedByLabel => 'Gerepost door';
 
   @override
+  String get metadataInListsLabel => 'In lijsten';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count meer';
   }

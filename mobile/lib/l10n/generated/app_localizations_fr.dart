@@ -2412,6 +2412,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get metadataRepostedByLabel => 'Reposté par';
 
   @override
+  String get metadataInListsLabel => 'Dans des listes';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count autres';
   }

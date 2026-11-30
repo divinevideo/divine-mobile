@@ -2205,6 +2205,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get metadataRepostedByLabel => '리포스트';
 
   @override
+  String get metadataInListsLabel => '포함된 목록';
+
+  @override
   String metadataMoreReposters(int count) {
     return '외 $count명';
   }

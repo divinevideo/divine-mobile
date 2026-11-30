@@ -1089,6 +1089,7 @@
   "metadataCollaboratorsLabel": "شریک کار",
   "metadataInspiredByLabel": "متاثر از",
   "metadataRepostedByLabel": "ریپوسٹ کرنے والے",
+  "metadataInListsLabel": "فہرستوں میں",
   "metadataMoreReposters": "+{count} مزید",
   "metadataLoopsLabel": "{count, plural, =1{لوپ} other{لوپ}}",
   "@metadataLoopsLabel": {

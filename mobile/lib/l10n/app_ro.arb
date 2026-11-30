@@ -797,6 +797,7 @@
   "metadataCollaboratorsLabel": "Colaboratori",
   "metadataInspiredByLabel": "Inspirat de",
   "metadataRepostedByLabel": "Redistribuit de",
+  "metadataInListsLabel": "În liste",
   "metadataMoreReposters": "încă {count}",
   "metadataLoopsLabel": "Bucle",
   "metadataLikesLabel": "Aprecieri",

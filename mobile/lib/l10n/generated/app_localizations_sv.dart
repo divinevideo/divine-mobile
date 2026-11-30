@@ -2362,6 +2362,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get metadataRepostedByLabel => 'Återpublicerad av';
 
   @override
+  String get metadataInListsLabel => 'I listor';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count till';
   }

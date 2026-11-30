@@ -2372,6 +2372,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get metadataRepostedByLabel => 'أعاد نشره';
 
   @override
+  String get metadataInListsLabel => 'في القوائم';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count آخرين';
   }

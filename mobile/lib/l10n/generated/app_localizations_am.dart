@@ -2310,6 +2310,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get metadataRepostedByLabel => 'በድጋሚ የተለጠፈው በ';
 
   @override
+  String get metadataInListsLabel => 'በዝርዝሮች ውስጥ';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count ተጨማሪ';
   }

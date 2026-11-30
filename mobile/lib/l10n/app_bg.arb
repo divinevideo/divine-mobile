@@ -866,6 +866,7 @@
   "metadataCollaboratorsLabel": "Сътрудници",
   "metadataInspiredByLabel": "Вдъхновено от",
   "metadataRepostedByLabel": "Повторно публикувано от",
+  "metadataInListsLabel": "В списъци",
   "metadataMoreReposters": "още {count}",
   "metadataLoopsLabel": "{count, plural, =1{Луп} other{Лупове}}",
   "@metadataLoopsLabel": {

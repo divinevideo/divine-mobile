@@ -2194,6 +2194,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get metadataRepostedByLabel => 'リポスト元';
 
   @override
+  String get metadataInListsLabel => '含まれているリスト';
+
+  @override
   String metadataMoreReposters(int count) {
     return '他$count人';
   }

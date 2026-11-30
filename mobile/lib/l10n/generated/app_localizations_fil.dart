@@ -2364,6 +2364,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get metadataRepostedByLabel => 'Na-repost ni';
 
   @override
+  String get metadataInListsLabel => 'Nasa mga list';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count pa';
   }

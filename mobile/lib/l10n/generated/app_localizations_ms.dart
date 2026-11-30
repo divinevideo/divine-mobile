@@ -2342,6 +2342,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get metadataRepostedByLabel => 'Disiarkan semula oleh';
 
   @override
+  String get metadataInListsLabel => 'Dalam senarai';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count lagi';
   }

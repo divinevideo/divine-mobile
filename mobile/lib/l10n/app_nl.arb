@@ -797,6 +797,7 @@
   "metadataCollaboratorsLabel": "Samenwerkers",
   "metadataInspiredByLabel": "Geïnspireerd door",
   "metadataRepostedByLabel": "Gerepost door",
+  "metadataInListsLabel": "In lijsten",
   "metadataMoreReposters": "+{count} meer",
   "metadataLoopsLabel": "Loops",
   "metadataLikesLabel": "Likes",

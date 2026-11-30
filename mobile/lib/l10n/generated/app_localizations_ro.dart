@@ -2425,6 +2425,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get metadataRepostedByLabel => 'Redistribuit de';
 
   @override
+  String get metadataInListsLabel => 'În liste';
+
+  @override
   String metadataMoreReposters(int count) {
     return 'încă $count';
   }

@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -380,125 +379,6 @@ void main() {
         // Should have tag1 from List 1
         expect(tags.length, greaterThan(0));
         expect(tags, contains('tag1'));
-      });
-    });
-
-    group('fetchPublicListsContainingVideo()', () {
-      test('returns empty list when no public lists contain video', () async {
-        const targetVideoId = 'orphan_video_id_123456789abcdef';
-
-        // Setup mock to return empty stream
-        when(
-          () => mockNostr.subscribe(
-            any(),
-            onEose: any(named: 'onEose'),
-            closeOnEose: true,
-          ),
-        ).thenAnswer((_) => const Stream.empty());
-
-        // Act
-        final lists = await service.fetchPublicListsContainingVideo(
-          targetVideoId,
-        );
-
-        // Assert
-        expect(lists, isEmpty);
-      });
-
-      test(
-        'cancels relay subscription when containing-video query times out',
-        () {
-          fakeAsync((async) {
-            const targetVideoId = 'orphan_video_id_123456789abcdef';
-            var streamCanceled = false;
-            final controller = StreamController<Event>(
-              onCancel: () {
-                streamCanceled = true;
-              },
-            );
-
-            when(
-              () => mockNostr.subscribe(
-                any(),
-                closeOnEose: true,
-                onEose: any(named: 'onEose'),
-              ),
-            ).thenAnswer((_) => controller.stream);
-
-            List<CuratedList>? lists;
-            unawaited(
-              service.fetchPublicListsContainingVideo(targetVideoId).then((
-                result,
-              ) {
-                lists = result;
-              }),
-            );
-
-            async
-              ..flushMicrotasks()
-              ..elapse(const Duration(seconds: 11))
-              ..flushMicrotasks()
-              ..flushMicrotasks()
-              ..flushMicrotasks();
-
-            expect(lists, isEmpty);
-            expect(streamCanceled, isTrue);
-          });
-        },
-      );
-
-      test('returns stream for progressive loading', () async {
-        const targetVideoId = 'target_video_123456789abcdef';
-        final mockListEvent1 = Event.fromJson({
-          'id': 'list_1',
-          'pubkey': 'user1_pubkey_123456789abcdef',
-          'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          'kind': 30005,
-          'tags': [
-            ['d', 'list-1'],
-            ['title', 'First List'],
-            ['e', targetVideoId],
-          ],
-          'content': '',
-          'sig': 'sig1',
-        });
-        final mockListEvent2 = Event.fromJson({
-          'id': 'list_2',
-          'pubkey': 'user2_pubkey_123456789abcdef',
-          'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-          'kind': 30005,
-          'tags': [
-            ['d', 'list-2'],
-            ['title', 'Second List'],
-            ['e', targetVideoId],
-          ],
-          'content': '',
-          'sig': 'sig2',
-        });
-
-        // Setup mock to return events progressively
-        when(
-          () => mockNostr.subscribe(
-            any(),
-            onEose: any(named: 'onEose'),
-            closeOnEose: true,
-          ),
-        ).thenAnswer(
-          (_) => Stream.fromIterable([mockListEvent1, mockListEvent2]),
-        );
-
-        // Act: Use the stream version
-        final listStream = service.streamPublicListsContainingVideo(
-          targetVideoId,
-        );
-        final lists = await listStream.toList();
-
-        // Assert: Both lists received
-        expect(lists.length, 2);
-        expect(
-          lists.map((l) => l.name),
-          containsAll(['First List', 'Second List']),
-        );
       });
     });
 

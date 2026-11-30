@@ -610,6 +610,7 @@
   "metadataCollaboratorsLabel": "콜라보레이터",
   "metadataInspiredByLabel": "영감",
   "metadataRepostedByLabel": "리포스트",
+  "metadataInListsLabel": "포함된 목록",
   "metadataMoreReposters": "외 {count}명",
   "metadataLoopsLabel": "루프",
   "metadataLikesLabel": "좋아요",

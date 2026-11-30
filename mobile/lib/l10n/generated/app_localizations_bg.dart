@@ -2399,6 +2399,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get metadataRepostedByLabel => 'Повторно публикувано от';
 
   @override
+  String get metadataInListsLabel => 'В списъци';
+
+  @override
   String metadataMoreReposters(int count) {
     return 'още $count';
   }

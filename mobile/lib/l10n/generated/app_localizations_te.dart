@@ -2410,6 +2410,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get metadataRepostedByLabel => 'ద్వారా మళ్లీ పోస్ట్ చేయబడింది';
 
   @override
+  String get metadataInListsLabel => 'జాబితాలలో';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$countమరిన్ని';
   }

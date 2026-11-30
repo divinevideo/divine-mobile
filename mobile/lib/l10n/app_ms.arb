@@ -1089,6 +1089,7 @@
   "metadataCollaboratorsLabel": "Kolaborator",
   "metadataInspiredByLabel": "Diilhamkan oleh",
   "metadataRepostedByLabel": "Disiarkan semula oleh",
+  "metadataInListsLabel": "Dalam senarai",
   "metadataMoreReposters": "+{count} lagi",
   "metadataLoopsLabel": "{count, plural, =1{Loop} other{Loop}}",
   "@metadataLoopsLabel": {

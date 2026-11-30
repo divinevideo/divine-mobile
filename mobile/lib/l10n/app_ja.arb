@@ -794,6 +794,7 @@
   "metadataCollaboratorsLabel": "コラボレーター",
   "metadataInspiredByLabel": "インスパイア元",
   "metadataRepostedByLabel": "リポスト元",
+  "metadataInListsLabel": "含まれているリスト",
   "metadataMoreReposters": "他{count}人",
   "metadataLoopsLabel": "ループ",
   "metadataLikesLabel": "いいね",

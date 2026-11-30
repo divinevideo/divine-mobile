@@ -2364,6 +2364,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get metadataRepostedByLabel => 'ریپوسٹ کرنے والے';
 
   @override
+  String get metadataInListsLabel => 'فہرستوں میں';
+
+  @override
   String metadataMoreReposters(int count) {
     return '+$count مزید';
   }

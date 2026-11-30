@@ -797,6 +797,7 @@
   "metadataCollaboratorsLabel": "Samarbetspartner",
   "metadataInspiredByLabel": "Inspirerad av",
   "metadataRepostedByLabel": "Återpublicerad av",
+  "metadataInListsLabel": "I listor",
   "metadataMoreReposters": "+{count} till",
   "metadataLoopsLabel": "Loopar",
   "metadataLikesLabel": "Gillamarkeringar",

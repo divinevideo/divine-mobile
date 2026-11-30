@@ -932,6 +932,7 @@
   "metadataCollaboratorsLabel": "ተባባሪዎች",
   "metadataInspiredByLabel": "ተመስጦ",
   "metadataRepostedByLabel": "በድጋሚ የተለጠፈው በ",
+  "metadataInListsLabel": "በዝርዝሮች ውስጥ",
   "metadataMoreReposters": "+{count} ተጨማሪ",
   "metadataLoopsLabel": "{count, plural, =1{ሉፕ} other{ሉፖች}}",
   "@metadataLoopsLabel": {
