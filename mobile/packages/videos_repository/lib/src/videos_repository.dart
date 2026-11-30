@@ -271,6 +271,16 @@ String _popularPreferenceCacheSuffix({
   return languages.isEmpty ? '' : ':lang=$languages';
 }
 
+/// Identifies a first page of recommendations: requests with the same key
+/// send the same request to Funnelcake.
+typedef _RecommendationFirstPageKey = ({
+  String cacheKey,
+  int limit,
+  String seed,
+  String? seedVideoId,
+  String? viewerCountry,
+});
+
 /// {@template videos_repository}
 /// Repository for video operations with Nostr.
 ///
@@ -4644,25 +4654,37 @@ class VideosRepository {
         : (cursor ?? until?.toString());
     late final HomeFeedResult result;
     try {
-      final response = await _fetchRecommendationsPage(
-        pubkey: effectiveUserPubkey,
-        limit: limit,
-        cursor: recommendationCursor,
-        seed: requestSeed,
-        seedVideoId: effectiveSeedVideoId,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
-      );
-      result = await _buildRecommendedVideosResult(
-        response: response,
-        pubkey: effectiveUserPubkey,
-        limit: limit,
-        requestSeed: requestSeed,
-        recommendationCursor: recommendationCursor,
-        seedVideoId: effectiveSeedVideoId,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
-      );
+      Future<HomeFeedResult> fetchPage() async {
+        final response = await _fetchRecommendationsPage(
+          pubkey: effectiveUserPubkey,
+          limit: limit,
+          cursor: recommendationCursor,
+          seed: requestSeed,
+          seedVideoId: effectiveSeedVideoId,
+          preferredLanguages: preferredLanguages,
+          viewerCountry: viewerCountry,
+        );
+        return _buildRecommendedVideosResult(
+          response: response,
+          pubkey: effectiveUserPubkey,
+          limit: limit,
+          requestSeed: requestSeed,
+          recommendationCursor: recommendationCursor,
+          seedVideoId: effectiveSeedVideoId,
+          preferredLanguages: preferredLanguages,
+          viewerCountry: viewerCountry,
+        );
+      }
+
+      result = await (isFirstPage
+          ? _joinRecommendationFirstPage((
+              cacheKey: cacheKey,
+              limit: limit,
+              seed: requestSeed,
+              seedVideoId: effectiveSeedVideoId,
+              viewerCountry: viewerCountry,
+            ), fetchPage)
+          : fetchPage());
     } on FunnelcakeException catch (e) {
       final isInvalidCursor =
           recommendationCursor != null &&
@@ -4730,6 +4752,31 @@ class VideosRepository {
       _inMemoryFeedCache?.set(cacheKey, continuousResult);
     }
     return continuousResult;
+  }
+
+  /// First pages of recommendations still in flight, by request.
+  ///
+  /// Home asks for the first page again while its start-up read of that page
+  /// is still running: the cached window it serves first has no cursor. Both
+  /// would send the same request, so the second joins the first.
+  final _pendingRecommendationFirstPages =
+      <_RecommendationFirstPageKey, Future<HomeFeedResult>>{};
+
+  Future<HomeFeedResult> _joinRecommendationFirstPage(
+    _RecommendationFirstPageKey key,
+    Future<HomeFeedResult> Function() fetch,
+  ) {
+    final pending = _pendingRecommendationFirstPages[key];
+    if (pending != null) return pending;
+    // Not `remove`: it returns this very future, which `whenComplete` would
+    // then wait for.
+    final request = fetch().whenComplete(
+      () => _pendingRecommendationFirstPages.removeWhere(
+        (pendingKey, _) => pendingKey == key,
+      ),
+    );
+    _pendingRecommendationFirstPages[key] = request;
+    return request;
   }
 
   /// Serves popular videos when the For You feed cannot be personalized.
