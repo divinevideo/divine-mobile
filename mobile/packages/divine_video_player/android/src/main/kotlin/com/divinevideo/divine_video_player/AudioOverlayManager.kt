@@ -205,9 +205,11 @@ internal class AudioOverlayManager(
                         thresholdMs = DRIFT_THRESHOLD_MS,
                     )
                     if (targetMs != null) {
+                        val offMs = entry.videoMsOf(expectedAudioMs - actualMs)
+                        val leadMs = entry.videoMsOf(entry.seekLeadMs)
                         DivineVideoPlayerLog.debug(
-                            "Overlay ${expectedAudioMs - actualMs} ms off the " +
-                                "picture; seeking ${entry.seekLeadMs} ms ahead of it",
+                            "Overlay $offMs ms off the picture; " +
+                                "seeking $leadMs ms ahead of it",
                             name = "DivineVideoPlayer.Audio",
                         )
                         applyFadeGain(entry, expectedAudioMs)
@@ -331,11 +333,10 @@ internal class AudioOverlayEntry(
      * How far past the picture a seek puts this track, in file milliseconds:
      * what its last seek cost it before it sounded again.
      *
-     * A seek stops the track until its audio output runs again, about 0.3 s
-     * on a Galaxy S26, longer than the drift [correctionSeekMs] allows. A
-     * seek to the picture itself therefore left the track behind by more
-     * than it corrected, so it was seeked again every ~0.6 s for as long as
-     * it played, heard as a stutter.
+     * A seek stops the track until its audio output runs again, which left
+     * it about 0.3 s behind on a Galaxy S26, more than the drift
+     * [correctionSeekMs] allows. A seek to the picture itself therefore had
+     * to be redone every ~0.6 s for as long as it played, heard as a stutter.
      */
     var seekLeadMs: Long = 0L
         private set
@@ -366,20 +367,21 @@ internal class AudioOverlayEntry(
      * [expectedMs], or null to let it play on.
      *
      * It plays on while it is off the picture by at most [thresholdMs] of
-     * video, and while it is still stopped at its last seek. Once it has
-     * played on from there, what it is still off by is what that seek cost,
-     * so each later seek goes that much further ahead.
+     * video, and while it is still stopped at its last seek, for up to
+     * [MAX_SEEK_WAIT_MS] of video. Once it has played on from there, what it
+     * is still off by is how much more or less that seek cost than
+     * [seekLeadMs] allowed for, so the lead moves by that much.
      */
     fun correctionSeekMs(expectedMs: Long, actualMs: Long, thresholdMs: Long): Long? {
         pendingSeek?.let { (seekedFromMs, seekedToMs) ->
-            // The video looped back past the seek: there is nothing to learn.
+            // Learn only while the video has not looped back past the seek.
             if (expectedMs >= seekedFromMs) {
                 if (actualMs <= seekedToMs) {
                     val waitedMs = videoMsOf(expectedMs - seekedFromMs)
                     if (waitedMs <= MAX_SEEK_WAIT_MS) return null
                 } else {
                     seekLeadMs = (seekLeadMs + expectedMs - actualMs)
-                        .coerceIn(0L, MAX_SEEK_LEAD_MS)
+                        .coerceIn(0L, Math.round(MAX_SEEK_LEAD_MS * speed))
                 }
             }
             pendingSeek = null
@@ -389,10 +391,13 @@ internal class AudioOverlayEntry(
     }
 
     private companion object {
-        /** Longer than any seek takes to sound, so a stuck one is redone. */
+        /** How long, in video ms, a seek may stay silent before it is redone. */
         const val MAX_SEEK_WAIT_MS = 1_000L
 
-        /** More than any output takes to start; a larger lag is not a seek's. */
+        /**
+         * Caps [seekLeadMs] at this much video time, longer than any output
+         * takes to start.
+         */
         const val MAX_SEEK_LEAD_MS = 1_000L
     }
 }

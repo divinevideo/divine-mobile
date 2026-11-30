@@ -49,9 +49,9 @@ class AudioOverlayEntryTest {
     }
 
     /**
-     * Ticks every 200 ms; each seek stops the track for 300 ms, as one did on
-     * a Galaxy S26. Seeking to the picture left it 300 ms behind, past the
-     * threshold, so it was seeked again every ~0.6 s forever.
+     * Ticks every 200 ms; each seek leaves the track 300 ms behind, as one did
+     * on a Galaxy S26. Seeking to the picture left it past the threshold, so
+     * it was seeked again every second tick, forever.
      */
     @Test
     fun `seeks ahead by what its last seek cost, then plays on`() {
@@ -78,12 +78,14 @@ class AudioOverlayEntryTest {
         assertNull(entry.correctionSeekMs(10_600L, 10_800L, THRESHOLD_MS))
 
         assertEquals(100L, entry.seekLeadMs)
+        // Playing on, still 200 ms ahead: that seek is not learned from again.
+        assertNull(entry.correctionSeekMs(10_800L, 11_000L, THRESHOLD_MS))
+        assertEquals(100L, entry.seekLeadMs)
     }
 
     @Test
     fun `starts ahead by the lead without learning from the start`() {
         val entry = learnedLead300()
-        entry.correctionSeekMs(10_800L, 10_800L, THRESHOLD_MS)
 
         assertEquals(20_300L, entry.startTargetFor(20_000L))
         // Still stopped at the start, then sounding late: not a seek's cost.
@@ -109,6 +111,29 @@ class AudioOverlayEntryTest {
 
         assertEquals(10_100L, entry.correctionSeekMs(10_100L, 12_000L, THRESHOLD_MS))
         assertEquals(0L, entry.seekLeadMs)
+    }
+
+    /** At 2x the drift and a seek's wait are measured in video time, not file time. */
+    @Test
+    fun `measures drift and a seek's wait in video time when sped up`() {
+        val entry = entry(speed = 2.0)
+
+        // 400 ms of file behind is 200 ms of video: within the threshold.
+        assertNull(entry.correctionSeekMs(10_000L, 9_600L, THRESHOLD_MS))
+        assertEquals(10_000L, entry.correctionSeekMs(10_000L, 9_400L, THRESHOLD_MS))
+        // Still stopped at the seek after 1.6 s of file, which is 0.8 s of video.
+        assertNull(entry.correctionSeekMs(11_600L, 10_000L, THRESHOLD_MS))
+    }
+
+    /** At 3x a 0.6 s stall costs 1.8 s of the file, which the lead has to cover. */
+    @Test
+    fun `learns a lead longer than a second of the file when sped up`() {
+        val entry = entry(speed = 3.0)
+        entry.correctionSeekMs(10_000L, 9_000L, THRESHOLD_MS)
+
+        entry.correctionSeekMs(12_100L, 10_300L, THRESHOLD_MS)
+
+        assertEquals(1_800L, entry.seekLeadMs)
     }
 
     /** An entry whose last seek cost 300 ms, now seeked 300 ms ahead to 10.7 s. */
