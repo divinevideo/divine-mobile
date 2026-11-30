@@ -255,7 +255,8 @@ abstract class _$TrendingSounds extends $AsyncNotifier<PagedSounds> {
 }
 
 /// The first page of the community sounds matching a free-text [query], of
-/// [kind] when one is given, who answered it and how the relays answered it.
+/// [kind] when one is given, equally good matches ordered by [sort] when one
+/// is given, who answered it and how the relays answered it.
 ///
 /// [SoundsRepository.searchSounds] owns the composition: Funnelcake's
 /// typo-tolerant search, ranked best match first, and when that cannot
@@ -278,7 +279,8 @@ abstract class _$TrendingSounds extends $AsyncNotifier<PagedSounds> {
 final soundSearchResultsProvider = SoundSearchResultsFamily._();
 
 /// The first page of the community sounds matching a free-text [query], of
-/// [kind] when one is given, who answered it and how the relays answered it.
+/// [kind] when one is given, equally good matches ordered by [sort] when one
+/// is given, who answered it and how the relays answered it.
 ///
 /// [SoundsRepository.searchSounds] owns the composition: Funnelcake's
 /// typo-tolerant search, ranked best match first, and when that cannot
@@ -308,7 +310,8 @@ final class SoundSearchResultsProvider
         $FutureModifier<SoundSearchResults>,
         $FutureProvider<SoundSearchResults> {
   /// The first page of the community sounds matching a free-text [query], of
-  /// [kind] when one is given, who answered it and how the relays answered it.
+  /// [kind] when one is given, equally good matches ordered by [sort] when one
+  /// is given, who answered it and how the relays answered it.
   ///
   /// [SoundsRepository.searchSounds] owns the composition: Funnelcake's
   /// typo-tolerant search, ranked best match first, and when that cannot
@@ -328,7 +331,7 @@ final class SoundSearchResultsProvider
   /// ```
   SoundSearchResultsProvider._({
     required SoundSearchResultsFamily super.from,
-    required (String, {SoundKind? kind}) super.argument,
+    required (String, {SoundKind? kind, SoundListSort? sort}) super.argument,
   }) : super(
          retry: null,
          name: r'soundSearchResultsProvider',
@@ -355,8 +358,14 @@ final class SoundSearchResultsProvider
 
   @override
   FutureOr<SoundSearchResults> create(Ref ref) {
-    final argument = this.argument as (String, {SoundKind? kind});
-    return soundSearchResults(ref, argument.$1, kind: argument.kind);
+    final argument =
+        this.argument as (String, {SoundKind? kind, SoundListSort? sort});
+    return soundSearchResults(
+      ref,
+      argument.$1,
+      kind: argument.kind,
+      sort: argument.sort,
+    );
   }
 
   @override
@@ -371,10 +380,11 @@ final class SoundSearchResultsProvider
 }
 
 String _$soundSearchResultsHash() =>
-    r'459c4c963fe5fba0f56f74375e169aaf4689d30d';
+    r'72aba013dc7ba3bc5d5b555fb4a1a530418e4a8f';
 
 /// The first page of the community sounds matching a free-text [query], of
-/// [kind] when one is given, who answered it and how the relays answered it.
+/// [kind] when one is given, equally good matches ordered by [sort] when one
+/// is given, who answered it and how the relays answered it.
 ///
 /// [SoundsRepository.searchSounds] owns the composition: Funnelcake's
 /// typo-tolerant search, ranked best match first, and when that cannot
@@ -397,7 +407,7 @@ final class SoundSearchResultsFamily extends $Family
     with
         $FunctionalFamilyOverride<
           FutureOr<SoundSearchResults>,
-          (String, {SoundKind? kind})
+          (String, {SoundKind? kind, SoundListSort? sort})
         > {
   SoundSearchResultsFamily._()
     : super(
@@ -409,7 +419,8 @@ final class SoundSearchResultsFamily extends $Family
       );
 
   /// The first page of the community sounds matching a free-text [query], of
-  /// [kind] when one is given, who answered it and how the relays answered it.
+  /// [kind] when one is given, equally good matches ordered by [sort] when one
+  /// is given, who answered it and how the relays answered it.
   ///
   /// [SoundsRepository.searchSounds] owns the composition: Funnelcake's
   /// typo-tolerant search, ranked best match first, and when that cannot
@@ -428,16 +439,22 @@ final class SoundSearchResultsFamily extends $Family
   /// final resultsAsync = ref.watch(soundSearchResultsProvider(query));
   /// ```
 
-  SoundSearchResultsProvider call(String query, {SoundKind? kind}) =>
-      SoundSearchResultsProvider._(argument: (query, kind: kind), from: this);
+  SoundSearchResultsProvider call(
+    String query, {
+    SoundKind? kind,
+    SoundListSort? sort,
+  }) => SoundSearchResultsProvider._(
+    argument: (query, kind: kind, sort: sort),
+    from: this,
+  );
 
   @override
   String toString() => r'soundSearchResultsProvider';
 }
 
-/// Every page a search for [query], of [kind] when one is given, has loaded,
-/// starting with [soundSearchResults]'s, and loading the next as the list is
-/// scrolled to its end ([SoundSearchPages.loadMore]).
+/// Every page a search for [query], of [kind] and in [sort] when given, has
+/// loaded, starting with [soundSearchResults]'s, and loading the next as the
+/// list is scrolled to its end ([SoundSearchPages.loadMore]).
 ///
 /// Only Funnelcake's answers have more than one page. Its pages can hold
 /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -452,9 +469,9 @@ final class SoundSearchResultsFamily extends $Family
 @ProviderFor(SoundSearchPages)
 final soundSearchPagesProvider = SoundSearchPagesFamily._();
 
-/// Every page a search for [query], of [kind] when one is given, has loaded,
-/// starting with [soundSearchResults]'s, and loading the next as the list is
-/// scrolled to its end ([SoundSearchPages.loadMore]).
+/// Every page a search for [query], of [kind] and in [sort] when given, has
+/// loaded, starting with [soundSearchResults]'s, and loading the next as the
+/// list is scrolled to its end ([SoundSearchPages.loadMore]).
 ///
 /// Only Funnelcake's answers have more than one page. Its pages can hold
 /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -467,9 +484,9 @@ final soundSearchPagesProvider = SoundSearchPagesFamily._();
 /// ```
 final class SoundSearchPagesProvider
     extends $AsyncNotifierProvider<SoundSearchPages, PagedSounds> {
-  /// Every page a search for [query], of [kind] when one is given, has loaded,
-  /// starting with [soundSearchResults]'s, and loading the next as the list is
-  /// scrolled to its end ([SoundSearchPages.loadMore]).
+  /// Every page a search for [query], of [kind] and in [sort] when given, has
+  /// loaded, starting with [soundSearchResults]'s, and loading the next as the
+  /// list is scrolled to its end ([SoundSearchPages.loadMore]).
   ///
   /// Only Funnelcake's answers have more than one page. Its pages can hold
   /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -482,7 +499,7 @@ final class SoundSearchPagesProvider
   /// ```
   SoundSearchPagesProvider._({
     required SoundSearchPagesFamily super.from,
-    required (String, {SoundKind? kind}) super.argument,
+    required (String, {SoundKind? kind, SoundListSort? sort}) super.argument,
   }) : super(
          retry: null,
          name: r'soundSearchPagesProvider',
@@ -516,11 +533,11 @@ final class SoundSearchPagesProvider
   }
 }
 
-String _$soundSearchPagesHash() => r'91e250b16e43f0834d9d4f410b42d0da64bf6832';
+String _$soundSearchPagesHash() => r'c9b71871fe96a207cd735a6bb33b953328f9208d';
 
-/// Every page a search for [query], of [kind] when one is given, has loaded,
-/// starting with [soundSearchResults]'s, and loading the next as the list is
-/// scrolled to its end ([SoundSearchPages.loadMore]).
+/// Every page a search for [query], of [kind] and in [sort] when given, has
+/// loaded, starting with [soundSearchResults]'s, and loading the next as the
+/// list is scrolled to its end ([SoundSearchPages.loadMore]).
 ///
 /// Only Funnelcake's answers have more than one page. Its pages can hold
 /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -539,7 +556,7 @@ final class SoundSearchPagesFamily extends $Family
           AsyncValue<PagedSounds>,
           PagedSounds,
           FutureOr<PagedSounds>,
-          (String, {SoundKind? kind})
+          (String, {SoundKind? kind, SoundListSort? sort})
         > {
   SoundSearchPagesFamily._()
     : super(
@@ -550,9 +567,9 @@ final class SoundSearchPagesFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Every page a search for [query], of [kind] when one is given, has loaded,
-  /// starting with [soundSearchResults]'s, and loading the next as the list is
-  /// scrolled to its end ([SoundSearchPages.loadMore]).
+  /// Every page a search for [query], of [kind] and in [sort] when given, has
+  /// loaded, starting with [soundSearchResults]'s, and loading the next as the
+  /// list is scrolled to its end ([SoundSearchPages.loadMore]).
   ///
   /// Only Funnelcake's answers have more than one page. Its pages can hold
   /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -564,16 +581,22 @@ final class SoundSearchPagesFamily extends $Family
   /// ref.read(soundSearchPagesProvider(query).notifier).loadMore();
   /// ```
 
-  SoundSearchPagesProvider call(String query, {SoundKind? kind}) =>
-      SoundSearchPagesProvider._(argument: (query, kind: kind), from: this);
+  SoundSearchPagesProvider call(
+    String query, {
+    SoundKind? kind,
+    SoundListSort? sort,
+  }) => SoundSearchPagesProvider._(
+    argument: (query, kind: kind, sort: sort),
+    from: this,
+  );
 
   @override
   String toString() => r'soundSearchPagesProvider';
 }
 
-/// Every page a search for [query], of [kind] when one is given, has loaded,
-/// starting with [soundSearchResults]'s, and loading the next as the list is
-/// scrolled to its end ([SoundSearchPages.loadMore]).
+/// Every page a search for [query], of [kind] and in [sort] when given, has
+/// loaded, starting with [soundSearchResults]'s, and loading the next as the
+/// list is scrolled to its end ([SoundSearchPages.loadMore]).
 ///
 /// Only Funnelcake's answers have more than one page. Its pages can hold
 /// fewer sounds than asked for, none even, and still not be the last, so the
@@ -586,11 +609,17 @@ final class SoundSearchPagesFamily extends $Family
 /// ```
 
 abstract class _$SoundSearchPages extends $AsyncNotifier<PagedSounds> {
-  late final _$args = ref.$arg as (String, {SoundKind? kind});
+  late final _$args =
+      ref.$arg as (String, {SoundKind? kind, SoundListSort? sort});
   String get query => _$args.$1;
   SoundKind? get kind => _$args.kind;
+  SoundListSort? get sort => _$args.sort;
 
-  FutureOr<PagedSounds> build(String query, {SoundKind? kind});
+  FutureOr<PagedSounds> build(
+    String query, {
+    SoundKind? kind,
+    SoundListSort? sort,
+  });
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
@@ -603,7 +632,10 @@ abstract class _$SoundSearchPages extends $AsyncNotifier<PagedSounds> {
               Object?,
               Object?
             >;
-    return element.handleCreate(ref, () => build(_$args.$1, kind: _$args.kind));
+    return element.handleCreate(
+      ref,
+      () => build(_$args.$1, kind: _$args.kind, sort: _$args.sort),
+    );
   }
 }
 
@@ -1608,7 +1640,7 @@ final class SoundSearchCoversProvider
   /// loaded, keyed like [trendingSoundCovers].
   SoundSearchCoversProvider._({
     required SoundSearchCoversFamily super.from,
-    required (String, {SoundKind? kind}) super.argument,
+    required (String, {SoundKind? kind, SoundListSort? sort}) super.argument,
   }) : super(
          retry: null,
          name: r'soundSearchCoversProvider',
@@ -1635,8 +1667,14 @@ final class SoundSearchCoversProvider
 
   @override
   FutureOr<Map<String, SoundCover?>> create(Ref ref) {
-    final argument = this.argument as (String, {SoundKind? kind});
-    return soundSearchCovers(ref, argument.$1, kind: argument.kind);
+    final argument =
+        this.argument as (String, {SoundKind? kind, SoundListSort? sort});
+    return soundSearchCovers(
+      ref,
+      argument.$1,
+      kind: argument.kind,
+      sort: argument.sort,
+    );
   }
 
   @override
@@ -1650,7 +1688,7 @@ final class SoundSearchCoversProvider
   }
 }
 
-String _$soundSearchCoversHash() => r'c19e3f49e4a37d834aadf9f5ec96e3974755c6ab';
+String _$soundSearchCoversHash() => r'aa739c5508d38a93bdc79d6eeee72883d18a8636';
 
 /// Covers for the sounds a community search reached, on every page it has
 /// loaded, keyed like [trendingSoundCovers].
@@ -1659,7 +1697,7 @@ final class SoundSearchCoversFamily extends $Family
     with
         $FunctionalFamilyOverride<
           FutureOr<Map<String, SoundCover?>>,
-          (String, {SoundKind? kind})
+          (String, {SoundKind? kind, SoundListSort? sort})
         > {
   SoundSearchCoversFamily._()
     : super(
@@ -1673,8 +1711,14 @@ final class SoundSearchCoversFamily extends $Family
   /// Covers for the sounds a community search reached, on every page it has
   /// loaded, keyed like [trendingSoundCovers].
 
-  SoundSearchCoversProvider call(String query, {SoundKind? kind}) =>
-      SoundSearchCoversProvider._(argument: (query, kind: kind), from: this);
+  SoundSearchCoversProvider call(
+    String query, {
+    SoundKind? kind,
+    SoundListSort? sort,
+  }) => SoundSearchCoversProvider._(
+    argument: (query, kind: kind, sort: sort),
+    from: this,
+  );
 
   @override
   String toString() => r'soundSearchCoversProvider';

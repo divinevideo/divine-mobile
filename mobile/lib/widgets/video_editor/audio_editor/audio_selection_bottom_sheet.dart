@@ -11,6 +11,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show SoundListSort;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart'
@@ -153,12 +155,15 @@ class _AudioSelectionBottomSheetState
   String _debouncedQuery = '';
   Timer? _searchDebounce;
 
-  /// The search whose answer the community tabs show, once one has landed.
+  /// The search whose answer the community tabs show, once one has landed;
+  /// only the tabs that order their matches as it did show it.
   ///
   /// Kept while the next search is in flight, under a bar that says so, so
   /// the list changes once, when the next answer lands. Narrowing the loaded
   /// rows as typed meanwhile would show other rows first, which Funnelcake's
-  /// ranked, typo-tolerant answer then swaps out about a second later.
+  /// ranked, typo-tolerant answer then swaps out about a second later. A tab
+  /// that orders its matches another way shows rows standing in for its own
+  /// answer until that lands.
   _SoundSearch? _shownSearch;
 
   /// Who answered the last search, or `null` before any was answered.
@@ -194,10 +199,11 @@ class _AudioSelectionBottomSheetState
   ProviderSubscription<AsyncValue<PagedSounds>>? _tabLoadListener;
   StreamSubscription<SavedSoundsState>? _savedSoundsListener;
 
-  /// The search being timed: the query the open tab sends and the kind it is
-  /// narrowed to.
+  /// The search being timed: the query the open tab sends, the kind it is
+  /// narrowed to and the order of its equally good matches.
   String _timedSearchQuery = '';
   SoundKind? _timedSearchKind;
+  SoundListSort? _timedSearchSort;
   ProviderSubscription<AsyncValue<SoundSearchResults>>? _searchListener;
 
   /// The lists shown, in tab order: Songs only while the song catalog is
@@ -358,10 +364,28 @@ class _AudioSelectionBottomSheetState
     AudioCategory.songs || AudioCategory.mySounds => '',
   };
 
-  /// The search the open tab sends out, among every sound. For you sends the
-  /// same as Popular: the accounts the viewer follows have too few sounds to
-  /// search on their own.
-  _SoundSearch get _sentSearch => (query: _sentSearchQuery, kind: _kind);
+  /// The search the open tab sends out, among every sound, with its equally
+  /// good matches in the tab's order ([_searchSortOf]).
+  _SoundSearch get _sentSearch => (
+    query: _sentSearchQuery,
+    kind: _kind,
+    sort: _searchSortOf(_category),
+  );
+
+  /// How [category] orders the sounds a search finds equally well: New the
+  /// newest first. Popular keeps Funnelcake's own order, which already ranks
+  /// them by use and trend and puts talking clips and later copies of an
+  /// audio file after the rest; For you searches as Popular does, as the
+  /// accounts the viewer follows have too few sounds to search on their own.
+  /// `null` for Popular, For you and the lists that send no search.
+  static SoundListSort? _searchSortOf(AudioCategory category) =>
+      switch (category) {
+        AudioCategory.newest => SoundListSort.recent,
+        AudioCategory.forYou ||
+        AudioCategory.popular ||
+        AudioCategory.songs ||
+        AudioCategory.mySounds => null,
+      };
 
   /// Follows the search the open tab sends: times it, and shows its answer
   /// once it lands.
@@ -400,16 +424,23 @@ class _AudioSelectionBottomSheetState
     });
   }
 
-  /// Times the search the open tab sends for the debounced query and the
-  /// chosen kind.
+  /// Times the search the open tab sends for the debounced query, the chosen
+  /// kind and the tab's order.
   ///
-  /// A search still in flight when the query, the kind or the tab changes is
-  /// reported abandoned: the picker stops listening to it.
+  /// A search still in flight when the query, the kind or the order changes
+  /// is reported abandoned: the picker stops listening to it. For you and
+  /// Popular send the same search, so moving between them abandons nothing.
   void _syncSearchTiming() {
     final query = _sentSearchQuery;
-    if (query == _timedSearchQuery && _kind == _timedSearchKind) return;
+    final sort = _searchSortOf(_category);
+    if (query == _timedSearchQuery &&
+        _kind == _timedSearchKind &&
+        sort == _timedSearchSort) {
+      return;
+    }
     _timedSearchQuery = query;
     _timedSearchKind = _kind;
+    _timedSearchSort = sort;
     _searchListener?.close();
     _searchListener = null;
     _telemetry.abandonSearch();
@@ -417,7 +448,7 @@ class _AudioSelectionBottomSheetState
 
     _telemetry.startSearch();
     _searchListener = _listenUntilSettled(
-      soundSearchResultsProvider(query, kind: _kind),
+      soundSearchResultsProvider(query, kind: _kind, sort: sort),
       (results, {required wasSettled}) {
         final answer = results.value;
         if (answer == null) {
@@ -529,13 +560,25 @@ class _AudioSelectionBottomSheetState
   }
 
   static SoundSearchResultsProvider _searchResultsOf(_SoundSearch search) =>
-      soundSearchResultsProvider(search.query, kind: search.kind);
+      soundSearchResultsProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
 
   static SoundSearchPagesProvider _searchPagesOf(_SoundSearch search) =>
-      soundSearchPagesProvider(search.query, kind: search.kind);
+      soundSearchPagesProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
 
   static SoundSearchCoversProvider _searchCoversOf(_SoundSearch search) =>
-      soundSearchCoversProvider(search.query, kind: search.kind);
+      soundSearchCoversProvider(
+        search.query,
+        kind: search.kind,
+        sort: search.sort,
+      );
 
   /// [matches] by how well their title fits [query], the search typed when
   /// none is given, Divine's first among equals; as given while nothing is
@@ -1190,8 +1233,9 @@ class _AudioSelectionBottomSheetState
       titleOf: (sound) => sound.personalLabel ?? sound.audio.title,
       audioOf: (sound) => sound.audio,
     );
-    // The open tab sends the search out, among every sound: For you, Popular
-    // and New. My sounds keeps its query local, as there it is often a
+    // The open tab sends the search out, among every sound, with equally good
+    // matches in its own order: New the newest first, For you and Popular in
+    // Funnelcake's. My sounds keeps its query local, as there it is often a
     // private label, which must not go out as a search.
     final sent = _sentSearch;
     final searchResults = ref.watch(_searchResultsOf(sent));
@@ -1205,7 +1249,8 @@ class _AudioSelectionBottomSheetState
     final songsQuery = _category == AudioCategory.songs ? _debouncedQuery : '';
 
     // The answer the community tabs show for the typed query: the last one
-    // that landed, until the next one does.
+    // that landed, until the next one does. A tab that orders its matches
+    // another way waits for its own instead.
     final shown = _shownSearch;
     final shownResults = shown == null
         ? null
@@ -1240,13 +1285,15 @@ class _AudioSelectionBottomSheetState
         (shownWasAnswered
             ? foundAnswer == null
             : _lastSearchSource == SoundSearchSource.relays);
-    final searchView = _searchQuery.isEmpty
-        ? _SearchView.none
-        : searchesAsTyped
-        ? _SearchView.typed
-        : foundAnswer != null
-        ? _SearchView.found
-        : _SearchView.pending;
+    _SearchView searchViewIn(AudioCategory tab) {
+      if (_searchQuery.isEmpty) return _SearchView.none;
+      if (searchesAsTyped) return _SearchView.typed;
+      // An answer in another tab's order is no answer for this one.
+      return foundAnswer != null &&
+              foundAnswer.search.sort == _searchSortOf(tab)
+          ? _SearchView.found
+          : _SearchView.pending;
+    }
 
     // The answer shown is to a search typed earlier; the next one's is on
     // its way.
@@ -1259,7 +1306,7 @@ class _AudioSelectionBottomSheetState
         : ref.read(_searchPagesOf(shown).notifier).loadMore;
     // The search whose answer the open tab shows, which a screen reader
     // hears how many sounds it found as it lands.
-    final answeredSearch = switch (searchView) {
+    final answeredSearch = switch (searchViewIn(_category)) {
       _SearchView.found when !foundIsStale => (_category, foundAnswer?.search),
       _SearchView.typed
           when _debouncedQuery == _searchQuery &&
@@ -1340,10 +1387,11 @@ class _AudioSelectionBottomSheetState
     // Ranked search has its own data and covers, so browse readiness only
     // controls the unsearched and as-typed views.
     Widget searchOrBrowse({
+      required AudioCategory tab,
       required AsyncValue<PagedSounds> browse,
       required Widget Function(PagedSounds?, _FoundSounds?) content,
       required VoidCallback retryBrowse,
-    }) => switch (searchView) {
+    }) => switch (searchViewIn(tab)) {
       _SearchView.pending => searchLoadingState,
       _SearchView.found => content(browse.value, foundAnswer),
       _SearchView.none || _SearchView.typed => browse.when(
@@ -1368,6 +1416,7 @@ class _AudioSelectionBottomSheetState
     // typed, as the accounts the viewer follows have too few sounds to search
     // on their own.
     Widget popularListIn(AudioCategory tab) => searchOrBrowse(
+      tab: tab,
       browse: popularAsync,
       retryBrowse: () => ref.invalidate(popularList),
       content: (popular, found) {
@@ -1490,6 +1539,7 @@ class _AudioSelectionBottomSheetState
             forYouContent(null, null),
           popularListIn(AudioCategory.popular),
           searchOrBrowse(
+            tab: AudioCategory.newest,
             browse: nostrSoundsAsync,
             retryBrowse: () => ref.invalidate(newestList),
             content: (newestList, found) {
@@ -1874,8 +1924,9 @@ class _SongsTabState extends State<_SongsTab> {
   }
 }
 
-/// A search a community tab sends: the words and the kind it is narrowed to.
-typedef _SoundSearch = ({String query, SoundKind? kind});
+/// A search a community tab sends: the words, the kind it is narrowed to and
+/// the order of its equally good matches.
+typedef _SoundSearch = ({String query, SoundKind? kind, SoundListSort? sort});
 
 /// What Funnelcake found for [search].
 typedef _FoundSounds = ({_SoundSearch search, PagedSounds pages});

@@ -1037,6 +1037,12 @@ class SoundsRepository {
   /// them by its audio analysis, the relay search by their tags
   /// ([AudioEventKind.soundKind]), which most sounds lack.
   ///
+  /// With [SoundListSort.recent], Funnelcake orders equally good matches
+  /// newest first, ahead of Divine's own, for the New tab; the best matches
+  /// still lead.
+  /// [SoundListSort.trending], like no [sort], keeps its blended rank of use
+  /// and trend. The relays' answer is newest first either way.
+  ///
   /// Whoever answers, sounds by authors the viewer blocked or muted are left
   /// out, and the sounds found are cached like any other fetch.
   ///
@@ -1048,6 +1054,7 @@ class SoundsRepository {
   Future<SoundSearchResults> searchSounds(
     String query, {
     SoundKind? kind,
+    SoundListSort? sort,
     int limit = maxSearchResults,
     String? cursor,
   }) async {
@@ -1069,6 +1076,7 @@ class SoundsRepository {
           client,
           terms,
           kind: kind,
+          sort: sort,
           limit: limit,
           cursor: cursor,
         );
@@ -1082,6 +1090,7 @@ class SoundsRepository {
           client,
           terms,
           kind: kind,
+          sort: sort,
           limit: limit,
         );
       } on Exception catch (e) {
@@ -1101,6 +1110,7 @@ class SoundsRepository {
     FunnelcakeApiClient client,
     List<String> terms, {
     required SoundKind? kind,
+    required SoundListSort? sort,
     required int limit,
     String? cursor,
   }) async {
@@ -1108,6 +1118,7 @@ class SoundsRepository {
       await client.searchSounds(
         query: terms.join(' '),
         kind: kind,
+        sort: sort,
         limit: limit,
         cursor: cursor,
       ),
