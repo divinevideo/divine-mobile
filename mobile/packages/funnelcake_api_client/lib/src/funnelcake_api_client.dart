@@ -2869,8 +2869,9 @@ class FunnelcakeApiClient {
   /// analysis classified them; `null` searches every sound. [authors] narrows
   /// it to sounds by those creators, given as hex pubkeys; empty searches
   /// every creator's. [SoundListSort.recent] orders equally good matches
-  /// newest first, the best matches still leading; [SoundListSort.trending]
-  /// and `null` keep the server's blended rank. [limit] is the
+  /// newest first, ahead of Divine's own, the best matches still leading;
+  /// [SoundListSort.trending] and `null` keep the server's blended rank.
+  /// [limit] is the
   /// most sounds a page holds; the server takes 1 to 100. [cursor] is the
   /// [SoundSearchResponse.nextCursor] of the page before. A page can hold
   /// fewer sounds than [limit], none even, and still not be the last; follow

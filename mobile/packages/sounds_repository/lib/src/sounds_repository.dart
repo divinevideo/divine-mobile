@@ -1025,7 +1025,8 @@ class SoundsRepository {
   /// ([AudioEventKind.soundKind]), which most sounds lack.
   ///
   /// With [SoundListSort.recent], Funnelcake orders equally good matches
-  /// newest first, for the New tab; the best matches still lead.
+  /// newest first, ahead of Divine's own, for the New tab; the best matches
+  /// still lead.
   /// [SoundListSort.trending], like no [sort], keeps its blended rank of use
   /// and trend. The relays' answer is newest first either way.
   ///
