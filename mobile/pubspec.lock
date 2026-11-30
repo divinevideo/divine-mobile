@@ -269,11 +269,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "96f2b08873d21babe06e61d54f3e7b05f8a4fedd"
-      resolved-ref: "96f2b08873d21babe06e61d54f3e7b05f8a4fedd"
+      ref: "428e2b3f2383b46544753ffddec3171c208edb3d"
+      resolved-ref: "428e2b3f2383b46544753ffddec3171c208edb3d"
       url: "https://github.com/guardianproject/c2pa-flutter.git"
     source: git
-    version: "0.0.3"
+    version: "0.1.0"
   characters:
     dependency: "direct main"
     description:
