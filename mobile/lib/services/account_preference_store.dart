@@ -185,6 +185,11 @@ class AccountPreferenceStore {
     final generation = ++_generation;
     _bound = true;
     _repository = repository;
+    // Reads serve this account from here on, so say so now. The projection
+    // at the end writes every key before it notifies, and a listener told
+    // only then rebuilds work it already started with these values: Home
+    // replaced its feed and fetched the first page a second time.
+    _notifyChanges();
     await _subscription?.cancel();
     if (_closed || generation != _generation) return;
     _subscription = repository.changes.listen((_) {
