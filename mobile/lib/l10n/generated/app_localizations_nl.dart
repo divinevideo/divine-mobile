@@ -9271,12 +9271,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Spookframe in-/uitschakelen';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Spookframe ingeschakeld';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Spookframe uitgeschakeld';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Je clips lopen synchroon met deze sound. Verwijder ze om een andere te kiezen.';
 

@@ -9227,12 +9227,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Togol bingkai hantu';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Bingkai hantu didayakan';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Bingkai hantu dilumpuhkan';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.';
 

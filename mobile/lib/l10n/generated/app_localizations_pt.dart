@@ -9314,12 +9314,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Alternar quadro fantasma';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Quadro fantasma ativado';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Quadro fantasma desativado';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Seus clipes estão sincronizados com este som. Exclua-os para escolher outro.';
 

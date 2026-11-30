@@ -9353,12 +9353,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Geisterbild ein-/ausblenden';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Geisterbild aktiviert';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Geisterbild deaktiviert';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Deine Clips laufen synchron zu diesem Sound. Lösch sie, um einen anderen auszuwählen.';
 

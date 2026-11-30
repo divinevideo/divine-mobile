@@ -8767,12 +8767,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'ゴーストフレームを切り替え';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'ゴーストフレームを有効化';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'ゴーストフレームを無効化';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'クリップはこのサウンドに合わせて撮影されています。別のサウンドを選ぶには、クリップを削除してください。';
 

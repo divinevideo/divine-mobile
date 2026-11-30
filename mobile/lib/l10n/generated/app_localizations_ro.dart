@@ -9436,12 +9436,6 @@ class AppLocalizationsRo extends AppLocalizations {
       'Activează/dezactivează cadrul fantomă';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Cadru fantomă activat';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Cadru fantomă dezactivat';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Clipurile tale sunt sincronizate cu acest sunet. Șterge-le ca să alegi altul.';
 

@@ -9007,12 +9007,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'የGhost ፍሬም ሁኔታ ቀይር';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Ghost ፍሬም በርቷል';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Ghost ፍሬም ጠፍቷል';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'ክሊፖችዎ ከዚህ ድምፅ ጋር ተመሳስለዋል። ሌላ ድምፅ ለመምረጥ ክሊፖቹን ይሰርዙ።';
 

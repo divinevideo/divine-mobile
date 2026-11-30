@@ -9179,12 +9179,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Bật/tắt khung ma';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Đã bật khung ma';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Đã tắt khung ma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Các clip của bạn đã được đồng bộ với âm thanh này. Hãy xóa chúng để chọn âm thanh khác.';
 

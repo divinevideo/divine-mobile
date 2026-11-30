@@ -9228,12 +9228,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'تبديل الإطار الشبحي';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'الإطار الشبحي مفعّل';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'الإطار الشبحي معطل';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'المقاطع متزامنة مع هذا الصوت. لاختيار صوت آخر، يجب حذفها أولًا.';
 

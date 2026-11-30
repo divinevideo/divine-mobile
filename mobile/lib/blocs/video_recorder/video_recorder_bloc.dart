@@ -987,7 +987,7 @@ class VideoRecorderBloc
     // while the native camera rebinds. `_emitCameraSync` rebuilds the state
     // from scratch and drops this flag once the new lens is live; the
     // `finally` covers the early-return and error paths.
-    emit(state.copyWith(isSwitchingCamera: true));
+    emit(state.copyWith(isSwitchingCamera: true, isFlippingCamera: true));
     try {
       final success = await _cameraService.switchCamera();
       trace.switched(success: success);
@@ -1015,7 +1015,9 @@ class VideoRecorderBloc
       }
     } finally {
       if (!emit.isDone) {
-        emit(state.copyWith(isSwitchingCamera: false));
+        emit(
+          state.copyWith(isSwitchingCamera: false, isFlippingCamera: false),
+        );
       }
       trace.finish(lens: _cameraService.currentLens.name);
     }
@@ -3420,7 +3422,6 @@ class VideoRecorderBloc
       VideoRecorderBlocState(
         cameraRebuildCount: cameraRebuildCount ?? state.cameraRebuildCount,
         aspectRatio: aspectRatio ?? state.aspectRatio,
-        flashMode: DivineFlashMode.off,
         minZoomLevel: _cameraService.minZoomLevel,
         maxZoomLevel: _cameraService.maxZoomLevel,
         cameraSensorAspectRatio: _cameraService.cameraAspectRatio,

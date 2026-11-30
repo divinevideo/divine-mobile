@@ -9310,13 +9310,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превключване на призрачна рамка';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Рамката призрак е активирана';
-
-  @override
-  String get videoRecorderGhostFrameDisabled =>
-      'Призрачната рамка е деактивирана';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Клиповете ти са синхронизирани с този звук. Изтрий ги, за да избереш друг.';
 

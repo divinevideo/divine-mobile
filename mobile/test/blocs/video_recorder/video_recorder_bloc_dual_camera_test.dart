@@ -190,6 +190,20 @@ void main() {
         },
       );
 
+      test('rebinds the session without flagging a lens flip', () async {
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+        final states = <VideoRecorderBlocState>[];
+        final subscription = bloc.stream.listen(states.add);
+        addTearDown(subscription.cancel);
+
+        bloc.add(const VideoRecorderDualCameraToggled());
+        await pumpEventQueue();
+
+        expect(states.where((s) => s.isSwitchingCamera), isNotEmpty);
+        expect(states.where((s) => s.isFlippingCamera), isEmpty);
+      });
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'folds the capture rail as it turns dual-camera capture on',
         build: buildBloc,

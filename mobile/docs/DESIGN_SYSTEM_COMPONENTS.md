@@ -37,6 +37,10 @@ Complete dark-mode design system providing:
 |-----------|-------------|
 | `DivineIcon` | SVG icon component using `DivineIconName` enum. Supports custom size and color. |
 | `DivineIconName` | Enum with 170+ icon entries from Phosphor Icons (bold weight). Includes fill (`_fill`) and duotone (`_duo`) variants. |
+| `DivineIconSlash` | Strikes an icon through for a toggle whose icon shows when it is off; the slash draws in and out with a small pop when the state changes. `DivineIconButton` takes it through `slashed`. |
+| `DivineIconSwap` | Animates an icon change (by default the old icon shrinks out while the new one pops in); a custom `transitionBuilder` can stretch or cross-fade instead. |
+| `DivineIconSpin` | Turns an icon each time the action it stands for starts, such as a camera flip. `DivineIconButton` takes it through `spin` and `spinTurns`. |
+| `DivineIconWiggle` | Rocks or shakes an icon when the setting it shows changes, then lets it settle. |
 
 ### Checkboxes
 
@@ -128,6 +132,14 @@ DivineIconButton(
   type: DivineIconButtonType.secondary,
   size: DivineIconButtonSize.small,
   onPressed: () => context.pop(),
+)
+
+// Toggle whose icon shows its state: struck through while off
+DivineIconButton(
+  icon: DivineIconName.ghost,
+  semanticToggled: isGhostFrameOn,
+  slashed: !isGhostFrameOn,
+  onPressed: toggleGhostFrame,
 )
 ```
 

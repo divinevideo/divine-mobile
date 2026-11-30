@@ -9293,12 +9293,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'I-toggle ang ghost frame';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Naka-enable ang ghost frame';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Naka-disable ang ghost frame';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Naka-sync ang mga clip mo sa sound na ito. I-delete mo sila para pumili ng iba.';
 

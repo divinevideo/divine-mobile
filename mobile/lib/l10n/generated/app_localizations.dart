@@ -15459,18 +15459,6 @@ abstract class AppLocalizations {
   /// **'Toggle ghost frame'**
   String get videoRecorderToggleGhostFrameLabel;
 
-  /// No description provided for @videoRecorderGhostFrameEnabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Ghost frame enabled'**
-  String get videoRecorderGhostFrameEnabled;
-
-  /// No description provided for @videoRecorderGhostFrameDisabled.
-  ///
-  /// In en, this message translates to:
-  /// **'Ghost frame disabled'**
-  String get videoRecorderGhostFrameDisabled;
-
   /// Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted.
   ///
   /// In en, this message translates to:

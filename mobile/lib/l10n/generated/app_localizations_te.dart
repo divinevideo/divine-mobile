@@ -9485,12 +9485,6 @@ class AppLocalizationsTe extends AppLocalizations {
       'గోస్ట్ ఫ్రేమ్‌ని టోగుల్ చేయండి';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'ఘోస్ట్ ఫ్రేమ్ ప్రారంభించబడింది';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'ఘోస్ట్ ఫ్రేమ్ నిలిపివేయబడింది';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'మీ క్లిప్‌లు ఈ శబ్దంతో సింక్ అయ్యాయి. వేరే శబ్దాన్ని ఎంచుకోవడానికి వాటిని తొలగించండి.';
 

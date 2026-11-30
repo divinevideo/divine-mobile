@@ -9228,12 +9228,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'گھوسٹ فریم ٹوگل کریں';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'گھوسٹ فریم فعال';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'گھوسٹ فریم غیر فعال';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'آپ کے کلپس اس آواز کے ساتھ ہم آہنگ ہیں۔ دوسری آواز چننے کے لیے انہیں حذف کریں۔';
 

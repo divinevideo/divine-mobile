@@ -9439,12 +9439,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przełącz klatkę odniesienia';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Klatka odniesienia włączona';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Klatka odniesienia wyłączona';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Twoje klipy są zsynchronizowane z tym dźwiękiem. Usuń je, aby wybrać inny.';
 
