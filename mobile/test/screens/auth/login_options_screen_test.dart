@@ -22,6 +22,7 @@ import 'package:openvine/screens/auth/login_options_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
 import '../../helpers/scroll.dart';
@@ -74,7 +75,11 @@ void main() {
   Widget createTestWidget({
     String initialLocation = _loginOptionsPath,
     bool offerSocialSignIn = false,
+    bool sessionExpired = false,
   }) {
+    when(
+      () => mockAuthService.hasExpiredOAuthSession,
+    ).thenReturn(sessionExpired);
     mockSocialSignIn = _MockSocialSignInRepository();
     when(
       () => mockSocialSignIn.isAvailable(any()),
@@ -337,9 +342,11 @@ void main() {
     });
 
     group('social sign-in', () {
-      testWidgets('offers Apple and Google so a password-less account can '
-          'sign back in', (tester) async {
-        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+      testWidgets('offers Apple and Google after a session expired, so a '
+          'password-less account can sign back in', (tester) async {
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
         await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
@@ -347,20 +354,49 @@ void main() {
         expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
       });
 
-      testWidgets('shows no provider button where the device offers none', (
-        tester,
-      ) async {
-        await tester.pumpWidget(createTestWidget());
+      testWidgets('leaves Apple and Google to the welcome screen while the '
+          'session has not expired', (tester) async {
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
         await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.text(l10n.authContinueWithApple), findsNothing);
         expect(find.text(l10n.authContinueWithGoogle), findsNothing);
+        expect(find.byType(AuthTermsNotice), findsNothing);
+      });
+
+      testWidgets('shows no provider button where the device offers none', (
+        tester,
+      ) async {
+        await tester.pumpWidget(createTestWidget(sessionExpired: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsNothing);
+        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
+        expect(find.byType(AuthTermsNotice), findsNothing);
+      });
+
+      testWidgets('shows the age and terms notice above the provider buttons, '
+          'since a provider tap accepts them', (tester) async {
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.byType(AuthTermsNotice), findsOneWidget);
+        expect(
+          tester.getBottomLeft(find.byType(AuthTermsNotice)).dy,
+          lessThan(tester.getTopLeft(find.text(l10n.authContinueWithApple)).dy),
+        );
       });
 
       testWidgets('signs in with the tapped provider and locks the other '
           'options while it runs', (tester) async {
-        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpWidget(
+          createTestWidget(offerSocialSignIn: true, sessionExpired: true),
+        );
         await tester.pumpAndSettle();
 
         final l10n = lookupAppLocalizations(const Locale('en'));

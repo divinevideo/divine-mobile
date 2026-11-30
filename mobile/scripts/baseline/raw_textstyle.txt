@@ -15,7 +15,6 @@ lib/screens/auth/email_verification_screen.dart	10
 lib/screens/auth/login_options_screen.dart	4
 lib/screens/auth/nostr_connect_screen.dart	11
 lib/screens/auth/reset_password.dart	2
-lib/screens/auth/welcome_screen.dart	1
 lib/screens/comments/widgets/comment_item.dart	1
 lib/screens/comments/widgets/comments_empty_state.dart	2
 lib/screens/explore/widgets/explore_buffered_videos_banner.dart	1

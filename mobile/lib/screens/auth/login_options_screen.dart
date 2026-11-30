@@ -26,6 +26,7 @@ import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth/forgot_password_dialog.dart';
 import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
@@ -80,9 +81,15 @@ class LoginOptionsScreen extends ConsumerWidget {
         authenticated: authService.authStateStream.map(
           (_) => authService.isAuthenticated,
         ),
-        // An account made with Google or Apple has no password, so it signs
-        // back in here when its session expires.
-        child: const SocialSignInScope(child: _LoginOptionsView()),
+        child: SocialSignInScope(
+          child: _LoginOptionsView(
+            // An account made with Google or Apple has no password, and once
+            // its session expires the router keeps it off the welcome screen
+            // with the provider buttons, so it signs back in here. Everyone
+            // else reaches them on the welcome screen.
+            offerProviderSignIn: authService.hasExpiredOAuthSession,
+          ),
+        ),
       ),
     );
   }
@@ -148,7 +155,9 @@ class _CommitAutofillOnAuthenticatedState
 
 /// Sign-in screen — View that consumes [DivineAuthCubit] state.
 class _LoginOptionsView extends StatelessWidget {
-  const _LoginOptionsView();
+  const _LoginOptionsView({required this.offerProviderSignIn});
+
+  final bool offerProviderSignIn;
 
   @override
   Widget build(BuildContext context) {
@@ -188,7 +197,10 @@ class _LoginOptionsView extends StatelessWidget {
           child: BlocBuilder<DivineAuthCubit, DivineAuthState>(
             builder: (context, state) {
               if (state is DivineAuthFormState) {
-                return _SignInContent(state: state);
+                return _SignInContent(
+                  state: state,
+                  offerProviderSignIn: offerProviderSignIn,
+                );
               }
               return Center(
                 child: DivineCircularProgressIndicator(
@@ -205,9 +217,16 @@ class _LoginOptionsView extends StatelessWidget {
 
 /// Main content with email/password form and alternative login methods.
 class _SignInContent extends ConsumerStatefulWidget {
-  const _SignInContent({required this.state});
+  const _SignInContent({
+    required this.state,
+    required this.offerProviderSignIn,
+  });
 
   final DivineAuthFormState state;
+
+  /// Whether to show the Apple and Google buttons, under the age and terms
+  /// notice a provider tap accepts.
+  final bool offerProviderSignIn;
 
   @override
   ConsumerState<_SignInContent> createState() => _SignInContentState();
@@ -524,7 +543,8 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                 const Spacer(),
 
                 // Alternative login methods
-                SocialSignInButtons(enabled: !isDisabled),
+                if (widget.offerProviderSignIn)
+                  _SocialSignInSection(enabled: !isDisabled),
 
                 DivineButton(
                   type: .secondary,
@@ -574,6 +594,29 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
             ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// The Apple and Google buttons under the age and terms notice, since a tap
+/// records that acceptance. Renders nothing where no provider is offered.
+class _SocialSignInSection extends StatelessWidget {
+  const _SocialSignInSection({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final offersProviders = context.select(
+      (SocialSignInCubit cubit) => cubit.state.availableProviders.isNotEmpty,
+    );
+    if (!offersProviders) return const SizedBox.shrink();
+    return Column(
+      children: [
+        const AuthTermsNotice(),
+        const SizedBox(height: 16),
+        SocialSignInButtons(enabled: enabled),
       ],
     );
   }

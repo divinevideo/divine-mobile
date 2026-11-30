@@ -29,11 +29,11 @@ import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/auth/auth_hero_section.dart';
+import 'package:openvine/widgets/auth/auth_terms_notice.dart';
 import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/error_message.dart';
 import 'package:openvine/widgets/recovery_support_button.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 /// Welcome screen — Page that provides [WelcomeBloc] and auth state.
 class WelcomeScreen extends ConsumerWidget {
@@ -356,7 +356,7 @@ class _NewUserLayout extends StatelessWidget {
           const SizedBox(height: 8),
           const _Under16Choices(),
           const SizedBox(height: 16),
-          const _TermsNotice(),
+          const AuthTermsNotice(),
           const SizedBox(height: 20),
           if (openClassics != null) ...[
             DivineButton(
@@ -493,7 +493,7 @@ class _ReturningUserLayout extends StatelessWidget {
                 const SizedBox(height: 16),
               ],
 
-              const _TermsNotice(),
+              const AuthTermsNotice(),
 
               const SizedBox(height: 20),
 
@@ -701,94 +701,6 @@ class _AvatarWithSwitchButton extends StatelessWidget {
       name: displayName,
       placeholderSeed: pubkeyHex,
       size: _avatarSize,
-    );
-  }
-}
-
-/// Passive terms notice text with clickable links.
-class _TermsNotice extends StatefulWidget {
-  const _TermsNotice();
-
-  @override
-  State<_TermsNotice> createState() => _TermsNoticeState();
-}
-
-class _TermsNoticeState extends State<_TermsNotice> {
-  late final TapGestureRecognizer _termsRecognizer;
-  late final TapGestureRecognizer _privacyRecognizer;
-  late final TapGestureRecognizer _safetyRecognizer;
-  late final TapGestureRecognizer _ageAuthorizationRecognizer;
-
-  Future<void> _openUrl(String urlString) async {
-    final uri = Uri.parse(urlString);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _termsRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/terms');
-    _privacyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/privacy');
-    _safetyRecognizer = TapGestureRecognizer()
-      ..onTap = () => _openUrl('https://divine.video/safety');
-    _ageAuthorizationRecognizer = TapGestureRecognizer()
-      ..onTap = () => context.push(MinorAccountReviewScreen.pathFor());
-  }
-
-  @override
-  void dispose() {
-    _termsRecognizer.dispose();
-    _privacyRecognizer.dispose();
-    _safetyRecognizer.dispose();
-    _ageAuthorizationRecognizer.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final linkStyle = TextStyle(
-      color: context.vineColors.primaryText,
-      decoration: TextDecoration.underline,
-      decorationColor: context.vineColors.accentPositive,
-    );
-
-    return RichText(
-      textAlign: TextAlign.center,
-      textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
-        children: [
-          TextSpan(text: context.l10n.authTermsPrefix),
-          TextSpan(
-            text: context.l10n.authTermsAgeAuthorizationCta,
-            style: linkStyle,
-            recognizer: _ageAuthorizationRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAfterAgeAuthorization),
-          TextSpan(
-            text: context.l10n.authTermsOfService,
-            style: linkStyle,
-            recognizer: _termsRecognizer,
-          ),
-          const TextSpan(text: ', '),
-          TextSpan(
-            text: context.l10n.authPrivacyPolicy,
-            style: linkStyle,
-            recognizer: _privacyRecognizer,
-          ),
-          TextSpan(text: context.l10n.authTermsAnd),
-          TextSpan(
-            text: context.l10n.authSafetyStandards,
-            style: linkStyle,
-            recognizer: _safetyRecognizer,
-          ),
-          const TextSpan(text: '.'),
-        ],
-      ),
     );
   }
 }
