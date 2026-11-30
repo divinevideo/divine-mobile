@@ -117,6 +117,8 @@ The example shows one day. A real body has all 30.
   - `public`: the service checks public Nostr events.
   - `app`: the app reports the quest through `/reports`.
   - `referral`: an invited friend joins and finishes their own day 1.
+
+  `confirmation` tells the app how to help complete the day, not the only way it can be completed. The service may also mark a day `done` from other evidence. For example, an invite day confirmed by `app` is done when the app reports the share, or when a friend the account invited finishes their own day 1, whichever comes first.
 - **`state`.** One of `locked`, `open` or `done`.
 - **`completedAt` / `onTime`.** A done quest carries its completion timestamp and whether it was completed on its own day. Incomplete quests have no completion timestamp and their on-time flag is false.
 - **`current` / `target`.** Present for counted quests.
