@@ -35,11 +35,25 @@ void main() {
         )
         .opacity;
 
-    testWidgets('shows only the current icon at rest', (tester) async {
+    /// At rest the icon has neither, so it keeps no compositing layer.
+    void expectDrawnAsIs(Key key) {
+      expect(
+        find.ancestor(of: find.byKey(key), matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: find.byKey(key), matching: find.byType(Transform)),
+        findsNothing,
+      );
+    }
+
+    testWidgets('shows only the current icon, as it is, at rest', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildSubject(swapKey: 'a', child: oldIcon));
 
       expect(find.byKey(const Key('old')), findsOneWidget);
-      expect(opacityOf(tester, const Key('old')), 1);
+      expectDrawnAsIs(const Key('old'));
     });
 
     testWidgets('fades the old icon out while the new one comes in', (
@@ -55,7 +69,24 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('old')), findsNothing);
-      expect(opacityOf(tester, const Key('new')), 1);
+      expect(find.byKey(const Key('new')), findsOneWidget);
+      expectDrawnAsIs(const Key('new'));
+    });
+
+    testWidgets("keeps the current icon's state through a swap", (
+      tester,
+    ) async {
+      var created = 0;
+      await tester.pumpWidget(
+        buildSubject(swapKey: 'a', child: _CountsStates(() => created++)),
+      );
+      await tester.pumpWidget(
+        buildSubject(swapKey: 'b', child: _CountsStates(() => created++)),
+      );
+      await tester.pumpAndSettle();
+
+      // One for the icon showing throughout, one for the copy fading out.
+      expect(created, 2);
     });
 
     testWidgets('updates the icon in place under the same key', (
@@ -79,27 +110,56 @@ void main() {
 
       expect(tester.hasRunningAnimations, isFalse);
       expect(find.byKey(const Key('old')), findsNothing);
-      expect(opacityOf(tester, const Key('new')), 1);
+      expectDrawnAsIs(const Key('new'));
     });
 
     testWidgets('draws both sides through a custom transition', (
       tester,
     ) async {
-      final calls = <(Key?, bool)>[];
-      Widget record(Widget child, double progress, {required bool incoming}) {
-        calls.add((child.key, incoming));
-        return child;
-      }
+      Widget tag(Widget child, double progress, {required bool incoming}) =>
+          KeyedSubtree(key: ValueKey(incoming ? 'in' : 'out'), child: child);
 
       await tester.pumpWidget(
-        buildSubject(swapKey: 'a', child: oldIcon, transitionBuilder: record),
+        buildSubject(swapKey: 'a', child: oldIcon, transitionBuilder: tag),
       );
       await tester.pumpWidget(
-        buildSubject(swapKey: 'b', child: newIcon, transitionBuilder: record),
+        buildSubject(swapKey: 'b', child: newIcon, transitionBuilder: tag),
       );
 
-      expect(calls, contains((const Key('old'), false)));
-      expect(calls, contains((const Key('new'), true)));
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('out')),
+          matching: find.byKey(const Key('old')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('in')),
+          matching: find.byKey(const Key('new')),
+        ),
+        findsOneWidget,
+      );
     });
   });
+}
+
+class _CountsStates extends StatefulWidget {
+  const _CountsStates(this.onCreate);
+
+  final VoidCallback onCreate;
+
+  @override
+  State<_CountsStates> createState() => _CountsStatesState();
+}
+
+class _CountsStatesState extends State<_CountsStates> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onCreate();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(dimension: 24);
 }

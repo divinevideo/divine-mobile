@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 /// Draws one side of a [DivineIconSwap] at [progress], which runs from 0
 /// when the swap starts to 1 when it ends.
 ///
-/// Called for the [incoming] icon and for the outgoing one. At rest only the
-/// current icon is drawn, at a [progress] of 1.
+/// Called for the [incoming] icon and for the outgoing one while a swap runs.
+/// At rest the current icon is drawn as it is, without this builder, so the
+/// opacity and transform it adds exist only during the swap.
 typedef DivineIconSwapTransitionBuilder =
     Widget Function(Widget child, double progress, {required bool incoming});
 
@@ -19,8 +20,8 @@ typedef DivineIconSwapTransitionBuilder =
 ///
 /// ```dart
 /// DivineIconSwap(
-///   swapKey: flashMode,
-///   child: DivineIcon(icon: flashMode.icon, color: VineTheme.whiteText),
+///   swapKey: icon,
+///   child: DivineIcon(icon: icon, color: VineTheme.whiteText),
 /// )
 /// ```
 class DivineIconSwap extends StatefulWidget {
@@ -81,6 +82,10 @@ class _DivineIconSwapState extends State<DivineIconSwap>
   /// The icon on its way out, while a swap runs.
   Widget? _outgoing;
 
+  /// Keeps the current icon's state when the swap wraps it in, or unwraps it
+  /// from, the transition.
+  final GlobalKey _currentKey = GlobalKey();
+
   @override
   void didUpdateWidget(DivineIconSwap oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -102,35 +107,40 @@ class _DivineIconSwapState extends State<DivineIconSwap>
 
   @override
   Widget build(BuildContext context) {
+    final current = KeyedSubtree(key: _currentKey, child: widget.child);
+    final outgoing = _outgoing;
+    // At rest the icon goes without the transition: even an Opacity of 1
+    // keeps a compositing layer. The Stack stays, so it is laid out the same.
+    if (outgoing == null) return _stack([current]);
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, _) {
         final progress = _controller.value;
-        final outgoing = _outgoing;
-        return Stack(
-          alignment: Alignment.center,
-          clipBehavior: Clip.none,
-          children: [
-            if (outgoing != null)
-              KeyedSubtree(
-                key: const ValueKey('outgoing'),
-                child: widget.transitionBuilder(
-                  outgoing,
-                  progress,
-                  incoming: false,
-                ),
-              ),
-            KeyedSubtree(
-              key: const ValueKey('incoming'),
-              child: widget.transitionBuilder(
-                widget.child,
-                progress,
-                incoming: true,
-              ),
+        return _stack([
+          KeyedSubtree(
+            key: const ValueKey('outgoing'),
+            child: widget.transitionBuilder(
+              outgoing,
+              progress,
+              incoming: false,
             ),
-          ],
-        );
+          ),
+          KeyedSubtree(
+            key: const ValueKey('incoming'),
+            child: widget.transitionBuilder(
+              current,
+              progress,
+              incoming: true,
+            ),
+          ),
+        ]);
       },
     );
   }
+
+  static Widget _stack(List<Widget> children) => Stack(
+    alignment: Alignment.center,
+    clipBehavior: Clip.none,
+    children: children,
+  );
 }
