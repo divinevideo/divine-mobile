@@ -22,6 +22,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:sounds_repository/src/sound_library_api_client.dart';
 import 'package:sounds_repository/src/sound_search_page_exception.dart';
+import 'package:sounds_repository/src/video_sound_query.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// One page of a sound list from Funnelcake's sound index: its sounds, in
@@ -83,6 +84,13 @@ typedef SoundSearchResults = ({
   SoundSearchRelays relays,
   Map<String, int> usageCounts,
   String? nextCursor,
+});
+
+/// Sounds suggested for a video, best first, with Funnelcake's count of the
+/// videos using each, keyed by event id.
+typedef VideoSoundMatches = ({
+  List<AudioEvent> sounds,
+  Map<String, int> usageCounts,
 });
 
 /// Repository for managing audio events (Kind 1063) for audio reuse.
@@ -1228,6 +1236,107 @@ class SoundsRepository {
     usageCounts: const <String, int>{},
     nextCursor: null,
   );
+
+  /// How many sounds [fetchSoundsForVideo] suggests at most.
+  static const maxVideoSoundMatches = 12;
+
+  /// With fewer music matches than this for all of a video's moods,
+  /// [fetchSoundsForVideo] also searches its first two.
+  @visibleForTesting
+  static const minMoodMatches = 6;
+
+  /// How many sounds named after a video's subject [fetchSoundsForVideo]
+  /// mixes in, at most.
+  @visibleForTesting
+  static const maxSubjectMatches = 3;
+
+  /// Sounds that suit the video [query] describes, at most
+  /// [maxVideoSoundMatches].
+  ///
+  /// Music whose tags carry the video's moods comes first. The sound
+  /// library tags its music with a few feel words each, so all of them
+  /// together can match only a handful; then the first two moods are
+  /// searched too and their matches follow. Up to [maxSubjectMatches] sounds
+  /// found by the query's subject, often a community sound titled after it,
+  /// are mixed in as every third sound.
+  ///
+  /// Each search is [searchSounds]'s, relay fallback included, so the
+  /// answer may be empty but is not an error for a search Funnelcake could
+  /// not answer.
+  Future<VideoSoundMatches> fetchSoundsForVideo(VideoSoundQuery query) async {
+    final subject = query.subject;
+    final (music, named) = await (
+      _musicForMoods(query.moods),
+      subject == null
+          ? Future.value(_noVideoMatches)
+          : _searchForVideo(subject, limit: maxSubjectMatches * 2),
+    ).wait;
+
+    final musicIds = {for (final sound in music.sounds) sound.id};
+    final namedSounds = named.sounds
+        .where((sound) => !musicIds.contains(sound.id))
+        .take(maxSubjectMatches)
+        .toList();
+    final sounds = <AudioEvent>[];
+    var nextMusic = 0;
+    var nextNamed = 0;
+    while (sounds.length < maxVideoSoundMatches) {
+      final namedTurn = sounds.length % 3 == 2;
+      if (nextNamed < namedSounds.length &&
+          (namedTurn || nextMusic >= music.sounds.length)) {
+        sounds.add(namedSounds[nextNamed++]);
+      } else if (nextMusic < music.sounds.length) {
+        sounds.add(music.sounds[nextMusic++]);
+      } else {
+        break;
+      }
+    }
+    return (
+      sounds: List<AudioEvent>.unmodifiable(sounds),
+      usageCounts: {...named.usageCounts, ...music.usageCounts},
+    );
+  }
+
+  static const VideoSoundMatches _noVideoMatches = (
+    sounds: <AudioEvent>[],
+    usageCounts: <String, int>{},
+  );
+
+  /// Music with all of [moods], then with the first two when that finds
+  /// fewer than [minMoodMatches].
+  Future<VideoSoundMatches> _musicForMoods(List<String> moods) async {
+    final all = await _searchForVideo(
+      moods.join(' '),
+      kind: SoundKind.music,
+      limit: maxVideoSoundMatches,
+    );
+    if (moods.length <= 2 || all.sounds.length >= minMoodMatches) return all;
+    final wider = await _searchForVideo(
+      moods.take(2).join(' '),
+      kind: SoundKind.music,
+      limit: maxVideoSoundMatches,
+    );
+    final found = {for (final sound in all.sounds) sound.id};
+    return (
+      sounds: [
+        ...all.sounds,
+        ...wider.sounds.where((sound) => found.add(sound.id)),
+      ],
+      usageCounts: {...wider.usageCounts, ...all.usageCounts},
+    );
+  }
+
+  /// The first page [searchSounds] finds for [query]. It never fails for
+  /// want of an answer: without Funnelcake it searches the relays, and a
+  /// relay that fails leaves fewer sounds rather than an error.
+  Future<VideoSoundMatches> _searchForVideo(
+    String query, {
+    required int limit,
+    SoundKind? kind,
+  }) async {
+    final results = await searchSounds(query, kind: kind, limit: limit);
+    return (sounds: results.sounds, usageCounts: results.usageCounts);
+  }
 
   /// Fetch a specific sound by event ID.
   ///

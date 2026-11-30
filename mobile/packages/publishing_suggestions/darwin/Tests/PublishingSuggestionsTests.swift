@@ -112,6 +112,19 @@ struct PublishingSuggestionsTests {
     precondition(labels.count == 3, "Only the first three frames should be decoded")
     let emptyLabels = try PublishingFrameLabels.classify(frames: [])
     precondition(emptyLabels.isEmpty)
+
+    // Frame labels run with no system language model, on an old OS too.
+    let scored = await invoke(plugin, "labels", ["frames": [
+      FlutterStandardTypedData(bytes: png),
+    ]]) as? [[String: Any]]
+    precondition(scored != nil, "Labels must answer without a language model")
+    precondition(scored!.allSatisfy {
+      $0["label"] is String && ($0["confidence"] as? Double ?? 0) >= 0.3
+    })
+    let badFrame = await invoke(plugin, "labels", ["frames": [
+      FlutterStandardTypedData(bytes: Data("invalid image".utf8)),
+    ]]) as? FlutterError
+    precondition(badFrame?.code == "unavailable")
     print("Publishing suggestions native tests passed")
   }
 }

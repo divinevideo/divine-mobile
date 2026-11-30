@@ -21,6 +21,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
 import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/paged_sounds.dart';
 import 'package:openvine/models/saved_sound.dart';
@@ -119,6 +120,9 @@ Finder _divineIcon(DivineIconName name) =>
 class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
 class _MockSoundsRepository extends Mock implements SoundsRepository {}
+
+class _MockVideoSoundMatchCubit extends MockCubit<VideoSoundMatchState>
+    implements VideoSoundMatchCubit {}
 
 class _MockSongCatalogRepository extends Mock
     implements SongCatalogRepository {}
@@ -230,6 +234,7 @@ void main() {
       ValueSetter<AudioEvent?>? onPicked,
       List<GoRouterState>? openedSoundPages,
       SongCatalogRepository? songCatalog,
+      VideoSoundMatchCubit? videoSoundMatch,
     }) {
       final blocklist = _MockContentBlocklistRepository();
       when(() => blocklist.currentState).thenAnswer(
@@ -272,6 +277,7 @@ void main() {
                 pickAudioFile: pickAudioFile,
                 localAudioImportService: localAudioImportService,
                 telemetry: telemetry,
+                videoSoundMatch: videoSoundMatch,
               ),
             ),
             // What a host lays out below the picker, as the recorder does its
@@ -1183,6 +1189,85 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+    });
+
+    group('Sounds that fit the video', () {
+      Widget buildMatching(VideoSoundMatchState match) {
+        final cubit = _MockVideoSoundMatchCubit();
+        whenListen(
+          cubit,
+          const Stream<VideoSoundMatchState>.empty(),
+          initialState: match,
+        );
+        return buildWidget(
+          trendingSoundsAsync: const AsyncValue.data([]),
+          forYouSounds: [
+            _createTestAudioEvent(id: 'followed', title: 'Followed beat'),
+            _createTestAudioEvent(id: 'match-2', title: 'Wagging tail'),
+          ],
+          videoSoundMatch: cubit,
+        );
+      }
+
+      double top(WidgetTester tester, Finder finder) =>
+          tester.getTopLeft(finder).dy;
+
+      testWidgets('lead For you, as part of its list', (tester) async {
+        await tester.pumpWidget(
+          buildMatching(
+            VideoSoundMatchState(
+              status: VideoSoundMatchStatus.success,
+              sounds: [
+                _createTestAudioEvent(id: 'match-1', title: 'Puppy bounce'),
+                _createTestAudioEvent(id: 'match-2', title: 'Wagging tail'),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final puppy = find.text('Puppy bounce');
+        final wagging = find.text('Wagging tail');
+        expect(top(tester, puppy), lessThan(top(tester, wagging)));
+        expect(
+          top(tester, wagging),
+          lessThan(top(tester, find.text('Followed beat'))),
+        );
+        // A followed sound that also fits is listed once, with the matches.
+        expect(wagging, findsOneWidget);
+      });
+
+      testWidgets('are held a place while they are still being found', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildMatching(
+            const VideoSoundMatchState(status: VideoSoundMatchStatus.loading),
+          ),
+        );
+        // For you loads first; the placeholders shimmer, so nothing settles.
+        await tester.pump();
+        await tester.pump();
+
+        final placeholders = find.bySubtype<Skeletonizer>();
+        expect(placeholders, findsOneWidget);
+        expect(
+          top(tester, placeholders),
+          lessThan(top(tester, find.text('Followed beat'))),
+        );
+      });
+
+      testWidgets('leave For you as it is when none fit', (tester) async {
+        await tester.pumpWidget(
+          buildMatching(
+            const VideoSoundMatchState(status: VideoSoundMatchStatus.none),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.bySubtype<Skeletonizer>(), findsNothing);
+        expect(find.byType(AudioListTile), findsNWidgets(2));
       });
     });
 
