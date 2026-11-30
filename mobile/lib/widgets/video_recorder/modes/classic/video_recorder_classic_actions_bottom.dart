@@ -9,12 +9,6 @@ import 'package:openvine/l10n/l10n.dart';
 class VideoRecorderClassicActionsBottom extends StatelessWidget {
   const VideoRecorderClassicActionsBottom({super.key});
 
-  void _showSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(DivineSnackbarContainer.snackBar(message));
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -23,6 +17,7 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
         isRecording: b.state.isRecording,
         hasRecordingInFlight: b.state.hasRecordingInFlight,
         canSwitchCamera: b.state.canSwitchCamera,
+        isSwitchingCamera: b.state.isSwitchingCamera,
         isFrontCamera: b.state.isFrontCamera,
         showGridLines: b.state.showGridLines,
         showLastClipOverlay: b.state.showLastClipOverlay,
@@ -42,6 +37,9 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
           children: [
             DivineIconButton(
               icon: .arrowsCounterClockwise,
+              // Turns the way its arrows point as soon as the switch starts.
+              spin: state.isSwitchingCamera,
+              spinTurns: -0.5,
               semanticLabel: l10n.videoRecorderSwitchCameraLabel,
               semanticIdentifier: SemanticIds.cameraSwitchCameraButton,
               semanticValue: DivineCameraLens.allCamerasFaceUser
@@ -65,6 +63,7 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
               semanticLabel: l10n.videoRecorderToggleGridLabel,
               semanticIdentifier: SemanticIds.cameraGridButton,
               semanticToggled: state.showGridLines,
+              slashed: !state.showGridLines,
               size: .small,
               type: .ghostSecondary,
               onPressed: () => context.read<VideoRecorderBloc>().add(
@@ -79,18 +78,9 @@ class VideoRecorderClassicActionsBottom extends StatelessWidget {
               slashed: !state.showLastClipOverlay,
               size: .small,
               type: .ghostSecondary,
-              onPressed: () {
-                final enabled = !state.showLastClipOverlay;
-                context.read<VideoRecorderBloc>().add(
-                  const VideoRecorderShowLastClipOverlayToggled(),
-                );
-                _showSnackBar(
-                  context,
-                  enabled
-                      ? l10n.videoRecorderGhostFrameEnabled
-                      : l10n.videoRecorderGhostFrameDisabled,
-                );
-              },
+              onPressed: () => context.read<VideoRecorderBloc>().add(
+                const VideoRecorderShowLastClipOverlayToggled(),
+              ),
             ),
           ],
         ),

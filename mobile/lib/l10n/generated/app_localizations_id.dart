@@ -9085,12 +9085,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Ganti frame hantu';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Frame hantu diaktifkan';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Frame hantu dinonaktifkan';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip kamu sudah disinkronkan dengan suara ini. Hapus klipnya untuk memilih suara lain.';
 

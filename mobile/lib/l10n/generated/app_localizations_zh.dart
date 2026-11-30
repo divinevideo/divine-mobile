@@ -8636,12 +8636,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => '切换洋葱皮';
 
   @override
-  String get videoRecorderGhostFrameEnabled => '洋葱皮已开启';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => '洋葱皮已关闭';
-
-  @override
   String get videoRecorderSoundLockedHint => '你的片段已与这个声音同步。删除片段即可选择其他声音。';
 
   @override

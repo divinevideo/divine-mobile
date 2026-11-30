@@ -30,6 +30,7 @@ void main() {
       String? semanticIdentifier,
       String? semanticLongPressHint,
       bool? slashed,
+      bool? spin,
       ThemeData? theme,
     }) {
       return MaterialApp(
@@ -51,6 +52,8 @@ void main() {
               semanticIdentifier: semanticIdentifier,
               semanticLongPressHint: semanticLongPressHint,
               slashed: slashed,
+              spin: spin,
+              spinTurns: -0.5,
             ),
           ),
         ),
@@ -92,6 +95,21 @@ void main() {
         await tester.pumpWidget(buildTestWidget(onPressed: () {}));
 
         expect(find.byType(DivineIconSlash), findsNothing);
+        expect(find.byType(DivineIconSpin), findsNothing);
+      });
+
+      testWidgets('spins the icon by spinTurns when spin is set', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(onPressed: () {}, spin: false),
+        );
+
+        final spinner = tester.widget<DivineIconSpin>(
+          find.byType(DivineIconSpin),
+        );
+        expect(spinner.spin, isFalse);
+        expect(spinner.turns, -0.5);
       });
 
       testWidgets('applies semantic label', (tester) async {

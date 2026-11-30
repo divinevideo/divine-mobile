@@ -9291,13 +9291,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Mostra/nascondi fotogramma fantasma';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Fotogramma fantasma attivato';
-
-  @override
-  String get videoRecorderGhostFrameDisabled =>
-      'Fotogramma fantasma disattivato';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Le tue clip sono sincronizzate con questo suono. Eliminale per sceglierne un altro.';
 

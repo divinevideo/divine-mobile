@@ -14,10 +14,13 @@ enum DivineFlashMode {
   /// Flash off mode.
   off;
 
-  /// Icon representing the flash mode.
+  /// Glyph representing the flash mode.
+  ///
+  /// Off shares the bolt with torch: the control strikes it through, so
+  /// turning the flash on and off animates the slash rather than swapping
+  /// glyphs.
   DivineIconName get icon => switch (this) {
-    .off => .lightningSlash,
-    .torch => .lightning,
+    .off || .torch => .lightning,
     .auto => .lightningA,
   };
 }

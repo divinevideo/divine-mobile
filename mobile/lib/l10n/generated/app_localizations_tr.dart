@@ -9095,12 +9095,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Hayalet kareyi değiştir';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Hayalet kare etkin';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Hayalet kare devre dışı';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Kliplerin bu sesle senkronize. Başka bir ses seçmek için onları sil.';
 

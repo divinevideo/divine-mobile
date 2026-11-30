@@ -2644,8 +2644,6 @@
   "videoRecorderZoomLevelLabel": "Zoomer à {zoom}×",
   "videoRecorderToggleGridLabel": "Afficher/masquer la grille",
   "videoRecorderToggleGhostFrameLabel": "Afficher/masquer le cadre fantôme",
-  "videoRecorderGhostFrameEnabled": "Cadre fantôme activé",
-  "videoRecorderGhostFrameDisabled": "Cadre fantôme désactivé",
   "videoRecorderSoundLockedHint": "Tes clips sont synchronisés avec ce son. Supprime-les pour en choisir un autre.",
   "videoRecorderClipDeletedMessage": "Clip déplacé vers la corbeille",
   "videoRecorderClipUndoLabel": "Annuler",

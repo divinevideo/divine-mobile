@@ -9318,12 +9318,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Afficher/masquer le cadre fantôme';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Cadre fantôme activé';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Cadre fantôme désactivé';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Tes clips sont synchronisés avec ce son. Supprime-les pour en choisir un autre.';
 

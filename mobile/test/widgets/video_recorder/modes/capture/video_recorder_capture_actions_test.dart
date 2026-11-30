@@ -55,6 +55,7 @@ void main() {
       TimerDuration timerDuration = TimerDuration.off,
       model.AspectRatio aspectRatio = model.AspectRatio.vertical,
       bool canSwitchCamera = true,
+      bool isSwitchingCamera = false,
       bool isFrontCamera = false,
       bool hasFlash = true,
       bool showGridLines = false,
@@ -85,6 +86,7 @@ void main() {
           timerDuration: timerDuration,
           aspectRatio: aspectRatio,
           canSwitchCamera: canSwitchCamera,
+          isSwitchingCamera: isSwitchingCamera,
           isFrontCamera: isFrontCamera,
           hasFlash: hasFlash,
           showGridLines: showGridLines,
@@ -947,33 +949,86 @@ void main() {
       });
     });
 
+    // The icons show each setting at a glance; the ghost frame in particular
+    // has nothing to draw until the first clip is taken.
+    group('icon state', () {
+      bool isSlashed(WidgetTester tester, String label) => tester
+          .widget<DivineIconSlash>(
+            find.descendant(
+              of: findByTooltip(label),
+              matching: find.byType(DivineIconSlash),
+            ),
+          )
+          .slashed;
+
+      testWidgets('strikes through the settings that are off', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.off,
+            isDualCameraSupported: true,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderToggleDualCameraLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isTrue, reason: label);
+        }
+      });
+
+      testWidgets('shows the settings that are on without a slash', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            flashMode: DivineFlashMode.torch,
+            showGridLines: true,
+            showLastClipOverlay: true,
+            isVideoStabilizationSupported: true,
+            videoStabilizationMode: DivineVideoStabilizationMode.standard,
+            availableVideoStabilizationModes: const [
+              DivineVideoStabilizationMode.off,
+              DivineVideoStabilizationMode.standard,
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          l10n.videoRecorderToggleFlashLabel,
+          l10n.videoRecorderToggleGridLabel,
+          l10n.videoRecorderToggleGhostFrameLabel,
+          l10n.videoRecorderStabilizationLabel,
+        ]) {
+          expect(isSlashed(tester, label), isFalse, reason: label);
+        }
+      });
+
+      testWidgets('spins the flip arrows while the camera switches', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isSwitchingCamera: true));
+        await tester.pumpAndSettle();
+
+        final spin = tester.widget<DivineIconSpin>(
+          find.descendant(
+            of: findByTooltip(l10n.videoRecorderSwitchCameraLabel),
+            matching: find.byType(DivineIconSpin),
+          ),
+        );
+        expect(spin.spin, isTrue);
+      });
+    });
+
     group('ghost frame button', () {
-      // Until the first clip is taken there is no ghost to see, so the icon
-      // is the only sign of whether it is on.
-      testWidgets('strikes the ghost through while it is off', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildWidget());
-        await tester.pumpAndSettle();
-
-        expect(
-          tester.widget<DivineIconSlash>(find.byType(DivineIconSlash)).slashed,
-          isTrue,
-        );
-      });
-
-      testWidgets('shows the ghost without a slash while it is on', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildWidget(showLastClipOverlay: true));
-        await tester.pumpAndSettle();
-
-        expect(
-          tester.widget<DivineIconSlash>(find.byType(DivineIconSlash)).slashed,
-          isFalse,
-        );
-      });
-
       // The ghost is the raw take, so over the keyed viewfinder it would show
       // the bare backdrop.
       testWidgets('is hidden while the color mask is on', (tester) async {
@@ -988,9 +1043,10 @@ void main() {
         );
       });
 
+      // The slash on the icon shows the new state, so no snackbar repeats it.
       testWidgets(
-        'tap dispatches $VideoRecorderShowLastClipOverlayToggled and '
-        'confirms it',
+        'tap dispatches $VideoRecorderShowLastClipOverlayToggled without a '
+        'snackbar',
         (tester) async {
           await tester.pumpWidget(buildWidget());
           await tester.pumpAndSettle();
@@ -1005,10 +1061,7 @@ void main() {
               const VideoRecorderShowLastClipOverlayToggled(),
             ),
           ).called(1);
-          expect(
-            find.text(l10n.videoRecorderGhostFrameEnabled),
-            findsOneWidget,
-          );
+          expect(find.byType(SnackBar), findsNothing);
         },
       );
     });

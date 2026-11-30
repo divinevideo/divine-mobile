@@ -9176,12 +9176,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderToggleGhostFrameLabel => 'Växla spökram';
 
   @override
-  String get videoRecorderGhostFrameEnabled => 'Spökram aktiverad';
-
-  @override
-  String get videoRecorderGhostFrameDisabled => 'Spökram inaktiverad';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Dina klipp är synkade till det här ljudet. Radera dem för att välja ett annat.';
 
