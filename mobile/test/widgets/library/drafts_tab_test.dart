@@ -1,6 +1,8 @@
 // ABOUTME: Tests for DraftsTab widget
 // ABOUTME: Verifies drafts list, loading, error, and empty states
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -512,6 +514,118 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(() => conversionCubit.convert('draft1')).called(1);
+      });
+    });
+
+    // Any write to the drafts table reloads the list, and the reload's
+    // spinner replaces the list the options sheet was opened from. The
+    // actions must still run once the sheet closes (Crashlytics
+    // a8c821212ea690bd4ecf96e4a9d696c9).
+    group('when the list reloads behind the options sheet', () {
+      Future<StreamController<DraftsLibraryState>> pumpWithOptionsOpen(
+        WidgetTester tester,
+        DraftSummary draft, {
+        _RecordingPublisher? publisher,
+      }) async {
+        final states = StreamController<DraftsLibraryState>();
+        addTearDown(states.close);
+        whenListen(
+          mockBloc,
+          states.stream,
+          initialState: DraftsLibraryLoaded(drafts: [draft]),
+        );
+        await tester.pumpWidget(buildWidget(publisher: publisher));
+        await tester.tap(find.byType(IconButton));
+        await tester.pumpAndSettle();
+        return states;
+      }
+
+      Future<void> reloadList(
+        WidgetTester tester,
+        StreamController<DraftsLibraryState> states,
+        DraftSummary draft,
+      ) async {
+        // One pump delivers each state, the next builds it.
+        states.add(const DraftsLibraryLoading());
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(CustomScrollView), findsNothing);
+        states.add(DraftsLibraryLoaded(drafts: [draft]));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('still converts the draft to a clip', (tester) async {
+        final draft = createDraft(id: 'draft1');
+        when(() => conversionCubit.convert(any())).thenAnswer((_) async {});
+        final states = await pumpWithOptionsOpen(tester, draft);
+
+        await reloadList(tester, states, draft);
+        await tester.tap(find.text(en.libraryDraftActionConvertToClip));
+        await tester.pumpAndSettle();
+
+        verify(() => conversionCubit.convert('draft1')).called(1);
+      });
+
+      testWidgets('still duplicates the draft', (tester) async {
+        final draft = createDraft(id: 'draft1', title: 'My Project');
+        final states = await pumpWithOptionsOpen(tester, draft);
+
+        await reloadList(tester, states, draft);
+        await tester.tap(find.text(en.libraryDraftActionDuplicate));
+        await tester.pumpAndSettle();
+
+        verify(
+          () => mockBloc.add(
+            DraftsLibraryDuplicateRequested(
+              'draft1',
+              newTitle: en.libraryDraftCopyTitle('My Project', 1),
+            ),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('still asks before deleting the draft', (tester) async {
+        final draft = createDraft(id: 'draft1');
+        final states = await pumpWithOptionsOpen(tester, draft);
+
+        await reloadList(tester, states, draft);
+        await tester.tap(find.text(en.libraryDraftActionDelete));
+        await tester.pumpAndSettle();
+
+        expect(find.text(en.libraryDeleteDraftTitle), findsOneWidget);
+      });
+
+      testWidgets('still publishes a draft whose load outlasts the reload', (
+        tester,
+      ) async {
+        final publisher = _RecordingPublisher();
+        final draft = createDraft(id: 'draft1');
+        final full = DivineVideoDraft.create(
+          id: 'draft1',
+          clips: [_createTestClip()],
+          title: 'Test Draft',
+          description: '',
+          hashtags: {},
+          selectedApproach: 'video',
+        );
+        final load = Completer<DivineVideoDraft?>();
+        when(
+          () => mockBloc.loadDraftForPost('draft1'),
+        ).thenAnswer((_) => load.future);
+        final states = await pumpWithOptionsOpen(
+          tester,
+          draft,
+          publisher: publisher,
+        );
+
+        await tester.tap(find.text(en.libraryDraftActionPost));
+        await tester.pumpAndSettle();
+        await reloadList(tester, states, draft);
+        load.complete(full);
+        await tester.pumpAndSettle();
+
+        expect(publisher.published, [same(full)]);
       });
     });
 
