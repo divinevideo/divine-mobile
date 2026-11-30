@@ -202,6 +202,7 @@ internal class AudioOverlayManager(
                     val targetMs = entry.correctionSeekMs(
                         expectedMs = expectedAudioMs,
                         actualMs = actualMs,
+                        loadedToMs = loadedToMs(entry.player),
                         thresholdMs = DRIFT_THRESHOLD_MS,
                     )
                     if (targetMs != null) {
@@ -276,6 +277,20 @@ internal class AudioOverlayManager(
         ).minOrNull()
     }
 
+    /**
+     * How far [player]'s file is loaded ahead of its playhead, or
+     * [Long.MAX_VALUE] once it is loaded to its end.
+     */
+    private fun loadedToMs(player: ExoPlayer): Long {
+        val bufferedMs = player.bufferedPosition
+        val durationMs = player.duration
+        return if (durationMs != C.TIME_UNSET && bufferedMs >= durationMs) {
+            Long.MAX_VALUE
+        } else {
+            bufferedMs
+        }
+    }
+
     private fun ensureFadeTicker() {
         if (overlays.any { it.isFading }) scheduleFadeTicker()
     }
@@ -337,12 +352,21 @@ internal class AudioOverlayEntry(
      * it about 0.3 s behind on a Galaxy S26, more than the drift
      * [correctionSeekMs] allows. A seek to the picture itself therefore had
      * to be redone every ~0.6 s for as long as it played, heard as a stutter.
+     *
+     * Only a seek ahead into data already loaded is learned. One that waits
+     * for the network, as a freshly added song does, would learn the whole
+     * load, and the next seek, into loaded data, would skip that far ahead.
      */
     var seekLeadMs: Long = 0L
         private set
 
-    /** The last seek: the picture's file position then, and where it went. */
-    private var pendingSeek: Pair<Long, Long>? = null
+    /**
+     * The last seek: the picture's file position then, where it went, and
+     * whether what it costs is learned as [seekLeadMs].
+     */
+    private data class PendingSeek(val fromMs: Long, val toMs: Long, val learnable: Boolean)
+
+    private var pendingSeek: PendingSeek? = null
 
     /**
      * Where to seek before starting this track so it sounds at [expectedMs].
@@ -355,31 +379,30 @@ internal class AudioOverlayEntry(
         return expectedMs + seekLeadMs
     }
 
-    /** Where to seek to sound at [expectedMs] of the file; see [seekLeadMs]. */
-    private fun seekTargetFor(expectedMs: Long): Long {
-        val targetMs = expectedMs + seekLeadMs
-        pendingSeek = expectedMs to targetMs
-        return targetMs
-    }
-
     /**
-     * Where to seek this track, at [actualMs] of its file, so it sounds at
-     * [expectedMs], or null to let it play on.
+     * Where to seek this track, at [actualMs] of its file and loaded up to
+     * [loadedToMs], so it sounds at [expectedMs], or null to let it play on.
      *
      * It plays on while it is off the picture by at most [thresholdMs] of
      * video, and while it is still stopped at its last seek, for up to
      * [MAX_SEEK_WAIT_MS] of video. Once it has played on from there, what it
      * is still off by is how much more or less that seek cost than
-     * [seekLeadMs] allowed for, so the lead moves by that much.
+     * [seekLeadMs] allowed for, so the lead moves by that much, if that seek
+     * was learnable; see [playsFromMemory].
      */
-    fun correctionSeekMs(expectedMs: Long, actualMs: Long, thresholdMs: Long): Long? {
-        pendingSeek?.let { (seekedFromMs, seekedToMs) ->
+    fun correctionSeekMs(
+        expectedMs: Long,
+        actualMs: Long,
+        loadedToMs: Long,
+        thresholdMs: Long,
+    ): Long? {
+        pendingSeek?.let { seek ->
             // Learn only while the video has not looped back past the seek.
-            if (expectedMs >= seekedFromMs) {
-                if (actualMs <= seekedToMs) {
-                    val waitedMs = videoMsOf(expectedMs - seekedFromMs)
+            if (expectedMs >= seek.fromMs) {
+                if (actualMs <= seek.toMs) {
+                    val waitedMs = videoMsOf(expectedMs - seek.fromMs)
                     if (waitedMs <= MAX_SEEK_WAIT_MS) return null
-                } else {
+                } else if (seek.learnable) {
                     seekLeadMs = (seekLeadMs + expectedMs - actualMs)
                         .coerceIn(0L, Math.round(MAX_SEEK_LEAD_MS * speed))
                 }
@@ -387,7 +410,29 @@ internal class AudioOverlayEntry(
             pendingSeek = null
         }
         val driftMs = kotlin.math.abs(expectedMs - actualMs) / speed
-        return if (driftMs > thresholdMs) seekTargetFor(expectedMs) else null
+        if (driftMs <= thresholdMs) return null
+        val targetMs = expectedMs + seekLeadMs
+        pendingSeek = PendingSeek(
+            fromMs = expectedMs,
+            toMs = targetMs,
+            learnable = playsFromMemory(actualMs, targetMs, loadedToMs),
+        )
+        return targetMs
+    }
+
+    /**
+     * Whether a seek from [actualMs] to [targetMs] sounds again without
+     * waiting for the network.
+     *
+     * ExoPlayer plays on at once from a seek inside its buffer that has
+     * [DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS] of playback loaded
+     * past it, or the rest of the file. Data behind the playhead may have
+     * been dropped by an earlier seek, which [loadedToMs] cannot tell, so a
+     * seek back is never counted.
+     */
+    private fun playsFromMemory(actualMs: Long, targetMs: Long, loadedToMs: Long): Boolean {
+        val neededMs = Math.round(DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS * speed)
+        return targetMs >= actualMs && targetMs + neededMs <= loadedToMs
     }
 
     private companion object {
