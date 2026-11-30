@@ -185,10 +185,9 @@ class AccountPreferenceStore {
     final generation = ++_generation;
     _bound = true;
     _repository = repository;
-    // Reads serve this account from here on, so say so now. The projection
-    // at the end writes every key before it notifies, and a listener told
-    // only then rebuilds work it already started with these values: Home
-    // replaced its feed and fetched the first page a second time.
+    // Reads serve this account from here on, so notify now: listeners that
+    // compare values then see the projection's notification below as no
+    // change. A legacy seed can still change them, and notifies again.
     _notifyChanges();
     await _subscription?.cancel();
     if (_closed || generation != _generation) return;

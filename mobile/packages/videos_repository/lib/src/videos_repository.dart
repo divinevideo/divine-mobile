@@ -271,8 +271,9 @@ String _popularPreferenceCacheSuffix({
   return languages.isEmpty ? '' : ':lang=$languages';
 }
 
-/// Identifies a first page of recommendations: requests with the same key
-/// send the same request to Funnelcake.
+/// Identifies a first page of recommendations. `cacheKey` carries the pubkey
+/// and languages, so requests with the same key send Funnelcake the same
+/// request.
 typedef _RecommendationFirstPageKey = ({
   String cacheKey,
   int limit,
