@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show AndroidPlugin;
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
+import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_result.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/validators.dart';
 import 'package:openvine/widgets/auth/auth_error_box.dart';
 import 'package:openvine/widgets/auth/forgot_password_dialog.dart';
+import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 import 'package:openvine/widgets/rounded_icon_button.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -78,7 +80,9 @@ class LoginOptionsScreen extends ConsumerWidget {
         authenticated: authService.authStateStream.map(
           (_) => authService.isAuthenticated,
         ),
-        child: const _LoginOptionsView(),
+        // An account made with Google or Apple has no password, so it signs
+        // back in here when its session expires.
+        child: const SocialSignInScope(child: _LoginOptionsView()),
       ),
     );
   }
@@ -351,7 +355,14 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
   @override
   Widget build(BuildContext context) {
     final isSubmitting = widget.state.isSubmitting;
-    final isDisabled = isSubmitting || _isConnectingAmber || _isConnectingNip07;
+    final socialSignInBusy = context.select(
+      (SocialSignInCubit cubit) => cubit.state.isBusy,
+    );
+    final isDisabled =
+        isSubmitting ||
+        socialSignInBusy ||
+        _isConnectingAmber ||
+        _isConnectingNip07;
     final isNip07Available = ref.watch(authServiceProvider).isNip07Available;
 
     return CustomScrollView(
@@ -513,6 +524,8 @@ class _SignInContentState extends ConsumerState<_SignInContent> {
                 const Spacer(),
 
                 // Alternative login methods
+                SocialSignInButtons(enabled: !isDisabled),
+
                 DivineButton(
                   type: .secondary,
                   expanded: true,

@@ -16,12 +16,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/divine_auth/divine_auth_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/repositories/social_sign_in_repository.dart';
 import 'package:openvine/screens/auth/login_options_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/widgets/auth_back_button.dart';
 
+import '../../helpers/scroll.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
@@ -30,6 +33,11 @@ class _MockAuthService extends Mock implements AuthService {}
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
+
+class _MockSocialSignInRepository extends Mock
+    implements SocialSignInRepository {}
+
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
 
 /// Where the harness mounts the screen; it does not need the app's route.
 const _loginOptionsPath = '/login-options';
@@ -47,7 +55,10 @@ void main() {
   late _MockKeycastOAuth mockOAuth;
   late _MockAuthService mockAuthService;
   late _MockPendingVerificationService mockPendingVerification;
+  late _MockSocialSignInRepository mockSocialSignIn;
   Map<String, String>? verifyEmailQuery;
+
+  setUpAll(() => registerFallbackValue(SocialProvider.google));
 
   setUp(() {
     verifyEmailQuery = null;
@@ -60,7 +71,24 @@ void main() {
     ).thenAnswer((_) => const Stream<AuthState>.empty());
   });
 
-  Widget createTestWidget({String initialLocation = _loginOptionsPath}) {
+  Widget createTestWidget({
+    String initialLocation = _loginOptionsPath,
+    bool offerSocialSignIn = false,
+  }) {
+    mockSocialSignIn = _MockSocialSignInRepository();
+    when(
+      () => mockSocialSignIn.isAvailable(any()),
+    ).thenReturn(offerSocialSignIn);
+    when(mockSocialSignIn.confirmAvailability).thenAnswer((_) async {});
+    // A provider sign-in stays running, so a test can look at the screen
+    // while it does.
+    when(
+      () => mockSocialSignIn.signIn(any()),
+    ).thenAnswer((_) => Completer<SocialSignInResult>().future);
+    when(
+      () => mockAuthService.capturePendingAuthAttempt(),
+    ).thenReturn(_MockPendingAuthAttempt());
+    when(() => mockAuthService.acceptTerms()).thenAnswer((_) async {});
     return ProviderScope(
       overrides: [
         ...getStandardTestOverrides(mockAuthService: mockAuthService),
@@ -68,6 +96,7 @@ void main() {
         pendingVerificationServiceProvider.overrideWithValue(
           mockPendingVerification,
         ),
+        socialSignInRepositoryProvider.overrideWithValue(mockSocialSignIn),
       ],
       child: MaterialApp.router(
         localizationsDelegates: appLocalizationsDelegates,
@@ -301,6 +330,57 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(_divineIcon(DivineIconName.info), findsOneWidget);
+      });
+    });
+
+    group('social sign-in', () {
+      testWidgets('offers Apple and Google so a password-less account can '
+          'sign back in', (tester) async {
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsOneWidget);
+        expect(find.text(l10n.authContinueWithGoogle), findsOneWidget);
+      });
+
+      testWidgets('shows no provider button where the device offers none', (
+        tester,
+      ) async {
+        await tester.pumpWidget(createTestWidget());
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.authContinueWithApple), findsNothing);
+        expect(find.text(l10n.authContinueWithGoogle), findsNothing);
+      });
+
+      testWidgets('signs in with the tapped provider and locks the other '
+          'options while it runs', (tester) async {
+        await tester.pumpWidget(createTestWidget(offerSocialSignIn: true));
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final googleButton = find.text(l10n.authContinueWithGoogle);
+        await scrollUntilTappable(
+          tester,
+          googleButton,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(googleButton);
+        await tester.pump();
+        await tester.pump();
+
+        verify(() => mockSocialSignIn.signIn(SocialProvider.google)).called(1);
+        final signInButton = tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.authSignInButton),
+        );
+        expect(signInButton.onPressed, isNull);
+        final backButton = tester.widget<AuthBackButton>(
+          find.byType(AuthBackButton),
+        );
+        expect(backButton.enabled, isFalse);
       });
     });
 
