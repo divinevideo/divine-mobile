@@ -1028,6 +1028,7 @@ void main() {
                 for (final tag in tags) ['t', tag],
               ],
             );
+            expect(editorStateFromPublishedVideo(opened).tags, tags.toSet());
             final remaining = editorStateFromPublishedVideo(opened).tags
                 .difference(tags.take(removeCount).toSet());
             if (removeCount == 6) remaining.add('replacement');
