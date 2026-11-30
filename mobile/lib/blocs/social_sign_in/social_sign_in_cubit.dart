@@ -88,7 +88,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
     } catch (e, stackTrace) {
       addError(e, stackTrace);
-      _fail(provider, SocialSignInFailureReason.failed, e);
+      // A thrown string would otherwise be logged verbatim.
+      _fail(provider, SocialSignInFailureReason.failed, '${e.runtimeType}');
     }
   }
 
@@ -98,7 +99,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     Object cause,
   ) {
     Log.warning(
-      'Sign in with ${provider.name} failed: ${reason.name} ($cause)',
+      'Sign in with ${provider.name} failed: ${reason.name} '
+      '(${_describe(cause)})',
       name: 'SocialSignInCubit',
       category: LogCategory.auth,
     );
@@ -106,6 +108,18 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       state.copyWith(status: SocialSignInStatus.failed, failureReason: reason),
     );
   }
+
+  /// Typed detail only: provider and server messages can carry tokens,
+  /// email or response bodies, so their text never reaches the log.
+  static String _describe(Object cause) => switch (cause) {
+    SocialIdentityException(:final failure) =>
+      'SocialIdentityException ${failure.name}',
+    SocialSignInException(:final failure, :final cause) =>
+      'SocialSignInException ${failure.name}'
+          '${cause == null ? '' : ' after ${cause.runtimeType}'}',
+    String() => cause,
+    _ => '${cause.runtimeType}',
+  };
 
   static SocialSignInFailureReason _reasonFor(SocialLoginFailure failure) =>
       switch (failure) {

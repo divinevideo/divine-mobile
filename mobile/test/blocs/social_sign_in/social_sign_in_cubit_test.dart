@@ -13,6 +13,7 @@ import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/social_identity_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockRepository extends Mock implements SocialSignInRepository {}
 
@@ -167,6 +168,35 @@ void main() {
           expect: () => [inProgressApple, failedApple(reason)],
         );
       }
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'logs a failure without the server or provider text',
+        setUp: () {
+          unawaited(LogCaptureService().clearAllLogs());
+          when(() => repository.signIn(any())).thenThrow(
+            const SocialSignInException(
+              SocialLoginFailure.unknown,
+              'leaked-description person@example.test',
+            ),
+          );
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.apple),
+        expect: () => [
+          inProgressApple,
+          failedApple(SocialSignInFailureReason.failed),
+        ],
+        verify: (_) {
+          final message = LogCaptureService()
+              .getRecentLogs()
+              .map((entry) => entry.message)
+              .lastWhere((m) => m.startsWith('Sign in with apple failed'));
+
+          expect(message, contains('SocialSignInException unknown'));
+          expect(message, isNot(contains('leaked-description')));
+          expect(message, isNot(contains('person@example.test')));
+        },
+      );
 
       blocTest<SocialSignInCubit, SocialSignInState>(
         'fails when the app sign-in did not authenticate',
