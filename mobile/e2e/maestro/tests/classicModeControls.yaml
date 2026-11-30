@@ -43,23 +43,8 @@ tags:
 # 2. Grid overlay.
 - runFlow: ../utils/driveGridControl.yaml
 
-# 3. Ghost frame (onion-skin), deliberately last. Each tap raises a 4-second
-# confirmation snackbar that floats at the bottom of the screen, and classic's
-# controls are a horizontal row rather than stop-motion's vertical rail. The
-# row sits above the mode wheel and clear of the banner, but running the other
-# two controls first means a mistake there fails on this control alone instead
-# of taking the rest with it.
+# 3. Ghost frame (onion-skin).
 - runFlow: ../utils/driveGhostFrameControl.yaml
-
-# Let the banner go before handing over to the shutter tests — it floats over
-# the bottom of the screen, and classic's shutter is the preview above it, but
-# a banner still up during a recording lands in every failure screenshot.
-#
-# `waitForAnimationToEnd` runs its timeout out rather than returning early: it
-# waits for the screen to stop changing and the live camera preview never
-# does, which makes it the deterministic wait this needs.
-- waitForAnimationToEnd:
-    timeout: 4500
 
 # Everything back to default, so the tests after this one start where they
 # expect to.
