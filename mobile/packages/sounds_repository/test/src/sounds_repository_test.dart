@@ -941,6 +941,7 @@ void main() {
               query: any(named: 'query'),
               kind: any(named: 'kind'),
               authors: any(named: 'authors'),
+              sort: any(named: 'sort'),
               limit: any(named: 'limit'),
               cursor: any(named: 'cursor'),
             ),
@@ -956,6 +957,7 @@ void main() {
               query: any(named: 'query'),
               kind: any(named: 'kind'),
               authors: any(named: 'authors'),
+              sort: any(named: 'sort'),
               limit: any(named: 'limit'),
               cursor: any(named: 'cursor'),
             ),
@@ -1048,6 +1050,31 @@ void main() {
             () => funnelcake.searchSounds(
               query: 'rain',
               kind: SoundKind.effect,
+            ),
+          ).called(1);
+        });
+
+        test('asks Funnelcake to order equal matches as picked', () async {
+          answerSearch(const []);
+
+          await searching.searchSounds('rain', sort: SoundListSort.trending);
+          await searching.searchSounds(
+            'rain',
+            sort: SoundListSort.recent,
+            cursor: '50',
+          );
+
+          verify(
+            () => funnelcake.searchSounds(
+              query: 'rain',
+              sort: SoundListSort.trending,
+            ),
+          ).called(1);
+          verify(
+            () => funnelcake.searchSounds(
+              query: 'rain',
+              sort: SoundListSort.recent,
+              cursor: '50',
             ),
           ).called(1);
         });
@@ -1184,6 +1211,7 @@ void main() {
                 query: any(named: 'query'),
                 kind: any(named: 'kind'),
                 authors: any(named: 'authors'),
+                sort: any(named: 'sort'),
                 limit: any(named: 'limit'),
                 cursor: any(named: 'cursor'),
               ),
@@ -1201,6 +1229,7 @@ void main() {
               query: any(named: 'query'),
               kind: any(named: 'kind'),
               authors: any(named: 'authors'),
+              sort: any(named: 'sort'),
               limit: any(named: 'limit'),
               cursor: any(named: 'cursor'),
             ),
@@ -2396,6 +2425,7 @@ void main() {
             query: any(named: 'query'),
             kind: any(named: 'kind'),
             authors: any(named: 'authors'),
+            sort: any(named: 'sort'),
             limit: any(named: 'limit'),
             cursor: any(named: 'cursor'),
           ),
