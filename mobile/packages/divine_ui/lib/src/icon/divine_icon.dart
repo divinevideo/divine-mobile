@@ -120,6 +120,10 @@ enum DivineIconName {
 
   /// A pipette, for picking a color off what is on screen.
   eyedropper('eyedropper'),
+
+  /// A strength that rises, holds and falls again: fading an effect in at the
+  /// start of its window and out at its end.
+  fadeInOut('fade_in_out'),
   faders('faders'),
   fadersHorizontal('faders_horizontal'),
   filmSlate('FilmSlate'),

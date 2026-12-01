@@ -20,7 +20,10 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * effect's start, and `bolts`, the shape of each strike's bolt (14 values each,
  * as the Dart `lightningBolt` describes). The Dart side times the strikes, on
  * the beat or at irregular intervals, within three flashes a second together
- * with the video's other flashes, so this draws them as they come.
+ * with the video's other flashes, so this draws them as they come. `fadeInUs`,
+ * `fadeOutUs` and `durationUs` dim the flashes and bolts towards the ends of
+ * the effect's window, at each moment by as far as it has faded; see
+ * [EffectFade].
  */
 class LightningVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -29,6 +32,8 @@ class LightningVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
     private val strikesUs = LightningStrikes.strikesOf(params)
 
     private val bolts = LightningStrikes.boltsOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val tint = colorOf(params, "color", DEFAULT_COLOR)
 
@@ -50,8 +55,9 @@ class LightningVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
         val bolt = index * LightningStrikes.BOLT_VALUES
         val hasBolt = index >= 0 && bolt + LightningStrikes.BOLT_VALUES <= bolts.size
         val sinceUs = if (index >= 0) effectTimeUs - strikesUs[index] else -1L
-        strike[0] = if (hasBolt) LightningStrikes.flash(intensity, sinceUs) else 0f
-        strike[1] = if (hasBolt) LightningStrikes.bolt(intensity, sinceUs) else 0f
+        val shown = fade.at(effectTimeUs)
+        strike[0] = if (hasBolt) LightningStrikes.flash(intensity, sinceUs) * shown else 0f
+        strike[1] = if (hasBolt) LightningStrikes.bolt(intensity, sinceUs) * shown else 0f
         if (hasBolt) {
             strike[2] = bolts[bolt]
             strike[3] = bolts[bolt + 1]

@@ -11566,6 +11566,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đặt tăng dần và giảm dần cho âm thanh đã chọn';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Đặt hiện dần và mờ dần cho hiệu ứng đã chọn';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Tăng dần & giảm dần';
 
   @override

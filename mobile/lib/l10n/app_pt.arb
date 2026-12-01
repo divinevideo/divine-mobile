@@ -3302,6 +3302,7 @@
   "videoEditorSpeedResultingLength": "Dura {seconds} s",
   "videoEditorFadeLabel": "Fade",
   "videoEditorFadeSoundSemanticLabel": "Definir o fade in e o fade out do som selecionado",
+  "videoEditorFadeEffectSemanticLabel": "Definir o fade in e o fade out do efeito selecionado",
   "videoEditorFadeSheetTitle": "Fade in e fade out",
   "videoEditorFadeInLabel": "Fade in",
   "videoEditorFadeOutLabel": "Fade out",

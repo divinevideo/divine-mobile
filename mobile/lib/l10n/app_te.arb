@@ -6414,6 +6414,7 @@
   },
   "videoEditorFadeLabel": "ఫేడ్",
   "videoEditorFadeSoundSemanticLabel": "ఎంచుకున్న ధ్వని కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి",
+  "videoEditorFadeEffectSemanticLabel": "ఎంచుకున్న ఎఫెక్ట్ కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి",
   "videoEditorFadeSheetTitle": "ఫేడ్ ఇన్ & అవుట్",
   "videoEditorFadeInLabel": "ఫేడ్ ఇన్",
   "videoEditorFadeOutLabel": "ఫేడ్ అవుట్",

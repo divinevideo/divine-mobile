@@ -16917,7 +16917,7 @@ abstract class AppLocalizations {
   /// **'{effect} settings'**
   String videoEditorEffectSettingsTitle(String effect);
 
-  /// A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.
+  /// A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.
   ///
   /// In en, this message translates to:
   /// **'{seconds} s'**
@@ -19773,7 +19773,7 @@ abstract class AppLocalizations {
   /// **'Plays for {seconds}s'**
   String videoEditorSpeedResultingLength(String seconds);
 
-  /// Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet.
+  /// Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet.
   ///
   /// In en, this message translates to:
   /// **'Fade'**
@@ -19785,19 +19785,25 @@ abstract class AppLocalizations {
   /// **'Fade the selected sound in and out'**
   String get videoEditorFadeSoundSemanticLabel;
 
-  /// Title of the bottom sheet for setting how long a sound fades in and out.
+  /// Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade the selected effect in and out'**
+  String get videoEditorFadeEffectSemanticLabel;
+
+  /// Title of the bottom sheet for setting how long a sound or an effect fades in and out.
   ///
   /// In en, this message translates to:
   /// **'Fade in & out'**
   String get videoEditorFadeSheetTitle;
 
-  /// Label of the slider for how long a sound rises from silence to full volume when it starts.
+  /// Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts.
   ///
   /// In en, this message translates to:
   /// **'Fade in'**
   String get videoEditorFadeInLabel;
 
-  /// Label of the slider for how long a sound falls from full volume to silence before it ends.
+  /// Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends.
   ///
   /// In en, this message translates to:
   /// **'Fade out'**

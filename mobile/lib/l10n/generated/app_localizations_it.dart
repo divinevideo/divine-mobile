@@ -11756,6 +11756,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Imposta la dissolvenza in entrata e in uscita del suono selezionato';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Imposta la dissolvenza in entrata e in uscita dell\'effetto selezionato';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Dissolvenza in entrata e in uscita';
 
   @override

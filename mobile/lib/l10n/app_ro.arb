@@ -3302,6 +3302,7 @@
   "videoEditorSpeedResultingLength": "Durează {seconds} s",
   "videoEditorFadeLabel": "Estompare",
   "videoEditorFadeSoundSemanticLabel": "Setează intrarea și ieșirea treptată pentru sunetul selectat",
+  "videoEditorFadeEffectSemanticLabel": "Setează intrarea și ieșirea treptată pentru efectul selectat",
   "videoEditorFadeSheetTitle": "Intrare și ieșire treptată",
   "videoEditorFadeInLabel": "Intrare treptată",
   "videoEditorFadeOutLabel": "Ieșire treptată",

@@ -11854,6 +11854,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Setează intrarea și ieșirea treptată pentru sunetul selectat';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Setează intrarea și ieșirea treptată pentru efectul selectat';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intrare și ieșire treptată';
 
   @override

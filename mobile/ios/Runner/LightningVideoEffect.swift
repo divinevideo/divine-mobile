@@ -18,7 +18,9 @@ import pro_video_editor
 /// each, as the Dart `lightningBolt` describes). The Dart side times the
 /// strikes, on the beat or at irregular intervals, within three flashes a
 /// second together with the video's other flashes, so this draws them as they
-/// come.
+/// come. `fadeInUs`, `fadeOutUs` and `durationUs` dim the flashes and bolts
+/// towards the ends of the effect's window, at each moment by as far as it has
+/// faded; see ``EffectFade``.
 final class LightningVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.lightning"
@@ -26,6 +28,7 @@ final class LightningVideoEffect: ShaderVideoEffect {
   private let intensity: Double
   private let strikesUs: [Int64]
   private let bolts: [Double]
+  private let fade: EffectFade
   private let tint: [Double]
   /// The glow around the bolt: bluer than the flash at the default colour,
   /// and that much off any other colour, so it stays the same light.
@@ -39,6 +42,7 @@ final class LightningVideoEffect: ShaderVideoEffect {
     intensity = Self.readIntensity(params)
     strikesUs = LightningStrikes.strikes(params)
     bolts = LightningStrikes.bolts(params)
+    fade = EffectFade.read(params)
     let tint = Self.readColor(params, "color", fallback: Self.defaultColor)
     let defaultTint = Self.readColor([:], "color", fallback: Self.defaultColor)
     self.tint = tint
@@ -60,8 +64,9 @@ final class LightningVideoEffect: ShaderVideoEffect {
     let start = index * LightningStrikes.boltValues
     guard start + LightningStrikes.boltValues <= bolts.count else { return nil }
     let since = effectTimeUs - strikesUs[index]
-    let flash = LightningStrikes.flash(intensity: intensity, sinceUs: since)
-    let bolt = LightningStrikes.bolt(intensity: intensity, sinceUs: since)
+    let shown = fade.at(effectTimeUs)
+    let flash = LightningStrikes.flash(intensity: intensity, sinceUs: since) * shown
+    let bolt = LightningStrikes.bolt(intensity: intensity, sinceUs: since) * shown
     guard flash > 0 || bolt > 0 else { return nil }
     return [flash, bolt] + bolts[start..<(start + LightningStrikes.boltValues)] + tint + glow
   }

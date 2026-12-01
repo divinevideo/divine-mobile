@@ -21,6 +21,7 @@ import pro_video_editor
 /// sideways, to the left below 0 and to the right above it). The particles move
 /// with the time since the effect started, so they follow the same path in the
 /// preview and in the export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
 final class ParticlesVideoEffect: ShaderVideoEffect {
   /// What the particles are; the raw value is what the shader branches on.
   enum Style: Double, CaseIterable {
@@ -64,6 +65,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 
   private let style: Style
   private let intensity: Double
+  private let fade: EffectFade
   private let scale: Double
   private let speed: Double
   private let wind: Double
@@ -71,6 +73,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
   init(style: Style, params: [String: Any]) {
     self.style = style
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     scale = Self.readNumber(params, "size", fallback: 1, in: 0.5...2.5)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0.1...3)
     wind = Self.readNumber(params, "wind", fallback: 0, in: -1...1)
@@ -92,8 +95,10 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0
-      ? [intensity, Double(effectTimeUs) / 1_000_000, style.rawValue, scale, speed, wind] : nil
+    let fade = self.fade.at(effectTimeUs)
+    return intensity > 0 && fade > 0
+      ? [intensity, Double(effectTimeUs) / 1_000_000, style.rawValue, scale, speed, wind, fade]
+      : nil
   }
 
   static let function = "divineParticles"
@@ -102,7 +107,9 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
   /// hash is Dave Hoskins' "hash without sine" with 3.33 in place of its
   /// 33.33, which keeps its values small enough for 32-bit floats to land
   /// within a thousandth of the exact result. The heart, the lens and the
-  /// star are Inigo Quilez's `sdHeart`, `sdVesica` and `sdStar5`.
+  /// star are Inigo Quilez's `sdHeart`, `sdVesica` and `sdStar5`. A fade
+  /// leaves `uIntensity`, which cells hold a particle, as it is and fades
+  /// every particle by `uFade`, so none pops in or out.
   static let source = """
     static float3 hash3(float2 p) {
       float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
@@ -396,6 +403,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       float uScale = u[3].w;
       float uSpeed = u[4].x;
       float uWind = u[4].y;
+      float uFade = u[4].z;
       float2 p = pixelOf(u, gid, target.get_height());
       float s = min(uSize.x, uSize.y);
       float t = uTime;
@@ -416,7 +424,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
         float3 g = hash3(id + 17.0);
         float2 d = fract(q) - (0.25 + 0.5 * h.xy);
         d.x -= look.z * sin(t * (0.6 + 0.6 * g.x) + 6.2832 * g.y);
-        float alpha = 0.55 + 0.45 * depth;
+        float alpha = (0.55 + 0.45 * depth) * uFade;
         if (style == 1) {
           color = confetti(color, d, h, g, alpha, t);
         } else if (style == 2) {

@@ -21,10 +21,13 @@ import kotlin.math.sin
  * the ribs squeeze and shade the picture), `width` (0.3–3: how wide the ribs
  * are, as a share of the default) and `angle` (0–180: how far the ribs are
  * turned from upright, in degrees, anticlockwise).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class FlutedGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val rib = numberOf(params, "width", 1f, 0.3f, 3f)
 
@@ -34,7 +37,7 @@ class FlutedGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAG
     }
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uRib", rib)
         shader.setFloats("uAxis", axis)
     }

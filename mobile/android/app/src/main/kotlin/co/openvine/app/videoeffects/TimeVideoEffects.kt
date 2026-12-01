@@ -137,7 +137,9 @@ abstract class EarlierFramesShaderEffect(
  * [framesOf]) and, for an effect on the beat, `beatsUs`: the beats, in
  * microseconds after the effect's start. On the beat the colours only split on each hit and come
  * back together over half a second, as the zoom blur's streaks fade; see
- * [BlurHits].
+ * [BlurHits]. `fadeInUs`, `fadeOutUs` and `durationUs` split the colours
+ * from none at the start of the effect's window and bring them back together
+ * at its end; see [EffectFade].
  *
  * The earlier frames are kept whole: green and blue carry every still part of
  * the picture too, and a smaller copy would blur them.
@@ -155,8 +157,13 @@ class TimeSplitVideoEffect(params: Map<String, Any?>) :
 
     private val beatsUs = BlurHits.beatsOf(params)
 
+    private val fade = EffectFade.of(params)
+
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uStrength", BlurHits.strength(intensity, beatsUs, effectTimeUs))
+        shader.setFloat(
+            "uStrength",
+            BlurHits.strength(intensity, beatsUs, effectTimeUs) * fade.at(effectTimeUs),
+        )
     }
 
     companion object {
@@ -202,12 +209,16 @@ void main() {
  * so how far back the trails reach) and `sensitivity` (0–1: how bright a part
  * must be to leave a trail; 0.5 by default, higher leaves trails sooner). The
  * trails are soft anyway, so the earlier frames are kept at half size.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade the trails in from none at the
+ * start of the effect's window and out at its end, as many as ever; see
+ * [EffectFade].
  */
 class LongExposureVideoEffect private constructor(
     private val intensity: Float,
     copies: Int,
     length: Float,
     private val sensitivity: Float,
+    private val fade: EffectFade,
 ) :
     EarlierFramesShaderEffect(
         fragmentShader(copies),
@@ -220,6 +231,7 @@ class LongExposureVideoEffect private constructor(
         copiesOf(ShaderVideoEffect.intensityOf(params)),
         ShaderVideoEffect.numberOf(params, "length", 1f, 0.5f, 3f),
         ShaderVideoEffect.numberOf(params, "sensitivity", 0.5f, 0f, 1f),
+        EffectFade.of(params),
     )
 
     /** How much of each earlier frame counts, newest first. */
@@ -228,7 +240,8 @@ class LongExposureVideoEffect private constructor(
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         // A part starts to count from this brightness, fully 0.25 above it.
         shader.setFloat("uThreshold", 0.7f - 0.25f * intensity - 0.4f * (sensitivity - 0.5f))
-        weights.forEachIndexed { k, weight -> shader.setFloat("uWeight$k", weight) }
+        val shown = fade.at(effectTimeUs)
+        weights.forEachIndexed { k, weight -> shader.setFloat("uWeight$k", weight * shown) }
     }
 
     companion object {
@@ -276,7 +289,9 @@ class LongExposureVideoEffect private constructor(
  * dark the still parts go, down to black, and how much the moving parts glow)
  * and `sensitivity` (0–1: how small a change counts as movement; 0.5 by
  * default, higher counts smaller ones). The frame before is kept whole, so
- * fine still detail does not count as movement.
+ * fine still detail does not count as movement. `fadeInUs`, `fadeOutUs` and
+ * `durationUs` darken and light the picture from not at all at the start of
+ * the effect's window and back at its end; see [EffectFade].
  */
 class MotionOnlyVideoEffect(params: Map<String, Any?>) :
     EarlierFramesShaderEffect(
@@ -289,8 +304,10 @@ class MotionOnlyVideoEffect(params: Map<String, Any?>) :
 
     private val spread = spreadOf(ShaderVideoEffect.numberOf(params, "sensitivity", 0.5f, 0f, 1f))
 
+    private val fade = EffectFade.of(params)
+
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uSpread", spread)
     }
 
@@ -332,12 +349,17 @@ void main() {
  * 12 frames a second down to 6) and, for an effect on the beat, `beatsUs`:
  * the beats, in microseconds after the effect's start. On the beat it only
  * stutters for half a second after each beat, its holds starting on the beat.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade the held frames in over the
+ * playing picture at the start of the effect's window and out at its end,
+ * holding at the same pace all the while; see [EffectFade].
  */
 class StutterVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
 
     private val intensity = ShaderVideoEffect.intensityOf(params)
 
     private val beatsUs = BlurHits.beatsOf(params)
+
+    private val fade = EffectFade.of(params)
 
     override val historyOffsetsUs = LongArray(StutterHolds.MAX_BACK) { TimeVideoEffects.frameOffsetUs(it + 1) }
 
@@ -369,7 +391,9 @@ class StutterVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
         val back = StutterHolds.framesBack(intensity, beatsUs, effectTimeUs)
         val held = if (back == 0) frameTexture else history.getOrNull(back - 1) ?: frameTexture
         shader.use()
-        shader.setTexture("uFrame", held, 0)
+        shader.setTexture("uFrame", frameTexture, 0)
+        shader.setTexture("uHeld", held, 1)
+        shader.setFloat("uHold", fade.at(effectTimeUs))
         shader.draw()
     }
 
@@ -381,13 +405,21 @@ class StutterVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
         /** The id the Dart `CustomVideoEffect` names. */
         const val ID = "divine.stutter"
 
+        // `uHold` is how much of the held frame shows over the current one;
+        // in full, the held frame is drawn as it is.
         private const val FRAGMENT_SHADER = """
 precision mediump float;
 uniform sampler2D uFrame;
+uniform sampler2D uHeld;
+uniform float uHold;
 varying vec2 vTexCoord;
 
 void main() {
-  gl_FragColor = vec4(texture2D(uFrame, vTexCoord).rgb, 1.0);
+  vec3 held = texture2D(uHeld, vTexCoord).rgb;
+  if (uHold < 1.0) {
+    held = mix(texture2D(uFrame, vTexCoord).rgb, held, uHold);
+  }
+  gl_FragColor = vec4(held, 1.0);
 }
 """
     }
@@ -443,12 +475,16 @@ object StutterHolds {
  * 467 ms) and `direction` (which way across the picture leads further back: 0
  * down, 1 up, 2 right, 3 left; see [axisOf]). The earlier frames are kept at
  * half size, which keeps seven of them, and the frames between them the preview
- * keeps, to a quarter of the memory.
+ * keeps, to a quarter of the memory. `fadeInUs`, `fadeOutUs` and `durationUs`
+ * let the far edge reach back from now to its full depth at the start of the
+ * effect's window and return at its end, from the same earlier frames; see
+ * [EffectFade].
  */
 class TimeWarpVideoEffect private constructor(
     private val depth: Float,
     copies: Int,
     private val axis: FloatArray,
+    private val fade: EffectFade,
 ) :
     EarlierFramesShaderEffect(
         fragmentShader(copies),
@@ -460,10 +496,11 @@ class TimeWarpVideoEffect private constructor(
         depthOf(ShaderVideoEffect.intensityOf(params)),
         copiesOf(ShaderVideoEffect.intensityOf(params)),
         axisOf((params["direction"] as? Number)?.toInt() ?: 0),
+        EffectFade.of(params),
     )
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uDepth", depth)
+        shader.setFloat("uDepth", depth * fade.at(effectTimeUs))
         shader.setFloats("uAxis", axis)
     }
 

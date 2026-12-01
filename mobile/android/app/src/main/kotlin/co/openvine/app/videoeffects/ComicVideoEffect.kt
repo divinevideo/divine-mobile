@@ -20,10 +20,13 @@ import kotlin.math.roundToInt
  * dots are, as a share of the default), `outline` (0–2: how dark the inked
  * outlines are, as a share of the default) and `levels` (2–6: how many bands of
  * shade the colours fall into).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class ComicVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val dot = numberOf(params, "size", 1f, 0.5f, 2.5f)
 
@@ -32,7 +35,7 @@ class ComicVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_S
     private val levels = numberOf(params, "levels", 4f, 2f, 6f).roundToInt().toFloat()
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uDot", dot)
         shader.setFloat("uInk", ink)
         shader.setFloat("uLevels", levels)

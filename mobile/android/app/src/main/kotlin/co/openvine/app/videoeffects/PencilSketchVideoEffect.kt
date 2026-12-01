@@ -18,17 +18,20 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into the sketch), `density` (0.5–2: how close together the
  * hatching lies, as a share of the default) and `outline` (0–2: how dark the
  * outlines are, as a share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class PencilSketchVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val density = numberOf(params, "density", 1f, 0.5f, 2f)
 
     private val outline = numberOf(params, "outline", 1f, 0f, 2f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uDensity", density)
         shader.setFloat("uOutline", outline)
     }

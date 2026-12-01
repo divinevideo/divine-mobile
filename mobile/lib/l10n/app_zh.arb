@@ -5618,6 +5618,7 @@
   },
   "videoEditorFadeLabel": "淡入淡出",
   "videoEditorFadeSoundSemanticLabel": "设置选中声音的淡入淡出",
+  "videoEditorFadeEffectSemanticLabel": "设置选中效果的淡入淡出",
   "videoEditorFadeSheetTitle": "淡入淡出",
   "videoEditorFadeInLabel": "淡入",
   "videoEditorFadeOutLabel": "淡出",

@@ -3302,6 +3302,7 @@
   "videoEditorSpeedResultingLength": "Spelar i {seconds} s",
   "videoEditorFadeLabel": "Toning",
   "videoEditorFadeSoundSemanticLabel": "Ange intoning och uttoning för valt ljud",
+  "videoEditorFadeEffectSemanticLabel": "Ange intoning och uttoning för vald effekt",
   "videoEditorFadeSheetTitle": "Intoning och uttoning",
   "videoEditorFadeInLabel": "Intoning",
   "videoEditorFadeOutLabel": "Uttoning",

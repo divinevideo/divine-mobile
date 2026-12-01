@@ -16,17 +16,20 @@ import pro_video_editor
 /// the picture turns into the print), `color` and `color2` (the two inks, as
 /// ARGB integers: pink and blue by default) and `offset` (0–3: how far the
 /// second ink slips from the first, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class RisoVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.riso"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let inkA: [Double]
   private let inkB: [Double]
   private let slip: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     inkA = Self.readColor(params, "color", fallback: 0xFFFF_47B0)
     inkB = Self.readColor(params, "color2", fallback: 0xFF00_78BF)
     slip = Self.readNumber(params, "offset", fallback: 1, in: 0...3)
@@ -42,7 +45,8 @@ final class RisoVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + inkA + inkB + [slip] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + inkA + inkB + [slip] : nil
   }
 
   static let function = "divineRiso"

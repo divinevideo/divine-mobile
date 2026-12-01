@@ -3171,6 +3171,7 @@
   "videoEditorSpeedResultingLength": "المدة {seconds} ث",
   "videoEditorFadeLabel": "تلاشٍ",
   "videoEditorFadeSoundSemanticLabel": "تعيين الرفع والخفض التدريجي للصوت المحدد",
+  "videoEditorFadeEffectSemanticLabel": "تعيين الظهور والاختفاء التدريجي للتأثير المحدد",
   "videoEditorFadeSheetTitle": "رفع وخفض تدريجي",
   "videoEditorFadeInLabel": "رفع تدريجي",
   "videoEditorFadeOutLabel": "خفض تدريجي",

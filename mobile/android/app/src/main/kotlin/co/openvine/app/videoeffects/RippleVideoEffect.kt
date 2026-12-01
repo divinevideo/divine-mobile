@@ -24,10 +24,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the default; 0 holds them still). The rings move with the time since the
  * effect started, so they are in the same place in the preview and in the
  * export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class RippleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val center = centerOf(params)
 
@@ -36,7 +39,7 @@ class RippleVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_
     private val speed = numberOf(params, "speed", 1f, 0f, 2f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloats("uCenter", center)
         shader.setFloat("uSpacing", spacing)

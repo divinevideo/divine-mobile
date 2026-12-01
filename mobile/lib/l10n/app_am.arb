@@ -3933,6 +3933,7 @@
   "videoEditorSpeedResultingLength": "ለ{seconds} ሰከንድ ይጫወታል",
   "videoEditorFadeLabel": "ፌድ",
   "videoEditorFadeSoundSemanticLabel": "ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ",
+  "videoEditorFadeEffectSemanticLabel": "ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ",
   "videoEditorFadeSheetTitle": "ቀስ ብሎ መግባትና መውጣት",
   "videoEditorFadeInLabel": "ቀስ ብሎ መግባት",
   "videoEditorFadeOutLabel": "ቀስ ብሎ መውጣት",

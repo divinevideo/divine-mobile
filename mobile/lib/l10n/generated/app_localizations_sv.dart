@@ -11621,6 +11621,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ange intoning och uttoning för valt ljud';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ange intoning och uttoning för vald effekt';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intoning och uttoning';
 
   @override

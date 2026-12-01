@@ -14,15 +14,18 @@ import pro_video_editor
 /// the copies turn into the print), `grid` (1–4: how many copies line up along
 /// each side). The grid shows at any intensity above zero, so at zero the
 /// picture is left as it is.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` blend the whole print in and out.
 final class PopArtVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.popArt"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let grid: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     grid = Self.readNumber(params, "grid", fallback: 2, in: 1...4).rounded()
     super.init(function: Self.function, source: Self.source)
   }
@@ -36,7 +39,8 @@ final class PopArtVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [grid] : nil
+    let fade = self.fade.at(effectTimeUs)
+    return intensity > 0 && fade > 0 ? [intensity] + [grid, fade] : nil
   }
 
   static let function = "divinePopArt"
@@ -44,7 +48,10 @@ final class PopArtVideoEffect: ShaderVideoEffect {
   /// Copy 0 is at the bottom left, 1 at the bottom right, 2 at the top
   /// left and 3 at the top right; `pick` chooses among four colours by
   /// the copy's number without an array, as the Android shader must:
-  /// GLSL ES 1.00 cannot initialise one.
+  /// GLSL ES 1.00 cannot initialise one. The grid cannot show by degrees,
+  /// so a fade leaves `uIntensity` as it is and blends the whole print
+  /// over the picture by `uFade`; at 1 the print is drawn exactly as
+  /// without one.
   static let source = """
     static float luma(float3 c) {
       return dot(c, float3(0.299, 0.587, 0.114));
@@ -66,6 +73,7 @@ final class PopArtVideoEffect: ShaderVideoEffect {
       float2 uSize = f.size;
       float uIntensity = u[3].x;
       float uGrid = u[3].y;
+      float uFade = u[3].z;
       float2 p = pixelOf(u, gid, target.get_height());
       float2 tile = uSize / uGrid;
       float2 quadrant = min(floor(p / tile), uGrid - 1.0);
@@ -82,7 +90,8 @@ final class PopArtVideoEffect: ShaderVideoEffect {
       float3 light = pick(i, float3(1.0, 0.9, 0.2), float3(0.3, 0.9, 1.0), float3(1.0, 0.75, 0.85),
         float3(0.8, 0.7, 1.0));
       float3 print = mix(mix(dark, mid, clamp(level, 0.0, 1.0)), light, clamp(level - 1.0, 0.0, 1.0));
-      target.write(float4(mix(copy, print, uIntensity), 1.0), gid);
+      float3 pop = mix(copy, print, uIntensity);
+      target.write(float4(uFade < 1.0 ? mix(tap(frame, f, p), pop, uFade) : pop, 1.0), gid);
     }
     """
 }

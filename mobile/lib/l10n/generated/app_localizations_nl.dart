@@ -11670,6 +11670,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'In- en uitfaden voor geselecteerd geluid instellen';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'In- en uitfaden voor geselecteerd effect instellen';
+
+  @override
   String get videoEditorFadeSheetTitle => 'In- en uitfaden';
 
   @override

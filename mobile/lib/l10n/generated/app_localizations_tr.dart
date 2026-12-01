@@ -11531,6 +11531,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili ses için yavaş giriş ve çıkışı ayarla';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Seçili efekt için yavaş giriş ve çıkışı ayarla';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Yavaş giriş ve çıkış';
 
   @override

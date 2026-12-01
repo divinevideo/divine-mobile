@@ -17,17 +17,20 @@ import pro_video_editor
 /// integer), `length` (0.3–2: how long they are, as a share of the default) and
 /// `sensitivity` (0–1: how dim a light may be and still streak; 0.5 by
 /// default). The streaks follow the picture, so they need no time.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class AnamorphicVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.anamorphic"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let color: [Double]
   private let length: Double
   private let sensitivity: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     color = Self.readColor(params, "color", fallback: 0xFF4D_9EFF)
     length = Self.readNumber(params, "length", fallback: 1, in: 0.3...2)
     sensitivity = Self.readNumber(params, "sensitivity", fallback: 0.5, in: 0...1)
@@ -43,7 +46,8 @@ final class AnamorphicVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + color + [length, sensitivity] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + color + [length, sensitivity] : nil
   }
 
   static let function = "divineAnamorphic"

@@ -16,17 +16,20 @@ import pro_video_editor
 /// dots are, as a share of the default), `outline` (0–2: how dark the inked
 /// outlines are, as a share of the default) and `levels` (2–6: how many bands
 /// of shade the colours fall into).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class ComicVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.comic"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let dot: Double
   private let ink: Double
   private let levels: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     dot = Self.readNumber(params, "size", fallback: 1, in: 0.5...2.5)
     ink = Self.readNumber(params, "outline", fallback: 1, in: 0...2)
     levels = Self.readNumber(params, "levels", fallback: 4, in: 2...6).rounded()
@@ -42,7 +45,8 @@ final class ComicVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [dot, ink, levels] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [dot, ink, levels] : nil
   }
 
   static let function = "divineComic"

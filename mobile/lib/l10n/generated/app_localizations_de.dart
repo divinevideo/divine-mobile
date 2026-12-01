@@ -11759,6 +11759,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ein- und Ausblenden für ausgewählten Sound festlegen';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ein- und Ausblenden für ausgewählten Effekt festlegen';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Ein- & Ausblenden';
 
   @override

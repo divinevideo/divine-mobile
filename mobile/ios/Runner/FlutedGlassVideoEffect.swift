@@ -17,17 +17,20 @@ import pro_video_editor
 /// much the ribs squeeze and shade the picture), `width` (0.3–3: how wide the
 /// ribs are, as a share of the default) and `angle` (0–180: how far the ribs
 /// are turned from upright, in degrees, anticlockwise).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class FlutedGlassVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.flutedGlass"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let rib: Double
   /// The direction across the ribs, with y up.
   private let axis: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     rib = Self.readNumber(params, "width", fallback: 1, in: 0.3...3)
     let angle = Self.readNumber(params, "angle", fallback: 0, in: 0...180) * .pi / 180
     axis = [cos(angle), sin(angle)]
@@ -43,7 +46,8 @@ final class FlutedGlassVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, rib] + axis : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity, rib] + axis : nil
   }
 
   static let function = "divineFlutedGlass"

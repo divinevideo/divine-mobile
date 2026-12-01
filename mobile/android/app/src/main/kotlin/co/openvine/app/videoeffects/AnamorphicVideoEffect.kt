@@ -20,10 +20,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * integer), `length` (0.3–2: how long they are, as a share of the default) and
  * `sensitivity` (0–1: how dim a light may be and still streak; 0.5 by default).
  * The streaks follow the picture, so they need no time.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class AnamorphicVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val color = colorOf(params, "color", 0xFF4D9EFF)
 
@@ -32,7 +35,7 @@ class AnamorphicVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
     private val sensitivity = numberOf(params, "sensitivity", 0.5f, 0f, 1f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloats("uColor", color)
         shader.setFloat("uLength", length)
         shader.setFloat("uSensitivity", sensitivity)

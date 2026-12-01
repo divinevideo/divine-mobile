@@ -11619,6 +11619,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'منتخب آواز کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'منتخب ایفیکٹ کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
+
+  @override
   String get videoEditorFadeSheetTitle => 'فیڈ اِن اور آؤٹ';
 
   @override

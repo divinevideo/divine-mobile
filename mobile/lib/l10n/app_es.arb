@@ -3310,6 +3310,7 @@
   "videoEditorSpeedResultingLength": "Dura {seconds} s",
   "videoEditorFadeLabel": "Fundido",
   "videoEditorFadeSoundSemanticLabel": "Establecer el fundido de entrada y salida del sonido seleccionado",
+  "videoEditorFadeEffectSemanticLabel": "Establecer el fundido de entrada y salida del efecto seleccionado",
   "videoEditorFadeSheetTitle": "Fundido de entrada y salida",
   "videoEditorFadeInLabel": "Fundido de entrada",
   "videoEditorFadeOutLabel": "Fundido de salida",

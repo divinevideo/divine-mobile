@@ -11099,6 +11099,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '선택한 사운드의 페이드 인/아웃 설정';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '선택한 효과의 페이드 인/아웃 설정';
+
+  @override
   String get videoEditorFadeSheetTitle => '페이드 인/아웃';
 
   @override

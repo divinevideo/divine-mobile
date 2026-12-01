@@ -20,10 +20,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * lies, as a share of the height from the top, or of the width from the left
  * for an upright band), `width` (0.2–3: how wide the band and the ramp are, 1
  * by default) and `orientation` (1 for an upright band, 0 for one across).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class TiltShiftVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val focus = numberOf(params, "focus", 0.5f, 0f, 1f)
 
@@ -32,7 +35,7 @@ class TiltShiftVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
     private val vertical = (params["orientation"] as? Number)?.toInt() == 1
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uFocus", focus)
         shader.setFloat("uBand", band)
         shader.setFloat("uVertical", if (vertical) 1f else 0f)
