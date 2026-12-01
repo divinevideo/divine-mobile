@@ -404,6 +404,7 @@ class FollowRepository {
     required int? createdAt,
     required String source,
     String? eventId,
+    ({List<String> added, Set<String> removed})? pending,
   }) {
     final incumbent = _followingProvenance;
 
@@ -423,8 +424,14 @@ class FollowRepository {
     final removedPubkeys = adoptedPubkeys
         .where((pubkey) => !nextPubkeys.contains(pubkey))
         .toList(growable: false);
-    _followingPubkeys = pubkeys;
     _adoptedFollows = List<String>.from(pubkeys);
+    // Publish the selected membership only after pending edits are applied.
+    _followingPubkeys = pending == null
+        ? pubkeys
+        : [
+            ...pubkeys.where((pubkey) => !pending.removed.contains(pubkey)),
+            ...pending.added.where((pubkey) => !nextPubkeys.contains(pubkey)),
+          ];
     _followingProvenance = (createdAt: createdAt, id: eventId);
     _emitFollowingList();
     removedPubkeys.forEach(_emitConfirmedUnfollow);
@@ -3463,15 +3470,13 @@ class FollowRepository {
       // using it only for `content` is what let a stale hydration republish
       // follows the newest event had already dropped (#8266): the `p` tags
       // come from [_publishableFollows], not from this event.
-      final pending = _pendingLocalChange();
-      if (_adoptContactList(
+      _adoptContactList(
         _followsOf(newest, source: 'pre-publish read'),
         createdAt: newest.createdAt,
         eventId: newest.id,
         source: 'pre-publish read',
-      )) {
-        _applyPendingLocalChange(pending);
-      }
+        pending: _pendingLocalChange(),
+      );
     }
 
     return !result.timedOut && !result.noRelays;
@@ -3484,36 +3489,6 @@ class FollowRepository {
     return (
       added: _followingPubkeys.where((p) => !adopted.contains(p)).toList(),
       removed: adopted.where((p) => !current.contains(p)).toSet(),
-    );
-  }
-
-  /// Re-apply [pending] on top of a freshly adopted base.
-  ///
-  /// New follows go on the end, which is where NIP-02 asks clients to append
-  /// them so the list stays in chronological order.
-  void _applyPendingLocalChange(
-    ({List<String> added, Set<String> removed}) pending,
-  ) {
-    if (pending.added.isEmpty && pending.removed.isEmpty) return;
-
-    final rebased = [
-      ..._followingPubkeys.where((p) => !pending.removed.contains(p)),
-      ...pending.added.where((p) => !_followingPubkeys.contains(p)),
-    ];
-    if (rebased.length == _followingPubkeys.length &&
-        rebased.indexed.every((e) => e.$2 == _followingPubkeys[e.$1])) {
-      return;
-    }
-
-    _followingPubkeys = rebased;
-    _emitFollowingList();
-
-    Log.info(
-      'Re-applied the pending local change over the newest contact list: '
-      '${pending.added.length} added, ${pending.removed.length} removed, '
-      'now ${rebased.length} following',
-      name: 'FollowRepository',
-      category: LogCategory.system,
     );
   }
 
@@ -3680,12 +3655,11 @@ class FollowRepository {
       createdAt: event.createdAt,
       eventId: event.id,
       source: 'network Kind 3 event ${event.id}',
+      pending: pending,
     );
     _rememberContactListEvent(event);
     _followingConfirmedByRelay = true;
     if (!adopted) return;
-    if (pending != null) _applyPendingLocalChange(pending);
-
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());
   }

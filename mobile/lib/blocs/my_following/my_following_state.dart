@@ -63,7 +63,7 @@ final class MyFollowingState extends Equatable {
   final List<String> followingPubkeys;
 
   /// Unfiltered following pubkeys as received from the repository, in follow
-  /// order — the contact list's `p` tags verbatim, oldest follow first.
+  /// order, oldest follow first.
   ///
   /// Stored in state so blocklist re-filtering and sort changes can replay the
   /// full list without waiting for a new network event.

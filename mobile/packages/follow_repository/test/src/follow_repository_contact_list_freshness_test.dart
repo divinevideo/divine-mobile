@@ -106,6 +106,7 @@ void main() {
                 '{"v":2,"created_at":1000,'
                 '"id":"${'a' * 64}","pubkeys":["$alice"]}',
           });
+          var remote = contactList(createdAt: 1000, follows: [alice]);
           when(
             () => mockNostrClient.queryEventsDetailed(
               any(),
@@ -114,10 +115,8 @@ void main() {
             ),
           ).thenAnswer(
             (_) async => (
-              events: [
-                contactList(createdAt: 1000, follows: [alice]),
-              ],
-              timedOut: true,
+              events: [remote],
+              timedOut: remote.createdAt == 1000,
               noRelays: false,
             ),
           );
@@ -138,17 +137,33 @@ void main() {
               FollowOutcome.queued,
             );
           }
-          final expected = unfollow ? <String>[] : [alice, bob];
+          final observed = <List<String>>[];
+          final subscription = repository.followingStream.listen(observed.add);
+          addTearDown(subscription.cancel);
 
           for (var mount = 0; mount < 2; mount++) {
+            // Another device follows Carol before this device can publish.
+            if (mount == 1) {
+              remote = contactList(createdAt: 2000, follows: [alice, carol]);
+            }
+            final expected = [
+              if (!unfollow) alice,
+              if (mount == 1) carol,
+              if (!unfollow) bob,
+            ];
             final results = await repository.watchMyFollowingCached().toList();
             expect(results, isNotEmpty);
             for (final result in results) {
               expect(result.data.pubkeys, expected);
               expect(result.data.count, expected.length);
-              expect(result.isLive, isFalse);
+              expect(result.isLive, mount == 1);
             }
           }
+          expect(observed, hasLength(2));
+          expect(
+            observed.map((pubkeys) => pubkeys.contains(unfollow ? alice : bob)),
+            everyElement(!unfollow),
+          );
           verifyNever(
             () => mockNostrClient.sendContactList(
               any(),
