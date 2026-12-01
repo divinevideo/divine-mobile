@@ -97,7 +97,7 @@ void main() {
       });
     }
 
-    test('carry counts for a counted quest in every state', () {
+    test('carry counts wherever a counted quest appears', () {
       const names = [
         'progress_active.json',
         'progress_completed.json',
