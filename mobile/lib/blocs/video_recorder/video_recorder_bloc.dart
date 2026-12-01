@@ -2632,6 +2632,11 @@ class VideoRecorderBloc
       await _readVideoEditor().resetForRecorderMode(
         keepAutosavedDraft: keepAutosavedDraft,
       );
+      // Dropping the autosaved session deletes the clips only it held, which
+      // the library lists.
+      if (!keepAutosavedDraft) {
+        emit(state.copyWith(libraryRevision: state.libraryRevision + 1));
+      }
     }
 
     Log.debug(
@@ -3503,11 +3508,11 @@ class VideoRecorderBloc
   /// Only the rebuild count, aspect ratio, recorder mode (with the mode Upload
   /// was entered from), overlay and grid toggles, the open or folded capture
   /// rail, the timer setting, the take in flight, the navigation lock and the
-  /// editor navigation in progress, the remote record pause, the stop-motion
-  /// session and interval loop, the chroma-key setup, the dual-camera choice
-  /// and window placement, (while initialized) the screen flash and (while
-  /// released) the picture settings carry over; flash resets to `off` and
-  /// every other field to its default.
+  /// editor navigation in progress, the remote record pause, the library
+  /// revision, the stop-motion session and interval loop, the chroma-key setup,
+  /// the dual-camera choice and window placement, (while initialized) the
+  /// screen flash and (while released) the picture settings carry over; flash
+  /// resets to `off` and every other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it

@@ -33,14 +33,16 @@ class _VideoRecorderLibraryButtonState
   /// thumbnail is still being generated (~1 s delay).
   String? _lastKnownThumbnailPath;
 
-  /// Newest video-clip thumbnail from the persisted clip library.
+  /// Newest video-clip thumbnail in the persisted clip library whose file is
+  /// on disk.
   ///
   /// Kept separate from [_libraryStopMotionThumbnailPath] because each
   /// recorder mode opens a type-filtered library — the button must preview
-  /// the newest entry of the current mode's type, not of the whole library.
+  /// the current mode's type, not the whole library.
   String? _libraryVideoThumbnailPath;
 
-  /// Newest stop-motion-set thumbnail from the persisted clip library.
+  /// Newest stop-motion-set thumbnail in the persisted clip library whose file
+  /// is on disk.
   String? _libraryStopMotionThumbnailPath;
 
   /// Whether the persisted clip library holds a video clip, whether or not
