@@ -2006,6 +2006,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Pelekat senarai main, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Pelekat sebutan, membuka profil';
 
@@ -12188,6 +12193,27 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Itu belum lagi alamat web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Senarai main';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resipi saya';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tajuk';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu senarai awam anda. Penonton ketik pelekat untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada senarai awam. Senarai yang anda jadikan awam di profil anda muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak dapat melihat senarai peribadi. Jadikan salah satu senarai awam di profil anda untuk memilihnya di sini.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';

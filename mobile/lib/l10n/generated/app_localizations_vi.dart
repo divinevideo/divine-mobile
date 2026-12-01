@@ -1997,6 +1997,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Nhãn dán danh sách phát, mở $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'Nhãn dán nhắc đến, mở hồ sơ';
 
   @override
@@ -12134,6 +12139,27 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Đây chưa phải là địa chỉ web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Danh sách phát';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Mọi công thức của tôi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tiêu đề';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Chọn một trong các danh sách công khai của bạn. Người xem chạm vào nhãn dán để mở danh sách.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Chưa có danh sách công khai nào. Các danh sách bạn đặt công khai trên hồ sơ sẽ hiện ở đây.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Người xem không thấy danh sách riêng tư. Hãy đặt một danh sách thành công khai trên hồ sơ để chọn ở đây.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Tương tác';

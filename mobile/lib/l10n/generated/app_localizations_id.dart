@@ -1962,6 +1962,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Stiker playlist, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Stiker sebutan, membuka profil';
 
@@ -12086,6 +12091,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Itu belum alamat web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resepku';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Judul';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu daftar publikmu. Penonton mengetuk stikernya untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada daftar publik. Daftar yang kamu jadikan publik di profilmu muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak bisa melihat daftar privat. Jadikan salah satunya publik di profilmu supaya bisa dipilih di sini.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';

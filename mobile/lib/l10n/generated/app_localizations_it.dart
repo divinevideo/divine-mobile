@@ -2061,6 +2061,11 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker playlist, apre $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker menzione, apre il profilo';
 
@@ -12334,6 +12339,27 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Non è ancora un indirizzo web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Tutte le mie ricette';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titolo';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Scegli una delle tue liste pubbliche. Toccando lo sticker, si apre.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Ancora nessuna lista pubblica. Qui compaiono le liste che rendi pubbliche sul tuo profilo.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Gli altri non vedono le tue liste private. Rendine pubblica una sul tuo profilo per sceglierla qui.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interattivi';

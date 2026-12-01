@@ -2070,6 +2070,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ప్లేలిస్ట్ స్టిక్కర్, $title తెరుస్తుంది';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ప్రస్తావన స్టిక్కర్, ప్రొఫైల్ తెరుస్తుంది';
 
@@ -12487,6 +12492,27 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'ఇది ఇంకా వెబ్ చిరునామా కాదు.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'ప్లేలిస్ట్';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'నా వంటకాలన్నీ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'శీర్షిక';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'మీ పబ్లిక్ జాబితాలలో ఒకదాన్ని ఎంచుకోండి. వీక్షకులు స్టిక్కర్‌ను ట్యాప్ చేసి దాన్ని తెరుస్తారు.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ఇంకా పబ్లిక్ జాబితాలు లేవు. మీ ప్రొఫైల్‌లో మీరు పబ్లిక్ చేసిన జాబితాలు ఇక్కడ కనిపిస్తాయి.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'వీక్షకులు ప్రైవేట్ జాబితాలను చూడలేరు. ఇక్కడ ఎంచుకోవడానికి మీ ప్రొఫైల్‌లో ఒకదాన్ని పబ్లిక్ చేయండి.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'ఇంటరాక్టివ్';

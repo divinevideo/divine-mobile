@@ -2019,6 +2019,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ملصق قائمة تشغيل، يفتح $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ملصق إشارة، يفتح الملف الشخصي';
 
@@ -12183,6 +12188,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'هذا ليس عنوان ويب بعد.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'قائمة تشغيل';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'كل وصفاتي';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'العنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'يمكن اختيار إحدى قوائمك العامة. عند لمس الملصق يفتح المشاهدون القائمة.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'لا توجد قوائم عامة بعد. تظهر هنا القوائم العامة في ملفك الشخصي.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'لا تظهر القوائم الخاصة للمشاهدين. يمكن جعل إحداها عامة في الملف الشخصي لاختيارها هنا.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'تفاعلية';

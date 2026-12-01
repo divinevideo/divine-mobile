@@ -1403,6 +1403,15 @@
       }
     }
   },
+  "videoStickerPlaylistSemanticLabel": "Playlist sticker, opens {title}",
+  "@videoStickerPlaylistSemanticLabel": {
+    "description": "Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "videoStickerMentionSemanticLabel": "Mention sticker, opens the profile",
   "@videoStickerMentionSemanticLabel": {
     "description": "Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile."
@@ -9859,6 +9868,30 @@
   "videoEditorSocialStickerLinkInvalid": "That's not a web address yet.",
   "@videoEditorSocialStickerLinkInvalid": {
     "description": "Warning in the link sticker sheet while the typed text is not a usable web address."
+  },
+  "videoEditorSocialStickerPlaylist": "Playlist",
+  "@videoEditorSocialStickerPlaylist": {
+    "description": "Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap."
+  },
+  "videoEditorSocialStickerPlaylistSample": "All my recipes",
+  "@videoEditorSocialStickerPlaylistSample": {
+    "description": "Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos."
+  },
+  "videoEditorSocialStickerPlaylistTitleHint": "Title",
+  "@videoEditorSocialStickerPlaylistTitleHint": {
+    "description": "Label of the field for the title a playlist sticker shows; it starts as the picked list's name."
+  },
+  "videoEditorSocialStickerPlaylistNote": "Pick one of your public lists. Viewers tap the sticker to open it.",
+  "@videoEditorSocialStickerPlaylistNote": {
+    "description": "Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to."
+  },
+  "videoEditorSocialStickerPlaylistEmpty": "No public lists yet. Lists you make public on your profile show up here.",
+  "@videoEditorSocialStickerPlaylistEmpty": {
+    "description": "Shown in the playlist sticker sheet when the creator has no video lists at all to point to."
+  },
+  "videoEditorSocialStickerPlaylistPrivateNote": "Viewers can't see private lists. Make one public on your profile to pick it here.",
+  "@videoEditorSocialStickerPlaylistPrivateNote": {
+    "description": "Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos."
   },
   "videoEditorInteractiveStickersTitle": "Interactive",
   "@videoEditorInteractiveStickersTitle": {

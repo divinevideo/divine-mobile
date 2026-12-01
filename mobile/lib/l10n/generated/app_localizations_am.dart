@@ -1982,6 +1982,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'የፕሌይሊስት ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'የመጥቀሻ ተለጣፊ፣ መገለጫውን ይከፍታል';
 
   @override
@@ -11911,6 +11916,27 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'ይህ ገና የድር አድራሻ አይደለም።';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'ፕሌይሊስት';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'ሁሉም የምግብ አዘገጃጀቶቼ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'ርዕስ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'ከይፋዊ ዝርዝሮችዎ አንዱን ይምረጡ። ተመልካቾች ተለጣፊውን ሲነኩት ዝርዝሩ ይከፈታል።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'እስካሁን ይፋዊ ዝርዝር የለም። በመገለጫዎ ላይ ይፋ ያደረጓቸው ዝርዝሮች እዚህ ይታያሉ።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'ተመልካቾች የግል ዝርዝሮችን አያዩም። እዚህ ለመምረጥ በመገለጫዎ ላይ አንዱን ይፋዊ ያድርጉት።';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'መስተጋብራዊ';
