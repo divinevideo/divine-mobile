@@ -213,8 +213,8 @@ class InteractiveStickerCard extends StatelessWidget {
   }
 }
 
-/// A sharp copy of a question, Add yours, replies or RSVP sticker, filling the box
-/// the same sticker takes in a video's frames, to be laid over it there.
+/// A sharp copy of a question, Add yours, replies or RSVP sticker, filling the
+/// box the same sticker takes in a video's frames, to be laid over it there.
 ///
 /// Its card is drawn at that box, hiding the sticker beneath, and the rest is
 /// scaled to fit inside in proportion, like a poll's copy; see

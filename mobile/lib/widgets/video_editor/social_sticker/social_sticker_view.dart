@@ -51,14 +51,13 @@ class SocialStickerView extends StatelessWidget {
   final String? countdownValue;
 
   /// Who joined an Add yours, replied or is coming, which its card shows, or
-  /// `null` to
-  /// show no one, as the frames do; the editor's previews pass
+  /// `null` to show no one, as the frames do; the editor's previews pass
   /// [sampleStickerResponses].
   final StickerResponses? responses;
 
   /// The date a countdown counts down to, or an RSVP's event starts at,
-  /// written in its locale and clock the way the video shows it, such as "Jun 21, 2027 · 6:00 PM", in the
-  /// phone's time zone.
+  /// written in its locale and clock the way the video shows it, such as
+  /// "Jun 21, 2027 · 6:00 PM", in the phone's time zone.
   static String countdownDateOf(SocialStickerData data) {
     final end = data.countdownEnd?.toLocal();
     if (end == null) return '';

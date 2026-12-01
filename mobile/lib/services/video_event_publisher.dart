@@ -318,8 +318,9 @@ class VideoEventPublisher {
   /// (#3538). Nothing about it is persisted here either — a future-dated
   /// event must never enter the publish-retry channel, which would broadcast
   /// it as "now". [expirationTimestamp] is then expected to be relative to
-  /// [scheduledAt] already. A [poll] the video points to is the exception:
-  /// it is broadcast at once, ahead of the held video.
+  /// [scheduledAt] already. A [poll] or [calendarEvent] the video points to
+  /// is the exception: it is broadcast at once, ahead of the held video, so
+  /// an RSVP's title and start are public before the video is.
   ///
   /// Throws:
   ///
