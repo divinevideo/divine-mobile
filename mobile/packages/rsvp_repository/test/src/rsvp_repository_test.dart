@@ -263,9 +263,13 @@ void main() {
       final filters =
           verify(() => nostrClient.queryEvents(captureAny())).captured.single
               as List<Filter>;
-      final filter = filters.single;
-      expect(filter.kinds, equals([RsvpRepository.rsvpKind]));
-      expect(filter.a, equals([_address]));
+      expect(filters, hasLength(2));
+      final [crowd, own] = filters;
+      expect(crowd.kinds, equals([RsvpRepository.rsvpKind]));
+      expect(crowd.a, equals([_address]));
+      expect(own.kinds, equals([RsvpRepository.rsvpKind]));
+      expect(own.authors, equals([_viewer]));
+      expect(own.d, equals([_address]));
     });
 
     test('breaks a tie between versions by the lower id', () async {
@@ -311,6 +315,22 @@ void main() {
       expect(attendance.countIsAtLeast, isTrue);
     });
 
+    test('counts the viewer answer both reads return once', () async {
+      final own = _rsvp(_viewer, 'accepted');
+      stubRsvps([
+        for (var i = 0; i < RsvpRepository.maxRsvpsRead - 2; i++)
+          _rsvp(_hex(1000 + i), 'accepted'),
+        own,
+        own,
+      ]);
+
+      final attendance = await repository().fetchAttendance(_address);
+
+      expect(attendance.countIsAtLeast, isFalse);
+      expect(attendance.count, equals(RsvpRepository.maxRsvpsRead - 1));
+      expect(attendance.isGoing, isTrue);
+    });
+
     test('has no own answer when signed out', () async {
       pubkey = null;
       stubRsvps([_rsvp(_viewer, 'accepted')]);
@@ -319,6 +339,10 @@ void main() {
 
       expect(attendance.ownStatus, isNull);
       expect(attendance.going, equals([_viewer]));
+      final filters =
+          verify(() => nostrClient.queryEvents(captureAny())).captured.single
+              as List<Filter>;
+      expect(filters, hasLength(1));
     });
 
     test('throws for an address of no calendar event', () async {

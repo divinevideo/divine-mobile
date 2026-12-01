@@ -111,6 +111,9 @@ class RsvpRepository {
     final viewer = _currentPubkey();
     final read = await _nostrClient.queryEvents([
       Filter(kinds: [rsvpKind], a: [address], limit: maxRsvpsRead),
+      // The viewer's own answer, which the newest RSVPs may leave out.
+      if (viewer != null)
+        Filter(kinds: [rsvpKind], authors: [viewer], d: [address], limit: 1),
     ]);
     final latest = <String, ({Event event, RsvpStatus status})>{};
     void consider(Event event) {
@@ -135,7 +138,9 @@ class RsvpRepository {
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return RsvpAttendance(
       going: [for (final event in going) event.pubkey],
-      countIsAtLeast: read.length >= maxRsvpsRead,
+      // The viewer's answer can come back from both filters.
+      countIsAtLeast:
+          {for (final event in read) event.id}.length >= maxRsvpsRead,
       ownStatus: viewer == null ? null : latest[viewer]?.status,
     );
   }
