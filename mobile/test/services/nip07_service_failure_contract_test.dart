@@ -10,15 +10,34 @@ const _pubkey =
     '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd';
 
 /// How the fake extension answers every encrypt and decrypt call.
-enum _Answer { value, userRejected, notImplemented, broken }
+enum _Answer {
+  value,
+  userRejected,
+  nos2xDenied,
+  albyDenied,
+  notImplemented,
+  broken,
+}
 
 Future<String> _answer(_Answer answer) async => switch (answer) {
   _Answer.value => 'value',
   // Browser extensions reject with plain JS errors; these are their texts.
   _Answer.userRejected => throw Exception('User rejected the request'),
+  // nos2x denies prompt and stored requests alike; Alby a stored denial.
+  _Answer.nos2xDenied => throw const _JsError('Error: nos2x: denied'),
+  _Answer.albyDenied => throw const _JsError('Error: permission denied'),
   _Answer.notImplemented => throw Exception('Not implemented'),
   _Answer.broken => throw Exception('invalid payload'),
 };
+
+/// A browser extension's rejection: a JS `Error`, not a Dart exception.
+class _JsError {
+  const _JsError(this.text);
+  final String text;
+
+  @override
+  String toString() => text;
+}
 
 class _Nip04 extends NIP04 {
   _Nip04(this.answer);
@@ -119,6 +138,17 @@ void main() {
             throwsA(isA<SignerRequestRefusedException>()),
           );
         });
+
+        for (final denial in [_Answer.nos2xDenied, _Answer.albyDenied]) {
+          test('throws a refusal for the ${denial.name} reply', () async {
+            final service = await connected(_Extension(answer: denial));
+
+            await expectLater(
+              operation.value(service),
+              throwsA(isA<SignerRequestRefusedException>()),
+            );
+          });
+        }
 
         test('throws when the extension fails the request', () async {
           final service = await connected(_Extension(answer: _Answer.broken));

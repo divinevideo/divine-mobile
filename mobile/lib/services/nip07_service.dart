@@ -348,6 +348,14 @@ class Nip07Service {
     );
   }
 
+  /// Denials that extensions send without the "User rejected" wording
+  /// [nip07.safeNip07Call] recognises: nos2x rejects prompted and stored
+  /// requests with the first, and Alby a stored denial with the second.
+  static const _extensionDenials = {
+    'Error: nos2x: denied',
+    'Error: permission denied',
+  };
+
   /// Runs an extension crypto [call] under the `NostrSigner` failure
   /// contract: `null` when there is nothing to call or the extension reports
   /// the method as not implemented, a refusal when the user rejects it, and
@@ -366,6 +374,10 @@ class Nip07Service {
         case 'USER_REJECTED':
           throw SignerRequestRefusedException(operation, reason: e.message);
         default:
+          final reply = e.originalError.toString();
+          if (_extensionDenials.contains(reply)) {
+            throw SignerRequestRefusedException(operation, reason: reply);
+          }
           Log.error(
             '$operation failed: $e',
             name: 'Nip07Service',
