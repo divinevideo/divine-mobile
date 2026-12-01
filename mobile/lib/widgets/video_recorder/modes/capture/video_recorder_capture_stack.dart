@@ -27,6 +27,14 @@ import 'package:openvine/widgets/video_recorder/video_recorder_zoom_indicator.da
 /// the 96px button plus its 24px bottom padding plus a 12px gap.
 const double _zoomIndicatorBottomInset = 24.0 + 96.0 + 12.0;
 
+/// Room the capture rail leaves above and below itself: the top bar's 12px
+/// padding and 48px buttons plus an 8px gap. Without it the unfolded rail
+/// runs under the top bar's next button on short screens (iPhone SE, mini
+/// phones) and that button takes the taps meant for the flash. Equal at the
+/// bottom so the rail stays centered where it fits; beside the record button
+/// the right side only holds an invisible spacer.
+const double _railVerticalInset = 12.0 + 48.0 + 8.0;
+
 /// Capture-mode stack with viewfinder, controls, and top bar.
 ///
 /// Capture itself fills the top bar's center slot with the sound chip, and
@@ -116,10 +124,14 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
               child: Stack(
                 fit: .expand,
                 children: [
-                  // Action buttons
-                  const Align(
-                    alignment: .centerRight,
-                    child: VideoRecorderCaptureActions(),
+                  // Action buttons. They scroll when the viewfinder is too
+                  // short for all of them.
+                  const Padding(
+                    padding: .symmetric(vertical: _railVerticalInset),
+                    child: Align(
+                      alignment: .centerRight,
+                      child: VideoRecorderCaptureActions(),
+                    ),
                   ),
 
                   // Zoom ruler — floats above the record button and only appears
