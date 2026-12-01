@@ -215,6 +215,52 @@ void main() {
       },
     );
 
+    test(
+      'own Following does not confirm an unfollow from a partial read',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner':
+              '{"v":2,"created_at":1000,'
+              '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}',
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        final confirmed = <String>[];
+        final subscription = repository.confirmedUnfollowStream.listen(
+          confirmed.add,
+        );
+        addTearDown(subscription.cancel);
+        var timedOut = true;
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [
+              contactList(createdAt: 2000, follows: [alice]),
+            ],
+            timedOut: timedOut,
+            noRelays: false,
+          ),
+        );
+
+        final partial = await repository.watchMyFollowingCached().single;
+        expect(partial.isLive, isFalse);
+        expect(partial.data.pubkeys, [alice, bob]);
+        expect(confirmed, isEmpty);
+
+        timedOut = false;
+        final conclusive = await repository.watchMyFollowingCached().single;
+        expect(conclusive.isLive, isTrue);
+        expect(conclusive.data.pubkeys, [alice]);
+        expect(confirmed, [bob]);
+      },
+    );
+
     test('own Following emits one row per followed pubkey', () async {
       SharedPreferences.setMockInitialValues({});
       final repository = buildRepository();

@@ -3417,12 +3417,13 @@ class FollowRepository {
   /// overwriting. It also bounds what a follow tap costs.
   static const _contactListReadTimeout = Duration(seconds: 3);
 
-  /// Establishes whether the current direct-follow list is safe for a feed read.
+  /// Refreshes the selected direct-follow list for display after a settled read.
   ///
   /// A settled empty relay answer permits an account without a kind 3 to use
   /// badge subscriptions. It does not confirm an unfollow or change
   /// [isFollowingConfirmedByRelay]. Inconclusive reads remain retryable.
-  Future<bool> refreshFollowingForFeed() => _refreshCurrentUserContactList();
+  Future<bool> refreshFollowingForFeed() =>
+      _refreshCurrentUserContactList(forDisplay: true);
 
   /// Re-read our own kind 3 and report whether the answer was conclusive.
   ///
@@ -3438,7 +3439,7 @@ class FollowRepository {
   /// `noRelays` — which is why the detailed form is used, with
   /// `requireAllRelaysSettled` so a relay abandoned by the settle window
   /// arrives as a timeout rather than as an empty answer.
-  Future<bool> _refreshCurrentUserContactList() async {
+  Future<bool> _refreshCurrentUserContactList({bool forDisplay = false}) async {
     final pubkey = _nostrClient.publicKey;
     if (_isDisposed || !_nostrClient.hasKeys || pubkey.isEmpty) return false;
 
@@ -3455,6 +3456,10 @@ class FollowRepository {
       return false;
     }
 
+    final conclusive = !result.timedOut && !result.noRelays;
+    // Display reads can trigger confirmed-unfollow cleanup through adoption.
+    if (forDisplay && !conclusive) return false;
+
     Event? newest;
     for (final event in result.events) {
       if (event.pubkey != pubkey) continue;
@@ -3470,16 +3475,17 @@ class FollowRepository {
       // using it only for `content` is what let a stale hydration republish
       // follows the newest event had already dropped (#8266): the `p` tags
       // come from [_publishableFollows], not from this event.
+      final source = forDisplay ? 'following refresh' : 'pre-publish read';
       _adoptContactList(
-        _followsOf(newest, source: 'pre-publish read'),
+        _followsOf(newest, source: source),
         createdAt: newest.createdAt,
         eventId: newest.id,
-        source: 'pre-publish read',
+        source: source,
         pending: _pendingLocalChange(),
       );
     }
 
-    return !result.timedOut && !result.noRelays;
+    return conclusive;
   }
 
   /// The local follow/unfollow not yet reflected in the adopted base.
