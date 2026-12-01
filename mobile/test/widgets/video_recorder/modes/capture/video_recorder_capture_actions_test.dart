@@ -464,13 +464,32 @@ void main() {
         );
         await tester.pumpWidget(buildWidget());
 
-        final fade = tester.widget<Opacity>(
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
           find.ancestor(
             of: find.text(l10n.videoRecorderRailFlashLabel),
             matching: find.byType(Opacity),
           ),
+          findsNothing,
         );
-        expect(fade.opacity, 1);
+      });
+
+      // Even an Opacity of 1 keeps a compositing layer, and the rail redraws
+      // over the live preview on every frame.
+      testWidgets('draws the names without a fade once faded in', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text(l10n.videoRecorderRailFlashLabel),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('fades the names in otherwise', (tester) async {

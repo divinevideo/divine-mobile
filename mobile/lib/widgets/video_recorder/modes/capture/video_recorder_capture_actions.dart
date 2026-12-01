@@ -714,8 +714,10 @@ class _RailCaption extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : _railAnimationDuration,
+      // Once faded in the name goes without the fade: even an Opacity of 1
+      // keeps a compositing layer over the live preview.
       builder: (context, opacity, child) =>
-          Opacity(opacity: opacity, child: child),
+          opacity == 1 ? child! : Opacity(opacity: opacity, child: child),
       child: Text(
         text,
         textAlign: .right,
