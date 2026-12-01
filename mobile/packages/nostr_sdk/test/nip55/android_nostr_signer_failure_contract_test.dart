@@ -22,8 +22,10 @@ void main() {
       resolverChannel.codec,
     );
 
-    /// What the signer app's content provider answers: null = no stored
-    /// decision, so the request falls through to the interactive intent.
+    /// What the signer app's content provider stores: the `result` and
+    /// `rejected` columns. Both null means no stored decision, so the request
+    /// falls through to the interactive intent.
+    String? storedResult;
     String? storedDecision;
 
     /// What the interactive intent's activity returns: null when it returned
@@ -34,22 +36,33 @@ void main() {
     const resultCanceled = 0;
 
     setUp(() {
+      storedResult = null;
       storedDecision = null;
       intentReply = null;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(resolverChannel, (call) async {
-        return storedDecision == null ? null : 'contract-test';
+        return storedResult == null && storedDecision == null
+            ? null
+            : 'contract-test';
       });
       messenger.setMockMethodCallHandler(cursorChannel, (call) async {
         if (call.method == 'moveToFirst') return true;
         if (call.method == 'commitGetBatch') {
           final args = call.arguments as Map;
           final operations = args['operations'] as List;
-          // Projection is [signature, result, rejected]: only `rejected` set.
+          // Projection is [signature, result, rejected]; `signature` is never
+          // set, and each value comes back in projection order.
           return (operations.first as List).first == 'getColumnIndex'
-              ? [-1, -1, 0]
-              : [storedDecision];
+              ? [
+                  -1,
+                  storedResult == null ? -1 : 1,
+                  storedDecision == null ? -1 : 2,
+                ]
+              : [
+                  if (storedResult != null) storedResult,
+                  if (storedDecision != null) storedDecision,
+                ];
         }
         return null;
       });
@@ -134,7 +147,24 @@ void main() {
           );
         });
 
+        test('returns a result the app stored', () async {
+          storedResult = 'approved';
+
+          expect(await operation.value(signer()), equals('approved'));
+        });
+
         test('throws when the app has a stored denial', () async {
+          storedDecision = '1';
+
+          await expectLater(
+            operation.value(signer()),
+            throwsA(isA<SignerRequestRefusedException>()),
+          );
+        });
+
+        // The same rule as a rejected intent reply: `rejected` wins.
+        test('does not read a stored result beside a stored denial', () async {
+          storedResult = 'stale';
           storedDecision = '1';
 
           await expectLater(

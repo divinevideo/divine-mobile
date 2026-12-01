@@ -99,13 +99,13 @@ class AndroidNostrSigner implements NostrSigner {
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip04_decrypt');
+      }
+
       final stored = getResult(queryResult);
       if (stored != null) {
         return stored;
-      }
-
-      if (isRejected(queryResult)) {
-        throw const SignerRequestRefusedException('nip04_decrypt');
       }
 
       var intent = _genIntent();
@@ -148,13 +148,13 @@ class AndroidNostrSigner implements NostrSigner {
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip04_encrypt');
+      }
+
       final stored = getResult(queryResult);
       if (stored != null) {
         return stored;
-      }
-
-      if (isRejected(queryResult)) {
-        throw const SignerRequestRefusedException('nip04_encrypt');
       }
 
       var intent = _genIntent();
@@ -281,13 +281,13 @@ class AndroidNostrSigner implements NostrSigner {
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip44_decrypt');
+      }
+
       final stored = getResult(queryResult);
       if (stored != null) {
         return stored;
-      }
-
-      if (isRejected(queryResult)) {
-        throw const SignerRequestRefusedException('nip44_decrypt');
       }
 
       var intent = _genIntent();
@@ -330,13 +330,13 @@ class AndroidNostrSigner implements NostrSigner {
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
+      if (isRejected(queryResult)) {
+        throw const SignerRequestRefusedException('nip44_encrypt');
+      }
+
       final stored = getResult(queryResult);
       if (stored != null) {
         return stored;
-      }
-
-      if (isRejected(queryResult)) {
-        throw const SignerRequestRefusedException('nip44_encrypt');
       }
 
       var intent = _genIntent();
