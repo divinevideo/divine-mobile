@@ -97,6 +97,20 @@ class TestRelayServer {
   /// client can be caught mid-connect.
   Duration upgradeDelay = Duration.zero;
 
+  /// While true, REQs are not answered with EOSE until [releaseEose].
+  bool holdEose = false;
+
+  final _heldEose = <(WebSocket, String)>[];
+
+  /// Sends every EOSE held back by [holdEose].
+  void releaseEose() {
+    holdEose = false;
+    for (final (socket, id) in _heldEose) {
+      _addIfOpen(socket, jsonEncode(['EOSE', id]));
+    }
+    _heldEose.clear();
+  }
+
   /// How many sockets clients have opened over this server's lifetime.
   int connectionCount = 0;
 
@@ -178,7 +192,11 @@ class TestRelayServer {
         connection._receive(decoded);
         // Nothing is stored, so every REQ ends its stored events at once.
         if (decoded case ['REQ', final String id, ...]) {
-          _addIfOpen(socket, jsonEncode(['EOSE', id]));
+          if (holdEose) {
+            _heldEose.add((socket, id));
+          } else {
+            _addIfOpen(socket, jsonEncode(['EOSE', id]));
+          }
         }
         if (decoded case ['EVENT', final Map<String, dynamic> event]) {
           onEvent?.call(connection, event);

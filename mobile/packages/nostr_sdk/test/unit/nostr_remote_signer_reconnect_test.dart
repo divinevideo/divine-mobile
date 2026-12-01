@@ -127,6 +127,43 @@ void main() {
         },
       );
 
+      test('writes a request sent before EOSE once on that socket', () async {
+        // The bunker stays silent, so every request stays pending and is a
+        // candidate for the EOSE re-send.
+        server.onEvent = (connection, event) {};
+        void send() => signer
+            .sendAndWaitForResult(
+              NostrRemoteRequest('get_public_key', []),
+              timeout: 10,
+            )
+            .ignore();
+
+        send(); // R1, on the socket about to drop: EOSE must re-send it.
+        await _until(() => server.connections.single.events.isNotEmpty);
+        server.holdEose = true;
+        await server.dropConnections();
+        await _until(
+          () =>
+              server.connections.length == 2 &&
+              server.connections.last.reqs.isNotEmpty &&
+              relayConnected(),
+        );
+        final fresh = server.connections.last;
+
+        send(); // R2: after this socket's REQ, before its EOSE.
+        await _until(() => fresh.events.isNotEmpty);
+        server.releaseEose();
+        await _until(() => fresh.events.length >= 2);
+        send(); // R3 lands behind everything the EOSE re-send wrote.
+        await _until(() => fresh.events.length >= 3);
+
+        final ids = [
+          for (final frame in fresh.events)
+            (frame[1] as Map<String, dynamic>)['id'],
+        ];
+        expect(ids.toSet(), hasLength(ids.length));
+      });
+
       test('re-sends a request whose answer was lost in the drop', () async {
         var answer = false;
         server.onEvent = (_, event) {
