@@ -2822,29 +2822,20 @@ class CameraController(
             return zoomStateMap(clampedVirtual, virtualMinZoom, virtualMaxZoom)
         }
 
-        // Mid-take a lens switch would end the take, so a zoom that belongs
-        // to another lens stays on the one in use, which zooms digitally as
-        // far as it goes. Its native ratio is not the other lens's: on the
-        // main camera, the telephoto's ratio for 3.5x is 1.17x, and the
-        // ultra-wide's for 0.8x is 1.6x.
-        val staysOnLens = targetLens != currentLensType
+        // The lens in use takes the zoom. Mid-take a lens switch would end
+        // the take, so a zoom that belongs to another lens stays here too,
+        // zooming as far as this lens goes rather than taking the other
+        // lens's ratio (on the main camera, the telephoto's ratio for 3.5x
+        // is 1.17x). Either way the reply is the zoom this lens shows.
         val cam = camera ?: return null
         return try {
-            val clampedNative = if (staysOnLens) {
-                nativeZoomOnLens(
-                    clampedVirtual,
-                    currentLensZoomRatio(),
-                    minZoom,
-                    maxZoom
-                )
-            } else {
-                nativeZoom.coerceIn(minZoom, maxZoom)
-            }
+            val lensRatio = currentLensZoomRatio()
+            val clampedNative =
+                nativeZoomOnLens(clampedVirtual, lensRatio, minZoom, maxZoom)
             cam.cameraControl.setZoomRatio(clampedNative)
             currentZoom = clampedNative
-            if (staysOnLens) {
-                virtualCurrentZoom = clampedNative * currentLensZoomRatio()
-            }
+            virtualCurrentZoom =
+                virtualZoomShown(clampedVirtual, lensRatio, clampedNative)
             zoomStateMap(virtualCurrentZoom, virtualMinZoom, virtualMaxZoom)
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to set zoom level", e)

@@ -19,3 +19,19 @@ internal fun nativeZoomOnLens(
     minZoom: Float,
     maxZoom: Float,
 ): Float = (virtualZoom / lensZoomRatio).coerceIn(minZoom, maxZoom)
+
+/**
+ * The zoom across all back lenses that [nativeZoom] shows on a lens sitting
+ * at [lensZoomRatio] times the main camera's view. [requestedZoom] comes back
+ * unchanged when the lens applied it without clamping, so an exact request
+ * is not reported with float noise.
+ */
+internal fun virtualZoomShown(
+    requestedZoom: Float,
+    lensZoomRatio: Float,
+    nativeZoom: Float,
+): Float = if (nativeZoom == requestedZoom / lensZoomRatio) {
+    requestedZoom
+} else {
+    nativeZoom * lensZoomRatio
+}

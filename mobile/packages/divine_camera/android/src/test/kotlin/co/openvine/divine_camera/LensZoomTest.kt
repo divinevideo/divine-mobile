@@ -30,4 +30,25 @@ internal class LensZoomTest {
     fun zoomsTheUltraWideWithinItsRange() {
         assertEquals(1.6f, nativeZoomOnLens(0.8f, 0.5f, 1f, 8f))
     }
+
+    @Test
+    fun reportsTheRequestTheLensAppliedUnclamped() {
+        val native = nativeZoomOnLens(0.7f, 0.6f, 1f, 8f)
+        assertEquals(0.7f, virtualZoomShown(0.7f, 0.6f, native))
+    }
+
+    @Test
+    fun reportsTheClampedZoomInsideTheTelephotoHysteresisBand() {
+        // A 3x telephoto stays selected down to 2.97x, but it cannot show
+        // less than 3x, so 2.98x must come back as 3x.
+        val native = nativeZoomOnLens(2.98f, 3f, 1f, 10f)
+        assertEquals(1f, native)
+        assertEquals(3f, virtualZoomShown(2.98f, 3f, native))
+    }
+
+    @Test
+    fun reportsTheClampedZoomPastTheLensMaximum() {
+        val native = nativeZoomOnLens(12f, 1f, 1f, 10f)
+        assertEquals(10f, virtualZoomShown(12f, 1f, native))
+    }
 }
