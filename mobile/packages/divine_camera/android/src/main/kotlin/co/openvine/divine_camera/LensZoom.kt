@@ -9,9 +9,9 @@ package co.openvine.divine_camera
  * offers ([minZoom]..[maxZoom]).
  *
  * [virtualZoom] is the zoom across all back lenses, 1x being the main
- * camera. A zoom that belongs to another lens keeps the lens in use at the
- * end of its range, as close as it can get, rather than taking the other
- * lens's ratio.
+ * camera. A zoom that belongs to another lens is shown on the lens in use
+ * when its range reaches it, and otherwise holds that lens at the nearer
+ * end of its range, rather than taking the other lens's ratio.
  */
 internal fun nativeZoomOnLens(
     virtualZoom: Float,
