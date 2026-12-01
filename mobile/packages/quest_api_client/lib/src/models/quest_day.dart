@@ -39,16 +39,38 @@ class QuestDay extends Equatable {
   /// caller's map later does not change this day. Throws an [ArgumentError]
   /// when [params] holds anything that is not JSON.
   QuestDay({
+    required int day,
+    required String questId,
+    required QuestConfirmation confirmation,
+    required QuestDayState state,
+    bool onTime = false,
+    DateTime? completedAt,
+    int? current,
+    int? target,
+    Map<String, Object?> params = const {},
+  }) : this._(
+         day: day,
+         questId: questId,
+         confirmation: confirmation,
+         state: state,
+         onTime: onTime,
+         completedAt: completedAt,
+         current: current,
+         target: target,
+         params: freezeJsonObject(params),
+       );
+
+  const QuestDay._({
     required this.day,
     required this.questId,
     required this.confirmation,
     required this.state,
-    this.onTime = false,
-    this.completedAt,
-    this.current,
-    this.target,
-    Map<String, Object?> params = const {},
-  }) : params = freezeJsonObject(params);
+    required this.onTime,
+    required this.completedAt,
+    required this.current,
+    required this.target,
+    required this.params,
+  });
 
   /// Day number, 1 to 30.
   final int day;
@@ -90,7 +112,7 @@ class QuestDay extends Equatable {
     final state = _stateFromWire(json['state']);
     if (day is! int || questId is! String || questId.isEmpty) return null;
     final params = json['params'];
-    return QuestDay(
+    return QuestDay._(
       day: day,
       questId: questId,
       confirmation: confirmation,
