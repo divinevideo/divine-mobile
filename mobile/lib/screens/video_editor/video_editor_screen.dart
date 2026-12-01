@@ -864,6 +864,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           // A protected minor messages Divine alone, so answers could never
           // reach them.
           canAskQuestion: !ref.read(isDmRestrictedProvider),
+          // Protected minors are kept out of events, as out of messages.
+          canPlanEvent: !ref.read(isDmRestrictedProvider),
         ),
       ),
     );

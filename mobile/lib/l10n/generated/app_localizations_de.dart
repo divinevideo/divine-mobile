@@ -2146,6 +2146,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Melde dich an, um zuzusagen.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Bei Events mitmachen ist für dein Konto nicht verfügbar.';
+
+  @override
   String get videoStickerRsvpFailed =>
       'Das ist nicht angekommen. Versuch es noch mal.';
 
@@ -8382,6 +8386,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Dein Konto kann keinen Frage-Sticker posten, weil die Antworten als private Nachrichten kommen. Entferne ihn und poste dann erneut.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Dein Konto kann keinen Event-Sticker posten. Entferne ihn und poste dann erneut.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

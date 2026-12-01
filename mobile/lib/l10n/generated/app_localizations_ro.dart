@@ -2169,6 +2169,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Conectează-te ca să spui că vii.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Participarea la evenimente nu e disponibilă pentru contul tău.';
+
+  @override
   String get videoStickerRsvpFailed => 'Nu a ajuns. Încearcă din nou.';
 
   @override
@@ -8468,6 +8472,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Contul tău nu poate posta un sticker cu întrebare, pentru că răspunsurile vin ca mesaje private. Elimină-l, apoi postează din nou.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Contul tău nu poate posta un sticker de eveniment. Elimină-l, apoi postează din nou.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

@@ -54,12 +54,14 @@ class SocialStickerKindRow extends StatelessWidget {
 /// which a video recorded as a reply has. The interactive cards, replies, Add
 /// yours, an RSVP, a poll, quiz, slider and question, are offered only while
 /// the video has none of them, [hasInteractiveCard] being false: a video
-/// carries one. The question is offered only when [canAskQuestion].
+/// carries one. The question is offered only when [canAskQuestion], the RSVP
+/// only when [canPlanEvent].
 class InteractiveStickerKindRow extends StatelessWidget {
   const InteractiveStickerKindRow({
     this.reply,
     this.hasInteractiveCard = false,
     this.canAskQuestion = true,
+    this.canPlanEvent = true,
     super.key,
   });
 
@@ -74,6 +76,11 @@ class InteractiveStickerKindRow extends StatelessWidget {
   /// messages, which an account restricted to messaging Divine alone could
   /// never receive.
   final bool canAskQuestion;
+
+  /// Whether the account may plan an event: protected minors are kept out of
+  /// events, which tie them to a time and a crowd, as they are out of
+  /// messages.
+  final bool canPlanEvent;
 
   @override
   Widget build(BuildContext context) {
@@ -139,7 +146,7 @@ class InteractiveStickerKindRow extends StatelessWidget {
     return _SampleRow(
       samples: [
         sample,
-        if (!hasInteractiveCard) ...[...mostUsed, rsvp],
+        if (!hasInteractiveCard) ...[...mostUsed, if (canPlanEvent) rsvp],
         ?reply,
         if (!hasInteractiveCard) ...polls,
       ],

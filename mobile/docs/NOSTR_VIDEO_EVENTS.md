@@ -496,7 +496,14 @@ the latest, read in one relay request of at most 5000; there is no Funnelcake
 count yet. An answer sent from this device counts as the viewer's for ten
 minutes while the relays do not return it. Saying "I'm in" also sets a local
 reminder for when the event starts, and taking it back removes it. The player
-shows an RSVP only when the event's address names the video's creator.
+shows an RSVP only when the event's address names the video's creator, and
+leaves out of who is coming, and the count, the accounts the viewer blocked or
+muted and those that blocked them.
+
+Protected minors are kept out of events, as they are out of messages: the
+editor does not offer them the RSVP sticker, a draft carrying one is refused
+when it posts, and a tap on "I'm in" tells them joining isn't available. They
+can still take back an answer given before the restriction.
 
 Building and reading the events lives in `mobile/packages/rsvp_repository`;
 the player's copy is `mobile/lib/widgets/video_feed_item/rsvp_sticker_overlay.dart`.

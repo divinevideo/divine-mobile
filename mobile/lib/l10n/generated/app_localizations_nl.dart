@@ -2127,6 +2127,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Log in om te laten weten dat je erbij bent.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Meedoen aan events is niet beschikbaar voor je account.';
+
+  @override
   String get videoStickerRsvpFailed =>
       'Dat is niet aangekomen. Probeer het opnieuw.';
 
@@ -8313,6 +8317,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Je account kan geen vraagsticker plaatsen, omdat de antwoorden als privéberichten binnenkomen. Verwijder hem en plaats daarna opnieuw.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Je account kan geen eventsticker plaatsen. Verwijder hem en plaats daarna opnieuw.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

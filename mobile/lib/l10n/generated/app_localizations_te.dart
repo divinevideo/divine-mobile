@@ -2157,6 +2157,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీరు వస్తున్నారని చెప్పడానికి సైన్ ఇన్ చేయండి.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'మీ ఖాతాకు ఈవెంట్‌లలో చేరడం అందుబాటులో లేదు.';
+
+  @override
   String get videoStickerRsvpFailed => 'అది చేరలేదు. మళ్లీ ప్రయత్నించండి.';
 
   @override
@@ -8516,6 +8520,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'మీ ఖాతా ప్రశ్న స్టిక్కర్‌ను పోస్ట్ చేయలేదు, ఎందుకంటే సమాధానాలు ప్రైవేట్ సందేశాలుగా వస్తాయి. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'మీ ఖాతా ఈవెంట్ స్టిక్కర్‌ను పోస్ట్ చేయలేదు. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

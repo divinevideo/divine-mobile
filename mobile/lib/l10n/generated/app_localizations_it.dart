@@ -2149,6 +2149,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Accedi per dire che ci sei.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Partecipare agli eventi non è disponibile per il tuo account.';
+
+  @override
   String get videoStickerRsvpFailed => 'Non è arrivato. Riprova.';
 
   @override
@@ -8374,6 +8378,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Il tuo account non può pubblicare uno sticker con domanda, perché le risposte arrivano come messaggi privati. Rimuovilo e poi pubblica di nuovo.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Il tuo account non può pubblicare uno sticker evento. Rimuovilo e poi pubblica di nuovo.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

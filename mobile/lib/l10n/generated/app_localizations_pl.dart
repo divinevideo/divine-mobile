@@ -2171,6 +2171,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zaloguj się, żeby dać znać, że będziesz.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Dołączanie do wydarzeń nie jest dostępne na twoim koncie.';
+
+  @override
   String get videoStickerRsvpFailed =>
       'Nie udało się wysłać. Spróbuj ponownie.';
 
@@ -8476,6 +8480,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Twoje konto nie może opublikować naklejki z pytaniem, bo odpowiedzi przychodzą jako prywatne wiadomości. Usuń ją i opublikuj ponownie.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Twoje konto nie może opublikować naklejki wydarzenia. Usuń ją i opublikuj ponownie.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

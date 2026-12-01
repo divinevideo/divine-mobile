@@ -2144,6 +2144,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Влез в профила си, за да кажеш, че идваш.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Включването в събития не е достъпно за профила ти.';
+
+  @override
   String get videoStickerRsvpFailed => 'Не беше изпратено. Опитай отново.';
 
   @override
@@ -8354,6 +8358,10 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Профилът ти не може да публикува стикер с въпрос, защото отговорите идват като лични съобщения. Премахни го и публикувай отново.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Профилът ти не може да публикува стикер за събитие. Премахни го и публикувай отново.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

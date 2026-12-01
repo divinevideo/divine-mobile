@@ -18,6 +18,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/sticker_responses_filter_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
@@ -304,8 +305,9 @@ void main() {
               responsesRepository,
             ),
             followRepositoryProvider.overrideWithValue(_MockFollowRepository()),
-            // An RSVP reads who is coming.
+            // An RSVP reads who is coming, and whether the viewer may join.
             rsvpRepositoryProvider.overrideWithValue(rsvpRepository),
+            isDmRestrictedProvider.overrideWithValue(false),
             stickerResponsesFilterProvider.overrideWithValue(
               (videos) => videos,
             ),

@@ -3583,6 +3583,12 @@ abstract class AppLocalizations {
   /// **'Sign in to say you\'re in.'**
   String get videoStickerRsvpSignIn;
 
+  /// Snackbar when a protected minor taps the button on an RSVP sticker: protected accounts are kept out of events, as out of private messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining events isn\'t available for your account.'**
+  String get videoStickerRsvpUnavailable;
+
   /// Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back.
   ///
   /// In en, this message translates to:
@@ -13867,6 +13873,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your account can\'t post a question sticker, since its answers come as private messages. Remove it, then post again.'**
   String get publishErrorQuestionStickerRestricted;
+
+  /// Shown when a post was refused because it carries an RSVP (event) sticker and the account is a protected minor, kept out of events as out of private messages. Removing the sticker in the editor lets it post.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can\'t post an event sticker. Remove it, then post again.'**
+  String get publishErrorRsvpStickerRestricted;
 
   /// Shown on the post screen when the export failed because the device could not decode every clip detached onto the editor canvas at the same time. Retrying fails the same way, so it tells the user to move some detached clips back onto the timeline (the action labelled videoEditorReattachLabel) and try again. Use the same noun for the clips as this locale's videoEditorDetachedClipLabel.
   ///

@@ -2111,6 +2111,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'يلزم تسجيل الدخول لتأكيد الحضور.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'الانضمام إلى الفعاليات غير متاح لحسابك.';
+
+  @override
   String get videoStickerRsvpFailed =>
       'تعذّر الإرسال. يُرجى المحاولة مرة أخرى.';
 
@@ -8276,6 +8280,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'لا يمكن لحسابك نشر ملصق سؤال، لأن إجاباته تصل كرسائل خاصة. أزله، ثم انشر مجددًا.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'لا يمكن لحسابك نشر ملصق فعالية. أزله، ثم انشر مجددًا.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

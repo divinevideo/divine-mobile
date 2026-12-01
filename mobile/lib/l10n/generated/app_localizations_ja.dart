@@ -1951,6 +1951,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoStickerRsvpSignIn => '参加を表明するにはログインしてください。';
 
   @override
+  String get videoStickerRsvpUnavailable => 'このアカウントではイベントに参加できません。';
+
+  @override
   String get videoStickerRsvpFailed => '送信できませんでした。もう一度お試しください。';
 
   @override
@@ -7853,6 +7856,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'このアカウントでは質問ステッカーを投稿できないよ。回答はプライベートメッセージで届くから。ステッカーを外してから、もう一回投稿してみて。';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'このアカウントではイベントステッカーを投稿できないよ。ステッカーを外してから、もう一回投稿してみて。';
 
   @override
   String get publishErrorTooManyDetachedClips =>

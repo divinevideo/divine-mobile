@@ -2109,6 +2109,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Logga in för att säga att du är med.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Att gå med i evenemang är inte tillgängligt för ditt konto.';
+
+  @override
   String get videoStickerRsvpFailed => 'Det gick inte fram. Försök igen.';
 
   @override
@@ -8268,6 +8272,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Ditt konto kan inte publicera ett frågeklistermärke, eftersom svaren kommer som privata meddelanden. Ta bort det och publicera sedan igen.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Ditt konto kan inte publicera ett evenemangsklistermärke. Ta bort det och publicera sedan igen.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

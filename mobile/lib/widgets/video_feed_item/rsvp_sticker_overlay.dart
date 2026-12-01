@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -110,6 +111,7 @@ class RsvpStickerOverlay extends ConsumerWidget {
             data: data,
             isSignedIn: viewer != null,
             canAnswer: session.isReadyForActiveClient,
+            isRestricted: ref.watch(isDmRestrictedProvider),
             onInteraction: onInteraction,
           ),
         ),
@@ -126,6 +128,7 @@ class _RsvpStickerView extends ConsumerWidget {
     required this.data,
     required this.isSignedIn,
     required this.canAnswer,
+    required this.isRestricted,
     required this.onInteraction,
   });
 
@@ -133,6 +136,10 @@ class _RsvpStickerView extends ConsumerWidget {
   final SocialStickerData data;
   final bool isSignedIn;
   final bool canAnswer;
+
+  /// Whether the viewer is a protected minor, kept out of events as out of
+  /// messages: they may take back an answer given before, not give one.
+  final bool isRestricted;
   final VoidCallback? onInteraction;
 
   @override
@@ -168,8 +175,11 @@ class _RsvpStickerView extends ConsumerWidget {
 
   void _answer(BuildContext context) {
     final l10n = context.l10n;
+    final cubit = context.read<RsvpStickerCubit>();
     final reason = !isSignedIn
         ? l10n.videoStickerRsvpSignIn
+        : isRestricted && !cubit.state.attendance.isGoing
+        ? l10n.videoStickerRsvpUnavailable
         : !canAnswer
         ? l10n.videoStickerPollNotReady
         : null;
@@ -181,7 +191,7 @@ class _RsvpStickerView extends ConsumerWidget {
     }
     onInteraction?.call();
     runDetached(
-      context.read<RsvpStickerCubit>().toggled(
+      cubit.toggled(
         reminderTitle: data.countdownTitle ?? l10n.videoEditorSocialStickerRsvp,
         reminderBody: l10n.videoStickerRsvpReminderBody,
       ),

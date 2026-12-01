@@ -1505,6 +1505,10 @@
   "@videoStickerRsvpSignIn": {
     "description": "Snackbar when a signed-out viewer taps the button on an RSVP sticker."
   },
+  "videoStickerRsvpUnavailable": "Joining events isn't available for your account.",
+  "@videoStickerRsvpUnavailable": {
+    "description": "Snackbar when a protected minor taps the button on an RSVP sticker: protected accounts are kept out of events, as out of private messages."
+  },
   "videoStickerRsvpFailed": "That didn't go through. Try again.",
   "@videoStickerRsvpFailed": {
     "description": "Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back."
@@ -6015,6 +6019,10 @@
   "publishErrorQuestionStickerRestricted": "Your account can't post a question sticker, since its answers come as private messages. Remove it, then post again.",
   "@publishErrorQuestionStickerRestricted": {
     "description": "Shown when a post was refused because it carries a question sticker and the account may message only Divine, a protected minor: answers to a question come as private messages, which the account cannot receive. Removing the sticker in the editor lets it post."
+  },
+  "publishErrorRsvpStickerRestricted": "Your account can't post an event sticker. Remove it, then post again.",
+  "@publishErrorRsvpStickerRestricted": {
+    "description": "Shown when a post was refused because it carries an RSVP (event) sticker and the account is a protected minor, kept out of events as out of private messages. Removing the sticker in the editor lets it post."
   },
   "publishErrorTooManyDetachedClips": "Your device can't export this many detached clips at once. Put a few back on the timeline and try again.",
   "@publishErrorTooManyDetachedClips": {

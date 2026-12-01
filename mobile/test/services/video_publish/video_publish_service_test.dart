@@ -350,6 +350,57 @@ void main() {
         });
       });
 
+      group('an RSVP sticker', () {
+        const rsvp = VideoStickerRegion(
+          kind: VideoStickerKind.rsvp,
+          target: '',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.8,
+          height: 0.5,
+          label: 'Skate session\n4084005600',
+        );
+        DivineVideoDraft planning() => _createTestDraft().copyWith(
+          finalRenderedClip: _createTestClip().copyWith(
+            stickerRegions: const [rsvp],
+          ),
+        );
+
+        setUp(
+          () => _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          ),
+        );
+
+        test('is refused for a protected minor, before anything is '
+            'uploaded', () async {
+          dmRestricted = true;
+
+          final result = await service.publishVideo(draft: planning());
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.rsvpStickerRestricted,
+            ),
+          );
+          verifyZeroInteractions(mockUploadManager);
+          verifyZeroInteractions(mockVideoEventPublisher);
+        });
+
+        test('posts for an account that is not restricted', () async {
+          expect(
+            await service.publishVideo(draft: planning()),
+            isA<PublishSuccess>(),
+          );
+        });
+      });
+
       test('never uploads source media after a legacy render is invalidated', () async {
         _setupSuccessfulPublish(
           mockAuthService: mockAuthService,

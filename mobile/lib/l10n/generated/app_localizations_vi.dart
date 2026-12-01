@@ -2080,6 +2080,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Đăng nhập để báo bạn tham gia.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Tài khoản của bạn không thể tham gia sự kiện.';
+
+  @override
   String get videoStickerRsvpFailed => 'Chưa gửi được. Hãy thử lại.';
 
   @override
@@ -8230,6 +8234,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Tài khoản của bạn không thể đăng nhãn dán câu hỏi, vì câu trả lời đến dưới dạng tin nhắn riêng. Hãy gỡ nó ra rồi đăng lại.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Tài khoản của bạn không thể đăng nhãn dán sự kiện. Hãy gỡ nó ra rồi đăng lại.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

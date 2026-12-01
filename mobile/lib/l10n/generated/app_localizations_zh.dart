@@ -1964,6 +1964,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoStickerRsvpSignIn => '登录后才能报名。';
 
   @override
+  String get videoStickerRsvpUnavailable => '你的账号无法参加活动。';
+
+  @override
   String get videoStickerRsvpFailed => '没有发送成功，请重试。';
 
   @override
@@ -7775,6 +7778,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       '你的账号不能发布提问贴纸，因为回答会以私信形式发来。请移除它，然后重新发布。';
+
+  @override
+  String get publishErrorRsvpStickerRestricted => '你的账号不能发布活动贴纸。请移除它，然后重新发布。';
 
   @override
   String get publishErrorTooManyDetachedClips =>

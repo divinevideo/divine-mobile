@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/services/notification_service.dart';
@@ -104,12 +105,14 @@ void main() {
     Future<void> pump(
       WidgetTester tester, {
       NostrSessionReadiness? session,
+      bool isProtected = false,
     }) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             rsvpRepositoryProvider.overrideWithValue(repository),
             notificationServiceProvider.overrideWithValue(notifications),
+            isDmRestrictedProvider.overrideWithValue(isProtected),
             nostrSessionProvider.overrideWith(
               () => _Session(session ?? ready(_viewer)),
             ),
@@ -183,6 +186,39 @@ void main() {
         verifyNever(
           () => repository.respond(any(), status: any(named: 'status')),
         );
+      });
+
+      testWidgets('keeps a protected minor out of the event', (tester) async {
+        await pump(tester, isProtected: true);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pump();
+
+        expect(find.text(l10n.videoStickerRsvpUnavailable), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+        verifyNever(
+          () => repository.respond(any(), status: any(named: 'status')),
+        );
+      });
+
+      testWidgets('lets a protected minor take back an answer given before', (
+        tester,
+      ) async {
+        when(() => repository.fetchAttendance(_address)).thenAnswer(
+          (_) async => RsvpAttendance(
+            going: [_viewer, _friend],
+            ownStatus: RsvpStatus.accepted,
+          ),
+        );
+        await pump(tester, isProtected: true);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpGoingButton));
+        await tester.pump();
+
+        expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
+        verify(
+          () => repository.respond(_address, status: RsvpStatus.declined),
+        ).called(1);
       });
 
       testWidgets('takes the answer back and says so when it cannot be '

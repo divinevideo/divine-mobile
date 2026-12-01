@@ -1961,6 +1961,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoStickerRsvpSignIn => '참석하려면 로그인하세요.';
 
   @override
+  String get videoStickerRsvpUnavailable => '이 계정에서는 이벤트에 참석할 수 없어요.';
+
+  @override
   String get videoStickerRsvpFailed => '전송되지 않았어요. 다시 시도해 주세요.';
 
   @override
@@ -7874,6 +7877,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       '이 계정은 질문 스티커를 올릴 수 없어요. 답변이 비공개 메시지로 오기 때문이에요. 스티커를 지운 뒤 다시 올려 주세요.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      '이 계정은 이벤트 스티커를 올릴 수 없어요. 스티커를 지운 뒤 다시 올려 주세요.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

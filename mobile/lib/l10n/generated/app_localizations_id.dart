@@ -2046,6 +2046,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Masuk dulu untuk bilang kamu ikut.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Ikut acara tidak tersedia untuk akunmu.';
+
+  @override
   String get videoStickerRsvpFailed => 'Tidak terkirim. Coba lagi.';
 
   @override
@@ -8185,6 +8189,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Akunmu tidak bisa memposting stiker pertanyaan, karena jawabannya datang sebagai pesan pribadi. Hapus stikernya, lalu posting lagi.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Akunmu tidak bisa memposting stiker acara. Hapus stikernya, lalu posting lagi.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

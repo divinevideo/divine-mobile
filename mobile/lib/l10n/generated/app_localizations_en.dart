@@ -2116,6 +2116,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Sign in to say you\'re in.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Joining events isn\'t available for your account.';
+
+  @override
   String get videoStickerRsvpFailed => 'That didn\'t go through. Try again.';
 
   @override
@@ -8362,6 +8366,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Your account can\'t post a question sticker, since its answers come as private messages. Remove it, then post again.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Your account can\'t post an event sticker. Remove it, then post again.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

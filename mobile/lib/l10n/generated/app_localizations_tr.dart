@@ -2048,6 +2048,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Katıldığını söylemek için giriş yap.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Hesabın için etkinliklere katılma kullanılamıyor.';
+
+  @override
   String get videoStickerRsvpFailed => 'Gönderilemedi. Tekrar dene.';
 
   @override
@@ -8196,6 +8200,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Hesabın soru çıkartması paylaşamaz, çünkü yanıtlar özel mesaj olarak gelir. Çıkartmayı kaldır, sonra yeniden paylaş.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Hesabın etkinlik çıkartması paylaşamaz. Çıkartmayı kaldır, sonra yeniden paylaş.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

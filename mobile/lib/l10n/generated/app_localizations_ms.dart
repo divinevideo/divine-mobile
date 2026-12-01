@@ -2091,6 +2091,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Log masuk untuk beritahu anda akan hadir.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Menyertai acara tidak tersedia untuk akaun anda.';
+
+  @override
   String get videoStickerRsvpFailed => 'Tidak dihantar. Cuba lagi.';
 
   @override
@@ -8273,6 +8277,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Akaun anda tidak boleh menyiarkan pelekat soalan, kerana jawapannya datang sebagai mesej peribadi. Alih keluar pelekat itu, kemudian siarkan semula.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Akaun anda tidak boleh menyiarkan pelekat acara. Alih keluar pelekat itu, kemudian siarkan semula.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

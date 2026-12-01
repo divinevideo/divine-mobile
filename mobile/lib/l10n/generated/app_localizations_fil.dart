@@ -2111,6 +2111,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'Mag-sign in para sabihing sasama ka.';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'Hindi available sa account mo ang pagsali sa mga event.';
+
+  @override
   String get videoStickerRsvpFailed => 'Hindi naipadala. Subukan ulit.';
 
   @override
@@ -8328,6 +8332,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'Hindi makakapag-post ang account mo ng question sticker, dahil dumarating ang mga sagot bilang private message. Alisin ito, saka mag-post ulit.';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Hindi makakapag-post ang account mo ng event sticker. Alisin ito, saka mag-post ulit.';
 
   @override
   String get publishErrorTooManyDetachedClips =>

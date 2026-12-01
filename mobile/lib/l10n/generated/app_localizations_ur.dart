@@ -2113,6 +2113,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'شرکت بتانے کے لیے سائن ان کریں۔';
 
   @override
+  String get videoStickerRsvpUnavailable =>
+      'آپ کے اکاؤنٹ کے لیے ایونٹس میں شامل ہونا دستیاب نہیں ہے۔';
+
+  @override
   String get videoStickerRsvpFailed => 'نہیں پہنچا۔ دوبارہ کوشش کریں۔';
 
   @override
@@ -8275,6 +8279,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'آپ کا اکاؤنٹ سوال والا اسٹیکر پوسٹ نہیں کر سکتا، کیونکہ اس کے جواب نجی پیغامات کے طور پر آتے ہیں۔ اسے ہٹائیں، پھر دوبارہ پوسٹ کریں۔';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'آپ کا اکاؤنٹ ایونٹ والا اسٹیکر پوسٹ نہیں کر سکتا۔ اسے ہٹائیں، پھر دوبارہ پوسٹ کریں۔';
 
   @override
   String get publishErrorTooManyDetachedClips =>

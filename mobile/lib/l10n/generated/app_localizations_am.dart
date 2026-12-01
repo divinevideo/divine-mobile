@@ -2065,6 +2065,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoStickerRsvpSignIn => 'እንደሚገኙ ለማሳወቅ ይግቡ።';
 
   @override
+  String get videoStickerRsvpUnavailable => 'ዝግጅቶችን መቀላቀል ለመለያዎ አይገኝም።';
+
+  @override
   String get videoStickerRsvpFailed => 'አልደረሰም። እንደገና ይሞክሩ።';
 
   @override
@@ -8078,6 +8081,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get publishErrorQuestionStickerRestricted =>
       'መለያዎ የጥያቄ ተለጣፊ መለጠፍ አይችልም፣ ምክንያቱም መልሶቹ እንደ የግል መልዕክቶች ይመጣሉ። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
+
+  @override
+  String get publishErrorRsvpStickerRestricted =>
+      'መለያዎ የዝግጅት ተለጣፊ መለጠፍ አይችልም። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
 
   @override
   String get publishErrorTooManyDetachedClips =>
