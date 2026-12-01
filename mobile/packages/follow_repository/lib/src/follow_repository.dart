@@ -993,9 +993,6 @@ class FollowRepository {
   }
 
   /// Maps the current user's following stream to [FollowingSnapshot] objects.
-  ///
-  /// Used by [CacheSync.watchStream] in MyFollowingBloc to provide
-  /// stale-while-revalidate behaviour backed by the Drift cache.
   Stream<FollowingSnapshot> watchMyFollowing() {
     return followingStream.map(
       (pubkeys) => FollowingSnapshot(pubkeys: pubkeys, count: pubkeys.length),

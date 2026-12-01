@@ -56,7 +56,6 @@ class _RecordingCacheDao extends FakeCacheDao {
 class _TestableFollowRepository extends FollowRepository {
   _TestableFollowRepository({
     required super.nostrClient,
-    required this.myFollowingStream,
     required this.othersFollowersResult,
     required this.othersFollowingResult,
     this.initialFollowing = const [],
@@ -92,7 +91,6 @@ class _TestableFollowRepository extends FollowRepository {
   // Injected only in regression tests that need to simulate the two-phase
   // emission pattern of the production watchMyFollowers() method.
   final Stream<FollowersSnapshot>? _myFollowersStream;
-  final Stream<FollowingSnapshot> myFollowingStream;
   final List<String> othersFollowersResult;
   final FollowingSnapshot othersFollowingResult;
 
@@ -145,9 +143,6 @@ class _TestableFollowRepository extends FollowRepository {
   }
 
   @override
-  Stream<FollowingSnapshot> watchMyFollowing() => myFollowingStream;
-
-  @override
   Future<List<String>> getFollowers(String pubkey) async {
     getFollowersCallCount++;
     return othersFollowersResult;
@@ -186,7 +181,6 @@ void main() {
         nostrClient: mockNostrClient,
         myFollowersResult: const ['a'],
         myFollowerCountResult: 1,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -201,7 +195,6 @@ void main() {
         nostrClient: mockNostrClient,
         myFollowersResult: const ['a', 'b'],
         myFollowerCountResult: 2,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -227,7 +220,6 @@ void main() {
         nostrClient: mockNostrClient,
         myFollowersResult: const ['live'],
         myFollowerCountResult: 1,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -255,7 +247,6 @@ void main() {
         nostrClient: mockNostrClient,
         myFollowersResult: const ['bob_live'],
         myFollowerCountResult: 1,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -302,7 +293,6 @@ void main() {
             const FollowersSnapshot(pubkeys: ['in_memory'], count: 1),
             const FollowersSnapshot(pubkeys: ['network'], count: 1),
           ]),
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
         );
@@ -325,7 +315,6 @@ void main() {
     test('writes the cache with the profile-list TTL', () async {
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['network'],
@@ -344,7 +333,6 @@ void main() {
         final repo = _TestableFollowRepository(
           nostrClient: mockNostrClient,
           initialFollowing: const ['local'],
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(
             pubkeys: ['selected'],
@@ -369,7 +357,6 @@ void main() {
         refreshGate: refreshGate,
         nostrClient: mockNostrClient,
         initialFollowing: const ['local'],
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['selected'],
@@ -394,7 +381,6 @@ void main() {
         final repo = _TestableFollowRepository(
           nostrClient: mockNostrClient,
           refreshConclusive: false,
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(
             pubkeys: ['pending'],
@@ -416,7 +402,6 @@ void main() {
           final repo = _TestableFollowRepository(
             nostrClient: mockNostrClient,
             refreshGate: gate,
-            myFollowingStream: const Stream.empty(),
             othersFollowersResult: const [],
             othersFollowingResult: const FollowingSnapshot(
               pubkeys: ['old-account'],
@@ -444,7 +429,6 @@ void main() {
       when(() => mockNostrClient.publicKey).thenReturn('bob');
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['selected'],
@@ -461,7 +445,6 @@ void main() {
     test('uses max of follower list length and authoritative count', () async {
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const ['p1', 'p2', 'p3'],
         othersFollowerCountResult: 10,
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
@@ -489,7 +472,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const ['fresh'],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -515,7 +497,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const ['fresh'],
         othersFollowerCountResult: 5,
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
@@ -540,7 +521,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const ['fresh'],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -566,7 +546,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const ['bob_live'],
         othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
       );
@@ -587,7 +566,6 @@ void main() {
     test('emits live FollowingSnapshot from getOthersFollowing', () async {
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['f1', 'f2'],
@@ -615,7 +593,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['fresh'],
@@ -642,7 +619,6 @@ void main() {
 
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
-        myFollowingStream: const Stream.empty(),
         othersFollowersResult: const [],
         othersFollowingResult: const FollowingSnapshot(
           pubkeys: ['fresh'],
@@ -699,7 +675,6 @@ void main() {
           nostrClient: mockNostrClient,
           myFollowersResult: const ['a'],
           myFollowerCountResult: 1,
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
         );
@@ -717,7 +692,6 @@ void main() {
       () async {
         final repo = _TestableFollowRepository(
           nostrClient: mockNostrClient,
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(
             pubkeys: ['a'],
@@ -738,7 +712,6 @@ void main() {
       () async {
         final repo = _TestableFollowRepository(
           nostrClient: mockNostrClient,
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const ['a'],
           othersFollowerCountResult: 1,
           othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
@@ -757,7 +730,6 @@ void main() {
       () async {
         final repo = _TestableFollowRepository(
           nostrClient: mockNostrClient,
-          myFollowingStream: const Stream.empty(),
           othersFollowersResult: const [],
           othersFollowingResult: const FollowingSnapshot(
             pubkeys: ['a'],
