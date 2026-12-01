@@ -1525,12 +1525,27 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
 
   func testPauseDuringLoopingRebuildStaysPaused() throws {
     let player = try playLooping()
+    // Far enough in that the rebuild's seek back to here is told apart from
+    // the fresh queue's own start (1/30 s), and far enough from the end that
+    // the clip cannot loop before the rebuild reads where it is.
+    var playingAt = 0.0
+    try pollUntil("the looping clip plays past 0.2 s") {
+      playingAt = player.currentTime().seconds
+      return playingAt > 0.2 && playingAt < 0.7
+    }
 
     // Back to back, as the editor's detached clips send them: the rebuild's
     // seek is still on its way when the pause arrives (#9861).
     _ = try invoke("setLooping", ["looping": false])
     _ = try invoke("pause")
     let reportsAfterPause = registrar.fakeMessenger.sentMessages.count
+    // Until that seek lands the fresh queue reads its own start. The pause
+    // stops the resume, not the seek back to where the clip was, so the
+    // paused position is only known once it lands. The 10 ms margin only
+    // absorbs rounding of the landing time, far less than the gap to the start.
+    try pollUntil("the rebuild's seek lands where the clip was playing") {
+      player.currentTime().seconds >= playingAt - 0.01
+    }
     let pausedAt = player.currentTime().seconds
     RunLoop.main.run(until: Date().addingTimeInterval(0.5))
 
