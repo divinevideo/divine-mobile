@@ -377,6 +377,10 @@ class CameraController: NSObject {
     /// `sessionQueue`, read on `videoOutputQueue`.
     private var isMeteringSettled = true
     private var meteringFramesSinceChange = 0
+    /// Counts device changes, so a settle decided for one device is never
+    /// applied to the next; and the change a settle is already on its way for.
+    private var meteringGeneration = 0
+    private var meteringSettleQueuedFor = -1
     
     private var recordingStartTime: Date?
     private var currentRecordingURL: URL?
@@ -1841,6 +1845,7 @@ class CameraController: NSObject {
         // Every device change lands here, so the user's picture settings
         // follow the new camera. It meters first: held locks wait until it
         // has settled.
+        meteringGeneration += 1
         meteringFramesSinceChange = 0
         isMeteringSettled = false
         applyPictureSettings(to: device)
@@ -3014,10 +3019,12 @@ class CameraController: NSObject {
 
     /// Counts a frame of a freshly configured device and, once it has stopped
     /// adjusting exposure, focus and white balance (or after
-    /// `meteringSettleMaxFrames`), sets the held locks. The first few frames
-    /// are skipped: the previous device's can still arrive.
-    /// `videoOutputQueue` only.
+    /// `meteringSettleMaxFrames`), marks it metered on `sessionQueue` and
+    /// sets the held locks. The first few frames are skipped: the previous
+    /// device's can still arrive. `videoOutputQueue` only.
     private func checkMeteringSettled() {
+        let generation = meteringGeneration
+        guard meteringSettleQueuedFor != generation else { return }
         meteringFramesSinceChange += 1
         guard meteringFramesSinceChange >= Self.meteringSettleMinFrames,
               let device = videoDevice else { return }
@@ -3025,12 +3032,16 @@ class CameraController: NSObject {
             device.isAdjustingFocus ||
             device.isAdjustingWhiteBalance
         if isAdjusting, meteringFramesSinceChange < Self.meteringSettleMaxFrames { return }
-        isMeteringSettled = true
-        guard pictureExposureLocked || pictureFocusLocked || pictureWhiteBalanceLocked else {
-            return
-        }
+        meteringSettleQueuedFor = generation
+        // Device changes also run on `sessionQueue`, so a device configured
+        // after this decision is never marked by it.
         sessionQueue.async { [weak self] in
-            guard let self, self.isMeteringSettled, let device = self.videoDevice else { return }
+            guard let self, generation == self.meteringGeneration,
+                  !self.isMeteringSettled else { return }
+            self.isMeteringSettled = true
+            guard self.pictureExposureLocked || self.pictureFocusLocked ||
+                    self.pictureWhiteBalanceLocked,
+                  let device = self.videoDevice else { return }
             self.applyPictureSettings(to: device)
         }
     }

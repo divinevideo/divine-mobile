@@ -263,7 +263,10 @@ class _CameraSettingsList extends StatelessWidget {
         if (capabilities.isWhiteBalanceLockSupported)
           _PreviewFade(
             visible: _isVisible(null),
-            child: _WhiteBalanceLockTile(settings: settings),
+            child: _WhiteBalanceLockTile(
+              settings: settings,
+              capabilities: capabilities,
+            ),
           ),
         _PreviewFade(
           visible: _isVisible(null),
@@ -485,14 +488,24 @@ String _whiteBalanceName(BuildContext context, DivineWhiteBalanceMode mode) {
 }
 
 class _WhiteBalanceLockTile extends StatelessWidget {
-  const _WhiteBalanceLockTile({required this.settings});
+  const _WhiteBalanceLockTile({
+    required this.settings,
+    required this.capabilities,
+  });
 
   final CameraPictureSettings settings;
+  final CameraPictureCapabilities capabilities;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final isAuto = settings.whiteBalanceMode == .auto;
+    // A preset the lens in use lacks is kept for the lens that has it, while
+    // this one runs auto, as the slider shows; locking holds that auto.
+    final isAuto =
+        settings.whiteBalanceMode == .auto ||
+        !capabilities.availableWhiteBalanceModes.contains(
+          settings.whiteBalanceMode,
+        );
     return DivineSwitchTile(
       title: l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
       subtitle: isAuto
@@ -502,7 +515,10 @@ class _WhiteBalanceLockTile extends StatelessWidget {
       onChanged: isAuto
           ? (locked) => _apply(
               context,
-              settings.copyWith(isWhiteBalanceLocked: locked),
+              settings.copyWith(
+                isWhiteBalanceLocked: locked,
+                whiteBalanceMode: .auto,
+              ),
             )
           : null,
     );
