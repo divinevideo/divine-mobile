@@ -475,9 +475,10 @@ void main() {
       // NostrSigner throws a refusal where an external signer once returned
       // null (#8713); registration must reach the same result either way.
       test('does nothing when the signer refuses NIP-44 encryption', () async {
-        when(
-          () => mockNostrSigner.nip44Encrypt(any(), any()),
-        ).thenThrow(const SignerRequestRefusedException('nip44_encrypt'));
+        when(() => mockNostrSigner.nip44Encrypt(any(), any())).thenAnswer(
+          (_) async =>
+              throw const SignerRequestRefusedException('nip44_encrypt'),
+        );
 
         final service = buildService();
         expect(
@@ -485,6 +486,7 @@ void main() {
           PushRegistrationResult.terminalFailure,
         );
 
+        verify(() => mockNostrSigner.nip44Encrypt(any(), any())).called(1);
         verifyNever(
           () => mockAuthService.createAndSignEvent(
             kind: any(named: 'kind'),
