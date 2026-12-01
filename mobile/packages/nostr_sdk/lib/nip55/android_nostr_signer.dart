@@ -66,6 +66,9 @@ class AndroidNostrSigner implements NostrSigner {
 
   final _lock = Lock(reentrant: true);
 
+  /// Android's `Activity.RESULT_OK`.
+  static const _resultOk = -1;
+
   Duration timeout = const Duration(seconds: 300);
 
   String? _pubkey;
@@ -113,7 +116,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -125,7 +130,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      throw const SignerRequestRefusedException('nip04_decrypt');
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip04_decrypt');
+      }
+      throw const FormatException('NIP-55 nip04_decrypt returned no result');
     }, timeout: timeout);
   }
 
@@ -154,7 +165,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -166,7 +179,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      throw const SignerRequestRefusedException('nip04_encrypt');
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip04_encrypt');
+      }
+      throw const FormatException('NIP-55 nip04_encrypt returned no result');
     }, timeout: timeout);
   }
 
@@ -279,7 +298,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent).timeout(timeout);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -291,7 +312,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      throw const SignerRequestRefusedException('nip44_decrypt');
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip44_decrypt');
+      }
+      throw const FormatException('NIP-55 nip44_decrypt returned no result');
     }, timeout: timeout);
   }
 
@@ -320,7 +347,9 @@ class AndroidNostrSigner implements NostrSigner {
       intent.putExtra("pubKey", pubkey);
 
       var result = await AndroidPlugin.startForResult(intent);
-      if (result != null) {
+      if (result != null &&
+          result.resultCode == _resultOk &&
+          result.data.getExtra("rejected") != true) {
         var signature = result.data.getExtra("signature");
         if (signature != null && signature is String) {
           return signature;
@@ -332,7 +361,13 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      throw const SignerRequestRefusedException('nip44_encrypt');
+      // NIP-55: the user rejecting is RESULT_OK with `rejected` set; any
+      // other reply means the signer app failed.
+      if (result?.resultCode == _resultOk &&
+          result?.data.getExtra("rejected") == true) {
+        throw const SignerRequestRefusedException('nip44_encrypt');
+      }
+      throw const FormatException('NIP-55 nip44_encrypt returned no result');
     }, timeout: timeout);
   }
 

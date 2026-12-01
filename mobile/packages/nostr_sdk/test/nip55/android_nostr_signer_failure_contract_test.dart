@@ -26,13 +26,16 @@ void main() {
     /// decision, so the request falls through to the interactive intent.
     String? storedDecision;
 
-    /// The `result` extra the interactive intent returns; null = the user
-    /// backed out of the prompt and the activity returned nothing.
-    String? intentResult;
+    /// What the interactive intent's activity returns: null when it returned
+    /// nothing at all, else its result code and extras.
+    ({int resultCode, Map<String, Object?> extras})? intentReply;
+
+    const resultOk = -1;
+    const resultCanceled = 0;
 
     setUp(() {
       storedDecision = null;
-      intentResult = null;
+      intentReply = null;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(resolverChannel, (call) async {
@@ -51,12 +54,11 @@ void main() {
         return null;
       });
       messenger.setMockMethodCallHandler(intentChannel, (call) async {
-        if (intentResult == null) return null;
+        final reply = intentReply;
+        if (reply == null) return null;
         return {
-          'resultCode': -1,
-          'intent': {
-            'extras': {'result': intentResult},
-          },
+          'resultCode': reply.resultCode,
+          'intent': {'extras': reply.extras},
         };
       });
     });
@@ -82,15 +84,53 @@ void main() {
     for (final operation in operations.entries) {
       group(operation.key, () {
         test('returns what the signer app approved', () async {
-          intentResult = 'approved';
+          intentReply = (resultCode: resultOk, extras: {'result': 'approved'});
 
           expect(await operation.value(signer()), equals('approved'));
         });
 
-        test('throws when the user backs out of the prompt', () async {
+        // NIP-55: the user rejecting is RESULT_OK with `rejected` set.
+        test('throws a refusal when the user rejects the request', () async {
+          intentReply = (resultCode: resultOk, extras: {'rejected': true});
+
           await expectLater(
             operation.value(signer()),
             throwsA(isA<SignerRequestRefusedException>()),
+          );
+        });
+
+        test('does not read a result from a rejected reply', () async {
+          intentReply = (
+            resultCode: resultOk,
+            extras: {'rejected': true, 'result': 'stale'},
+          );
+
+          await expectLater(
+            operation.value(signer()),
+            throwsA(isA<SignerRequestRefusedException>()),
+          );
+        });
+
+        // NIP-55: any other result code means the signer failed.
+        test(
+          'throws a failure, not a refusal, when the signer app fails',
+          () async {
+            intentReply = (
+              resultCode: resultCanceled,
+              extras: {'result': 'stale'},
+            );
+
+            await expectLater(
+              operation.value(signer()),
+              throwsA(isA<FormatException>()),
+            );
+          },
+        );
+
+        test('throws a failure when the signer app returns nothing', () async {
+          await expectLater(
+            operation.value(signer()),
+            throwsA(isA<FormatException>()),
           );
         });
 
