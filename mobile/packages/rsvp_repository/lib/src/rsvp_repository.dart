@@ -97,11 +97,9 @@ class RsvpRepository {
       tags: event.toTags(),
       createdAt: createdAt,
     );
-    if (signed == null) {
-      throw const RsvpException('Could not sign the calendar event');
-    }
-    await _publish(signed, what: 'calendar event');
-    return event.addressOf(signed.pubkey);
+    final checked = _checkSigned(signed, pubkey, what: 'calendar event');
+    await _publish(checked, what: 'calendar event');
+    return event.addressOf(checked.pubkey);
   }
 
   /// Who is coming to the calendar event at [address], and what the viewer
@@ -179,11 +177,9 @@ class RsvpRepository {
       ],
       createdAt: createdAt,
     );
-    if (signed == null) {
-      throw const RsvpException('Could not sign the RSVP');
-    }
-    await _publish(signed, what: 'RSVP');
-    _sent[key] = signed;
+    final checked = _checkSigned(signed, viewer, what: 'RSVP');
+    await _publish(checked, what: 'RSVP');
+    _sent[key] = checked;
   }
 
   /// The time a replacement of the newest [kind] event by [pubkey] at
@@ -213,6 +209,23 @@ class RsvpRepository {
         'Could not read the version it replaces from every relay',
       ),
     };
+  }
+
+  /// [signed], once it is known to be signed by [pubkey], the account whose
+  /// version it replaces was read.
+  ///
+  /// Throws an [RsvpException] when it is missing or signed by another
+  /// account: the signed-in account can change while that read is on its way.
+  static Event _checkSigned(
+    Event? signed,
+    String pubkey, {
+    required String what,
+  }) {
+    if (signed == null) throw RsvpException('Could not sign the $what');
+    if (signed.pubkey != pubkey) {
+      throw RsvpException('The account changed before the $what was signed');
+    }
+    return signed;
   }
 
   Future<void> _publish(Event event, {required String what}) async {

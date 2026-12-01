@@ -68,6 +68,7 @@ void main() {
   late List<({int kind, List<List<String>> tags, int? createdAt})> signed;
   late bool signs;
   late String? pubkey;
+  late String? signAs;
   late int now;
 
   setUpAll(() {
@@ -80,6 +81,7 @@ void main() {
     signed = [];
     signs = true;
     pubkey = _viewer;
+    signAs = null;
     now = 1500;
   });
 
@@ -99,7 +101,7 @@ void main() {
           return _signed(
             kind: kind,
             tags: tags,
-            pubkey: pubkey,
+            pubkey: signAs ?? pubkey,
             createdAt: createdAt ?? now,
           );
         },
@@ -183,6 +185,18 @@ void main() {
         repository().publishCalendarEvent(_event),
         throwsA(isA<RsvpException>()),
       );
+    });
+
+    test('sends nothing signed by an account it did not read for', () async {
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+      signAs = _viewer;
+
+      await expectLater(
+        repository().publishCalendarEvent(_event),
+        throwsA(isA<RsvpException>()),
+      );
+      verifyNever(() => nostrClient.publishEventAwaitOk(any()));
     });
 
     test('throws with the outcome when no relay took it', () async {
@@ -402,6 +416,21 @@ void main() {
         repository().respond(_address, status: RsvpStatus.accepted),
         throwsA(isA<RsvpException>()),
       );
+    });
+
+    test('sends and keeps nothing signed by another account', () async {
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+      stubRsvps([]);
+      signAs = _hex(3);
+      final rsvps = repository();
+
+      await expectLater(
+        rsvps.respond(_address, status: RsvpStatus.accepted),
+        throwsA(isA<RsvpException>()),
+      );
+      verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      expect((await rsvps.fetchAttendance(_address)).ownStatus, isNull);
     });
 
     test('keeps no answer no relay took', () async {
