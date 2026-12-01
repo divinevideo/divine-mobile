@@ -374,6 +374,28 @@ final class VideoRecorderActionRailToggled extends VideoRecorderEvent {
   const VideoRecorderActionRailToggled();
 }
 
+/// Opens the camera settings page over the recorder.
+final class VideoRecorderCameraSettingsOpened extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsOpened();
+}
+
+/// Closes the camera settings page.
+final class VideoRecorderCameraSettingsClosed extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsClosed();
+}
+
+/// Applies new exposure, lock and white balance values to the camera.
+///
+/// Sent on every slider tick while dragging; the latest one wins.
+final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
+  const VideoRecorderPictureSettingsChanged(this.settings);
+
+  final CameraPictureSettings settings;
+
+  @override
+  List<Object?> get props => [settings];
+}
+
 /// Turns dual-camera capture on or off: every take records the front and the
 /// back camera, and the viewfinder shows the second one in a small window.
 final class VideoRecorderDualCameraToggled extends VideoRecorderEvent {

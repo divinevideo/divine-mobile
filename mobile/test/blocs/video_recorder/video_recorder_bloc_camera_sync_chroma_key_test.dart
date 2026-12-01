@@ -7,6 +7,8 @@ import 'dart:ui';
 
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -89,6 +91,12 @@ void main() {
         DivineVideoStabilizationMode.standard,
       ]);
       when(() => camera.isVideoStabilizationSupported).thenReturn(true);
+      when(
+        () => camera.pictureSettings,
+      ).thenReturn(const CameraPictureSettings());
+      when(
+        () => camera.pictureCapabilities,
+      ).thenReturn(const CameraPictureCapabilities());
       when(() => camera.initializationError).thenReturn(null);
       when(() => camera.dispose()).thenAnswer((_) async {});
       when(() => camera.setFlashMode(any())).thenAnswer((_) async => true);

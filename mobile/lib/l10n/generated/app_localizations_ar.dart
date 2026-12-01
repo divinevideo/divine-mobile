@@ -9378,6 +9378,79 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'إخفاء خيارات الكاميرا';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'فتح إعدادات الكاميرا';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'الإعدادات';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'إعدادات الكاميرا';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'التعريض';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'السطوع';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'قفل التعريض';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'يُبقي السطوع ثابتًا من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'التركيز';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'قفل التركيز';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'يُبقي التركيز على المسافة الحالية';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'توازن اللون الأبيض';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'الإضاءة';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'تلقائي';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'مصباح متوهج';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'فلورسنت';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'ضوء النهار';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'غائم';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'قفل توازن اللون الأبيض';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'يُبقي الألوان ثابتة من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'يعمل مع الوضع التلقائي فقط';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'إعادة تعيين الكل';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'تعود كل الإعدادات إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'تثبيت الفيديو';
 
   @override

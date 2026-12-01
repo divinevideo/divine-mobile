@@ -23,14 +23,17 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Surface
 import android.view.WindowManager
+import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.video.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import com.google.common.util.concurrent.ListenableFuture
 import io.flutter.view.TextureRegistry
 import java.io.File
 import java.text.SimpleDateFormat
@@ -55,6 +58,18 @@ class CameraController(
 ) {
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
+        set(value) {
+            field = value
+            // Every bind path (initialize, lens switch, automatic lens change
+            // while zooming, stabilization rebind, resume, dual camera) lands
+            // here, so the user's picture settings follow the new camera. The
+            // new camera meters first: held locks wait until it has settled.
+            if (value != null) {
+                meteringFramesSinceBind = 0
+                isMeteringSettled = false
+                applyPictureSettings(value, refocus = pictureFocusLocked)
+            }
+        }
     private var preview: Preview? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
@@ -186,6 +201,7 @@ class CameraController(
             result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { exposureTime ->
                 currentExposureTime = exposureTime
             }
+            if (!isMeteringSettled) checkMeteringSettled(result)
 
             // Frames after a lens switch: let a few settle so the incoming
             // camera's pixels are actually on its fresh texture before resolving
@@ -255,6 +271,28 @@ class CameraController(
     
     // Track current lens type (more granular than just front/back)
     private var currentLensType: String = "back"
+
+    // Picture settings from the recorder's settings page. They outlive a
+    // rebind and reset when the camera flips between front and back.
+    private var pictureExposureOffset: Float = 0f
+    private var pictureExposureLocked: Boolean = false
+    private var pictureFocusLocked: Boolean = false
+    private var pictureWhiteBalanceLocked: Boolean = false
+    private var pictureWhiteBalanceMode: String = WHITE_BALANCE_AUTO
+
+    // The last tapped focus point (sensor-normalized), where a focus lock
+    // focuses before it holds. Null means the center.
+    private var lastFocusPoint: Pair<Float, Float>? = null
+
+    // Whether the bound camera's auto exposure and white balance have settled
+    // since it was bound. A lock written before then would hold the values
+    // the session started with, not the scene's; until then the locks stay
+    // off and [applyPictureSettings] runs again once it settles. Written on
+    // the main thread, read on the Camera2 capture thread.
+    @Volatile
+    private var isMeteringSettled: Boolean = true
+    @Volatile
+    private var meteringFramesSinceBind: Int = 0
 
     private var recordingStartTime: Long = 0
     private var currentRecordingFile: File? = null
@@ -342,6 +380,11 @@ class CameraController(
         // switch blur, so they're imperceptible.
         private const val SWITCH_SETTLE_FRAMES = 3
 
+        // Longest a freshly bound camera meters before held exposure and white
+        // balance locks are written anyway, in preview frames (about two
+        // seconds): a flickering scene may never report converged.
+        private const val METERING_SETTLE_MAX_FRAMES = 60
+
         // Longest the main take's result waits for the second camera's file
         // of a dual-camera take before it goes out without it.
         private const val SECONDARY_FINALIZE_TIMEOUT_MS = 3000L
@@ -355,6 +398,16 @@ class CameraController(
         const val STABILIZATION_PREVIEW_OPTIMIZED = "previewOptimized"
         const val STABILIZATION_LOW_LATENCY = "lowLatency"
         const val STABILIZATION_AUTO = "auto"
+
+        // Cross-platform white balance mode strings and their Camera2 modes.
+        const val WHITE_BALANCE_AUTO = "auto"
+        private val WHITE_BALANCE_MODES = listOf(
+            WHITE_BALANCE_AUTO to CameraMetadata.CONTROL_AWB_MODE_AUTO,
+            "daylight" to CameraMetadata.CONTROL_AWB_MODE_DAYLIGHT,
+            "cloudy" to CameraMetadata.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT,
+            "incandescent" to CameraMetadata.CONTROL_AWB_MODE_INCANDESCENT,
+            "fluorescent" to CameraMetadata.CONTROL_AWB_MODE_FLUORESCENT,
+        )
 
         private val CANONICAL_STABILIZATION_MODES = setOf(
             STABILIZATION_OFF,
@@ -584,6 +637,7 @@ class CameraController(
         DivineCameraLog.d(TAG, "Initializing camera with lens: $lens, quality: $quality, enableScreenFlash: $enableScreenFlash, mirrorFrontCameraOutput: $mirrorFrontCameraOutput, autoLensSwitch: $enableAutoLensSwitch, unprocessedAudio: $preferUnprocessedAudio, stabilization: $videoStabilizationMode (portrait mode 1080x1920)")
 
         screenFlashFeatureEnabled = enableScreenFlash
+        resetPictureSettings()
         this.mirrorFrontCameraOutput = mirrorFrontCameraOutput
         this.autoLensSwitchRequested = enableAutoLensSwitch
         this.prefersUnprocessedAudio = preferUnprocessedAudio
@@ -1403,6 +1457,11 @@ class CameraController(
         // Disable screen flash when switching cameras
         disableScreenFlash()
 
+        // The other camera meters its own scene, so a flip starts from auto.
+        if (getLensFacingForType(lens) != currentLens) {
+            resetPictureSettings()
+        }
+
         // Both cameras already run: a flip swaps their roles instead.
         if (isDualCameraEnabled) {
             swapDualCameras(callback)
@@ -1837,7 +1896,7 @@ class CameraController(
         secondaryPreview = otherPreview
         secondaryVideoCapture = otherCapture
         camera = concurrent.cameras.getOrNull(0)
-        secondaryCamera = concurrent.cameras.getOrNull(1)
+        secondaryCamera = concurrent.cameras.getOrNull(1)?.also { clearPictureSettings(it) }
         refreshMainCameraInfo()
         DivineCameraLog.info(
             "Dual camera on: main=$currentLensType, second=$secondaryLensType",
@@ -1998,7 +2057,7 @@ class CameraController(
             )
         )
         camera = concurrent.cameras.getOrNull(0)
-        secondaryCamera = concurrent.cameras.getOrNull(1)
+        secondaryCamera = concurrent.cameras.getOrNull(1)?.also { clearPictureSettings(it) }
         isPaused = false
         if (currentZoom != 1.0f) {
             camera?.cameraControl?.setZoomRatio(currentZoom)
@@ -2437,6 +2496,9 @@ class CameraController(
         return try {
             // SurfaceOrientedMeteringPointFactory with (1f, 1f) accepts normalized 0-1 coordinates
             val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
+            lastFocusPoint = x to y
+            // A tap overrides a held focus and exposure.
+            releaseMeteringLocks(cam, focus = true)
             
             // Create a SMALL metering point (10% of frame) for spot-metering like native camera
             // The third parameter is the size of the metering region (0.0 to 1.0)
@@ -2483,6 +2545,7 @@ class CameraController(
             // SurfaceOrientedMeteringPointFactory with (1f, 1f) accepts normalized 0-1 coordinates
             val factory = SurfaceOrientedMeteringPointFactory(1f, 1f)
             val point = factory.createPoint(x, y)
+            releaseMeteringLocks(cam, focus = false)
             
             val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AE)
                 // Keep exposure locked for 5 seconds before returning to auto
@@ -2512,6 +2575,300 @@ class CameraController(
             DivineCameraLog.e(TAG, "Failed to cancel focus and metering", e)
             false
         }
+    }
+
+    /**
+     * Applies the picture settings from the recorder's settings page and
+     * returns the camera state with the values the camera accepted.
+     *
+     * Values the active camera cannot do are dropped: the exposure offset is
+     * clamped to the camera's range and rounded to its step, unsupported locks
+     * stay off, and an unsupported white balance mode falls back to auto. The
+     * set is kept and applied again after every bind. Returns null when no
+     * camera is bound.
+     */
+    @SuppressLint("UnsafeOptInUsageError")
+    fun setPictureSettings(
+        exposureOffset: Float,
+        exposureLocked: Boolean,
+        focusLocked: Boolean,
+        whiteBalanceLocked: Boolean,
+        whiteBalanceMode: String
+    ): MutableMap<String, Any?>? {
+        val cam = camera ?: return null
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        val focusWasLocked = pictureFocusLocked
+
+        pictureExposureOffset = appliedExposureOffset(exposureOffset, cam.cameraInfo.exposureState)
+        pictureExposureLocked = exposureLocked && isAeLockAvailable(info)
+        pictureFocusLocked = focusLocked && isFocusLockAvailable(cam)
+        pictureWhiteBalanceMode =
+            if (whiteBalanceMode in availableWhiteBalanceModes(info)) whiteBalanceMode
+            else WHITE_BALANCE_AUTO
+        // A preset already fixes the white balance; the lock only holds auto.
+        pictureWhiteBalanceLocked = whiteBalanceLocked &&
+            pictureWhiteBalanceMode == WHITE_BALANCE_AUTO &&
+            isAwbLockAvailable(info)
+
+        if (focusWasLocked && !pictureFocusLocked) {
+            logIfFailed(cam.cameraControl.cancelFocusAndMetering(), "focus release")
+        }
+        applyPictureSettings(cam, refocus = pictureFocusLocked && !focusWasLocked)
+        DivineCameraLog.d(
+            TAG,
+            "Picture settings: ev=$pictureExposureOffset aeLock=$pictureExposureLocked " +
+                "afLock=$pictureFocusLocked awbLock=$pictureWhiteBalanceLocked " +
+                "wb=$pictureWhiteBalanceMode"
+        )
+        return getCameraState()
+    }
+
+    /** Puts every picture setting back to the camera's automatic behavior. */
+    private fun resetPictureSettings() {
+        pictureExposureOffset = 0f
+        pictureExposureLocked = false
+        pictureFocusLocked = false
+        pictureWhiteBalanceLocked = false
+        pictureWhiteBalanceMode = WHITE_BALANCE_AUTO
+        lastFocusPoint = null
+    }
+
+    /**
+     * Writes the picture settings to [cam]. With [refocus], a focus lock
+     * focuses once at the last tapped point (or the center) and then holds;
+     * without it an already-held focus is left alone.
+     *
+     * What [cam] lacks is skipped and the setting kept, so it comes back with
+     * a lens that has it (an automatic lens change while zooming). The
+     * exposure and white balance locks wait until [cam] has metered its scene
+     * (see [isMeteringSettled]).
+     */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun applyPictureSettings(cam: Camera, refocus: Boolean) {
+        try {
+            val exposureState = cam.cameraInfo.exposureState
+            if (exposureState.isExposureCompensationSupported) {
+                logIfFailed(
+                    cam.cameraControl.setExposureCompensationIndex(
+                        exposureIndexFor(pictureExposureOffset, exposureState)
+                    ),
+                    "exposure compensation"
+                )
+            }
+            val info = Camera2CameraInfo.from(cam.cameraInfo)
+            val whiteBalanceMode =
+                if (pictureWhiteBalanceMode in availableWhiteBalanceModes(info)) {
+                    pictureWhiteBalanceMode
+                } else {
+                    WHITE_BALANCE_AUTO
+                }
+            val holdsLocks = isMeteringSettled
+            val options = CaptureRequestOptions.Builder()
+                .setCaptureRequestOption(
+                    CaptureRequest.CONTROL_AWB_MODE,
+                    awbModeFor(whiteBalanceMode)
+                )
+            if (isAeLockAvailable(info)) {
+                options.setCaptureRequestOption(
+                    CaptureRequest.CONTROL_AE_LOCK,
+                    holdsLocks && pictureExposureLocked
+                )
+            }
+            if (isAwbLockAvailable(info)) {
+                options.setCaptureRequestOption(
+                    CaptureRequest.CONTROL_AWB_LOCK,
+                    holdsLocks && pictureWhiteBalanceLocked
+                )
+            }
+            logIfFailed(
+                Camera2CameraControl.from(cam.cameraControl)
+                    .setCaptureRequestOptions(options.build()),
+                "exposure and white balance options"
+            )
+            if (refocus && pictureFocusLocked && isFocusLockAvailable(cam)) {
+                logIfFailed(
+                    cam.cameraControl.startFocusAndMetering(focusLockAction()),
+                    "focus lock"
+                )
+            }
+        } catch (e: Exception) {
+            DivineCameraLog.e(TAG, "Failed to apply picture settings", e)
+        }
+    }
+
+    /**
+     * Counts a preview frame of a freshly bound camera and, once its auto
+     * exposure and white balance report converged (or after
+     * [METERING_SETTLE_MAX_FRAMES]), writes the held locks. The first few
+     * frames are skipped: results of the previous session can still arrive.
+     * Camera2 capture thread.
+     */
+    private fun checkMeteringSettled(result: TotalCaptureResult) {
+        val frames = ++meteringFramesSinceBind
+        if (frames < SWITCH_SETTLE_FRAMES) return
+        val aeState = result.get(CaptureResult.CONTROL_AE_STATE)
+        val awbState = result.get(CaptureResult.CONTROL_AWB_STATE)
+        val aeSettled = aeState == null ||
+            aeState == CaptureResult.CONTROL_AE_STATE_CONVERGED ||
+            aeState == CaptureResult.CONTROL_AE_STATE_FLASH_REQUIRED ||
+            aeState == CaptureResult.CONTROL_AE_STATE_LOCKED
+        // A white balance preset reports INACTIVE: it does not meter.
+        val awbSettled = awbState == null ||
+            awbState == CaptureResult.CONTROL_AWB_STATE_CONVERGED ||
+            awbState == CaptureResult.CONTROL_AWB_STATE_LOCKED ||
+            result.get(CaptureResult.CONTROL_AWB_MODE) != CaptureResult.CONTROL_AWB_MODE_AUTO
+        if (!(aeSettled && awbSettled) && frames < METERING_SETTLE_MAX_FRAMES) return
+        isMeteringSettled = true
+        mainHandler.post {
+            val cam = camera ?: return@post
+            if (isMeteringSettled && (pictureExposureLocked || pictureWhiteBalanceLocked)) {
+                applyPictureSettings(cam, refocus = false)
+            }
+        }
+    }
+
+    /**
+     * Puts the second camera of a dual pair back on auto. It keeps the
+     * Camera2 options it had as the main camera across the rebind, and the
+     * picture settings belong to the main camera alone.
+     */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun clearPictureSettings(cam: Camera) {
+        logIfFailed(
+            Camera2CameraControl.from(cam.cameraControl).clearCaptureRequestOptions(),
+            "second camera options"
+        )
+        if (cam.cameraInfo.exposureState.isExposureCompensationSupported) {
+            logIfFailed(
+                cam.cameraControl.setExposureCompensationIndex(0),
+                "second camera exposure compensation"
+            )
+        }
+        logIfFailed(cam.cameraControl.cancelFocusAndMetering(), "second camera focus")
+    }
+
+    /** A focus action at the last tapped point (or the center) that holds. */
+    private fun focusLockAction(): FocusMeteringAction {
+        val (x, y) = lastFocusPoint ?: (0.5f to 0.5f)
+        val point = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(x, y, 0.1f)
+        return FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF)
+            .disableAutoCancel()
+            .build()
+    }
+
+    /**
+     * Logs a camera control call that failed. A newer call cancelling it, as
+     * every slider step does to the one before, is not a failure.
+     */
+    private fun logIfFailed(future: ListenableFuture<*>, what: String) {
+        future.addListener({
+            try {
+                future.get()
+            } catch (e: Exception) {
+                val cause = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
+                if (cause !is CameraControl.OperationCanceledException &&
+                    cause !is java.util.concurrent.CancellationException
+                ) {
+                    DivineCameraLog.w(TAG, "Picture settings: $what failed: ${cause.message}")
+                }
+            }
+        }, ContextCompat.getMainExecutor(context))
+    }
+
+    /**
+     * Drops the exposure lock, and with [focus] the focus lock, before a tap
+     * meters a new point. The tap's own metering action replaces a held focus.
+     */
+    private fun releaseMeteringLocks(cam: Camera, focus: Boolean) {
+        val dropFocus = focus && pictureFocusLocked
+        if (!pictureExposureLocked && !dropFocus) return
+        pictureExposureLocked = false
+        if (dropFocus) pictureFocusLocked = false
+        applyPictureSettings(cam, refocus = false)
+    }
+
+    private fun exposureIndexFor(offset: Float, state: ExposureState): Int {
+        val step = state.exposureCompensationStep.toFloat()
+        if (step <= 0f) return 0
+        val range = state.exposureCompensationRange
+        return Math.round(offset / step).coerceIn(range.lower, range.upper)
+    }
+
+    private fun appliedExposureOffset(offset: Float, state: ExposureState): Float {
+        if (!state.isExposureCompensationSupported) return 0f
+        return exposureIndexFor(offset, state) *
+            state.exposureCompensationStep.toFloat()
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun isAeLockAvailable(info: Camera2CameraInfo): Boolean =
+        info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE) == true
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun isAwbLockAvailable(info: Camera2CameraInfo): Boolean =
+        info.getCameraCharacteristic(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE) == true
+
+    /**
+     * Fixed-focus cameras report a minimum focus distance of 0, and a camera
+     * without AF metering regions cannot run the focus action the lock uses.
+     */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun isFocusLockAvailable(cam: Camera): Boolean {
+        val info = Camera2CameraInfo.from(cam.cameraInfo)
+        val minFocus = info.getCameraCharacteristic(
+            CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE
+        ) ?: 0f
+        val afModes = info.getCameraCharacteristic(
+            CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES
+        ) ?: IntArray(0)
+        return minFocus > 0f &&
+            afModes.contains(CameraMetadata.CONTROL_AF_MODE_AUTO) &&
+            cam.cameraInfo.isFocusMeteringSupported(focusLockAction())
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun availableWhiteBalanceModes(info: Camera2CameraInfo): List<String> {
+        val modes = info.getCameraCharacteristic(
+            CameraCharacteristics.CONTROL_AWB_AVAILABLE_MODES
+        ) ?: IntArray(0)
+        return WHITE_BALANCE_MODES.filter { (_, awbMode) ->
+            awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO || modes.contains(awbMode)
+        }.map { (name, _) -> name }
+    }
+
+    private fun awbModeFor(mode: String): Int =
+        WHITE_BALANCE_MODES.firstOrNull { it.first == mode }?.second
+            ?: CameraMetadata.CONTROL_AWB_MODE_AUTO
+
+    /** Picture settings and what the active camera supports, for Dart. */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun pictureSettingsState(): Map<String, Any?> {
+        val cam = camera
+        val exposureState = cam?.cameraInfo?.exposureState
+        val info = cam?.let { Camera2CameraInfo.from(it.cameraInfo) }
+        val step = if (exposureState?.isExposureCompensationSupported == true) {
+            exposureState.exposureCompensationStep.toDouble()
+        } else {
+            0.0
+        }
+        val range = exposureState?.exposureCompensationRange
+        return mapOf(
+            "pictureSettings" to mapOf(
+                "exposureOffset" to pictureExposureOffset.toDouble(),
+                "isExposureLocked" to pictureExposureLocked,
+                "isFocusLocked" to pictureFocusLocked,
+                "isWhiteBalanceLocked" to pictureWhiteBalanceLocked,
+                "whiteBalanceMode" to pictureWhiteBalanceMode
+            ),
+            "minExposureOffset" to (if (range != null) range.lower * step else 0.0),
+            "maxExposureOffset" to (if (range != null) range.upper * step else 0.0),
+            "exposureOffsetStep" to step,
+            "isExposureLockSupported" to (info?.let { isAeLockAvailable(it) } ?: false),
+            "isFocusLockSupported" to (cam?.let { isFocusLockAvailable(it) } ?: false),
+            "isWhiteBalanceLockSupported" to (info?.let { isAwbLockAvailable(it) } ?: false),
+            "availableWhiteBalanceModes" to
+                (info?.let { availableWhiteBalanceModes(it) } ?: listOf(WHITE_BALANCE_AUTO))
+        )
     }
 
     /**
@@ -3009,7 +3366,7 @@ class CameraController(
         }
 
         capture.targetRotation = currentTargetRotation()
-        capture.flashMode = currentFlashMode
+        capture.flashMode = stillFlashMode()
 
         val outputDir = when {
             outputDirectory != null -> File(outputDirectory)
@@ -3066,6 +3423,23 @@ class CameraController(
 
     private fun applyPhotoFlashMode() {
         imageCapture?.flashMode = currentFlashMode
+    }
+
+    /**
+     * The flash mode for a still. A fixed white balance (a preset or the
+     * lock) holds auto flash off: before an auto-flash still CameraX waits up
+     * to five seconds for auto white balance to converge, which a fixed one
+     * never reports, and the fixed balance could not follow the flash's light
+     * anyway. A held exposure already keeps auto flash from firing.
+     */
+    private fun stillFlashMode(): Int {
+        val fixedWhiteBalance =
+            pictureWhiteBalanceMode != WHITE_BALANCE_AUTO || pictureWhiteBalanceLocked
+        return if (currentFlashMode == ImageCapture.FLASH_MODE_AUTO && fixedWhiteBalance) {
+            ImageCapture.FLASH_MODE_OFF
+        } else {
+            currentFlashMode
+        }
     }
 
     /**
@@ -3724,7 +4098,7 @@ class CameraController(
             "isVideoStabilizationSupported" to (stabilizationModes.size > 1),
             "isDualCameraSupported" to isDualCameraSupported(),
             "secondaryCamera" to secondaryCameraState()
-        )
+        ).apply { putAll(pictureSettingsState()) }
     }
 
     /**

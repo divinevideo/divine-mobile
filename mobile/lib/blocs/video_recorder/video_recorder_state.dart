@@ -97,6 +97,9 @@ class VideoRecorderBlocState extends Equatable {
     this.showLastClipOverlay = false,
     this.showGridLines = false,
     this.isActionRailExpanded = false,
+    this.isCameraSettingsOpen = false,
+    this.pictureSettings = const CameraPictureSettings(),
+    this.pictureCapabilities = const CameraPictureCapabilities(),
     this.isStartingRecording = false,
     this.isStoppingRecording = false,
     this.pendingStopAfterStart = false,
@@ -292,6 +295,21 @@ class VideoRecorderBlocState extends Equatable {
   /// capture is turned on or off, and a recorder opened anew starts folded.
   final bool isActionRailExpanded;
 
+  /// Whether the camera settings page covers the recorder.
+  ///
+  /// Closes when a take, a stop-motion still or a stop-motion interval
+  /// starts, so the remote shutter never shoots behind it.
+  final bool isCameraSettingsOpen;
+
+  /// The picture settings the page shows: a change shows at once, then the
+  /// values the camera accepted replace it. While the camera is released
+  /// (the editor or the library is open) they are the values the next open
+  /// applies again.
+  final CameraPictureSettings pictureSettings;
+
+  /// Which picture settings the active camera supports.
+  final CameraPictureCapabilities pictureCapabilities;
+
   /// True while [VideoRecorderRecordingStartRequested] is in-flight (between
   /// pressing record and the camera reporting the first keyframe).
   final bool isStartingRecording;
@@ -471,6 +489,10 @@ class VideoRecorderBlocState extends Equatable {
       isDualCameraSupported &&
       !isChromaKeyActive;
 
+  /// Whether the camera settings control shows: the active camera supports
+  /// at least one picture setting.
+  bool get offersCameraSettings => pictureCapabilities.hasAny;
+
   /// Whether a wall measurement is running.
   bool get isMeasuringChromaKey =>
       chromaKeyMeasurementStatus == ChromaKeyMeasurementStatus.detecting;
@@ -566,6 +588,9 @@ class VideoRecorderBlocState extends Equatable {
     bool? showLastClipOverlay,
     bool? showGridLines,
     bool? isActionRailExpanded,
+    bool? isCameraSettingsOpen,
+    CameraPictureSettings? pictureSettings,
+    CameraPictureCapabilities? pictureCapabilities,
     bool? isStartingRecording,
     bool? isStoppingRecording,
     bool? pendingStopAfterStart,
@@ -642,6 +667,9 @@ class VideoRecorderBlocState extends Equatable {
       showLastClipOverlay: showLastClipOverlay ?? this.showLastClipOverlay,
       showGridLines: showGridLines ?? this.showGridLines,
       isActionRailExpanded: isActionRailExpanded ?? this.isActionRailExpanded,
+      isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
+      pictureSettings: pictureSettings ?? this.pictureSettings,
+      pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
       isStartingRecording: isStartingRecording ?? this.isStartingRecording,
       isStoppingRecording: isStoppingRecording ?? this.isStoppingRecording,
       pendingStopAfterStart:
@@ -719,6 +747,9 @@ class VideoRecorderBlocState extends Equatable {
     showLastClipOverlay,
     showGridLines,
     isActionRailExpanded,
+    isCameraSettingsOpen,
+    pictureSettings,
+    pictureCapabilities,
     isStartingRecording,
     isStoppingRecording,
     pendingStopAfterStart,

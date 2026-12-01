@@ -9410,6 +9410,80 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Camera-opties verbergen';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Camera-instellingen openen';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Instellingen';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Camera-instellingen';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Belichting';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Helderheid';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Belichting vergrendelen';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Houdt de helderheid gelijk van clip tot clip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Focus vergrendelen';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Houdt de focus op de huidige afstand';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Witbalans';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Licht';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Automatisch';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Gloeilamp';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'TL-licht';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Daglicht';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Bewolkt';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Witbalans vergrendelen';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Houdt de kleuren gelijk van clip tot clip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Alleen met Automatisch';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Alles resetten';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Alles gaat terug naar automatisch als je de camera omdraait of sluit.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilisatie';
 
   @override

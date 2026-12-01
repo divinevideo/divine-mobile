@@ -13,6 +13,8 @@ import 'package:collection/collection.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -335,6 +337,14 @@ class VideoRecorderBloc
     on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
+    on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
+    on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
+    on<VideoRecorderPictureSettingsChanged>(
+      _onPictureSettingsChanged,
+      // A slider drag sends a value per tick; only the latest one matters,
+      // and an older one landing late must not move the slider back.
+      transformer: restartable(),
+    );
     on<VideoRecorderDualCameraToggled>(
       _onDualCameraToggled,
       // Each toggle rebuilds the native capture session; a tap that lands
@@ -617,6 +627,11 @@ class VideoRecorderBloc
     Emitter<VideoRecorderBlocState> emit,
   ) async {
     final lifecycleRevision = _lifecycleRevision;
+    // The editor and the library release the camera, which puts its picture
+    // settings back to auto; the clips after the round trip get the values
+    // the clips before it had. A re-init opens the last used lens, so they
+    // still belong to the side of the phone they were set on.
+    final heldPictureSettings = state.pictureSettings;
     // Re-initialization marks the end of any navigation teardown, so release
     // the navigation recording lock up front — this covers the camera-init
     // error returns below too, which previously left the recorder locked until
@@ -783,6 +798,15 @@ class VideoRecorderBloc
       emit,
       aspectRatio: clips.isNotEmpty ? clips.first.targetAspectRatio : null,
     );
+    if (heldPictureSettings.isCustomized) {
+      await _cameraService.setPictureSettings(heldPictureSettings);
+      emit(
+        state.copyWith(
+          pictureSettings: _cameraService.pictureSettings,
+          pictureCapabilities: _cameraService.pictureCapabilities,
+        ),
+      );
+    }
 
     // A mode switched to while the camera was starting could not reach it,
     // and the camera opens with one camera even where dual capture was left
@@ -1174,7 +1198,13 @@ class VideoRecorderBloc
     }
 
     _focusPointTimer?.cancel();
-    emit(state.copyWith(focusPoint: event.value));
+    emit(
+      state.copyWith(
+        focusPoint: event.value,
+        // The tap released any focus and exposure lock.
+        pictureSettings: _cameraService.pictureSettings,
+      ),
+    );
 
     _focusPointTimer = Timer(const Duration(milliseconds: 800), () {
       if (isClosed) return;
@@ -1203,7 +1233,10 @@ class VideoRecorderBloc
         name: 'VideoRecorderBloc',
         category: LogCategory.video,
       );
+      return;
     }
+    // The new metering point released any exposure lock.
+    emit(state.copyWith(pictureSettings: _cameraService.pictureSettings));
   }
 
   void _onRecordingToggleRequested(
@@ -1319,6 +1352,7 @@ class VideoRecorderBloc
         clearStoppedTakePath: true,
         // The rail hides while the take runs, and comes back folded.
         isActionRailExpanded: false,
+        isCameraSettingsOpen: false,
       ),
     );
     unawaited(HapticService.recordingFeedback());
@@ -2771,6 +2805,58 @@ class VideoRecorderBloc
     emit(state.copyWith(isActionRailExpanded: !state.isActionRailExpanded));
   }
 
+  Future<void> _onCameraSettingsOpened(
+    VideoRecorderCameraSettingsOpened event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (state.hasRecordingInFlight ||
+        state.isIntervalCaptureRunning ||
+        !state.offersCameraSettings) {
+      return;
+    }
+    emit(state.copyWith(isCameraSettingsOpen: true));
+    // A zoom past a lens threshold binds another camera on Android without
+    // reporting what it can do; nothing zooms while the page is open.
+    await _cameraService.refreshPictureSettings();
+    emit(
+      state.copyWith(
+        pictureSettings: _cameraService.pictureSettings,
+        pictureCapabilities: _cameraService.pictureCapabilities,
+      ),
+    );
+  }
+
+  void _onCameraSettingsClosed(
+    VideoRecorderCameraSettingsClosed event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    emit(state.copyWith(isCameraSettingsOpen: false));
+  }
+
+  Future<void> _onPictureSettingsChanged(
+    VideoRecorderPictureSettingsChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.settings == state.pictureSettings) return;
+    // Show the value right away so the slider follows the finger; the
+    // camera's applied value replaces it below.
+    emit(state.copyWith(pictureSettings: event.settings));
+    final success = await _cameraService.setPictureSettings(event.settings);
+    if (!success) {
+      Log.warning(
+        '⚠️ Failed to apply picture settings: ${event.settings}',
+        name: 'VideoRecorderBloc',
+        category: LogCategory.video,
+      );
+    }
+    emit(
+      state.copyWith(
+        pictureSettings: _cameraService.pictureSettings,
+        pictureCapabilities: _cameraService.pictureCapabilities,
+      ),
+    );
+  }
+
   /// Whether a grid-supporting [mode] should show the grid: the user's last
   /// persisted choice, defaulting to on.
   bool _gridLinesEnabledFor(VideoRecorderMode mode) =>
@@ -3087,9 +3173,13 @@ class VideoRecorderBloc
     if (withHaptic) unawaited(HapticService.recordingFeedback());
     // Shutter feedback must fire NOW — the native capture below takes
     // hundreds of ms, and blinking only once the frame lands feels laggy
-    // compared to the system camera.
+    // compared to the system camera. A still also closes the camera settings
+    // page, like a take does, so the remote shutter never shoots behind it.
     emit(
-      state.copyWith(stopMotionShutterTick: state.stopMotionShutterTick + 1),
+      state.copyWith(
+        stopMotionShutterTick: state.stopMotionShutterTick + 1,
+        isCameraSettingsOpen: false,
+      ),
     );
 
     final photo = await _cameraService.capturePhoto();
@@ -3176,6 +3266,7 @@ class VideoRecorderBloc
         countdownValue: seconds,
         // The rail hides while the loop runs, and comes back folded.
         isActionRailExpanded: false,
+        isCameraSettingsOpen: false,
       ),
     );
     _armIntervalCaptureTick();
@@ -3406,8 +3497,9 @@ class VideoRecorderBloc
   /// rail, the timer setting, the take in flight, the navigation lock and the
   /// editor navigation in progress, the remote record pause, the stop-motion
   /// session and interval loop, the chroma-key setup, the dual-camera choice
-  /// and window placement, and (while initialized) the screen flash carry over;
-  /// flash resets to `off` and every other field to its default.
+  /// and window placement, (while initialized) the screen flash and (while
+  /// released) the picture settings carry over; flash resets to `off` and
+  /// every other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it
@@ -3462,6 +3554,16 @@ class VideoRecorderBloc
         showGridLines: state.showGridLines,
         // A flip re-syncs, and the rail it was tapped on stays open.
         isActionRailExpanded: state.isActionRailExpanded,
+        // A flip puts the picture settings back to auto, and a lens with
+        // none of them has nothing left to show on the open page. A released
+        // camera keeps them for the next open (see _onInitializeRequested).
+        pictureSettings: _cameraService.isInitialized
+            ? _cameraService.pictureSettings
+            : state.pictureSettings,
+        pictureCapabilities: _cameraService.pictureCapabilities,
+        isCameraSettingsOpen:
+            state.isCameraSettingsOpen &&
+            _cameraService.pictureCapabilities.hasAny,
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,
