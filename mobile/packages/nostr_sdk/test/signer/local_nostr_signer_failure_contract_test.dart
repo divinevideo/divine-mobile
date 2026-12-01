@@ -9,6 +9,11 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 const _offCurvePeer =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
+// x = 1 is on the curve, and its first byte is zero, so dropping the first
+// two digits leaves a 62-digit encoding of the same point.
+const _leadingZeroBytePeer =
+    '0000000000000000000000000000000000000000000000000000000000000001';
+
 void main() {
   group('LocalNostrSigner failure contract (#8713)', () {
     late LocalNostrSigner signer;
@@ -77,7 +82,7 @@ void main() {
           throwsA(isA<FormatException>()),
         );
         await expectLater(
-          signer.nip44Encrypt(_peerWithLeadingZeroByte().substring(2), 'hi'),
+          signer.nip44Encrypt(_leadingZeroBytePeer.substring(2), 'hi'),
           throwsA(isA<FormatException>()),
         );
       });
@@ -107,13 +112,4 @@ void main() {
       });
     });
   });
-}
-
-/// A valid public key whose first byte is zero, so dropping its first two
-/// digits leaves a 62-digit encoding of the same point.
-String _peerWithLeadingZeroByte() {
-  while (true) {
-    final pubkey = keys.getPublicKey(keys.generatePrivateKey());
-    if (pubkey.startsWith('00')) return pubkey;
-  }
 }
