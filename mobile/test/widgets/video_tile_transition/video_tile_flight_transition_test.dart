@@ -1977,10 +1977,14 @@ void main() {
         // With no rect to start from, the picture waits for layout.
         expect(_picture, findsNothing);
 
-        await tester.pump(const Duration(milliseconds: 16));
+        // Laid out now, and the animation has not moved yet: the picture
+        // starts on the tile where it is drawn, not on the landing.
+        await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(origin.rect, _tileRect.shift(const Offset(0, 80)));
+        final translatedTile = _tileRect.shift(const Offset(0, 80));
+        expect(origin.rect, equals(translatedTile));
         expect(_picture, findsOneWidget);
+        expect(tester.getRect(_picture), equals(translatedTile));
 
         await tester.pumpAndSettle();
       });
