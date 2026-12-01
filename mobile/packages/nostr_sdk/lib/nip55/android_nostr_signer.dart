@@ -15,6 +15,7 @@ import '../android_plugin/android_plugin_intent.dart';
 import '../event.dart';
 import '../nip19/nip19.dart';
 import '../signer/nostr_signer.dart';
+import '../signer/signer_failure.dart';
 
 ///
 /// Android Local Nostr Signer
@@ -88,19 +89,20 @@ class AndroidNostrSigner implements NostrSigner {
   }
 
   @override
-  Future<String?> decrypt(pubkey, ciphertext) async {
+  Future<String> decrypt(pubkey, ciphertext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP04_DECRYPT",
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       if (isRejected(queryResult)) {
-        return null;
+        throw const SignerRequestRefusedException('nip04_decrypt');
       }
 
       var intent = _genIntent();
@@ -123,24 +125,25 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      throw const SignerRequestRefusedException('nip04_decrypt');
     }, timeout: timeout);
   }
 
   @override
-  Future<String?> encrypt(pubkey, plaintext) async {
+  Future<String> encrypt(pubkey, plaintext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP04_ENCRYPT",
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       if (isRejected(queryResult)) {
-        return null;
+        throw const SignerRequestRefusedException('nip04_encrypt');
       }
 
       var intent = _genIntent();
@@ -163,7 +166,7 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      throw const SignerRequestRefusedException('nip04_encrypt');
     }, timeout: timeout);
   }
 
@@ -252,19 +255,20 @@ class AndroidNostrSigner implements NostrSigner {
   }
 
   @override
-  Future<String?> nip44Decrypt(pubkey, ciphertext) async {
+  Future<String> nip44Decrypt(pubkey, ciphertext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP44_DECRYPT",
         [ciphertext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       if (isRejected(queryResult)) {
-        return null;
+        throw const SignerRequestRefusedException('nip44_decrypt');
       }
 
       var intent = _genIntent();
@@ -287,24 +291,25 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      throw const SignerRequestRefusedException('nip44_decrypt');
     }, timeout: timeout);
   }
 
   @override
-  Future<String?> nip44Encrypt(pubkey, plaintext) async {
+  Future<String> nip44Encrypt(pubkey, plaintext) async {
     return _lock.synchronized(() async {
       var queryResult = await _contentResolverQuery(
         "NIP44_ENCRYPT",
         [plaintext, pubkey, _npub!],
         ["signature", "result", "rejected"],
       );
-      if (hasResult(queryResult)) {
-        return getResult(queryResult);
+      final stored = getResult(queryResult);
+      if (stored != null) {
+        return stored;
       }
 
       if (isRejected(queryResult)) {
-        return null;
+        throw const SignerRequestRefusedException('nip44_encrypt');
       }
 
       var intent = _genIntent();
@@ -327,7 +332,7 @@ class AndroidNostrSigner implements NostrSigner {
         }
       }
 
-      return null;
+      throw const SignerRequestRefusedException('nip44_encrypt');
     }, timeout: timeout);
   }
 

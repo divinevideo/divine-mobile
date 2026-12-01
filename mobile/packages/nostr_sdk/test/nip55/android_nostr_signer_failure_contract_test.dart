@@ -1,0 +1,108 @@
+// ABOUTME: AndroidNostrSigner's side of the NostrSigner failure contract
+// ABOUTME: (#8713): a refusal from the signer app throws, never null.
+
+import 'package:android_content_provider/android_content_provider.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('AndroidNostrSigner failure contract (#8713)', () {
+    const owner =
+        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    const peer =
+        'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+    const intentChannel = MethodChannel('nostrmoPlugin');
+    final resolverChannel = AndroidContentResolver.methodChannel;
+    final cursorChannel = MethodChannel(
+      '${resolverChannel.name.replaceFirst('/ContentResolver', '')}'
+      '/Cursor/contract-test',
+      resolverChannel.codec,
+    );
+
+    /// What the signer app's content provider answers: null = no stored
+    /// decision, so the request falls through to the interactive intent.
+    String? storedDecision;
+
+    /// The `result` extra the interactive intent returns; null = the user
+    /// backed out of the prompt and the activity returned nothing.
+    String? intentResult;
+
+    setUp(() {
+      storedDecision = null;
+      intentResult = null;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(resolverChannel, (call) async {
+        return storedDecision == null ? null : 'contract-test';
+      });
+      messenger.setMockMethodCallHandler(cursorChannel, (call) async {
+        if (call.method == 'moveToFirst') return true;
+        if (call.method == 'commitGetBatch') {
+          final args = call.arguments as Map;
+          final operations = args['operations'] as List;
+          // Projection is [signature, result, rejected]: only `rejected` set.
+          return (operations.first as List).first == 'getColumnIndex'
+              ? [-1, -1, 0]
+              : [storedDecision];
+        }
+        return null;
+      });
+      messenger.setMockMethodCallHandler(intentChannel, (call) async {
+        if (intentResult == null) return null;
+        return {
+          'resultCode': -1,
+          'intent': {
+            'extras': {'result': intentResult},
+          },
+        };
+      });
+    });
+
+    tearDown(() {
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(intentChannel, null);
+      messenger.setMockMethodCallHandler(resolverChannel, null);
+      messenger.setMockMethodCallHandler(cursorChannel, null);
+    });
+
+    AndroidNostrSigner signer() =>
+        AndroidNostrSigner(pubkey: owner, package: 'test.synthetic.signer');
+
+    final operations = <String, Future<String?> Function(AndroidNostrSigner)>{
+      'encrypt': (s) => s.encrypt(peer, 'hello'),
+      'decrypt': (s) => s.decrypt(peer, 'ciphertext'),
+      'nip44Encrypt': (s) => s.nip44Encrypt(peer, 'hello'),
+      'nip44Decrypt': (s) => s.nip44Decrypt(peer, 'ciphertext'),
+    };
+
+    for (final operation in operations.entries) {
+      group(operation.key, () {
+        test('returns what the signer app approved', () async {
+          intentResult = 'approved';
+
+          expect(await operation.value(signer()), equals('approved'));
+        });
+
+        test('throws when the user backs out of the prompt', () async {
+          await expectLater(
+            operation.value(signer()),
+            throwsA(isA<SignerRequestRefusedException>()),
+          );
+        });
+
+        test('throws when the app has a stored denial', () async {
+          storedDecision = '1';
+
+          await expectLater(
+            operation.value(signer()),
+            throwsA(isA<SignerRequestRefusedException>()),
+          );
+        });
+      });
+    }
+  });
+}
