@@ -1175,18 +1175,35 @@ class SocialStickerPerson extends Equatable {
     this.pictureUrl,
   });
 
-  /// [profile] by their name, kept on one line and cut to [maxNameLength].
+  /// [profile] by their name, kept on one line and cut to [maxNameLength]
+  /// characters and [maxNameUnits] code units.
   factory SocialStickerPerson.of(UserProfile profile) {
     final name = profile.bestDisplayName.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final chars = name.characters;
     final picture = profile.picture?.trim();
     return SocialStickerPerson(
       pubkey: profile.pubkey,
-      name: chars.length <= maxNameLength
-          ? name
-          : '${chars.take(maxNameLength - 1).toString().trimRight()}…',
+      name: _fitted(name),
       pictureUrl: picture == null || picture.isEmpty ? null : picture,
     );
+  }
+
+  /// [name], or as much of it as fits with an ellipsis after it.
+  static String _fitted(String name) {
+    final chars = name.characters;
+    if (chars.length <= maxNameLength && name.length <= maxNameUnits) {
+      return name;
+    }
+    final kept = StringBuffer();
+    var count = 0;
+    for (final char in chars) {
+      if (count == maxNameLength - 1 ||
+          kept.length + char.length + 1 > maxNameUnits) {
+        break;
+      }
+      kept.write(char);
+      count++;
+    }
+    return '${kept.toString().trimRight()}…';
   }
 
   /// The person stored in [meta], or `null` when it holds no one.
@@ -1203,9 +1220,16 @@ class SocialStickerPerson extends Equatable {
     );
   }
 
-  /// The most characters a name on a crew can have, so the names of the
-  /// most people a crew can name fit a sticker tag's label.
+  /// The most characters a name on a crew can have.
   static const int maxNameLength = 24;
+
+  /// The most UTF-16 code units a name on a crew can take, so the names of
+  /// the most people a crew can name, one per line, fit a sticker tag's
+  /// label, which counts its length in those units. An emoji takes two.
+  static const int maxNameUnits =
+      (VideoStickerRegion.maxLabelLength -
+          (VideoStickerRegion.maxCrewSize - 1)) ~/
+      VideoStickerRegion.maxCrewSize;
 
   /// Their hex public key.
   final String pubkey;

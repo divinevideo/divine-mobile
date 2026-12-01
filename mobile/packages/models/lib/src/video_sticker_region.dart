@@ -349,8 +349,8 @@ class VideoStickerRegion extends Equatable {
       return null;
     }
     if (kind == VideoStickerKind.replies && !_isOneLine(label)) return null;
-    // A crew names each of its people, which a reader shows before their
-    // profiles are in.
+    // A crew names each of its people, so a reader can name them before
+    // their profiles are in.
     if (kind == VideoStickerKind.crew &&
         !_isCrewLabel(label, target.split(' ').length)) {
       return null;

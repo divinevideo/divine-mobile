@@ -859,6 +859,37 @@ void main() {
         expect(person.name, endsWith('…'));
       });
 
+      test('fits ten names made of emoji into the label of a tag', () {
+        final people = [
+          for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize; seed++)
+            SocialStickerPerson.of(
+              profile(testPubkeyFromSeed(seed), displayName: '😀' * 24),
+            ),
+        ];
+        final sticker = crew(people);
+
+        expect(people.first.name, endsWith('…'));
+        expect(
+          people.first.name.length,
+          lessThanOrEqualTo(SocialStickerPerson.maxNameUnits),
+        );
+        expect(sticker.isComplete, isTrue);
+        expect(
+          VideoStickerRegion.fromTag(
+            VideoStickerRegion(
+              kind: sticker.tapKind,
+              target: sticker.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.1,
+              label: sticker.tapLabel,
+            ).toTag(),
+          )?.crewPubkeys,
+          hasLength(VideoStickerRegion.maxCrewSize),
+        );
+      });
+
       test('needs two to ten different people to be placed', () {
         final eleven = [
           for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize + 1; seed++)
