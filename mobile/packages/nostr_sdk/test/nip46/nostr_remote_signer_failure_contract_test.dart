@@ -147,6 +147,42 @@ void main() {
           );
         },
       );
+
+      // NIP-46 keys an error on the field's presence, so an empty error with
+      // nothing else in the reply still answers the request.
+      test('carrying only an empty error refuses the request', () async {
+        final request = pending('req-1');
+        request.future.ignore();
+        final reply = await bunkerReply({'id': 'req-1', 'error': ''});
+
+        await signer.onMessage(idleRelay(), ['EVENT', 'sub', reply.toJson()]);
+
+        expect(request.isCompleted, isTrue);
+        await expectLater(
+          request.future,
+          throwsA(
+            isA<SignerRequestRefusedException>().having(
+              (e) => e.reason,
+              'reason',
+              isNull,
+            ),
+          ),
+        );
+      });
+
+      test('carrying an empty error beside a result completes with the '
+          'result', () async {
+        final request = pending('req-1');
+        final reply = await bunkerReply({
+          'id': 'req-1',
+          'result': 'plain',
+          'error': '',
+        });
+
+        await signer.onMessage(idleRelay(), ['EVENT', 'sub', reply.toJson()]);
+
+        expect(await request.future, equals('plain'));
+      });
     });
 
     group('a closed signer', () {

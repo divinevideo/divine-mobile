@@ -263,12 +263,16 @@ class NostrRemoteSigner extends NostrSigner {
                 _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
             if (completer != null) {
               // Check if bunker returned an error response
-              if (response.error != null && response.error!.isNotEmpty) {
+              final error = response.error;
+              if (error != null) {
                 log(
-                  '[NIP46] onMessage: bunker returned error for id=${response.id}: ${response.error}',
+                  '[NIP46] onMessage: bunker returned error for id=${response.id}: $error',
                 );
                 completer.completeError(
-                  SignerRequestRefusedException(method, reason: response.error),
+                  SignerRequestRefusedException(
+                    method,
+                    reason: error.isEmpty ? null : error,
+                  ),
                 );
               } else {
                 completer.complete(response.result);

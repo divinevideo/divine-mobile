@@ -34,8 +34,11 @@ class NostrRemoteResponse {
       var error = jsonMap["error"];
 
       // NIP-46: the `error` field's "presence indicates an error with the
-      // request", so an error reply without a `result` is still a reply.
-      final hasError = error is String && error.isNotEmpty;
+      // request", so an error reply without a `result` is still a reply,
+      // even when the error is empty. An empty error beside a result is
+      // read as absent, since some bunkers send one with every success.
+      final hasError =
+          error is String && (error.isNotEmpty || result is! String);
       if (id is String && (result is String || hasError)) {
         return NostrRemoteResponse(
           id,
