@@ -15,22 +15,46 @@ final _hasOffset = RegExp(
   caseSensitive: false,
 );
 
-/// Returns an unmodifiable deep copy of a decoded JSON object.
+/// Returns an unmodifiable deep copy of a JSON object.
 ///
-/// Every nested map, list and set is copied too, whatever its type arguments,
-/// so neither the caller nor a reader can change the copy.
+/// Nested maps and lists are copied too, so neither the caller nor a reader
+/// can change the copy.
+///
+/// Throws an [ArgumentError] when [json] holds anything that is not JSON: a
+/// map key that is not a string, or a value other than a map, list, string,
+/// number, bool or null.
 Map<String, Object?> freezeJsonObject(Map<String, Object?> json) =>
-    Map.unmodifiable({
-      for (final MapEntry(:key, :value) in json.entries)
-        key: _freezeJson(value),
-    });
+    tryFreezeJsonObject(json) ??
+    (throw ArgumentError.value(json, 'json', 'is not a JSON object'));
 
-Object? _freezeJson(Object? value) => switch (value) {
-  final Map<String, Object?> map => freezeJsonObject(map),
-  final Map<Object?, Object?> map => Map<Object?, Object?>.unmodifiable({
-    for (final MapEntry(:key, :value) in map.entries) key: _freezeJson(value),
-  }),
-  final List<Object?> list => List<Object?>.unmodifiable(list.map(_freezeJson)),
-  final Set<Object?> set => Set<Object?>.unmodifiable(set.map(_freezeJson)),
-  _ => value,
-};
+/// Like [freezeJsonObject], but returns `null` instead of throwing.
+Map<String, Object?>? tryFreezeJsonObject(Map<Object?, Object?> json) {
+  final copy = <String, Object?>{};
+  for (final MapEntry(:key, :value) in json.entries) {
+    if (key is! String) return null;
+    final (ok, frozen) = _freezeJson(value);
+    if (!ok) return null;
+    copy[key] = frozen;
+  }
+  return Map.unmodifiable(copy);
+}
+
+(bool, Object?) _freezeJson(Object? value) {
+  switch (value) {
+    case null || String() || num() || bool():
+      return (true, value);
+    case final Map<Object?, Object?> map:
+      final frozen = tryFreezeJsonObject(map);
+      return (frozen != null, frozen);
+    case final List<Object?> list:
+      final copy = <Object?>[];
+      for (final item in list) {
+        final (ok, frozen) = _freezeJson(item);
+        if (!ok) return (false, null);
+        copy.add(frozen);
+      }
+      return (true, List<Object?>.unmodifiable(copy));
+    default:
+      return (false, null);
+  }
+}

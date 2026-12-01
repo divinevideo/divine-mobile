@@ -310,31 +310,76 @@ void main() {
         expect(day, equals(QuestDay.fromJson(dayWithParams())));
       });
 
-      test('copies nested maps and sets of any type from the caller', () {
+      QuestDay dayWith(Map<String, Object?> params) => QuestDay(
+        day: 1,
+        questId: 'profile_basics',
+        confirmation: QuestConfirmation.app,
+        state: QuestDayState.open,
+        params: params,
+      );
+
+      test('copies a nested map of any type arguments from the caller', () {
         final nested = <Object?, Object?>{'level': 1};
-        final tags = <Object?>{'a'};
-        final day = QuestDay(
-          day: 1,
-          questId: 'profile_basics',
-          confirmation: QuestConfirmation.app,
-          state: QuestDayState.open,
-          params: {'nested': nested, 'tags': tags},
-        );
+        final day = dayWith({'nested': nested});
         final before = day.hashCode;
 
         nested['level'] = 2;
-        tags.add('b');
 
         expect(day.params['nested'], equals({'level': 1}));
-        expect(day.params['tags'], equals({'a'}));
         expect(day.hashCode, equals(before));
         expect(
-          () => (day.params['nested']! as Map<Object?, Object?>)['level'] = 3,
+          () => (day.params['nested']! as Map<String, Object?>)['level'] = 3,
           throwsUnsupportedError,
         );
+      });
+
+      test('gives days built from equal params equal hashes', () {
+        Map<String, Object?> params() => {
+          'tags': ['a', 'b'],
+          'nested': {
+            'list': [1, 2],
+          },
+        };
+
+        expect(dayWith(params()), equals(dayWith(params())));
+        expect(dayWith(params()).hashCode, equals(dayWith(params()).hashCode));
+      });
+
+      test('rejects params that are not JSON', () {
         expect(
-          () => (day.params['tags']! as Set<Object?>).add('c'),
-          throwsUnsupportedError,
+          () => dayWith({
+            'tags': {'a'},
+          }),
+          throwsArgumentError,
+        );
+        expect(
+          () => dayWith({
+            'nested': {
+              ['key']: 1,
+            },
+          }),
+          throwsArgumentError,
+        );
+        expect(
+          () => dayWith({
+            'list': [DateTime(2026)],
+          }),
+          throwsArgumentError,
+        );
+      });
+
+      test('reads params that are not JSON as empty when parsing', () {
+        final json = {
+          ..._days(loadFixtureMap('progress_active.json')).first,
+          'params': {
+            'tags': {'a'},
+          },
+        };
+
+        expect(QuestDay.fromJson(json)!.params, isEmpty);
+        expect(
+          QuestDay.fromJson({...json, 'params': 'prompt'})!.params,
+          isEmpty,
         );
       });
 

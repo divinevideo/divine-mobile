@@ -36,7 +36,8 @@ class QuestDay extends Equatable {
   /// Creates a day.
   ///
   /// [params] is deep-copied into unmodifiable maps and lists, so changing the
-  /// caller's map later does not change this day.
+  /// caller's map later does not change this day. Throws an [ArgumentError]
+  /// when [params] holds anything that is not JSON.
   QuestDay({
     required this.day,
     required this.questId,
@@ -79,7 +80,8 @@ class QuestDay extends Equatable {
 
   /// Parses one entry of the progress response's `days`.
   ///
-  /// Returns `null` when [json] is not a valid day.
+  /// Returns `null` when [json] is not a valid day. `params` that are not a
+  /// JSON object read as empty.
   static QuestDay? fromJson(Object? json) {
     if (json is! Map<String, Object?>) return null;
     final day = json['day'];
@@ -97,7 +99,9 @@ class QuestDay extends Equatable {
       completedAt: parseUtc(json['completedAt']),
       current: _intOrNull(json['current']),
       target: _intOrNull(json['target']),
-      params: params is Map<String, Object?> ? params : const {},
+      params: params is Map<Object?, Object?>
+          ? tryFreezeJsonObject(params) ?? const {}
+          : const {},
     );
   }
 
