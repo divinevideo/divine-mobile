@@ -1,0 +1,21 @@
+// ABOUTME: Maps the zoom across all back lenses onto one lens's own ratio
+// ABOUTME: Used when the lens in use must stay, e.g. mid-take
+
+package co.openvine.divine_camera
+
+/**
+ * The native zoom ratio that shows [virtualZoom] on a lens sitting at
+ * [lensZoomRatio] times the main camera's view, kept to what that lens
+ * offers ([minZoom]..[maxZoom]).
+ *
+ * [virtualZoom] is the zoom across all back lenses, 1x being the main
+ * camera. A zoom that belongs to another lens keeps the lens in use at the
+ * end of its range, as close as it can get, rather than taking the other
+ * lens's ratio.
+ */
+internal fun nativeZoomOnLens(
+    virtualZoom: Float,
+    lensZoomRatio: Float,
+    minZoom: Float,
+    maxZoom: Float,
+): Float = (virtualZoom / lensZoomRatio).coerceIn(minZoom, maxZoom)
