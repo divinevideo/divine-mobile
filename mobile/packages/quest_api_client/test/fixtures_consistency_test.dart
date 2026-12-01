@@ -123,27 +123,27 @@ void main() {
       }
     });
 
-    test('carry counts wherever a counted quest appears', () {
-      final fixtures = {
-        for (final name in _calendarFixtures)
-          name: QuestProgress.fromJson(loadFixture(name))!,
+    test('carries progress counts on every multi-action quest', () {
+      const targets = {
+        'like_videos': 3,
+        'follow_creators': 5,
+        'comment_new_creators': 3,
+        'thank_people': 3,
       };
-      final counted = {
-        for (final progress in fixtures.values)
-          for (final day in progress.days)
-            if (day.target != null) day.questId,
-      };
-      expect(counted, isNotEmpty);
-      for (final MapEntry(key: name, value: progress) in fixtures.entries) {
-        for (final day in progress.days.where(
-          (d) => counted.contains(d.questId),
-        )) {
-          final where = '$name day ${day.day}';
-          expect(day.target, isNotNull, reason: '$where has no target');
-          expect(day.current, isNotNull, reason: '$where has no current');
-          if (day.state == QuestDayState.done) {
-            expect(day.current, equals(day.target), reason: where);
-          }
+      for (final name in _calendarFixtures) {
+        final progress = QuestProgress.fromJson(loadFixture(name))!;
+        for (final MapEntry(key: questId, value: target) in targets.entries) {
+          final day = progress.days.singleWhere(
+            (day) => day.questId == questId,
+          );
+          final where = '$name day ${day.day} ($questId)';
+          expect(day.target, equals(target), reason: where);
+          final expectedCount = switch (day.state) {
+            QuestDayState.done => equals(target),
+            QuestDayState.locked => equals(0),
+            QuestDayState.open => inInclusiveRange(0, target - 1),
+          };
+          expect(day.current, expectedCount, reason: where);
         }
       }
     });

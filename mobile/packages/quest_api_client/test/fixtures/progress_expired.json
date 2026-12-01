@@ -222,7 +222,9 @@
       "state": "open",
       "onTime": false,
       "completedAt": null,
-      "params": {}
+      "params": {},
+      "current": 0,
+      "target": 3
     },
     {
       "day": 25,
@@ -267,7 +269,9 @@
       "state": "open",
       "onTime": false,
       "completedAt": null,
-      "params": {}
+      "params": {},
+      "current": 0,
+      "target": 3
     },
     {
       "day": 30,
