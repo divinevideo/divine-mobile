@@ -3,6 +3,8 @@
 
 import 'package:divine_camera/src/models/camera_lens.dart';
 import 'package:divine_camera/src/models/camera_lens_metadata.dart';
+import 'package:divine_camera/src/models/camera_picture_capabilities.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/secondary_camera_state.dart';
 import 'package:divine_camera/src/models/video_stabilization_mode.dart';
@@ -38,6 +40,8 @@ class CameraState extends Equatable {
     this.isVideoStabilizationSupported = false,
     this.isDualCameraSupported = false,
     this.secondaryCamera,
+    this.pictureSettings = const CameraPictureSettings(),
+    this.pictureCapabilities = const CameraPictureCapabilities(),
   });
 
   /// Creates a [CameraState] from a map.
@@ -90,6 +94,12 @@ class CameraState extends Equatable {
               map['secondaryCamera'] as Map<dynamic, dynamic>,
             )
           : null,
+      pictureSettings: map['pictureSettings'] != null
+          ? CameraPictureSettings.fromMap(
+              map['pictureSettings'] as Map<dynamic, dynamic>,
+            )
+          : const CameraPictureSettings(),
+      pictureCapabilities: CameraPictureCapabilities.fromMap(map),
     );
   }
 
@@ -183,6 +193,12 @@ class CameraState extends Equatable {
   /// this one records a second, silent file of every take.
   final SecondaryCameraState? secondaryCamera;
 
+  /// The exposure, lock and white balance values the camera applies.
+  final CameraPictureSettings pictureSettings;
+
+  /// Which of [pictureSettings] the active camera supports.
+  final CameraPictureCapabilities pictureCapabilities;
+
   /// Whether dual-camera capture is on.
   bool get isDualCameraEnabled => secondaryCamera != null;
 
@@ -242,6 +258,8 @@ class CameraState extends Equatable {
     bool? isDualCameraSupported,
     SecondaryCameraState? secondaryCamera,
     bool clearSecondaryCamera = false,
+    CameraPictureSettings? pictureSettings,
+    CameraPictureCapabilities? pictureCapabilities,
   }) {
     return CameraState(
       isInitialized: isInitialized ?? this.isInitialized,
@@ -279,6 +297,8 @@ class CameraState extends Equatable {
       secondaryCamera: clearSecondaryCamera
           ? null
           : secondaryCamera ?? this.secondaryCamera,
+      pictureSettings: pictureSettings ?? this.pictureSettings,
+      pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
     );
   }
 
@@ -313,6 +333,8 @@ class CameraState extends Equatable {
       'isVideoStabilizationSupported': isVideoStabilizationSupported,
       'isDualCameraSupported': isDualCameraSupported,
       'secondaryCamera': secondaryCamera?.toMap(),
+      'pictureSettings': pictureSettings.toMap(),
+      ...pictureCapabilities.toMap(),
     };
   }
 
@@ -342,7 +364,9 @@ class CameraState extends Equatable {
         '$availableVideoStabilizationModes, '
         'isVideoStabilizationSupported: $isVideoStabilizationSupported, '
         'isDualCameraSupported: $isDualCameraSupported, '
-        'secondaryCamera: $secondaryCamera)';
+        'secondaryCamera: $secondaryCamera, '
+        'pictureSettings: $pictureSettings, '
+        'pictureCapabilities: $pictureCapabilities)';
   }
 
   @override
@@ -371,5 +395,7 @@ class CameraState extends Equatable {
     isVideoStabilizationSupported,
     isDualCameraSupported,
     secondaryCamera,
+    pictureSettings,
+    pictureCapabilities,
   ];
 }

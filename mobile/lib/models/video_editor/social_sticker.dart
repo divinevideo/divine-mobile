@@ -1,5 +1,5 @@
-// ABOUTME: A social or interactive sticker (mention, hashtag, link, sound, poll,
-// ABOUTME: question, RSVP and the like), kept in its layer's meta, and what it adds.
+// ABOUTME: A social or interactive sticker (mention, hashtag, link, playlist,
+// ABOUTME: sound, poll, RSVP and more), kept in its layer's meta, and what it adds.
 
 import 'package:characters/characters.dart';
 import 'package:equatable/equatable.dart';
@@ -7,6 +7,7 @@ import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
         AudioEvent,
+        CuratedList,
         NostrHexUtils,
         UserProfile,
         VideoStickerAudience,
@@ -34,6 +35,10 @@ enum SocialStickerKind {
   /// A web page, shown by a short title or its domain, whose address is
   /// added to the post.
   link,
+
+  /// One of the creator's video lists, shown by its title. A tap opens the
+  /// list.
+  playlist,
 
   /// The title and artist of a sound used in the video.
   soundCredit,
@@ -155,6 +160,8 @@ class SocialStickerData extends Equatable {
     this.hashtag,
     this.url,
     this.linkTitle,
+    this.playlistAddress,
+    this.playlistTitle,
     this.soundTitle,
     this.soundArtist,
     this.soundId,
@@ -302,6 +309,53 @@ class SocialStickerData extends Equatable {
   /// The most characters a link's title can have.
   static const int maxLinkTitleLength = 40;
 
+  /// The most characters a playlist's title can have.
+  static const int maxPlaylistTitleLength = 40;
+
+  /// A playlist in [style] pointing to [list], which [owner], a hex public
+  /// key, wrote unless the list names its own author, and showing its name
+  /// cut to [maxPlaylistTitleLength].
+  factory SocialStickerData.playlistOf(
+    CuratedList list, {
+    required String owner,
+    InfoStickerStyle style = InfoStickerStyle.light,
+  }) {
+    final name = list.name.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final chars = name.characters;
+    return SocialStickerData(
+      kind: SocialStickerKind.playlist,
+      style: style,
+      playlistAddress: playlistAddressOf(list, owner: owner),
+      playlistTitle: chars.length <= maxPlaylistTitleLength
+          ? name
+          : chars.take(maxPlaylistTitleLength).toString().trimRight(),
+    );
+  }
+
+  /// The address a playlist opens [list] by, `30005:<pubkey>:<d>`, naming
+  /// [owner] when the list names no author of its own.
+  static String playlistAddressOf(CuratedList list, {required String owner}) =>
+      [
+        VideoStickerRegion.videoListKind,
+        (list.pubkey ?? owner).toLowerCase(),
+        list.id,
+      ].join(':');
+
+  /// [lists] in the order a playlist offers them: the ones it can point to
+  /// first, then the private ones, each the most recently changed first.
+  static List<CuratedList> playlistChoices(Iterable<CuratedList> lists) =>
+      lists.toList()..sort(
+        (a, b) => canPointTo(a) == canPointTo(b)
+            ? b.updatedAt.compareTo(a.updatedAt)
+            : canPointTo(a)
+            ? -1
+            : 1,
+      );
+
+  /// Whether a playlist can point to [list]: a public one, whose videos a
+  /// viewer can see. A private list's videos are encrypted to its owner.
+  static bool canPointTo(CuratedList list) => list.publicationTarget.isPublic;
+
   /// The most characters a countdown's title can have.
   static const int maxCountdownTitleLength = 40;
 
@@ -423,6 +477,13 @@ class SocialStickerData extends Equatable {
   /// The short title a link sticker shows instead of its domain.
   final String? linkTitle;
 
+  /// The address of the video list a playlist opens, `30005:<pubkey>:<d>`.
+  final String? playlistAddress;
+
+  /// The title a playlist shows, its list's name unless the creator changed
+  /// it.
+  final String? playlistTitle;
+
   /// The title of the credited sound.
   final String? soundTitle;
 
@@ -528,6 +589,7 @@ class SocialStickerData extends Equatable {
     name,
     hashtag,
     linkTitle ?? linkDomain,
+    playlistTitle,
     soundTitle,
     soundArtist,
     lyric,
@@ -575,6 +637,9 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.hashtag =>
       HashtagExtractor.normalizeVideoHashtag(hashtag ?? '') != null,
     SocialStickerKind.link => normalizeLinkUrl(url ?? '') != null,
+    SocialStickerKind.playlist =>
+      VideoStickerRegion.isVideoListAddress(playlistAddress ?? '') &&
+          _hasPlaylistTitle,
     SocialStickerKind.soundCredit => soundTitle?.isNotEmpty ?? false,
     SocialStickerKind.countdown =>
       (countdownTitle?.trim().isNotEmpty ?? false) && countdownEnd != null,
@@ -594,6 +659,15 @@ class SocialStickerData extends Equatable {
           countdownEnd != null &&
           (rsvpId?.isNotEmpty ?? false),
   };
+
+  /// Whether a playlist has a title, on one line no longer than
+  /// [maxPlaylistTitleLength].
+  bool get _hasPlaylistTitle {
+    final text = playlistTitle?.trim() ?? '';
+    return text.isNotEmpty &&
+        !text.contains('\n') &&
+        text.characters.length <= maxPlaylistTitleLength;
+  }
 
   /// Whether a question, Add yours or replies sticker has what it asks or is
   /// titled, on one line no longer than [maxPromptLength].
@@ -659,6 +733,7 @@ class SocialStickerData extends Equatable {
   /// What a tap on the sticker opens on the published video.
   VideoStickerKind get tapKind => switch (kind) {
     SocialStickerKind.link => VideoStickerKind.link,
+    SocialStickerKind.playlist => VideoStickerKind.playlist,
     SocialStickerKind.mention => VideoStickerKind.mention,
     SocialStickerKind.hashtag => VideoStickerKind.hashtag,
     SocialStickerKind.soundCredit => VideoStickerKind.sound,
@@ -673,16 +748,18 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.rsvp => VideoStickerKind.rsvp,
   };
 
-  /// The web address, hex pubkey or hashtag a tap on the published sticker
-  /// opens; for a sound credit its sound's page id, or empty when it has
-  /// none and opens the video's own sound; a countdown's end in Unix seconds;
-  /// a reply's event id; empty for a poll, quiz or slider, whose poll gets its
-  /// id only when it is published, and for an RSVP, whose calendar event gets
-  /// its address only then; an Add yours's [chainRoot], or empty when this
-  /// video starts its chain; empty for a question or a replies sticker, which
-  /// act on the video itself; `null` when it is not complete.
+  /// The web address, hex pubkey, hashtag or list address a tap on the
+  /// published sticker opens; for a sound credit its sound's page id, or
+  /// empty when it has none and opens the video's own sound; a countdown's
+  /// end in Unix seconds; a reply's event id; empty for a poll, quiz or
+  /// slider, whose poll gets its id only when it is published, and for an
+  /// RSVP, whose calendar event gets its address only then; an Add yours's
+  /// [chainRoot], or empty when this video starts its chain; empty for a
+  /// question or a replies sticker, which act on the video itself; `null`
+  /// when it is not complete.
   String? get tapTarget => switch (kind) {
     SocialStickerKind.link => normalizeLinkUrl(url ?? ''),
+    SocialStickerKind.playlist => isComplete ? playlistAddress : null,
     SocialStickerKind.mention =>
       NostrHexUtils.isValidPubkey(pubkey ?? '') ? pubkey!.toLowerCase() : null,
     SocialStickerKind.hashtag => HashtagExtractor.normalizeVideoHashtag(
@@ -704,7 +781,8 @@ class SocialStickerData extends Equatable {
   };
 
   /// The text the sticker shows, without its `@` or `#`, so the published
-  /// video can draw it again over itself: for a sound credit its title,
+  /// video can draw it again over itself: a playlist's title; for a sound
+  /// credit its title,
   /// artist and line of lyrics, one per line; for a reply the name and
   /// comment it shows, one per line; for a poll or a quiz its question and
   /// answers, and for a slider its question and emoji, one per line; what a
@@ -713,6 +791,7 @@ class SocialStickerData extends Equatable {
   /// its event starts at, one per line.
   String? get tapLabel => switch (kind) {
     SocialStickerKind.link => linkTitle ?? linkDomain,
+    SocialStickerKind.playlist => playlistTitle?.trim(),
     SocialStickerKind.mention => name,
     SocialStickerKind.hashtag => hashtag,
     SocialStickerKind.soundCredit => [
@@ -762,6 +841,7 @@ class SocialStickerData extends Equatable {
   static SocialStickerData? ofRegion(VideoStickerRegion region) {
     final kind = switch (region.kind) {
       VideoStickerKind.link => SocialStickerKind.link,
+      VideoStickerKind.playlist => SocialStickerKind.playlist,
       VideoStickerKind.mention => SocialStickerKind.mention,
       VideoStickerKind.hashtag => SocialStickerKind.hashtag,
       VideoStickerKind.sound => SocialStickerKind.soundCredit,
@@ -791,6 +871,12 @@ class SocialStickerData extends Equatable {
         style: style,
         url: region.target,
         linkTitle: label,
+      ),
+      VideoStickerKind.playlist => SocialStickerData(
+        kind: SocialStickerKind.playlist,
+        style: style,
+        playlistAddress: region.target,
+        playlistTitle: label,
       ),
       VideoStickerKind.mention => SocialStickerData(
         kind: SocialStickerKind.mention,
@@ -885,6 +971,8 @@ class SocialStickerData extends Equatable {
     'hashtag': ?hashtag,
     'url': ?url,
     'linkTitle': ?linkTitle,
+    'playlistAddress': ?playlistAddress,
+    'playlistTitle': ?playlistTitle,
     'soundTitle': ?soundTitle,
     'soundArtist': ?soundArtist,
     'soundId': ?soundId,
@@ -915,6 +1003,7 @@ class SocialStickerData extends Equatable {
     String? pubkey,
     String? name,
     String? hashtag,
+    String? playlistTitle,
     String? soundTitle,
     String? soundArtist,
     SocialStickerSoundDesign? soundDesign,
@@ -937,6 +1026,8 @@ class SocialStickerData extends Equatable {
     hashtag: hashtag ?? this.hashtag,
     url: url,
     linkTitle: linkTitle,
+    playlistAddress: playlistAddress,
+    playlistTitle: playlistTitle ?? this.playlistTitle,
     soundTitle: soundTitle ?? this.soundTitle,
     soundArtist: soundArtist ?? this.soundArtist,
     soundId: soundId,
@@ -1035,6 +1126,8 @@ class SocialStickerData extends Equatable {
       hashtag: text('hashtag'),
       url: text('url'),
       linkTitle: text('linkTitle'),
+      playlistAddress: text('playlistAddress'),
+      playlistTitle: text('playlistTitle'),
       soundTitle: text('soundTitle'),
       soundArtist: text('soundArtist'),
       soundId: text('soundId'),
@@ -1096,6 +1189,8 @@ class SocialStickerData extends Equatable {
     hashtag,
     url,
     linkTitle,
+    playlistAddress,
+    playlistTitle,
     soundTitle,
     soundArtist,
     soundId,
@@ -1155,6 +1250,9 @@ class SocialStickerCredits extends Equatable {
           );
         case SocialStickerKind.link:
           links.add(SocialStickerData.normalizeLinkUrl(sticker.url!)!);
+        case SocialStickerKind.playlist:
+          // Opened from its sticker alone: nothing to add to the post.
+          break;
         case SocialStickerKind.soundCredit:
           // The sound is credited in the event through its own tags already.
           break;

@@ -2025,6 +2025,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Playlist sticker, binubuksan ang $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Mention sticker, binubuksan ang profile';
 
@@ -9484,6 +9489,80 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itago ang mga opsyon ng camera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Buksan ang camera settings';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Settings';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Camera settings';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exposure';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Liwanag';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'I-lock ang exposure';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Pare-pareho ang liwanag sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'I-lock ang focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Nananatili ang focus sa kasalukuyang layo';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Ilaw';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Bumbilya';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescent';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Liwanag ng araw';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Maulap';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'I-lock ang white balance';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Pare-pareho ang kulay sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Gumagana lang sa Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'I-reset lahat';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Babalik sa auto ang lahat kapag nag-flip ka ng camera o isinara mo ito.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Estabilisasyon';
 
   @override
@@ -11676,6 +11755,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itakda ang fade in at fade out ng napiling sound';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Itakda ang fade in at fade out ng napiling effect';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in at fade out';
 
   @override
@@ -12252,6 +12335,27 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Hindi pa ito web address.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Lahat ng recipe ko';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Pamagat';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pumili ng isa sa mga public list mo. I-tap ng viewers ang sticker para buksan ito.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Wala ka pang public list. Lalabas dito ang mga list na ginawa mong public sa profile mo.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Hindi nakikita ng viewers ang mga private list. Gawing public ang isa sa profile mo para mapili ito rito.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';

@@ -2068,6 +2068,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker playlist, ouvre $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker mention, ouvre le profil';
 
@@ -9564,6 +9569,82 @@ class AppLocalizationsFr extends AppLocalizations {
       'Masquer les options de la caméra';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Ouvrir les réglages de la caméra';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Réglages';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Réglages de la caméra';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exposition';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Luminosité';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Verrouiller l\'exposition';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Garde la même luminosité d\'un clip à l\'autre';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Mise au point';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel =>
+      'Verrouiller la mise au point';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Garde la mise au point à la distance actuelle';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'Balance des blancs';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Lumière';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Ampoule';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescent';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Lumière du jour';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Nuageux';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Verrouiller la balance des blancs';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Garde les mêmes couleurs d\'un clip à l\'autre';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Uniquement en Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Tout réinitialiser';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Tout repasse en auto quand tu retournes la caméra ou que tu la fermes.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilisation';
 
   @override
@@ -11769,6 +11850,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Définir le fondu d\'entrée et de sortie du son sélectionné';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Définir le fondu d\'entrée et de sortie de l\'effet sélectionné';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fondu d\'entrée et de sortie';
 
   @override
@@ -12349,6 +12434,27 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Ce n\'est pas encore une adresse web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Toutes mes recettes';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titre';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Choisis une de tes listes publiques. En touchant le sticker, on l\'ouvre.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Pas encore de liste publique. Les listes que tu rends publiques sur ton profil apparaissent ici.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Les autres ne voient pas tes listes privées. Rends-en une publique sur ton profil pour la choisir ici.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactifs';

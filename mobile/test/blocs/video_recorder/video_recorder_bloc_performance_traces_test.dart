@@ -135,6 +135,12 @@ void main() {
       () => cameraService.availableVideoStabilizationModes,
     ).thenReturn(const [DivineVideoStabilizationMode.off]);
     when(() => cameraService.isVideoStabilizationSupported).thenReturn(false);
+    when(
+      () => cameraService.pictureSettings,
+    ).thenReturn(const CameraPictureSettings());
+    when(
+      () => cameraService.pictureCapabilities,
+    ).thenReturn(const CameraPictureCapabilities());
     when(() => cameraService.initializationError).thenReturn(null);
     when(() => cameraService.dispose()).thenAnswer((_) async {});
     when(

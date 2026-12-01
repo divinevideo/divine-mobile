@@ -2019,6 +2019,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ملصق قائمة تشغيل، يفتح $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ملصق إشارة، يفتح الملف الشخصي';
 
@@ -9430,6 +9435,79 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'إخفاء خيارات الكاميرا';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'فتح إعدادات الكاميرا';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'الإعدادات';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'إعدادات الكاميرا';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'التعريض';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'السطوع';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'قفل التعريض';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'يُبقي السطوع ثابتًا من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'التركيز';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'قفل التركيز';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'يُبقي التركيز على المسافة الحالية';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'توازن اللون الأبيض';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'الإضاءة';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'تلقائي';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'مصباح متوهج';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'فلورسنت';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'ضوء النهار';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'غائم';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'قفل توازن اللون الأبيض';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'يُبقي الألوان ثابتة من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'يعمل مع الوضع التلقائي فقط';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'إعادة تعيين الكل';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'تعود كل الإعدادات إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'تثبيت الفيديو';
 
   @override
@@ -11595,6 +11673,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعيين الرفع والخفض التدريجي للصوت المحدد';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'تعيين الظهور والاختفاء التدريجي للتأثير المحدد';
+
+  @override
   String get videoEditorFadeSheetTitle => 'رفع وخفض تدريجي';
 
   @override
@@ -12162,6 +12244,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'هذا ليس عنوان ويب بعد.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'قائمة تشغيل';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'كل وصفاتي';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'العنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'يمكن اختيار إحدى قوائمك العامة. عند لمس الملصق يفتح المشاهدون القائمة.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'لا توجد قوائم عامة بعد. تظهر هنا القوائم العامة في ملفك الشخصي.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'لا تظهر القوائم الخاصة للمشاهدين. يمكن جعل إحداها عامة في الملف الشخصي لاختيارها هنا.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'تفاعلية';

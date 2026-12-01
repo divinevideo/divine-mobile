@@ -70,6 +70,22 @@ abstract class SemanticIds {
   static const String cameraStabilizationButton = 'camera_stabilization_button';
   static const String cameraColorMaskButton = 'camera_color_mask_button';
 
+  /// Opens the camera settings page: exposure, locks and white balance. Shown
+  /// once the rail is unfolded, when the active camera supports any of them.
+  static const String cameraSettingsButton = 'camera_settings_button';
+
+  /// The exposure compensation slider on the camera settings page.
+  static const String cameraSettingsExposureSlider =
+      'camera_settings_exposure_slider';
+
+  /// The white balance slider on the camera settings page.
+  static const String cameraSettingsWhiteBalanceSlider =
+      'camera_settings_white_balance_slider';
+
+  /// Puts every camera setting back to auto.
+  static const String cameraSettingsResetButton =
+      'camera_settings_reset_button';
+
   /// Unfolds the capture rail, and folds it back. Folded, the rail shows only
   /// flash, lens and aspect ratio, so the E2E flows tap this before driving
   /// any other rail control.

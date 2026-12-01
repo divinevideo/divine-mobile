@@ -19,17 +19,20 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into embroidery), `size` (0.5–3: how large the stitches
  * are, as a share of the default) and `color` (the cloth's colour, as an ARGB
  * integer).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class CrossStitchVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val stitch = numberOf(params, "size", 1f, 0.5f, 3f)
 
     private val cloth = colorOf(params, "color", 0xFFF0EBDB)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uStitch", stitch)
         shader.setFloats("uCloth", cloth)
     }

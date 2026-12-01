@@ -18,7 +18,10 @@ import pro_video_editor
 /// Dart side fits a whole number of steps into the effect's window, so a video
 /// that loops zooms on seamlessly) and, for an effect on the beat, `beatsUs`:
 /// the beats, in microseconds after the effect's start, each taking one step;
-/// see ``TunnelSteps``.
+/// see ``TunnelSteps``. `fadeInUs`, `fadeOutUs` and `durationUs` grow each
+/// copy's zoom, and the spiral's twist, from none at the start of the effect's
+/// window and shrink them back at its end, the copies' edges where they always
+/// are; see ``EffectFade``.
 final class TunnelVideoEffect: ShaderVideoEffect {
   /// The ids the Dart `CustomVideoEffect` names.
   static let id = "divine.tunnel"
@@ -29,6 +32,7 @@ final class TunnelVideoEffect: ShaderVideoEffect {
   private let periodUs: Int64
   private let beatsUs: [Int64]?
   private let direction: Double
+  private let fade: EffectFade
 
   init(spiral: Bool, params: [String: Any]) {
     self.spiral = spiral
@@ -41,6 +45,7 @@ final class TunnelVideoEffect: ShaderVideoEffect {
       : Int64((Double(TunnelSteps.naturalPeriodUs(intensity: intensity)) / speed).rounded())
     beatsUs = BlurHits.beats(params)
     direction = Self.readDirection(params)
+    fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -59,10 +64,11 @@ final class TunnelVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    guard intensity > 0 else { return nil }
+    let shown = fade.at(effectTimeUs)
+    guard intensity > 0, shown > 0 else { return nil }
     let phase = TunnelSteps.phase(periodUs: periodUs, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
     // Zooming out runs the phase backwards; the kernel wraps it into a turn.
-    return [intensity, direction * phase, spiral ? 1 : 0]
+    return [intensity, direction * phase, shown, spiral ? 1 : 0]
   }
 
   static let function = "divineTunnel"
@@ -70,7 +76,9 @@ final class TunnelVideoEffect: ShaderVideoEffect {
   /// `level` is how many times e the picture grows from one copy to the
   /// next, `f` how far a pixel lies into its copy (0 at its edge, 1 at the
   /// next copy's edge), and `edge` how many pixels the point it reads lies
-  /// inside its copy's edge. `s` is the frame's shorter side.
+  /// inside its copy's edge. `s` is the frame's shorter side. Faded in part,
+  /// by `fade`, each pixel reads that share of the way from itself to its
+  /// point, in scale and turn, and the edges shade that much.
   static let source = """
     kernel void divineTunnel(
       texture2d<float, access::sample> frame [[texture(0)]],
@@ -82,9 +90,10 @@ final class TunnelVideoEffect: ShaderVideoEffect {
       Frame f0 = frameOf(u);
       float intensity = u[3].x;
       float phase = u[3].y;
-      float spiral = u[3].z;
+      float fade = u[3].z;
+      float spiral = u[3].w;
       float2 p = pixelOf(u, gid, target.get_height());
-      if (intensity <= 0.0) {
+      if (intensity <= 0.0 || fade <= 0.0) {
         target.write(float4(tap(frame, f0, p), 1.0), gid);
         return;
       }
@@ -104,14 +113,22 @@ final class TunnelVideoEffect: ShaderVideoEffect {
         float b = a - lr * twist;
         q = c + r * float2(cos(b), sin(b));
         edge = big - r;
+        if (fade < 1.0) {
+          b = a - lr * twist * fade;
+          q = c + big * exp(mix(lr, -level * f, fade)) * float2(cos(b), sin(b));
+        }
       } else {
         float m = max(max(abs(d.x) / c.x, abs(d.y) / c.y), 0.0001);
         float f = fract(-log(m) / level + phase);
-        q = c + d * (exp(-level * f) / m);
+        float zoom = exp(-level * f) / m;
+        q = c + d * zoom;
         float2 e = c - abs(q - c);
         edge = min(e.x, e.y);
+        if (fade < 1.0) {
+          q = c + d * pow(zoom, fade);
+        }
       }
-      float shade = 1.0 - 0.35 * (1.0 - smoothstep(0.0, 0.012 * s, edge));
+      float shade = 1.0 - 0.35 * fade * (1.0 - smoothstep(0.0, 0.012 * s, edge));
       target.write(float4(tap(frame, f0, q) * shade, 1.0), gid);
     }
     """

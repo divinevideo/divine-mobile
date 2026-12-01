@@ -2057,6 +2057,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Стикер с плейлист, отваря $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Стикер със споменаване, отваря профила';
 
@@ -9499,6 +9504,81 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Скрий опциите на камерата';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Отвори настройките на камерата';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Настройки';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Настройки на камерата';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Експозиция';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Яркост';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Заключи експозицията';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Запазва яркостта еднаква от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Фокус';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Заключи фокуса';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Задържа фокуса на текущото разстояние';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'Баланс на бялото';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Светлина';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Авто';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Крушка';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Флуоресцентна';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Дневна светлина';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Облачно';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Заключи баланса на бялото';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Запазва цветовете еднакви от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Само с Авто';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Нулирай всичко';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Всичко се връща на Авто, когато обърнеш камерата или я затвориш.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Стабилизация';
 
   @override
@@ -11686,6 +11766,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задаване на плавно усилване и заглушаване за избрания звук';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Задаване на плавно появяване и изчезване за избрания ефект';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Плавно усилване и заглушаване';
 
   @override
@@ -12271,6 +12355,27 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Това още не е уеб адрес.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Плейлист';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Всичките ми рецепти';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Заглавие';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Избери един от публичните си списъци. Зрителите докосват стикера, за да го отворят.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Още няма публични списъци. Тук се появяват списъците, които направиш публични в профила си.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Зрителите не виждат частните списъци. Направи един от тях публичен в профила си, за да го избереш тук.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Интерактивни';

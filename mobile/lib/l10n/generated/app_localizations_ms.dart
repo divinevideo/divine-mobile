@@ -2006,6 +2006,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Pelekat senarai main, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Pelekat sebutan, membuka profil';
 
@@ -9416,6 +9421,78 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Sembunyikan pilihan kamera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Buka tetapan kamera';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Tetapan';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Tetapan kamera';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Pendedahan';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Kecerahan';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Kunci pendedahan';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Kekalkan kecerahan yang sama dari klip ke klip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Kunci fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Kekalkan fokus pada jarak semasa';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Imbangan putih';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Cahaya';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Mentol';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Pendarfluor';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Siang hari';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Mendung';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Kunci imbangan putih';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Kekalkan warna yang sama dari klip ke klip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Hanya dengan Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Tetapkan semula semua';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Semuanya kembali kepada auto apabila anda menterbalikkan kamera atau menutupnya.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Penstabilan';
 
   @override
@@ -11594,6 +11671,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tetapkan masuk dan keluar perlahan untuk bunyi dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Tetapkan masuk dan keluar perlahan untuk kesan dipilih';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override
@@ -12167,6 +12248,27 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Itu belum lagi alamat web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Senarai main';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resipi saya';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tajuk';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu senarai awam anda. Penonton ketik pelekat untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada senarai awam. Senarai yang anda jadikan awam di profil anda muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak dapat melihat senarai peribadi. Jadikan salah satu senarai awam di profil anda untuk memilihnya di sini.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';

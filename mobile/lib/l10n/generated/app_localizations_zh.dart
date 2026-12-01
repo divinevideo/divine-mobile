@@ -1886,6 +1886,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return '播放列表贴纸，打开 $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '提及贴纸，打开个人主页';
 
   @override
@@ -8860,6 +8865,73 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => '隐藏相机选项';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => '打开相机设置';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => '设置';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => '相机设置';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => '曝光';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => '亮度';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => '锁定曝光';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint => '让每段片段的亮度保持一致';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => '对焦';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => '锁定对焦';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint => '将对焦保持在当前距离';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => '白平衡';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => '光线';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => '自动';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => '白炽灯';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => '荧光灯';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => '日光';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => '阴天';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel => '锁定白平衡';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint => '让每段片段的颜色保持一致';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      '仅在自动模式下可用';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => '全部重置';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote => '翻转或关闭相机后，所有设置都会恢复为自动。';
+
+  @override
   String get videoRecorderStabilizationLabel => '防抖';
 
   @override
@@ -10940,6 +11012,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '设置选中声音的淡入淡出';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '设置选中效果的淡入淡出';
+
+  @override
   String get videoEditorFadeSheetTitle => '淡入淡出';
 
   @override
@@ -11481,6 +11556,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => '这还不是一个网址。';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => '播放列表';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => '我的全部食谱';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => '标题';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote => '选一个你的公开列表。观众点一下贴纸就能打开它。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '还没有公开列表。你在个人资料里设为公开的列表会显示在这里。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '观众看不到私密列表。在个人资料里把一个列表设为公开，就能在这里选择它。';
 
   @override
   String get videoEditorInteractiveStickersTitle => '互动';

@@ -14,6 +14,7 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_control
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_playlist_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_poll_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_prompt_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
@@ -97,8 +98,11 @@ class SocialStickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kind = context.select(
-      (SocialStickerCubit cubit) => cubit.state.data.kind,
+    final (kind, pointsToList) = context.select(
+      (SocialStickerCubit cubit) => (
+        cubit.state.data.kind,
+        cubit.state.data.playlistAddress != null,
+      ),
     );
     // The options scroll on a short screen, between the preview above them
     // and the button below them. While the keyboard is up the preview
@@ -114,55 +118,108 @@ class SocialStickerSheet extends StatelessWidget {
       children: [
         if (!isTyping) const Padding(padding: .only(top: 8), child: preview),
         Flexible(
-          child: SingleChildScrollView(
-            padding: const .symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: .min,
-              crossAxisAlignment: .stretch,
-              spacing: 16,
-              children: [
-                if (isTyping) preview,
-                ...switch (kind) {
-                  SocialStickerKind.mention => const [SocialStickerPersonRow()],
-                  SocialStickerKind.hashtag => [
-                    SocialStickerHashtagField(autofocus: isNew),
-                  ],
-                  SocialStickerKind.link => [
-                    SocialStickerLinkFields(autofocus: isNew),
-                  ],
-                  SocialStickerKind.soundCredit => const [
-                    SocialStickerSoundChoice(),
-                    SocialStickerSoundDesignPicker(),
-                    SocialStickerLyricField(),
-                  ],
-                  SocialStickerKind.countdown || SocialStickerKind.rsvp => [
-                    SocialStickerCountdownFields(autofocus: isNew),
-                  ],
-                  // What it replies to comes from the reply itself.
-                  SocialStickerKind.reply => [
-                    StickerSheetNote(
-                      text: context.l10n.videoEditorSocialStickerReplyNote,
+          // As tall as the options, up to the room the sheet has; beyond
+          // that a playlist builds only the rows of its lists in view.
+          child: CustomScrollView(
+            shrinkWrap: true,
+            slivers: [
+              SliverPadding(
+                padding: const .symmetric(vertical: 16),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: _Options(
+                        kind: kind,
+                        isNew: isNew,
+                        preview: isTyping ? preview : null,
+                        pointsToList: pointsToList,
+                      ),
                     ),
+                    if (kind == SocialStickerKind.playlist)
+                      const SliverPadding(
+                        padding: .only(top: 16),
+                        sliver: SocialStickerPlaylistChoices(),
+                      ),
                   ],
-                  SocialStickerKind.poll || SocialStickerKind.quiz => [
-                    SocialStickerPollFields(autofocus: isNew),
-                  ],
-                  SocialStickerKind.slider => [
-                    SocialStickerSliderFields(autofocus: isNew),
-                  ],
-                  SocialStickerKind.question ||
-                  SocialStickerKind.addYours ||
-                  SocialStickerKind.replies => [
-                    SocialStickerPromptFields(autofocus: isNew),
-                  ],
-                },
-                // A sticker with one look has nothing to pick.
-                if (kind.styles.length > 1) const SocialStickerStylePicker(),
-              ],
-            ),
+                ),
+              ),
+            ],
           ),
         ),
         StickerSheetFooter(child: _ConfirmButton(isNew: isNew)),
+      ],
+    );
+  }
+}
+
+/// What the sheet sets up for a sticker of [kind], over its look; a
+/// playlist's lists follow below them. [preview] goes first while the
+/// keyboard is up.
+class _Options extends StatelessWidget {
+  const _Options({
+    required this.kind,
+    required this.isNew,
+    required this.preview,
+    required this.pointsToList,
+  });
+
+  final SocialStickerKind kind;
+
+  /// Whether the sticker is not on the canvas yet, which focuses its field.
+  final bool isNew;
+
+  final Widget? preview;
+
+  /// Whether a playlist points to a list yet, which shows its title.
+  final bool pointsToList;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      spacing: 16,
+      children: [
+        ?preview,
+        ...switch (kind) {
+          SocialStickerKind.mention => const [SocialStickerPersonRow()],
+          SocialStickerKind.hashtag => [
+            SocialStickerHashtagField(autofocus: isNew),
+          ],
+          SocialStickerKind.link => [
+            SocialStickerLinkFields(autofocus: isNew),
+          ],
+          SocialStickerKind.playlist => [
+            if (pointsToList) const SocialStickerPlaylistTitleField(),
+          ],
+          SocialStickerKind.soundCredit => const [
+            SocialStickerSoundChoice(),
+            SocialStickerSoundDesignPicker(),
+            SocialStickerLyricField(),
+          ],
+          SocialStickerKind.countdown || SocialStickerKind.rsvp => [
+            SocialStickerCountdownFields(autofocus: isNew),
+          ],
+          // What it replies to comes from the reply itself.
+          SocialStickerKind.reply => [
+            StickerSheetNote(
+              text: context.l10n.videoEditorSocialStickerReplyNote,
+            ),
+          ],
+          SocialStickerKind.poll || SocialStickerKind.quiz => [
+            SocialStickerPollFields(autofocus: isNew),
+          ],
+          SocialStickerKind.slider => [
+            SocialStickerSliderFields(autofocus: isNew),
+          ],
+          SocialStickerKind.question ||
+          SocialStickerKind.addYours ||
+          SocialStickerKind.replies => [
+            SocialStickerPromptFields(autofocus: isNew),
+          ],
+        },
+        // A sticker with one look has nothing to pick.
+        if (kind.styles.length > 1) const SocialStickerStylePicker(),
       ],
     );
   }

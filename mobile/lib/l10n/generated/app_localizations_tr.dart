@@ -1963,6 +1963,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Oynatma listesi çıkartması, $title listesini açar';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Bahsetme çıkartması, profili açar';
 
@@ -9332,6 +9337,79 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Kamera seçeneklerini gizle';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Kamera ayarlarını aç';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Ayarlar';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Kamera ayarları';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Pozlama';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Parlaklık';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Pozlamayı kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Parlaklığı klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Odak';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Odağı kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Odağı mevcut mesafede tutar';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Beyaz dengesi';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Işık';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Otomatik';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Ampul';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Floresan';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Gün ışığı';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Bulutlu';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Beyaz dengesini kilitle';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Renkleri klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Yalnızca Otomatik ile';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Tümünü sıfırla';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Kamerayı çevirdiğinde ya da kapattığında her şey otomatiğe döner.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Sabitleme';
 
   @override
@@ -11503,6 +11581,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili ses için yavaş giriş ve çıkışı ayarla';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Seçili efekt için yavaş giriş ve çıkışı ayarla';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Yavaş giriş ve çıkış';
 
   @override
@@ -12075,6 +12157,27 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Bu henüz bir web adresi değil.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Oynatma listesi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Tüm tariflerim';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Başlık';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Herkese açık listelerinden birini seç. İzleyenler çıkartmaya dokunup listeyi açar.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Henüz herkese açık liste yok. Profilinde herkese açık yaptığın listeler burada görünür.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'İzleyenler özel listeleri göremez. Burada seçmek için profilinde birini herkese açık yap.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Etkileşimli';

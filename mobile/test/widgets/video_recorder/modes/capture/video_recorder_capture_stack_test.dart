@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_camera/divine_camera.dart'
+    show CameraPictureCapabilities, DivineVideoStabilizationMode;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +18,7 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_actions.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_top_bar.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
@@ -52,6 +55,7 @@ void main() {
       bool fromEditor = false,
       VideoRecorderMode recorderMode = VideoRecorderMode.capture,
       List<String> stopMotionFrames = const [],
+      bool showsEveryRailControl = false,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
@@ -60,6 +64,17 @@ void main() {
           canRecord: true,
           recorderMode: recorderMode,
           stopMotionFrames: stopMotionFrames,
+          isActionRailExpanded: showsEveryRailControl,
+          isVideoStabilizationSupported: showsEveryRailControl,
+          availableVideoStabilizationModes: const [
+            DivineVideoStabilizationMode.off,
+            DivineVideoStabilizationMode.standard,
+          ],
+          isLiveChromaKeySupported: showsEveryRailControl,
+          isDualCameraSupported: showsEveryRailControl,
+          pictureCapabilities: showsEveryRailControl
+              ? const CameraPictureCapabilities(isFocusLockSupported: true)
+              : const CameraPictureCapabilities(),
         ),
       );
 
@@ -281,6 +296,36 @@ void main() {
         final recordButtonRect = tester.getRect(find.byType(RecordButton));
 
         expect(recordButtonRect.center.dx, closeTo(stackRect.center.dx, 2.0));
+      });
+
+      // An iPhone SE leaves about 555px for the viewfinder; the unfolded rail
+      // needs 544px, so it used to slide under the top bar's next button.
+      testWidgets('keeps the unfolded rail below the top bar on a short '
+          'screen', (tester) async {
+        tester.view.physicalSize = const Size(375, 555);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(buildWidget(showsEveryRailControl: true));
+        await tester.pumpAndSettle();
+
+        final rail = find.descendant(
+          of: find.byType(VideoRecorderCaptureActions),
+          matching: find.byType(SingleChildScrollView),
+        );
+        final topBar = tester.getRect(find.byType(VideoRecorderCaptureTopBar));
+
+        expect(tester.getRect(rail).top, greaterThan(topBar.bottom));
+        expect(
+          tester
+              .state<ScrollableState>(
+                find.descendant(of: rail, matching: find.byType(Scrollable)),
+              )
+              .position
+              .maxScrollExtent,
+          greaterThan(0),
+          reason: 'the controls that do not fit scroll into view',
+        );
       });
     });
 

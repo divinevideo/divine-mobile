@@ -271,6 +271,10 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             let mode = args["mode"] as? String ?? "off"
             setVideoStabilizationMode(mode: mode, result: result)
 
+        case "setPictureSettings":
+            let args = call.arguments as? [String: Any] ?? [:]
+            setPictureSettings(args: args, result: result)
+
         case "switchCamera":
             let args = call.arguments as? [String: Any] ?? [:]
             let lens = args["lens"] as? String ?? "back"
@@ -489,6 +493,21 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         }
         let success = controller.setVideoStabilizationMode(mode)
         result(success)
+    }
+
+    private func setPictureSettings(args: [String: Any], result: @escaping FlutterResult) {
+        guard let controller = cameraController else {
+            result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+            return
+        }
+        // Camera state with the applied values, nil when nothing applied.
+        result(controller.setPictureSettings(
+            exposureOffset: args["exposureOffset"] as? Double ?? 0,
+            exposureLocked: args["isExposureLocked"] as? Bool ?? false,
+            focusLocked: args["isFocusLocked"] as? Bool ?? false,
+            whiteBalanceLocked: args["isWhiteBalanceLocked"] as? Bool ?? false,
+            whiteBalanceMode: args["whiteBalanceMode"] as? String ?? CameraController.whiteBalanceAuto
+        ))
     }
 
     private func setDualCameraEnabled(enabled: Bool, result: @escaping FlutterResult) {

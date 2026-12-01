@@ -19,10 +19,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into night vision), `grain` (0–3: how much grain the tube
  * adds, as a share of the default) and `color` (the phosphor's colour, as an
  * ARGB integer: green by default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class NightVisionVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val grain = numberOf(params, "grain", 1f, 0f, 3f)
 
@@ -35,7 +38,7 @@ class NightVisionVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAG
     private val lift = FloatArray(3) { DEFAULT_LIFT[it] + 0.5f * (DEFAULT_BASE[it] - base[it]) }
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uNoiseFrame", noiseFrameOf(effectTimeUs))
         shader.setFloat("uGrain", grain)
         shader.setFloats("uBase", base)

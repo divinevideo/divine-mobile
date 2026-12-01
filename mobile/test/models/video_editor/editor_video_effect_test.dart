@@ -120,6 +120,32 @@ void main() {
       expect(result.map((e) => e.id), ['vignette', 'strobe']);
     });
 
+    test('keeps the fade in before the kept window and the fade out after '
+        'it', () {
+      final effects = [
+        effect('strobe', .strobe, s(0), s(6)).withFades(
+          fadeIn: s(1),
+          fadeOut: s(2),
+        ),
+        effect('negative', .negativeFlash, s(2), s(3)),
+      ];
+
+      final result = withoutExclusiveOverlaps(
+        effects,
+        keepId: 'negative',
+        createId: createId,
+      )!;
+
+      expect(
+        [for (final e in result) (e.id, e.fadeIn, e.fadeOut)],
+        [
+          ('strobe', s(1), Duration.zero),
+          ('piece-0', Duration.zero, s(2)),
+          ('negative', Duration.zero, Duration.zero),
+        ],
+      );
+    });
+
     test('cuts the other effect around the kept window and keeps its open '
         'end', () {
       final effects = [
@@ -2632,6 +2658,282 @@ void main() {
         defaultVideoEffectWindow(EditorEffectType.outroCurtain),
         (startTime: null, endTime: null),
       );
+    });
+  });
+
+  group('effect fades', () {
+    DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+        DivineVideoClip(
+          id: id,
+          video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          transition: transition,
+        );
+
+    // Two 3 s clips, so 6 s of editor timeline and of exported video.
+    final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
+
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+    Duration same(Duration editorTime) => editorTime;
+    Duration slowed(Duration editorTime) => editorTime * 2;
+
+    CustomVideoEffect swirl({
+      int fadeInMs = 0,
+      int fadeOutMs = 0,
+      Duration? start = const Duration(seconds: 1),
+      Duration? end = const Duration(seconds: 4),
+    }) => CustomVideoEffect(
+      id: swirlVideoEffectId,
+      params: {
+        EditorVideoEffect.intensityParam: 0.7,
+        if (fadeInMs > 0) EditorVideoEffect.fadeInParam: fadeInMs * 1000,
+        if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
+      },
+      startTime: start,
+      endTime: end,
+    );
+
+    group('renderedEffectFades', () {
+      test('is null for an effect that does not fade', () {
+        expect(
+          renderedEffectFades(
+            fadeIn: Duration.zero,
+            fadeOut: Duration.zero,
+            start: ms(1000),
+            end: ms(4000),
+            toRendered: same,
+          ),
+          isNull,
+        );
+      });
+
+      test('keeps fades that fit the window as they are', () {
+        expect(
+          renderedEffectFades(
+            fadeIn: ms(500),
+            fadeOut: ms(1000),
+            start: ms(1000),
+            end: ms(4000),
+            toRendered: same,
+          ),
+          (fadeIn: ms(500), fadeOut: ms(1000), window: ms(3000)),
+        );
+      });
+
+      test('shrinks fades that outlast the window until they meet', () {
+        expect(
+          renderedEffectFades(
+            fadeIn: ms(3000),
+            fadeOut: ms(1000),
+            start: ms(1000),
+            end: ms(3000),
+            toRendered: same,
+          ),
+          (fadeIn: ms(1500), fadeOut: ms(500), window: ms(2000)),
+        );
+      });
+
+      test("counts on the renderer's timeline", () {
+        expect(
+          renderedEffectFades(
+            fadeIn: ms(500),
+            fadeOut: ms(1000),
+            start: ms(1000),
+            end: ms(4000),
+            toRendered: slowed,
+          ),
+          (fadeIn: ms(1000), fadeOut: ms(2000), window: ms(6000)),
+        );
+      });
+    });
+
+    group('customVideoEffectRenderParams', () {
+      test('hands a fading effect its fades and how long its window lasts', () {
+        final params = customVideoEffectRenderParams(
+          swirl(fadeInMs: 500, fadeOutMs: 1000),
+          plain,
+          const [],
+        );
+
+        expect(params?[EditorVideoEffect.fadeInParam], 500000);
+        expect(params?[EditorVideoEffect.fadeOutParam], 1000000);
+        expect(params?[EditorVideoEffect.durationParam], 3000000);
+        expect(params?[EditorVideoEffect.intensityParam], 0.7);
+      });
+
+      test('fades out where the video loops for a window without an end', () {
+        final params = customVideoEffectRenderParams(
+          swirl(fadeOutMs: 1000, end: null),
+          plain,
+          const [],
+        );
+
+        expect(params?[EditorVideoEffect.fadeInParam], 0);
+        expect(params?[EditorVideoEffect.fadeOutParam], 1000000);
+        expect(params?[EditorVideoEffect.durationParam], 5000000);
+      });
+
+      test('counts the fades on the player when one maps the timeline', () {
+        final params = customVideoEffectRenderParams(
+          swirl(fadeInMs: 500, fadeOutMs: 1000),
+          plain,
+          const [],
+          toPlayer: slowed,
+        );
+
+        expect(params?[EditorVideoEffect.fadeInParam], 1000000);
+        expect(params?[EditorVideoEffect.fadeOutParam], 2000000);
+        expect(params?[EditorVideoEffect.durationParam], 6000000);
+      });
+
+      test('leaves an effect that does not fade as it is', () {
+        final effect = swirl();
+
+        expect(
+          customVideoEffectRenderParams(effect, plain, const []),
+          effect.params,
+        );
+      });
+    });
+
+    group('videoEffectsOnOutput', () {
+      EditorVideoEffect vignette({Duration? end}) => EditorVideoEffect(
+        id: 'vignette',
+        effect: VideoEffect(
+          type: VideoEffectType.vignette,
+          intensity: 0.7,
+          startTime: const Duration(seconds: 1),
+          endTime: end,
+          params: const {
+            VideoEffectParams.size: 1.5,
+            EditorVideoEffect.fadeInParam: 500000,
+            EditorVideoEffect.fadeOutParam: 1000000,
+          },
+        ),
+      );
+
+      test('hands a built-in effect its fades as its own, not as params', () {
+        final onOutput = videoEffectsOnOutput([
+          vignette(end: const Duration(seconds: 4)),
+        ], plain).single;
+
+        expect(onOutput.fadeIn, ms(500));
+        expect(onOutput.fadeOut, ms(1000));
+        expect(onOutput.params, const {VideoEffectParams.size: 1.5});
+      });
+
+      test('shrinks the fades to fit a window that ends where the video '
+          'loops', () {
+        // 1.5 s of fades over the 1 s left before the loop point at 6 s.
+        final onOutput = videoEffectsOnOutput([
+          EditorVideoEffect(
+            id: 'vignette',
+            effect: vignette().effect!.copyWith(
+              startTime: const Duration(seconds: 5),
+            ),
+          ),
+        ], plain).single;
+
+        expect(onOutput.fadeIn, const Duration(microseconds: 333333));
+        expect(onOutput.fadeOut, const Duration(microseconds: 666666));
+      });
+
+      test('ends a window that runs past the loop point there, so its fade '
+          'out ends there too', () {
+        // A 400 ms loop-restart dissolve ends the exported video at 5.6 s,
+        // while the effect runs to the end of the 6 s editor timeline.
+        final looped = TransitionTimelineMap.fromClips([
+          clip('a'),
+          clip(
+            'b',
+            transition: const ClipTransition(
+              type: ClipTransitionType.dissolve,
+              duration: Duration(milliseconds: 400),
+            ),
+          ),
+        ]);
+
+        final onOutput = videoEffectsOnOutput([
+          vignette(end: const Duration(seconds: 6)),
+        ], looped).single;
+
+        expect(onOutput.endTime, ms(5600));
+        expect(onOutput.fadeOut, ms(1000));
+      });
+    });
+
+    group('withFades', () {
+      test('stores the fades in the params of a custom effect, and none '
+          'of zero', () {
+        final effect = EditorVideoEffect.custom(
+          id: 'swirl',
+          custom: swirl(),
+        ).withFades(fadeIn: ms(500), fadeOut: Duration.zero);
+
+        expect(effect.fadeIn, ms(500));
+        expect(effect.fadeOut, Duration.zero);
+        expect(effect.hasFade, isTrue);
+        expect(effect.custom?.params, {
+          EditorVideoEffect.intensityParam: 0.7,
+          EditorVideoEffect.fadeInParam: 500000,
+        });
+        expect(effect.startTime, const Duration(seconds: 1));
+        expect(effect.endTime, const Duration(seconds: 4));
+      });
+
+      test('stores the fades among the params of a built-in effect', () {
+        final effect = const EditorVideoEffect(
+          id: 'vignette',
+          effect: VideoEffect(
+            type: VideoEffectType.vignette,
+            params: {VideoEffectParams.size: 1.5},
+          ),
+        ).withFades(fadeIn: ms(250), fadeOut: ms(750));
+
+        expect(effect.effect?.params, const {
+          VideoEffectParams.size: 1.5,
+          EditorVideoEffect.fadeInParam: 250000,
+          EditorVideoEffect.fadeOutParam: 750000,
+        });
+        expect(effect.fadeIn, ms(250));
+        expect(effect.fadeOut, ms(750));
+      });
+
+      test('takes the fades out again when set back to zero', () {
+        final plainSwirl = EditorVideoEffect.custom(
+          id: 'swirl',
+          custom: swirl(),
+        );
+        final faded = plainSwirl.withFades(fadeIn: ms(500), fadeOut: ms(500));
+
+        expect(
+          faded.withFades(fadeIn: Duration.zero, fadeOut: Duration.zero),
+          plainSwirl,
+        );
+      });
+
+      test('gives no fades to an intro or the split screen', () {
+        final intro = EditorVideoEffect.of(
+          id: 'intro',
+          type: EditorEffectType.introFade,
+          intensity: 0.5,
+        ).withFades(fadeIn: ms(500), fadeOut: ms(500));
+        final split = const EditorVideoEffect(
+          id: 'split',
+          effect: VideoEffect(type: VideoEffectType.splitScreen),
+        ).withFades(fadeIn: ms(500), fadeOut: ms(500));
+
+        expect(intro.hasFade, isFalse);
+        expect(
+          intro.custom?.params,
+          isNot(contains(EditorVideoEffect.fadeInParam)),
+        );
+        expect(split.hasFade, isFalse);
+        expect(split.effect?.params, isEmpty);
+      });
     });
   });
 }

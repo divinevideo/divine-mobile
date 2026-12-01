@@ -213,6 +213,32 @@ class MockDivineCameraPlatform
     return true;
   }
 
+  /// Whether [setPictureSettings] applies nothing, as macOS does.
+  bool failPictureSettings = false;
+
+  /// What [setPictureSettings] reports the camera can do.
+  CameraPictureCapabilities pictureCapabilities =
+      const CameraPictureCapabilities(
+        minExposureOffset: -2,
+        maxExposureOffset: 2,
+        exposureOffsetStep: 1 / 3,
+        isExposureLockSupported: true,
+        isFocusLockSupported: true,
+        isWhiteBalanceLockSupported: true,
+        availableWhiteBalanceModes: DivineWhiteBalanceMode.values,
+      );
+
+  @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async {
+    if (failPictureSettings) return null;
+    return _state = _state.copyWith(
+      pictureSettings: settings,
+      pictureCapabilities: pictureCapabilities,
+    );
+  }
+
   @override
   Future<bool> startRecording({
     Duration? maxDuration,
@@ -300,6 +326,13 @@ void main() {
       test('onRemoteRecordTrigger getter throws', () {
         expect(
           () => basePlatform.onRemoteRecordTrigger,
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setPictureSettings throws', () {
+        expect(
+          () => basePlatform.setPictureSettings(const CameraPictureSettings()),
           throwsUnimplementedError,
         );
       });
@@ -563,6 +596,128 @@ void main() {
           DivineVideoStabilizationMode.cinematic,
         );
         expect(applied, isTrue);
+      });
+    });
+
+    group('picture settings', () {
+      const locked = CameraPictureSettings(
+        exposureOffset: 1,
+        isExposureLocked: true,
+        isFocusLocked: true,
+        isWhiteBalanceLocked: true,
+      );
+
+      test('applies the settings and what the camera supports', () async {
+        await DivineCamera.instance.initialize();
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        final success = await DivineCamera.instance.setPictureSettings(
+          locked,
+        );
+
+        expect(success, isTrue);
+        expect(DivineCamera.instance.state.pictureSettings, locked);
+        expect(
+          DivineCamera.instance.state.pictureCapabilities,
+          mockPlatform.pictureCapabilities,
+        );
+        expect(changes.last.pictureSettings, locked);
+      });
+
+      test('keeps the state when the platform applies nothing', () async {
+        await DivineCamera.instance.initialize();
+        mockPlatform.failPictureSettings = true;
+
+        final success = await DivineCamera.instance.setPictureSettings(
+          locked,
+        );
+
+        expect(success, isFalse);
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(),
+        );
+      });
+
+      test('a focus tap releases the focus and exposure locks', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          locked.copyWith(isFocusLocked: false, isExposureLocked: false),
+        );
+      });
+
+      test('an exposure tap releases only the exposure lock', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+
+        await DivineCamera.instance.setExposurePoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          locked.copyWith(isExposureLocked: false),
+        );
+      });
+
+      test(
+        'cancelling metering releases the focus and exposure locks',
+        () async {
+          await DivineCamera.instance.initialize();
+          await DivineCamera.instance.setPictureSettings(locked);
+
+          await DivineCamera.instance.cancelFocusAndMetering();
+
+          expect(
+            DivineCamera.instance.state.pictureSettings,
+            locked.copyWith(isFocusLocked: false, isExposureLocked: false),
+          );
+        },
+      );
+
+      test('a tap without locks leaves the state alone', () async {
+        await DivineCamera.instance.initialize();
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(changes, isEmpty);
+      });
+
+      test('refresh reads what the camera in use supports', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+        // A lens change the platform made without reporting it.
+        const ultraWide = CameraPictureCapabilities(
+          minExposureOffset: -2,
+          maxExposureOffset: 2,
+          exposureOffsetStep: 1 / 3,
+        );
+        mockPlatform.pictureCapabilities = ultraWide;
+        await mockPlatform.setPictureSettings(locked);
+        expect(
+          DivineCamera.instance.state.pictureCapabilities,
+          isNot(ultraWide),
+        );
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(DivineCamera.instance.state.pictureCapabilities, ultraWide);
+        expect(DivineCamera.instance.state.pictureSettings, locked);
+      });
+
+      test('refresh does nothing before the camera is open', () async {
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(changes, isEmpty);
       });
     });
 
@@ -1708,7 +1863,7 @@ void main() {
 
       final props = state.props;
 
-      expect(props.length, 24);
+      expect(props.length, 26);
       expect(props[0], isTrue); // isInitialized
       expect(props[1], isFalse); // isRecording
       expect(props[4], DivineCameraLens.back); // lens

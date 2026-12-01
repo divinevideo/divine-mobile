@@ -363,6 +363,20 @@ class CameraController: NSObject {
     
     // Current lens type (more granular than just position)
     private var currentLensType: String = "back"
+
+    // Picture settings from the recorder's settings page. They follow a
+    // device change and reset when the camera flips between front and back.
+    private var pictureExposureOffset: Float = 0
+    private var pictureExposureLocked = false
+    private var pictureFocusLocked = false
+    private var pictureWhiteBalanceLocked = false
+    private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
+    /// Whether the device has metered its scene since it was configured. A
+    /// lock set before then would hold the values it started with, so until
+    /// then the locks stay off and are set once it settles. Written on
+    /// `sessionQueue`, read on `videoOutputQueue`.
+    private var isMeteringSettled = true
+    private var meteringFramesSinceChange = 0
     
     private var recordingStartTime: Date?
     private var currentRecordingURL: URL?
@@ -1172,6 +1186,7 @@ class CameraController: NSObject {
         #endif
         currentLensType = lens
         currentLens = getPositionForLensType(lens)
+        resetPictureSettings()
         screenFlashFeatureEnabled = enableScreenFlash
         self.mirrorFrontCameraOutput = mirrorFrontCameraOutput
         
@@ -1823,6 +1838,12 @@ class CameraController: NSObject {
         // For portrait mode, we swap to get 9:16 ratio
         aspectRatio = CGFloat(dimensions.height) / CGFloat(dimensions.width)
         DivineCameraLog.shared.debug("Camera aspect ratio (portrait): \(aspectRatio) from dimensions: \(dimensions.height)x\(dimensions.width)")
+        // Every device change lands here, so the user's picture settings
+        // follow the new camera. It meters first: held locks wait until it
+        // has settled.
+        meteringFramesSinceChange = 0
+        isMeteringSettled = false
+        applyPictureSettings(to: device)
         #endif
     }
     
@@ -1832,6 +1853,11 @@ class CameraController: NSObject {
         disableScreenFlash()
         disableAutoFlashTorch()
         isAutoFlashMode = false
+
+        // The other camera meters its own scene, so a flip starts from auto.
+        if getPositionForLensType(lens) != currentLens {
+            resetPictureSettings()
+        }
 
         #if os(iOS)
         // Both cameras already run: a flip swaps their roles instead.
@@ -2231,6 +2257,7 @@ class CameraController: NSObject {
         }
         secondaryStream?.aspectRatio = Self.portraitAspectRatio(of: otherDevice)
         updateCameraProperties(device: mainDevice)
+        restoreAutomaticPicture(on: otherDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera on: main=\(currentLensType), "
@@ -2407,6 +2434,7 @@ class CameraController: NSObject {
         }
         stream.aspectRatio = Self.portraitAspectRatio(of: mainDevice)
         updateCameraProperties(device: otherDevice)
+        restoreAutomaticPicture(on: mainDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera swapped: main=\(currentLensType), "
@@ -2683,6 +2711,10 @@ class CameraController: NSObject {
         // Cancel any pending auto-cancel timer from previous tap
         focusAutoCancelWorkItem?.cancel()
 
+        // A tap overrides a held focus and exposure.
+        pictureFocusLocked = false
+        pictureExposureLocked = false
+
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
         do {
@@ -2702,11 +2734,9 @@ class CameraController: NSObject {
                 }
             }
             
-            // Also trigger white balance adjustment (iOS doesn't have point of interest for WB,
-            // but setting to auto mode will let it recalculate based on scene)
-            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
-                device.whiteBalanceMode = .continuousAutoWhiteBalance
-            }
+            // Auto white balance recalculates from the scene (iOS has no
+            // white balance point of interest); a preset or a lock stays.
+            applyWhiteBalance(to: device)
             
             device.unlockForConfiguration()
             
@@ -2740,10 +2770,7 @@ class CameraController: NSObject {
                 device.exposureMode = .continuousAutoExposure
             }
             
-            // Ensure continuous auto white balance (should already be set, but ensure it)
-            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
-                device.whiteBalanceMode = .continuousAutoWhiteBalance
-            }
+            applyWhiteBalance(to: device)
             
             device.unlockForConfiguration()
         } catch {
@@ -2763,6 +2790,7 @@ class CameraController: NSObject {
         }
         
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
+        pictureExposureLocked = false
 
         do {
             try device.lockForConfiguration()
@@ -2783,6 +2811,8 @@ class CameraController: NSObject {
         // Cancel any pending auto-cancel timer
         focusAutoCancelWorkItem?.cancel()
         focusAutoCancelWorkItem = nil
+        pictureFocusLocked = false
+        pictureExposureLocked = false
         
         guard let device = videoDevice else { return false }
         
@@ -2806,6 +2836,237 @@ class CameraController: NSObject {
         }
     }
     
+    // MARK: - Picture settings
+
+    static let whiteBalanceAuto = "auto"
+
+    /// Frames a freshly configured device delivers before its metering
+    /// counts, and the most it gets before held locks are set anyway (about
+    /// two seconds): a flickering scene may never stop adjusting.
+    private static let meteringSettleMinFrames = 3
+    private static let meteringSettleMaxFrames = 60
+
+    /// White balance presets and the color temperature (K) each one locks to.
+    private static let whiteBalancePresets: [(mode: String, temperature: Float)] = [
+        ("daylight", 5500),
+        ("cloudy", 6500),
+        ("incandescent", 3200),
+        ("fluorescent", 4000),
+    ]
+
+    /// Applies the picture settings from the recorder's settings page and
+    /// returns the camera state with the values the camera accepted.
+    ///
+    /// Values the active camera cannot do are dropped: the exposure offset is
+    /// clamped to the device's target-bias range, unsupported locks stay off,
+    /// and an unsupported white balance mode falls back to auto. The set is
+    /// kept and applied again after every device change. Returns nil when no
+    /// camera is configured, and always on macOS, which has none of these
+    /// controls.
+    func setPictureSettings(
+        exposureOffset: Double,
+        exposureLocked: Bool,
+        focusLocked: Bool,
+        whiteBalanceLocked: Bool,
+        whiteBalanceMode: String
+    ) -> [String: Any]? {
+        #if os(iOS)
+        guard let device = videoDevice else { return nil }
+        pictureExposureOffset = min(
+            max(Float(exposureOffset), device.minExposureTargetBias),
+            device.maxExposureTargetBias
+        )
+        pictureExposureLocked = exposureLocked && device.isExposureModeSupported(.locked)
+        pictureFocusLocked = focusLocked && isFocusLockSupported(device)
+        pictureWhiteBalanceMode =
+            availableWhiteBalanceModes(for: device).contains(whiteBalanceMode)
+            ? whiteBalanceMode
+            : Self.whiteBalanceAuto
+        // A preset already fixes the white balance; the lock only holds auto.
+        pictureWhiteBalanceLocked = whiteBalanceLocked &&
+            pictureWhiteBalanceMode == Self.whiteBalanceAuto &&
+            device.isWhiteBalanceModeSupported(.locked)
+        // A pending tap timer would put held values back on auto.
+        if pictureFocusLocked || pictureExposureLocked {
+            focusAutoCancelWorkItem?.cancel()
+            focusAutoCancelWorkItem = nil
+        }
+        applyPictureSettings(to: device)
+        DivineCameraLog.shared.debug(
+            "Picture settings: ev=\(pictureExposureOffset) aeLock=\(pictureExposureLocked) " +
+                "afLock=\(pictureFocusLocked) awbLock=\(pictureWhiteBalanceLocked) " +
+                "wb=\(pictureWhiteBalanceMode)"
+        )
+        return getCameraState()
+        #else
+        return nil
+        #endif
+    }
+
+    /// Puts every picture setting back to the camera's automatic behavior.
+    private func resetPictureSettings() {
+        pictureExposureOffset = 0
+        pictureExposureLocked = false
+        pictureFocusLocked = false
+        pictureWhiteBalanceLocked = false
+        pictureWhiteBalanceMode = Self.whiteBalanceAuto
+    }
+
+    /// Picture settings and what the active camera supports, for Dart.
+    private func pictureSettingsState() -> [String: Any] {
+        var state: [String: Any] = [
+            "pictureSettings": [
+                "exposureOffset": Double(pictureExposureOffset),
+                "isExposureLocked": pictureExposureLocked,
+                "isFocusLocked": pictureFocusLocked,
+                "isWhiteBalanceLocked": pictureWhiteBalanceLocked,
+                "whiteBalanceMode": pictureWhiteBalanceMode,
+            ] as [String: Any],
+        ]
+        #if os(iOS)
+        if let device = videoDevice {
+            state["minExposureOffset"] = Double(device.minExposureTargetBias)
+            state["maxExposureOffset"] = Double(device.maxExposureTargetBias)
+            // The target bias is continuous; a tenth of a stop is finer than
+            // anyone can see.
+            state["exposureOffsetStep"] = 0.1
+            state["isExposureLockSupported"] = device.isExposureModeSupported(.locked)
+            state["isFocusLockSupported"] = isFocusLockSupported(device)
+            state["isWhiteBalanceLockSupported"] = device.isWhiteBalanceModeSupported(.locked)
+            state["availableWhiteBalanceModes"] = availableWhiteBalanceModes(for: device)
+        }
+        #endif
+        return state
+    }
+
+    #if os(iOS)
+    /// Fixed-focus cameras report `.locked` as their only focus mode, which
+    /// holds nothing.
+    private func isFocusLockSupported(_ device: AVCaptureDevice) -> Bool {
+        device.isFocusModeSupported(.locked) &&
+            device.isFocusModeSupported(.continuousAutoFocus)
+    }
+
+    private func availableWhiteBalanceModes(for device: AVCaptureDevice) -> [String] {
+        guard device.isLockingWhiteBalanceWithCustomDeviceGainsSupported else {
+            return [Self.whiteBalanceAuto]
+        }
+        return [Self.whiteBalanceAuto] + Self.whiteBalancePresets.map { $0.mode }
+    }
+
+    /// Writes the picture settings to [device]. The locks wait until the
+    /// device has metered its scene (see `isMeteringSettled`).
+    private func applyPictureSettings(to device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            let bias = min(
+                max(pictureExposureOffset, device.minExposureTargetBias),
+                device.maxExposureTargetBias
+            )
+            device.setExposureTargetBias(bias, completionHandler: nil)
+            let holdsLocks = isMeteringSettled
+            if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
+                device.exposureMode = .locked
+            } else if device.exposureMode == .locked,
+                      device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
+                device.focusMode = .locked
+            } else if device.focusMode == .locked,
+                      device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            applyWhiteBalance(to: device)
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to apply picture settings: \(error.localizedDescription)",
+                name: "DivineCamera.PictureSettings"
+            )
+        }
+    }
+
+    /// Sets the white balance for the current mode and lock. The caller holds
+    /// the configuration lock.
+    private func applyWhiteBalance(to device: AVCaptureDevice) {
+        if let preset = Self.whiteBalancePresets.first(where: { $0.mode == pictureWhiteBalanceMode }),
+           device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            var gains = device.deviceWhiteBalanceGains(
+                for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(
+                    temperature: preset.temperature,
+                    tint: 0
+                )
+            )
+            // Gains outside 1...maxWhiteBalanceGain raise an exception.
+            let maxGain = device.maxWhiteBalanceGain
+            gains.redGain = min(max(gains.redGain, 1), maxGain)
+            gains.greenGain = min(max(gains.greenGain, 1), maxGain)
+            gains.blueGain = min(max(gains.blueGain, 1), maxGain)
+            device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
+        } else if pictureWhiteBalanceLocked, isMeteringSettled,
+                  device.isWhiteBalanceModeSupported(.locked) {
+            device.whiteBalanceMode = .locked
+        } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+            device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+    }
+
+    /// Counts a frame of a freshly configured device and, once it has stopped
+    /// adjusting exposure, focus and white balance (or after
+    /// `meteringSettleMaxFrames`), sets the held locks. The first few frames
+    /// are skipped: the previous device's can still arrive.
+    /// `videoOutputQueue` only.
+    private func checkMeteringSettled() {
+        meteringFramesSinceChange += 1
+        guard meteringFramesSinceChange >= Self.meteringSettleMinFrames,
+              let device = videoDevice else { return }
+        let isAdjusting = device.isAdjustingExposure ||
+            device.isAdjustingFocus ||
+            device.isAdjustingWhiteBalance
+        if isAdjusting, meteringFramesSinceChange < Self.meteringSettleMaxFrames { return }
+        isMeteringSettled = true
+        guard pictureExposureLocked || pictureFocusLocked || pictureWhiteBalanceLocked else {
+            return
+        }
+        sessionQueue.async { [weak self] in
+            guard let self, self.isMeteringSettled, let device = self.videoDevice else { return }
+            self.applyPictureSettings(to: device)
+        }
+    }
+
+    /// Puts the second camera of a dual pair back on auto. A device leaving
+    /// the main role keeps its locked modes, bias and gains, and the picture
+    /// settings belong to the main camera alone.
+    private func restoreAutomaticPicture(on device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.setExposureTargetBias(0, completionHandler: nil)
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            if device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+                device.whiteBalanceMode = .continuousAutoWhiteBalance
+            }
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to put the second camera on auto: \(error.localizedDescription)",
+                name: "DivineCamera.PictureSettings"
+            )
+        }
+    }
+    #else
+    private func applyWhiteBalance(to device: AVCaptureDevice) {
+        if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+            device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+    }
+    #endif
+
     /// Sets the zoom level (user-facing value, e.g. 0.5x, 1.0x, 2.0x).
     /// Internally converts to native videoZoomFactor using nativeToUserZoomScale.
     ///
@@ -4083,7 +4344,7 @@ class CameraController: NSObject {
     /// Gets the current camera state as a dictionary.
     func getCameraState() -> [String: Any] {
         let availableStabilizationModes = getAvailableStabilizationModes()
-        return [
+        let state: [String: Any] = [
             "isInitialized": captureSession != nil,
             "isRecording": isRecording,
             "flashMode": getFlashModeString(),
@@ -4110,6 +4371,7 @@ class CameraController: NSObject {
             "isDualCameraSupported": isDualCameraSupported,
             "secondaryCamera": secondaryCameraState() as Any,
         ]
+        return state.merging(pictureSettingsState()) { _, picture in picture }
     }
 
     /// Gets the current flash mode as a string.
@@ -4292,6 +4554,14 @@ extension CameraController: FlutterTexture {
                 format: [AVVideoCodecKey: AVVideoCodecType.jpeg]
             )
             settings.flashMode = self.photoFlashMode(for: photoOutput)
+            #if os(iOS)
+            // At .balanced and above, a dark scene's photo may override a
+            // locked ISO and exposure duration; only .speed holds them
+            // (AVCaptureDevice.h, exposureMode).
+            if self.videoDevice?.exposureMode == .locked {
+                settings.photoQualityPrioritization = .speed
+            }
+            #endif
 
             let delegate = PhotoCaptureDelegate(
                 outputDirectory: outputDirectory,
@@ -4336,6 +4606,10 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 print("DivineCamera: Could not get pixel buffer from sample buffer")
                 return
             }
+
+            #if os(iOS)
+            if !isMeteringSettled { checkMeteringSettled() }
+            #endif
 
             // The preview texture is driven by previewOutput while the
             // preview-optimized path is engaged; otherwise videoOutput drives it.

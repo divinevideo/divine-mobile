@@ -21,17 +21,20 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * share of the default; 0 holds them still). The lights move with the time
  * since the effect started, so they follow the same path in the preview and in
  * the export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class SpotlightVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val spread = numberOf(params, "size", 1f, 0.5f, 2f)
 
     private val speed = numberOf(params, "speed", 1f, 0f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloat("uSpread", spread)
         shader.setFloat("uSpeed", speed)

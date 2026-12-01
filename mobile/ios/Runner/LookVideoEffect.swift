@@ -24,8 +24,9 @@ import pro_video_editor
 /// context the preview and the export render in has no working colour space,
 /// so the lookup and the mix run on the sRGB-encoded values, as on Android.
 ///
-/// Its one param, from the Dart `CustomVideoEffect`, is `intensity` (0–1: how
-/// much of the look is mixed over the picture), mixed with `CIMix`.
+/// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
+/// much of the look is mixed over the picture), mixed with `CIMix`, and the
+/// `fadeInUs`, `fadeOutUs` and `durationUs` that fade its strength in and out.
 final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// Each look, under the id the Dart `CustomVideoEffect` names; the raw
   /// value is the name of its table.
@@ -53,10 +54,12 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
   private let look: Look
   private let intensity: Double
+  private let fade: EffectFade
 
   init(look: Look, params: [String: Any]) {
     self.look = look
     intensity = ShaderVideoEffect.readIntensity(params)
+    fade = EffectFade.read(params)
   }
 
   /// Registers every look, each under its own id, for exports and for the
@@ -69,16 +72,17 @@ final class LookVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   }
 
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
-    grade(frame.image)
+    grade(frame.image, effectTimeUs: frame.effectTimeUs)
   }
 
   func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
     -> CIImage
   {
-    grade(image)
+    grade(image, effectTimeUs: effectTimeUs)
   }
 
-  private func grade(_ image: CIImage) -> CIImage {
+  private func grade(_ image: CIImage, effectTimeUs: Int64) -> CIImage {
+    let intensity = self.intensity * fade.at(effectTimeUs)
     guard intensity > 0, let cube = Self.cube(of: look) else { return image }
     let graded = image.applyingFilter(
       "CIColorCube",

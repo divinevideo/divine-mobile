@@ -2070,6 +2070,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ప్లేలిస్ట్ స్టిక్కర్, $title తెరుస్తుంది';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ప్రస్తావన స్టిక్కర్, ప్రొఫైల్ తెరుస్తుంది';
 
@@ -9675,6 +9680,82 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'కెమెరా ఎంపికలను దాచు';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'కెమెరా సెట్టింగ్‌లను తెరవండి';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'సెట్టింగ్‌లు';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'కెమెరా సెట్టింగ్‌లు';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ఎక్స్పోజర్';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'ప్రకాశం';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'ఎక్స్పోజర్‌ను లాక్ చేయండి';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'క్లిప్ నుండి క్లిప్‌కు ప్రకాశాన్ని ఒకేలా ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel =>
+      'ఫోకస్‌ను లాక్ చేయండి';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'ఫోకస్‌ను ప్రస్తుత దూరంలో ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'వైట్ బ్యాలెన్స్';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'కాంతి';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'ఆటో';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'బల్బ్';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'ఫ్లోరోసెంట్';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'పగటి వెలుతురు';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'మేఘావృతం';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'వైట్ బ్యాలెన్స్‌ను లాక్ చేయండి';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'క్లిప్ నుండి క్లిప్‌కు రంగులను ఒకేలా ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'ఆటోతో మాత్రమే పనిచేస్తుంది';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'అన్నీ రీసెట్ చేయండి';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు అన్నీ ఆటోకు తిరిగి వస్తాయి.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'స్థిరీకరణ';
 
   @override
@@ -11879,6 +11960,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎంచుకున్న ధ్వని కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ఎంచుకున్న ఎఫెక్ట్ కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ఫేడ్ ఇన్ & అవుట్';
 
   @override
@@ -12462,6 +12547,27 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'ఇది ఇంకా వెబ్ చిరునామా కాదు.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'ప్లేలిస్ట్';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'నా వంటకాలన్నీ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'శీర్షిక';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'మీ పబ్లిక్ జాబితాలలో ఒకదాన్ని ఎంచుకోండి. వీక్షకులు స్టిక్కర్‌ను ట్యాప్ చేసి దాన్ని తెరుస్తారు.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ఇంకా పబ్లిక్ జాబితాలు లేవు. మీ ప్రొఫైల్‌లో మీరు పబ్లిక్ చేసిన జాబితాలు ఇక్కడ కనిపిస్తాయి.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'వీక్షకులు ప్రైవేట్ జాబితాలను చూడలేరు. ఇక్కడ ఎంచుకోవడానికి మీ ప్రొఫైల్‌లో ఒకదాన్ని పబ్లిక్ చేయండి.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'ఇంటరాక్టివ్';

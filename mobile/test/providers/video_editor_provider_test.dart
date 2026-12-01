@@ -5031,7 +5031,10 @@ void main() {
       });
       final notifier = container.read(videoEditorProvider.notifier);
       final keeping = notifier.keepAutosaveAsDraft(isCurrent: () => isCurrent);
-      final result = expectLater(keeping, throwsStateError);
+      final result = expectLater(
+        keeping,
+        throwsA(isA<AutosaveSessionChangedException>()),
+      );
       await lookupStarted.future;
       isCurrent = false;
       lookup.complete(autosave());

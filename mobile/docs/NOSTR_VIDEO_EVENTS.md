@@ -156,14 +156,16 @@ conventions.
 
 The `sticker` tag's fields:
 
-- `kind` is `link`, `mention`, `hashtag`, `sound`, `place`, `countdown`,
-  `reply`, `poll`, `quiz`, `slider`, `question`, `prompt`, `replies` or
-  `rsvp`.
+- `kind` is `link`, `mention`, `hashtag`, `playlist`, `sound`, `place`,
+  `countdown`, `reply`, `poll`, `quiz`, `slider`, `question`, `prompt`,
+  `replies` or `rsvp`.
 - `target` is the full `http`/`https` address of a named host, the full hex
   pubkey, or the hashtag. A reader strips one leading `#` from a hashtag and
-  lowercases it, as it does a pubkey. For `sound` it is the id the credited
-  sound's page opens it by: `bundled_<id>` for a sound from Divine's library,
-  or the event id of a sound published on Nostr. It is empty for a sound only
+  lowercases it, as it does a pubkey. For `playlist` it is the address of a
+  NIP-51 video list, `30005:<pubkey>:<d>`, whose pubkey a reader lowercases.
+  For `sound` it is the id the credited sound's page opens it by:
+  `bundled_<id>` for a sound from Divine's library, or the event id of a
+  sound published on Nostr. It is empty for a sound only
   the video carries (an imported file, a provider sound, a video's original
   sound), and the sticker then opens the video's own sound, the one its audio
   reference names; such a sticker is only published when it credits that
@@ -196,10 +198,11 @@ The `sticker` tag's fields:
   comment, one per line; for a poll or a quiz, its question and then its
   answers, and for a slider its question and then its emoji, one per line; a
   question's question; for a `prompt`, its prompt and then the hashtag its
-  answers share, without `#`, one per line; a replies sticker's title; for an
-  `rsvp`, its event's title and then the Unix time in seconds it starts at,
-  one per line. A `question`, `prompt`, `replies` or `rsvp` tag without that
-  text is dropped.
+  answers share, without `#`, one per line; a replies sticker's or a
+  playlist's title; for an `rsvp`, its event's title and then the Unix time in
+  seconds it starts at, one per line. A `question`, `prompt`, `replies`,
+  `playlist` or `rsvp` tag without that text is dropped, and so is a
+  `replies` or `playlist` tag whose text runs over more than one line.
 - `audience`, on a `prompt` or `replies` sticker only, says who may answer it
   with a video: `following` (the creator and the people they follow) or
   `creator` (the creator alone). It is left out when anyone may, and a reader
@@ -214,6 +217,8 @@ A reader drops the whole tag when:
 - a pubkey is not 64 hex characters;
 - a hashtag is empty, longer than 100 characters, or contains whitespace, `#`,
   `/` or `?`;
+- a playlist target is not `30005:`, a 64-character hex pubkey and a d-tag
+  without control characters, or is longer than 300 characters;
 - a place is empty, longer than 200 characters, or contains a control
   character such as a line break;
 - a countdown is not a whole number of seconds after 1970 and before the year
@@ -248,8 +253,8 @@ frames show through the copy, so its text has to come out the same on the
 creator's and the viewer's phone. Divine draws sticker text in its bundled
 font, Bricolage Grotesque, and emoji in Noto Color Emoji, which it downloads
 from Google Fonts (`fonts.gstatic.com`, about 24 MB, kept on the device) the
-first time a sticker needs it. The link and note marks are drawn from vector
-paths, not emoji. A viewer's copy of a see-through look waits until Noto
+first time a sticker needs it. The link, list and note marks are drawn from
+vector paths, not emoji. A viewer's copy of a see-through look waits until Noto
 Color Emoji has loaded when its text has an emoji, and is never drawn for
 text in a script the bundled font lacks; until then the sticker shows as it
 is in the frames, with its button.
@@ -294,6 +299,15 @@ The newer kinds:
   its flag or globe is not in the tag, so the viewer gets only the button. A
   location sticker placed before the full name was kept publishes its name
   alone as the target.
+- `playlist` shows the title of one of the creator's video lists, beside a
+  list mark, as a pill like a link's. The editor offers only the creator's
+  public lists, whose videos a viewer can see, and starts the title as the
+  list's name; the creator can change it. A tap opens the list by its author
+  and d-tag, so a renamed or edited list still opens. Divine's player opens
+  only a list whose pubkey is the video's author: the title is free text, so
+  a list of anyone else's could pass for the creator's own. A playlist that
+  names someone else's list still shows in the frames, without a button. It
+  adds no other tag to the post.
 - `countdown` shows its title over the date and time it ends, which stay
   true in every client. Divine's player draws it again with the time left in
   place of the date, ticking each second, and its date again once it is over;
