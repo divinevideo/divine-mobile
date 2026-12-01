@@ -67,6 +67,28 @@ void main() {
           );
         },
       );
+
+      // NIP04.getPubkey pads a short key to 64 digits, so the curve check
+      // alone passed keys of the wrong width on to the conversation key.
+      test('nip44Encrypt throws FormatException for a peer key of the wrong '
+          'width', () async {
+        await expectLater(
+          signer.nip44Encrypt('00$peer', 'hi'),
+          throwsA(isA<FormatException>()),
+        );
+        await expectLater(
+          signer.nip44Encrypt(_peerWithLeadingZeroByte().substring(2), 'hi'),
+          throwsA(isA<FormatException>()),
+        );
+      });
+
+      test('nip44Decrypt throws FormatException for a peer key of the wrong '
+          'width', () async {
+        await expectLater(
+          signer.nip44Decrypt('00$peer', 'ciphertext'),
+          throwsA(isA<FormatException>()),
+        );
+      });
     });
 
     group('nip04', () {
@@ -85,4 +107,13 @@ void main() {
       });
     });
   });
+}
+
+/// A valid public key whose first byte is zero, so dropping its first two
+/// digits leaves a 62-digit encoding of the same point.
+String _peerWithLeadingZeroByte() {
+  while (true) {
+    final pubkey = keys.getPublicKey(keys.generatePrivateKey());
+    if (pubkey.startsWith('00')) return pubkey;
+  }
 }
