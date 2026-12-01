@@ -14,3 +14,19 @@ final _hasOffset = RegExp(
   r'(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$',
   caseSensitive: false,
 );
+
+/// Returns an unmodifiable deep copy of a decoded JSON object.
+///
+/// Nested maps and lists are copied too, so neither the caller nor a reader
+/// can change the copy.
+Map<String, Object?> freezeJsonObject(Map<String, Object?> json) =>
+    Map.unmodifiable({
+      for (final MapEntry(:key, :value) in json.entries)
+        key: _freezeJson(value),
+    });
+
+Object? _freezeJson(Object? value) => switch (value) {
+  final Map<String, Object?> map => freezeJsonObject(map),
+  final List<Object?> list => List<Object?>.unmodifiable(list.map(_freezeJson)),
+  _ => value,
+};

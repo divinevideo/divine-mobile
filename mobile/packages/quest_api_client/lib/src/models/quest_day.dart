@@ -34,7 +34,10 @@ enum QuestConfirmation {
 @immutable
 class QuestDay extends Equatable {
   /// Creates a day.
-  const QuestDay({
+  ///
+  /// [params] is deep-copied into unmodifiable maps and lists, so changing the
+  /// caller's map later does not change this day.
+  QuestDay({
     required this.day,
     required this.questId,
     required this.confirmation,
@@ -43,8 +46,8 @@ class QuestDay extends Equatable {
     this.completedAt,
     this.current,
     this.target,
-    this.params = const {},
-  });
+    Map<String, Object?> params = const {},
+  }) : params = freezeJsonObject(params);
 
   /// Day number, 1 to 30.
   final int day;
@@ -71,6 +74,7 @@ class QuestDay extends Equatable {
   final int? target;
 
   /// Quest-specific parameters, such as a prompt or challenge id.
+  /// Unmodifiable, including nested maps and lists.
   final Map<String, Object?> params;
 
   /// Parses one entry of the progress response's `days`.

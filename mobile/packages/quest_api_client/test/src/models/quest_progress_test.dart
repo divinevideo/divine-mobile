@@ -116,6 +116,36 @@ void main() {
       });
     });
 
+    group('immutability', () {
+      test('rejects changes to days and awards', () {
+        final progress = QuestProgress.fromJson(
+          loadFixture('progress_completed.json'),
+        )!;
+
+        expect(progress.days.clear, throwsUnsupportedError);
+        expect(progress.awards.clear, throwsUnsupportedError);
+        expect(progress.completedCount, equals(30));
+      });
+
+      test('does not follow later changes to the lists it was given', () {
+        final day = QuestDay.fromJson(
+          _days(loadFixtureMap('progress_active.json')).first,
+        )!;
+        final days = [day];
+        final progress = QuestProgress(
+          version: 1,
+          status: QuestStatus.holdout,
+          days: days,
+        );
+        final before = progress.hashCode;
+
+        days.clear();
+
+        expect(progress.days, equals([day]));
+        expect(progress.hashCode, equals(before));
+      });
+    });
+
     group('forward compatibility', () {
       test('keeps an unknown quest id', () {
         final progress = QuestProgress.fromJson(
@@ -251,6 +281,43 @@ void main() {
         expect(QuestDay.fromJson(day), isNull);
       });
     });
+    group('immutability', () {
+      Map<String, Object?> dayWithParams() => {
+        ..._days(loadFixtureMap('progress_active.json')).first,
+        'params': {
+          'prompt': 'sunrise',
+          'tags': ['a', 'b'],
+          'nested': {'level': 1},
+        },
+      };
+
+      test('does not follow later changes to the parsed JSON', () {
+        final json = dayWithParams();
+        final day = QuestDay.fromJson(json)!;
+        final params = json['params']! as Map<String, Object?>;
+
+        params['prompt'] = 'sunset';
+        (params['tags']! as List<Object?>).add('c');
+        (params['nested']! as Map<String, Object?>)['level'] = 2;
+
+        expect(day, equals(QuestDay.fromJson(dayWithParams())));
+      });
+
+      test('rejects changes to params at any depth', () {
+        final params = QuestDay.fromJson(dayWithParams())!.params;
+
+        expect(() => params['prompt'] = 'x', throwsUnsupportedError);
+        expect(
+          () => (params['tags']! as List<Object?>).add('c'),
+          throwsUnsupportedError,
+        );
+        expect(
+          () => (params['nested']! as Map<String, Object?>)['level'] = 2,
+          throwsUnsupportedError,
+        );
+      });
+    });
+
     group('equality', () {
       test('differs when the on-time mark differs', () {
         final day = _days(loadFixtureMap('progress_active.json')).first;

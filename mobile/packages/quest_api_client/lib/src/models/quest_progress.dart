@@ -31,16 +31,20 @@ const _questWindowDays = 45;
 @immutable
 class QuestProgress extends Equatable {
   /// Creates progress.
-  const QuestProgress({
+  ///
+  /// [days] and [awards] are copied into unmodifiable lists, so changing the
+  /// caller's lists later does not change this snapshot.
+  QuestProgress({
     required this.version,
     required this.status,
     this.joinedAt,
     this.today,
     this.deadline,
-    this.days = const [],
-    this.awards = const [],
+    List<QuestDay> days = const [],
+    List<QuestAward> awards = const [],
     this.featuringOptIn = false,
-  });
+  }) : days = List.unmodifiable(days),
+       awards = List.unmodifiable(awards);
 
   /// Wire format version. Additive changes keep the same major path.
   final int version;
@@ -57,10 +61,10 @@ class QuestProgress extends Equatable {
   /// When the 45-day window closes, in UTC.
   final DateTime? deadline;
 
-  /// The 30 days, sorted by day number.
+  /// The 30 days, sorted by day number. Unmodifiable.
   final List<QuestDay> days;
 
-  /// Badge awards already published for the account.
+  /// Badge awards already published for the account. Unmodifiable.
   final List<QuestAward> awards;
 
   /// Whether a finisher opted in to the New Diviners spot.
