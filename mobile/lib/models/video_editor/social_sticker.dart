@@ -1177,8 +1177,15 @@ class SocialStickerPerson extends Equatable {
 
   /// [profile] by their name, kept on one line and cut to [maxNameLength]
   /// characters and [maxNameUnits] code units.
+  ///
+  /// A name that is blank on one line falls back to their handle, then to the
+  /// name the app makes up for them.
   factory SocialStickerPerson.of(UserProfile profile) {
-    final name = profile.bestDisplayName.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final name = [
+      profile.bestDisplayName,
+      ?profile.name,
+      profile.defaultDisplayName,
+    ].map(_oneLine).firstWhere((name) => name.isNotEmpty, orElse: () => '');
     final picture = profile.picture?.trim();
     return SocialStickerPerson(
       pubkey: profile.pubkey,
@@ -1186,6 +1193,12 @@ class SocialStickerPerson extends Equatable {
       pictureUrl: picture == null || picture.isEmpty ? null : picture,
     );
   }
+
+  /// [name] with every run of whitespace a single space, trimmed.
+  static String _oneLine(String name) =>
+      UserProfile.sanitizeDisplayName(name)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
 
   /// [name], or as much of it as fits with an ellipsis after it.
   static String _fitted(String name) {

@@ -859,6 +859,14 @@ void main() {
         expect(person.name, endsWith('…'));
       });
 
+      test('names someone with a blank display name by their handle', () {
+        final person = SocialStickerPerson.of(
+          profile(anna, displayName: '   '),
+        );
+
+        expect(person.name, equals('handle'));
+      });
+
       test('fits ten names made of emoji into the label of a tag', () {
         final people = [
           for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize; seed++)
