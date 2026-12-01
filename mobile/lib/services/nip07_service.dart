@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:openvine/services/nip07_interop.dart' as nip07;
 import 'package:unified_logger/unified_logger.dart';
 
@@ -290,96 +291,89 @@ class Nip07Service {
     }
   }
 
-  /// Encrypt a message using NIP-04 (if extension supports it)
-  Future<String?> encryptMessage(String recipientPubkey, String message) async {
-    if (!isConnected || _extension?.nip04 == null) {
-      return null;
-    }
-
-    try {
-      final encrypted = await _extension!.nip04!.encrypt(
-        recipientPubkey,
-        message,
-      );
-      return encrypted;
-    } catch (e) {
-      Log.error(
-        'NIP-04 encryption failed: $e',
-        name: 'Nip07Service',
-        category: LogCategory.system,
-      );
-      return null;
-    }
+  /// Encrypts [message] for [recipientPubkey] with the extension's NIP-04.
+  ///
+  /// Follows the `NostrSigner` failure contract: returns `null` when no
+  /// extension is connected or it has no NIP-04 support, throws
+  /// [SignerRequestRefusedException] when the user rejects the request, and
+  /// throws [Nip07Exception] when the extension fails it.
+  Future<String?> encryptMessage(String recipientPubkey, String message) {
+    final nip04 = _extension?.nip04;
+    return _extensionCrypto(
+      'nip04_encrypt',
+      nip04 == null ? null : () => nip04.encrypt(recipientPubkey, message),
+    );
   }
 
-  /// Decrypt a message using NIP-04 (if extension supports it)
+  /// Decrypts [encryptedMessage] from [senderPubkey] with the extension's
+  /// NIP-04. Returns `null` and throws as [encryptMessage] does.
   Future<String?> decryptMessage(
     String senderPubkey,
     String encryptedMessage,
-  ) async {
-    if (!isConnected || _extension?.nip04 == null) {
-      return null;
-    }
-
-    try {
-      final decrypted = await _extension!.nip04!.decrypt(
-        senderPubkey,
-        encryptedMessage,
-      );
-      return decrypted;
-    } catch (e) {
-      Log.error(
-        'NIP-04 decryption failed: $e',
-        name: 'Nip07Service',
-        category: LogCategory.system,
-      );
-      return null;
-    }
+  ) {
+    final nip04 = _extension?.nip04;
+    return _extensionCrypto(
+      'nip04_decrypt',
+      nip04 == null
+          ? null
+          : () => nip04.decrypt(senderPubkey, encryptedMessage),
+    );
   }
 
-  /// Encrypt a message using NIP-44 (if extension supports it).
-  ///
-  /// Returns null when the extension lacks nip44 support; callers should
-  /// surface this clearly rather than silently falling back, since there
-  /// is no local key to substitute.
+  /// Encrypts [message] for [recipientPubkey] with the extension's NIP-44.
+  /// Returns `null` and throws as [encryptMessage] does.
   Future<String?> nip44EncryptMessage(
     String recipientPubkey,
     String message,
-  ) async {
-    if (!isConnected || _extension?.nip44 == null) {
-      return null;
-    }
-    try {
-      return await _extension!.nip44!.encrypt(recipientPubkey, message);
-    } catch (e, stackTrace) {
-      Log.error(
-        'NIP-44 encryption failed: $e',
-        name: 'Nip07Service',
-        category: LogCategory.system,
-        stackTrace: stackTrace,
-      );
-      return null;
-    }
+  ) {
+    final nip44 = _extension?.nip44;
+    return _extensionCrypto(
+      'nip44_encrypt',
+      nip44 == null ? null : () => nip44.encrypt(recipientPubkey, message),
+    );
   }
 
-  /// Decrypt a message using NIP-44 (if extension supports it).
+  /// Decrypts [encryptedMessage] from [senderPubkey] with the extension's
+  /// NIP-44. Returns `null` and throws as [encryptMessage] does.
   Future<String?> nip44DecryptMessage(
     String senderPubkey,
     String encryptedMessage,
+  ) {
+    final nip44 = _extension?.nip44;
+    return _extensionCrypto(
+      'nip44_decrypt',
+      nip44 == null
+          ? null
+          : () => nip44.decrypt(senderPubkey, encryptedMessage),
+    );
+  }
+
+  /// Runs an extension crypto [call] under the `NostrSigner` failure
+  /// contract: `null` when there is nothing to call or the extension reports
+  /// the method as not implemented, a refusal when the user rejects it, and
+  /// the classified [Nip07Exception] for anything else.
+  Future<String?> _extensionCrypto(
+    String operation,
+    Future<String> Function()? call,
   ) async {
-    if (!isConnected || _extension?.nip44 == null) {
-      return null;
-    }
+    if (!isConnected || call == null) return null;
     try {
-      return await _extension!.nip44!.decrypt(senderPubkey, encryptedMessage);
-    } catch (e, stackTrace) {
-      Log.error(
-        'NIP-44 decryption failed: $e',
-        name: 'Nip07Service',
-        category: LogCategory.system,
-        stackTrace: stackTrace,
-      );
-      return null;
+      return await nip07.safeNip07Call(call, operation);
+    } on nip07.Nip07Exception catch (e, stackTrace) {
+      switch (e.code) {
+        case 'NOT_IMPLEMENTED':
+          return null;
+        case 'USER_REJECTED':
+          throw SignerRequestRefusedException(operation, reason: e.message);
+        default:
+          Log.error(
+            '$operation failed: $e',
+            name: 'Nip07Service',
+            category: LogCategory.system,
+            stackTrace: stackTrace,
+          );
+          rethrow;
+      }
     }
   }
 
