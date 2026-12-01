@@ -31,6 +31,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/find_people_providers.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
@@ -40,6 +41,7 @@ import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
+import 'package:openvine/services/og_viner_cache_service.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -351,6 +353,73 @@ void main() {
   });
 
   group(VideoFeedView, () {
+    testWidgets(
+      'teaches OgVinerCacheService from verified archive videos on load and '
+      'subsequent updates',
+      (tester) async {
+        final cache = OgVinerCacheService();
+        final controller = StreamController<VideoFeedBlocState>.broadcast();
+        addTearDown(controller.close);
+
+        final initialClassic = createTestVideoEvent(
+          id: '1111111111111111111111111111111111111111111111111111111111111111',
+          pubkey: _testPeopleOwnerA,
+        ).copyWith(isVerifiedArchive: true);
+        final unverifiedTagOnly = createTestVideoEvent(
+          id: '2222222222222222222222222222222222222222222222222222222222222222',
+          pubkey: _testPeopleOwnerB,
+          rawTags: const {'platform': 'vine'},
+        );
+        final nextClassic = createTestVideoEvent(
+          id: '3333333333333333333333333333333333333333333333333333333333333333',
+          pubkey: _testPeopleCreator,
+        ).copyWith(isVerifiedArchive: true);
+
+        final initialState = VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          source: const VideoFeedSource.classic(),
+          videos: [initialClassic, unverifiedTagOnly],
+        );
+        whenListen(
+          videoFeedBloc,
+          controller.stream,
+          initialState: initialState,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              ogVinerCacheServiceProvider.overrideWith((ref) => cache),
+            ],
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                BlocProvider<VideoPlaybackStatusCubit>(
+                  create: (_) => VideoPlaybackStatusCubit(),
+                ),
+                BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+              ],
+              child: const VideoFeedView(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(cache.isOgViner(_testPeopleOwnerA), isTrue);
+        expect(cache.isOgViner(_testPeopleOwnerB), isFalse);
+        expect(cache.isOgViner(_testPeopleCreator), isFalse);
+
+        controller.add(
+          initialState.copyWith(
+            videos: [initialClassic, unverifiedTagOnly, nextClassic],
+          ),
+        );
+        await tester.pump();
+
+        expect(cache.isOgViner(_testPeopleCreator), isTrue);
+      },
+    );
+
     testWidgets('can retry an empty For You page with a continuation', (
       tester,
     ) async {

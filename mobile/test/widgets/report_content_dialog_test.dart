@@ -21,9 +21,11 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/services/content_moderation_types.dart';
 import 'package:openvine/services/content_reporting_service.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/og_viner_cache_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 
@@ -2783,5 +2785,186 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('classic Vine restored accounts', () {
+    const classicPubkey =
+        'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+    VideoEvent buildVideo({
+      String pubkey = classicPubkey,
+      bool isVerifiedArchive = false,
+      Map<String, String> rawTags = const {},
+    }) => VideoEvent(
+      id: 'c1d2e3f4a5b6c1d2e3f4a5b6c1d2e3f4a5b6c1d2e3f4a5b6c1d2e3f4a5b6c1d2',
+      pubkey: pubkey,
+      createdAt: 1700000000,
+      content: 'Classic clip',
+      timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
+      videoUrl: 'https://example.com/classic.mp4',
+      isVerifiedArchive: isVerifiedArchive,
+      rawTags: rawTags,
+    );
+
+    Widget wrapDialog(
+      Widget dialog, {
+      OgVinerCacheService? ogVinerCache,
+    }) => ProviderScope(
+      overrides: [
+        contentReportingServiceProvider.overrideWith(
+          (ref) async => mockReportingService,
+        ),
+        if (ogVinerCache != null)
+          ogVinerCacheServiceProvider.overrideWith((ref) => ogVinerCache),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: dialog),
+      ),
+    );
+
+    testWidgets(
+      'hides underageUser when reporting a server-verified classic Vine video',
+      (tester) async {
+        await setLargeSurface(tester);
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(
+              video: buildVideo(isVerifiedArchive: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
+        expect(find.text(l10n.reportReasonChildSafety), findsOneWidget);
+        expect(find.text(l10n.reportReasonCsam), findsOneWidget);
+        expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'still offers underageUser when a video only carries an unverified '
+      'platform=vine tag',
+      (tester) async {
+        await setLargeSurface(tester);
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(
+              video: buildVideo(rawTags: const {'platform': 'vine'}),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'hides underageUser when reporting a user known to OgVinerCacheService',
+      (tester) async {
+        await setLargeSurface(tester);
+        final cache = OgVinerCacheService();
+        await cache.learnFromVideos([buildVideo(isVerifiedArchive: true)]);
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(userPubkey: classicPubkey.toUpperCase()),
+            ogVinerCache: cache,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
+        expect(find.text(l10n.reportReasonChildSafety), findsOneWidget);
+        expect(find.text(l10n.reportReasonHarassment), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'hides underageUser on a non-archive video or comment by a classic Vine '
+      'account',
+      (tester) async {
+        await setLargeSurface(tester);
+        final cache = OgVinerCacheService();
+        await cache.learnFromVideos([buildVideo(isVerifiedArchive: true)]);
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(
+              eventId: 'd1e2f3a4b5c6d1e2f3a4b5c6d1e2f3a4b5c6d1e2f3a4b5c6d1e2f3a4b5c6d1e2',
+              authorPubkey: classicPubkey,
+              subject: ReportedSubject.comment,
+            ),
+            ogVinerCache: cache,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
+        expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'still offers underageUser when reporting a regular user account',
+      (tester) async {
+        await setLargeSurface(tester);
+        final cache = OgVinerCacheService();
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(userPubkey: syntheticTestPubkey),
+            ogVinerCache: cache,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'clears underageUser selection if OgVinerCacheService learns the account '
+      'while the report sheet is open',
+      (tester) async {
+        await setLargeSurface(tester);
+        final cache = OgVinerCacheService();
+
+        await tester.pumpWidget(
+          wrapDialog(
+            ReportContentDialog(userPubkey: classicPubkey),
+            ogVinerCache: cache,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.reportReasonUnderageUser),
+          200,
+        );
+        await tester.tap(find.text(l10n.reportReasonUnderageUser));
+        await tester.pumpAndSettle();
+
+        final submitButtonBefore = tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.reportSubmit),
+        );
+        expect(submitButtonBefore.onPressed, isNotNull);
+
+        await cache.learnFromVideos([buildVideo(isVerifiedArchive: true)]);
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
+        final submitButtonAfter = tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.reportSubmit),
+        );
+        expect(submitButtonAfter.onPressed, isNull);
+      },
+    );
   });
 }
