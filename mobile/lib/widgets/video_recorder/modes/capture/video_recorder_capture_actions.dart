@@ -39,7 +39,8 @@ const OrdinalSortKey _gridReadingOrder = OrdinalSortKey(5);
 const OrdinalSortKey _dualCameraReadingOrder = OrdinalSortKey(6);
 const OrdinalSortKey _stabilizationReadingOrder = OrdinalSortKey(7);
 const OrdinalSortKey _colorMaskReadingOrder = OrdinalSortKey(8);
-const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(9);
+const OrdinalSortKey _cameraSettingsReadingOrder = OrdinalSortKey(9);
+const OrdinalSortKey _optionsButtonReadingOrder = OrdinalSortKey(10);
 
 /// Shadow under the controls' names, so they stay readable over a bright
 /// viewfinder.
@@ -79,6 +80,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
         supportsGhostFrame: b.state.supportsGhostFrame,
         supportsStabilization: b.state.supportsVideoStabilization,
         offersChromaKey: b.state.offersChromaKey,
+        offersCameraSettings: b.state.offersCameraSettings,
         supportsDualCamera: b.state.supportsDualCamera,
         isDualCameraEnabled: b.state.isDualCameraEnabled,
       ),
@@ -152,6 +154,10 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
       if (state.offersChromaKey)
         const _ColorMaskButton(
           key: ValueKey(SemanticIds.cameraColorMaskButton),
+        ),
+      if (state.offersCameraSettings)
+        const _CameraSettingsButton(
+          key: ValueKey(SemanticIds.cameraSettingsButton),
         ),
     ];
     final isExpanded = state.isRailExpanded && moreOptions.isNotEmpty;
@@ -365,6 +371,32 @@ class _ColorMaskButton extends StatelessWidget {
         }
         await showVideoRecorderChromaKeySettings(context);
       },
+    );
+  }
+}
+
+/// Opens the camera settings page. Shows in the brand color while any
+/// setting differs from auto, so a held exposure or white balance is visible
+/// from the rail.
+class _CameraSettingsButton extends StatelessWidget {
+  const _CameraSettingsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final isCustomized = context.select(
+      (VideoRecorderBloc b) => b.state.pictureSettings.isCustomized,
+    );
+    return _RailButton(
+      icon: .gear,
+      label: context.l10n.videoRecorderOpenCameraSettingsLabel,
+      caption: context.l10n.videoRecorderRailCameraSettingsLabel,
+      identifier: SemanticIds.cameraSettingsButton,
+      sortKey: _cameraSettingsReadingOrder,
+      highlighted: isCustomized,
+      iconSwapTransition: _tintChange(turningOn: isCustomized),
+      onTap: () => context.read<VideoRecorderBloc>().add(
+        const VideoRecorderCameraSettingsOpened(),
+      ),
     );
   }
 }
@@ -685,8 +717,10 @@ class _RailCaption extends StatelessWidget {
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : _railAnimationDuration,
+      // Once faded in the name goes without the fade: even an Opacity of 1
+      // keeps a compositing layer over the live preview.
       builder: (context, opacity, child) =>
-          Opacity(opacity: opacity, child: child),
+          opacity == 1 ? child! : Opacity(opacity: opacity, child: child),
       child: Text(
         text,
         textAlign: .right,

@@ -19,15 +19,18 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
  * the picture turns into bricks), `size` (0.5–3: how large the bricks are, as a
  * share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class BricksVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
 
+    private val fade = EffectFade.of(params)
+
     private val brick = numberOf(params, "size", 1f, 0.5f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uBrick", brick)
     }
 

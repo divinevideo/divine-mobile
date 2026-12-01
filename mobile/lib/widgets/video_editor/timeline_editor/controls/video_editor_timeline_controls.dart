@@ -11,6 +11,8 @@ class VideoEditorTimelineControls extends StatelessWidget {
     this.onEdit,
     this.onFade,
     this.hasFade = false,
+    this.fadeIcon = DivineIconName.speakerHigh,
+    this.fadeSemanticLabel,
     this.onDucking,
     this.isDucking = false,
     this.onVoiceEffect,
@@ -85,12 +87,20 @@ class VideoEditorTimelineControls extends StatelessWidget {
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
 
-  /// Opens the fade in / fade out sheet. Sound overlays only.
+  /// Opens the fade in / fade out sheet. Sound and effect overlays only.
   final VoidCallback? onFade;
 
-  /// Whether the selected sound already fades in or out, which highlights
-  /// the action so the fade is visible from the timeline.
+  /// Whether the selected sound or effect already fades in or out, which
+  /// highlights the action so the fade is visible from the timeline.
   final bool hasFade;
+
+  /// The fade button's icon. Defaults to the sound's speaker; an effect
+  /// passes one that shows its strength rising and falling.
+  final DivineIconName fadeIcon;
+
+  /// Overrides the fade button's accessibility label. Defaults to the
+  /// sound-oriented copy; effect overlays pass an effect-specific label.
+  final String? fadeSemanticLabel;
 
   /// Opens the sheet that lets the selected sound get quieter while a
   /// voice-over talks. Sounds other than voice-overs only.
@@ -352,9 +362,11 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (onFade != null)
           TimelineActionButton(
             key: const ValueKey('fade'),
-            icon: .speakerHigh,
+            icon: fadeIcon,
             label: context.l10n.videoEditorFadeLabel,
-            semanticLabel: context.l10n.videoEditorFadeSoundSemanticLabel,
+            semanticLabel:
+                fadeSemanticLabel ??
+                context.l10n.videoEditorFadeSoundSemanticLabel,
             onPressed: onFade,
             type: hasFade ? .primary : .secondary,
           ),

@@ -14,15 +14,18 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
 /// the picture turns into the thermal view), `sensitivity` (0–1: how warm a
 /// spot must be to glow; 0.5 by default, higher glows sooner).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class ThermalVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.thermal"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let sensitivity: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     sensitivity = Self.readNumber(params, "sensitivity", fallback: 0.5, in: 0...1)
     super.init(function: Self.function, source: Self.source)
   }
@@ -36,7 +39,8 @@ final class ThermalVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [sensitivity] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [sensitivity] : nil
   }
 
   static let function = "divineThermal"

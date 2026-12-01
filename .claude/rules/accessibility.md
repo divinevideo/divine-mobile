@@ -248,6 +248,8 @@ AnimatedContainer(
 
 For hero animations, video auto-play, and parallax effects — check `disableAnimations` and provide a static alternative.
 
+Read the preference through `MediaQuery`, never from `PlatformDispatcher.accessibilityFeatures`. Flutter sets `disableAnimations` only from Android's Remove animations; iOS reports Reduce Motion as `AccessibilityFeatures.reduceMotion`, and `PlatformReduceMotion` (`mobile/lib/ui/platform_reduce_motion.dart`) folds it into `MediaQuery.disableAnimations` at the app root (#11667). A read of the raw engine flag misses iOS.
+
 ---
 
 ## Color Contrast

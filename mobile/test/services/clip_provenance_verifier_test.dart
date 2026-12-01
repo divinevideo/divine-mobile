@@ -4,8 +4,8 @@
 import 'dart:convert';
 
 import 'package:bip340/bip340.dart' as schnorr;
+import 'package:c2pa_flutter/c2pa.dart';
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
@@ -630,10 +630,10 @@ void main() {
           );
           final verifier = ClipProvenanceVerifier(
             trustAnchors: trustAnchors,
-            readManifestStore: (_, _) async => throw PlatformException(
-              code: 'C2PA_ERROR',
-              message: 'ManifestNotFound: no JUMBF data found',
-            ),
+            readManifestStore: (_, _) async =>
+                throw const C2paManifestNotFoundException(
+                  'ManifestNotFound: no JUMBF data found',
+                ),
           );
 
           final result = await verifier.verify('/clip');
@@ -642,14 +642,31 @@ void main() {
         },
       );
 
-      test('is unavailable where the platform has no C2PA reader', () async {
+      test('reports invalid when the reader rejects the clip', () async {
         when(trustAnchors.load).thenAnswer(
           (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
         );
         final verifier = ClipProvenanceVerifier(
           trustAnchors: trustAnchors,
           readManifestStore: (_, _) async =>
-              throw MissingPluginException('no c2pa on this platform'),
+              throw const C2paSdkException('JumbfParseError: bad box size'),
+        );
+
+        final result = await verifier.verify('/clip');
+
+        expect(result.status, equals(ClipProvenanceStatus.invalid));
+      });
+
+      test('is unavailable where the platform has no C2PA reader', () async {
+        when(trustAnchors.load).thenAnswer(
+          (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+        );
+        final verifier = ClipProvenanceVerifier(
+          trustAnchors: trustAnchors,
+          readManifestStore: (_, _) async => throw const C2paPlatformException(
+            'channel-error',
+            'Unable to establish connection on channel.',
+          ),
         );
 
         final result = await verifier.verify('/clip');

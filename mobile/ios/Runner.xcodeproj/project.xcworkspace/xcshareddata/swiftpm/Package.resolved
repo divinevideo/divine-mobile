@@ -28,12 +28,12 @@
       }
     },
     {
-      "identity" : "c2pa-ios",
+      "identity" : "c2pa-swift",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/redaranj/c2pa-ios.git",
+      "location" : "https://github.com/contentauth/c2pa-swift.git",
       "state" : {
-        "revision" : "6046c3606f27f928061eca3e6230dbe587afd967",
-        "version" : "0.0.9-beta.7"
+        "revision" : "901cfbf371a5c1caaf2674732f6e282294388ab5",
+        "version" : "0.1.0"
       }
     },
     {
@@ -167,8 +167,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-asn1.git",
       "state" : {
-        "revision" : "d9a5b37470adc940d22c3bcd5ca6953a516b727f",
-        "version" : "1.7.2"
+        "revision" : "97fd57437fc94cfa6b62f2b8f84c50f433534e17",
+        "version" : "1.7.5"
       }
     },
     {
@@ -176,8 +176,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-certificates.git",
       "state" : {
-        "revision" : "c8aece90ea05f9866bd392a5bf13b5cae56c0e03",
-        "version" : "1.20.0"
+        "revision" : "ac5e08be49ab662815859ef1029b757fa857ae2c",
+        "version" : "1.21.2"
       }
     },
     {
@@ -185,8 +185,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-crypto.git",
       "state" : {
-        "revision" : "95ba0316a9b733e92bb6b071255ff46263bbe7dc",
-        "version" : "3.15.1"
+        "revision" : "da9d28d69ebe3894b18376c8f2395c2f37b8448f",
+        "version" : "4.5.2"
       }
     }
   ],

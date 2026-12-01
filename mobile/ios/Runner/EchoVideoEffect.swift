@@ -17,7 +17,9 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: more
 /// and stronger copies) and `spacing` (0.4–3: how far apart in time the copies
 /// lie, as a share of the default tenth of a second). Each copy lightens the
-/// frame, so the subject stays solid where the copies overlap it.
+/// frame, so the subject stays solid where the copies overlap it. `fadeInUs`,
+/// `fadeOutUs` and `durationUs` fade the copies in and out at the ends of the
+/// effect's window; see ``EffectFade``.
 final class EchoVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.echo"
@@ -35,6 +37,9 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// The weight of each copy, newest first: stronger copies, fading slower.
   private let weights: [CGFloat]
 
+  /// How much of the copies' weight shows at each moment of the window.
+  private let fade: EffectFade
+
   init(params: [String: Any]) {
     let intensity = min(
       1, max(0, (params["intensity"] as? NSNumber)?.doubleValue ?? Self.defaultIntensity))
@@ -46,6 +51,7 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     weights = (0..<copies).map { k in
       CGFloat((0.25 + 0.55 * intensity) * pow(0.55 + 0.25 * intensity, Double(k)))
     }
+    fade = EffectFade.read(params)
   }
 
   /// Registers the effect for exports and for the editor preview.
@@ -55,24 +61,28 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   }
 
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
-    blend(frame.image, frame.history)
+    blend(frame.image, frame.history, effectTimeUs: frame.effectTimeUs)
   }
 
   func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
     -> CIImage
   {
-    blend(image, history)
+    blend(image, history, effectTimeUs: effectTimeUs)
   }
 
   /// Oldest copy first: each pixel moves by its weight towards the brighter
   /// of itself and the copy, `mix(color, max(color, copy), weight)`.
-  private func blend(_ image: CIImage, _ history: [CIImage?]) -> CIImage {
+  private func blend(_ image: CIImage, _ history: [CIImage?], effectTimeUs: Int64) -> CIImage {
+    let shown = CGFloat(fade.at(effectTimeUs))
     var color = image
     for (k, copy) in history.enumerated().reversed() {
       guard let copy else { continue }
+      let weight = weights[k] * shown
+      // Faded out, the copy leaves the picture as it is.
+      guard weight > 0 else { continue }
       let brighter = copy.applyingFilter(
         "CILightenBlendMode", parameters: [kCIInputBackgroundImageKey: color])
-      color = mix(color, brighter, weights[k])
+      color = mix(color, brighter, weight)
     }
     return color
   }

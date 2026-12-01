@@ -6,7 +6,7 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show UserProfile;
+import 'package:models/models.dart' show CuratedList, UserProfile;
 import 'package:openvine/blocs/video_editor/social_sticker/social_sticker_cubit.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -157,6 +157,99 @@ void main() {
             build(const SocialStickerData(kind: SocialStickerKind.link)),
         act: (cubit) => cubit.linkChanged(url: 'not an address', title: 'x'),
         verify: (cubit) => expect(cubit.state.canConfirm, isFalse),
+      );
+    });
+
+    group('playlist', () {
+      final list = CuratedList(
+        id: 'recipes',
+        name: 'All my recipes',
+        videoEventIds: const [],
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'points the playlist to the picked list, in the look it had',
+        build: () => build(
+          const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            style: InfoStickerStyle.brand,
+          ),
+        ),
+        act: (cubit) => cubit.playlistPicked(list, owner: _pubkey),
+        verify: (cubit) {
+          expect(
+            cubit.state.data.playlistAddress,
+            equals('30005:$_pubkey:recipes'),
+          );
+          expect(cubit.state.data.playlistTitle, equals('All my recipes'));
+          expect(cubit.state.data.style, equals(InfoStickerStyle.brand));
+          expect(cubit.state.canConfirm, isTrue);
+        },
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'points the playlist to the list just made',
+        build: () => build(
+          const SocialStickerData(kind: SocialStickerKind.playlist),
+        ),
+        act: (cubit) => cubit.playlistCreated(
+          before: [list],
+          after: [
+            list,
+            list.copyWith(id: 'soups', name: 'Soups'),
+          ],
+          owner: _pubkey,
+        ),
+        verify: (cubit) {
+          expect(
+            cubit.state.data.playlistAddress,
+            equals('30005:$_pubkey:soups'),
+          );
+          expect(cubit.state.data.playlistTitle, equals('Soups'));
+        },
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'leaves the playlist when no single public list was made',
+        build: () => build(
+          const SocialStickerData(kind: SocialStickerKind.playlist),
+        ),
+        act: (cubit) => cubit
+          ..playlistCreated(before: [list], after: [list], owner: _pubkey)
+          ..playlistCreated(
+            before: const [],
+            after: [
+              list,
+              list.copyWith(id: 'soups'),
+            ],
+            owner: _pubkey,
+          )
+          ..playlistCreated(
+            before: const [],
+            after: [list.copyWith(isPublic: false)],
+            owner: _pubkey,
+          ),
+        expect: () => const <SocialStickerState>[],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'shows the typed title, and cannot place a blank one',
+        build: () => build(
+          SocialStickerData.playlistOf(list, owner: _pubkey),
+        ),
+        act: (cubit) => cubit
+          ..playlistTitleChanged(' Soups ')
+          ..playlistTitleChanged('  '),
+        expect: () => [
+          isA<SocialStickerState>()
+              .having((s) => s.data.playlistTitle, 'title', 'Soups')
+              .having((s) => s.canConfirm, 'canConfirm', isTrue),
+          isA<SocialStickerState>()
+              .having((s) => s.data.playlistTitle, 'title', isEmpty)
+              .having((s) => s.canConfirm, 'canConfirm', isFalse),
+        ],
       );
     });
 

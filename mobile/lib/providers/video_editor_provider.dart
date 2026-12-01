@@ -100,6 +100,19 @@ enum DraftSaveOutcome {
   failed,
 }
 
+/// Thrown by [VideoEditorNotifier.keepAutosaveAsDraft] when the session it was
+/// keeping ended first: a reset, an account switch, or the caller's own
+/// `isCurrent` check. Nothing failed, so callers stop without reporting it.
+class AutosaveSessionChangedException implements Exception {
+  /// Creates the exception.
+  const AutosaveSessionChangedException();
+
+  @override
+  String toString() =>
+      'AutosaveSessionChangedException: '
+      'the autosave session changed while keeping it';
+}
+
 final videoEditorProvider =
     NotifierProvider<VideoEditorNotifier, VideoEditorProviderState>(
       VideoEditorNotifier.new,
@@ -529,14 +542,24 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
 
     // Keep every existing tag the creator retained, even on legacy videos
-    // above the limit. Only new additions need room; never make room for them
-    // by silently dropping another tag.
+    // above the limit. Only additions need room, and never at the cost of
+    // another tag. A tag the video was published with can come back above the
+    // limit, so retyping one in the caption keeps it (#11635); those go first,
+    // so a new tag never takes the place of one the video had.
     final existingTags = HashtagExtractor.normalizeHashtags(state.tags).toSet();
     final allTags = requestedTags.intersection(existingTags);
     final stickerTags = state.stickerCredits.hashtags;
-    for (final tag in requestedTags.difference(existingTags)) {
-      if ({...stickerTags, ...allTags}.length <
-          HashtagExtractor.maxHashtagsPerVideo) {
+    final publishedTags = state.publishedTags;
+    final addedTags = requestedTags.difference(existingTags);
+    for (final tag in [
+      ...addedTags.where(publishedTags.contains),
+      ...addedTags.where((tag) => !publishedTags.contains(tag)),
+    ]) {
+      if (HashtagExtractor.isWithinCountLimit({
+        ...stickerTags,
+        ...allTags,
+        tag,
+      }, publishedTags: publishedTags)) {
         allTags.add(tag);
       }
     }
@@ -1546,8 +1569,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// draft. A caller that then gives up before replacing the autosave
   /// passes that id to [discardKeptDraft], or the session is listed twice.
   ///
-  /// Throws when the draft store fails; nothing is deleted, so the autosave
-  /// is still there.
+  /// Throws:
+  ///
+  /// * [AutosaveSessionChangedException] if the session ends, or [isCurrent]
+  ///   turns false, while it is being kept.
+  /// * whatever the draft store throws; nothing is deleted, so the autosave
+  ///   is still there.
   Future<String?> keepAutosaveAsDraft({
     Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
     bool Function()? isCurrent,
@@ -1558,7 +1585,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       if (!ref.mounted ||
           session != _autosaveSession ||
           isCurrent?.call() == false) {
-        throw StateError('The autosave session changed while keeping it');
+        throw const AutosaveSessionChangedException();
       }
     }
 

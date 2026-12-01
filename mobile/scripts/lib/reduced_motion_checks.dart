@@ -10,7 +10,9 @@ import 'package:analyzer/dart/ast/ast.dart';
 /// `MediaQuery.of(context).disableAnimations`, and `context.reduceMotion`
 /// from `lib/extensions/media_query_extensions.dart`. A guard that knows only
 /// one of them reports correct call sites, which on a zero-tolerance check is
-/// worse than silence.
+/// worse than silence. All three cover iOS's Reduce Motion too, which
+/// `PlatformReduceMotion` folds into `disableAnimations` at the app root
+/// (#11667).
 const _readNames = {'disableAnimationsOf', 'disableAnimations', 'reduceMotion'};
 
 /// Whether [expression] is itself a reduced-motion read.

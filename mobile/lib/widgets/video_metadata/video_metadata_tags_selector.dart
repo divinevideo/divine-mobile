@@ -21,10 +21,13 @@ import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.da
 /// Returns the updated [Set<String>] of tags, or `null` if dismissed.
 /// [stickerTags] are the hashtags of the hashtag stickers on the video:
 /// they are shown and counted, but only go away with their sticker.
+/// [publishedTags] are the tags a published video carried when its edit
+/// began; they can come back above the hashtag limit.
 Future<Set<String>?> showVideoMetadataTagsSelector(
   BuildContext context, {
   required Set<String> initialTags,
   Set<String> stickerTags = const {},
+  Set<String> publishedTags = const {},
 }) {
   return VineBottomSheet.show<Set<String>>(
     context: context,
@@ -36,6 +39,7 @@ Future<Set<String>?> showVideoMetadataTagsSelector(
     buildScrollBody: (scrollController) => _TagsPickerSheet(
       initialTags: initialTags,
       stickerTags: stickerTags,
+      publishedTags: publishedTags,
       scrollController: scrollController,
     ),
   );
@@ -55,6 +59,7 @@ class VideoMetadataTagsSelector extends ConsumerWidget {
       context,
       initialTags: state.tags,
       stickerTags: state.stickerCredits.hashtags,
+      publishedTags: state.publishedTags,
     );
 
     if (result != null && context.mounted) {
@@ -89,11 +94,13 @@ class _TagsPickerSheet extends ConsumerWidget {
   const _TagsPickerSheet({
     required this.initialTags,
     required this.stickerTags,
+    required this.publishedTags,
     this.scrollController,
   });
 
   final Set<String> initialTags;
   final Set<String> stickerTags;
+  final Set<String> publishedTags;
   final ScrollController? scrollController;
 
   @override
@@ -108,6 +115,7 @@ class _TagsPickerSheet extends ConsumerWidget {
         hashtagRepository: hashtagRepository,
         initialTags: initialTags,
         stickerTags: stickerTags,
+        publishedTags: publishedTags,
       ),
       child: _TagsPickerView(scrollController: scrollController),
     );
@@ -401,7 +409,7 @@ class _TagsPickerViewState extends State<_TagsPickerView> {
         Expanded(
           child: BlocBuilder<TagsPickerBloc, TagsPickerState>(
             builder: (context, state) {
-              if (state.query.isEmpty || state.isAtTagLimit) {
+              if (state.query.isEmpty) {
                 if (state.allTags.isEmpty) {
                   return const _EmptyState();
                 }
@@ -417,6 +425,8 @@ class _TagsPickerViewState extends State<_TagsPickerView> {
               ];
 
               if (resultTags.isEmpty) {
+                // At the limit the hint above already says why.
+                if (state.isAtTagLimit) return const SizedBox.shrink();
                 return Padding(
                   padding: const EdgeInsets.all(16),
                   child: Center(

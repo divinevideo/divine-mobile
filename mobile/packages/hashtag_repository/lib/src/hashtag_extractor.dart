@@ -8,8 +8,9 @@ class HashtagExtractor {
 
   /// Maximum number of hashtags a new video may carry.
   ///
-  /// An edit can retain valid tags above this limit from older builds or
-  /// other clients. A new tag needs room within the limit.
+  /// An edit can keep, and bring back, valid tags above this limit that the
+  /// video was published with by older builds or other clients. A new tag
+  /// needs room within the limit; see [isWithinCountLimit].
   static const int maxHashtagsPerVideo = 10;
 
   /// Separators between hashtags in typed or pasted text: any whitespace
@@ -37,6 +38,15 @@ class HashtagExtractor {
     final tag = raw.replaceAll(_nonTagCharacters, '').toLowerCase();
     return isWithinLengthLimit(tag) ? tag : null;
   }
+
+  /// Whether a video may carry [tags]: at most [maxHashtagsPerVideo], or more
+  /// only when every one is among [publishedTags], the tags it was published
+  /// with. An edit can keep and restore a legacy video's extra tags, but never
+  /// add a new one above the limit.
+  static bool isWithinCountLimit(
+    Set<String> tags, {
+    Set<String> publishedTags = const {},
+  }) => tags.length <= maxHashtagsPerVideo || publishedTags.containsAll(tags);
 
   /// Normalizes every tag with [normalizeVideoHashtag], dropping invalid ones
   /// and duplicates, in order, with no count limit.

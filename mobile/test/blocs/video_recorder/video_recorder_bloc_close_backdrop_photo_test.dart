@@ -5,7 +5,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:divine_camera/divine_camera.dart'
-    show DivineCameraLens, DivineVideoStabilizationMode;
+    show
+        CameraPictureCapabilities,
+        CameraPictureSettings,
+        DivineCameraLens,
+        DivineVideoStabilizationMode;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -72,6 +76,12 @@ void main() {
         () => camera.availableVideoStabilizationModes,
       ).thenReturn(const [DivineVideoStabilizationMode.off]);
       when(() => camera.isVideoStabilizationSupported).thenReturn(false);
+      when(
+        () => camera.pictureSettings,
+      ).thenReturn(const CameraPictureSettings());
+      when(
+        () => camera.pictureCapabilities,
+      ).thenReturn(const CameraPictureCapabilities());
       when(
         () => camera.videoStabilizationMode,
       ).thenReturn(DivineVideoStabilizationMode.off);

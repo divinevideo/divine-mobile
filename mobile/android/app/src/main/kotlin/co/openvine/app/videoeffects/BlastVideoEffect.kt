@@ -30,7 +30,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * and punches in, and its colour, each style's own by default. Each style
  * flashes, so the Dart side times the strikes, on the beat, once or again and
  * again, within three flashes a second together with the video's other flashes,
- * and this draws them as they come.
+ * and this draws them as they come. `fadeInUs`, `fadeOutUs` and `durationUs`
+ * soften the blasts towards the ends of the effect's window, at each moment by
+ * as far as it has faded; see [EffectFade].
  */
 class BlastVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -50,9 +52,11 @@ class BlastVideoEffect(private val style: Style, params: Map<String, Any?>) :
 
     private val hitUs = BassHits.hitOf(params, BLAST_US)
 
+    private val fade = EffectFade.of(params)
+
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val age = BassHits.ageOf(strikesUs, hitUs, BLAST_US, effectTimeUs)
-        shader.setFloat("uIntensity", if (age == null) 0f else intensity)
+        shader.setFloat("uIntensity", if (age == null) 0f else intensity * fade.at(effectTimeUs))
         shader.setFloat("uAge", age ?: 0f)
         shader.setFloat("uStyle", style.shaderValue)
         shader.setFloat("uReach", look.reach)

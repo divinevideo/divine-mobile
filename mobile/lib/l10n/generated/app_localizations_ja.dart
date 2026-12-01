@@ -1871,6 +1871,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'プレイリストステッカー、$title を開きます';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'メンションステッカー、プロフィールを開きます';
 
   @override
@@ -8902,6 +8907,74 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'カメラオプションを非表示';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'カメラ設定を開く';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => '設定';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'カメラ設定';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => '露出';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => '明るさ';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => '露出をロック';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint => 'クリップ間で明るさを一定に保ちます';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'フォーカスをロック';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint => 'フォーカスを現在の距離に固定します';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'ホワイトバランス';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => '光源';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => '自動';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => '電球';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => '蛍光灯';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => '太陽光';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => '曇天';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel => 'ホワイトバランスをロック';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'クリップ間で色味を一定に保ちます';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      '自動のときのみ使えます';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'すべてリセット';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote => 'カメラを反転するか閉じると、すべて自動に戻ります。';
+
+  @override
   String get videoRecorderStabilizationLabel => '手ぶれ補正';
 
   @override
@@ -11004,6 +11077,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '選択したサウンドのフェードイン・アウトを設定';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '選択したエフェクトのフェードイン・アウトを設定';
+
+  @override
   String get videoEditorFadeSheetTitle => 'フェードイン・アウト';
 
   @override
@@ -11551,6 +11627,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'まだウェブアドレスではありません。';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'プレイリスト';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'わたしのレシピ集';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'タイトル';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      '公開リストを1つ選んでください。視聴者がステッカーをタップすると、そのリストが開きます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '公開リストはまだありません。プロフィールで公開にしたリストがここに表示されます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '非公開リストは視聴者に表示されません。ここで選ぶには、プロフィールでリストを公開にしてください。';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'インタラクティブ';

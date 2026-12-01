@@ -15,17 +15,20 @@ import pro_video_editor
 /// shares of the width from the left and of the height from the top; the middle
 /// by default), `size` (0.3–2: the radius, as a share of half the shorter side)
 /// and `direction` (-1 to turn it anticlockwise).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class SwirlVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.swirl"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let center: [Double]
   private let radius: Double
   private let direction: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     center = Self.readCenter(params)
     radius = Self.readNumber(params, "size", fallback: 1, in: 0.3...2)
     direction = Self.readDirection(params)
@@ -41,7 +44,8 @@ final class SwirlVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + center + [radius, direction] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + center + [radius, direction] : nil
   }
 
   static let function = "divineSwirl"

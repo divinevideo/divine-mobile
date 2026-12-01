@@ -18,16 +18,20 @@ import kotlin.math.roundToInt
  * the copies turn into the print), `grid` (1–4: how many copies line up along
  * each side). The grid shows at any intensity above zero, so at zero the
  * picture is left as it is.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` blend the whole print in and out.
  */
 class PopArtVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val grid = numberOf(params, "grid", 2f, 1f, 4f).roundToInt().toFloat()
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setFloat("uIntensity", intensity)
         shader.setFloat("uGrid", grid)
+        shader.setFloat("uFade", fade.at(effectTimeUs))
     }
 
     companion object {
@@ -43,10 +47,13 @@ class PopArtVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_
         // Copy 0 is at the bottom left, 1 at the bottom right, 2 at the top
         // left and 3 at the top right; `pick` chooses among four colours by
         // the copy's number without an array, which GLSL ES 1.00 cannot
-        // initialise.
+        // initialise. The grid cannot show by degrees, so a fade leaves
+        // `uIntensity` as it is and blends the whole print over the picture
+        // by `uFade`; at 1 the print is drawn exactly as without one.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uGrid;
+uniform float uFade;
 
 float luma(vec3 c) {
   return dot(c, vec3(0.299, 0.587, 0.114));
@@ -74,7 +81,8 @@ void main() {
   vec3 light = pick(i, vec3(1.0, 0.9, 0.2), vec3(0.3, 0.9, 1.0), vec3(1.0, 0.75, 0.85),
     vec3(0.8, 0.7, 1.0));
   vec3 print = mix(mix(dark, mid, clamp(level, 0.0, 1.0)), light, clamp(level - 1.0, 0.0, 1.0));
-  gl_FragColor = vec4(mix(copy, print, uIntensity), 1.0);
+  vec3 pop = mix(copy, print, uIntensity);
+  gl_FragColor = vec4(uFade < 1.0 ? mix(tap(p), pop, uFade) : pop, 1.0);
 }
 """
     }

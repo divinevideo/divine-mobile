@@ -23,10 +23,13 @@ import kotlin.math.roundToInt
  * beats, in microseconds after the effect's start. On the beat the colours
  * change and the fan swings the other way on each beat; otherwise the colours
  * change every one and a half seconds and it swings on steadily.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class LaserVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val beatsUs = BlurHits.beatsOf(params)
 
@@ -36,7 +39,7 @@ class LaserVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_S
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val lights = PartyLights.at(beatsUs, effectTimeUs)
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uPhase", lights.phase * speed)
         shader.setFloat("uStep", lights.step)
         shader.setFloat("uMix", lights.mix)

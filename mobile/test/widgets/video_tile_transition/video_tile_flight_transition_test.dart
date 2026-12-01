@@ -1874,6 +1874,122 @@ void main() {
       );
     });
 
+    group('while an ancestor of the tile awaits layout', () {
+      // Crashlytics iOS 0986648bea952c9b171cb67b6a9175c4 (1.0.35, 1.0.36):
+      // the flight's first build read the tile's rect through a
+      // FractionalTranslation that had not been laid out yet.
+      testWidgets('opens from a tile grafted under a new transform', (
+        tester,
+      ) async {
+        tester.view.physicalSize = _screenSize;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        image = (await tester.runAsync(
+          () => createTestImage(width: 300, height: 300),
+        ))!;
+        addTearDown(image.dispose);
+        controller = AnimationController(
+          vsync: tester,
+          duration: VideoTileFlightTransition.openDuration,
+        );
+        addTearDown(controller.dispose);
+        late BuildContext tileContext;
+        late RenderRepaintBoundary boundary;
+        final translationKey = GlobalKey();
+        // Keyed like a route's page, so a change of the transitions around
+        // it carries the laid-out grid over instead of building a new one.
+        final grid = KeyedSubtree(
+          key: GlobalKey(),
+          child: Stack(
+            children: [
+              Positioned.fromRect(
+                rect: _tileRect,
+                child: Builder(
+                  builder: (context) {
+                    tileContext = context;
+                    return VideoTileThumbnailBoundary(
+                      child: RawImage(image: image, fit: BoxFit.cover),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+        bool? ancestorLaidOut;
+        bool? tileLaidOut;
+        Widget host({VideoTileOrigin? origin}) => MediaQuery(
+          data: const MediaQueryData(size: _screenSize),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: origin == null
+                      ? grid
+                      : FractionalTranslation(
+                          key: translationKey,
+                          translation: const Offset(0, 0.1),
+                          child: grid,
+                        ),
+                ),
+                if (origin != null) ...[
+                  // Built after the graft and before the flight, both ahead
+                  // of layout.
+                  Builder(
+                    builder: (_) {
+                      final ancestor =
+                          translationKey.currentContext!.findRenderObject()!
+                              as RenderBox;
+                      ancestorLaidOut = ancestor.attached && ancestor.hasSize;
+                      tileLaidOut = boundary.attached && boundary.hasSize;
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                  Positioned.fill(
+                    child: VideoTileFlightTransition(
+                      animation: controller,
+                      origin: origin,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+        await tester.pumpWidget(host());
+        final origin = VideoTileOrigin.capture(tileContext, videoId: 'video1')!;
+        boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.descendant(
+            of: find.byType(VideoTileThumbnailBoundary),
+            matching: find.byType(RepaintBoundary),
+          ),
+        );
+
+        controller.forward();
+        await tester.pumpWidget(host(origin: origin));
+
+        expect(tester.takeException(), isNull);
+        expect(ancestorLaidOut, isFalse);
+        expect(tileLaidOut, isTrue);
+        // With no rect to start from, the picture waits for layout.
+        expect(_picture, findsNothing);
+
+        // Laid out now, and the animation has not moved yet: the picture
+        // starts on the tile where it is drawn, not on the landing.
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final translatedTile = _tileRect.shift(const Offset(0, 80));
+        expect(origin.rect, equals(translatedTile));
+        expect(_picture, findsOneWidget);
+        expect(tester.getRect(_picture), equals(translatedTile));
+
+        await tester.pumpAndSettle();
+      });
+    });
+
     group('reduced motion', () {
       testWidgets('cross-fades the page instead of flying the picture', (
         tester,

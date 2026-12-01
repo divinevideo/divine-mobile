@@ -3,7 +3,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart'
-    show DivineVideoStabilizationMode;
+    show CameraPictureCapabilities, DivineVideoStabilizationMode;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart' show DebugSemanticsDumpOrder;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
@@ -74,6 +74,8 @@ void main() {
       // Unfolded by default: most groups below drive a control that only the
       // unfolded rail lists.
       bool isActionRailExpanded = true,
+      CameraPictureCapabilities pictureCapabilities =
+          const CameraPictureCapabilities(),
       Locale locale = const Locale('en'),
     }) {
       when(() => recorderBloc.state).thenReturn(
@@ -103,6 +105,7 @@ void main() {
           isDualCameraSupported: isDualCameraSupported,
           isDualCameraEnabled: isDualCameraEnabled,
           isActionRailExpanded: isActionRailExpanded,
+          pictureCapabilities: pictureCapabilities,
         ),
       );
 
@@ -464,13 +467,32 @@ void main() {
         );
         await tester.pumpWidget(buildWidget());
 
-        final fade = tester.widget<Opacity>(
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
           find.ancestor(
             of: find.text(l10n.videoRecorderRailFlashLabel),
             matching: find.byType(Opacity),
           ),
+          findsNothing,
         );
-        expect(fade.opacity, 1);
+      });
+
+      // Even an Opacity of 1 keeps a compositing layer, and the rail redraws
+      // over the live preview on every frame.
+      testWidgets('draws the names without a fade once faded in', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoRecorderRailFlashLabel), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text(l10n.videoRecorderRailFlashLabel),
+            matching: find.byType(Opacity),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('fades the names in otherwise', (tester) async {
@@ -947,6 +969,42 @@ void main() {
 
         verify(
           () => recorderBloc.add(const VideoRecorderGridLinesToggled()),
+        ).called(1);
+      });
+    });
+
+    group('camera settings button', () {
+      const capabilities = CameraPictureCapabilities(
+        isExposureLockSupported: true,
+      );
+
+      testWidgets('is hidden when the camera supports no setting', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+          findsNothing,
+        );
+      });
+
+      testWidgets('tap dispatches $VideoRecorderCameraSettingsOpened', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(pictureCapabilities: capabilities),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+        );
+        await tester.pumpAndSettle();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsOpened()),
         ).called(1);
       });
     });

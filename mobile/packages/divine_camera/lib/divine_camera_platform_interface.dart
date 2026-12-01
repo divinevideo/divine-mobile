@@ -3,6 +3,7 @@
 
 import 'package:divine_camera/divine_camera_method_channel.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
@@ -98,10 +99,11 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   /// Sets the zoom level.
   ///
   /// Returns the zoom state the camera actually applied (read back from
-  /// the device, together with the live available zoom range), or `null`
-  /// when the platform failed to apply the zoom. The applied zoom can be
-  /// lower than [level] when the OS restricts the available range at
-  /// runtime — see [CameraZoomState].
+  /// the device on iOS, computed for the lens in use on Android, together
+  /// with the live available zoom range), or `null` when the platform
+  /// failed to apply the zoom. The applied zoom can differ from [level]
+  /// when the OS restricts the available range at runtime — see
+  /// [CameraZoomState] — or when the lens in use cannot show it.
   Future<CameraZoomState?> setZoomLevel(double level) {
     throw UnimplementedError('setZoomLevel() has not been implemented.');
   }
@@ -118,6 +120,17 @@ abstract class DivineCameraPlatform extends PlatformInterface {
     throw UnimplementedError(
       'setVideoStabilizationMode() has not been implemented.',
     );
+  }
+
+  /// Applies exposure compensation, the exposure, focus and white balance
+  /// locks, and the white balance mode as one set.
+  ///
+  /// The platform clamps values the active camera cannot do (an exposure
+  /// offset outside its range, an unsupported lock or white balance mode) and
+  /// keeps the set for later binds. Returns the camera state with the applied
+  /// [CameraState.pictureSettings], or `null` when nothing could be applied.
+  Future<CameraState?> setPictureSettings(CameraPictureSettings settings) {
+    throw UnimplementedError('setPictureSettings() has not been implemented.');
   }
 
   /// Turns dual-camera capture on or off.

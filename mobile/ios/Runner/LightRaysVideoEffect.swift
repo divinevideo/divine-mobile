@@ -24,6 +24,7 @@ import pro_video_editor
 /// of the default; 0 holds it still). The sun moves with the time since the
 /// effect started, so it follows the same path in the preview and in the
 /// export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class LightRaysVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.lightRays"
@@ -33,6 +34,7 @@ final class LightRaysVideoEffect: ShaderVideoEffect {
   private static let sunX = 0.47933902
 
   private let intensity: Double
+  private let fade: EffectFade
   private let sunX: Double
   private let color: [Double]
   private let length: Double
@@ -40,6 +42,7 @@ final class LightRaysVideoEffect: ShaderVideoEffect {
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     sunX = Self.readNumber(params, "centerX", fallback: Self.sunX, in: 0...1)
     color = Self.readColor(params, "color", fallback: 0xFFFF_DB9E)
     length = Self.readNumber(params, "length", fallback: 1, in: 0.3...2)
@@ -56,7 +59,8 @@ final class LightRaysVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0
       ? [intensity, Double(effectTimeUs) / 1_000_000, sunX] + color + [length, speed] : nil
   }
 

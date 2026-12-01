@@ -62,7 +62,9 @@ enum TimeVideoEffects {
 /// ``frames(_:)``) and, for an effect on the beat, `beatsUs`: the beats, in
 /// microseconds after the effect's start. On the beat the colours only split on each hit and come
 /// back together over half a second, as the zoom blur's streaks fade; see
-/// ``BlurHits``.
+/// ``BlurHits``. `fadeInUs`, `fadeOutUs` and `durationUs` split the colours
+/// from none at the start of the effect's window and bring them back together
+/// at its end; see ``EffectFade``.
 ///
 /// The earlier frames are kept whole: green and blue carry every still part of
 /// the picture too, and a smaller copy would blur them.
@@ -72,6 +74,7 @@ final class TimeSplitVideoEffect: ShaderVideoEffect {
 
   private let intensity: Double
   private let beatsUs: [Int64]?
+  private let fade: EffectFade
   private let offsets: [Int64]
 
   override var historyOffsetsUs: [Int64] { offsets }
@@ -79,6 +82,7 @@ final class TimeSplitVideoEffect: ShaderVideoEffect {
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     beatsUs = BlurHits.beats(params)
+    fade = EffectFade.read(params)
     let (green, blue) = Self.frames(params)
     offsets = [TimeVideoEffects.frameOffsetUs(green), TimeVideoEffects.frameOffsetUs(blue)]
     super.init(function: Self.function, source: Self.source)
@@ -94,8 +98,9 @@ final class TimeSplitVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    let strength = BlurHits.strength(
-      intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
+    let strength =
+      BlurHits.strength(intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
+      * fade.at(effectTimeUs)
     return strength > 0 ? [strength] : nil
   }
 
@@ -136,12 +141,16 @@ final class TimeSplitVideoEffect: ShaderVideoEffect {
 /// so how far back the trails reach) and `sensitivity` (0–1: how bright a part
 /// must be to leave a trail; 0.5 by default, higher leaves trails sooner). The
 /// trails are soft anyway, so the earlier frames are kept at half size.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade the trails in from none at
+/// the start of the effect's window and out at its end, as many as ever; see
+/// ``EffectFade``.
 final class LongExposureVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.longExposure"
 
   private let intensity: Double
   private let sensitivity: Double
+  private let fade: EffectFade
   private let offsets: [Int64]
 
   override var historyOffsetsUs: [Int64] { offsets }
@@ -151,6 +160,7 @@ final class LongExposureVideoEffect: ShaderVideoEffect {
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     sensitivity = Self.readNumber(params, "sensitivity", fallback: 0.5, in: 0...1)
+    fade = EffectFade.read(params)
     let copies = Self.copies(intensity)
     let length = Self.readNumber(params, "length", fallback: 1, in: 0.5...3)
     offsets = (0..<copies).map {
@@ -175,8 +185,10 @@ final class LongExposureVideoEffect: ShaderVideoEffect {
   /// A part starts to count from the first value, fully 0.25 above it; then
   /// how much of each earlier frame counts, newest first.
   override func values(effectTimeUs: Int64) -> [Double]? {
-    [0.7 - 0.25 * intensity - 0.4 * (sensitivity - 0.5)]
-      + offsets.indices.map { k in pow(0.7 + 0.25 * intensity, Double(k + 1)) }
+    let shown = fade.at(effectTimeUs)
+    guard shown > 0 else { return nil }
+    return [0.7 - 0.25 * intensity - 0.4 * (sensitivity - 0.5)]
+      + offsets.indices.map { k in pow(0.7 + 0.25 * intensity, Double(k + 1)) * shown }
   }
 
   /// The kernel for `copies` earlier frames, by name and source.
@@ -222,19 +234,23 @@ final class LongExposureVideoEffect: ShaderVideoEffect {
 /// dark the still parts go, down to black, and how much the moving parts glow)
 /// and `sensitivity` (0–1: how small a change counts as movement; 0.5 by
 /// default, higher counts smaller ones). The frame before is kept whole, so
-/// fine still detail does not count as movement.
+/// fine still detail does not count as movement. `fadeInUs`, `fadeOutUs` and
+/// `durationUs` darken and light the picture from not at all at the start of
+/// the effect's window and back at its end; see ``EffectFade``.
 final class MotionOnlyVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.motionOnly"
 
   private let intensity: Double
   private let spread: Double
+  private let fade: EffectFade
 
   override var historyOffsetsUs: [Int64] { [TimeVideoEffects.frameOffsetUs(1)] }
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     spread = Self.spread(Self.readNumber(params, "sensitivity", fallback: 0.5, in: 0...1))
+    fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -246,7 +262,8 @@ final class MotionOnlyVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, spread] : nil
+    let amount = intensity * fade.at(effectTimeUs)
+    return amount > 0 ? [amount, spread] : nil
   }
 
   static let function = "divineMotionOnly"
@@ -285,12 +302,16 @@ final class MotionOnlyVideoEffect: ShaderVideoEffect {
 /// 12 frames a second down to 6) and, for an effect on the beat, `beatsUs`:
 /// the beats, in microseconds after the effect's start. On the beat it only
 /// stutters for half a second after each beat, its holds starting on the beat.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade the held frames in over the
+/// playing picture at the start of the effect's window and out at its end,
+/// holding at the same pace all the while; see ``EffectFade``.
 final class StutterVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.stutter"
 
   private let intensity: Double
   private let beatsUs: [Int64]?
+  private let fade: EffectFade
 
   let historyOffsetsUs: [Int64] = (1...StutterHolds.maxBack).map {
     TimeVideoEffects.frameOffsetUs($0)
@@ -302,6 +323,7 @@ final class StutterVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   init(params: [String: Any]) {
     intensity = ShaderVideoEffect.readIntensity(params)
     beatsUs = BlurHits.beats(params)
+    fade = EffectFade.read(params)
   }
 
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
@@ -314,11 +336,18 @@ final class StutterVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     held(image, history, effectTimeUs: effectTimeUs)
   }
 
+  /// The held frame, shown over `image` as far as the effect has faded in;
+  /// in full, the held frame as it is.
   private func held(_ image: CIImage, _ history: [CIImage?], effectTimeUs: Int64) -> CIImage {
     let back = StutterHolds.framesBack(
       intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
     guard back > 0, back <= history.count, let earlier = history[back - 1] else { return image }
-    return earlier
+    let hold = fade.at(effectTimeUs)
+    guard hold < 1 else { return earlier }
+    guard hold > 0 else { return image }
+    return image.applyingFilter(
+      "CIDissolveTransition",
+      parameters: [kCIInputTargetImageKey: earlier, kCIInputTimeKey: hold])
   }
 }
 
@@ -373,7 +402,10 @@ enum StutterHolds {
 /// far back the far edge of the picture reaches, up to 7 bands of two frames
 /// each, 467 ms) and `direction` (which way across the picture leads further
 /// back: 0 down, 1 up, 2 right, 3 left; see ``axis(_:)``). The earlier frames
-/// are kept at half size, as on Android.
+/// are kept at half size, as on Android. `fadeInUs`, `fadeOutUs` and
+/// `durationUs` let the far edge reach back from now to its full depth at the
+/// start of the effect's window and return at its end, from the same earlier
+/// frames; see ``EffectFade``.
 final class TimeWarpVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.timeWarp"
@@ -383,6 +415,7 @@ final class TimeWarpVideoEffect: ShaderVideoEffect {
   private let depth: Double
   private let offsets: [Int64]
   private let axis: [Double]
+  private let fade: EffectFade
 
   override var historyOffsetsUs: [Int64] { offsets }
 
@@ -392,6 +425,7 @@ final class TimeWarpVideoEffect: ShaderVideoEffect {
     let intensity = Self.readIntensity(params)
     depth = Double(Self.maxBandsBack) * intensity
     axis = Self.axis((params["direction"] as? NSNumber)?.intValue ?? 0)
+    fade = EffectFade.read(params)
     let copies = Self.copies(intensity)
     offsets = (1...copies).map { TimeVideoEffects.frameOffsetUs(2 * $0) }
     let (function, source) = Self.kernel(copies: copies)
@@ -420,7 +454,9 @@ final class TimeWarpVideoEffect: ShaderVideoEffect {
   /// How many bands back the far edge of the picture lies, then which edge
   /// that is (see ``axis(_:)``).
   override func values(effectTimeUs: Int64) -> [Double]? {
-    [depth] + axis
+    let shown = fade.at(effectTimeUs)
+    guard shown > 0 else { return nil }
+    return [depth * shown] + axis
   }
 
   /// The kernel for `copies` earlier frames, by name and source.

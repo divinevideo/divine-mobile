@@ -1403,6 +1403,15 @@
       }
     }
   },
+  "videoStickerPlaylistSemanticLabel": "Playlist sticker, opens {title}",
+  "@videoStickerPlaylistSemanticLabel": {
+    "description": "Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "videoStickerMentionSemanticLabel": "Mention sticker, opens the profile",
   "@videoStickerMentionSemanticLabel": {
     "description": "Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile."
@@ -6928,6 +6937,94 @@
   "@videoRecorderRailHideOptionsLabel": {
     "description": "Screen-reader label of the same button while the rail is unfolded: tapping it folds the rail back to flash, camera switch and aspect ratio."
   },
+  "videoRecorderOpenCameraSettingsLabel": "Open camera settings",
+  "@videoRecorderOpenCameraSettingsLabel": {
+    "description": "Screen-reader label and tooltip of the gear button on the recorder's unfolded control rail. It opens the camera settings page with exposure, focus and white balance."
+  },
+  "videoRecorderRailCameraSettingsLabel": "Settings",
+  "@videoRecorderRailCameraSettingsLabel": {
+    "description": "Short visible name of the gear button that opens the camera settings, shown next to its icon while the recorder's control rail is unfolded."
+  },
+  "videoRecorderCameraSettingsTitle": "Camera settings",
+  "@videoRecorderCameraSettingsTitle": {
+    "description": "Title of the camera settings page, which lies over the live camera in the recorder."
+  },
+  "videoRecorderCameraSettingsExposureSection": "Exposure",
+  "@videoRecorderCameraSettingsExposureSection": {
+    "description": "Section header on the camera settings page above the brightness slider and the exposure lock."
+  },
+  "videoRecorderCameraSettingsBrightnessLabel": "Brightness",
+  "@videoRecorderCameraSettingsBrightnessLabel": {
+    "description": "Label of the slider that makes the camera picture brighter or darker (exposure compensation). The value shows as a signed number like +0.7."
+  },
+  "videoRecorderCameraSettingsExposureLockLabel": "Lock exposure",
+  "@videoRecorderCameraSettingsExposureLockLabel": {
+    "description": "Switch on the camera settings page that holds the camera's brightness at its current values."
+  },
+  "videoRecorderCameraSettingsExposureLockHint": "Keeps the brightness the same from clip to clip",
+  "@videoRecorderCameraSettingsExposureLockHint": {
+    "description": "Supporting line under the exposure lock switch. A Divine video is made of several short clips."
+  },
+  "videoRecorderCameraSettingsFocusSection": "Focus",
+  "@videoRecorderCameraSettingsFocusSection": {
+    "description": "Section header on the camera settings page above the focus lock."
+  },
+  "videoRecorderCameraSettingsFocusLockLabel": "Lock focus",
+  "@videoRecorderCameraSettingsFocusLockLabel": {
+    "description": "Switch on the camera settings page that holds the camera's focus at its current distance."
+  },
+  "videoRecorderCameraSettingsFocusLockHint": "Keeps the focus at its current distance",
+  "@videoRecorderCameraSettingsFocusLockHint": {
+    "description": "Supporting line under the focus lock switch."
+  },
+  "videoRecorderCameraSettingsWhiteBalanceSection": "White balance",
+  "@videoRecorderCameraSettingsWhiteBalanceSection": {
+    "description": "Section header on the camera settings page above the light slider and the white balance lock. Use the usual photography term."
+  },
+  "videoRecorderCameraSettingsLightLabel": "Light",
+  "@videoRecorderCameraSettingsLightLabel": {
+    "description": "Label of the slider that picks which kind of light the scene is lit by (white balance preset): Auto, light bulb, fluorescent, daylight or cloudy."
+  },
+  "videoRecorderWhiteBalanceAuto": "Auto",
+  "@videoRecorderWhiteBalanceAuto": {
+    "description": "White balance preset: the camera picks the white balance itself. Shown as the value of the light slider."
+  },
+  "videoRecorderWhiteBalanceIncandescent": "Light bulb",
+  "@videoRecorderWhiteBalanceIncandescent": {
+    "description": "White balance preset for warm indoor light from ordinary light bulbs (tungsten, about 3200 K)."
+  },
+  "videoRecorderWhiteBalanceFluorescent": "Fluorescent",
+  "@videoRecorderWhiteBalanceFluorescent": {
+    "description": "White balance preset for fluorescent tube light (about 4000 K)."
+  },
+  "videoRecorderWhiteBalanceDaylight": "Daylight",
+  "@videoRecorderWhiteBalanceDaylight": {
+    "description": "White balance preset for direct sunlight (about 5500 K)."
+  },
+  "videoRecorderWhiteBalanceCloudy": "Cloudy",
+  "@videoRecorderWhiteBalanceCloudy": {
+    "description": "White balance preset for overcast daylight (about 6500 K)."
+  },
+  "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Lock white balance",
+  "@videoRecorderCameraSettingsWhiteBalanceLockLabel": {
+    "description": "Switch on the camera settings page that holds the camera's automatic white balance at its current values."
+  },
+  "videoRecorderCameraSettingsWhiteBalanceLockHint": "Keeps the colors the same from clip to clip",
+  "@videoRecorderCameraSettingsWhiteBalanceLockHint": {
+    "description": "Supporting line under the white balance lock switch while the light slider is on Auto."
+  },
+  "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Works with Auto only",
+  "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
+    "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
+  },
+  "videoRecorderCameraSettingsResetLabel": "Reset all",
+  "@videoRecorderCameraSettingsResetLabel": {
+    "description": "Button at the end of the camera settings page that puts every value back to automatic."
+  },
+  "videoRecorderCameraSettingsFootnote": "Everything goes back to auto when you flip the camera or close the recorder.",
+  "@videoRecorderCameraSettingsFootnote": {
+    "description": "Note at the end of the camera settings page: the values are not kept."
+  },
   "videoRecorderStabilizationLabel": "Stabilization",
   "videoRecorderStabilizationModeOff": "Off",
   "videoRecorderStabilizationModeStandard": "Standard",
@@ -7653,7 +7750,7 @@
   },
   "videoEditorEffectSeconds": "{seconds} s",
   "@videoEditorEffectSeconds": {
-    "description": "A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.",
+    "description": "A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.",
     "placeholders": {
       "seconds": {
         "type": "String",
@@ -9082,23 +9179,27 @@
   },
   "videoEditorFadeLabel": "Fade",
   "@videoEditorFadeLabel": {
-    "description": "Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet."
+    "description": "Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet."
   },
   "videoEditorFadeSoundSemanticLabel": "Fade the selected sound in and out",
   "@videoEditorFadeSoundSemanticLabel": {
     "description": "Accessibility label for the Fade button in the sound's timeline controls."
   },
+  "videoEditorFadeEffectSemanticLabel": "Fade the selected effect in and out",
+  "@videoEditorFadeEffectSemanticLabel": {
+    "description": "Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out."
+  },
   "videoEditorFadeSheetTitle": "Fade in & out",
   "@videoEditorFadeSheetTitle": {
-    "description": "Title of the bottom sheet for setting how long a sound fades in and out."
+    "description": "Title of the bottom sheet for setting how long a sound or an effect fades in and out."
   },
   "videoEditorFadeInLabel": "Fade in",
   "@videoEditorFadeInLabel": {
-    "description": "Label of the slider for how long a sound rises from silence to full volume when it starts."
+    "description": "Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts."
   },
   "videoEditorFadeOutLabel": "Fade out",
   "@videoEditorFadeOutLabel": {
-    "description": "Label of the slider for how long a sound falls from full volume to silence before it ends."
+    "description": "Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends."
   },
   "videoEditorDuckingLabel": "Ducking",
   "@videoEditorDuckingLabel": {
@@ -9771,6 +9872,30 @@
   "videoEditorSocialStickerLinkInvalid": "That's not a web address yet.",
   "@videoEditorSocialStickerLinkInvalid": {
     "description": "Warning in the link sticker sheet while the typed text is not a usable web address."
+  },
+  "videoEditorSocialStickerPlaylist": "Playlist",
+  "@videoEditorSocialStickerPlaylist": {
+    "description": "Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap."
+  },
+  "videoEditorSocialStickerPlaylistSample": "All my recipes",
+  "@videoEditorSocialStickerPlaylistSample": {
+    "description": "Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos."
+  },
+  "videoEditorSocialStickerPlaylistTitleHint": "Title",
+  "@videoEditorSocialStickerPlaylistTitleHint": {
+    "description": "Label of the field for the title a playlist sticker shows; it starts as the picked list's name."
+  },
+  "videoEditorSocialStickerPlaylistNote": "Pick one of your public lists. Viewers tap the sticker to open it.",
+  "@videoEditorSocialStickerPlaylistNote": {
+    "description": "Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to."
+  },
+  "videoEditorSocialStickerPlaylistEmpty": "No public lists yet. Lists you make public on your profile show up here.",
+  "@videoEditorSocialStickerPlaylistEmpty": {
+    "description": "Shown in the playlist sticker sheet when the creator has no video lists at all to point to."
+  },
+  "videoEditorSocialStickerPlaylistPrivateNote": "Viewers can't see private lists. Make one public on your profile to pick it here.",
+  "@videoEditorSocialStickerPlaylistPrivateNote": {
+    "description": "Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos."
   },
   "videoEditorInteractiveStickersTitle": "Interactive",
   "@videoEditorInteractiveStickersTitle": {

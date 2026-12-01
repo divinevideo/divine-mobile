@@ -16,6 +16,7 @@ import pro_video_editor
 /// the picture turns into night vision), `grain` (0–3: how much grain the tube
 /// adds, as a share of the default) and `color` (the phosphor's colour, as an
 /// ARGB integer: green by default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class NightVisionVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.nightVision"
@@ -30,12 +31,14 @@ final class NightVisionVideoEffect: ShaderVideoEffect {
   static let noisePatterns: Int64 = 64
 
   private let intensity: Double
+  private let fade: EffectFade
   private let grain: Double
   private let base: [Double]
   private let lift: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     grain = Self.readNumber(params, "grain", fallback: 1, in: 0...3)
     let base = Self.readColor(params, "color", fallback: Self.defaultColor)
     let defaultBase = Self.readColor([:], "color", fallback: Self.defaultColor)
@@ -60,7 +63,8 @@ final class NightVisionVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0
       ? [intensity, Self.noiseFrame(effectTimeUs: effectTimeUs), grain] + base + lift : nil
   }
 

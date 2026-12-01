@@ -1511,6 +1511,82 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testLoopingChangeKeepsAPlayingClipPlaying() throws {
+    try playLooping()
+    let reportsBeforeChange = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+
+    // No longer looping, the clip plays on to its end.
+    try waitForState("the clip plays on to its end", since: reportsBeforeChange) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPauseDuringLoopingRebuildStaysPaused() throws {
+    let player = try playLooping()
+    // Far enough in that the rebuild's seek back to here is told apart from
+    // the fresh queue's own start (1/30 s), and far enough from the end that
+    // the clip cannot loop before the rebuild reads where it is.
+    var playingAt = 0.0
+    try pollUntil("the looping clip plays past 0.2 s") {
+      playingAt = player.currentTime().seconds
+      return playingAt > 0.2 && playingAt < 0.7
+    }
+
+    // Back to back, as the editor's detached clips send them: the rebuild's
+    // seek is still on its way when the pause arrives (#9861).
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("pause")
+    let reportsAfterPause = registrar.fakeMessenger.sentMessages.count
+    // Until that seek lands the fresh queue reads its own start. The pause
+    // stops the resume, not the seek back to where the clip was, so the
+    // paused position is only known once it lands. The 10 ms margin only
+    // absorbs rounding of the landing time, far less than the gap to the start.
+    try pollUntil("the rebuild's seek lands where the clip was playing") {
+      player.currentTime().seconds >= playingAt - 0.01
+    }
+    let pausedAt = player.currentTime().seconds
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+
+    XCTAssertEqual(player.rate, 0, "the rebuild's seek must not override the pause")
+    XCTAssertEqual(player.currentTime().seconds, pausedAt, accuracy: 0.05)
+    XCTAssertEqual(
+      states(since: reportsAfterPause).compactMap { $0["status"] as? String }
+        .filter { $0 != "paused" },
+      [],
+      "the paused clip must not play on"
+    )
+  }
+
+  func testStopDuringLoopingRebuildKeepsTheNextLoadPaused() throws {
+    let player = try playLooping()
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("stop")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(player.rate, 0, "the rebuild's seek must not restart a stopped player")
+
+    // A rate left above zero on the empty queue plays the next load at once.
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    try waitForLoad("the next media loads paused")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertEqual(latestState()?["status"] as? String, "paused")
+  }
+
+  /// Plays the clip with looping on, so that a `setLooping(false)` after it
+  /// is a change and rebuilds the queue.
+  @discardableResult
+  private func playLooping() throws -> AVPlayer {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("setLooping", ["looping": true])
+    _ = try invoke("play")
+    try waitForState("the looping clip plays") { $0["status"] as? String == "playing" }
+    XCTAssertGreaterThan(player.rate, 0)
+    return player
+  }
+
   func testSeekBeforeAnyMediaIsLoadedIsAnswered() throws {
     let bareId = Self.playerId - 1
     plugin.handle(
@@ -6256,5 +6332,54 @@ final class OpenDivineCameraIntentTests: XCTestCase {
 
     // The quick-actions plugin routes only this link to the camera.
     XCTAssertEqual(openedURLs, [URL(string: "divine://quick-action/camera")!])
+  }
+}
+
+final class EffectFadeTests: XCTestCase {
+  private func fade(_ fadeInUs: Int64, _ fadeOutUs: Int64, durationUs: Int64?) -> EffectFade {
+    var params: [String: Any] = ["fadeInUs": fadeInUs, "fadeOutUs": fadeOutUs]
+    if let durationUs { params["durationUs"] = durationUs }
+    return EffectFade.read(params)
+  }
+
+  func testAnEffectWithoutAFadeShowsInFullThroughoutItsWindow() {
+    let none = EffectFade.read(["intensity": 0.7])
+
+    XCTAssertTrue(none.isNone)
+    for t: Int64 in [0, 500_000, 3_000_000] { XCTAssertEqual(none.at(t), 1) }
+  }
+
+  func testGrowsFromNothingOverTheFadeInAlongAnEaseInOutCurve() {
+    let fadeIn = fade(1_000_000, 0, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeIn.at(0), 0)
+    XCTAssertEqual(fadeIn.at(250_000), 0.15625, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(1_000_000), 1)
+    XCTAssertEqual(fadeIn.at(2_999_999), 1)
+  }
+
+  func testShrinksToNothingOverTheFadeOutAtTheEndOfItsWindow() {
+    let fadeOut = fade(0, 1_000_000, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeOut.at(2_000_000), 1)
+    XCTAssertEqual(fadeOut.at(2_500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeOut.at(3_000_000), 0)
+  }
+
+  func testShrinksFadesThatOutlastTheWindowUntilTheyMeet() {
+    // 3 s in and 1 s out over 2 s: 1.5 s in, 0.5 s out.
+    let fades = fade(3_000_000, 1_000_000, durationUs: 2_000_000)
+
+    XCTAssertEqual(fades.at(750_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_500_000), 1, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_750_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testCannotFadeOutWithoutKnowingWhereTheWindowEnds() {
+    let fades = fade(1_000_000, 1_000_000, durationUs: nil)
+
+    XCTAssertEqual(fades.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(60_000_000), 1)
   }
 }

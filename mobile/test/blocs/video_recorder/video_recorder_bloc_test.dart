@@ -199,6 +199,7 @@ void main() {
     registerFallbackValue(DivineVideoQuality.fhd);
     registerFallbackValue(AppLifecycleState.resumed);
     registerFallbackValue(Offset.zero);
+    registerFallbackValue(const CameraPictureSettings());
     registerFallbackValue(EditorVideo.file('/fallback.mp4'));
     registerFallbackValue(model.AspectRatio.vertical);
     registerFallbackValue(
@@ -260,6 +261,12 @@ void main() {
       () => cameraService.availableVideoStabilizationModes,
     ).thenReturn(const [DivineVideoStabilizationMode.off]);
     when(() => cameraService.isVideoStabilizationSupported).thenReturn(false);
+    when(
+      () => cameraService.pictureSettings,
+    ).thenReturn(const CameraPictureSettings());
+    when(
+      () => cameraService.pictureCapabilities,
+    ).thenReturn(const CameraPictureCapabilities());
     when(() => cameraService.initializationError).thenReturn(null);
     when(() => cameraService.dispose()).thenAnswer((_) async {});
     when(
@@ -2964,6 +2971,22 @@ void main() {
         ],
       );
 
+      // A re-sync runs on every camera report; a revision that fell back to 0
+      // there would read as a library change.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision',
+        build: buildBlocCapturingUpdateState,
+        seed: () => const VideoRecorderBlocState(libraryRevision: 2),
+        act: (_) => updateStateCallback(),
+        expect: () => [
+          isA<VideoRecorderBlocState>().having(
+            (s) => s.libraryRevision,
+            'libraryRevision',
+            2,
+          ),
+        ],
+      );
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'keeps a take that is being finalized',
         build: buildBlocCapturingUpdateState,
@@ -4183,6 +4206,32 @@ void main() {
         act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
         expect: () => const [VideoRecorderBlocState(remoteRecordPauseCount: 1)],
       );
+
+      // A revision that fell back to 0 would read as a library change.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(zoomLevel: 3, libraryRevision: 2),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
+        expect: () => const [VideoRecorderBlocState(libraryRevision: 2)],
+      );
+    });
+
+    group('VideoRecorderLibraryChanged', () {
+      setUp(stubRecorderDefaults);
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'moves the library revision on every change',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoRecorderLibraryChanged())
+          ..add(const VideoRecorderLibraryChanged()),
+        expect: () => const [
+          VideoRecorderBlocState(libraryRevision: 1),
+          VideoRecorderBlocState(libraryRevision: 2),
+        ],
+      );
     });
 
     group('VideoRecorderRecorderModeSet', () {
@@ -4210,6 +4259,12 @@ void main() {
             aspectRatio: model.AspectRatio.square,
             showGridLines: true,
           ),
+          VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            aspectRatio: model.AspectRatio.square,
+            showGridLines: true,
+            libraryRevision: 1,
+          ),
         ],
         verify: (_) {
           verify(
@@ -4231,6 +4286,41 @@ void main() {
             ),
           ).called(1);
         },
+      );
+
+      // The library lists the autosaved session's clips, and dropping the
+      // session deletes the ones only it held.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'moves the library revision when a recording-mode switch drops the '
+        'autosaved session',
+        setUp: () {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderRecorderModeSet(VideoRecorderMode.classic),
+        ),
+        verify: (bloc) => expect(bloc.state.libraryRevision, equals(1)),
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision when the switch keeps the autosaved '
+        'session',
+        setUp: () {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        },
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const VideoRecorderRecorderModeSet(
+            VideoRecorderMode.classic,
+            keepAutosavedDraft: true,
+          ),
+        ),
+        verify: (bloc) => expect(bloc.state.libraryRevision, equals(0)),
       );
 
       // A delayed start carried into stop-motion would turn the next shutter
@@ -4645,6 +4735,50 @@ void main() {
           await pumpEventQueue();
 
           expect(bloc.state.showGridLines, isFalse);
+        });
+      });
+
+      group('picture settings', () {
+        const held = CameraPictureSettings(
+          exposureOffset: 1,
+          isExposureLocked: true,
+          whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+        );
+        late CameraPictureSettings applied;
+
+        setUp(() {
+          applied = const CameraPictureSettings();
+          when(() => cameraService.pictureSettings).thenAnswer((_) => applied);
+          when(() => cameraService.setPictureSettings(any())).thenAnswer((
+            invocation,
+          ) async {
+            applied =
+                invocation.positionalArguments.first as CameraPictureSettings;
+            return true;
+          });
+        });
+
+        test('applies the values held before the editor round trip', () async {
+          final bloc = buildBloc()
+            ..emit(const VideoRecorderBlocState(pictureSettings: held));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(() => cameraService.setPictureSettings(held)).called(1);
+          expect(bloc.state.pictureSettings, held);
+        });
+
+        test('leaves a camera without held values on auto', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verifyNever(() => cameraService.setPictureSettings(any()));
+          expect(bloc.state.pictureSettings, const CameraPictureSettings());
         });
       });
 
@@ -5918,6 +6052,23 @@ void main() {
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         verify: (bloc) =>
             expect(bloc.state.stopMotionFrames, [frameAPath, frameBPath]),
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'a still closes the camera settings page',
+        build: buildBloc,
+        seed: () => const VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.stopMotion,
+          isCameraSettingsOpen: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoRecorderStopMotionFrameCaptured());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          verify(() => cameraService.capturePhoto()).called(1);
+          expect(bloc.state.isCameraSettingsOpen, isFalse);
+        },
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(

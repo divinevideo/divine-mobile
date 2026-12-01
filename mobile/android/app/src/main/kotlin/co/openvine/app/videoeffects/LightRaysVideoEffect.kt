@@ -26,10 +26,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the default) and `speed` (0–3: how fast the sun drifts, as a share of the
  * default; 0 holds it still). The sun moves with the time since the effect
  * started, so it follows the same path in the preview and in the export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class LightRaysVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val sunX = numberOf(params, "centerX", SUN_X, 0f, 1f)
 
@@ -40,7 +43,7 @@ class LightRaysVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
     private val speed = numberOf(params, "speed", 1f, 0f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloat("uSunX", sunX)
         shader.setFloats("uColor", color)

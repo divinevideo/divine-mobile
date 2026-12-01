@@ -120,6 +120,11 @@ class MockDivineCameraPlatform
   ) async => true;
 
   @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async => _state = _state.copyWith(pictureSettings: settings);
+
+  @override
   Future<CameraState> switchCamera(DivineCameraLens lens) async {
     return _state = _state.copyWith(lens: lens);
   }

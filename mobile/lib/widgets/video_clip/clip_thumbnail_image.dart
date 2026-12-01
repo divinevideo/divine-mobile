@@ -67,13 +67,15 @@ class ClipThumbnailImage extends StatelessWidget {
       excludeFromSemantics: excludeFromSemantics,
       frameBuilder: frameBuilder,
       errorBuilder: (context, error, stackTrace) =>
-          placeholder ?? const _MissingThumbnailPlaceholder(),
+          placeholder ?? const MissingClipThumbnail(),
     );
   }
 }
 
-class _MissingThumbnailPlaceholder extends StatelessWidget {
-  const _MissingThumbnailPlaceholder();
+/// The tile shown for a clip whose thumbnail is missing: a card-background
+/// tile with a film-slate icon.
+class MissingClipThumbnail extends StatelessWidget {
+  const MissingClipThumbnail({super.key});
 
   @override
   Widget build(BuildContext context) {

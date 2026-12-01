@@ -1,5 +1,5 @@
-// ABOUTME: Imports freely licensed sounds (verified CC0 packs, incompetech's CC BY
-// ABOUTME: music) as Kind 1063 events: catalog, prepare, events, upload, publish.
+// ABOUTME: Imports freely licensed sounds (verified CC0 packs, CC0 and CC BY music)
+// ABOUTME: as Kind 1063 events: catalog, prepare, events, upload, publish.
 
 import 'dart:async';
 import 'dart:convert';
@@ -15,12 +15,15 @@ import 'sound_import/app_sounds.dart';
 import 'sound_import/audio_pipeline.dart';
 import 'sound_import/blossom_client.dart';
 import 'sound_import/cc0_packs.dart';
+import 'sound_import/holizna.dart';
 import 'sound_import/import_state.dart';
 import 'sound_import/incompetech.dart';
+import 'sound_import/loyalty_freak_music.dart';
 import 'sound_import/sound_candidate.dart';
 import 'sound_import/sound_event_builder.dart';
 import 'sound_import/sound_publisher.dart';
 import 'sound_import/source_download.dart';
+import 'sound_import/zip_archive.dart';
 
 const _usage = '''
 Imports freely licensed sounds into Divine's sound library.
@@ -94,7 +97,14 @@ ArgParser _parser() {
   parser.addCommand('catalog')
     ..addOption(
       'source',
-      allowed: ['all', 'cc0', 'incompetech', 'app'],
+      allowed: [
+        'all',
+        'cc0',
+        'incompetech',
+        'app',
+        'loyaltyfreakmusic',
+        'holizna',
+      ],
       defaultsTo: 'all',
     )
     ..addMultiOption(
@@ -201,6 +211,22 @@ Future<void> _catalog(Directory work, ArgResults args) async {
       candidates.addAll(limit == null ? music : music.take(limit));
       stdout.writeln('incompetech: ${music.length} candidates');
     }
+    if (source == 'all' || source == 'loyaltyfreakmusic') {
+      final music = await loadLoyaltyFreakCatalog(
+        client,
+        userAgent: _userAgent,
+      );
+      candidates.addAll(limit == null ? music : music.take(limit));
+      stdout.writeln(
+        'Komiku and Loyalty Freak Music: ${music.length} candidates from '
+        '${loyaltyFreakReleases.length} albums',
+      );
+    }
+    if (source == 'all' || source == 'holizna') {
+      final music = await loadHoliznaCatalog(client, userAgent: _userAgent);
+      candidates.addAll(limit == null ? music : music.take(limit));
+      stdout.writeln('HoliznaCC0: ${music.length} candidates');
+    }
     if (source == 'all' || source == 'app') {
       final manifest = await _getJson(client, appSoundsManifestUrl);
       final shipped = appSoundCandidates(manifest! as Map<String, dynamic>);
@@ -276,20 +302,38 @@ Future<void> _prepare(Directory work, ArgResults args) async {
   try {
     for (final (index, candidate) in batch.indexed) {
       stdout.write('[${index + 1}/${batch.length}] ${candidate.id} ... ');
+      final archiveEntry = candidate.archiveEntry;
       final sourceFile = File(
         '${sources.path}/${_hashText(candidate.id)}'
-        '${_extensionOf(candidate.downloadUrl)}',
+        '${_extensionOf(archiveEntry ?? candidate.downloadUrl)}',
       );
       try {
         if (!sourceFile.existsSync()) {
-          final wait = interval - DateTime.now().difference(lastDownload);
-          if (wait > Duration.zero) await Future<void>.delayed(wait);
-          lastDownload = DateTime.now();
-          await downloader.download(
-            candidate.downloadUrl,
-            sourceFile,
-            userAgent: _userAgent,
-          );
+          // A zip holds a whole album: it is downloaded once, for its first
+          // track, and the album's other tracks are read from that copy.
+          final download = archiveEntry == null
+              ? sourceFile
+              : File('${sources.path}/${_hashText(candidate.downloadUrl)}.zip');
+          if (!download.existsSync()) {
+            final gap = _downloadGap(candidate.downloadUrl, interval);
+            final wait = gap - DateTime.now().difference(lastDownload);
+            if (wait > Duration.zero) await Future<void>.delayed(wait);
+            lastDownload = DateTime.now();
+            await downloader.download(
+              candidate.downloadUrl,
+              download,
+              userAgent: _userAgent,
+            );
+          }
+          if (archiveEntry != null) {
+            // Through a `.part` file, so a run stopped mid-write never leaves
+            // a track that looks extracted.
+            final partial = File('${sourceFile.path}.part');
+            await partial.writeAsBytes(
+              await readZipEntry(download, archiveEntry),
+            );
+            partial.renameSync(sourceFile.path);
+          }
         }
         final sourceSha = await _sha256Of(sourceFile);
         final original = state.preparedFromSource(sourceSha);
@@ -619,9 +663,17 @@ Future<String> _sha256Of(File file) async =>
 
 String _hashText(String text) => sha256.convert(utf8.encode(text)).toString();
 
-String _extensionOf(String url) {
-  final path = Uri.parse(url).path;
-  final name = path.substring(path.lastIndexOf('/') + 1);
+/// How long to wait after the previous download before downloading [url]:
+/// [interval], or OpenGameArt's crawl delay when that is longer and [url] is
+/// on OpenGameArt.
+Duration _downloadGap(String url, Duration interval) =>
+    Uri.parse(url).host == 'opengameart.org' && interval < openGameArtCrawlDelay
+    ? openGameArtCrawlDelay
+    : interval;
+
+/// The lowercase extension of the file [path] or URL names, with its dot.
+String _extensionOf(String path) {
+  final name = path.substring(path.lastIndexOf('/') + 1).split('?').first;
   final dot = name.lastIndexOf('.');
   return dot == -1 ? '' : name.substring(dot).toLowerCase();
 }

@@ -2028,6 +2028,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'پلے لسٹ اسٹیکر، $title کھولتا ہے';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ذکر اسٹیکر، پروفائل کھولتا ہے';
 
@@ -9366,6 +9371,79 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'کیمرہ کے اختیارات چھپائیں';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'کیمرہ کی ترتیبات کھولیں';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'ترتیبات';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'کیمرہ کی ترتیبات';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ایکسپوژر';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'چمک';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'ایکسپوژر لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'ہر کلپ میں چمک ایک جیسی رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'فوکس';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'فوکس لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'فوکس کو موجودہ فاصلے پر رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'وائٹ بیلنس';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'روشنی';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'خودکار';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'بلب';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'فلورسنٹ';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'دن کی روشنی';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'ابر آلود';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'وائٹ بیلنس لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'ہر کلپ میں رنگ ایک جیسے رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'صرف خودکار کے ساتھ';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'سب ری سیٹ کریں';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'جب آپ کیمرہ پلٹیں یا بند کریں تو سب کچھ خودکار پر واپس آ جاتا ہے۔';
+
+  @override
   String get videoRecorderStabilizationLabel => 'استحکام';
 
   @override
@@ -11541,6 +11619,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'منتخب آواز کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'منتخب ایفیکٹ کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
+
+  @override
   String get videoEditorFadeSheetTitle => 'فیڈ اِن اور آؤٹ';
 
   @override
@@ -12115,6 +12197,27 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'یہ ابھی ویب ایڈریس نہیں ہے۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'پلے لسٹ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'میری ساری ترکیبیں';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'عنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'اپنی عوامی فہرستوں میں سے ایک منتخب کریں۔ دیکھنے والے اسٹیکر کو ٹیپ کر کے اسے کھولتے ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ابھی کوئی عوامی فہرست نہیں۔ آپ کے پروفائل کی عوامی فہرستیں یہاں نظر آتی ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'دیکھنے والے نجی فہرستیں نہیں دیکھ سکتے۔ یہاں منتخب کرنے کے لیے اپنے پروفائل میں کسی فہرست کو عوامی کریں۔';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'انٹرایکٹو';

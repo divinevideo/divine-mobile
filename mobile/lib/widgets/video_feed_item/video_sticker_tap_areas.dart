@@ -1,5 +1,5 @@
-// ABOUTME: A playing video's tappable stickers (link, mention, sound, place,
-// ABOUTME: countdown, reply, poll, question and the like), drawn over its frames.
+// ABOUTME: A playing video's tappable stickers (link, mention, playlist, sound,
+// ABOUTME: place, countdown, reply, poll and the like), drawn over its frames.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -14,6 +14,7 @@ import 'package:models/models.dart'
 import 'package:openvine/blocs/countdown_reminder/countdown_reminder_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -37,9 +38,9 @@ typedef VideoStickerOpener = void Function(
 );
 
 /// Opens what [region] on [video] points to: a profile, a hashtag's feed, a
-/// sound, a link through [openVideoLink], a place in a map app, or what the
-/// video replies to; a countdown sets or removes a reminder instead. A poll,
-/// quiz or slider takes votes on its answers instead; see
+/// video list, a sound, a link through [openVideoLink], a place in a map app,
+/// or what the video replies to; a countdown sets or removes a reminder
+/// instead. A poll, quiz or slider takes votes on its answers instead; see
 /// [PollStickerOverlay]. A question, Add yours or replies sticker opens what
 /// its own buttons open; see [InteractiveStickerOverlay].
 void openVideoSticker(
@@ -59,6 +60,20 @@ void openVideoSticker(
       LinkifiedTextNavigation.navigateToProfile(context, region.target);
     case VideoStickerKind.hashtag:
       LinkifiedTextNavigation.navigateToHashtagFeed(context, region.target);
+    case VideoStickerKind.playlist:
+      final list = region.listCoordinate;
+      if (list == null) return;
+      runDetached(
+        context.pushWithVideoPause(
+          CuratedListByAuthorRouteData(
+            pubkey: list.pubkey,
+            listId: list.listId,
+          ).location,
+        ),
+        'open the list of a playlist sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.sound:
       final soundId = region.target.isNotEmpty
           ? region.target
@@ -291,8 +306,12 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   /// Whether a tap on [region] has somewhere to go: a sound sticker that
   /// names no sound of its own needs the video's audio reference, which a
   /// video whose sound was not published for reuse goes without; a poll,
-  /// quiz or slider needs its poll's id, and a look its copy is drawn in.
+  /// quiz or slider needs its poll's id, and a look its copy is drawn in; a
+  /// playlist needs a list of the video author's own, since one of anyone
+  /// else's, under a title the author typed, could pass for theirs.
   bool _opensSomething(VideoStickerRegion region) => switch (region.kind) {
+    VideoStickerKind.playlist =>
+      region.listCoordinate?.pubkey == widget.video.pubkey.toLowerCase(),
     VideoStickerKind.sound =>
       region.target.isNotEmpty || widget.video.audioEventId != null,
     VideoStickerKind.poll || VideoStickerKind.quiz || VideoStickerKind.slider =>
@@ -445,6 +464,9 @@ class _StickerTapArea extends StatelessWidget {
     VideoStickerKind.mention => context.l10n.videoStickerMentionSemanticLabel,
     VideoStickerKind.hashtag => context.l10n.videoStickerHashtagSemanticLabel(
       region.target,
+    ),
+    VideoStickerKind.playlist => context.l10n.videoStickerPlaylistSemanticLabel(
+      region.label ?? '',
     ),
     VideoStickerKind.sound => context.l10n.videoStickerSoundSemanticLabel,
     VideoStickerKind.place => context.l10n.videoStickerPlaceSemanticLabel(

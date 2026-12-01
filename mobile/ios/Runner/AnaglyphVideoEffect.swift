@@ -14,15 +14,18 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
 /// apart the copies are and how far the colours turn red and cyan), `offset`
 /// (0–3: how far the two eyes' copies part, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class AnaglyphVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.anaglyph"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let offset: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     offset = Self.readNumber(params, "offset", fallback: 1, in: 0...3)
     super.init(function: Self.function, source: Self.source)
   }
@@ -36,7 +39,8 @@ final class AnaglyphVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [offset] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [offset] : nil
   }
 
   static let function = "divineAnaglyph"

@@ -3,6 +3,7 @@
 
 import 'package:divine_camera/divine_camera_platform_interface.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
@@ -309,6 +310,18 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
       {'mode': mode.toNativeString()},
     );
     return result ?? false;
+  }
+
+  @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setPictureSettings',
+      settings.toMap(),
+    );
+    if (result == null) return null;
+    return CameraState.fromMap(result);
   }
 
   @override

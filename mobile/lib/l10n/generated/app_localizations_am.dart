@@ -1982,6 +1982,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'የፕሌይሊስት ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'የመጥቀሻ ተለጣፊ፣ መገለጫውን ይከፍታል';
 
   @override
@@ -9145,6 +9150,78 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'የካሜራ አማራጮችን ደብቅ';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'የካሜራ ቅንብሮችን ክፈት';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'ብሩህነት';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'የተጋላጭነት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'የትኩረት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'ትኩረቱን አሁን ባለው ርቀት ያቆያል';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'አምፖል';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'ፍሎረሰንት';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'የቀን ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'ደመናማ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'የነጭ ሚዛን መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'ቀለሞቹን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'በራስ-ሰር ብቻ ይሰራል';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ሁሉም ወደ ራስ-ሰር ይመለሳል።';
+
+  @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';
 
   @override
@@ -11279,6 +11356,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ቀስ ብሎ መግባትና መውጣት';
 
   @override
@@ -11839,6 +11920,27 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'ይህ ገና የድር አድራሻ አይደለም።';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'ፕሌይሊስት';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'ሁሉም የምግብ አዘገጃጀቶቼ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'ርዕስ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'ከይፋዊ ዝርዝሮችዎ አንዱን ይምረጡ። ተመልካቾች ተለጣፊውን ሲነኩት ዝርዝሩ ይከፈታል።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'እስካሁን ይፋዊ ዝርዝር የለም። በመገለጫዎ ላይ ይፋ ያደረጓቸው ዝርዝሮች እዚህ ይታያሉ።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'ተመልካቾች የግል ዝርዝሮችን አያዩም። እዚህ ለመምረጥ በመገለጫዎ ላይ አንዱን ይፋዊ ያድርጉት።';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'መስተጋብራዊ';
