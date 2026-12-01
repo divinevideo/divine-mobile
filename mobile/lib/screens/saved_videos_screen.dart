@@ -31,30 +31,35 @@ class SavedVideosScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final videosRepository = ref.watch(videosRepositoryProvider);
     final bookmarksRepository = ref.watch(bookmarksRepositoryProvider);
-    final nostrService = ref.watch(nostrServiceProvider);
-    final currentUserPubkey = nostrService.publicKey;
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
 
     return Scaffold(
       backgroundColor: context.vineColors.surfaceContainerHigh,
       appBar: const SavedVideosAppBar(),
-      body: BlocProvider<ProfileSavedVideosBloc>(
-        // Re-created when any captured dependency changes identity, so an
-        // account switch cannot leave the grid reading the previous viewer's
-        // bookmarks (see rules/state_management.md).
-        key: ValueKey((
-          videosRepository,
-          bookmarksRepository,
-          currentUserPubkey,
-        )),
-        create: (_) => ProfileSavedVideosBloc(
-          bookmarksRepository: bookmarksRepository,
-          videosRepository: videosRepository,
-          currentUserPubkey: currentUserPubkey,
-          removedVideoIds: videosRepository.removedVideoIds,
-          deletedVideoFilter: videosRepository.isVideoKnownDeleted,
-        )..add(const ProfileSavedVideosSyncRequested()),
-        child: SavedVideosView(userIdHex: currentUserPubkey),
-      ),
+      // The bloc's snapshot is keyed by its owner, so with nobody signed in
+      // there is no list to read.
+      body: currentUserPubkey == null
+          ? const SizedBox.shrink()
+          : BlocProvider<ProfileSavedVideosBloc>(
+              // Re-created when any captured dependency changes identity, so
+              // an account switch cannot leave the grid reading the previous
+              // viewer's bookmarks (see rules/state_management.md).
+              key: ValueKey((
+                videosRepository,
+                bookmarksRepository,
+                currentUserPubkey,
+              )),
+              create: (_) => ProfileSavedVideosBloc(
+                bookmarksRepository: bookmarksRepository,
+                videosRepository: videosRepository,
+                currentUserPubkey: currentUserPubkey,
+                removedVideoIds: videosRepository.removedVideoIds,
+                deletedVideoFilter: videosRepository.isVideoKnownDeleted,
+              )..add(const ProfileSavedVideosSyncRequested()),
+              child: SavedVideosView(userIdHex: currentUserPubkey),
+            ),
     );
   }
 }

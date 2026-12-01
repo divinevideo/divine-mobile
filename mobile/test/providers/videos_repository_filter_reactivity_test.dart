@@ -77,6 +77,15 @@ class _StaticDivineHostFilterVersion extends DivineHostFilterVersion {
   int build() => 0;
 }
 
+class _TestNostrSession extends NostrSession {
+  _TestNostrSession(this._initial);
+
+  final NostrSessionReadiness _initial;
+
+  @override
+  NostrSessionReadiness build() => _initial;
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_FakeVideoEvent());
@@ -238,14 +247,21 @@ void main() {
         });
         when(() => storage.getEventsByIds(any()))
             .thenAnswer((_) async => [event]);
-        var viewer = 'a' * 64;
-        when(() => mockNostrClient.publicKey).thenAnswer((_) => viewer);
+        final owner = 'a' * 64;
+        // The client's key cache stays '' until its key refresh (#8321); the
+        // session knows the signed-in account from the start.
+        when(() => mockNostrClient.publicKey).thenReturn('');
         final container = ProviderContainer(
           overrides: [
             appVersionProvider.overrideWithValue('test'),
             videoLocalStorageProvider.overrideWithValue(storage),
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             nostrServiceProvider.overrideWithValue(mockNostrClient),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                NostrSessionReadiness.identityKnown(pubkey: owner),
+              ),
+            ),
             contentFilterServiceProvider.overrideWithValue(mockContentFilter),
             feedAspectRatioPreferenceServiceProvider.overrideWithValue(
               mockAspectRatio,
@@ -263,7 +279,7 @@ void main() {
         addTearDown(container.dispose);
         final video = VideoEvent(
           id: 'c' * 64,
-          pubkey: viewer,
+          pubkey: owner,
           createdAt: 1770000000,
           timestamp: DateTime.utc(2026),
           content: '',
@@ -276,10 +292,15 @@ void main() {
         final route = await repository.lookupVideoForRouteId(video.id);
         expect(route, isA<VideoRouteFound>());
         expect((route as VideoRouteFound).video.id, video.id);
-        viewer = 'b' * 64;
+        final session = container.read(nostrSessionProvider.notifier);
+        session.update(NostrSessionReadiness.identityKnown(pubkey: 'e' * 64));
+        expect(
+          identical(container.read(videosRepositoryProvider), repository),
+          isTrue,
+        );
         expect(repository.applyContentPreferences([video]), isEmpty);
         expect(service.shouldHideVideo(video), isTrue);
-        viewer = '';
+        session.update(const NostrSessionReadiness.signedOut());
         expect(repository.applyContentPreferences([video]), isEmpty);
         expect(service.shouldHideVideo(video), isTrue);
       },

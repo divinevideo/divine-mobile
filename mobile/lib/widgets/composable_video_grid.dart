@@ -176,37 +176,25 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
 
   /// Pubkey of the signed-in viewer, or `null` when signed out.
   ///
-  /// `NostrClient.publicKey` is a plain cache read that starts empty and is not
-  /// re-refreshed on a miss (#6813), so it cannot be the only source: an owner
-  /// would silently lose the edit/delete affordance whenever the cache is cold.
-  /// [AuthService.currentPublicKeyHex] resolves from the identity, key
-  /// container or profile and is populated far earlier, so it leads and the
-  /// client cache is the fallback — matching `video_providers.dart` and
-  /// `ProfileVideosGrid`.
+  /// From the Nostr session, which knows the account as soon as its identity
+  /// is: `NostrClient.publicKey` is `''` until the client's key refresh and
+  /// notifies nobody when it fills (#6813, #8321), so an owner would lose the
+  /// edit/delete affordance whenever that cache is cold.
   String? _resolveViewerPubkey() {
-    final authService = ref.read(authServiceProvider);
-    // Sign-out queues the client replacement, so the outgoing client can still
-    // hand back its cached key on a rebuild. Neither identity source is
-    // trustworthy until the session itself says it is authenticated.
-    //
     // Read as a bool rather than comparing against `AuthState.authenticated`:
     // naming the enum would mean importing `services/auth_service.dart` into
     // the UI layer, which `check_ui_service_boundary.sh` forbids.
     // `AuthService.isAuthenticated` is defined as exactly that comparison.
-    if (!authService.isAuthenticated) return null;
-
-    final fromAuthService = authService.currentPublicKeyHex;
-    if (fromAuthService != null && fromAuthService.isNotEmpty) {
-      return fromAuthService;
-    }
-    final cached = ref.read(nostrServiceProvider).publicKey;
-    return cached.isEmpty ? null : cached;
+    if (!ref.read(authServiceProvider).isAuthenticated) return null;
+    return ref.read(nostrSessionProvider).signedInPubkey;
   }
 
   @override
   Widget build(BuildContext context) {
-    // Identity gating for UI, so auth state remains the rebuild trigger.
+    // Identity gating for UI: auth state and the session's account are the
+    // rebuild triggers.
     ref.watch(currentAuthStateProvider);
+    ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey));
     return VideoGridFilter(
       videos: widget.videos,
       builder: (context, videos) =>

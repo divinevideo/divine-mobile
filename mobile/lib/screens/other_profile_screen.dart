@@ -89,7 +89,9 @@ class OtherProfileScreen extends ConsumerWidget {
     }
 
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     final followRepository = ref.watch(followRepositoryProvider);
     final identityClaimsRepository = ref.watch(
       identityClaimsRepositoryProvider,
@@ -102,7 +104,7 @@ class OtherProfileScreen extends ConsumerWidget {
       key: ValueKey((
         profileRepository,
         blocklistRepository,
-        nostrClient.publicKey,
+        currentUserPubkey,
         followRepository,
         identityClaimsRepository,
       )),
@@ -110,7 +112,7 @@ class OtherProfileScreen extends ConsumerWidget {
         pubkey: pubkey,
         profileRepository: profileRepository,
         contentBlocklistRepository: blocklistRepository,
-        currentUserPubkey: nostrClient.publicKey,
+        currentUserPubkey: currentUserPubkey,
         followRepository: followRepository,
         identityClaimsRepository: identityClaimsRepository,
       )..add(const OtherProfileLoadRequested()),

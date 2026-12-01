@@ -38,8 +38,9 @@ class FollowFromProfileButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
-    final currentUserPubkey = nostrClient.publicKey;
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
 
     // Watch blocklist version to trigger rebuilds when block/unblock occurs
     ref.watch(blocklistVersionProvider);

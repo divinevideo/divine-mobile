@@ -46,11 +46,14 @@ List<String> filterMyFollowerPubkeys({
     .toList();
 
 /// Filters followers hidden from another user's follower list.
+///
+/// [currentUserPubkey] is `null` when nobody is signed in, and then hides no
+/// one as the viewer.
 List<String> filterOtherFollowerPubkeys({
   required List<String> pubkeys,
   required ContentBlocklistRepository blocklistRepository,
   required bool isFollowingTarget,
-  required String currentUserPubkey,
+  required String? currentUserPubkey,
 }) => pubkeys
     .where(
       (pubkey) =>

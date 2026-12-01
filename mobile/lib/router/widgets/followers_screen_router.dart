@@ -27,10 +27,11 @@ class FollowersScreenRouter extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final nostrClient = ref.watch(nostrServiceProvider);
-    final isCurrentUser = pubkey == nostrClient.publicKey;
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
 
-    if (isCurrentUser) {
+    if (pubkey == viewerPubkey) {
       return MyFollowersScreen(displayName: displayName);
     } else {
       return OthersFollowersScreen(pubkey: pubkey, displayName: displayName);

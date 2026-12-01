@@ -71,15 +71,21 @@ class ProfileActionButtons extends ConsumerWidget {
     final notifySubscriptions = ref.watch(
       notifySubscriptionsRepositoryProvider,
     );
-    final nostrClient = ref.watch(nostrServiceProvider);
-    // Empty rather than null when no signer is attached (the placeholder
-    // LocalKeySigner), so signed-out is an emptiness check.
-    final viewerPubkey = nostrClient.publicKey;
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    // The bell reads the viewer's kind 30000 list and publishes its
+    // replacement, so it waits for a ready signer, not the identity alone.
+    final bellOwnerPubkey = ref.watch(
+      nostrSessionProvider.select(
+        (session) => session.isReadyForActiveClient ? session.pubkey : null,
+      ),
+    );
     // Off until divine-push-service delivers kind 34236 to d=notify
     // subscribers; until then the bell would publish a subscription that
     // never produces a notification.
     final canShowBell =
-        viewerPubkey.isNotEmpty &&
+        bellOwnerPubkey != null &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.newPostNotifications));
 
     // Watch blocklist version to trigger rebuilds when block/unblock occurs
@@ -101,6 +107,7 @@ class ProfileActionButtons extends ConsumerWidget {
         contentBlocklistRepository,
         notifySubscriptions,
         viewerPubkey,
+        bellOwnerPubkey,
         canShowBell,
       )),
       providers: [
@@ -111,12 +118,12 @@ class ProfileActionButtons extends ConsumerWidget {
             consumptionAnalytics: ref.read(consumptionAnalyticsTrackerProvider),
           )..add(const MyFollowingListLoadRequested()),
         ),
-        if (canShowBell)
+        if (bellOwnerPubkey != null && canShowBell)
           BlocProvider(
             create: (_) {
               final cubit = NotifyBellCubit(
                 repository: notifySubscriptions,
-                viewerPubkey: viewerPubkey,
+                viewerPubkey: bellOwnerPubkey,
                 creatorPubkey: userIdHex,
               );
               runDetached(
@@ -216,7 +223,7 @@ class _OtherProfileButtons extends StatelessWidget {
   final String? currentUserPubkey;
   final bool isBlocked;
 
-  /// Whether a [NotifyBellCubit] was provided (requires a signed-in viewer).
+  /// Whether a [NotifyBellCubit] was provided (requires a ready signer).
   final bool canShowBell;
 
   /// Whether the UI may offer interactions targeting this user. False

@@ -734,6 +734,60 @@ void main() {
         expect((lookup as DmWrapFound).isRequest, isTrue);
       },
     );
+
+    test(
+      "resolves a wrap for the signed-in account while the client's key "
+      'cache is still empty',
+      () async {
+        // The client's key cache stays '' until its key refresh (#8321).
+        when(() => mockNostrClient.publicKey).thenReturn('');
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        final follows = _MockFollowRepository();
+        when(() => follows.isInitialized).thenReturn(true);
+        when(
+          () => follows.followingPubkeys,
+        ).thenReturn(const [_ordinaryPeerPubkey]);
+        when(
+          () => follows.followingStream,
+        ).thenAnswer((_) => const Stream<List<String>>.empty());
+
+        await database.conversationsDao.upsertConversation(
+          id: 'cold-key-room',
+          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'cold-key-rumor',
+          conversationId: 'cold-key-room',
+          senderPubkey: _ordinaryPeerPubkey,
+          content: 'Hello while the key cache is cold',
+          createdAt: 100,
+          giftWrapId: 'cold-key-wrap',
+          ownerPubkey: testPubkey,
+        );
+
+        final container = createContainer(
+          readiness: const NostrSessionReadiness.identityKnown(
+            pubkey: testPubkey,
+          ),
+          followRepository: follows,
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(dmRepositoryProvider);
+
+        final lookup = await repository
+            .watchWrapLookup(
+              ownerPubkey: testPubkey,
+              giftWrapId: 'cold-key-wrap',
+            )
+            .first;
+
+        expect(lookup, isA<DmWrapFound>());
+        expect((lookup as DmWrapFound).messageId, equals('cold-key-rumor'));
+      },
+    );
   });
 }
 

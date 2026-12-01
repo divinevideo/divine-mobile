@@ -4,16 +4,24 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/blocs/others_followers/others_followers_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/widgets/profile/follow_from_profile_button.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockMyFollowingBloc extends MockBloc<MyFollowingEvent, MyFollowingState>
     implements MyFollowingBloc {}
@@ -22,7 +30,87 @@ class _MockOthersFollowersBloc
     extends MockBloc<OthersFollowersEvent, OthersFollowersState>
     implements OthersFollowersBloc {}
 
+class _MockContentBlocklistRepository extends Mock
+    implements ContentBlocklistRepository {}
+
 void main() {
+  group(FollowFromProfileButton, () {
+    final viewer = testPubkeyFromSeed(1);
+    final author = testPubkeyFromSeed(2);
+
+    late _MockOthersFollowersBloc othersFollowersBloc;
+    late _MockContentBlocklistRepository blocklist;
+    late MockFollowRepository followRepository;
+
+    setUpAll(() {
+      registerFallbackValue(const OthersFollowersIncrementRequested(''));
+    });
+
+    setUp(() {
+      othersFollowersBloc = _MockOthersFollowersBloc();
+      when(() => othersFollowersBloc.state).thenReturn(
+        const OthersFollowersState(status: OthersFollowersStatus.success),
+      );
+      blocklist = _MockContentBlocklistRepository();
+      when(() => blocklist.hasBlockedUs(any())).thenReturn(false);
+      when(() => blocklist.isBlocked(any())).thenReturn(false);
+      when(() => blocklist.isFollowSevered(any())).thenReturn(false);
+      when(
+        () => blocklist.currentState,
+      ).thenReturn(ContentPolicyState.empty());
+      followRepository = createMockFollowRepository();
+      when(
+        () => followRepository.followWithResult(any()),
+      ).thenAnswer((_) async => FollowOutcome.published);
+    });
+
+    testWidgets('counts the session owner as the new follower while the '
+        'client key cache is still empty', (tester) async {
+      // NostrClient.publicKey stays '' until the client's key refresh.
+      final nostr = createMockNostrService();
+      when(() => nostr.publicKey).thenReturn('');
+
+      await tester.pumpWidget(
+        testMaterialApp(
+          mockNostrService: nostr,
+          nostrSession: NostrSessionReadiness.identityKnown(pubkey: viewer),
+          mockFollowRepository: followRepository,
+          additionalOverrides: [
+            contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+          ],
+          home: Scaffold(
+            body: BlocProvider<OthersFollowersBloc>.value(
+              value: othersFollowersBloc,
+              child: FollowFromProfileButton(
+                pubkey: author,
+                displayName: 'Author',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(
+        find.bySemanticsIdentifier(SemanticIds.profileFollowAction),
+      );
+      await tester.pump();
+
+      final added = verify(
+        () => othersFollowersBloc.add(captureAny()),
+      ).captured;
+      expect(added, hasLength(1));
+      expect(
+        added.single,
+        isA<OthersFollowersIncrementRequested>().having(
+          (event) => event.followerPubkey,
+          'followerPubkey',
+          viewer,
+        ),
+      );
+    });
+  });
+
   group('FollowFromProfileButtonView', () {
     late _MockMyFollowingBloc mockMyFollowingBloc;
     late _MockOthersFollowersBloc mockOthersFollowersBloc;

@@ -54,6 +54,7 @@ import 'package:video_responses_repository/video_responses_repository.dart'
 
 import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
 
@@ -172,10 +173,8 @@ void main() {
       late BlockedCommentFilter filter;
 
       setUp(() {
-        final client = _MockNostrClient();
-        when(() => client.publicKey).thenReturn(owner);
         filter = commentBlockFilter(
-          nostrClient: client,
+          viewerPubkey: () => owner,
           blocklistRepository: blocklistRepository,
           engine: ContentPolicyEngine.defaultRules(),
         );
@@ -192,6 +191,16 @@ void main() {
       test('keeps the comments of authors nobody blocked', () {
         expect(filter(stranger, rootAuthorPubkey: owner), isFalse);
       });
+
+      test("drops a blocked author's comment while no viewer is signed in", () {
+        final signedOut = commentBlockFilter(
+          viewerPubkey: () => null,
+          blocklistRepository: blocklistRepository,
+          engine: ContentPolicyEngine.defaultRules(),
+        );
+
+        expect(signedOut(blocked, rootAuthorPubkey: owner), isTrue);
+      });
     });
   });
 
@@ -199,9 +208,7 @@ void main() {
     test('preserves independent account policy while reviewing own blocks', () {
       final owner = 'a' * 64;
       final author = 'b' * 64;
-      final client = _MockNostrClient();
       final blocks = _MockBlocklistRepository();
-      when(() => client.publicKey).thenReturn(owner);
       when(() => blocks.blockedPubkeysForAccount(owner)).thenReturn({author});
       when(() => blocks.currentState).thenReturn(
         ContentPolicyState(
@@ -213,11 +220,84 @@ void main() {
         ),
       );
       final filter = commentBlockFilter(
-        nostrClient: client,
+        viewerPubkey: () => owner,
         blocklistRepository: blocks,
         engine: ContentPolicyEngine.defaultRules(),
       );
       expect(filter(author, rootAuthorPubkey: owner), isTrue);
+    });
+  });
+
+  group('commentsRepositoryProvider', () {
+    final owner = testPubkeyFromSeed(1);
+    final blocked = testPubkeyFromSeed(2);
+    final address = '34236:$owner:video-d';
+    final rootId = 'e' * 64;
+
+    setUpAll(() => registerFallbackValue(<Filter>[]));
+
+    test("keeps a blocked author's comment on the signed-in owner's own "
+        "video while the client's key cache is still empty", () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final blocklistRepository = ContentBlocklistRepository(
+        prefs: await SharedPreferences.getInstance(),
+      );
+      addTearDown(blocklistRepository.dispose);
+      final listClient = _MockNostrClient();
+      when(() => listClient.publicKey).thenReturn(owner);
+      when(
+        () => listClient.subscribe(any()),
+      ).thenAnswer((_) => const Stream<Event>.empty());
+      await blocklistRepository.syncMuteListsInBackground(listClient, owner);
+      await blocklistRepository.blockUser(blocked, ourPubkey: owner);
+
+      final comment = Event(blocked, 1111, [
+        ['E', rootId],
+        ['A', address],
+        ['K', '34236'],
+        ['P', owner],
+        ['e', rootId],
+        ['k', '34236'],
+        ['p', owner],
+      ], 'nice one');
+      final client = _MockNostrClient();
+      // The client's key cache stays '' until its key refresh (#8321).
+      when(() => client.publicKey).thenReturn('');
+      when(
+        () => client.subscribe(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          onEose: any(named: 'onEose'),
+        ),
+      ).thenAnswer((_) => Stream.value(comment));
+      final container = ProviderContainer(
+        overrides: [
+          nostrServiceProvider.overrideWithValue(client),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              NostrSessionReadiness.identityKnown(pubkey: owner),
+            ),
+          ),
+          funnelcakeApiClientProvider.overrideWithValue(
+            FunnelcakeApiClient(baseUrl: ''),
+          ),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final comments = await container
+          .read(commentsRepositoryProvider)
+          .watchComments(
+            rootEventId: rootId,
+            rootEventKind: 34236,
+            rootAddressableId: address,
+          )
+          .toList();
+
+      expect(comments.map((c) => c.authorPubkey), equals([blocked]));
     });
   });
 
@@ -237,6 +317,7 @@ void main() {
       final client = _MockNostrClient();
       final auth = _MockAuthService();
       when(() => client.publicKey).thenReturn(owner);
+      when(client.resolvePublicKey).thenAnswer((_) async => owner);
       when(() => client.isDisposed).thenReturn(false);
       // The relay does not serve the sheet's publish back yet.
       when(

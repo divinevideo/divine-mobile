@@ -38,7 +38,9 @@ class ProfileFollowingStat extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
 
     if (isOwnProfile) {
@@ -61,14 +63,14 @@ class ProfileFollowingStat extends ConsumerWidget {
           (
             followRepository,
             blocklistRepository,
-            nostrClient.publicKey,
+            currentUserPubkey,
             pubkey,
           ),
         ),
         create: (_) => OthersFollowingBloc(
           followRepository: followRepository,
           contentBlocklistRepository: blocklistRepository,
-          currentUserPubkey: nostrClient.publicKey,
+          currentUserPubkey: currentUserPubkey,
         )..add(OthersFollowingListLoadRequested(pubkey)),
         child: _OthersFollowingStatView(
           pubkey: pubkey,

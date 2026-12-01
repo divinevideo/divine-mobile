@@ -29,7 +29,7 @@ class OthersFollowersBloc
   OthersFollowersBloc({
     required FollowRepository followRepository,
     required ContentBlocklistRepository contentBlocklistRepository,
-    required String currentUserPubkey,
+    required String? currentUserPubkey,
   }) : _followRepository = followRepository,
        _blocklistRepository = contentBlocklistRepository,
        _currentUserPubkey = currentUserPubkey,
@@ -45,7 +45,9 @@ class OthersFollowersBloc
 
   final FollowRepository _followRepository;
   final ContentBlocklistRepository _blocklistRepository;
-  final String _currentUserPubkey;
+
+  /// The signed-in account, or `null` when nobody is signed in.
+  final String? _currentUserPubkey;
 
   /// Whether we follow [targetPubkey], as the follow graph presents it.
   ///

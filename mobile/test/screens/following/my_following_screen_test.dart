@@ -328,6 +328,15 @@ void main() {
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();
         expect(context.read<FollowListSearchBloc>().state.query, 'alice');
+        // The session knows the owner before the client's key refresh, so the
+        // query already reaches the server-side search (#8321).
+        verify(
+          () => mockFollowRepository.searchFollowList(
+            pubkey: currentUserPubkey,
+            query: 'alice',
+            kind: FollowListKind.following,
+          ),
+        ).called(1);
 
         when(() => mockNostrClient.publicKey).thenReturn(currentUserPubkey);
         container.read(version.notifier).state++;

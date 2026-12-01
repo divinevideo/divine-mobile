@@ -216,7 +216,6 @@ VideoEventService videoEventService(Ref ref) {
     feedAspectRatioPreferenceServiceProvider,
   );
   final prefs = ref.watch(sharedPreferencesProvider);
-  final authService = ref.watch(authServiceProvider);
 
   final service = VideoEventService(
     nostrService,
@@ -256,9 +255,7 @@ VideoEventService videoEventService(Ref ref) {
   service.setBlocklistRepository(blocklistRepository);
   service.setLikesRepository(likesRepository);
   service.setContentFilterService(ref.watch(contentFilterServiceProvider));
-  service.setCurrentUserPubkeyProvider(
-    () => authService.currentPublicKeyHex ?? nostrService.publicKey,
-  );
+  service.setCurrentUserPubkeyProvider(() => _signedInViewer(ref));
   service.setModerationLabelService(moderationLabelService);
   service.setDivineHostFilterService(divineHostFilterService);
   service.setProvenanceFilterService(provenanceFilterService);
@@ -987,6 +984,15 @@ VideoLocalStorage videoLocalStorage(Ref ref) {
   return DbVideoLocalStorage(dao: db.nostrEventsDao);
 }
 
+/// The signed-in account, for a filter that runs per video after [ref]'s
+/// provider may have rebuilt.
+///
+/// The session knows the account before the client's key cache fills
+/// (#8321). A replaced provider's Ref can no longer read it, so it reports no
+/// viewer, as a signed-out session does.
+String? _signedInViewer(Ref ref) =>
+    ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null;
+
 /// Provider for VideosRepository instance
 ///
 /// Creates a VideosRepository for loading video feeds with pagination.
@@ -1042,8 +1048,7 @@ VideosRepository videosRepository(Ref ref) {
   final nsfwFilter = createNsfwFilter(
     contentFilterService,
     moderationLabelService: moderationLabelService,
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref),
   );
 
   final repository = VideosRepository(
@@ -1059,15 +1064,13 @@ VideosRepository videosRepository(Ref ref) {
           video,
           divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
-          viewerPubkey:
-              authService.currentPublicKeyHex ?? nostrClient.publicKey,
+          viewerPubkey: _signedInViewer(ref),
         ),
     feedShapeFilter: feedAspectRatioPreference.shouldHideVideo,
     warningLabelsResolver: createNsfwWarnLabels(
       contentFilterService,
       moderationLabelService: moderationLabelService,
-      viewerPubkey: () =>
-          authService.currentPublicKeyHex ?? nostrClient.publicKey,
+      viewerPubkey: () => _signedInViewer(ref),
     ),
     funnelcakeApiClient: funnelcakeClient,
     // The build switch is fixed for the process; the account gate is read per
@@ -1092,8 +1095,7 @@ VideosRepository videosRepository(Ref ref) {
       return (analytics, analytics.privacyGeneration);
     },
     inMemoryFeedCache: InMemoryFeedCache(),
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref),
     seenVideoLookup: clientSeenFilteringEnabled
         ? SeenVideoLookup(
             wasSeenRecently: seenVideosService.wasSeenRecently,

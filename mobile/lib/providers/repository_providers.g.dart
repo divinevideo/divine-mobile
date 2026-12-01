@@ -1262,7 +1262,7 @@ final class DmReactionsRepositoryProvider
 }
 
 String _$dmReactionsRepositoryHash() =>
-    r'a2dd8d3f7631e76cdc9121cfe5e789bf470ab91d';
+    r'5bfc18dc724a213a16bd8028d17e4106aadf3a10';
 
 /// Provider for [FeedTuningRepository] — publishes swipe "more/less like this"
 /// feed-tuning signals.
@@ -1377,7 +1377,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'536750dac594bf85778794ab10ce8310503e7a9f';
+String _$dmRepositoryHash() => r'ac9e666ff8b3ad3b47b9747ec0ef29aad1501edf';
 
 /// Provider for CommentsRepository instance
 ///
@@ -1451,7 +1451,7 @@ final class CommentsRepositoryProvider
 }
 
 String _$commentsRepositoryHash() =>
-    r'c5ea8d0d00a706aedca839f4fd1526bce76fdffd';
+    r'f0b17f1c77290c54547f877f91080ab6a740dfdf';
 
 /// Provider for [CommentModerationRepository]: the moderation video owners
 /// publish for the comments on their videos (NIP-78 kind 30078).

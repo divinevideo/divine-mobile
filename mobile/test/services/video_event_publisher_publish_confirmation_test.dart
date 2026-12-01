@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:creator_sync/creator_sync.dart';
+import 'package:db_client/db_client.dart' show ProfileStatsDao;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show AudioEvent, VideoEvent, audioEventKind;
@@ -36,6 +37,8 @@ class _MockPersonalEventCacheService extends Mock
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockSoundSyncRepository extends Mock implements SoundSyncRepository {}
+
+class _MockProfileStatsDao extends Mock implements ProfileStatsDao {}
 
 class _FakeEvent extends Fake implements Event {}
 
@@ -225,6 +228,34 @@ void main() {
         expect(persistedEvents.map((e) => e.id), equals([signedEvent.id]));
       },
     );
+
+    test("invalidates the signer's cached profile stats while the client's "
+        'key cache is still empty', () async {
+      // The client's key cache stays '' until its key refresh (#8321); the
+      // published event names its author either way.
+      when(() => mockNostrClient.publicKey).thenReturn('');
+      final profileStatsDao = _MockProfileStatsDao();
+      when(() => profileStatsDao.deleteStats(any())).thenAnswer((_) async => 1);
+      final statsPublisher = VideoEventPublisher(
+        uploadManager: mockUploadManager,
+        nostrService: mockNostrClient,
+        authService: mockAuthService,
+        personalEventCache: mockPersonalEventCache,
+        videoEventService: mockVideoEventService,
+        profileStatsDao: profileStatsDao,
+      );
+      final signedEvent = createSignedEvent();
+      stubSigning(signedEvent);
+      stubPublish(signedEvent);
+
+      final result = await statsPublisher.publishDirectUpload(
+        createUpload(),
+        allowVideoReuse: false,
+      );
+
+      expect(result, isTrue);
+      verify(() => profileStatsDao.deleteStats(testPubkey)).called(1);
+    });
 
     test('a failed local cache write does not fail the publish', () async {
       // The video is already live on the relay by this point; losing the

@@ -965,8 +965,14 @@ NotifySubscriptionsRepository notifySubscriptionsRepository(Ref ref) {
 /// confirmed follow changes, independent of which route initiated them.
 final ProviderListenable<NotifySubscriptionsUnfollowCleanup?>
 notifySubscriptionsUnfollowCleanupProvider = Provider.autoDispose((ref) {
-  final ownerPubkey = ref.watch(nostrServiceProvider).publicKey;
-  if (ownerPubkey.isEmpty) return null;
+  // The cleanup unsubscribes by publishing, so it waits for a ready signer.
+  // The client's own key cache fills without notifying anyone (#8321).
+  final ownerPubkey = ref.watch(
+    nostrSessionProvider.select(
+      (session) => session.isReadyForActiveClient ? session.pubkey : null,
+    ),
+  );
+  if (ownerPubkey == null || ownerPubkey.isEmpty) return null;
 
   final cleanup = NotifySubscriptionsUnfollowCleanup(
     followRepository: ref.watch(followRepositoryProvider),
@@ -1091,14 +1097,9 @@ DmReactionsRepository dmReactionsRepository(Ref ref) {
   ref.onDispose(repository.clearCredentials);
 
   final nostrService = ref.watch(nostrServiceProvider);
-  final isReady = ref.watch(nostrSessionProvider).isReadyForActiveClient;
-  if (!isReady) {
-    repository.clearCredentials();
-    return repository;
-  }
-
-  final publicKey = nostrService.publicKey;
-  if (publicKey.isEmpty) {
+  final session = ref.watch(nostrSessionProvider);
+  final publicKey = session.pubkey;
+  if (!session.isReadyForActiveClient || publicKey == null) {
     repository.clearCredentials();
     return repository;
   }
@@ -1198,7 +1199,13 @@ DmRepository dmRepository(Ref ref) {
         follows.followingStream.startWith(initialFollowing),
         (_, following) {
           final hidden = blocks.dmHiddenPubkeysForAccount(owner);
-          if (hidden == null || nostrService.publicKey != owner) return null;
+          // A replaced repository's Ref can no longer read the session, so its
+          // audience stays pending.
+          if (hidden == null ||
+              !ref.mounted ||
+              ref.read(nostrSessionProvider).signedInPubkey != owner) {
+            return null;
+          }
           return (
             hidden: hidden.map((key) => key.toLowerCase()).toSet(),
             followed: following.map((key) => key.toLowerCase()).toSet(),
@@ -1284,34 +1291,32 @@ DmRepository dmRepository(Ref ref) {
   // signer is ready. The subscription is auth-session-scoped (not inbox-
   // scoped) so DMs are ingested even when the user never visits /inbox.
   // See docs/plans/2026-04-05-dm-scaling-fix-design.md and #2931.
-  if (session.isReadyForActiveClient) {
-    final publicKey = nostrService.publicKey;
-    if (publicKey.isNotEmpty) {
-      final signer = nostrService.signer;
-      final messageService = NIP17MessageService(
-        signer: signer,
-        senderPublicKey: publicKey,
-        nostrService: nostrService,
-        sendPolicy: ref.read(dmSendPolicyProvider),
-        isOffline: dmSendConnectivityIsOffline,
-      );
+  final publicKey = session.pubkey;
+  if (session.isReadyForActiveClient && publicKey != null) {
+    final signer = nostrService.signer;
+    final messageService = NIP17MessageService(
+      signer: signer,
+      senderPublicKey: publicKey,
+      nostrService: nostrService,
+      sendPolicy: ref.read(dmSendPolicyProvider),
+      isOffline: dmSendConnectivityIsOffline,
+    );
 
-      repository.setCredentials(
-        userPubkey: publicKey,
-        signer: signer,
-        messageService: messageService,
-      );
-      // Open the gift-wrap subscription for the whole authenticated
-      // session. Bounded by
-      // `since: (newestWireSyncedAt ?? newestSyncedAt) - 2d` and isolate
-      // decrypt so cold start stays cheap regardless of lifetime DM count.
-      unawaited(repository.startListening());
-      // Self-advertise the user's NIP-17 kind-10050 DM inbox relay list when
-      // absent, so compliant senders deliver where divine reads. Recorded only
-      // once the advertised relay serves it, so it retries until that relay
-      // does — never blocks login. See #4974, #8433.
-      unawaited(repository.ensureDmRelayListPublished());
-    }
+    repository.setCredentials(
+      userPubkey: publicKey,
+      signer: signer,
+      messageService: messageService,
+    );
+    // Open the gift-wrap subscription for the whole authenticated
+    // session. Bounded by
+    // `since: (newestWireSyncedAt ?? newestSyncedAt) - 2d` and isolate
+    // decrypt so cold start stays cheap regardless of lifetime DM count.
+    unawaited(repository.startListening());
+    // Self-advertise the user's NIP-17 kind-10050 DM inbox relay list when
+    // absent, so compliant senders deliver where divine reads. Recorded only
+    // once the advertised relay serves it, so it retries until that relay
+    // does — never blocks login. See #4974, #8433.
+    unawaited(repository.ensureDmRelayListPublished());
   }
 
   return repository;
@@ -1339,7 +1344,10 @@ CommentsRepository commentsRepository(Ref ref) {
     nostrClient: nostrClient,
     funnelcakeApiClient: funnelcakeClient,
     blockFilter: commentBlockFilter(
-      nostrClient: nostrClient,
+      // Read per comment. A replaced repository's Ref can no longer read the
+      // session, so it reports no viewer and keeps no own-video exception.
+      viewerPubkey: () =>
+          ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null,
       blocklistRepository: blocklistRepository,
       engine: ref.watch(contentPolicyEngineProvider),
     ),
@@ -1349,17 +1357,17 @@ CommentsRepository commentsRepository(Ref ref) {
 }
 
 /// The comments filter: drops the authors [engine] blocks for the signed-in
-/// account of [nostrClient], except that account's own blocks on its own
-/// video, see [isOwnBlockOnOwnVideo].
+/// account [viewerPubkey] returns, except that account's own blocks on its
+/// own video, see [isOwnBlockOnOwnVideo]. A `null` viewer has no own video.
 BlockedCommentFilter commentBlockFilter({
-  required NostrClient nostrClient,
+  required String? Function() viewerPubkey,
   required ContentBlocklistRepository blocklistRepository,
   required ContentPolicyEngine engine,
 }) => (pubkey, {rootAuthorPubkey}) {
   if (isOwnBlockOnOwnVideo(
     authorPubkey: pubkey,
     rootAuthorPubkey: rootAuthorPubkey,
-    viewerPubkey: nostrClient.publicKey,
+    viewerPubkey: viewerPubkey() ?? '',
     blocklistRepository: blocklistRepository,
   )) {
     // On their own video the owner's block is comment moderation: the

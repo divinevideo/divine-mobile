@@ -30,7 +30,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     required ProfileRepository profileRepository,
     required this.pubkey,
     required ContentBlocklistRepository contentBlocklistRepository,
-    required String currentUserPubkey,
+    required String? currentUserPubkey,
     required FollowRepository followRepository,
     IdentityClaimsRepository? identityClaimsRepository,
   }) : _profileRepository = profileRepository,
@@ -52,7 +52,10 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
 
   final ProfileRepository _profileRepository;
   final ContentBlocklistRepository _blocklistRepository;
-  final String _currentUserPubkey;
+
+  /// The signed-in account, or `null` when none is known; `null` lets the
+  /// blocklist repository fall back to its own key for the self-block guard.
+  final String? _currentUserPubkey;
   final FollowRepository _followRepository;
   final IdentityClaimsRepository? _identityClaimsRepository;
 

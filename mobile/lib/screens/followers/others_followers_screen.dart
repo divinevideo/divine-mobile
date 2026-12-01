@@ -37,16 +37,26 @@ class OthersFollowersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
-    final nostrClient = ref.watch(nostrServiceProvider);
+    final currentUserPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
     final profileRepository = ref.watch(profileRepositoryProvider);
 
     return MultiBlocProvider(
       providers: [
+        // Re-created when the viewer changes, so a viewer that arrives after
+        // mount still reaches the bloc that filters by it.
         BlocProvider(
+          key: ValueKey((
+            followRepository,
+            blocklistRepository,
+            currentUserPubkey,
+            pubkey,
+          )),
           create: (_) => OthersFollowersBloc(
             followRepository: followRepository,
             contentBlocklistRepository: blocklistRepository,
-            currentUserPubkey: nostrClient.publicKey,
+            currentUserPubkey: currentUserPubkey,
           )..add(OthersFollowersListLoadRequested(pubkey)),
         ),
         BlocProvider(
