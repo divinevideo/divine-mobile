@@ -345,6 +345,15 @@ void main() {
         expect(dayWith(params()).hashCode, equals(dayWith(params()).hashCode));
       });
 
+      test('hashes equal params equally whatever their key order', () {
+        // These two keys have the same string hash.
+        final a = dayWith({'field57902': 1, 'field62394': 2});
+        final b = dayWith({'field62394': 2, 'field57902': 1});
+
+        expect(a, equals(b));
+        expect(a.hashCode, equals(b.hashCode));
+      });
+
       test('rejects params that are not JSON', () {
         expect(
           () => dayWith({
@@ -366,6 +375,7 @@ void main() {
           }),
           throwsArgumentError,
         );
+        expect(() => dayWith({'ratio': double.nan}), throwsArgumentError);
       });
 
       test('reads params that are not JSON as empty when parsing', () {

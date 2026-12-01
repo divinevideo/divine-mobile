@@ -22,17 +22,24 @@ final _hasOffset = RegExp(
 ///
 /// Throws an [ArgumentError] when [json] holds anything that is not JSON: a
 /// map key that is not a string, or a value other than a map, list, string,
-/// number, bool or null.
+/// finite number, bool or null.
 Map<String, Object?> freezeJsonObject(Map<String, Object?> json) =>
     tryFreezeJsonObject(json) ??
     (throw ArgumentError.value(json, 'json', 'is not a JSON object'));
 
 /// Like [freezeJsonObject], but returns `null` instead of throwing.
 Map<String, Object?>? tryFreezeJsonObject(Map<Object?, Object?> json) {
-  final copy = <String, Object?>{};
-  for (final MapEntry(:key, :value) in json.entries) {
+  final keys = <String>[];
+  for (final key in json.keys) {
     if (key is! String) return null;
-    final (ok, frozen) = _freezeJson(value);
+    keys.add(key);
+  }
+  // Equatable folds map keys with equal hashes in insertion order, so a fixed
+  // order keeps equal maps hashing equally.
+  keys.sort();
+  final copy = <String, Object?>{};
+  for (final key in keys) {
+    final (ok, frozen) = _freezeJson(json[key]);
     if (!ok) return null;
     copy[key] = frozen;
   }
@@ -41,7 +48,9 @@ Map<String, Object?>? tryFreezeJsonObject(Map<Object?, Object?> json) {
 
 (bool, Object?) _freezeJson(Object? value) {
   switch (value) {
-    case null || String() || num() || bool():
+    case null || String() || bool():
+      return (true, value);
+    case final num number when number.isFinite:
       return (true, value);
     case final Map<Object?, Object?> map:
       final frozen = tryFreezeJsonObject(map);
