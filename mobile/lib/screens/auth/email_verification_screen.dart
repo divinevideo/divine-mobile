@@ -320,12 +320,7 @@ class _EmailVerificationScreenState
       );
       return;
     }
-    _cubit.startPolling(
-      deviceCode: pending.deviceCode,
-      verifier: pending.verifier,
-      email: pending.email,
-      newlyRegistered: pending.ownerPublicKeyHex == null,
-    );
+    _startPollingSaved(pending);
   }
 
   /// Initialize token mode, checking for persisted data for auto-login.
@@ -360,12 +355,7 @@ class _EmailVerificationScreenState
 
       // This route now completes via the auth listener, like restored polling.
       _isTokenMode = false;
-      _cubit.startPolling(
-        deviceCode: pending.deviceCode,
-        verifier: pending.verifier,
-        email: pending.email,
-        newlyRegistered: pending.ownerPublicKeyHex == null,
-      );
+      _startPollingSaved(pending);
     } else {
       Log.info(
         'No persisted verification data, using standard token mode',
