@@ -20,7 +20,9 @@
       "state": "done",
       "onTime": true,
       "completedAt": "2026-11-21T17:00:00Z",
-      "params": {}
+      "params": {},
+      "current": 3,
+      "target": 3
     },
     {
       "day": 3,
@@ -29,7 +31,9 @@
       "state": "done",
       "onTime": true,
       "completedAt": "2026-11-22T17:00:00Z",
-      "params": {}
+      "params": {},
+      "current": 5,
+      "target": 5
     },
     {
       "day": 4,

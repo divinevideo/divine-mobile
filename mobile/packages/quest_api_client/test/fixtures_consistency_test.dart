@@ -96,5 +96,36 @@ void main() {
         });
       });
     }
+
+    test('carry counts for a counted quest in every state', () {
+      const names = [
+        'progress_active.json',
+        'progress_completed.json',
+        'progress_expired.json',
+        'progress_unknown_quest.json',
+      ];
+      final fixtures = {
+        for (final name in names)
+          name: QuestProgress.fromJson(loadFixture(name))!,
+      };
+      final counted = {
+        for (final progress in fixtures.values)
+          for (final day in progress.days)
+            if (day.target != null) day.questId,
+      };
+      expect(counted, isNotEmpty);
+      for (final MapEntry(key: name, value: progress) in fixtures.entries) {
+        for (final day in progress.days.where(
+          (d) => counted.contains(d.questId),
+        )) {
+          final where = '$name day ${day.day}';
+          expect(day.target, isNotNull, reason: '$where has no target');
+          expect(day.current, isNotNull, reason: '$where has no current');
+          if (day.state == QuestDayState.done) {
+            expect(day.current, equals(day.target), reason: where);
+          }
+        }
+      }
+    });
   });
 }
