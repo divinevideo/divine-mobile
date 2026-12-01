@@ -6,8 +6,7 @@ import 'package:nostr_sdk/nostr_sdk.dart' show SignerRequestRefusedException;
 import 'package:openvine/services/nip07_service.dart';
 import 'package:openvine/services/nip07_types.dart';
 
-const _pubkey =
-    '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd';
+import '../helpers/test_pubkeys.dart';
 
 /// How the fake extension answers every encrypt and decrypt call.
 enum _Answer {
@@ -68,7 +67,7 @@ class _Extension extends NostrExtension {
   final bool supportsEncryption;
 
   @override
-  Future<String> getPublicKey() async => _pubkey;
+  Future<String> getPublicKey() async => syntheticTestPubkey;
 
   @override
   NIP04? get nip04 => supportsEncryption ? _Nip04(answer!) : null;
@@ -87,10 +86,12 @@ void main() {
     }
 
     final operations = <String, Future<String?> Function(Nip07Service)>{
-      'encryptMessage': (s) => s.encryptMessage(_pubkey, 'hi'),
-      'decryptMessage': (s) => s.decryptMessage(_pubkey, 'ct'),
-      'nip44EncryptMessage': (s) => s.nip44EncryptMessage(_pubkey, 'hi'),
-      'nip44DecryptMessage': (s) => s.nip44DecryptMessage(_pubkey, 'ct'),
+      'encryptMessage': (s) => s.encryptMessage(syntheticOtherTestPubkey, 'hi'),
+      'decryptMessage': (s) => s.decryptMessage(syntheticOtherTestPubkey, 'ct'),
+      'nip44EncryptMessage': (s) =>
+          s.nip44EncryptMessage(syntheticOtherTestPubkey, 'hi'),
+      'nip44DecryptMessage': (s) =>
+          s.nip44DecryptMessage(syntheticOtherTestPubkey, 'ct'),
     };
 
     for (final operation in operations.entries) {

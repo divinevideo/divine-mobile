@@ -10,7 +10,7 @@ import 'package:keycast_flutter/src/models/exceptions.dart';
 import 'package:keycast_flutter/src/rpc/keycast_rpc.dart';
 
 const _peer =
-    '3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d';
+    'deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef';
 
 KeycastRpc _rpc(http.Response Function() respond) => KeycastRpc(
   nostrApi: 'https://login.divine.video/api/nostr',
