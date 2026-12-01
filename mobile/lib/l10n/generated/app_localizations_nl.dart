@@ -2040,6 +2040,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Playliststicker, opent $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Vermeldingssticker, opent het profiel';
 
@@ -11675,6 +11680,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'In- en uitfaden voor geselecteerd geluid instellen';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'In- en uitfaden voor geselecteerd effect instellen';
+
+  @override
   String get videoEditorFadeSheetTitle => 'In- en uitfaden';
 
   @override
@@ -12300,6 +12309,27 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Dat is nog geen webadres.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Al mijn recepten';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titel';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Kies een van je openbare lijsten. Kijkers tikken op de sticker om hem te openen.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Nog geen openbare lijsten. Lijsten die je op je profiel openbaar maakt, verschijnen hier.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Kijkers zien geen privélijsten. Maak er een openbaar op je profiel om hem hier te kiezen.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactief';

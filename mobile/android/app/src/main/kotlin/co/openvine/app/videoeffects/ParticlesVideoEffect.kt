@@ -24,6 +24,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * sideways, to the left below 0 and to the right above it). The particles move
  * with the time since the effect started, so they follow the same path in the
  * preview and in the export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
  */
 class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -49,6 +50,8 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
 
     private val intensity = intensityOf(params)
 
+    private val fade = EffectFade.of(params)
+
     private val scale = numberOf(params, "size", 1f, 0.5f, 2.5f)
 
     private val speed = numberOf(params, "speed", 1f, 0.1f, 3f)
@@ -62,6 +65,7 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
         shader.setFloat("uScale", scale)
         shader.setFloat("uSpeed", speed)
         shader.setFloat("uWind", wind)
+        shader.setFloat("uFade", fade.at(effectTimeUs))
     }
 
     companion object {
@@ -78,6 +82,8 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
         // its 33.33, which keeps its values small enough for 32-bit floats to
         // land within a thousandth of the exact result. The heart, the lens
         // and the star are Inigo Quilez's `sdHeart`, `sdVesica` and `sdStar5`.
+        // A fade leaves `uIntensity`, which cells hold a particle, as it is and
+        // fades every particle by `uFade`, so none pops in or out.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uTime;
@@ -85,6 +91,7 @@ uniform float uStyle;
 uniform float uScale;
 uniform float uSpeed;
 uniform float uWind;
+uniform float uFade;
 
 vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -384,7 +391,7 @@ void main() {
     vec3 g = hash3(id + 17.0);
     vec2 d = fract(q) - (0.25 + 0.5 * h.xy);
     d.x -= look.z * sin(t * (0.6 + 0.6 * g.x) + 6.2832 * g.y);
-    float alpha = 0.55 + 0.45 * depth;
+    float alpha = (0.55 + 0.45 * depth) * uFade;
     if (style == 1) {
       color = confetti(color, d, h, g, alpha, t);
     } else if (style == 2) {

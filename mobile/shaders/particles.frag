@@ -40,6 +40,10 @@ uniform float uSpeed;
 // third of the shorter side a second at most.
 uniform float uWind;
 
+// How far the particles show as the effect fades in and out, 0 to 1. A fade
+// leaves which cells hold a particle as it is, so none pops in or out.
+uniform float uFade;
+
 uniform sampler2D uTexture;
 
 out vec4 fragColor;
@@ -348,7 +352,7 @@ void main() {
     vec3 g = hash3(id + 17.0);
     vec2 d = fract(q) - (0.25 + 0.5 * h.xy);
     d.x -= look.z * sin(t * (0.6 + 0.6 * g.x) + 6.2832 * g.y);
-    float alpha = 0.55 + 0.45 * depth;
+    float alpha = (0.55 + 0.45 * depth) * uFade;
     if (style == 1) {
       color = confetti(color, d, h, g, alpha, t);
     } else if (style == 2) {

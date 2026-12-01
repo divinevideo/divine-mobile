@@ -20,6 +20,7 @@ import pro_video_editor
 /// drift, as a share of the default; 0 holds them still). The stripes move with
 /// the time since the effect started, so they are in the same place in the
 /// preview and in the export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class WindowLightVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.windowLight"
@@ -32,6 +33,7 @@ final class WindowLightVideoEffect: ShaderVideoEffect {
   private static let slantLength = 1.0965856
 
   private let intensity: Double
+  private let fade: EffectFade
   private let slant: [Double]
   private let slat: Double
   private let color: [Double]
@@ -39,6 +41,7 @@ final class WindowLightVideoEffect: ShaderVideoEffect {
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     let angle = Self.readNumber(params, "angle", fallback: Self.angle, in: -60...60)
     let turn = Self.turn(degrees: angle)
     // The slats run across this direction; its length sets their spacing.
@@ -58,7 +61,8 @@ final class WindowLightVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0
       ? [intensity, Double(effectTimeUs) / 1_000_000] + slant + [slat] + color + [speed] : nil
   }
 

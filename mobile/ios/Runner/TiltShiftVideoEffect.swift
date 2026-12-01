@@ -17,17 +17,20 @@ import pro_video_editor
 /// lies, as a share of the height from the top, or of the width from the left
 /// for an upright band), `width` (0.2–3: how wide the band and the ramp are, 1
 /// by default) and `orientation` (1 for an upright band, 0 for one across).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class TiltShiftVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.tiltShift"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let focus: Double
   private let band: Double
   private let vertical: Bool
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     focus = Self.readNumber(params, "focus", fallback: 0.5, in: 0...1)
     band = Self.readNumber(params, "width", fallback: 1, in: 0.2...3)
     vertical = (params["orientation"] as? NSNumber)?.intValue == 1
@@ -43,7 +46,8 @@ final class TiltShiftVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, focus, band, vertical ? 1 : 0] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity, focus, band, vertical ? 1 : 0] : nil
   }
 
   static let function = "divineTiltShift"

@@ -2080,6 +2080,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Naklejka z playlistą, otwiera $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Naklejka ze wzmianką, otwiera profil';
 
@@ -11852,6 +11857,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ustaw zgłaśnianie i wyciszanie wybranego dźwięku';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ustaw płynne pojawianie się i znikanie wybranego efektu';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Zgłaśnianie i wyciszanie';
 
   @override
@@ -12481,6 +12490,28 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'To jeszcze nie jest adres strony.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlista';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample =>
+      'Wszystkie moje przepisy';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tytuł';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Wybierz jedną ze swoich publicznych list. Widzowie stukają w naklejkę, żeby ją otworzyć.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Nie masz jeszcze publicznych list. Tu pojawią się listy, które upublicznisz w swoim profilu.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Widzowie nie widzą prywatnych list. Upublicznij jedną w swoim profilu, żeby wybrać ją tutaj.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktywne';

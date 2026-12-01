@@ -22,7 +22,9 @@ import pro_video_editor
 /// the middle bulges out), `centerX` and `centerY` (0–1: where the bulge sits,
 /// as shares of the width from the left and of the height from the top; the
 /// middle by default) and `size` (0.3–1.5: the radius, as a share of half the
-/// diagonal).
+/// diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the bulge from
+/// flat at the start of the effect's window and flatten it back at its end;
+/// see ``EffectFade``.
 final class FisheyeVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.fisheye"
@@ -37,6 +39,7 @@ final class FisheyeVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   private let scale: Double
   private let center: [Double]
   private let radius: Double
+  private let fade: EffectFade
 
   init(params: [String: Any]) {
     let intensity = min(
@@ -44,6 +47,7 @@ final class FisheyeVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     scale = Self.maxScale * intensity
     center = ShaderVideoEffect.readCenter(params)
     radius = ShaderVideoEffect.readNumber(params, "size", fallback: 1, in: 0.3...1.5)
+    fade = EffectFade.read(params)
   }
 
   /// Registers the effect for exports and for the editor preview.
@@ -53,17 +57,18 @@ final class FisheyeVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   }
 
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
-    bulge(frame.image)
+    bulge(frame.image, effectTimeUs: frame.effectTimeUs)
   }
 
   func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
     -> CIImage
   {
-    bulge(image)
+    bulge(image, effectTimeUs: effectTimeUs)
   }
 
-  private func bulge(_ image: CIImage) -> CIImage {
+  private func bulge(_ image: CIImage, effectTimeUs: Int64) -> CIImage {
     let extent = image.extent
+    let scale = self.scale * fade.at(effectTimeUs)
     guard scale > 0, !extent.isEmpty, !extent.isInfinite else { return image }
     // Every pixel samples closer to the centre, so the clamp only keeps the
     // edge pixels from blending with the transparency outside the frame.

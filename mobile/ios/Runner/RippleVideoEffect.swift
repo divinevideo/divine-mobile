@@ -22,17 +22,20 @@ import pro_video_editor
 /// the default; 0 holds them still). The rings move with the time since the
 /// effect started, so they are in the same place in the preview and in the
 /// export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class RippleVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.ripple"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let center: [Double]
   private let spacing: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     center = Self.readCenter(params)
     spacing = Self.readNumber(params, "spacing", fallback: 1, in: 0.4...3)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...2)
@@ -48,7 +51,8 @@ final class RippleVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0
       ? [intensity, Double(effectTimeUs) / 1_000_000] + center + [spacing, speed] : nil
   }
 

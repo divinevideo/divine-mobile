@@ -1963,6 +1963,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Oynatma listesi çıkartması, $title listesini açar';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Bahsetme çıkartması, profili açar';
 
@@ -11536,6 +11541,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili ses için yavaş giriş ve çıkışı ayarla';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Seçili efekt için yavaş giriş ve çıkışı ayarla';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Yavaş giriş ve çıkış';
 
   @override
@@ -12157,6 +12166,27 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Bu henüz bir web adresi değil.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Oynatma listesi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Tüm tariflerim';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Başlık';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Herkese açık listelerinden birini seç. İzleyenler çıkartmaya dokunup listeyi açar.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Henüz herkese açık liste yok. Profilinde herkese açık yaptığın listeler burada görünür.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'İzleyenler özel listeleri göremez. Burada seçmek için profilinde birini herkese açık yap.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Etkileşimli';

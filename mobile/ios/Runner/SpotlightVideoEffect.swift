@@ -18,16 +18,19 @@ import pro_video_editor
 /// wander, as a share of the default; 0 holds them still). The lights move with
 /// the time since the effect started, so they follow the same path in the
 /// preview and in the export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class SpotlightVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.spotlight"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let spread: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     spread = Self.readNumber(params, "size", fallback: 1, in: 0.5...2)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...3)
     super.init(function: Self.function, source: Self.source)
@@ -42,7 +45,8 @@ final class SpotlightVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, Double(effectTimeUs) / 1_000_000] + [spread, speed] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity, Double(effectTimeUs) / 1_000_000] + [spread, speed] : nil
   }
 
   static let function = "divineSpotlight"

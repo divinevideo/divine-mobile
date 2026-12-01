@@ -392,6 +392,24 @@ void main() {
         ]);
       });
 
+      test('keeps the fades of an edited effect, which the timeline sets', () {
+        final faded = vhs.withFades(
+          fadeIn: const Duration(milliseconds: 500),
+          fadeOut: const Duration(seconds: 1),
+        );
+        final cubit = buildCubit()
+          ..syncApplied([faded, vignette])
+          ..startEditing(effectId: 'vhs')
+          ..selectType(EditorEffectType.swirl)
+          ..setIntensity(0.9);
+        addTearDown(cubit.close);
+
+        final edited = cubit.confirm().effects.first;
+        expect(edited.type, EditorEffectType.swirl);
+        expect(edited.fadeIn, const Duration(milliseconds: 500));
+        expect(edited.fadeOut, const Duration(seconds: 1));
+      });
+
       test('removes an edited effect dialed down to no intensity', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs, vignette])

@@ -2028,6 +2028,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'پلے لسٹ اسٹیکر، $title کھولتا ہے';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ذکر اسٹیکر، پروفائل کھولتا ہے';
 
@@ -11624,6 +11629,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'منتخب آواز کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'منتخب ایفیکٹ کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
+
+  @override
   String get videoEditorFadeSheetTitle => 'فیڈ اِن اور آؤٹ';
 
   @override
@@ -12248,6 +12257,27 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'یہ ابھی ویب ایڈریس نہیں ہے۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'پلے لسٹ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'میری ساری ترکیبیں';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'عنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'اپنی عوامی فہرستوں میں سے ایک منتخب کریں۔ دیکھنے والے اسٹیکر کو ٹیپ کر کے اسے کھولتے ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ابھی کوئی عوامی فہرست نہیں۔ آپ کے پروفائل کی عوامی فہرستیں یہاں نظر آتی ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'دیکھنے والے نجی فہرستیں نہیں دیکھ سکتے۔ یہاں منتخب کرنے کے لیے اپنے پروفائل میں کسی فہرست کو عوامی کریں۔';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'انٹرایکٹو';

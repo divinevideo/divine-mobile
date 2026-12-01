@@ -106,6 +106,7 @@ class VideoRecorderBlocState extends Equatable {
     this.recordingLockedForNavigation = false,
     this.editorNavigationInProgress = false,
     this.remoteRecordPauseCount = 0,
+    this.libraryRevision = 0,
     this.baseZoomLevel = 1.0,
     this.snappedTo1x = false,
     this.lastRawZoom = 1.0,
@@ -355,6 +356,11 @@ class VideoRecorderBlocState extends Equatable {
   /// and closing it must not resume control under the one still open.
   final int remoteRecordPauseCount;
 
+  /// Incremented when the persisted clip library changes under the open
+  /// recorder by something other than its own takes, such as discarding the
+  /// autosaved session, so a view previewing the library reads it again.
+  final int libraryRevision;
+
   /// True while any sheet over the preview has paused remote record control.
   ///
   /// Kept apart from whether remote control is on: those sheets can open
@@ -597,6 +603,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? recordingLockedForNavigation,
     bool? editorNavigationInProgress,
     int? remoteRecordPauseCount,
+    int? libraryRevision,
     double? baseZoomLevel,
     bool? snappedTo1x,
     double? lastRawZoom,
@@ -680,6 +687,7 @@ class VideoRecorderBlocState extends Equatable {
           editorNavigationInProgress ?? this.editorNavigationInProgress,
       remoteRecordPauseCount:
           remoteRecordPauseCount ?? this.remoteRecordPauseCount,
+      libraryRevision: libraryRevision ?? this.libraryRevision,
       baseZoomLevel: baseZoomLevel ?? this.baseZoomLevel,
       snappedTo1x: snappedTo1x ?? this.snappedTo1x,
       lastRawZoom: lastRawZoom ?? this.lastRawZoom,
@@ -756,6 +764,7 @@ class VideoRecorderBlocState extends Equatable {
     recordingLockedForNavigation,
     editorNavigationInProgress,
     remoteRecordPauseCount,
+    libraryRevision,
     baseZoomLevel,
     snappedTo1x,
     lastRawZoom,

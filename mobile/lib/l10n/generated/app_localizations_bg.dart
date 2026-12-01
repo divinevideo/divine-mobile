@@ -2057,6 +2057,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Стикер с плейлист, отваря $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Стикер със споменаване, отваря профила';
 
@@ -11722,6 +11727,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задаване на плавно усилване и заглушаване за избрания звук';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Задаване на плавно появяване и изчезване за избрания ефект';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Плавно усилване и заглушаване';
 
   @override
@@ -12356,6 +12365,27 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Това още не е уеб адрес.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Плейлист';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Всичките ми рецепти';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Заглавие';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Избери един от публичните си списъци. Зрителите докосват стикера, за да го отворят.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Още няма публични списъци. Тук се появяват списъците, които направиш публични в профила си.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Зрителите не виждат частните списъци. Направи един от тях публичен в профила си, за да го избереш тук.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Интерактивни';

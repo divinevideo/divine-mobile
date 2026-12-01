@@ -29,7 +29,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * [HitLook]): where it hits, how far the ring travels or how large the cone is,
  * how hard the picture rattles and punches in, and how far the ring splits the
  * colours. The Dart side times the hits, on the beat, once or again and again;
- * see [BassHits] for how they play out.
+ * see [BassHits] for how they play out. `fadeInUs`, `fadeOutUs` and
+ * `durationUs` soften the hits towards the ends of the effect's window, at
+ * each moment by as far as it has faded; see [EffectFade].
  */
 class BassHitVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -48,9 +50,11 @@ class BassHitVideoEffect(private val style: Style, params: Map<String, Any?>) :
 
     private val hitUs = BassHits.hitOf(params, BassHits.HIT_US)
 
+    private val fade = EffectFade.of(params)
+
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val age = BassHits.ageOf(hitsUs, hitUs, BassHits.HIT_US, effectTimeUs)
-        shader.setFloat("uIntensity", if (age == null) 0f else intensity)
+        shader.setFloat("uIntensity", if (age == null) 0f else intensity * fade.at(effectTimeUs))
         shader.setFloat("uAge", age ?: 0f)
         shader.setFloat("uStyle", style.shaderValue)
         shader.setFloat("uReach", look.reach)

@@ -2023,6 +2023,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Spellisteklistermärke, öppnar $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Omnämnandeklistermärke, öppnar profilen';
 
@@ -11626,6 +11631,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ange intoning och uttoning för valt ljud';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ange intoning och uttoning för vald effekt';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intoning och uttoning';
 
   @override
@@ -12253,6 +12262,27 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Det är inte en webbadress än.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Spellista';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Alla mina recept';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titel';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Välj en av dina offentliga listor. Tittare trycker på klistermärket för att öppna den.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Inga offentliga listor än. Listor du gör offentliga i din profil visas här.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Tittare ser inte privata listor. Gör en offentlig i din profil för att välja den här.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktiva';

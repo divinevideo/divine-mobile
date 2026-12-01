@@ -187,12 +187,14 @@ class TimelineOverlayItem extends Equatable {
   /// `null` for non-sound items.
   final AudioSource? audioSource;
 
-  /// How long a sound item fades in from silence. [Duration.zero] for
-  /// non-sound items and sounds that start at full volume.
+  /// How long a sound item fades in from silence, or an effect item from
+  /// nothing. [Duration.zero] for other items and for sounds and effects that
+  /// start at full strength.
   final Duration fadeIn;
 
-  /// How long a sound item fades out to silence. [Duration.zero] for
-  /// non-sound items and sounds that stop at full volume.
+  /// How long a sound item fades out to silence, or an effect item to
+  /// nothing. [Duration.zero] for other items and for sounds and effects that
+  /// stop at full strength.
   final Duration fadeOut;
 
   /// How many seconds of its audio source a sound item plays per second of
@@ -240,7 +242,7 @@ class TimelineOverlayItem extends Equatable {
   /// clears this. Always `false` for sounds and captions.
   final bool runsToVideoEnd;
 
-  /// Whether a sound item fades in or out at all.
+  /// Whether a sound or effect item fades in or out at all.
   bool get hasFade => fadeIn > Duration.zero || fadeOut > Duration.zero;
 
   /// Whether this is a clip detached onto the canvas, which carries a sound

@@ -18,10 +18,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into neon), `width` (0.5–3: how wide the glow reaches, as a
  * share of the default), `single` (1 to glow in one colour rather than the
  * picture's own) and `color` (that colour, as an ARGB integer).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class NeonEdgesVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val width = numberOf(params, "width", 1f, 0.5f, 3f)
 
@@ -30,7 +33,7 @@ class NeonEdgesVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGME
     private val color = colorOf(params, "color", 0xFF00E5FF)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uWidth", width)
         shader.setFloat("uSingle", single)
         shader.setFloats("uColor", color)

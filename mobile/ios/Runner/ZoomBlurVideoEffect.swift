@@ -16,19 +16,23 @@ import pro_video_editor
 /// as shares of the width from the left and of the height from the top; the
 /// middle by default) and, for an effect on the beat, `beatsUs`: the beats, in
 /// microseconds after the effect's start. On the beat the streaks only show on
-/// each hit and fade out over half a second; see ``BlurHits``.
+/// each hit and fade out over half a second; see ``BlurHits``. `fadeInUs`,
+/// `fadeOutUs` and `durationUs` lengthen the streaks from none at the start of
+/// the effect's window and shorten them back at its end; see ``EffectFade``.
 final class ZoomBlurVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.zoomBlur"
 
   private let intensity: Double
   private let beatsUs: [Int64]?
+  private let fade: EffectFade
   private let center: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     center = Self.readCenter(params)
     beatsUs = BlurHits.beats(params)
+    fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -41,8 +45,9 @@ final class ZoomBlurVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    let strength = BlurHits.strength(
-      intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
+    let strength =
+      BlurHits.strength(intensity: intensity, beatsUs: beatsUs, effectTimeUs: effectTimeUs)
+      * fade.at(effectTimeUs)
     return strength > 0 ? [strength] + center : nil
   }
 

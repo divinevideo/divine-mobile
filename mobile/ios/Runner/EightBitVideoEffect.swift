@@ -17,16 +17,19 @@ import pro_video_editor
 /// the picture turns into pixel art), `size` (0.5–4: how large the pixels are,
 /// as a share of the default) and `levels` (2–15: how many shades red and green
 /// each take; blue takes three sevenths as many).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class EightBitVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.eightBit"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let pixel: Double
   private let levels: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     pixel = Self.readNumber(params, "size", fallback: 1, in: 0.5...4)
     levels = Self.readNumber(params, "levels", fallback: 7, in: 2...15).rounded()
     super.init(function: Self.function, source: Self.source)
@@ -41,7 +44,8 @@ final class EightBitVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [pixel, levels] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [pixel, levels] : nil
   }
 
   static let function = "divineEightBit"

@@ -99,6 +99,13 @@ final class VideoRecorderRemoteStateRefreshRequested
   const VideoRecorderRemoteStateRefreshRequested();
 }
 
+/// The persisted clip library changed under the open recorder by something
+/// other than its own takes, such as discarding the autosaved session, which
+/// deletes the clips only that session held.
+final class VideoRecorderLibraryChanged extends VideoRecorderEvent {
+  const VideoRecorderLibraryChanged();
+}
+
 /// Cycles flash mode `off → torch → auto → off`.
 final class VideoRecorderFlashToggled extends VideoRecorderEvent {
   const VideoRecorderFlashToggled();

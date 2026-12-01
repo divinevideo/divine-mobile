@@ -2050,6 +2050,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker de playlist, abre $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker de mención, abre el perfil';
 
@@ -11739,6 +11744,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Establecer el fundido de entrada y salida del sonido seleccionado';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Establecer el fundido de entrada y salida del efecto seleccionado';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fundido de entrada y salida';
 
   @override
@@ -12370,6 +12379,27 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Eso todavía no es una dirección web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Todas mis recetas';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Título';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Elegí una de tus listas públicas. Al tocar el sticker, se abre.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Todavía no tenés listas públicas. Acá aparecen las listas que hacés públicas en tu perfil.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Nadie más ve tus listas privadas. Hacé pública una en tu perfil para elegirla acá.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactivos';

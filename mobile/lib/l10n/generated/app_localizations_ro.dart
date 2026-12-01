@@ -2081,6 +2081,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker cu playlist, deschide $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker cu menționare, deschide profilul';
 
@@ -11859,6 +11864,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Setează intrarea și ieșirea treptată pentru sunetul selectat';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Setează intrarea și ieșirea treptată pentru efectul selectat';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intrare și ieșire treptată';
 
   @override
@@ -12490,6 +12499,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Încă nu e o adresă web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Toate rețetele mele';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titlu';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Alege una dintre listele tale publice. Cei care se uită ating stickerul și o deschid.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Încă n-ai liste publice. Aici apar listele pe care le faci publice în profilul tău.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Cei care se uită nu văd listele private. Fă una publică în profilul tău ca s-o alegi aici.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';
