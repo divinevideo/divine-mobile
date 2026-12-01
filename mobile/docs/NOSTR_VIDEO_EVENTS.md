@@ -299,8 +299,11 @@ The newer kinds:
   list mark, as a pill like a link's. The editor offers only the creator's
   public lists, whose videos a viewer can see, and starts the title as the
   list's name; the creator can change it. A tap opens the list by its author
-  and d-tag, so a renamed or edited list still opens. It adds no other tag to
-  the post.
+  and d-tag, so a renamed or edited list still opens. Divine's player opens
+  only a list whose pubkey is the video's author: the title is free text, so
+  a list of anyone else's could pass for the creator's own. A playlist that
+  names someone else's list still shows in the frames, without a button. It
+  adds no other tag to the post.
 - `countdown` shows its title over the date and time it ends, which stay
   true in every client. Divine's player draws it again with the time left in
   place of the date, ticking each second, and its date again once it is over;

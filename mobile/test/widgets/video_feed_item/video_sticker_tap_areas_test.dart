@@ -72,8 +72,13 @@ VideoEvent _video(
   nostrEventTags: tags,
 );
 
+/// The video's own author, whose lists a playlist sticker may open.
 const _listAuthor =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+/// Someone other than the video's author; a point on the curve.
+const _otherListAuthor =
+    'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
 const _playlist = VideoStickerRegion(
   kind: VideoStickerKind.playlist,
@@ -854,6 +859,33 @@ void main() {
         await tester.pump();
 
         expect(find.byType(SocialStickerView), findsOneWidget);
+      });
+
+      testWidgets('no button for a playlist of a list by someone else', (
+        tester,
+      ) async {
+        // The video's author did not write this list, yet the pill could
+        // show any title over it.
+        const othersList = VideoStickerRegion(
+          kind: VideoStickerKind.playlist,
+          target: '30005:$_otherListAuthor:all:recipes',
+          centerX: 0.5,
+          centerY: 0.7,
+          width: 0.4,
+          height: 0.05,
+          style: 'light',
+          label: 'All my recipes',
+        );
+        await pump(tester, [othersList]);
+
+        expect(
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoStickerPlaylistSemanticLabel('All my recipes'),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('names the list a playlist button opens', (tester) async {

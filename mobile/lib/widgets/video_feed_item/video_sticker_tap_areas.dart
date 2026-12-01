@@ -306,8 +306,12 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   /// Whether a tap on [region] has somewhere to go: a sound sticker that
   /// names no sound of its own needs the video's audio reference, which a
   /// video whose sound was not published for reuse goes without; a poll,
-  /// quiz or slider needs its poll's id, and a look its copy is drawn in.
+  /// quiz or slider needs its poll's id, and a look its copy is drawn in; a
+  /// playlist needs a list of the video author's own, since one of anyone
+  /// else's, under a title the author typed, could pass for theirs.
   bool _opensSomething(VideoStickerRegion region) => switch (region.kind) {
+    VideoStickerKind.playlist =>
+      region.listCoordinate?.pubkey == widget.video.pubkey.toLowerCase(),
     VideoStickerKind.sound =>
       region.target.isNotEmpty || widget.video.audioEventId != null,
     VideoStickerKind.poll || VideoStickerKind.quiz || VideoStickerKind.slider =>
