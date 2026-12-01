@@ -4,15 +4,22 @@
 /// it in the device's local zone, so the same value would mean a different
 /// instant on every device.
 DateTime? parseUtc(Object? value) {
-  if (value is! String || !_hasOffset.hasMatch(value)) return null;
-  final parsed = DateTime.tryParse(value);
-  // The suffix can also match the month and day of a compact date.
-  return parsed != null && parsed.isUtc ? parsed : null;
+  if (value is! String) return null;
+  final match = _timestamp.firstMatch(value);
+  if (match == null) return null;
+  final year = int.parse(match[1]!);
+  final month = int.parse(match[2]!);
+  final day = int.parse(match[3]!);
+  // Validate the local date before applying the offset. The Gregorian leap
+  // year pattern repeats every 400 years, within DateTime's supported range.
+  if (day > DateTime.utc(year % 400, month + 1, 0).day) return null;
+  return DateTime.tryParse(value);
 }
 
-final _hasOffset = RegExp(
-  r'(?:Z|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$',
-  caseSensitive: false,
+final _timestamp = RegExp(
+  r'^([+-]?\d{4,6})-?(0[1-9]|1[0-2])-?(0[1-9]|[12]\d|3[01])'
+  r'[ T](?:[01]\d|2[0-3])(?::?[0-5]\d(?::?[0-5]\d(?:[.,]\d+)?)?)?'
+  r' ?(?:[zZ]|[+-](?:[01]\d|2[0-3]):?[0-5]\d)$',
 );
 
 /// Returns an unmodifiable deep copy of a JSON object.

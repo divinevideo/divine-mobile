@@ -46,7 +46,7 @@ class QuestAward extends Equatable {
   /// Parses one entry of the progress response's `awards`.
   ///
   /// Returns `null` for an unknown kind, a malformed event id or coordinate,
-  /// or a missing timestamp.
+  /// or a missing or invalid timestamp.
   static QuestAward? fromJson(Object? json) {
     if (json is! Map<String, Object?>) return null;
     final kind = _kindFromWire(json['kind']);

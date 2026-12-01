@@ -87,6 +87,37 @@ void main() {
 
         expect(QuestAward.fromJson(json), isNull);
       });
+
+      test(
+        'rejects out-of-range dates and times instead of rolling them over',
+        () {
+          final award = _awards(
+            loadFixtureMap('progress_completed.json'),
+          ).first;
+          for (final timestamp in [
+            '2026-02-30T12:00:00Z',
+            '2026-02-29T12:00:00+01:00',
+            '2024-02-29T24:30:00Z',
+            '2024-13-01T12:00:00Z',
+          ]) {
+            expect(
+              QuestAward.fromJson({...award, 'awardedAt': timestamp}),
+              isNull,
+              reason: timestamp,
+            );
+          }
+        },
+      );
+
+      test('normalizes a valid leap-day timestamp with an offset', () {
+        final award = _awards(loadFixtureMap('progress_completed.json')).first;
+        final parsed = QuestAward.fromJson({
+          ...award,
+          'awardedAt': '2024-02-29T23:30:00-01:00',
+        });
+
+        expect(parsed?.awardedAt, equals(DateTime.utc(2024, 3, 1, 0, 30)));
+      });
     });
   });
 

@@ -129,7 +129,7 @@ The example shows one day. A real body has all 30.
   - `awardEventId`: the kind 8 event id.
   - `badgeCoordinate`: `30009:<issuer hex>:<d>`.
   - `awardedAt`: when the award was published.
-- **Timestamps.** ISO-8601 with `Z` or a `±hh:mm` offset, such as `2026-11-20T13:00:00Z`. The app reads a timestamp without an offset as absent, because it would otherwise mean a different instant on every device.
+- **Timestamps.** ISO-8601 with `Z` or a `±hh:mm` offset, such as `2026-11-20T13:00:00Z`. The app ignores timestamps with invalid dates, invalid times, or missing offsets. An award with an unreadable timestamp is dropped.
 
 ## Rules
 
