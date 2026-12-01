@@ -24,7 +24,7 @@ part 'my_following_state.dart';
 ///
 /// Uses [FollowRepository.watchMyFollowingCached] for stale-while-revalidate:
 /// cached pubkeys are served immediately ([isRefreshing] = true) while the
-/// live stream catches up.
+/// repository refresh runs. The indicator clears when the refresh ends.
 ///
 /// Filters out blocked users before emitting state.
 class MyFollowingBloc extends Bloc<MyFollowingEvent, MyFollowingState>
@@ -218,6 +218,9 @@ class MyFollowingBloc extends Bloc<MyFollowingEvent, MyFollowingState>
           );
         },
       );
+      if (!emit.isDone && state.isRefreshing) {
+        emitIfOpen(state.copyWith(isRefreshing: false));
+      }
     } catch (e, stackTrace) {
       Log.error(
         'Failed to listen to following stream: $e',
@@ -253,18 +256,12 @@ class MyFollowingBloc extends Bloc<MyFollowingEvent, MyFollowingState>
   /// [_onRepositoryUpdated] — the single source of post-edit reactivity — so
   /// the button reflects the new state immediately and optimistically.
   ///
-  /// We deliberately do NOT re-dispatch [MyFollowingListLoadRequested] here.
-  /// That re-load re-read [FollowRepository.watchMyFollowingCached], whose
-  /// stale-while-revalidate cache served a pre-edit disk snapshot first and
-  /// reverted the button (#5144). The repository invalidates that cache on
-  /// mutation, so the next load (on the next mount) is fresh.
+  /// The repository stream applies the edit without another mount-time load.
   ///
   /// Before the edit we set [MyFollowingState.hasLocalFollowEdit] so that an
-  /// already-in-flight mount-time load (its revalidation read can still
-  /// resolve with the relay-lagged pre-edit list) defers to the repository
-  /// instead of reverting the button — see [_onLoadRequested] — and so the
-  /// feed badge can tell a follow made from it apart from one that predates
-  /// the item.
+  /// in-flight load uses the current repository list when ranking a queued
+  /// snapshot. The feed badge also uses the flag to identify follows made
+  /// through it.
   ///
   /// Edits run concurrently, so a tap on one row while another row's contact
   /// list is still publishing is not lost (#10784). [FollowRepository] queues
