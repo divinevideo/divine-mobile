@@ -17,6 +17,7 @@ import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:pro_video_editor/core/models/video/editor_video_model.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -380,6 +381,7 @@ void main() {
 
         // No Image.file should appear
         expect(find.byType(Image), findsNothing);
+        expect(find.byType(MissingClipThumbnail), findsNothing);
       });
 
       testWidgets('loads library thumbnail on init', (tester) async {
@@ -685,6 +687,21 @@ void main() {
 
         expect(find.byKey(ValueKey(videoThumb)), findsOne);
         expect(find.byKey(ValueKey(discardedThumb)), findsNothing);
+      });
+
+      // Enabled but blank, the button would look like an empty library.
+      testWidgets('shows the missing-thumbnail tile when no clip in the '
+          'library has a thumbnail yet', (tester) async {
+        when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+          (_) async => [
+            libraryVideoClip(id: 'no-thumb', recordedAt: DateTime(2026)),
+          ],
+        );
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MissingClipThumbnail), findsOne);
       });
 
       testWidgets('opens the library when no clip in it has a thumbnail yet', (

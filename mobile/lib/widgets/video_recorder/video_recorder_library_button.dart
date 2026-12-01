@@ -233,6 +233,12 @@ class _VideoRecorderLibraryButtonState
                                       .round(),
                               placeholder: const SizedBox.shrink(),
                             )
+                          // The library holds clips of this type, but none
+                          // with a thumbnail on disk. Without the tile the
+                          // button would look like an empty library; session
+                          // clips need none, their badge shows the count.
+                          : hasClips && count == 0
+                          ? const MissingClipThumbnail()
                           : const SizedBox.shrink(),
                     ),
                   ),
