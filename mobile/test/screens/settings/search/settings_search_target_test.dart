@@ -180,6 +180,95 @@ void main() {
         expect(_tintAlpha(tester), greaterThan(0));
       });
 
+      testWidgets('drops the tint when its element moves to another '
+          'control', (tester) async {
+        Widget page({required bool showInserted}) => MaterialApp(
+          theme: VineTheme.theme,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: SettingsSearchDestination(
+                setting: 'revealed',
+                child: SettingsSearchList(
+                  children: [
+                    if (showInserted)
+                      const SettingsSearchTarget(
+                        id: 'inserted',
+                        child: SizedBox(height: 64),
+                      ),
+                    const SettingsSearchTarget(
+                      id: 'revealed',
+                      child: SizedBox(height: 64),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        double alphaOf(String id) {
+          final target = find.byWidgetPredicate(
+            (widget) => widget is SettingsSearchTarget && widget.id == id,
+          );
+          final tint = tester.widget<DecoratedBox>(
+            find
+                .descendant(of: target, matching: find.byType(DecoratedBox))
+                .first,
+          );
+          return (tint.decoration as BoxDecoration).color!.a;
+        }
+
+        await tester.pumpWidget(page(showInserted: false));
+        await tester.pump();
+        expect(alphaOf('revealed'), greaterThan(0));
+
+        await tester.pumpWidget(page(showInserted: true));
+        await tester.pump();
+
+        expect(alphaOf('inserted'), 0);
+        expect(alphaOf('revealed'), greaterThan(0));
+      });
+
+      testWidgets('drops the tint while the slot shows another control', (
+        tester,
+      ) async {
+        Widget page({required bool highlighted}) => MaterialApp(
+          theme: VineTheme.theme,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MediaQuery(
+            data: const MediaQueryData(disableAnimations: true),
+            child: Scaffold(
+              body: SettingsSearchDestination(
+                setting: 'target',
+                child: SettingsSearchList(
+                  children: [
+                    SettingsSearchTarget(
+                      id: 'target',
+                      highlighted: highlighted,
+                      child: const SizedBox(height: 64),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(page(highlighted: true));
+        await tester.pump();
+        expect(_tintAlpha(tester), greaterThan(0));
+
+        await tester.pumpWidget(page(highlighted: false));
+        expect(_tintAlpha(tester), 0);
+
+        await tester.pumpWidget(page(highlighted: true));
+        await tester.pump();
+        expect(_tintAlpha(tester), 0);
+      });
+
       testWidgets('leaves other targets plain', (tester) async {
         await tester.pumpWidget(
           _destination('other', const SizedBox(height: 64)),

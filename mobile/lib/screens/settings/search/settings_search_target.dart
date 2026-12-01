@@ -24,10 +24,15 @@ class SettingsSearchTarget extends StatefulWidget {
   const SettingsSearchTarget({
     required this.id,
     required this.child,
+    this.highlighted = true,
     super.key,
   });
   final String id;
   final Widget child;
+
+  /// False while the slot shows a different control than [id] names, so the
+  /// tint is dropped rather than carried onto it.
+  final bool highlighted;
 
   @override
   State<SettingsSearchTarget> createState() => _SettingsSearchTargetState();
@@ -58,12 +63,30 @@ class _SettingsSearchTargetState extends State<SettingsSearchTarget>
       if (!mounted) return;
       // Bounded settings lists mount offscreen controls so the target exists.
       Scrollable.ensureVisible(context, alignment: _revealAlignment);
+      if (!widget.highlighted) return;
       if (MediaQuery.disableAnimationsOf(context)) {
         _highlight.value = 0;
       } else {
         _highlight.forward(from: 0);
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(SettingsSearchTarget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // An unkeyed sibling list can hand this element to another control; the
+    // tint belongs to the control that was revealed, not to the position.
+    final moved =
+        oldWidget.id != widget.id &&
+        SettingsSearchDestination.of(context) != widget.id;
+    if (moved || !widget.highlighted) _clearHighlight();
+  }
+
+  void _clearHighlight() {
+    _highlight
+      ..stop()
+      ..value = 1;
   }
 
   @override

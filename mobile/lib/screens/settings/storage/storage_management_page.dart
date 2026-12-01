@@ -616,6 +616,8 @@ class _LibrarySection extends StatelessWidget {
     final busy =
         status == StorageLibraryStatus.scanning ||
         status == StorageLibraryStatus.cleaning;
+    final showRemoveBroken =
+        status == StorageLibraryStatus.scanned && brokenCount > 0;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -648,7 +650,8 @@ class _LibrarySection extends StatelessWidget {
           // not replay the highlight.
           SettingsSearchTarget(
             id: SettingsSearchItem.settingsStorageScanButton.name,
-            child: status == StorageLibraryStatus.scanned && brokenCount > 0
+            highlighted: !showRemoveBroken,
+            child: showRemoveBroken
                 ? DivineButton(
                     label: l10n.settingsStorageRemoveBrokenButton,
                     type: DivineButtonType.error,
