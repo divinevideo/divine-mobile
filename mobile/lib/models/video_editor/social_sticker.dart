@@ -365,6 +365,30 @@ class SocialStickerData extends Equatable {
     rsvpId: id ?? const Uuid().v4(),
   );
 
+  /// The meta key an RSVP keeps its calendar event's `d` tag under.
+  static const String rsvpIdMetaKey = 'rsvpId';
+
+  /// [saved], an editor's saved state or parameters, with every RSVP's
+  /// calendar event id swapped for the one [newIdOf] gives it, as when a
+  /// draft is copied into a project of its own: published as it was, the
+  /// copy's event would replace the original's and share its RSVPs.
+  static Map<String, dynamic> withNewRsvpIds(
+    Map<String, dynamic> saved,
+    String Function(String id) newIdOf,
+  ) {
+    Object? swap(Object? value) => switch (value) {
+      Map<String, dynamic>() => {
+        for (final MapEntry(:key, value: inner) in value.entries)
+          key: key == rsvpIdMetaKey && inner is String
+              ? newIdOf(inner)
+              : swap(inner),
+      },
+      List<dynamic>() => [for (final item in value) swap(item)],
+      _ => value,
+    };
+    return swap(saved)! as Map<String, dynamic>;
+  }
+
   /// The full hour after a day from [now], where a new countdown starts.
   static DateTime defaultCountdownEnd(DateTime now) {
     final local = now.toLocal();
@@ -882,7 +906,7 @@ class SocialStickerData extends Equatable {
     'chainRoot': ?chainRoot,
     if (kind.takesVideoAnswers && audience.isRestricted)
       'audience': audience.name,
-    'rsvpId': ?rsvpId,
+    rsvpIdMetaKey: ?rsvpId,
   };
 
   /// This sticker with what is given changed.
@@ -1043,7 +1067,7 @@ class SocialStickerData extends Equatable {
       audience: kind.takesVideoAnswers
           ? _draftAudience(meta['audience'])
           : VideoStickerAudience.everyone,
-      rsvpId: text('rsvpId'),
+      rsvpId: text(rsvpIdMetaKey),
     );
   }
 

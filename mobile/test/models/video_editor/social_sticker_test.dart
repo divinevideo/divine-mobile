@@ -495,6 +495,54 @@ void main() {
         );
       });
 
+      test('gets new ids throughout a saved state, one per old id', () {
+        final hashtag = const SocialStickerData(
+          kind: SocialStickerKind.hashtag,
+          hashtag: 'summer',
+        ).toMeta();
+        final saved = <String, dynamic>{
+          'references': {
+            'a': {
+              'exportConfigs': {'meta': rsvp.toMeta()},
+            },
+            'b': {
+              'exportConfigs': {'meta': hashtag},
+            },
+          },
+          'layers': [
+            {
+              'exportConfigs': {'meta': rsvp.toMeta()},
+            },
+          ],
+        };
+
+        final swapped = SocialStickerData.withNewRsvpIds(
+          saved,
+          (id) => 'new-$id',
+        );
+
+        Map<String, dynamic> metaOf(Object? layer) =>
+            ((layer! as Map)['exportConfigs'] as Map)['meta']
+                as Map<String, dynamic>;
+        final references = swapped['references'] as Map<String, dynamic>;
+        final layers = swapped['layers'] as List<dynamic>;
+        expect(
+          SocialStickerData.fromMeta(metaOf(references['a']))?.rsvpId,
+          equals('new-skate-1'),
+        );
+        expect(
+          SocialStickerData.fromMeta(metaOf(layers.single))?.rsvpId,
+          equals('new-skate-1'),
+        );
+        expect(metaOf(references['b']), equals(hashtag));
+        expect(
+          SocialStickerData.fromMeta(
+            metaOf((saved['layers'] as List<dynamic>).single),
+          )?.rsvpId,
+          equals('skate-1'),
+        );
+      });
+
       test('comes back from the tag with the id of its calendar event', () {
         final region = VideoStickerRegion.fromTag([
           'sticker',
