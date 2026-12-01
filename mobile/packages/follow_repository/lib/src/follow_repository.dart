@@ -68,6 +68,17 @@ class _AccountChangedWhileQueuedException
       'while the contact list publish waited';
 }
 
+/// The signed-in user's own follow graph was asked for while no account's
+/// key could be resolved, so an empty answer would read as "nobody".
+class _OwnerUnavailableException implements Exception {
+  const _OwnerUnavailableException();
+
+  @override
+  String toString() =>
+      'OwnerUnavailableException: no signed-in account to read the follow '
+      'graph of';
+}
+
 /// Repository for managing follow relationships.
 /// Single source of truth for follow data.
 ///
@@ -171,17 +182,19 @@ class FollowRepository {
   }
 
   String? _myFollowersOwner;
-  bool _followerWritesStopped = false;
+  final Set<String> _followerWritesStoppedFor = {};
   Future<void>? _followerPersistenceTail;
 
-  /// Stops this session's follower writes before its rows and markers clear.
+  /// Stops follower writes for [owner] before its rows and markers clear.
   ///
   /// Network reads need not finish first: their late results are rejected.
   /// Already-started storage writes drain before account cleanup deletes them.
-  /// Removing an inactive account must not stop the active owner's sync.
+  /// Only [owner] stops, so removing an inactive account must not stop the
+  /// active owner's sync. It reads neither the client's key cache nor the
+  /// signer: cleanup can run before the cache fills, and a write that
+  /// resolves [owner] afterwards must still be refused.
   Future<void> stopFollowerWrites(String owner) async {
-    if (_nostrClient.publicKey != owner) return;
-    _followerWritesStopped = true;
+    _followerWritesStoppedFor.add(owner);
     await _followerPersistenceTail;
   }
 
@@ -691,7 +704,7 @@ class FollowRepository {
 
   bool _isCurrentFollowerOwner(String owner) =>
       !_isDisposed &&
-      !_followerWritesStopped &&
+      !_followerWritesStoppedFor.contains(owner) &&
       _nostrClient.hasKeys &&
       _nostrClient.publicKey == owner;
 
@@ -782,15 +795,15 @@ class FollowRepository {
   ///
   /// Partial full queries only merge: a failed source cannot prove an unfollow.
   Future<void> syncMyFollowers() {
+    final owner = _nostrClient.publicKey;
     if (_isDisposed ||
-        _followerWritesStopped ||
+        _followerWritesStoppedFor.contains(owner) ||
         _myFollowersDao == null ||
         !_nostrClient.hasKeys ||
-        _nostrClient.publicKey.isEmpty ||
+        owner.isEmpty ||
         !(_isConnected?.call() ?? true)) {
       return Future<void>.value();
     }
-    final owner = _nostrClient.publicKey;
     return _myFollowersSyncFuture ??= _withFollowerWrite(
       () => _syncMyFollowers(owner),
     ).whenComplete(() => _myFollowersSyncFuture = null);
@@ -914,8 +927,11 @@ class FollowRepository {
   /// Get an accurate follower count for the current user.
   ///
   /// REST-authoritative, with relay fallback (see [getFollowerStats]).
+  /// Returns 0 without asking any source when no account is signed in.
   Future<int> getMyFollowerCount() async {
-    final count = await getFollowerCount(_nostrClient.publicKey);
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) return 0;
+    final count = await getFollowerCount(owner);
     _cachedMyFollowerCount = count;
     return count;
   }
@@ -928,9 +944,15 @@ class FollowRepository {
   ///
   /// Follows the same progressive-yield pattern as
   /// `VideosRepository.searchVideos`.
+  ///
+  /// Ends without emitting when no account is signed in: an empty snapshot
+  /// would claim the account has no followers.
   Stream<FollowersSnapshot> watchMyFollowers() async* {
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) return;
+
     // Phase 1: Yield cached data immediately (if available)
-    if (_hasMyFollowersCache && _myFollowersOwner == _nostrClient.publicKey) {
+    if (_hasMyFollowersCache && _myFollowersOwner == owner) {
       yield FollowersSnapshot(
         pubkeys: List<String>.unmodifiable(_cachedMyFollowersPubkeys),
         count: _cachedMyFollowerCount,
@@ -1062,6 +1084,8 @@ class FollowRepository {
   /// [CacheResult.live] once the network fetch succeeds, or the fetch's error
   /// if it fails. If the account changes or the repository is disposed before
   /// the result arrives, the stream ends without it; an error can still arrive.
+  /// When no account is signed in, it emits an error, as [streamMyFollowers]
+  /// does, and touches no cache entry.
   ///
   /// Durable relationship rows take precedence over an older CacheSync entry.
   /// They are explicitly stale; only the completed network snapshot is live.
@@ -1076,10 +1100,11 @@ class FollowRepository {
   /// incorrectly tagged as [CacheResult.live] before the real network fetch
   /// had completed, breaking [CacheResult.isLive] semantics.
   Stream<CacheResult<FollowersSnapshot>> watchMyFollowersCached() async* {
-    final owner = _nostrClient.publicKey;
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) throw const _OwnerUnavailableException();
     var deliveredDurable = false;
     final dao = _myFollowersDao;
-    if (dao != null && owner.isNotEmpty) {
+    if (dao != null) {
       try {
         final rows = await dao.followersOf(owner);
         final checkpoint = await _myFollowersSyncState.read(owner);
@@ -1143,10 +1168,15 @@ class FollowRepository {
   /// cross-device kind 3 updates invalidate the [_myFollowingCacheKey] entry
   /// via [_invalidateMyFollowingCache], so the next [watchMyFollowingCached]
   /// read (on a later mount) never serves a pre-mutation snapshot (#5144).
-  Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() {
-    return CacheSync.watchOne<FollowingSnapshot>(
-      key: _myFollowingCacheKey(_nostrClient.publicKey),
-      fetch: () => getOthersFollowing(_nostrClient.publicKey),
+  ///
+  /// When no account is signed in, it emits an error, as
+  /// [streamMyFollowers] does, and touches no cache entry or relay.
+  Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() async* {
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) throw const _OwnerUnavailableException();
+    yield* CacheSync.watchOne<FollowingSnapshot>(
+      key: _myFollowingCacheKey(owner),
+      fetch: () => getOthersFollowing(owner),
       fromJson: FollowingSnapshot.fromJson,
       toJson: (s) => s.toJson(),
       ttl: _profileListCacheTtl,
@@ -2140,6 +2170,7 @@ class FollowRepository {
   /// stream only emits an error when it ends up with *no* followers at all
   /// and at least one source failed, which is the case where the caller
   /// genuinely cannot tell "you have no followers" from "the lookup broke".
+  /// It emits an error, and asks no source, when no account is signed in.
   Stream<List<String>> streamMyFollowers() => Stream.multi((controller) {
     var canceled = false;
     controller.onCancel = () => canceled = true;
@@ -2147,10 +2178,11 @@ class FollowRepository {
     // Closing a picker stops emissions but lets its started reconcile finish.
     // Hold the write lease until persistence settles, even after cancellation.
     Future<void> collect() async {
-      final owner = _nostrClient.publicKey;
       final lease = _reserveFollowerWrite();
       try {
-        if (owner.isNotEmpty && _isCurrentFollowerOwner(owner)) {
+        final owner = await _nostrClient.resolvePublicKey();
+        if (owner == null) throw const _OwnerUnavailableException();
+        if (_isCurrentFollowerOwner(owner)) {
           await _withFollowerPersistence(
             owner,
             () => _myFollowersSyncState.stampFullAttempt(owner, _nowSeconds()),
@@ -2177,11 +2209,6 @@ class FollowRepository {
     String pubkey, {
     Future<void>? beforePersist,
   }) async* {
-    if (pubkey.isEmpty) {
-      yield const [];
-      return;
-    }
-
     final merged = <_FollowerRef>[];
     var lastOrdered = (pubkeys: const <String>[], datedCount: 0);
     Object? lastError;

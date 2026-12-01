@@ -45,7 +45,9 @@ void main() {
     setUp(() {
       mockNostrClient = MockNostrClient();
       mockFunnelcakeApiClient = MockFunnelcakeApiClient();
-      when(() => mockNostrClient.publicKey).thenReturn(testUserPubkey);
+      when(
+        () => mockNostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => testUserPubkey);
       repository = CommentsRepository(nostrClient: mockNostrClient);
     });
 

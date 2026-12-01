@@ -153,6 +153,11 @@ void main() {
     await CacheSync.init(dao: dao);
     mockNostrClient = _MockNostrClient();
     when(() => mockNostrClient.publicKey).thenReturn('current-user');
+    // Resolves what the cache holds, as the client does once it is filled.
+    when(() => mockNostrClient.resolvePublicKey()).thenAnswer((_) async {
+      final key = mockNostrClient.publicKey;
+      return key.isEmpty ? null : key;
+    });
   });
 
   group('FollowRepository.watchMyFollowersCached', () {

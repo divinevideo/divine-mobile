@@ -31,6 +31,7 @@ void main() {
             final address = '$kind:$owner:synthetic';
             final client = _Client();
             when(() => client.publicKey).thenReturn(owner);
+            when(client.resolvePublicKey).thenAnswer((_) async => owner);
             when(() => client.isDisposed).thenReturn(false);
             when(
               () => client.queryEventsDetailed(

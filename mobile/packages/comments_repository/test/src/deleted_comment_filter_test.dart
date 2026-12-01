@@ -47,7 +47,9 @@ void main() {
     setUp(() {
       nostrClient = _MockNostrClient();
       funnelcakeClient = _MockFunnelcakeApiClient();
-      when(() => nostrClient.publicKey).thenReturn(userPubkey);
+      when(
+        () => nostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => userPubkey);
       when(() => nostrClient.publishEvent(any())).thenAnswer((inv) async {
         final event = inv.positionalArguments.first as Event;
         return PublishSuccess(event: event);

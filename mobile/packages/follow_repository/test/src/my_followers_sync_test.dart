@@ -340,6 +340,11 @@ void main() {
       api = _MockApi();
       when(() => client.publicKey).thenReturn(owner);
       when(() => client.hasKeys).thenReturn(true);
+      // Resolves what the cache holds, as the client does once it is filled.
+      when(() => client.resolvePublicKey()).thenAnswer((_) async {
+        final key = client.publicKey;
+        return key.isEmpty ? null : key;
+      });
       when(() => client.queryEvents(any())).thenAnswer((_) async => []);
       when(
         () => client.subscribe(
@@ -1452,6 +1457,59 @@ void main() {
         expect((await MyFollowersSyncState().read(owner)).full, isNull);
         await repository.syncMyFollowers();
         verify(() => client.queryEvents(any())).called(1);
+      },
+    );
+
+    test(
+      'an owner stopped before the client key cache filled stays stopped '
+      'once it fills',
+      () async {
+        // Account cleanup stops the departing owner while the old client may
+        // not have refreshed its key yet.
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        await repository.stopFollowerWrites(owner);
+        when(() => client.publicKey).thenReturn(owner);
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.queryEvents(any())).thenAnswer(
+          (_) async => [contact(first, 100)],
+        );
+
+        await repository.syncMyFollowers();
+
+        expect(dao.rows[owner], isNull);
+        final state = await MyFollowersSyncState().read(owner);
+        expect(state.fullAttempt, isNull);
+        expect(state.full, isNull);
+      },
+    );
+
+    test(
+      'a picker waiting on the owner key when its owner is stopped '
+      'persists nothing for that owner',
+      () async {
+        final resolved = Completer<String?>();
+        when(() => client.publicKey).thenReturn('');
+        when(() => client.hasKeys).thenReturn(false);
+        when(
+          () => client.resolvePublicKey(),
+        ).thenAnswer((_) => resolved.future);
+        when(() => client.queryEvents(any())).thenAnswer(
+          (_) async => [contact(first, 100)],
+        );
+        final collected = repository.streamMyFollowers().toList();
+        await pumpEventQueue();
+
+        await repository.stopFollowerWrites(owner);
+        when(() => client.publicKey).thenReturn(owner);
+        when(() => client.hasKeys).thenReturn(true);
+        resolved.complete(owner);
+        await collected;
+
+        expect(dao.rows[owner], isNull);
+        final state = await MyFollowersSyncState().read(owner);
+        expect(state.fullAttempt, isNull);
+        expect(state.full, isNull);
       },
     );
 

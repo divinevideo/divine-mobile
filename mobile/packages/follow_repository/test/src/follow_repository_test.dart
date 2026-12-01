@@ -218,6 +218,11 @@ void main() {
       // Default nostr client setup
       when(() => mockNostrClient.hasKeys).thenReturn(true);
       when(() => mockNostrClient.publicKey).thenReturn(testCurrentUserPubkey);
+      // Resolves what the cache holds, as the client does once it is filled.
+      when(() => mockNostrClient.resolvePublicKey()).thenAnswer((_) async {
+        final key = mockNostrClient.publicKey;
+        return key.isEmpty ? null : key;
+      });
 
       // Default nostr client subscribe - return empty stream
       when(
@@ -2636,15 +2641,6 @@ void main() {
           );
         },
       );
-
-      test('emits an empty list when not authenticated', () async {
-        when(() => mockNostrClient.publicKey).thenReturn('');
-
-        final emissions = await repository.streamMyFollowers().toList();
-
-        expect(emissions, [<String>[]]);
-        verifyNever(() => mockNostrClient.queryEvents(any()));
-      });
     });
 
     group('watchMyFollowers', () {
