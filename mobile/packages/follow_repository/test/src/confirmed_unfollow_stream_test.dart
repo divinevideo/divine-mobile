@@ -323,7 +323,12 @@ void main() {
         },
       );
     }
-    for (final transition in ['changed account', 'signed out', 'disposed']) {
+    for (final transition in [
+      'changed account',
+      'signed out',
+      'disposing',
+      'disposed',
+    ]) {
       test(
         'ignores a completed read after $transition',
         () async {
@@ -339,11 +344,18 @@ void main() {
             ),
           ).thenAnswer((_) => result.future);
           final pending = repository.refreshFollowingForFeed();
+          final unsubscribe = Completer<void>();
+          Future<void>? disposing;
           switch (transition) {
             case 'changed account':
               when(() => nostrClient.publicKey).thenReturn('c' * 64);
             case 'signed out':
               when(() => nostrClient.hasKeys).thenReturn(false);
+            case 'disposing':
+              when(
+                () => nostrClient.unsubscribe(any()),
+              ).thenAnswer((_) => unsubscribe.future);
+              disposing = repository.dispose();
             case 'disposed':
               await repository.dispose();
           }
@@ -356,8 +368,13 @@ void main() {
             timedOut: false,
             noRelays: false,
           ));
-          expect(await pending, isFalse);
-          expect(repository.followingPubkeys, isEmpty);
+          try {
+            expect(await pending, isFalse);
+            expect(repository.followingPubkeys, isEmpty);
+          } finally {
+            unsubscribe.complete();
+            await disposing;
+          }
         },
       );
     }

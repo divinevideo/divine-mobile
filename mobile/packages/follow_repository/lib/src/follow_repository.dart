@@ -3436,7 +3436,7 @@ class FollowRepository {
   /// arrives as a timeout rather than as an empty answer.
   Future<bool> _refreshCurrentUserContactList() async {
     final pubkey = _nostrClient.publicKey;
-    if (!_nostrClient.hasKeys || pubkey.isEmpty) return false;
+    if (_isDisposed || !_nostrClient.hasKeys || pubkey.isEmpty) return false;
 
     final result = await _nostrClient.queryEventsDetailed(
       [
@@ -3445,9 +3445,9 @@ class FollowRepository {
       requireAllRelaysSettled: true,
       timeout: _contactListReadTimeout,
     );
-    if (!_nostrClient.hasKeys ||
-        _nostrClient.publicKey != pubkey ||
-        _followingSubject.isClosed) {
+    if (_isDisposed ||
+        !_nostrClient.hasKeys ||
+        _nostrClient.publicKey != pubkey) {
       return false;
     }
 
