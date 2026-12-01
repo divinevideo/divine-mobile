@@ -31,9 +31,17 @@ class NostrRemoteResponse {
 
       var id = jsonMap["id"];
       var result = jsonMap["result"];
+      var error = jsonMap["error"];
 
-      if (id != null && id is String && result != null && result is String) {
-        return NostrRemoteResponse(id, result, error: jsonMap["error"]);
+      // NIP-46: the `error` field's "presence indicates an error with the
+      // request", so an error reply without a `result` is still a reply.
+      final hasError = error is String && error.isNotEmpty;
+      if (id is String && (result is String || hasError)) {
+        return NostrRemoteResponse(
+          id,
+          result is String ? result : '',
+          error: hasError ? error : null,
+        );
       }
     }
 
