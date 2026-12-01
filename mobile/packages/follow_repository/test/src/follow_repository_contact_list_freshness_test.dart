@@ -338,6 +338,29 @@ void main() {
       },
     );
 
+    test('the feed can still use follows from a partial read', () async {
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (
+          events: [
+            contactList(createdAt: 2000, follows: [alice]),
+          ],
+          timedOut: true,
+          noRelays: false,
+        ),
+      );
+
+      expect(await repository.refreshFollowingForFeed(), isFalse);
+      expect(repository.followingPubkeys, [alice]);
+    });
+
     test('own Following emits one row per followed pubkey', () async {
       SharedPreferences.setMockInitialValues({});
       final repository = buildRepository();

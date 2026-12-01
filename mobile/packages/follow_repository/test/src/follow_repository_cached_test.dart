@@ -10,6 +10,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../cache_sync/test/fake_cache_dao.dart';
 
@@ -58,32 +59,12 @@ class _TestableFollowRepository extends FollowRepository {
     required super.nostrClient,
     required this.othersFollowersResult,
     required this.othersFollowingResult,
-    this.initialFollowing = const [],
-    this.refreshConclusive = true,
-    this.refreshGate,
     this.myFollowersResult = const [],
     this.myFollowerCountResult = 0,
     this.othersFollowerCountResult = 0,
     Stream<FollowersSnapshot>? myFollowersStream,
   }) : _myFollowersStream = myFollowersStream,
        super(indexerRelayUrls: const []);
-
-  final List<String> initialFollowing;
-  final bool refreshConclusive;
-  final Completer<void>? refreshGate;
-  List<String>? refreshedFollowing;
-  int refreshFollowingCallCount = 0;
-
-  @override
-  List<String> get followingPubkeys => refreshedFollowing ?? initialFollowing;
-
-  @override
-  Future<bool> refreshFollowingForFeed() async {
-    refreshFollowingCallCount++;
-    await refreshGate?.future;
-    refreshedFollowing = othersFollowingResult.pubkeys;
-    return refreshConclusive;
-  }
 
   final List<String> myFollowersResult;
   final int myFollowerCountResult;
@@ -173,6 +154,8 @@ void main() {
       final key = mockNostrClient.publicKey;
       return key.isEmpty ? null : key;
     });
+    when(() => mockNostrClient.hasKeys).thenReturn(true);
+    SharedPreferences.setMockInitialValues({});
   });
 
   group('FollowRepository.watchMyFollowersCached', () {
@@ -312,15 +295,58 @@ void main() {
   });
 
   group('FollowRepository.watchMyFollowingCached', () {
-    test('writes the cache with the profile-list TTL', () async {
-      final repo = _TestableFollowRepository(
+    final owner = 'c' * 64;
+    final local = 'a' * 64;
+    final selected = 'b' * 64;
+
+    setUp(() {
+      when(() => mockNostrClient.publicKey).thenReturn(owner);
+    });
+
+    FollowRepository createRepository() {
+      final repository = FollowRepository(
         nostrClient: mockNostrClient,
-        othersFollowersResult: const [],
-        othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['network'],
-          count: 1,
-        ),
+        indexerRelayUrls: const [],
       );
+      addTearDown(repository.dispose);
+      return repository;
+    }
+
+    void stubRefresh({
+      Completer<void>? gate,
+      List<String> pubkeys = const [],
+      bool timedOut = false,
+    }) {
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async {
+        final queryOwner = mockNostrClient.publicKey;
+        await gate?.future;
+        return (
+          events: [
+            if (pubkeys.isNotEmpty)
+              Event(
+                queryOwner,
+                EventKind.contactList,
+                [
+                  for (final pubkey in pubkeys) ['p', pubkey],
+                ],
+                '',
+                createdAt: 2000,
+              ),
+          ],
+          timedOut: timedOut,
+          noRelays: false,
+        );
+      });
+    }
+
+    test('writes the cache with the profile-list TTL', () async {
+      final repo = createRepository();
 
       await repo.watchMyFollowingCached().drain<void>();
 
@@ -330,63 +356,58 @@ void main() {
     test(
       'refreshes repository state instead of querying another user list',
       () async {
-        final repo = _TestableFollowRepository(
-          nostrClient: mockNostrClient,
-          initialFollowing: const ['local'],
-          othersFollowersResult: const [],
-          othersFollowingResult: const FollowingSnapshot(
-            pubkeys: ['selected'],
-            count: 1,
-          ),
-        );
-        final events = await repo.watchMyFollowingCached().toList();
-        expect(events.single.isLive, isTrue);
-        expect(events.single.data.pubkeys, ['selected']);
-        expect(repo.refreshFollowingCallCount, 1);
-        expect(repo.getOthersFollowingCallCount, 0);
+        final repo = createRepository();
+        stubRefresh(pubkeys: [selected]);
+
+        final result = await repo.watchMyFollowingCached().single;
+
+        expect(result.isLive, isTrue);
+        expect(result.data.pubkeys, [selected]);
+        expect(repo.followingPubkeys, [selected]);
+        verifyNever(() => mockNostrClient.queryEvents(any()));
       },
     );
 
     test('cache replay uses repository membership and remains stale', () async {
+      SharedPreferences.setMockInitialValues({
+        'following_list_$owner': '["$local"]',
+      });
+      when(
+        () => mockNostrClient.subscribe(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+        ),
+      ).thenAnswer((_) => const Stream<Event>.empty());
+      when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
+      final repo = createRepository();
+      await repo.initialize();
       await dao.write(
-        key: 'current-user:my_following',
+        key: '$owner:my_following',
         payload: const FollowingSnapshot(pubkeys: ['disk'], count: 1).toJson(),
       );
       final refreshGate = Completer<void>();
-      final repo = _TestableFollowRepository(
-        refreshGate: refreshGate,
-        nostrClient: mockNostrClient,
-        initialFollowing: const ['local'],
-        othersFollowersResult: const [],
-        othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['selected'],
-          count: 1,
-        ),
-      );
+      stubRefresh(gate: refreshGate, pubkeys: [selected]);
+
       final iterator = StreamIterator(repo.watchMyFollowingCached());
       addTearDown(iterator.cancel);
       expect(await iterator.moveNext(), isTrue);
       expect(iterator.current.isLive, isFalse);
-      expect(iterator.current.data.pubkeys, ['local']);
+      expect(iterator.current.data.pubkeys, [local]);
       refreshGate.complete();
       expect(await iterator.moveNext(), isTrue);
       expect(iterator.current.isLive, isTrue);
-      expect(iterator.current.data.pubkeys, ['selected']);
+      expect(iterator.current.data.pubkeys, [selected]);
       expect(await iterator.moveNext(), isFalse);
     });
 
     test('does not replay an empty list before membership is known', () async {
       await dao.write(
-        key: 'current-user:my_following',
+        key: '$owner:my_following',
         payload: const FollowingSnapshot(pubkeys: ['disk'], count: 1).toJson(),
       );
       final refreshGate = Completer<void>();
-      final repo = _TestableFollowRepository(
-        nostrClient: mockNostrClient,
-        refreshGate: refreshGate,
-        othersFollowersResult: const [],
-        othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
-      );
+      final repo = createRepository();
+      stubRefresh(gate: refreshGate);
       final events = <CacheResult<FollowingSnapshot>>[];
       final subscription = repo.watchMyFollowingCached().listen(events.add);
       addTearDown(subscription.cancel);
@@ -403,19 +424,14 @@ void main() {
     test(
       'inconclusive refresh is stale and does not write the cache',
       () async {
-        final repo = _TestableFollowRepository(
-          nostrClient: mockNostrClient,
-          refreshConclusive: false,
-          othersFollowersResult: const [],
-          othersFollowingResult: const FollowingSnapshot(
-            pubkeys: ['pending'],
-            count: 1,
-          ),
-        );
-        final events = await repo.watchMyFollowingCached().toList();
-        expect(events.single.isLive, isFalse);
-        expect(events.single.data.pubkeys, ['pending']);
-        expect(dao.rawRead('current-user:my_following'), isNull);
+        final repo = createRepository();
+        stubRefresh(pubkeys: [selected], timedOut: true);
+
+        final result = await repo.watchMyFollowingCached().single;
+
+        expect(result.isLive, isFalse);
+        expect(result.data.pubkeys, isEmpty);
+        expect(dao.rawRead('$owner:my_following'), isNull);
       },
     );
 
@@ -424,45 +440,41 @@ void main() {
         'drops a late refresh after ${dispose ? 'disposal' : 'account change'}',
         () async {
           final gate = Completer<void>();
-          final repo = _TestableFollowRepository(
-            nostrClient: mockNostrClient,
-            refreshGate: gate,
-            othersFollowersResult: const [],
-            othersFollowingResult: const FollowingSnapshot(
-              pubkeys: ['old-account'],
-              count: 1,
-            ),
-          );
+          final repo = createRepository();
+          stubRefresh(gate: gate, pubkeys: [selected]);
+
           final results = repo.watchMyFollowingCached().toList();
-          // Wait until the fetch has started before ending this account's scope.
           await pumpEventQueue();
-          expect(repo.refreshFollowingCallCount, 1);
+          verify(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
+          ).called(1);
           if (dispose) {
             await repo.dispose();
           } else {
-            when(() => mockNostrClient.publicKey).thenReturn('another-user');
+            when(() => mockNostrClient.publicKey).thenReturn('d' * 64);
           }
           gate.complete();
+
           expect(await results, isEmpty);
-          expect(dao.rawRead('current-user:my_following'), isNull);
-          if (!dispose) await repo.dispose();
+          expect(repo.followingPubkeys, isEmpty);
+          expect(dao.rawRead('$owner:my_following'), isNull);
         },
       );
     }
 
     test('uses current-user scoped cache key', () async {
-      when(() => mockNostrClient.publicKey).thenReturn('bob');
-      final repo = _TestableFollowRepository(
-        nostrClient: mockNostrClient,
-        othersFollowersResult: const [],
-        othersFollowingResult: const FollowingSnapshot(
-          pubkeys: ['selected'],
-          count: 1,
-        ),
-      );
+      final other = 'd' * 64;
+      when(() => mockNostrClient.publicKey).thenReturn(other);
+      final repo = createRepository();
+
       await repo.watchMyFollowingCached().drain<void>();
-      expect(dao.rawRead('bob:my_following'), isNotNull);
-      expect(dao.rawRead('current-user:my_following'), isNull);
+
+      expect(dao.rawRead('$other:my_following'), isNotNull);
+      expect(dao.rawRead('$owner:my_following'), isNull);
     });
   });
 

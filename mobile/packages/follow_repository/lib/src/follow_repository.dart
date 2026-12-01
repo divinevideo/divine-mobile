@@ -1171,7 +1171,11 @@ class FollowRepository {
     yield* CacheSync.watchOne<FollowingSnapshot>(
       key: _myFollowingCacheKey(owner),
       fetch: () async {
-        if (isCurrentOwner()) refreshed = await refreshFollowingForFeed();
+        if (isCurrentOwner()) {
+          refreshed = await _refreshCurrentUserContactList(
+            forOwnFollowing: true,
+          );
+        }
         return snapshot();
       },
       fromJson: FollowingSnapshot.fromJson,
@@ -3442,13 +3446,12 @@ class FollowRepository {
   /// overwriting. It also bounds what a follow tap costs.
   static const _contactListReadTimeout = Duration(seconds: 3);
 
-  /// Refreshes the selected direct-follow list for display after a settled read.
+  /// Establishes whether the current direct-follow list is safe for a feed read.
   ///
   /// A settled empty relay answer permits an account without a kind 3 to use
   /// badge subscriptions. It does not confirm an unfollow or change
   /// [isFollowingConfirmedByRelay]. Inconclusive reads remain retryable.
-  Future<bool> refreshFollowingForFeed() =>
-      _refreshCurrentUserContactList(forDisplay: true);
+  Future<bool> refreshFollowingForFeed() => _refreshCurrentUserContactList();
 
   /// Re-read our own kind 3 and report whether the answer was conclusive.
   ///
@@ -3464,7 +3467,9 @@ class FollowRepository {
   /// `noRelays` — which is why the detailed form is used, with
   /// `requireAllRelaysSettled` so a relay abandoned by the settle window
   /// arrives as a timeout rather than as an empty answer.
-  Future<bool> _refreshCurrentUserContactList({bool forDisplay = false}) async {
+  Future<bool> _refreshCurrentUserContactList({
+    bool forOwnFollowing = false,
+  }) async {
     final pubkey = _nostrClient.publicKey;
     bool isCurrentOwner() =>
         !_isDisposed &&
@@ -3472,7 +3477,7 @@ class FollowRepository {
         _nostrClient.publicKey == pubkey;
     if (pubkey.isEmpty || !isCurrentOwner()) return false;
 
-    if (forDisplay) {
+    if (forOwnFollowing) {
       await _hydrateLocalFollowing(pubkey);
       if (!isCurrentOwner()) return false;
     }
@@ -3487,8 +3492,8 @@ class FollowRepository {
     if (!isCurrentOwner()) return false;
 
     final conclusive = !result.timedOut && !result.noRelays;
-    // Display reads can trigger confirmed-unfollow cleanup through adoption.
-    if (forDisplay && !conclusive) return false;
+    // Opening the profile list can trigger cleanup only from a settled read.
+    if (forOwnFollowing && !conclusive) return false;
 
     Event? newest;
     for (final event in result.events) {
@@ -3505,7 +3510,9 @@ class FollowRepository {
       // using it only for `content` is what let a stale hydration republish
       // follows the newest event had already dropped (#8266): the `p` tags
       // come from [_publishableFollows], not from this event.
-      final source = forDisplay ? 'following refresh' : 'pre-publish read';
+      final source = forOwnFollowing
+          ? 'following refresh'
+          : 'contact-list read';
       final adopted = _adoptContactList(
         _followsOf(newest, source: source),
         createdAt: newest.createdAt,
@@ -3513,7 +3520,7 @@ class FollowRepository {
         source: source,
         pending: _pendingLocalChange(),
       );
-      if (adopted && forDisplay) {
+      if (adopted && forOwnFollowing) {
         // A later relay subscription may replay this same event and skip it.
         await _saveToLocalStorage(expectedOwner: pubkey);
         if (!isCurrentOwner()) return false;
