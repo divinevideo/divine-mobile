@@ -2,7 +2,11 @@
 
 ### Fixed
 
-- **NIP-46 remote signer after a reconnect**: `NostrRemoteSigner` saves its kind-24133 subscription on each relay, so every new socket is subscribed again, including one the connection manager reopened while the signer was paused. A request whose answer was lost in the drop is sent again once the new socket's subscription is live, at most once per socket. The subscription window follows the newest answer, and auth challenges are forgotten once their request settles (#8101).
+- **NIP-46 remote signer after a reconnect**: `NostrRemoteSigner` saves its kind-24133 subscription on each relay, so every new socket is subscribed again, including one the connection manager reopened while the signer was paused. A request whose answer was lost in the drop is sent again once the new socket's subscription is live, at most once per socket, and a request made while paused whose redial is refused is retried with the transport's backoff. The subscription window follows the newest answer, and auth challenges are forgotten once their request settles (#8101).
+
+### Added
+
+- **`RelayBase.scheduleReconnect` and `WebSocketConnectionManager.scheduleReconnect`**: start the transport's reconnect backoff without a frame to send (#8101).
 
 ### Removed
 

@@ -97,6 +97,9 @@ class TestRelayServer {
   /// client can be caught mid-connect.
   Duration upgradeDelay = Duration.zero;
 
+  /// How many upcoming WebSocket handshakes to refuse with a 503.
+  int rejectUpgrades = 0;
+
   /// While true, REQs are not answered with EOSE until [releaseEose].
   bool holdEose = false;
 
@@ -173,6 +176,13 @@ class TestRelayServer {
   Future<void> _handleRequest(HttpRequest request) async {
     if (!WebSocketTransformer.isUpgradeRequest(request)) {
       request.response.statusCode = HttpStatus.badRequest;
+      await request.response.close();
+      return;
+    }
+
+    if (rejectUpgrades > 0) {
+      rejectUpgrades -= 1;
+      request.response.statusCode = HttpStatus.serviceUnavailable;
       await request.response.close();
       return;
     }

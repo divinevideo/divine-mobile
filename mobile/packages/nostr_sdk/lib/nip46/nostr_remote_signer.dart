@@ -448,7 +448,7 @@ class NostrRemoteSigner extends NostrSigner {
 
   /// Connects [relay] and waits until its saved subscription has been sent,
   /// so anything written after this returns reaches the relay behind the REQ.
-  Future<void> _connect(Relay relay) => relay.connect(
+  Future<bool> _connect(Relay relay) => relay.connect(
     onReplayFailure: (id) => log(
       '[NIP46] could not re-issue subscription $id on '
       '${relay.relayStatus.addr}',
@@ -592,10 +592,18 @@ class NostrRemoteSigner extends NostrSigner {
           '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} disconnected, reconnecting...',
         );
         try {
-          await _connect(relay);
-          log(
-            '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} reconnected',
-          );
+          final connected = await _connect(relay);
+          // A paused signer runs no reconnect loop of its own, so a refused
+          // redial would leave the request waiting for an EOSE that never
+          // comes. The transport's backoff redials, and that EOSE sends it.
+          if (!connected && _isPaused && !_isClosed && relay is RelayBase) {
+            relay.scheduleReconnect();
+          }
+          if (connected) {
+            log(
+              '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} reconnected',
+            );
+          }
         } catch (e) {
           log('[NIP46] sendAndWaitForResult: failed to reconnect relay: $e');
         }
