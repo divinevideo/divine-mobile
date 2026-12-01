@@ -1,6 +1,8 @@
 // Tests for app foreground state provider
 // Ensures videos never play when app is backgrounded
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -134,5 +136,51 @@ void main() {
 
       expect(resumes, equals(1));
     });
+  });
+
+  group('initial lifecycle state', () {
+    testWidgets('starts false when engine lifecycle is already hidden', (
+      tester,
+    ) async {
+      addTearDown(() {
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+      });
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      expect(container.read(appForegroundProvider), isFalse);
+    });
+
+    testWidgets(
+      'starts true on macOS when inactive, and false on iOS when inactive',
+      (tester) async {
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        final macContainer = ProviderContainer();
+        addTearDown(macContainer.dispose);
+        expect(macContainer.read(appForegroundProvider), isTrue);
+
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final iosContainer = ProviderContainer();
+        addTearDown(iosContainer.dispose);
+        expect(iosContainer.read(appForegroundProvider), isFalse);
+
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
   });
 }

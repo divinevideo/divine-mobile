@@ -1,29 +1,71 @@
-// ABOUTME: Tests the publish service AppCompositionRoot builds for
-// ABOUTME: BackgroundPublishBloc retries.
+// ABOUTME: Tests AppCompositionRoot wiring, including background publish
+// ABOUTME: services and keeping AppLifecycleHandler mounted across geo checks
+// ABOUTME: and saved-sound account switches.
 
+import 'dart:async';
+
+import 'package:app_update_repository/app_update_repository.dart';
 import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
+import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:follow_repository/follow_repository.dart';
+import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:openvine/providers/auth_providers.dart';
+import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:notification_repository/notification_repository.dart';
+import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
+import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
+import 'package:openvine/features/appearance/providers/appearance_providers.dart';
+import 'package:openvine/features/appearance/repositories/appearance_repository.dart';
+import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
+import 'package:openvine/notifications/providers/notification_repository_provider.dart';
+import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/account_sync_lifecycle_provider.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/creator_sync_provider.dart';
+import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/email_confirmation_providers.dart';
+import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
-import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/providers/social_providers.dart';
-import 'package:openvine/providers/upload_media_providers.dart';
-import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/providers/sound_requests_providers.dart';
+import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
+import 'package:openvine/services/account_preference_store.dart';
+import 'package:openvine/services/app_badge_service.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/geo_blocking_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
+import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_dm_outbox.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/startup/app_composition_root.dart';
+import 'package:openvine/widgets/app_lifecycle_handler.dart';
+import 'package:openvine/widgets/geo_blocking_gate.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +88,66 @@ class _MockDmRepository extends Mock implements DmRepository {}
 
 class _MockPerformanceMonitoringService extends Mock
     implements PerformanceMonitoringService {}
+
+class _MockAppDatabase extends Mock implements AppDatabase {}
+
+class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
+
+class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _MockContentBlocklistRepository extends Mock
+    implements ContentBlocklistRepository {}
+
+class _MockNotificationRepository extends Mock
+    implements NotificationRepository {}
+
+class _MockPeopleListsRepository extends Mock
+    implements PeopleListsRepository {}
+
+class _MockVideoDmOutbox extends Mock implements VideoDmOutbox {}
+
+class _MockGeoBlockingService extends Mock implements GeoBlockingService {}
+
+class _MockClipLibraryService extends Mock implements ClipLibraryService {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _NoopAppBadgeClearer implements AppBadgeClearer {
+  @override
+  Future<void> clear() async {}
+}
+
+class _NoopVideoPublishNotifier extends VideoPublishNotifier {
+  @override
+  VideoPublishProviderState build() => const VideoPublishProviderState();
+
+  @override
+  Future<void> resumePendingPublishes(BuildContext context) async {}
+}
+
+class _PassThroughInboxGate implements ProtectedMinorInboxGate {
+  @override
+  Stream<void> get changes => const Stream<void>.empty();
+
+  @override
+  void notifyRestrictionChanged() {}
+
+  @override
+  List<DmConversation> filter(
+    List<DmConversation> conversations, {
+    required String userPubkey,
+  }) => conversations;
+}
+
+class _MockEmailConfirmationCubit extends Mock
+    implements EmailConfirmationCubit {}
+
+final _savedSoundsSelector = StateProvider<SavedSoundsService>((_) {
+  throw StateError('must be overridden');
+});
+
+const _testPubkeyHex =
+    'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
 
 void main() {
   group('createBackgroundPublishService', () {
@@ -94,6 +196,254 @@ void main() {
 
         expect(service, isNotNull);
         expect(service!.scheduledPostsRepository, same(repository));
+      },
+    );
+  });
+
+  group(AppCompositionRoot, () {
+    testWidgets(
+      'keeps AppLifecycleHandler mounted across geo check and saved-sounds '
+      'account switch',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          BackgroundActivityManager().onAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+
+        final authService = _MockAuthService();
+        when(() => authService.isAuthenticated).thenReturn(true);
+        when(() => authService.currentPublicKeyHex).thenReturn(_testPubkeyHex);
+        when(
+          () => authService.authStateStream,
+        ).thenAnswer((_) => const Stream<AuthState>.empty());
+
+        final dmRepository = _MockDmRepository();
+        when(() => dmRepository.userPubkey).thenReturn(_testPubkeyHex);
+        when(
+          () => dmRepository.userPubkeyStream,
+        ).thenAnswer((_) => const Stream<String>.empty());
+        when(
+          () => dmRepository.watchAcceptedConversations(unreadOnly: true),
+        ).thenAnswer((_) => const Stream<List<DmConversation>>.empty());
+        when(
+          () => dmRepository.watchPotentialRequests(unreadOnly: true),
+        ).thenAnswer((_) => const Stream<List<DmConversation>>.empty());
+
+        final followRepository = _MockFollowRepository();
+        when(() => followRepository.followingPubkeys).thenReturn(const []);
+        when(
+          () => followRepository.followingStream,
+        ).thenAnswer((_) => const Stream<List<String>>.empty());
+        when(() => followRepository.isFollowing(any())).thenReturn(false);
+
+        final blocklistRepository = _MockContentBlocklistRepository();
+        when(() => blocklistRepository.isBlocked(any())).thenReturn(false);
+        when(
+          () => blocklistRepository.changes,
+        ).thenAnswer((_) => const Stream<BlocklistChange>.empty());
+        when(
+          () => blocklistRepository.stateStream,
+        ).thenAnswer((_) => const Stream<ContentPolicyState>.empty());
+        when(
+          () => blocklistRepository.filterBlockedConversations(
+            any(),
+            userPubkey: any(named: 'userPubkey'),
+          ),
+        ).thenAnswer(
+          (invocation) =>
+              invocation.positionalArguments.first as List<DmConversation>,
+        );
+
+        final notificationRepository = _MockNotificationRepository();
+        when(
+          notificationRepository.watchUnreadCount,
+        ).thenAnswer((_) => const Stream<int>.empty());
+
+        final peopleListsRepository = _MockPeopleListsRepository();
+        when(
+          () => peopleListsRepository.watchLists(
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        ).thenAnswer((_) => const Stream<List<UserList>>.empty());
+
+        final outbox = _MockVideoDmOutbox();
+        when(
+          () => outbox.outcomes,
+        ).thenAnswer((_) => const Stream<VideoDmSendOutcome>.empty());
+
+        final geoCompleter = Completer<GeoBlockResponse>();
+        final geoService = _MockGeoBlockingService();
+        when(geoService.checkGeoBlock).thenAnswer((_) => geoCompleter.future);
+
+        final clipLibraryService = _MockClipLibraryService();
+        when(clipLibraryService.migrateOldClips).thenAnswer((_) async {});
+        when(clipLibraryService.purgeExpiredTrash).thenAnswer((_) async => 0);
+        when(
+          clipLibraryService.purgeOrphanedDraftClips,
+        ).thenAnswer((_) async => 0);
+
+        final draftStorageService = _MockDraftStorageService();
+        when(draftStorageService.migrateOldDrafts).thenAnswer((_) async {});
+
+        final nostrClient = _MockNostrClient();
+        when(() => nostrClient.publicKey).thenReturn('');
+        when(
+          nostrClient.forceReconnectAll,
+        ).thenAnswer((_) async => ForceReconnectOutcome.completed);
+        when(() => nostrClient.connectedRelayCount).thenReturn(1);
+        when(() => nostrClient.configuredRelayCount).thenReturn(1);
+
+        final emailConfirmationCubit = _MockEmailConfirmationCubit();
+        when(
+          () => emailConfirmationCubit.state,
+        ).thenReturn(const EmailConfirmationState());
+        when(
+          () => emailConfirmationCubit.stream,
+        ).thenAnswer((_) => const Stream<EmailConfirmationState>.empty());
+        when(() => emailConfirmationCubit.loadFor(any())).thenAnswer(
+          (_) async {},
+        );
+        when(emailConfirmationCubit.refresh).thenAnswer((_) async {});
+
+        final appearanceCubit = AppearanceCubit(AppearanceRepository(prefs));
+        addTearDown(appearanceCubit.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(_MockAppDatabase()),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              accountPreferenceStoreProvider.overrideWithValue(
+                AccountPreferenceStore(prefs),
+              ),
+              accountPreferenceSyncProvider.overrideWithValue(null),
+              accountSyncLifecycleProvider.overrideWithValue(null),
+              oauthClientProvider.overrideWithValue(_MockKeycastOAuth()),
+              authServiceProvider.overrideWithValue(authService),
+              _savedSoundsSelector.overrideWith(
+                (_) => SavedSoundsService(prefs),
+              ),
+              savedSoundsServiceProvider.overrideWith(
+                (ref) => ref.watch(_savedSoundsSelector),
+              ),
+              soundSyncRepositoryStreamProvider.overrideWithValue(
+                const Stream.empty(),
+              ),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              followRepositoryProvider.overrideWithValue(followRepository),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+              protectedMinorInboxGateProvider.overrideWithValue(
+                _PassThroughInboxGate(),
+              ),
+              notificationRepositoryProvider.overrideWithValue(
+                notificationRepository,
+              ),
+              appearanceCubitProvider.overrideWithValue(appearanceCubit),
+              draftStorageServiceProvider.overrideWithValue(
+                draftStorageService,
+              ),
+              emailConfirmationCubitProvider.overrideWithValue(
+                emailConfirmationCubit,
+              ),
+              emailConfirmationAccountProvider.overrideWithValue(null),
+              installSourceProvider.overrideWithValue(InstallSource.sideload),
+              peopleListsRepositoryProvider.overrideWithValue(
+                peopleListsRepository,
+              ),
+              peopleListsRepositoryIdentityStreamProvider.overrideWithValue(
+                const Stream.empty(),
+              ),
+              videoDmOutboxProvider.overrideWithValue(outbox),
+              geoBlockingServiceProvider.overrideWithValue(geoService),
+              appBadgeServiceProvider.overrideWithValue(_NoopAppBadgeClearer()),
+              videoPublishProvider.overrideWith(_NoopVideoPublishNotifier.new),
+              clipLibraryServiceProvider.overrideWithValue(clipLibraryService),
+              nostrServiceProvider.overrideWithValue(nostrClient),
+              notificationRefreshCoordinatorProvider.overrideWithValue(null),
+              soundRequestsRepositoryProvider.overrideWithValue(null),
+            ],
+            child: AppCompositionRoot(
+              packageInfo: PackageInfo(
+                appName: 'Divine',
+                packageName: 'co.openvine.app',
+                version: '1.0.38',
+                buildNumber: '932',
+              ),
+              child: const SizedBox(key: ValueKey('app-child')),
+            ),
+          ),
+        );
+
+        // AppLifecycleHandler is already mounted even while GeoBlockingGate is
+        // still awaiting its check.
+        expect(find.byType(AppLifecycleHandler), findsOneWidget);
+        expect(find.byKey(const ValueKey('app-child')), findsNothing);
+        final initialHandlerState = tester.state(
+          find.byType(AppLifecycleHandler),
+        );
+        final initialGeoState = tester.state(find.byType(GeoBlockingGate));
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(AppLifecycleHandler)),
+        );
+
+        // Lifecycle transitions while geo check is pending are observed live.
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        expect(container.read(appForegroundProvider), isFalse);
+        expect(container.read(playbackEligibleProvider), isFalse);
+
+        tester.binding
+          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await tester.pump();
+        expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackEligibleProvider), isTrue);
+
+        // Complete geo check so the app child and SavedSoundsScope mount.
+        geoCompleter.complete(
+          GeoBlockResponse(
+            blocked: false,
+            country: 'US',
+            region: 'CA',
+            city: 'SF',
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byKey(const ValueKey('app-child')), findsOneWidget);
+
+        // Switching the SavedSoundsService account bucket rekeys only
+        // SavedSoundsScope, leaving AppLifecycleHandler and GeoBlockingGate
+        // mounted with the exact same State instances.
+        container.read(_savedSoundsSelector.notifier).state =
+            SavedSoundsService(prefs, pubkeyHex: _testPubkeyHex);
+        await tester.pump();
+
+        expect(
+          tester.state(find.byType(AppLifecycleHandler)),
+          same(initialHandlerState),
+        );
+        expect(
+          tester.state(find.byType(GeoBlockingGate)),
+          same(initialGeoState),
+        );
+        verify(geoService.checkGeoBlock).called(1);
+
+        await tester.pump(const Duration(seconds: 31));
+        debugDefaultTargetPlatformOverride = null;
       },
     );
   });

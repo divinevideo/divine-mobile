@@ -89,144 +89,151 @@ class AppCompositionRoot extends ConsumerWidget {
     // even when the profile that owns a bell is not mounted.
     ref.watch(notifySubscriptionsUnfollowCleanupProvider);
 
-    // Wrap with geo-blocking check first, then lifecycle handler
     // The two app-shell badge cubits + their repository-sync listeners live
     // in AppShellBadgeScope so this tree and its test pump the exact same eager
     // (`lazy: false`) wiring that stops the #6115 re-entrant create.
-    return SavedSoundsScope(
-      service: ref.watch(savedSoundsServiceProvider),
-      // A stream, not a watched value: SavedSoundsScope sits above
-      // MaterialApp.router, so keying its BlocProvider on the resolved
-      // repository would re-inflate the whole app shell every time it
-      // resolves (#6477/#6480). The bloc subscribes and re-points itself.
-      syncRepositoryStream: ref.read(soundSyncRepositoryStreamProvider),
-      // Resolved at call time for the same reason: the deletion service is
-      // rebuilt with the relay client and auth service, and the bloc outlives
-      // both.
-      contentDeletionService: () =>
-          ref.read(contentDeletionServiceProvider.future),
-      onPublishedSoundDeleted: (soundId) =>
-          ref.read(soundsRepositoryProvider).removeCachedSound(soundId),
-      child: AppShellBadgeScope(
-        child: MultiBlocProvider(
-          providers: [
-            BlocProvider(
-              lazy: false,
-              create: (_) => VideoVolumeCubit(
+    //
+    // AppLifecycleHandler sits above GeoBlockingGate and SavedSoundsScope so
+    // geo checks and account storage-key rekeying never unmount the lifecycle
+    // observer and strand appForegroundProvider in false after a missed resume.
+    return AppShellBadgeScope(
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(
+            lazy: false,
+            create: (_) => VideoVolumeCubit(
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+            ),
+          ),
+          BlocProvider(
+            create: (_) => FeedReactionsCubit(
+              sharedPreferences: ref.read(sharedPreferencesProvider),
+            ),
+          ),
+          // App-global signal: a codec-heavy surface (camera/editor/exporter)
+          // is open, so background feeds must release their hardware decoders.
+          BlocProvider(create: (_) => CodecHeavySurfaceCubit()),
+          BlocProvider(
+            create: (_) => LocaleCubit(
+              localePreferenceService: LocalePreferenceService(
                 sharedPreferences: ref.read(sharedPreferencesProvider),
+                accountPreferences: ref.read(accountPreferenceStoreProvider),
               ),
+              preloadLocale: preloadAppUiLocalizationsFor,
             ),
-            BlocProvider(
-              create: (_) => FeedReactionsCubit(
-                sharedPreferences: ref.read(sharedPreferencesProvider),
-              ),
-            ),
-            // App-global signal: a codec-heavy surface (camera/editor/exporter)
-            // is open, so background feeds must release their hardware decoders.
-            BlocProvider(create: (_) => CodecHeavySurfaceCubit()),
-            BlocProvider(
-              create: (_) => LocaleCubit(
-                localePreferenceService: LocalePreferenceService(
-                  sharedPreferences: ref.read(sharedPreferencesProvider),
-                  accountPreferences: ref.read(accountPreferenceStoreProvider),
-                ),
-                preloadLocale: preloadAppUiLocalizationsFor,
-              ),
-            ),
-            BlocProvider.value(value: ref.read(appearanceCubitProvider)),
-            BlocProvider(
-              create: (_) => BackgroundPublishBloc(
-                videoPublishServiceFactory: createPublishService,
-                draftStorageService: ref.read(draftStorageServiceProvider),
-                foregroundSession: ref.read(publishForegroundSessionProvider),
-                challengeVideoSuccess: successfulVideos.record,
-                challengeDraftCleanup: successfulVideos.discardDrafts,
-                challengeHandoff: (draft, signedVideo) async {
-                  final session = await ref.read(
-                    challengeAppSessionProvider.future,
-                  );
-                  if (session == null) {
-                    throw StateError('Challenge owner session unavailable');
-                  }
-                  await session.recordPublished(draft, signedVideo);
-                },
-              ),
-            ),
-            BlocProvider(
-              create: (_) => CameraPermissionBloc(
-                permissionsService: const PermissionHandlerPermissionsService(),
-              )..add(const CameraPermissionRefresh()),
-            ),
-            BlocProvider.value(
-              value: ref.watch(emailConfirmationCubitProvider),
-            ),
-            BlocProvider(
-              key: ValueKey((oauthClient, authService)),
-              create: (_) => EmailVerificationCubit(
-                oauthClient: oauthClient,
-                authService: authService,
-              ),
-            ),
-            BlocProvider(
-              create: (_) => AppUpdateBloc(
-                repository: AppUpdateRepository(
-                  appVersionClient: AppVersionClient(),
-                  sharedPreferences: ref.read(sharedPreferencesProvider),
-                  currentVersion: packageInfo.version,
-                  // Real install source resolved at startup (Play / App Store
-                  // / TestFlight / Zapstore / sideload) — drives the correct
-                  // download URL for update nudges. Was hardcoded `sideload`.
-                  installSource: ref.read(installSourceProvider),
-                ),
-              )..add(const AppUpdateCheckRequested()),
-            ),
-            // Keep list state above routes and follow repository changes without
-            // rebuilding the navigator when the signed-in account changes.
-            BlocProvider(
-              create: (_) {
-                final authService = ref.read(authServiceProvider);
-                final ownerPubkeyStream = authService.authStateStream
-                    .map((_) => authService.currentPublicKeyHex)
-                    .distinct();
-                return PeopleListsBloc(
-                  repository: ref.read(peopleListsRepositoryProvider),
-                  repositoryStream: ref.read(
-                    peopleListsRepositoryIdentityStreamProvider,
-                  ),
-                  ownerPubkeyStream: ownerPubkeyStream,
-                  initialOwnerPubkey: authService.currentPublicKeyHex,
-                )..add(const PeopleListsStarted());
+          ),
+          BlocProvider.value(value: ref.read(appearanceCubitProvider)),
+          BlocProvider(
+            create: (_) => BackgroundPublishBloc(
+              videoPublishServiceFactory: createPublishService,
+              draftStorageService: ref.read(draftStorageServiceProvider),
+              foregroundSession: ref.read(publishForegroundSessionProvider),
+              challengeVideoSuccess: successfulVideos.record,
+              challengeDraftCleanup: successfulVideos.discardDrafts,
+              challengeHandoff: (draft, signedVideo) async {
+                final session = await ref.read(
+                  challengeAppSessionProvider.future,
+                );
+                if (session == null) {
+                  throw StateError('Challenge owner session unavailable');
+                }
+                await session.recordPublished(draft, signedVideo);
               },
             ),
-          ],
-          // Global listener for email verification failures - shows snackbar
-          // when verification times out or fails while user is elsewhere in app
-          child: BlocListener<EmailVerificationCubit, EmailVerificationState>(
-            listenWhen: (previous, current) =>
-                current.status == EmailVerificationStatus.failure &&
-                previous.status != EmailVerificationStatus.failure,
-            listener: (context, state) {
-              final messenger = ScaffoldMessenger.maybeOf(context);
-              final errorCode = state.errorCode;
-              if (messenger != null && errorCode != null) {
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      context.l10n.emailVerificationErrorMessage(errorCode),
-                    ),
-                    backgroundColor: VineTheme.error,
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 5),
-                  ),
-                );
-              }
+          ),
+          BlocProvider(
+            create: (_) => CameraPermissionBloc(
+              permissionsService: const PermissionHandlerPermissionsService(),
+            )..add(const CameraPermissionRefresh()),
+          ),
+          BlocProvider.value(
+            value: ref.watch(emailConfirmationCubitProvider),
+          ),
+          BlocProvider(
+            key: ValueKey((oauthClient, authService)),
+            create: (_) => EmailVerificationCubit(
+              oauthClient: oauthClient,
+              authService: authService,
+            ),
+          ),
+          BlocProvider(
+            create: (_) => AppUpdateBloc(
+              repository: AppUpdateRepository(
+                appVersionClient: AppVersionClient(),
+                sharedPreferences: ref.read(sharedPreferencesProvider),
+                currentVersion: packageInfo.version,
+                // Real install source resolved at startup (Play / App Store
+                // / TestFlight / Zapstore / sideload) — drives the correct
+                // download URL for update nudges. Was hardcoded `sideload`.
+                installSource: ref.read(installSourceProvider),
+              ),
+            )..add(const AppUpdateCheckRequested()),
+          ),
+          // Keep list state above routes and follow repository changes without
+          // rebuilding the navigator when the signed-in account changes.
+          BlocProvider(
+            create: (_) {
+              final authService = ref.read(authServiceProvider);
+              final ownerPubkeyStream = authService.authStateStream
+                  .map((_) => authService.currentPublicKeyHex)
+                  .distinct();
+              return PeopleListsBloc(
+                repository: ref.read(peopleListsRepositoryProvider),
+                repositoryStream: ref.read(
+                  peopleListsRepositoryIdentityStreamProvider,
+                ),
+                ownerPubkeyStream: ownerPubkeyStream,
+                initialOwnerPubkey: authService.currentPublicKeyHex,
+              )..add(const PeopleListsStarted());
             },
-            child: EmailConfirmationSync(
-              child: UpdateDialogListener(
-                child: UploadFailureListener(
-                  child: VideoDmSendOutcomeListener(
+          ),
+        ],
+        // Global listener for email verification failures - shows snackbar
+        // when verification times out or fails while user is elsewhere in app
+        child: BlocListener<EmailVerificationCubit, EmailVerificationState>(
+          listenWhen: (previous, current) =>
+              current.status == EmailVerificationStatus.failure &&
+              previous.status != EmailVerificationStatus.failure,
+          listener: (context, state) {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            final errorCode = state.errorCode;
+            if (messenger != null && errorCode != null) {
+              messenger.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    context.l10n.emailVerificationErrorMessage(errorCode),
+                  ),
+                  backgroundColor: VineTheme.error,
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 5),
+                ),
+              );
+            }
+          },
+          child: EmailConfirmationSync(
+            child: UpdateDialogListener(
+              child: UploadFailureListener(
+                child: VideoDmSendOutcomeListener(
+                  child: AppLifecycleHandler(
                     child: GeoBlockingGate(
-                      child: AppLifecycleHandler(
+                      child: SavedSoundsScope(
+                        service: ref.watch(savedSoundsServiceProvider),
+                        // A stream, not a watched value: SavedSoundsScope sits
+                        // above MaterialApp.router, so keying its BlocProvider
+                        // on the resolved repository would re-inflate the whole
+                        // app shell every time it resolves (#6477/#6480). The
+                        // bloc subscribes and re-points itself.
+                        syncRepositoryStream: ref.read(
+                          soundSyncRepositoryStreamProvider,
+                        ),
+                        // Resolved at call time for the same reason: the
+                        // deletion service is rebuilt with the relay client and
+                        // auth service, and the bloc outlives both.
+                        contentDeletionService: () =>
+                            ref.read(contentDeletionServiceProvider.future),
+                        onPublishedSoundDeleted: (soundId) => ref
+                            .read(soundsRepositoryProvider)
+                            .removeCachedSound(soundId),
                         child: SoundRequestsScope(child: child),
                       ),
                     ),
