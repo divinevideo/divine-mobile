@@ -2112,6 +2112,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Sticker cu răspuns, deschide la ce răspunde acest videoclip';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker cu gașca, arată cine apare în acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'În acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Nu e nimeni de afișat aici.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12460,6 +12470,57 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Persoana e menționată în postarea ta și primește o notificare.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Gașcă';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first și $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count de persoane',
+      few: '+$count persoane',
+      one: '+$count persoană',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ioana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Andrei';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Adaugă pe cineva';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Elimină $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Trage pentru a reordona $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Adaugă cel puțin două persoane.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Nu mai încap alte persoane pe un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Fiecare persoană e menționată în postarea ta și primește o notificare.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Scrie un hashtag';

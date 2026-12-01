@@ -21,23 +21,28 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_control
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 
-/// Opens the people search for a mention sticker and resolves with the
-/// person picked, or `null` when the search was closed.
+/// Opens the people search for a mention or crew sticker, titled [title] or
+/// for a mention, and resolves with the person picked, or `null` when the
+/// search was closed.
 ///
 /// [viewerPubkey] is left out of the results: a creator cannot mention
-/// themselves.
+/// themselves. Whom [picked] names show as picked already and cannot be
+/// picked again.
 Future<UserProfile?> pickMentionedPerson(
   BuildContext context, {
   required String? viewerPubkey,
+  String? title,
+  Set<String> picked = const {},
 }) async {
-  final picked = await showUserPickerSheet(
+  final result = await showUserPickerSheet(
     context,
     filterMode: UserPickerFilterMode.allUsers,
     autoFocus: true,
-    title: context.l10n.videoEditorSocialStickerMention,
+    title: title ?? context.l10n.videoEditorSocialStickerMention,
     excludeViewerPubkey: viewerPubkey,
+    excludePubkeys: picked,
   );
-  return picked?.firstOrNull;
+  return result?.firstOrNull;
 }
 
 /// The person a mention names, tapped to pick someone else.

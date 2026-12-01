@@ -649,3 +649,12 @@ BlockedVideoFilter createBlockedAuthorFilter(Ref ref) {
     () => blocklistRepository.currentState,
   );
 }
+
+/// Whether the content policy hides an account from the viewer, the check
+/// comments use: the viewer blocked or muted it, or it blocked or muted the
+/// viewer. A new filter on every block or mute change, so whatever is built
+/// from it is built again.
+final hiddenAuthorFilterProvider = Provider<BlockedVideoFilter>((ref) {
+  ref.watch(blocklistVersionProvider);
+  return createBlockedAuthorFilter(ref);
+});

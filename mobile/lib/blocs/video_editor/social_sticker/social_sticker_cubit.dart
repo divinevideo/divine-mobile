@@ -1,5 +1,5 @@
 // ABOUTME: Holds a social sticker while the creator sets it up: its look, the
-// ABOUTME: person, hashtag, link, list, sound, countdown, poll or question.
+// ABOUTME: people, hashtag, link, list, sound, countdown, poll or question.
 
 import 'package:clock/clock.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
@@ -7,7 +7,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
-    show CuratedList, UserProfile, VideoStickerAudience;
+    show CuratedList, UserProfile, VideoStickerAudience, VideoStickerRegion;
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
@@ -21,7 +21,8 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
   /// [soundChoices] are the credits for the video's sounds a sound credit can
   /// switch between; one no longer in the video stays a choice.
   ///
-  /// A mention of someone the creator cannot mention starts without them.
+  /// A mention of someone the creator cannot mention starts without them,
+  /// and a crew without whoever on it they cannot mention.
   SocialStickerCubit({
     required SocialStickerData initial,
     required ContentBlocklistRepository blocklistRepository,
@@ -30,9 +31,7 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
   }) : _blocklistRepository = blocklistRepository,
        super(
          SocialStickerState(
-           data: canMention(blocklistRepository, initial.pubkey)
-               ? initial
-               : SocialStickerData(kind: initial.kind, style: initial.style),
+           data: _mentionable(initial, blocklistRepository),
            otherHashtags: otherHashtags,
            soundChoices: initial.kind != SocialStickerKind.soundCredit
                ? const []
@@ -40,9 +39,26 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
                    if (!soundChoices.any(initial.isSameSound)) initial,
                    ...soundChoices,
                  ],
-           personBlocked: !canMention(blocklistRepository, initial.pubkey),
+           personBlocked: _mentionable(initial, blocklistRepository) != initial,
          ),
        );
+
+  /// [initial] without whom it names that cannot be mentioned.
+  static SocialStickerData _mentionable(
+    SocialStickerData initial,
+    ContentBlocklistRepository blocklistRepository,
+  ) {
+    if (!canMention(blocklistRepository, initial.pubkey)) {
+      return SocialStickerData(kind: initial.kind, style: initial.style);
+    }
+    final people = [
+      for (final person in initial.people)
+        if (canMention(blocklistRepository, person.pubkey)) person,
+    ];
+    return people.length == initial.people.length
+        ? initial
+        : initial.copyWith(people: people);
+  }
 
   final ContentBlocklistRepository _blocklistRepository;
 
@@ -77,6 +93,56 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
         personBlocked: false,
       ),
     );
+  }
+
+  /// Adds [profile] to the crew, by their name, after whoever is on it.
+  ///
+  /// Someone on it already, or anyone once it names as many people as a crew
+  /// can, leaves it as it was. Someone who cannot be mentioned does too, and
+  /// is flagged with [SocialStickerState.personBlocked].
+  void crewPersonAdded(UserProfile profile) {
+    if (!canMention(_blocklistRepository, profile.pubkey)) {
+      emit(state.copyWith(personBlocked: true));
+      return;
+    }
+    final people = state.data.people;
+    final pubkey = profile.pubkey.toLowerCase();
+    if (state.isCrewFull ||
+        people.any((person) => person.pubkey.toLowerCase() == pubkey)) {
+      if (state.personBlocked) emit(state.copyWith(personBlocked: false));
+      return;
+    }
+    emit(
+      state.copyWith(
+        data: state.data.copyWith(
+          people: [...people, SocialStickerPerson.of(profile)],
+        ),
+        personBlocked: false,
+      ),
+    );
+  }
+
+  /// Takes whoever [pubkey] names off the crew.
+  void crewPersonRemoved(String pubkey) => emit(
+    state.copyWith(
+      data: state.data.copyWith(
+        people: [
+          for (final person in state.data.people)
+            if (person.pubkey != pubkey) person,
+        ],
+      ),
+    ),
+  );
+
+  /// Moves the person at [from] on the crew to [to], counted with them
+  /// already taken out, so the creator chooses who comes first.
+  void crewPersonMoved(int from, int to) {
+    final people = [...state.data.people];
+    if (from < 0 || from >= people.length) return;
+    final target = to.clamp(0, people.length - 1);
+    if (target == from) return;
+    people.insert(target, people.removeAt(from));
+    emit(state.copyWith(data: state.data.copyWith(people: people)));
   }
 
   /// Shows [text] as the hashtag, the way it would be published.

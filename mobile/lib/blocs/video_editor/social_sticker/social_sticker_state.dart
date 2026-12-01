@@ -20,8 +20,14 @@ class SocialStickerState extends Equatable {
   /// and the one it credits now.
   final List<SocialStickerData> soundChoices;
 
-  /// Whether the last person picked cannot be mentioned.
+  /// Whether the last person picked cannot be mentioned, or a crew was
+  /// opened with someone on it who cannot be.
   final bool personBlocked;
+
+  /// Whether a crew names as many people as a crew can.
+  bool get isCrewFull =>
+      data.kind == SocialStickerKind.crew &&
+      data.people.length >= VideoStickerRegion.maxCrewSize;
 
   /// Whether this sticker's hashtag, a hashtag sticker's or an Add yours's,
   /// would take the post past the most hashtags a video can carry.
