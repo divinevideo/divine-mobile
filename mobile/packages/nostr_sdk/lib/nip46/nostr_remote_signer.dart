@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+import 'dart:math' show max, min;
+
+import 'package:clock/clock.dart';
 
 import '../client_utils/keys.dart';
 import '../event.dart';
@@ -17,6 +20,7 @@ import '../relay/relay_status.dart';
 import '../signer/local_nostr_signer.dart';
 import '../signer/nostr_signer.dart';
 import '../signer/signer_failure.dart';
+import '../subscription.dart';
 import '../utils/string_util.dart';
 import 'nostr_remote_request.dart';
 import 'nostr_remote_response.dart';
@@ -72,6 +76,12 @@ class NostrRemoteSigner extends NostrSigner {
   /// refusal can name what was refused.
   final Map<String, String> _pendingRequestMethods = {};
 
+  /// For each pending request, the sockets ([Relay.connectionGeneration]) it
+  /// has been written to, so a socket never carries the same request twice.
+  /// This relies on [RelayBase], which starts a generation only for a new
+  /// socket; a [RelayIsolate] starts one on every connect.
+  final Map<String, Set<int>> _requestSockets = {};
+
   /// Callback for when an auth URL is received and needs to be opened
   void Function(String authUrl)? onAuthUrlReceived;
 
@@ -79,10 +89,17 @@ class NostrRemoteSigner extends NostrSigner {
   /// This prevents opening the same auth URL multiple times on reconnection
   final Set<String> _openedAuthUrls = {};
 
-  /// Stores the original `since` timestamp for the subscription filter.
-  /// This is set when we first connect and reused for reconnections to ensure
-  /// we don't miss events that were created while we were disconnected.
+  /// The time of the first connect: the subscription window's start until
+  /// [_newestAnswerAt] moves it later.
   int? _subscriptionSinceTimestamp;
+
+  /// `created_at` of the newest answer accepted from the remote signer, on the
+  /// signer's own clock. Nothing older is waited for, so the window a new
+  /// socket subscribes with starts here rather than at the first connect.
+  int? _newestAnswerAt;
+
+  /// The id of the kind-24133 subscription saved on each relay.
+  final Map<Relay, String> _subscriptionIds = {};
 
   /// Tracks retry count per relay address for exponential backoff
   final Map<String, int> _relayRetryCount = {};
@@ -214,6 +231,7 @@ class NostrRemoteSigner extends NostrSigner {
             event.pubkey,
           );
           if (response != null) {
+            await _noteAnswer(event.createdAt);
             if (response.result == 'auth_url' && !response.isAuthChallenge) {
               log(
                 '[NIP46] onMessage: ignoring malformed auth challenge for '
@@ -261,6 +279,7 @@ class NostrRemoteSigner extends NostrSigner {
             _pendingRequestEvents.remove(response.id);
             final method =
                 _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
+            _requestSockets.remove(response.id);
             if (completer != null) {
               // Check if bunker returned an error response
               final error = response.error;
@@ -297,6 +316,9 @@ class NostrRemoteSigner extends NostrSigner {
       _stableRelays.add(addr);
       // Now it's safe to reset retry count since connection is proven stable
       _relayRetryCount[addr] = 0;
+      if (json.length > 1 && json[1] == _subscriptionIds[relay]) {
+        _resendPendingRequests(relay);
+      }
     } else if (messageType == "NOTICE") {
       log('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
     } else if (messageType == "AUTH") {
@@ -317,7 +339,7 @@ class NostrRemoteSigner extends NostrSigner {
       relay = RelayIsolate(relayAddr, relayStatus);
     }
     relay.onMessage = onMessage;
-    await addPenddingQueryMsg(relay);
+    await _subscribe(relay);
     relay.relayStatusCallback = () {
       if (_isClosed) {
         log(
@@ -343,10 +365,86 @@ class NostrRemoteSigner extends NostrSigner {
       }
     };
 
-    await relay.connect();
+    await _connect(relay);
 
     return relay;
   }
+
+  /// Saves this signer's kind-24133 subscription on [relay].
+  ///
+  /// Kind 24133 is ephemeral (NIP-01): a relay forwards an answer only to the
+  /// sockets subscribed at that moment and keeps no copy. [Relay.onConnected]
+  /// re-issues saved subscriptions on every new socket, however it was opened,
+  /// so a socket the connection manager reopens on its own while the signer is
+  /// paused is subscribed again too (#8101).
+  Future<void> _subscribe(Relay relay) async {
+    final filter = await _subscriptionFilter();
+    if (filter == null) return;
+    final id = _subscriptionIds[relay] ??= StringUtil.rndSecureNameStr(12);
+    relay.saveSubscription(Subscription([filter], _routedByOnMessage, id: id));
+  }
+
+  /// Writes request [id] to [relay] unless its current socket already has it.
+  ///
+  /// Only a connected socket that is not mid-handshake is written to. Any
+  /// other socket gets the request from [_resendPendingRequests] once its EOSE
+  /// shows the REQ the answer needs is live, so the request is neither queued
+  /// nor sent through a redial.
+  void _sendRequest(Relay relay, String id, List<dynamic> json) {
+    if (relay.isSocketConnecting ||
+        relay.relayStatus.connected != ClientConnected.connected) {
+      return;
+    }
+    final socket = relay.connectionGeneration;
+    if (_requestSockets[id]?.add(socket) != true) return;
+    unawaited(
+      relay.send(json, queueIfFailed: false, skipReconnect: true).then((
+        written,
+      ) {
+        if (!written) _requestSockets[id]?.remove(socket);
+      }),
+    );
+  }
+
+  /// Re-sends every request still waiting for an answer to [relay], whose
+  /// EOSE has just confirmed the subscription on its current socket.
+  ///
+  /// Kind 24133 is ephemeral, so an answer published while the socket was
+  /// down is gone and the bunker has to be asked again (#8101). A request
+  /// already on this socket is skipped: an interactive bunker would prompt the
+  /// user twice.
+  void _resendPendingRequests(Relay relay) {
+    for (final MapEntry(:key, :value) in _pendingRequestEvents.entries) {
+      _sendRequest(relay, key, value);
+    }
+  }
+
+  /// Moves the window of every relay's saved subscription up to an answer the
+  /// remote signer sent at [createdAt], capped at this device's clock so one
+  /// future-dated answer cannot move it past answers still to come.
+  ///
+  /// A relay that keeps ephemeral events would otherwise send the whole
+  /// session's answers again on every new socket.
+  Future<void> _noteAnswer(int createdAt) async {
+    final answeredAt = min(createdAt, _nowInSeconds());
+    if (answeredAt <= (_newestAnswerAt ?? 0)) return;
+    _newestAnswerAt = answeredAt;
+    for (final relay in List<Relay>.of(relays)) {
+      await _subscribe(relay);
+    }
+  }
+
+  /// Subscription events reach [onMessage] through [Relay.onMessage].
+  static void _routedByOnMessage(Event event) {}
+
+  /// Connects [relay] and waits until its saved subscription has been sent,
+  /// so anything written after this returns reaches the relay behind the REQ.
+  Future<void> _connect(Relay relay) => relay.connect(
+    onReplayFailure: (id) => log(
+      '[NIP46] could not re-issue subscription $id on '
+      '${relay.relayStatus.addr}',
+    ),
+  );
 
   /// Whether a reconnect that has already suspended must drop its connect.
   ///
@@ -412,18 +510,7 @@ class NostrRemoteSigner extends NostrSigner {
     }
 
     try {
-      // Add subscription query to pending messages before reconnecting
-      if (relay.pendingMessages.isEmpty) {
-        await addPenddingQueryMsg(relay);
-        if (_reconnectAbandoned) {
-          log(
-            '[NIP46] _reconnectRelay: abandoned while queueing REQ for $addr',
-          );
-          return;
-        }
-      }
-
-      await relay.connect();
+      await _connect(relay);
 
       // Check if actually connected after connect() returns
       if (relay.relayStatus.connected == ClientConnected.connected) {
@@ -432,18 +519,7 @@ class NostrRemoteSigner extends NostrSigner {
         );
         // Don't reset retry count here - wait for EOSE to confirm stable connection
         // This prevents infinite reconnect loops when connection appears successful
-        // but fails asynchronously
-
-        // Resend any pending request events that were waiting for responses
-        if (_pendingRequestEvents.isNotEmpty) {
-          log(
-            '[NIP46] _reconnectRelay: resending ${_pendingRequestEvents.length} pending requests',
-          );
-          for (var entry in _pendingRequestEvents.entries) {
-            log('[NIP46] _reconnectRelay: resending request id=${entry.key}');
-            relay.send(entry.value);
-          }
-        }
+        // but fails asynchronously. Pending requests are re-sent on that EOSE.
       } else {
         log(
           '[NIP46] _reconnectRelay: $addr connect() completed but not connected',
@@ -454,67 +530,36 @@ class NostrRemoteSigner extends NostrSigner {
     }
   }
 
-  Future<void> addPenddingQueryMsg(Relay relay) async {
-    // add a query event
-    log(
-      '[NIP46] addPenddingQueryMsg: generating REQ for ${relay.relayStatus.addr}',
-    );
-    var queryMsg = await genQueryMsg();
-    if (queryMsg != null) {
-      relay.pendingMessages.add(queryMsg);
-      log(
-        '[NIP46] addPenddingQueryMsg: added REQ to ${relay.relayStatus.addr}, pendingMessages count=${relay.pendingMessages.length}',
-      );
-      log('[NIP46] addPenddingQueryMsg: REQ message=$queryMsg');
-    } else {
-      log('[NIP46] addPenddingQueryMsg: genQueryMsg returned null');
-    }
+  Future<List?> genQueryMsg() async {
+    final filter = await _subscriptionFilter();
+    if (filter == null) return null;
+    final subscriptionId = StringUtil.rndSecureNameStr(12);
+    log('[NIP46] genQueryMsg: subscription $subscriptionId filter=$filter');
+    return ["REQ", subscriptionId, filter];
   }
 
-  Future<List?> genQueryMsg() async {
-    var pubkey = await localNostrSigner.getPublicKey();
+  /// The kind-24133 filter for answers to this client from the paired
+  /// remote signer, or null while the client key has no public key.
+  Future<Map<String, dynamic>?> _subscriptionFilter() async {
+    final pubkey = await localNostrSigner.getPublicKey();
     if (pubkey == null) {
       log('[NIP46] genQueryMsg: pubkey is null');
       return null;
     }
-
-    // Use the stored timestamp if available (for reconnections),
-    // otherwise create a new one (for initial connection)
-    final isFirstCall = _subscriptionSinceTimestamp == null;
-    final sinceTimestamp =
-        _subscriptionSinceTimestamp ??
-        DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
-    // Store the timestamp for future reconnections
-    _subscriptionSinceTimestamp ??= sinceTimestamp;
-
-    // Use a slightly earlier timestamp to account for clock skew between
-    // our device and the bunker server (subtract 30 seconds)
-    final adjustedSinceTimestamp = sinceTimestamp - 30;
-
+    final firstSince = _subscriptionSinceTimestamp ??= _nowInSeconds();
+    final since = max(firstSince, _newestAnswerAt ?? firstSince);
     // The receive-side author check remains the backstop for a relay that
     // ignores this filter.
-    var filter = Filter(
-      since: adjustedSinceTimestamp,
+    return Filter(
+      // 30 s earlier, for clock skew between this device and the bunker.
+      since: since - 30,
       p: [pubkey],
       kinds: [EventKind.nostrRemoteSigning],
       authors: [info.remoteSignerPubkey],
-    );
-
-    final filterJson = filter.toJson();
-    log(
-      '[NIP46] genQueryMsg: using adjusted since=$adjustedSinceTimestamp (original=$sinceTimestamp)',
-    );
-    final subscriptionId = StringUtil.rndSecureNameStr(12);
-    List<dynamic> queryMsg = ["REQ", subscriptionId];
-    queryMsg.add(filterJson);
-
-    log(
-      '[NIP46] genQueryMsg: created subscription $subscriptionId [isFirstCall=$isFirstCall]',
-    );
-    log('[NIP46] genQueryMsg: filter=$filterJson');
-    return queryMsg;
+    ).toJson();
   }
+
+  static int _nowInSeconds() => clock.now().millisecondsSinceEpoch ~/ 1000;
 
   Future<String?> sendAndWaitForResult(
     NostrRemoteRequest request, {
@@ -538,9 +583,7 @@ class NostrRemoteSigner extends NostrSigner {
           '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} disconnected, reconnecting...',
         );
         try {
-          await relay.connect();
-          // Re-add the subscription query after reconnecting
-          await addPenddingQueryMsg(relay);
+          await _connect(relay);
           log(
             '[NIP46] sendAndWaitForResult: relay ${relay.relayStatus.addr} reconnected',
           );
@@ -592,12 +635,13 @@ class NostrRemoteSigner extends NostrSigner {
 
         // Store the request event for potential resend after reconnection
         _pendingRequestEvents[request.id] = json;
+        _requestSockets[request.id] = {};
 
         for (var relay in relays) {
           log(
             '[NIP46] sendAndWaitForResult: sending to ${relay.relayStatus.addr}, connected=${relay.relayStatus.connected}',
           );
-          relay.send(json);
+          _sendRequest(relay, request.id, json);
         }
 
         log(
@@ -612,6 +656,7 @@ class NostrRemoteSigner extends NostrSigner {
               callbacks.remove(request.id);
               _pendingRequestEvents.remove(request.id);
               _pendingRequestMethods.remove(request.id);
+              _requestSockets.remove(request.id);
               throw TimeoutException(
                 'Bunker request timed out after ${timeout}s',
                 Duration(seconds: timeout),
@@ -769,7 +814,9 @@ class NostrRemoteSigner extends NostrSigner {
     callbacks.clear();
     _pendingRequestEvents.clear();
     _pendingRequestMethods.clear();
+    _requestSockets.clear();
     _relayRetryCount.clear();
     _stableRelays.clear();
+    _subscriptionIds.clear();
   }
 }

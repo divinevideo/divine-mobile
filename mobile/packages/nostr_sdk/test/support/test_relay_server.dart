@@ -5,6 +5,72 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+/// One client socket and every frame it sent, in order.
+class TestRelayConnection {
+  TestRelayConnection._(this.index, this._socket);
+
+  /// 1-based position among every socket the server has accepted.
+  final int index;
+  final WebSocket _socket;
+
+  /// Every frame this socket sent, decoded.
+  final messages = <List<dynamic>>[];
+
+  /// The filters of each REQ this socket holds open, keyed by subscription id.
+  final _subscriptions = <String, List<Map<String, dynamic>>>{};
+
+  bool _open = true;
+
+  /// The REQ frames this socket sent.
+  Iterable<List<dynamic>> get reqs =>
+      messages.where((message) => message.first == 'REQ');
+
+  /// The EVENT frames this socket sent.
+  Iterable<List<dynamic>> get events =>
+      messages.where((message) => message.first == 'EVENT');
+
+  void _receive(List<dynamic> message) {
+    messages.add(message);
+    switch (message) {
+      case ['REQ', final String id, ...final filters]:
+        _subscriptions[id] = filters.cast<Map<String, dynamic>>();
+      case ['CLOSE', final String id]:
+        _subscriptions.remove(id);
+    }
+  }
+
+  /// The id of an open REQ on this socket that [event] matches, if any.
+  String? _subscriptionFor(Map<String, dynamic> event) {
+    if (!_open) return null;
+    for (final MapEntry(:key, :value) in _subscriptions.entries) {
+      if (value.any((filter) => _matches(filter, event))) return key;
+    }
+    return null;
+  }
+
+  static bool _matches(
+    Map<String, dynamic> filter,
+    Map<String, dynamic> event,
+  ) {
+    final createdAt = event['created_at'] as int;
+    final since = filter['since'] as int?;
+    if (since != null && createdAt < since) return false;
+    final until = filter['until'] as int?;
+    if (until != null && createdAt > until) return false;
+    final kinds = filter['kinds'] as List<dynamic>?;
+    if (kinds != null && !kinds.contains(event['kind'])) return false;
+    final authors = filter['authors'] as List<dynamic>?;
+    if (authors != null && !authors.contains(event['pubkey'])) return false;
+    final mentioned = filter['#p'] as List<dynamic>?;
+    if (mentioned != null) {
+      final tags = (event['tags'] as List<dynamic>).cast<List<dynamic>>();
+      final pTags = tags.where((t) => t.length > 1 && t[0] == 'p');
+      if (!pTags.any((t) => mentioned.contains(t[1]))) return false;
+    }
+    return true;
+  }
+}
+
 /// A loopback WebSocket server that stands in for a relay.
 ///
 /// [connectionCount] is the point of the harness: a socket opened by a
@@ -19,6 +85,17 @@ class TestRelayServer {
   final _sockets = <WebSocket>[];
   final receivedMessages = <List<dynamic>>[];
   late final StreamSubscription<HttpRequest> _requests;
+
+  /// Every socket the server has accepted, oldest first.
+  final connections = <TestRelayConnection>[];
+
+  /// Called for each `EVENT` a client publishes, after it is recorded.
+  void Function(TestRelayConnection connection, Map<String, dynamic> event)?
+  onEvent;
+
+  /// How long each WebSocket handshake is held before the upgrade, so a
+  /// client can be caught mid-connect.
+  Duration upgradeDelay = Duration.zero;
 
   /// How many sockets clients have opened over this server's lifetime.
   int connectionCount = 0;
@@ -55,6 +132,20 @@ class TestRelayServer {
     }
   }
 
+  /// Forwards [event] the way a relay forwards an ephemeral event: only to
+  /// open sockets holding a REQ it matches, and nowhere else, since nothing
+  /// stores it for a later REQ. Returns how many sockets received it.
+  int deliverToSubscribers(Map<String, dynamic> event) {
+    var delivered = 0;
+    for (final connection in connections) {
+      final id = connection._subscriptionFor(event);
+      if (id == null) continue;
+      _addIfOpen(connection._socket, jsonEncode(['EVENT', id, event]));
+      delivered++;
+    }
+    return delivered;
+  }
+
   /// Drops every live socket while the server keeps listening, so a client
   /// sees its connection die and can dial back in.
   Future<void> dropConnections() async {
@@ -72,16 +163,43 @@ class TestRelayServer {
       return;
     }
 
+    if (upgradeDelay > Duration.zero) {
+      await Future<void>.delayed(upgradeDelay);
+    }
     final socket = await WebSocketTransformer.upgrade(request);
     _sockets.add(socket);
     connectionCount += 1;
+    final connection = TestRelayConnection._(connectionCount, socket);
+    connections.add(connection);
     socket.listen(
       (message) {
-        receivedMessages.add(jsonDecode(message as String) as List<dynamic>);
+        final decoded = jsonDecode(message as String) as List<dynamic>;
+        receivedMessages.add(decoded);
+        connection._receive(decoded);
+        // Nothing is stored, so every REQ ends its stored events at once.
+        if (decoded case ['REQ', final String id, ...]) {
+          _addIfOpen(socket, jsonEncode(['EOSE', id]));
+        }
+        if (decoded case ['EVENT', final Map<String, dynamic> event]) {
+          onEvent?.call(connection, event);
+        }
       },
-      onDone: () => closedConnectionCount += 1,
+      onDone: () {
+        connection._open = false;
+        closedConnectionCount += 1;
+      },
       onError: (Object _) {},
     );
+  }
+
+  /// Writes to [socket] unless the client has already closed it.
+  static void _addIfOpen(WebSocket socket, String text) {
+    if (socket.closeCode != null) return;
+    try {
+      socket.add(text);
+    } on StateError {
+      // The client closed the socket between the check and the write.
+    }
   }
 
   Future<void> close() async {
