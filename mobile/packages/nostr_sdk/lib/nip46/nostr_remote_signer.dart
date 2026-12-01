@@ -16,6 +16,7 @@ import '../relay/relay_mode.dart';
 import '../relay/relay_status.dart';
 import '../signer/local_nostr_signer.dart';
 import '../signer/nostr_signer.dart';
+import '../signer/signer_failure.dart';
 import '../utils/string_util.dart';
 import 'nostr_remote_request.dart';
 import 'nostr_remote_response.dart';
@@ -30,6 +31,16 @@ class BunkerAuthRequiredException implements Exception {
 
   @override
   String toString() => 'BunkerAuthRequiredException: $authUrl';
+}
+
+/// Thrown when a request is made on, or still waiting on, a closed
+/// [NostrRemoteSigner].
+class NostrRemoteSignerClosedException implements Exception {
+  /// Creates the exception.
+  const NostrRemoteSignerClosedException();
+
+  @override
+  String toString() => 'NostrRemoteSignerClosedException: Signer closed';
 }
 
 class NostrRemoteSigner extends NostrSigner {
@@ -56,6 +67,10 @@ class NostrRemoteSigner extends NostrSigner {
   /// Stores pending request events that need to be resent after reconnection.
   /// Key is the request ID, value is the signed EVENT message (as JSON array).
   final Map<String, List<dynamic>> _pendingRequestEvents = {};
+
+  /// The NIP-46 method of each request still waiting on a reply, so a
+  /// refusal can name what was refused.
+  final Map<String, String> _pendingRequestMethods = {};
 
   /// Callback for when an auth URL is received and needs to be opened
   void Function(String authUrl)? onAuthUrlReceived;
@@ -244,14 +259,20 @@ class NostrRemoteSigner extends NostrSigner {
             var completer = callbacks.remove(response.id);
             // Also remove from pending requests since we got a response
             _pendingRequestEvents.remove(response.id);
+            final method =
+                _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
             if (completer != null) {
               // Check if bunker returned an error response
-              if (response.error != null && response.error!.isNotEmpty) {
+              final error = response.error;
+              if (error != null) {
                 log(
-                  '[NIP46] onMessage: bunker returned error for id=${response.id}: ${response.error}',
+                  '[NIP46] onMessage: bunker returned error for id=${response.id}: $error',
                 );
                 completer.completeError(
-                  Exception('Bunker error: ${response.error}'),
+                  SignerRequestRefusedException(
+                    method,
+                    reason: error.isEmpty ? null : error,
+                  ),
                 );
               } else {
                 completer.complete(response.result);
@@ -567,6 +588,7 @@ class NostrRemoteSigner extends NostrSigner {
         // set completer to callbacks
         var completer = Completer<String?>();
         callbacks[request.id] = completer;
+        _pendingRequestMethods[request.id] = request.method;
 
         // Store the request event for potential resend after reconnection
         _pendingRequestEvents[request.id] = json;
@@ -589,6 +611,7 @@ class NostrRemoteSigner extends NostrSigner {
               // Clean up callback and pending request on timeout
               callbacks.remove(request.id);
               _pendingRequestEvents.remove(request.id);
+              _pendingRequestMethods.remove(request.id);
               throw TimeoutException(
                 'Bunker request timed out after ${timeout}s',
                 Duration(seconds: timeout),
@@ -607,17 +630,17 @@ class NostrRemoteSigner extends NostrSigner {
     return null;
   }
 
+  /// Throws [SignerRequestRefusedException] when the bunker answers with an
+  /// error, [NostrRemoteSignerClosedException] after [close], and
+  /// [TimeoutException] when the bunker does not answer.
   @override
-  Future<String?> decrypt(pubkey, ciphertext) async {
-    var request = NostrRemoteRequest("nip04_decrypt", [pubkey, ciphertext]);
-    return await sendAndWaitForResult(request);
-  }
+  Future<String> decrypt(pubkey, ciphertext) =>
+      _requireResult(NostrRemoteRequest("nip04_decrypt", [pubkey, ciphertext]));
 
+  /// Throws as [decrypt] does.
   @override
-  Future<String?> encrypt(pubkey, plaintext) async {
-    var request = NostrRemoteRequest("nip04_encrypt", [pubkey, plaintext]);
-    return await sendAndWaitForResult(request);
-  }
+  Future<String> encrypt(pubkey, plaintext) =>
+      _requireResult(NostrRemoteRequest("nip04_encrypt", [pubkey, plaintext]));
 
   @override
   Future<String?> getPublicKey() async {
@@ -634,16 +657,23 @@ class NostrRemoteSigner extends NostrSigner {
     return null;
   }
 
+  /// Throws as [decrypt] does.
   @override
-  Future<String?> nip44Decrypt(pubkey, ciphertext) async {
-    var request = NostrRemoteRequest("nip44_decrypt", [pubkey, ciphertext]);
-    return await sendAndWaitForResult(request);
-  }
+  Future<String> nip44Decrypt(pubkey, ciphertext) =>
+      _requireResult(NostrRemoteRequest("nip44_decrypt", [pubkey, ciphertext]));
 
+  /// Throws as [decrypt] does.
   @override
-  Future<String?> nip44Encrypt(pubkey, plaintext) async {
-    var request = NostrRemoteRequest("nip44_encrypt", [pubkey, plaintext]);
-    return await sendAndWaitForResult(request);
+  Future<String> nip44Encrypt(pubkey, plaintext) =>
+      _requireResult(NostrRemoteRequest("nip44_encrypt", [pubkey, plaintext]));
+
+  /// Sends [request] and returns the bunker's result, throwing in place of
+  /// the `null` [sendAndWaitForResult] returns when nothing was sent.
+  Future<String> _requireResult(NostrRemoteRequest request) async {
+    final result = await sendAndWaitForResult(request);
+    if (result != null) return result;
+    if (_isClosed) throw const NostrRemoteSignerClosedException();
+    throw StateError('NIP-46 ${request.method} request was not sent');
   }
 
   @override
@@ -733,11 +763,12 @@ class NostrRemoteSigner extends NostrSigner {
     // Clear all pending callbacks
     for (final completer in callbacks.values) {
       if (!completer.isCompleted) {
-        completer.completeError(Exception('Signer closed'));
+        completer.completeError(const NostrRemoteSignerClosedException());
       }
     }
     callbacks.clear();
     _pendingRequestEvents.clear();
+    _pendingRequestMethods.clear();
     _relayRetryCount.clear();
     _stableRelays.clear();
   }

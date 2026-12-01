@@ -25,6 +25,29 @@ import 'package:http/http.dart' show ClientException;
 /// that produced it.
 abstract interface class TransientSignerFailure {}
 
+/// A [NostrSigner] received a request and refused it.
+///
+/// The user declined it in their signer, the signer's stored policy forbids
+/// it, or the signer answered with an error. The signer did answer, so this
+/// is neither a [TransientSignerFailure] nor an unreachable signer: retrying
+/// the same request gets the same answer.
+class SignerRequestRefusedException implements Exception {
+  /// Creates a refusal of [operation], carrying the signer's own [reason]
+  /// when it gave one.
+  const SignerRequestRefusedException(this.operation, {this.reason});
+
+  /// The refused operation, such as `nip44_decrypt`.
+  final String operation;
+
+  /// The signer's explanation, when it sent one.
+  final String? reason;
+
+  @override
+  String toString() => reason == null
+      ? 'SignerRequestRefusedException: $operation refused'
+      : 'SignerRequestRefusedException: $operation refused: $reason';
+}
+
 /// Whether [error], thrown by a [NostrSigner] call, means the signer did not
 /// answer: it ran out of time, or it could not be reached at all.
 ///
