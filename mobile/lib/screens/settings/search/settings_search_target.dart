@@ -20,13 +20,15 @@ class SettingsSearchDestination extends InheritedWidget {
 }
 
 /// Reveals the requested control without activating it.
+///
+/// Keyed by [id], so a conditional sibling appearing or disappearing cannot
+/// hand one control's reveal state to another in an unkeyed list.
 class SettingsSearchTarget extends StatefulWidget {
-  const SettingsSearchTarget({
+  SettingsSearchTarget({
     required this.id,
     required this.child,
     this.highlighted = true,
-    super.key,
-  });
+  }) : super(key: _TargetKey(id));
   final String id;
   final Widget child;
 
@@ -36,6 +38,10 @@ class SettingsSearchTarget extends StatefulWidget {
 
   @override
   State<SettingsSearchTarget> createState() => _SettingsSearchTargetState();
+}
+
+class _TargetKey extends ValueKey<String> {
+  const _TargetKey(super.value);
 }
 
 class _SettingsSearchTargetState extends State<SettingsSearchTarget>
@@ -75,18 +81,11 @@ class _SettingsSearchTargetState extends State<SettingsSearchTarget>
   @override
   void didUpdateWidget(SettingsSearchTarget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // An unkeyed sibling list can hand this element to another control; the
-    // tint belongs to the control that was revealed, not to the position.
-    final moved =
-        oldWidget.id != widget.id &&
-        SettingsSearchDestination.of(context) != widget.id;
-    if (moved || !widget.highlighted) _clearHighlight();
-  }
-
-  void _clearHighlight() {
-    _highlight
-      ..stop()
-      ..value = 1;
+    if (!widget.highlighted) {
+      _highlight
+        ..stop()
+        ..value = 1;
+    }
   }
 
   @override

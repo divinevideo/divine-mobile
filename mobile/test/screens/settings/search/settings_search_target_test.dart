@@ -180,35 +180,36 @@ void main() {
         expect(_tintAlpha(tester), greaterThan(0));
       });
 
-      testWidgets('drops the tint when its element moves to another '
-          'control', (tester) async {
-        Widget page({required bool showInserted}) => MaterialApp(
-          theme: VineTheme.theme,
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: MediaQuery(
-            data: const MediaQueryData(disableAnimations: true),
-            child: Scaffold(
-              body: SettingsSearchDestination(
-                setting: 'revealed',
-                child: SettingsSearchList(
-                  children: [
-                    if (showInserted)
-                      const SettingsSearchTarget(
-                        id: 'inserted',
-                        child: SizedBox(height: 64),
-                      ),
-                    const SettingsSearchTarget(
-                      id: 'revealed',
-                      child: SizedBox(height: 64),
+      group('when a sibling target comes and goes', () {
+        Widget page({required bool showSibling, bool reduceMotion = true}) =>
+            MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: MediaQuery(
+                data: MediaQueryData(disableAnimations: reduceMotion),
+                child: Scaffold(
+                  body: SettingsSearchDestination(
+                    setting: 'revealed',
+                    child: SettingsSearchList(
+                      children: [
+                        if (showSibling)
+                          SettingsSearchTarget(
+                            id: 'sibling',
+                            child: const SizedBox(height: 64),
+                          ),
+                        SettingsSearchTarget(
+                          id: 'revealed',
+                          child: const SizedBox(height: 64),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-        );
-        double alphaOf(String id) {
+            );
+
+        double alphaOf(WidgetTester tester, String id) {
           final target = find.byWidgetPredicate(
             (widget) => widget is SettingsSearchTarget && widget.id == id,
           );
@@ -220,15 +221,48 @@ void main() {
           return (tint.decoration as BoxDecoration).color!.a;
         }
 
-        await tester.pumpWidget(page(showInserted: false));
-        await tester.pump();
-        expect(alphaOf('revealed'), greaterThan(0));
+        testWidgets('keeps the tint on the revealed control when one is '
+            'inserted above it', (tester) async {
+          await tester.pumpWidget(page(showSibling: false));
+          await tester.pump();
+          expect(alphaOf(tester, 'revealed'), greaterThan(0));
 
-        await tester.pumpWidget(page(showInserted: true));
-        await tester.pump();
+          await tester.pumpWidget(page(showSibling: true));
+          await tester.pump();
 
-        expect(alphaOf('inserted'), 0);
-        expect(alphaOf('revealed'), greaterThan(0));
+          expect(alphaOf(tester, 'sibling'), 0);
+          expect(alphaOf(tester, 'revealed'), greaterThan(0));
+        });
+
+        testWidgets('keeps the tint on the revealed control when the one '
+            'above it is removed', (tester) async {
+          await tester.pumpWidget(page(showSibling: true));
+          await tester.pump();
+          expect(alphaOf(tester, 'revealed'), greaterThan(0));
+          expect(alphaOf(tester, 'sibling'), 0);
+
+          await tester.pumpWidget(page(showSibling: false));
+          await tester.pump();
+
+          expect(alphaOf(tester, 'revealed'), greaterThan(0));
+        });
+
+        testWidgets('does not replay a finished highlight on insertion', (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            page(showSibling: false, reduceMotion: false),
+          );
+          await tester.pumpAndSettle();
+          expect(alphaOf(tester, 'revealed'), 0);
+
+          await tester.pumpWidget(page(showSibling: true, reduceMotion: false));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, isFalse);
+          expect(alphaOf(tester, 'revealed'), 0);
+        });
       });
 
       testWidgets('drops the tint while the slot shows another control', (
