@@ -180,6 +180,45 @@ void main() {
       });
     });
 
+    group('when a selection drops a tile before another', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Widget buildSubject({required bool canEdit}) => MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: VideoEditorTimelineControls(
+            onEdit: canEdit ? () {} : null,
+            onOpacity: () {},
+            hasOpacity: true,
+            onBlendMode: () {},
+            onDone: () {},
+          ),
+        ),
+      );
+
+      Color? fillOf(WidgetTester tester, String label) => tester
+          .widget<Material>(
+            find.descendant(
+              of: find.widgetWithText(TimelineActionButton, label),
+              matching: find.byType(Material),
+            ),
+          )
+          .color;
+
+      testWidgets('keeps each tile its own fill', (tester) async {
+        await tester.pumpWidget(buildSubject(canEdit: true));
+        final off = fillOf(tester, l10n.videoEditorBlendLabel);
+        expect(off, isNot(VineTheme.primary));
+
+        await tester.pumpWidget(buildSubject(canEdit: false));
+
+        expect(fillOf(tester, l10n.videoEditorOpacityLabel), VineTheme.primary);
+        expect(fillOf(tester, l10n.videoEditorBlendLabel), off);
+        expect(tester.hasRunningAnimations, isFalse);
+      });
+    });
+
     group('keyframes button', () {
       Widget buildSubject({required bool isOnKeyframe}) => MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,

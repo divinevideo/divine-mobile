@@ -69,8 +69,8 @@ class DivineIconSwap extends StatefulWidget {
   /// from where the old one pointed, so it reads as one icon turning. A
   /// negative [turns] turns it counter-clockwise.
   ///
-  /// The old icon is not drawn while the new one turns, since at the same
-  /// angle it would lie exactly under it. At rest the new icon is drawn
+  /// The old icon is not drawn while the new one turns: turned along with it,
+  /// it would lie exactly under it. At rest the new icon is drawn
   /// upright, with no transform.
   static DivineIconSwapTransitionBuilder turnTransition({
     required double turns,

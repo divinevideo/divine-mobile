@@ -39,10 +39,10 @@ void main() {
       );
     });
 
-    test('draws the frame as is at rest', () {
+    test('hides the outgoing frame at the end of the swap', () {
       final stretch = aspectRatioIconStretch(toSquare: true);
 
-      expect(stretch(icon, 1, incoming: true), same(icon));
+      expect((stretch(icon, 1, incoming: false) as Opacity).opacity, 0);
     });
   });
 }

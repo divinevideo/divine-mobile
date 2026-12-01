@@ -13,8 +13,8 @@ const double _portraitFrameHeight = 28;
 
 /// Stretches the crop frame between [DivineIconName.cropSquare] and
 /// [DivineIconName.cropPortrait]: the outgoing frame grows or shrinks to the
-/// incoming one's height while the two cross-fade. [toSquare] says which way
-/// the swap goes.
+/// incoming one's height while the two cross-fade. [toSquare] is whether the
+/// incoming icon is [DivineIconName.cropSquare].
 DivineIconSwapTransitionBuilder aspectRatioIconStretch({
   required bool toSquare,
 }) {
@@ -22,8 +22,6 @@ DivineIconSwapTransitionBuilder aspectRatioIconStretch({
       ? _portraitFrameHeight / _squareFrameHeight
       : _squareFrameHeight / _portraitFrameHeight;
   return (child, progress, {required incoming}) {
-    // At rest the frame is drawn as is, with no layer.
-    if (progress >= 1) return child;
     final eased = Curves.easeOutCubic.transform(progress);
     // The incoming frame starts at the outgoing one's height and the
     // outgoing frame ends at the incoming one's.

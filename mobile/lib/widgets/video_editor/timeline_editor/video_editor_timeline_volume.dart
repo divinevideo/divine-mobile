@@ -529,7 +529,6 @@ class _VolumeArcState extends State<_VolumeArc> {
 /// Wipes the muted speaker in along the line of its slash, from the top
 /// left, while the sounding speaker fades out.
 Widget _muteWipe(Widget child, double progress, {required bool incoming}) {
-  if (progress >= 1) return child;
   final eased = Curves.easeOutCubic.transform(progress);
   if (!incoming) return Opacity(opacity: 1 - eased, child: child);
   return ClipPath(clipper: _DiagonalWipeClipper(eased), child: child);
