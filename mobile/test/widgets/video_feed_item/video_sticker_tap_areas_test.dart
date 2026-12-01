@@ -861,6 +861,38 @@ void main() {
         expect(find.byType(SocialStickerView), findsOneWidget);
       });
 
+      testWidgets('draws no crew again, and makes it a named button', (
+        tester,
+      ) async {
+        // Published with a look by another app: its avatars are still not
+        // in the tag, so the frames keep it as it is.
+        const crew = VideoStickerRegion(
+          kind: VideoStickerKind.crew,
+          target:
+              'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd '
+              'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.4,
+          height: 0.1,
+          style: 'light',
+          label: 'Anna\nTom',
+        );
+        await pump(tester, [crew]);
+
+        expect(find.byType(SocialStickerView), findsNothing);
+        expect(
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoStickerCrewSemanticLabel,
+          ),
+          findsOneWidget,
+        );
+        await tapAt(tester, const Offset(180, 320));
+        expect(opened, equals([crew]));
+      });
+
       testWidgets('no button for a playlist of a list by someone else', (
         tester,
       ) async {

@@ -2049,6 +2049,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'ملصق رد، يفتح ما يرد عليه هذا الفيديو';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'ملصق فريق، يعرض من في هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'في هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'لا يوجد أحد لعرضه هنا.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12166,6 +12176,59 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'تتم الإشارة إلى هذا الشخص في منشورك ويصله إشعار.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'فريق';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first و$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count شخص آخر',
+      many: '+$count شخصًا آخر',
+      few: '+$count أشخاص آخرين',
+      two: '+شخصان آخران',
+      one: '+شخص آخر',
+      zero: '+$count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارة';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'عمر';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'إضافة شخص';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'إزالة $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'السحب لإعادة ترتيب $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'يلزم شخصان على الأقل.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'لا يتسع الملصق الواحد لأكثر من هذا العدد.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'تتم الإشارة إلى كل من فيه في منشورك ويصل إليهم إشعار.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'كتابة وسم';

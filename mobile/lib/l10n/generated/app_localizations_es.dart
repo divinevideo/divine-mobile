@@ -2081,6 +2081,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Sticker de respuesta, abre a qué responde este video';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker de grupo, muestra quiénes están en este video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'En este video';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'No hay nadie para mostrar acá.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12290,6 +12300,57 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Se le menciona en tu publicación y recibe una notificación.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Grupo';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first y $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count más',
+      many: '+$count más',
+      one: '+$count más',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Sofi';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Mateo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Agregá a alguien';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Quitar a $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Arrastrá para reordenar $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Agregá al menos dos personas.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'No entran más personas en un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Se menciona a todas las personas en tu publicación y reciben una notificación.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Escribí un hashtag';

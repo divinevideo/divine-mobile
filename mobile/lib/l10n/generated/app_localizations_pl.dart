@@ -2111,6 +2111,16 @@ class AppLocalizationsPl extends AppLocalizations {
       'Naklejka z odpowiedzią, otwiera to, na co odpowiada ten film';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Naklejka z ekipą, pokazuje, kto jest w tym filmie';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'W tym filmie';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Nie ma tu nikogo do pokazania.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12400,6 +12410,58 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Ta osoba zostanie wspomniana w twoim poście i dostanie powiadomienie.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Ekipa';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first i $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count osoby',
+      many: '+$count osób',
+      few: '+$count osoby',
+      one: '+$count osoba',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ola';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Kuba';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Dodaj kogoś';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Usuń: $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Przeciągnij, aby zmienić kolejność $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Dodaj co najmniej dwie osoby.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Więcej osób nie zmieści się na jednej naklejce.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Każda z tych osób zostanie wspomniana w twoim poście i dostanie powiadomienie.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Wpisz hashtag';

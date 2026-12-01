@@ -150,15 +150,15 @@ conventions.
 | Tag | Format | Description |
 |-----|--------|-------------|
 | `t` | `["t", "summer"]` | A hashtag sticker's hashtag, written with the post's own hashtags. |
-| `p` | `["p", "<pubkey>", "<relay>", "mention"]` | A mention sticker's profile, written like a caption mention. |
+| `p` | `["p", "<pubkey>", "<relay>", "mention"]` | A mention sticker's profile, and each person on a crew sticker, written like a caption mention. |
 | `r` | `["r", "https://example.com/page", "link"]` | The web page of a link sticker. The `link` marker is required: an unmarked `r` tag on a video event is read as one of the video's own media URLs. |
 | `sticker` | `["sticker", "<kind>", "<target>", "<cx> <cy> <w> <h>", "<degrees>", "<start ms>", "<end ms>", "<style>", "<label>", "<audience>"]` | Where a tappable sticker stands on the video and how it looks, so a viewer can tap it and, for most kinds, draw it again. |
 
 The `sticker` tag's fields:
 
-- `kind` is `link`, `mention`, `hashtag`, `playlist`, `sound`, `place`,
-  `countdown`, `reply`, `poll`, `quiz`, `slider`, `question`, `prompt` or
-  `replies`.
+- `kind` is `link`, `mention`, `crew`, `hashtag`, `playlist`, `sound`,
+  `place`, `countdown`, `reply`, `poll`, `quiz`, `slider`, `question`,
+  `prompt` or `replies`.
 - `target` is the full `http`/`https` address of a named host, the full hex
   pubkey, or the hashtag. A reader strips one leading `#` from a hashtag and
   lowercases it, as it does a pubkey. For `playlist` it is the address of a
@@ -179,7 +179,10 @@ The `sticker` tag's fields:
   other target as empty, and a sticker without its poll takes no vote. For
   `prompt` (an Add yours) it is the address of the chain's first video,
   `34236:<pubkey>:<d>`, or empty on that first video itself. For `question`
-  and `replies` it is always empty: they act on the video they are on.
+  and `replies` it is always empty: they act on the video they are on. For
+  `crew` it is the full hex pubkeys of its two to ten people, separated by a
+  single space, in the order the sticker shows them; a reader lowercases them
+  and accepts any whitespace between them.
 - The area gives the sticker's centre and its size before it is turned, as
   fractions of the video frame's width (`cx`, `w`) and height (`cy`, `h`).
 - `degrees` is how far it is turned clockwise around its centre.
@@ -196,9 +199,10 @@ The `sticker` tag's fields:
   answers, and for a slider its question and then its emoji, one per line; a
   question's question; for a `prompt`, its prompt and then the hashtag its
   answers share, without `#`, one per line; a replies sticker's or a
-  playlist's title. A `question`, `prompt`, `replies` or `playlist` tag
-  without that text is dropped, and so is a `replies` or `playlist` tag whose
-  text runs over more than one line.
+  playlist's title; for a `crew`, the name it shows for each person, one per
+  line, in the order of its target. A `question`, `prompt`, `replies`,
+  `playlist` or `crew` tag without that text is dropped, and so is a
+  `replies` or `playlist` tag whose text runs over more than one line.
 - `audience`, on a `prompt` or `replies` sticker only, says who may answer it
   with a video: `following` (the creator and the people they follow) or
   `creator` (the creator alone). It is left out when anyone may, and a reader
@@ -220,6 +224,9 @@ A reader drops the whole tag when:
 - a countdown is not a whole number of seconds after 1970 and before the year
   10000;
 - a reply target is not 64 hex characters;
+- a crew names fewer than two or more than ten people, the same pubkey twice,
+  or anyone by anything but 64 hex characters, or its label does not give
+  each of them a name on a line of its own within 300 characters;
 - a poll or a quiz has no question and two to four answers in its label, or
   a slider no question and emoji, each on a line of its own;
 - the area is not four finite numbers, a size is not above 0 and at most 4, or
@@ -312,6 +319,15 @@ The newer kinds:
   is no button. The editor offers a countdown in only the
   solid `light`, `brand` and `highlight` looks, so the copy hides the date in
   the frames.
+- `crew` names several people at once on one pill: the avatars of the first
+  three, one over the next, beside the first two names ("Anna & Tom") and,
+  on a quieter line beneath, how many more it names ("+2 more"). Each of
+  them is also mentioned in the post with a `p` tag, like a mention
+  sticker's profile. It is never published with `style`, as its avatars are
+  not in the tag. A tap lists everyone on it, each with a follow button, and
+  a tap on one opens their profile; the list leaves out anyone the viewer
+  blocked or muted, or who blocked or muted the viewer, as comments do. A
+  video can carry several.
 - `reply` shows the avatar, name and comment the video replies to, as they
   were when the reply camera was opened, or the thumbnail and creator of the
   video. It is never published with `style`, as its picture is not in the tag.

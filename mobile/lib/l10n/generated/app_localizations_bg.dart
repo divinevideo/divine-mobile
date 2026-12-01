@@ -2087,6 +2087,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Стикер с отговор, отваря това, на което отговаря видеото';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Стикер с компания, показва кой е във видеото';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Във видеото';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Тук няма кого да покажем.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12279,6 +12289,55 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Споменат е в публикацията ти и получава известие.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Компания';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first и $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count души',
+      one: '+$count човек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Мария';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Иван';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Добави човек';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Премахни $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Плъзни, за да пренаредиш $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Добави поне двама души.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Повече хора не се събират в един стикер.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Всички на него са споменати в публикацията ти и получават известие.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Въведи хаштаг';

@@ -2054,6 +2054,16 @@ class AppLocalizationsSv extends AppLocalizations {
       'Svarsklistermärke, öppnar det som videon svarar på';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crewklistermärke, visar vilka som är med i videon';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Med i videon';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Ingen att visa här.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12175,6 +12185,56 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Personen nämns i ditt inlägg och får en avisering.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count till',
+      one: '+$count till',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Elsa';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Leo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Lägg till någon';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Ta bort $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Dra för att flytta $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Lägg till minst två personer.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Fler personer får inte plats på ett klistermärke.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Alla på den nämns i ditt inlägg och får en avisering.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Skriv en hashtagg';

@@ -1992,6 +1992,17 @@ class AppLocalizationsId extends AppLocalizations {
       'Stiker balasan, membuka apa yang dibalas video ini';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Stiker kru, menampilkan siapa saja yang ada di video ini';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Di video ini';
+
+  @override
+  String get videoStickerCrewSheetEmpty =>
+      'Tidak ada yang bisa ditampilkan di sini.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12069,6 +12080,56 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Mereka disebut di postinganmu dan mendapat notifikasi.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Kru';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lainnya',
+      one: '+$count lainnya',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Sari';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Budi';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Tambahkan seseorang';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Hapus $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Seret untuk mengubah urutan $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Tambahkan minimal dua orang.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Satu stiker tidak muat lebih banyak orang lagi.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Semuanya disebut di postinganmu dan mendapat notifikasi.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Ketik hashtag';
