@@ -73,14 +73,21 @@ void main() {
 
     group('reminderIdFor', () {
       test('tells events apart by their address', () {
-        final id = RsvpStickerCubit.reminderIdFor(_address);
+        final id = RsvpStickerCubit.reminderIdFor(_address, _viewer);
 
-        expect(id, equals(RsvpStickerCubit.reminderIdFor(_address)));
+        expect(id, equals(RsvpStickerCubit.reminderIdFor(_address, _viewer)));
         expect(
           id,
-          isNot(RsvpStickerCubit.reminderIdFor('31923:$_host:other')),
+          isNot(RsvpStickerCubit.reminderIdFor('31923:$_host:other', _viewer)),
         );
         expect(id, inInclusiveRange(0, 0x7fffffff));
+      });
+
+      test('tells accounts on the phone apart', () {
+        expect(
+          RsvpStickerCubit.reminderIdFor(_address, _viewer),
+          isNot(RsvpStickerCubit.reminderIdFor(_address, _friend)),
+        );
       });
     });
 
@@ -153,7 +160,7 @@ void main() {
           ).called(1);
           verify(
             () => notifications.setReminder(
-              id: RsvpStickerCubit.reminderIdFor(_address),
+              id: RsvpStickerCubit.reminderIdFor(_address, _viewer),
               enabled: true,
               title: 'Skate session',
               body: 'It is starting',

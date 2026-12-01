@@ -52,12 +52,14 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// The address of the video the sticker is on, when it has one.
   final String? videoAddress;
 
-  /// The id of the reminder for the event at [address], the same every time
-  /// the app runs, so a later answer finds the reminder an earlier one set.
-  static int reminderIdFor(String address) {
+  /// The id of [viewer]'s reminder for the event at [address], the same
+  /// every time the app runs, so a later answer finds the reminder an earlier
+  /// one set. Another account on the phone answers for itself and keeps a
+  /// reminder of its own.
+  static int reminderIdFor(String address, String viewer) {
     // FNV-1a: String.hashCode may differ from one run of the app to the next.
     var hash = 0x811c9dc5;
-    for (final unit in 'rsvp|$address'.codeUnits) {
+    for (final unit in 'rsvp|$viewer|$address'.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
     }
     // Notification ids are 32-bit signed integers on Android.
@@ -127,7 +129,7 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
     final reminder = going && !start.isAfter(clock.now())
         ? null
         : await _notifications.setReminder(
-            id: reminderIdFor(address),
+            id: reminderIdFor(address, viewer),
             enabled: going,
             title: reminderTitle,
             body: reminderBody,
