@@ -66,7 +66,7 @@
     {
       "day": 7,
       "questId": "invite_friend",
-      "confirmation": "referral",
+      "confirmation": "app",
       "state": "locked",
       "onTime": false,
       "completedAt": null,
@@ -137,8 +137,8 @@
     },
     {
       "day": 15,
-      "questId": "invite_friend",
-      "confirmation": "referral",
+      "questId": "share_invite_link",
+      "confirmation": "app",
       "state": "locked",
       "onTime": false,
       "completedAt": null,
@@ -200,8 +200,8 @@
     },
     {
       "day": 22,
-      "questId": "invite_friend",
-      "confirmation": "referral",
+      "questId": "share_invite_link",
+      "confirmation": "app",
       "state": "locked",
       "onTime": false,
       "completedAt": null,

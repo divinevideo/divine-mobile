@@ -1,6 +1,6 @@
 import 'package:meta/meta.dart';
 
-/// The body of a quest-done report for a quest only the app can confirm.
+/// The body of a completion report for an app-reportable quest.
 ///
 /// It carries the quest id and day only: never message content, recipients
 /// or group members.

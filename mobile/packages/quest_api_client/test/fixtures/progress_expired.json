@@ -65,7 +65,7 @@
     {
       "day": 7,
       "questId": "invite_friend",
-      "confirmation": "referral",
+      "confirmation": "app",
       "state": "done",
       "onTime": true,
       "completedAt": "2026-11-26T17:00:00Z",
@@ -136,8 +136,8 @@
     },
     {
       "day": 15,
-      "questId": "invite_friend",
-      "confirmation": "referral",
+      "questId": "share_invite_link",
+      "confirmation": "app",
       "state": "done",
       "onTime": false,
       "completedAt": "2026-12-20T15:15:00Z",
@@ -199,8 +199,8 @@
     },
     {
       "day": 22,
-      "questId": "invite_friend",
-      "confirmation": "referral",
+      "questId": "share_invite_link",
+      "confirmation": "app",
       "state": "done",
       "onTime": false,
       "completedAt": "2026-12-20T15:22:00Z",

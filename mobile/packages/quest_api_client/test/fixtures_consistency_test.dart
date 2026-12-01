@@ -5,6 +5,12 @@ import 'helpers/fixtures.dart';
 
 /// The fixtures' account lives at UTC-5, matching `joinedAt` in each one.
 const _fixtureOffset = Duration(hours: -5);
+const _calendarFixtures = [
+  'progress_active.json',
+  'progress_completed.json',
+  'progress_expired.json',
+  'progress_unknown_quest.json',
+];
 
 DateTime _localDate(DateTime utc) {
   final local = utc.add(_fixtureOffset);
@@ -97,15 +103,29 @@ void main() {
       });
     }
 
+    test('makes every invite quest reportable by the app', () {
+      const questIds = {
+        7: 'invite_friend',
+        15: 'share_invite_link',
+        22: 'share_invite_link',
+      };
+      for (final name in _calendarFixtures) {
+        final progress = QuestProgress.fromJson(loadFixture(name))!;
+        for (final MapEntry(key: day, value: questId) in questIds.entries) {
+          final quest = progress.days[day - 1];
+          expect(quest.questId, equals(questId), reason: '$name day $day');
+          expect(
+            quest.confirmation,
+            equals(QuestConfirmation.app),
+            reason: '$name day $day must allow sharing to complete the quest',
+          );
+        }
+      }
+    });
+
     test('carry counts wherever a counted quest appears', () {
-      const names = [
-        'progress_active.json',
-        'progress_completed.json',
-        'progress_expired.json',
-        'progress_unknown_quest.json',
-      ];
       final fixtures = {
-        for (final name in names)
+        for (final name in _calendarFixtures)
           name: QuestProgress.fromJson(loadFixture(name))!,
       };
       final counted = {

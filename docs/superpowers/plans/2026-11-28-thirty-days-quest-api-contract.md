@@ -14,6 +14,8 @@
 
 **Spec:** GitHub epic #11624 (approved design) and task #11625.
 
+The [API contract](../../../mobile/docs/THIRTY_DAYS_OF_DIVINE_API.md) and its fixtures reflect subsequent product decisions, including app reporting for days 7, 15 and 22 (#11626). The task steps below record the original implementation plan.
+
 ## Global Constraints
 
 - The package depends on neither Flutter nor app code (`check_package_flutter_boundary.sh`).
