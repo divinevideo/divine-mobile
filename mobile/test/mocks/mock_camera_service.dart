@@ -104,6 +104,9 @@ class MockCameraService extends CameraService {
   }
 
   @override
+  Future<void> refreshPictureSettings() async {}
+
+  @override
   Future<bool> startRecording({
     Duration? maxDuration,
     String? outputDirectory,

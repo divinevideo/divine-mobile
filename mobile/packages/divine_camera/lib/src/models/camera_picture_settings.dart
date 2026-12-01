@@ -41,7 +41,8 @@ class CameraPictureSettings extends Equatable {
   /// Whether auto exposure is held at its current values.
   final bool isExposureLocked;
 
-  /// Whether focus is held at its current distance.
+  /// Whether focus is held. iOS holds the lens where it is; Android focuses
+  /// once at the last tapped point (or the center), then holds.
   final bool isFocusLocked;
 
   /// Whether auto white balance is held at its current values.

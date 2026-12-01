@@ -71,7 +71,14 @@ void main() {
         )..emit(state);
 
     group(VideoRecorderCameraSettingsOpened, () {
+      void stubRefresh(CameraPictureCapabilities capabilities) {
+        when(() => camera.refreshPictureSettings()).thenAnswer((_) async {});
+        when(() => camera.pictureSettings).thenReturn(_locked);
+        when(() => camera.pictureCapabilities).thenReturn(capabilities);
+      }
+
       test('opens the page when the camera supports a setting', () async {
+        stubRefresh(_capabilities);
         final bloc = buildBloc(
           const VideoRecorderBlocState(pictureCapabilities: _capabilities),
         );
@@ -80,6 +87,30 @@ void main() {
         bloc.add(const VideoRecorderCameraSettingsOpened());
         await pumpEventQueue();
 
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+      });
+
+      test('reads what the camera in use supports again', () async {
+        // A zoom changed the lens to one without focus or white balance.
+        const ultraWide = CameraPictureCapabilities(
+          minExposureOffset: -2,
+          maxExposureOffset: 2,
+          exposureOffsetStep: 0.5,
+        );
+        stubRefresh(ultraWide);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureSettings: _locked,
+            pictureCapabilities: _capabilities,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
+        verify(() => camera.refreshPictureSettings()).called(1);
+        expect(bloc.state.pictureCapabilities, ultraWide);
         expect(bloc.state.isCameraSettingsOpen, isTrue);
       });
 

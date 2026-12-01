@@ -297,11 +297,14 @@ class VideoRecorderBlocState extends Equatable {
 
   /// Whether the camera settings page covers the recorder.
   ///
-  /// Closes when a take or a stop-motion interval starts, so the remote
-  /// shutter never records behind it.
+  /// Closes when a take, a stop-motion still or a stop-motion interval
+  /// starts, so the remote shutter never shoots behind it.
   final bool isCameraSettingsOpen;
 
-  /// The exposure, lock and white balance values the camera applies.
+  /// The picture settings the page shows: a change shows at once, then the
+  /// values the camera accepted replace it. While the camera is released
+  /// (the editor or the library is open) they are the values the next open
+  /// applies again.
   final CameraPictureSettings pictureSettings;
 
   /// Which picture settings the active camera supports.

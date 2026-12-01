@@ -17,6 +17,8 @@ class _MockVideoRecorderBloc
     extends MockBloc<VideoRecorderEvent, VideoRecorderBlocState>
     implements VideoRecorderBloc {}
 
+const _previewLabel = 'Camera preview';
+
 const _allCapabilities = CameraPictureCapabilities(
   minExposureOffset: -2,
   maxExposureOffset: 2,
@@ -61,15 +63,23 @@ void main() {
       );
       return BlocProvider<VideoRecorderBloc>.value(
         value: recorderBloc,
-        child: const MaterialApp(
+        child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Stack(
               fit: StackFit.expand,
               children: [
-                HiddenWhileCameraSettingsOpen(child: Text('Record')),
-                Positioned.fill(child: VideoRecorderCameraSettingsLayer()),
+                // The camera preview: outside the hidden chrome, tappable.
+                Semantics(
+                  label: _previewLabel,
+                  button: true,
+                  child: const SizedBox.expand(),
+                ),
+                const HiddenWhileCameraSettingsOpen(child: Text('Record')),
+                const Positioned.fill(
+                  child: VideoRecorderCameraSettingsLayer(),
+                ),
               ],
             ),
           ),
@@ -99,6 +109,20 @@ void main() {
         expect(
           find.text(l10n.videoRecorderCameraSettingsTitle),
           findsNothing,
+        );
+        expect(find.bySemanticsLabel(_previewLabel), findsOneWidget);
+      });
+
+      testWidgets('keeps the camera preview from a screen reader', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsLabel(_previewLabel), findsNothing);
+        expect(
+          find.bySemanticsLabel(l10n.videoRecorderCameraSettingsTitle),
+          findsWidgets,
         );
       });
 

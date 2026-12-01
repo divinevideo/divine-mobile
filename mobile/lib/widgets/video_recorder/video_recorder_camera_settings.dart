@@ -53,7 +53,25 @@ class VideoRecorderCameraSettingsLayer extends StatelessWidget {
       duration: reduceMotion
           ? Duration.zero
           : const Duration(milliseconds: 200),
-      child: isOpen ? const _CameraSettingsPage() : const SizedBox.shrink(),
+      child: isOpen ? const _CameraSettingsScope() : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Makes the page read like a route to a screen reader: it is announced by
+/// its title when it opens, and the camera preview drawn under it, whose tap
+/// would release the locks, leaves the semantics tree.
+class _CameraSettingsScope extends StatelessWidget {
+  const _CameraSettingsScope();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: context.l10n.videoRecorderCameraSettingsTitle,
+      child: const BlockSemantics(child: _CameraSettingsPage()),
     );
   }
 }
@@ -174,7 +192,8 @@ class _CameraSettingsList extends StatelessWidget {
         capabilities.isWhiteBalanceLockSupported;
 
     return ListView(
-      padding: const .only(bottom: 32),
+      // An explicit padding drops the list's own safe-area inset.
+      padding: .only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (showsExposure)
           _PreviewFade(

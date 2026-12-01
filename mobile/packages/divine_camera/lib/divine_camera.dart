@@ -371,8 +371,9 @@ class DivineCamera {
   /// ([CameraState.pictureCapabilities]), so read the applied values from
   /// [CameraState.pictureSettings] afterwards. They are
   /// re-applied after every bind and reset when the camera flips between
-  /// front and back. On platforms without these controls (macOS, Linux) this
-  /// returns false.
+  /// front and back. A camera that has just opened or changed lens meters its
+  /// scene first, and the locks take hold once it has settled. On platforms
+  /// without these controls (macOS, Linux) this returns false.
   ///
   /// Returns true when the platform applied the settings.
   Future<bool> setPictureSettings(CameraPictureSettings settings) async {
@@ -384,6 +385,21 @@ class DivineCamera {
     );
     _notifyStateChanged();
     return true;
+  }
+
+  /// Reads the picture settings and capabilities of the camera in use again.
+  ///
+  /// A zoom that changes lens on Android binds another camera without
+  /// reporting it, so [CameraState.pictureCapabilities] can still describe
+  /// the previous one; read them again before showing them.
+  Future<void> refreshPictureSettings() async {
+    if (!_state.isInitialized) return;
+    final current = await _platform.getCameraState();
+    _state = _state.copyWith(
+      pictureSettings: current.pictureSettings,
+      pictureCapabilities: current.pictureCapabilities,
+    );
+    _notifyStateChanged();
   }
 
   /// Switches to a specific camera lens.

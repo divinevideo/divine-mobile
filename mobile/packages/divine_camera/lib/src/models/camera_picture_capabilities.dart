@@ -47,7 +47,8 @@ class CameraPictureCapabilities extends Equatable {
   /// The highest exposure compensation the camera accepts, in EV.
   final double maxExposureOffset;
 
-  /// The smallest exposure compensation change the camera applies, in EV.
+  /// The step the exposure compensation moves in, in EV: the camera's own
+  /// step on Android, and a tenth of a stop on iOS, whose bias is continuous.
   /// 0 when exposure compensation is not supported.
   final double exposureOffsetStep;
 

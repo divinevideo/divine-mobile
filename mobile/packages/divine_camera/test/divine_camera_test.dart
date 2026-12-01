@@ -688,6 +688,37 @@ void main() {
 
         expect(changes, isEmpty);
       });
+
+      test('refresh reads what the camera in use supports', () async {
+        await DivineCamera.instance.initialize();
+        await DivineCamera.instance.setPictureSettings(locked);
+        // A lens change the platform made without reporting it.
+        const ultraWide = CameraPictureCapabilities(
+          minExposureOffset: -2,
+          maxExposureOffset: 2,
+          exposureOffsetStep: 1 / 3,
+        );
+        mockPlatform.pictureCapabilities = ultraWide;
+        await mockPlatform.setPictureSettings(locked);
+        expect(
+          DivineCamera.instance.state.pictureCapabilities,
+          isNot(ultraWide),
+        );
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(DivineCamera.instance.state.pictureCapabilities, ultraWide);
+        expect(DivineCamera.instance.state.pictureSettings, locked);
+      });
+
+      test('refresh does nothing before the camera is open', () async {
+        final changes = <CameraState>[];
+        DivineCamera.instance.onStateChanged = changes.add;
+
+        await DivineCamera.instance.refreshPictureSettings();
+
+        expect(changes, isEmpty);
+      });
     });
 
     group('focus and exposure', () {

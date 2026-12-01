@@ -371,6 +371,12 @@ class CameraController: NSObject {
     private var pictureFocusLocked = false
     private var pictureWhiteBalanceLocked = false
     private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
+    /// Whether the device has metered its scene since it was configured. A
+    /// lock set before then would hold the values it started with, so until
+    /// then the locks stay off and are set once it settles. Written on
+    /// `sessionQueue`, read on `videoOutputQueue`.
+    private var isMeteringSettled = true
+    private var meteringFramesSinceChange = 0
     
     private var recordingStartTime: Date?
     private var currentRecordingURL: URL?
@@ -1833,7 +1839,10 @@ class CameraController: NSObject {
         aspectRatio = CGFloat(dimensions.height) / CGFloat(dimensions.width)
         DivineCameraLog.shared.debug("Camera aspect ratio (portrait): \(aspectRatio) from dimensions: \(dimensions.height)x\(dimensions.width)")
         // Every device change lands here, so the user's picture settings
-        // follow the new camera.
+        // follow the new camera. It meters first: held locks wait until it
+        // has settled.
+        meteringFramesSinceChange = 0
+        isMeteringSettled = false
         applyPictureSettings(to: device)
         #endif
     }
@@ -2248,6 +2257,7 @@ class CameraController: NSObject {
         }
         secondaryStream?.aspectRatio = Self.portraitAspectRatio(of: otherDevice)
         updateCameraProperties(device: mainDevice)
+        restoreAutomaticPicture(on: otherDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera on: main=\(currentLensType), "
@@ -2424,6 +2434,7 @@ class CameraController: NSObject {
         }
         stream.aspectRatio = Self.portraitAspectRatio(of: mainDevice)
         updateCameraProperties(device: otherDevice)
+        restoreAutomaticPicture(on: mainDevice)
         applyDualCameraStabilization()
         DivineCameraLog.shared.info(
             "Dual camera swapped: main=\(currentLensType), "
@@ -2829,8 +2840,13 @@ class CameraController: NSObject {
 
     static let whiteBalanceAuto = "auto"
 
-    /// White balance presets in the order the settings page lists them, with
-    /// the color temperature (K) each one locks to.
+    /// Frames a freshly configured device delivers before its metering
+    /// counts, and the most it gets before held locks are set anyway (about
+    /// two seconds): a flickering scene may never stop adjusting.
+    private static let meteringSettleMinFrames = 3
+    private static let meteringSettleMaxFrames = 60
+
+    /// White balance presets and the color temperature (K) each one locks to.
     private static let whiteBalancePresets: [(mode: String, temperature: Float)] = [
         ("daylight", 5500),
         ("cloudy", 6500),
@@ -2938,7 +2954,8 @@ class CameraController: NSObject {
         return [Self.whiteBalanceAuto] + Self.whiteBalancePresets.map { $0.mode }
     }
 
-    /// Writes the picture settings to [device].
+    /// Writes the picture settings to [device]. The locks wait until the
+    /// device has metered its scene (see `isMeteringSettled`).
     private func applyPictureSettings(to device: AVCaptureDevice) {
         do {
             try device.lockForConfiguration()
@@ -2948,13 +2965,14 @@ class CameraController: NSObject {
                 device.maxExposureTargetBias
             )
             device.setExposureTargetBias(bias, completionHandler: nil)
-            if pictureExposureLocked, device.isExposureModeSupported(.locked) {
+            let holdsLocks = isMeteringSettled
+            if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
                 device.exposureMode = .locked
             } else if device.exposureMode == .locked,
                       device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
-            if pictureFocusLocked, isFocusLockSupported(device) {
+            if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
                 device.focusMode = .locked
             } else if device.focusMode == .locked,
                       device.isFocusModeSupported(.continuousAutoFocus) {
@@ -2986,10 +3004,59 @@ class CameraController: NSObject {
             gains.greenGain = min(max(gains.greenGain, 1), maxGain)
             gains.blueGain = min(max(gains.blueGain, 1), maxGain)
             device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
-        } else if pictureWhiteBalanceLocked, device.isWhiteBalanceModeSupported(.locked) {
+        } else if pictureWhiteBalanceLocked, isMeteringSettled,
+                  device.isWhiteBalanceModeSupported(.locked) {
             device.whiteBalanceMode = .locked
         } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
             device.whiteBalanceMode = .continuousAutoWhiteBalance
+        }
+    }
+
+    /// Counts a frame of a freshly configured device and, once it has stopped
+    /// adjusting exposure, focus and white balance (or after
+    /// `meteringSettleMaxFrames`), sets the held locks. The first few frames
+    /// are skipped: the previous device's can still arrive.
+    /// `videoOutputQueue` only.
+    private func checkMeteringSettled() {
+        meteringFramesSinceChange += 1
+        guard meteringFramesSinceChange >= Self.meteringSettleMinFrames,
+              let device = videoDevice else { return }
+        let isAdjusting = device.isAdjustingExposure ||
+            device.isAdjustingFocus ||
+            device.isAdjustingWhiteBalance
+        if isAdjusting, meteringFramesSinceChange < Self.meteringSettleMaxFrames { return }
+        isMeteringSettled = true
+        guard pictureExposureLocked || pictureFocusLocked || pictureWhiteBalanceLocked else {
+            return
+        }
+        sessionQueue.async { [weak self] in
+            guard let self, self.isMeteringSettled, let device = self.videoDevice else { return }
+            self.applyPictureSettings(to: device)
+        }
+    }
+
+    /// Puts the second camera of a dual pair back on auto. A device leaving
+    /// the main role keeps its locked modes, bias and gains, and the picture
+    /// settings belong to the main camera alone.
+    private func restoreAutomaticPicture(on device: AVCaptureDevice) {
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            device.setExposureTargetBias(0, completionHandler: nil)
+            if device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            if device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
+                device.whiteBalanceMode = .continuousAutoWhiteBalance
+            }
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to put the second camera on auto: \(error.localizedDescription)",
+                name: "DivineCamera.PictureSettings"
+            )
         }
     }
     #else
@@ -4487,6 +4554,14 @@ extension CameraController: FlutterTexture {
                 format: [AVVideoCodecKey: AVVideoCodecType.jpeg]
             )
             settings.flashMode = self.photoFlashMode(for: photoOutput)
+            #if os(iOS)
+            // At .balanced and above, a dark scene's photo may override a
+            // locked ISO and exposure duration; only .speed holds them
+            // (AVCaptureDevice.h, exposureMode).
+            if self.videoDevice?.exposureMode == .locked {
+                settings.photoQualityPrioritization = .speed
+            }
+            #endif
 
             let delegate = PhotoCaptureDelegate(
                 outputDirectory: outputDirectory,
@@ -4531,6 +4606,10 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 print("DivineCamera: Could not get pixel buffer from sample buffer")
                 return
             }
+
+            #if os(iOS)
+            if !isMeteringSettled { checkMeteringSettled() }
+            #endif
 
             // The preview texture is driven by previewOutput while the
             // preview-optimized path is engaged; otherwise videoOutput drives it.

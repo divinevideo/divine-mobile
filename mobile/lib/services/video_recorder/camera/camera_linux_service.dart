@@ -141,6 +141,11 @@ class CameraLinuxService extends CameraService {
       false;
 
   @override
+  Future<void> refreshPictureSettings() async {
+    // Intentional no-op: Linux cameras have no picture settings to read.
+  }
+
+  @override
   Future<bool> setLens(DivineCameraLens lens) async => false;
 
   @override

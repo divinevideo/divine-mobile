@@ -379,6 +379,20 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
   }
 
   @override
+  Future<void> refreshPictureSettings() async {
+    if (!_isInitialized) return;
+    try {
+      await _camera.refreshPictureSettings();
+    } catch (e) {
+      Log.error(
+        '📷 Failed to refresh picture settings: $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+    }
+  }
+
+  @override
   Future<bool> setLens(DivineCameraLens lens) async {
     if (!_isInitialized) return false;
     try {

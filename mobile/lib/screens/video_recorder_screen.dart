@@ -971,12 +971,14 @@ class _VideoRecorderScaffold extends StatelessWidget {
                   // read-only capture counter (last still + count badge).
                   const Padding(
                     padding: .symmetric(vertical: 22),
-                    child: SafeArea(
-                      top: false,
-                      child: Row(
-                        children: [
-                          VideoRecorderLibraryButton(interactive: false),
-                        ],
+                    child: HiddenWhileCameraSettingsOpen(
+                      child: SafeArea(
+                        top: false,
+                        child: Row(
+                          children: [
+                            VideoRecorderLibraryButton(interactive: false),
+                          ],
+                        ),
                       ),
                     ),
                   ),

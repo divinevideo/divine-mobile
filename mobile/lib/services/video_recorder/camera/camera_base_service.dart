@@ -126,6 +126,10 @@ abstract class CameraService {
   /// applied.
   Future<bool> setPictureSettings(CameraPictureSettings settings);
 
+  /// Reads [pictureSettings] and [pictureCapabilities] from the camera in use
+  /// again: a zoom that changes lens can bind another camera unreported.
+  Future<void> refreshPictureSettings();
+
   /// Switches to a specific camera lens. Returns true if successful.
   Future<bool> setLens(DivineCameraLens lens);
 

@@ -199,6 +199,7 @@ void main() {
     registerFallbackValue(DivineVideoQuality.fhd);
     registerFallbackValue(AppLifecycleState.resumed);
     registerFallbackValue(Offset.zero);
+    registerFallbackValue(const CameraPictureSettings());
     registerFallbackValue(EditorVideo.file('/fallback.mp4'));
     registerFallbackValue(model.AspectRatio.vertical);
     registerFallbackValue(
@@ -4654,6 +4655,50 @@ void main() {
         });
       });
 
+      group('picture settings', () {
+        const held = CameraPictureSettings(
+          exposureOffset: 1,
+          isExposureLocked: true,
+          whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+        );
+        late CameraPictureSettings applied;
+
+        setUp(() {
+          applied = const CameraPictureSettings();
+          when(() => cameraService.pictureSettings).thenAnswer((_) => applied);
+          when(() => cameraService.setPictureSettings(any())).thenAnswer((
+            invocation,
+          ) async {
+            applied =
+                invocation.positionalArguments.first as CameraPictureSettings;
+            return true;
+          });
+        });
+
+        test('applies the values held before the editor round trip', () async {
+          final bloc = buildBloc()
+            ..emit(const VideoRecorderBlocState(pictureSettings: held));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(() => cameraService.setPictureSettings(held)).called(1);
+          expect(bloc.state.pictureSettings, held);
+        });
+
+        test('leaves a camera without held values on auto', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verifyNever(() => cameraService.setPictureSettings(any()));
+          expect(bloc.state.pictureSettings, const CameraPictureSettings());
+        });
+      });
+
       group('remote record trigger', () {
         setUp(stubRecorderDefaults);
         void Function(RemoteRecordTrigger)? trigger;
@@ -5924,6 +5969,23 @@ void main() {
         act: (bloc) => bloc.add(const VideoRecorderCameraSwitched()),
         verify: (bloc) =>
             expect(bloc.state.stopMotionFrames, [frameAPath, frameBPath]),
+      );
+
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'a still closes the camera settings page',
+        build: buildBloc,
+        seed: () => const VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.stopMotion,
+          isCameraSettingsOpen: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const VideoRecorderStopMotionFrameCaptured());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          verify(() => cameraService.capturePhoto()).called(1);
+          expect(bloc.state.isCameraSettingsOpen, isFalse);
+        },
       );
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
