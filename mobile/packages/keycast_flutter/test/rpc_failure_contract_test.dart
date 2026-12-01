@@ -35,6 +35,8 @@ void main() {
           http.Response(jsonEncode({'result': null}), 200),
       'a reply with a non-string result': () =>
           http.Response(jsonEncode({'result': 42}), 200),
+      'a JSON null body': () => http.Response('null', 200),
+      'a JSON array body': () => http.Response('[]', 200),
     };
 
     for (final operation in operations.entries) {

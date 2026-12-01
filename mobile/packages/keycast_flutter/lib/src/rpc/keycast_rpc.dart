@@ -239,7 +239,11 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
           : RpcException(message, method: method);
     }
 
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw RpcException('Expected a JSON object response', method: method);
+    }
+    final json = decoded;
 
     if (json.containsKey('error') && json['error'] != null) {
       throw RpcException(json['error'].toString(), method: method);
