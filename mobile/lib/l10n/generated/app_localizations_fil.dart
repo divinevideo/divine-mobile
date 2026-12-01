@@ -2025,6 +2025,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Playlist sticker, binubuksan ang $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Mention sticker, binubuksan ang profile';
 
@@ -12276,6 +12281,27 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Hindi pa ito web address.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Lahat ng recipe ko';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Pamagat';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pumili ng isa sa mga public list mo. I-tap ng viewers ang sticker para buksan ito.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Wala ka pang public list. Lalabas dito ang mga list na ginawa mong public sa profile mo.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Hindi nakikita ng viewers ang mga private list. Gawing public ang isa sa profile mo para mapili ito rito.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';

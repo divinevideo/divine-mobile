@@ -3475,6 +3475,12 @@ abstract class AppLocalizations {
   /// **'Link sticker, opens {url}'**
   String videoStickerLinkSemanticLabel(String url);
 
+  /// Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist sticker, opens {title}'**
+  String videoStickerPlaylistSemanticLabel(String title);
+
   /// Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile.
   ///
   /// In en, this message translates to:
@@ -20822,6 +20828,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That\'s not a web address yet.'**
   String get videoEditorSocialStickerLinkInvalid;
+
+  /// Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get videoEditorSocialStickerPlaylist;
+
+  /// Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos.
+  ///
+  /// In en, this message translates to:
+  /// **'All my recipes'**
+  String get videoEditorSocialStickerPlaylistSample;
+
+  /// Label of the field for the title a playlist sticker shows; it starts as the picked list's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get videoEditorSocialStickerPlaylistTitleHint;
+
+  /// Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one of your public lists. Viewers tap the sticker to open it.'**
+  String get videoEditorSocialStickerPlaylistNote;
+
+  /// Shown in the playlist sticker sheet when the creator has no video lists at all to point to.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists yet. Lists you make public on your profile show up here.'**
+  String get videoEditorSocialStickerPlaylistEmpty;
+
+  /// Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can\'t see private lists. Make one public on your profile to pick it here.'**
+  String get videoEditorSocialStickerPlaylistPrivateNote;
 
   /// Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player.
   ///

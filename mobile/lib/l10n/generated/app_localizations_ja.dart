@@ -1871,6 +1871,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'プレイリストステッカー、$title を開きます';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'メンションステッカー、プロフィールを開きます';
 
   @override
@@ -11619,6 +11624,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'まだウェブアドレスではありません。';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'プレイリスト';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'わたしのレシピ集';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'タイトル';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      '公開リストを1つ選んでください。視聴者がステッカーをタップすると、そのリストが開きます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '公開リストはまだありません。プロフィールで公開にしたリストがここに表示されます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '非公開リストは視聴者に表示されません。ここで選ぶには、プロフィールでリストを公開にしてください。';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'インタラクティブ';

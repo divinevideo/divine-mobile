@@ -1,12 +1,13 @@
 // ABOUTME: Holds a social sticker while the creator sets it up: its look, the
-// ABOUTME: person, hashtag, link, sound, countdown, poll or question.
+// ABOUTME: person, hashtag, link, list, sound, countdown, poll or question.
 
 import 'package:clock/clock.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
-import 'package:models/models.dart' show UserProfile, VideoStickerAudience;
+import 'package:models/models.dart'
+    show CuratedList, UserProfile, VideoStickerAudience;
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
@@ -94,6 +95,41 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
     state.copyWith(
       data: state.data.withLink(url: url, title: title),
     ),
+  );
+
+  /// Points the playlist to [list], which [owner] wrote, keeping the look and
+  /// showing the list's name.
+  void playlistPicked(CuratedList list, {required String owner}) => emit(
+    state.copyWith(
+      data: SocialStickerData.playlistOf(
+        list,
+        owner: owner,
+        style: state.data.style,
+      ),
+    ),
+  );
+
+  /// Points the playlist to the list [owner] just made: the one [after] holds
+  /// and [before] did not. Leaves the playlist as it was when there is not
+  /// exactly one such list, or when a playlist cannot point to it.
+  void playlistCreated({
+    required Iterable<CuratedList> before,
+    required Iterable<CuratedList> after,
+    required String owner,
+  }) {
+    final known = {for (final list in before) list.authorScopedId};
+    final created = after
+        .where((list) => !known.contains(list.authorScopedId))
+        .toList();
+    if (created.length != 1 || !SocialStickerData.canPointTo(created.single)) {
+      return;
+    }
+    playlistPicked(created.single, owner: owner);
+  }
+
+  /// Shows [text] as the playlist's title.
+  void playlistTitleChanged(String text) => emit(
+    state.copyWith(data: state.data.copyWith(playlistTitle: text.trim())),
   );
 
   /// Credits [sound] instead, keeping the look and the line of lyrics.
