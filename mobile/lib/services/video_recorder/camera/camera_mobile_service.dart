@@ -282,7 +282,8 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
     // No per-call log: a pinch sends one request per pointer update.
     try {
       // DivineCamera clamps the request and returns what the camera
-      // actually applied (which iOS can silently cap below the request).
+      // actually applied: iOS can silently cap it, and an Android lens
+      // reports the nearest zoom it shows.
       final applied = await _camera.setZoomLevel(value);
       if (applied != null && (applied - value).abs() > 0.01) {
         Log.debug(

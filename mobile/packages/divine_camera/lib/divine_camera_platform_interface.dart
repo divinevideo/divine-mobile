@@ -99,9 +99,10 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   ///
   /// Returns the zoom state the camera actually applied (read back from
   /// the device, together with the live available zoom range), or `null`
-  /// when the platform failed to apply the zoom. The applied zoom can be
-  /// lower than [level] when the OS restricts the available range at
-  /// runtime — see [CameraZoomState].
+  /// when the platform failed to apply the zoom. The applied zoom can
+  /// differ from [level] when the OS restricts the available range at
+  /// runtime — see [CameraZoomState] — or when the lens in use cannot
+  /// show it.
   Future<CameraZoomState?> setZoomLevel(double level) {
     throw UnimplementedError('setZoomLevel() has not been implemented.');
   }

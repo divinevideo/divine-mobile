@@ -2785,7 +2785,9 @@ class CameraController(
      *
      * Returns the applied zoom plus the currently available range as a
      * map for the platform channel (shared contract with iOS, where the
-     * OS can silently clamp the request), or null on failure.
+     * OS can silently clamp the request), or null on failure. A zoom the
+     * lens in use cannot show, such as another lens's zoom mid-take, comes
+     * back as the nearest zoom it does show.
      */
     fun setZoomLevel(level: Float): Map<String, Double>? {
         // Without auto lens switching, use direct camera zoom

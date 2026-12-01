@@ -253,10 +253,12 @@ class DivineCamera {
   /// [level] the zoom level to set.
   ///
   /// Returns the zoom level the camera actually applied, or `null` when
-  /// the platform failed to apply it. The applied zoom can be lower than
-  /// [level]: on iOS virtual multi-camera devices the system restricts
+  /// the platform failed to apply it. The applied zoom can differ from
+  /// [level]. On iOS virtual multi-camera devices the system restricts
   /// the available zoom range at runtime and silently clamps out-of-range
   /// assignments, so the platform reads the factor back after setting it.
+  /// On Android, a zoom the back lens in use cannot show, such as another
+  /// lens's zoom during a recording, comes back as the nearest one it does.
   /// The live range reported alongside it replaces [minZoomLevel] /
   /// [maxZoomLevel], keeping [state] honest in both directions (it heals
   /// once a runtime restriction lifts).
