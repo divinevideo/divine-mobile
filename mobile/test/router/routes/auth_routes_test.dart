@@ -8,7 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/app_router.dart' show goRouterProvider;
 import 'package:openvine/router/auth_entry_redirect.dart';
+import 'package:openvine/router/providers/deep_link_listeners.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/router_guards.dart';
@@ -759,6 +761,66 @@ void main() {
           isA<ResetPasswordScreen>()
               .having((s) => s.token, 'token', 'T')
               .having((s) => s.email, 'email', 'u@x.com'),
+        );
+      });
+    });
+
+    group('email verification link', () {
+      Future<GoRouter> pumpRouter(
+        WidgetTester tester,
+        String initialLocation,
+      ) async {
+        final router = GoRouter(
+          initialLocation: initialLocation,
+          routes: _stubbed(authRoutes()),
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              analyticsServiceProvider.overrideWithValue(analytics),
+              goRouterProvider.overrideWithValue(router),
+            ],
+            child: MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: router,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return router;
+      }
+
+      // Beyond the listener's own test: the real route table decodes the
+      // listener's location back into one token, with no polling codes.
+      testWidgets('the listener delivers a token carrying & as one token', (
+        tester,
+      ) async {
+        final router = await pumpRouter(tester, WelcomeScreen.path);
+        final listener = ProviderScope.containerOf(
+          tester.element(find.byType(MaterialApp)),
+        ).read(emailVerificationListenerProvider);
+
+        await listener.handleUri(
+          Uri.parse(
+            'https://login.divine.video/verify-email'
+            '?token=abc%26deviceCode%3Ddc%26verifier%3Dvf',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routeInformationProvider.value.uri.path,
+          equals(EmailVerificationScreen.path),
+        );
+        expect(
+          _selected,
+          isA<EmailVerificationScreen>()
+              .having((s) => s.token, 'token', 'abc&deviceCode=dc&verifier=vf')
+              .having((s) => s.deviceCode, 'deviceCode', isNull)
+              .having((s) => s.isPollingMode, 'isPollingMode', isFalse),
         );
       });
     });
