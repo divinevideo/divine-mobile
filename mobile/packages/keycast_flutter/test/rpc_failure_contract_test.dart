@@ -33,6 +33,8 @@ void main() {
       'a reply with no result': () => http.Response(jsonEncode({'id': 1}), 200),
       'a reply with a null result': () =>
           http.Response(jsonEncode({'result': null}), 200),
+      'a reply with a non-string result': () =>
+          http.Response(jsonEncode({'result': 42}), 200),
     };
 
     for (final operation in operations.entries) {

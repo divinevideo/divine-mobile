@@ -245,11 +245,17 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       throw RpcException(json['error'].toString(), method: method);
     }
 
-    if (json['result'] == null) {
+    final Object? result = json['result'];
+    if (result == null) {
       throw RpcException('Missing result in response', method: method);
     }
+    // A string-valued decoder would otherwise cast and throw a TypeError,
+    // which an `on Exception` handler around a signer call does not catch.
+    if (T == String && result is! String) {
+      throw RpcException('Expected a string result', method: method);
+    }
 
-    return fromResult(json['result']);
+    return fromResult(result);
   }
 
   /// Sends one RPC request and, for transport-level [http.ClientException],
