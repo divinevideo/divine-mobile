@@ -11637,6 +11637,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задаване на плавно усилване и заглушаване за избрания звук';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Задаване на плавно появяване и изчезване за избрания ефект';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Плавно усилване и заглушаване';
 
   @override

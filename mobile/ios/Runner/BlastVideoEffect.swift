@@ -28,7 +28,9 @@ import pro_video_editor
 /// rattles and punches in, and its colour, each style's own by default. Each
 /// style flashes, so the Dart side times the strikes, on the beat, once or
 /// again and again, within three flashes a second together with the video's
-/// other flashes, and this draws them as they come.
+/// other flashes, and this draws them as they come. `fadeInUs`, `fadeOutUs`
+/// and `durationUs` soften the blasts towards the ends of the effect's window,
+/// at each moment by as far as it has faded; see ``EffectFade``.
 final class BlastVideoEffect: ShaderVideoEffect {
   /// How the blast looks; the raw value is what the shader branches on.
   enum Style: Double, CaseIterable {
@@ -65,6 +67,7 @@ final class BlastVideoEffect: ShaderVideoEffect {
   private let look: HitLook
   private let strikesUs: [Int64]
   private let hitUs: Int64
+  private let fade: EffectFade
 
   init(style: Style, params: [String: Any]) {
     self.style = style
@@ -72,6 +75,7 @@ final class BlastVideoEffect: ShaderVideoEffect {
     look = HitLook(params, defaultColor: style.defaultColor)
     strikesUs = LightningStrikes.strikes(params)
     hitUs = BassHits.hit(params, fallbackUs: Self.blastUs)
+    fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -90,12 +94,13 @@ final class BlastVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    guard intensity > 0,
+    let strength = intensity * fade.at(effectTimeUs)
+    guard strength > 0,
       let age = BassHits.age(
         hitsUs: strikesUs, hitUs: hitUs, animationUs: Self.blastUs, effectTimeUs: effectTimeUs)
     else { return nil }
     return [
-      intensity, age, style.rawValue, look.reach, look.centerX, look.centerY, look.shake,
+      strength, age, style.rawValue, look.reach, look.centerX, look.centerY, look.shake,
       look.punch,
     ] + look.color
   }

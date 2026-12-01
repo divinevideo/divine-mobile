@@ -3279,6 +3279,7 @@
   "videoEditorSpeedResultingLength": "Dure {seconds} s",
   "videoEditorFadeLabel": "Fondu",
   "videoEditorFadeSoundSemanticLabel": "Définir le fondu d'entrée et de sortie du son sélectionné",
+  "videoEditorFadeEffectSemanticLabel": "Définir le fondu d'entrée et de sortie de l'effet sélectionné",
   "videoEditorFadeSheetTitle": "Fondu d'entrée et de sortie",
   "videoEditorFadeInLabel": "Fondu d'entrée",
   "videoEditorFadeOutLabel": "Fondu de sortie",

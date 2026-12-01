@@ -9082,15 +9082,19 @@
   },
   "videoEditorFadeLabel": "Fade",
   "@videoEditorFadeLabel": {
-    "description": "Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet."
+    "description": "Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet."
   },
   "videoEditorFadeSoundSemanticLabel": "Fade the selected sound in and out",
   "@videoEditorFadeSoundSemanticLabel": {
     "description": "Accessibility label for the Fade button in the sound's timeline controls."
   },
+  "videoEditorFadeEffectSemanticLabel": "Fade the selected effect in and out",
+  "@videoEditorFadeEffectSemanticLabel": {
+    "description": "Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out."
+  },
   "videoEditorFadeSheetTitle": "Fade in & out",
   "@videoEditorFadeSheetTitle": {
-    "description": "Title of the bottom sheet for setting how long a sound fades in and out."
+    "description": "Title of the bottom sheet for setting how long a sound or an effect fades in and out."
   },
   "videoEditorFadeInLabel": "Fade in",
   "@videoEditorFadeInLabel": {

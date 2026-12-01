@@ -3170,6 +3170,7 @@
   "videoEditorSpeedResultingLength": "再生時間 {seconds} 秒",
   "videoEditorFadeLabel": "フェード",
   "videoEditorFadeSoundSemanticLabel": "選択したサウンドのフェードイン・アウトを設定",
+  "videoEditorFadeEffectSemanticLabel": "選択したエフェクトのフェードイン・アウトを設定",
   "videoEditorFadeSheetTitle": "フェードイン・アウト",
   "videoEditorFadeInLabel": "フェードイン",
   "videoEditorFadeOutLabel": "フェードアウト",

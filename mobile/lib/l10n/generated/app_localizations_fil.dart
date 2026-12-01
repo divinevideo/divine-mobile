@@ -11626,6 +11626,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itakda ang fade in at fade out ng napiling sound';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Itakda ang fade in at fade out ng napiling effect';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in at fade out';
 
   @override

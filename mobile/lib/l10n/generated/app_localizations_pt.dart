@@ -11641,6 +11641,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Definir o fade in e o fade out do som selecionado';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Definir o fade in e o fade out do efeito selecionado';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in e fade out';
 
   @override

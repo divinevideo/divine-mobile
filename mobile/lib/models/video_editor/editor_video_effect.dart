@@ -956,6 +956,12 @@ class EditorEffectType {
   /// window, revealing or covering the picture, rather than all through it.
   bool get isIntroOutro => placement != EditorEffectPlacement.wholeVideo;
 
+  /// Whether an effect of this type can fade in and out (#11690): every one
+  /// but an intro or an outro, which reveals or covers the picture over its
+  /// whole window already, and the split screen, whose copies cannot show by
+  /// degrees. See [EditorVideoEffect.withFades].
+  bool get canFade => !isIntroOutro && builtIn != VideoEffectType.splitScreen;
+
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
   /// 120 beats a minute, as the built-in zoom pulse punches; the blasts take
@@ -1145,6 +1151,18 @@ class EditorVideoEffect extends Equatable {
   /// [strikesParam]. See [lightningBolt].
   static const boltsParam = 'bolts';
 
+  /// The param the effect stores how long it fades in under, in whole
+  /// microseconds of the editor timeline, in a custom effect's params and a
+  /// built-in one's `VideoEffect.params` alike; left out when it does not.
+  /// Rendered, a custom effect reads it on the renderer's timeline instead
+  /// (see [customVideoEffectRenderParams]), and a built-in one gets its own
+  /// `VideoEffect.fadeIn` (see [videoEffectsOnOutput]).
+  static const fadeInParam = 'fadeInUs';
+
+  /// The param the effect stores how long it fades out under, as
+  /// [fadeInParam] stores its fade in.
+  static const fadeOutParam = 'fadeOutUs';
+
   /// Identifies the effect on the timeline and across undo steps.
   final String id;
 
@@ -1209,6 +1227,69 @@ class EditorVideoEffect extends Equatable {
         params: custom.params,
         startTime: startTime,
         endTime: endTime,
+      ),
+    );
+  }
+
+  /// How long the effect takes to grow from nothing to its intensity at the
+  /// start of its window; [Duration.zero] when it starts at full strength.
+  Duration get fadeIn =>
+      type.canFade ? effectFadeOf(_params[fadeInParam]) : Duration.zero;
+
+  /// How long the effect takes to shrink back to nothing at the end of its
+  /// window; [Duration.zero] when it stops at full strength.
+  Duration get fadeOut =>
+      type.canFade ? effectFadeOf(_params[fadeOutParam]) : Duration.zero;
+
+  /// Whether the effect fades in or out at all.
+  bool get hasFade => fadeIn > Duration.zero || fadeOut > Duration.zero;
+
+  Map<String, Object?> get _params => custom?.params ?? effect!.params;
+
+  /// Returns a copy that fades in over [fadeIn] and out over [fadeOut], in
+  /// the same place; a fade of zero is left out of its params, so an effect
+  /// that does not fade stays the plain one it always was. A type that
+  /// cannot fade (see [EditorEffectType.canFade]) gets no fades.
+  ///
+  /// Fades that together outlast the window shrink when the effect is
+  /// rendered; see [renderedEffectFades].
+  EditorVideoEffect withFades({
+    required Duration fadeIn,
+    required Duration fadeOut,
+  }) {
+    final canFade = type.canFade;
+    final fades = {
+      if (canFade && fadeIn > Duration.zero) fadeInParam: fadeIn.inMicroseconds,
+      if (canFade && fadeOut > Duration.zero)
+        fadeOutParam: fadeOut.inMicroseconds,
+    };
+    bool isFade(String key) => key == fadeInParam || key == fadeOutParam;
+    if (effect case final builtIn?) {
+      return EditorVideoEffect(
+        id: id,
+        effect: builtIn.copyWith(
+          params: {
+            for (final MapEntry(:key, :value) in builtIn.params.entries)
+              if (!isFade(key)) key: value,
+            for (final MapEntry(:key, :value) in fades.entries)
+              key: value.toDouble(),
+          },
+        ),
+        onBeat: _onBeat,
+      );
+    }
+    final custom = this.custom!;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: {
+          for (final MapEntry(:key, :value) in custom.params.entries)
+            if (!isFade(key)) key: value,
+          ...fades,
+        },
+        startTime: custom.startTime,
+        endTime: custom.endTime,
       ),
     );
   }
@@ -1381,9 +1462,91 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [_hitCandidates]), and it and a blast how long one hit lasts, under
 /// [HitTimingSettings.hitParam].
 ///
+/// An effect that fades in or out also gets its fades and how long its window
+/// lasts, all on the time its renderer counts in, under
+/// [EditorVideoEffect.fadeInParam], [EditorVideoEffect.fadeOutParam] and
+/// [EditorVideoEffect.durationParam]; see [renderedEffectFades].
+///
 /// Returns `null` for an effect on the beat without a beat in its window, or
 /// a flashing one without a strike, which is left out, as a built-in one is.
 Map<String, Object?>? customVideoEffectRenderParams(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+  List<Duration> beats, {
+  Duration Function(Duration editorTime)? toPlayer,
+  List<Duration>? strikes,
+}) {
+  final params = _customVideoEffectRenderParams(
+    effect,
+    timelineMap,
+    beats,
+    toPlayer: toPlayer,
+    strikes: strikes,
+  );
+  if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
+    return params;
+  }
+  final (start: _, :end) = _outputWindow(effect, timelineMap);
+  final fades = renderedEffectFades(
+    fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
+    fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
+    start: effect.startTime ?? Duration.zero,
+    end: timelineMap.outputToEditor(end),
+    toRendered: toPlayer ?? timelineMap.editorToOutput,
+  );
+  if (fades == null) return params;
+  return {
+    ...params,
+    EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
+    EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
+    EditorVideoEffect.durationParam: fades.window.inMicroseconds,
+  };
+}
+
+/// A fade stored in an effect's params: whole microseconds (see
+/// [EditorVideoEffect.fadeInParam]), and [Duration.zero] for none or anything
+/// unreadable.
+Duration effectFadeOf(Object? param) => param is num && param.isFinite
+    ? Duration(microseconds: math.max(0, param.round()))
+    : Duration.zero;
+
+/// The fades [fadeIn] and [fadeOut] of an effect whose window runs from
+/// [start] to [end] on the editor timeline, and the window itself, on the
+/// time a renderer counts in, which [toRendered] maps editor times onto; or
+/// `null` when the effect does not fade.
+///
+/// Fades that together outlast the window shrink in proportion until they
+/// meet, as the native renderers shrink them, so the fade out is measured
+/// back from the window's end. The renderers ramp the effect's strength along
+/// an ease-in-out curve over them: the native `EffectFade` for Divine's own
+/// effects, and pro_video_editor for the built-in ones.
+({Duration fadeIn, Duration fadeOut, Duration window})? renderedEffectFades({
+  required Duration fadeIn,
+  required Duration fadeOut,
+  required Duration start,
+  required Duration end,
+  required Duration Function(Duration editorTime) toRendered,
+}) {
+  if (fadeIn <= Duration.zero && fadeOut <= Duration.zero) return null;
+  final window = end - start;
+  if (window <= Duration.zero) return null;
+  var inUs = math.max(0, fadeIn.inMicroseconds);
+  var outUs = math.max(0, fadeOut.inMicroseconds);
+  final total = inUs + outUs;
+  if (total > window.inMicroseconds) {
+    inUs = inUs * window.inMicroseconds ~/ total;
+    outUs = outUs * window.inMicroseconds ~/ total;
+  }
+  final renderedStart = toRendered(start);
+  final renderedEnd = toRendered(end);
+  return (
+    fadeIn: toRendered(start + Duration(microseconds: inUs)) - renderedStart,
+    fadeOut: renderedEnd - toRendered(end - Duration(microseconds: outUs)),
+    window: renderedEnd - renderedStart,
+  );
+}
+
+Map<String, Object?>? _customVideoEffectRenderParams(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap,
   List<Duration> beats, {
@@ -1917,6 +2080,7 @@ List<VideoEffect> videoEffectsOnOutput(
           ? _spacedForFlashing(inWindow)
           : inWindow;
       if (triggers.isEmpty) continue;
+      final (:fadeIn, :fadeOut) = _outputFadesOf(effect, timelineMap);
       result.add(
         VideoEffect(
           type: effect.type,
@@ -1928,12 +2092,16 @@ List<VideoEffect> videoEffectsOnOutput(
           // hold can crowd the presented recoveries at fractional frame
           // rates despite unchanged onset spacing. Keep the authored params
           // intact so continuous playback restores the user's length.
-          params: effect.type == VideoEffectType.negativeFlash
-              ? {
-                  for (final MapEntry(:key, :value) in effect.params.entries)
-                    if (key != VideoEffectParams.length) key: value,
-                }
-              : effect.params,
+          params: {
+            for (final MapEntry(:key, :value) in _paramsWithoutFades(
+              effect.params,
+            ).entries)
+              if (effect.type != VideoEffectType.negativeFlash ||
+                  key != VideoEffectParams.length)
+                key: value,
+          },
+          fadeIn: fadeIn,
+          fadeOut: fadeOut,
         ),
       );
       continue;
@@ -1942,13 +2110,16 @@ List<VideoEffect> videoEffectsOnOutput(
       start = _roundUp(start, flashingEffectStartGrid);
       if (end != null && start >= end) continue;
     }
+    final (:fadeIn, :fadeOut) = _outputFadesOf(effect, timelineMap);
     result.add(
       VideoEffect(
         type: effect.type,
         intensity: effect.intensity,
         startTime: start,
         endTime: end,
-        params: effect.params,
+        params: _paramsWithoutFades(effect.params),
+        fadeIn: fadeIn,
+        fadeOut: fadeOut,
       ),
     );
   }
@@ -1995,16 +2166,41 @@ List<VideoEffect> _endFlashingBeforeLoopPoint(
       if (!_flashesOnItsOwnClock(effect))
         effect
       else if ((effect.startTime ?? Duration.zero) < lastStep)
-        VideoEffect(
-          type: effect.type,
-          intensity: effect.intensity,
-          startTime: effect.startTime,
+        effect.copyWith(
           endTime: effect.endTime == null || effect.endTime! > lastStep
               ? lastStep
               : effect.endTime,
-          params: effect.params,
         ),
   ];
+}
+
+/// [params] of a built-in effect without its fades, which go to the
+/// effect's own [VideoEffect.fadeIn] and [VideoEffect.fadeOut] instead.
+Map<String, double> _paramsWithoutFades(Map<String, double> params) => {
+  for (final MapEntry(:key, :value) in params.entries)
+    if (key != EditorVideoEffect.fadeInParam &&
+        key != EditorVideoEffect.fadeOutParam)
+      key: value,
+};
+
+/// The fades of the built-in [effect], set on the editor timeline, on the
+/// exported video; see [renderedEffectFades]. A window without an end ends
+/// where the video loops.
+({Duration fadeIn, Duration fadeOut}) _outputFadesOf(
+  VideoEffect effect,
+  TransitionTimelineMap timelineMap,
+) {
+  final fades = renderedEffectFades(
+    fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
+    fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
+    start: effect.startTime ?? Duration.zero,
+    end: effect.endTime ?? timelineMap.outputToEditor(timelineMap.loopPoint),
+    toRendered: timelineMap.editorToOutput,
+  );
+  return (
+    fadeIn: fades?.fadeIn ?? Duration.zero,
+    fadeOut: fades?.fadeOut ?? Duration.zero,
+  );
 }
 
 /// Removes only a custom-tempo strobe's final dark tail, if it has one.
@@ -2377,8 +2573,9 @@ const minimumVideoEffectPiece = Duration(milliseconds: 100);
 ///
 /// A cut effect keeps whatever lies before and after that window; the part
 /// after it becomes a new effect, named by [createId], whose animation starts
-/// over there. Returns `null` when [keepId] is in no such group or overlaps
-/// none of its group.
+/// over there. The part before keeps the cut effect's fade in and the part
+/// after its fade out. Returns `null` when [keepId] is in no such group or
+/// overlaps none of its group.
 List<EditorVideoEffect>? withoutExclusiveOverlaps(
   List<EditorVideoEffect> effects, {
   required String keepId,
@@ -2405,13 +2602,22 @@ List<EditorVideoEffect>? withoutExclusiveOverlaps(
       continue;
     }
     changed = true;
+    // A cut edge shows the effect at full strength: the fade in stays with
+    // the piece before the kept effect, the fade out with the one after it.
     if (keptStart - start >= minimumVideoEffectPiece) {
-      result.add(entry.retimed(startTime: start, endTime: keptStart));
+      result.add(
+        entry
+            .retimed(startTime: start, endTime: keptStart)
+            .withFades(fadeIn: entry.fadeIn, fadeOut: Duration.zero),
+      );
     }
     if (keptEnd != null &&
         (end == null || end - keptEnd >= minimumVideoEffectPiece)) {
       result.add(
-        entry.retimed(startTime: keptEnd, endTime: end).withId(createId()),
+        entry
+            .retimed(startTime: keptEnd, endTime: end)
+            .withFades(fadeIn: Duration.zero, fadeOut: entry.fadeOut)
+            .withId(createId()),
       );
     }
   }

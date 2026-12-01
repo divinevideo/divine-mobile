@@ -11718,6 +11718,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Définir le fondu d\'entrée et de sortie du son sélectionné';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Définir le fondu d\'entrée et de sortie de l\'effet sélectionné';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fondu d\'entrée et de sortie';
 
   @override

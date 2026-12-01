@@ -11655,6 +11655,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Establecer el fundido de entrada y salida del sonido seleccionado';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Establecer el fundido de entrada y salida del efecto seleccionado';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fundido de entrada y salida';
 
   @override

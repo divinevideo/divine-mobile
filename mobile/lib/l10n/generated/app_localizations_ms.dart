@@ -11543,6 +11543,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tetapkan masuk dan keluar perlahan untuk bunyi dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Tetapkan masuk dan keluar perlahan untuk kesan dipilih';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override

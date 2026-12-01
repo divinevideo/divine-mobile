@@ -3279,6 +3279,7 @@
   "videoEditorSpeedResultingLength": "Duurt {seconds} s",
   "videoEditorFadeLabel": "Faden",
   "videoEditorFadeSoundSemanticLabel": "In- en uitfaden voor geselecteerd geluid instellen",
+  "videoEditorFadeEffectSemanticLabel": "In- en uitfaden voor geselecteerd effect instellen",
   "videoEditorFadeSheetTitle": "In- en uitfaden",
   "videoEditorFadeInLabel": "Infaden",
   "videoEditorFadeOutLabel": "Uitfaden",

@@ -11279,6 +11279,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ቀስ ብሎ መግባትና መውጣት';
 
   @override

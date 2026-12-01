@@ -11543,6 +11543,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعيين الرفع والخفض التدريجي للصوت المحدد';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'تعيين الظهور والاختفاء التدريجي للتأثير المحدد';
+
+  @override
   String get videoEditorFadeSheetTitle => 'رفع وخفض تدريجي';
 
   @override

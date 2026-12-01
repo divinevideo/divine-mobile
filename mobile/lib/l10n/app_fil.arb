@@ -2572,6 +2572,7 @@
   "videoEditorSpeedResultingLength": "Tatagal nang {seconds}s",
   "videoEditorFadeLabel": "Fade",
   "videoEditorFadeSoundSemanticLabel": "Itakda ang fade in at fade out ng napiling sound",
+  "videoEditorFadeEffectSemanticLabel": "Itakda ang fade in at fade out ng napiling effect",
   "videoEditorFadeSheetTitle": "Fade in at fade out",
   "videoEditorFadeInLabel": "Fade in",
   "videoEditorFadeOutLabel": "Fade out",

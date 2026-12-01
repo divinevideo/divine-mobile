@@ -10894,6 +10894,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '设置选中声音的淡入淡出';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '设置选中效果的淡入淡出';
+
+  @override
   String get videoEditorFadeSheetTitle => '淡入淡出';
 
   @override

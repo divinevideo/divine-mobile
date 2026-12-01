@@ -19,17 +19,20 @@ import pro_video_editor
 /// beats, in microseconds after the effect's start. On the beat the colours
 /// change and the fan swings the other way on each beat; otherwise the colours
 /// change every one and a half seconds and it swings on steadily.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class LaserVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.laser"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let beatsUs: [Int64]?
   private let beams: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     beatsUs = BlurHits.beats(params)
     beams = Self.readNumber(params, "count", fallback: 7, in: 1...9).rounded()
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...3)
@@ -45,6 +48,7 @@ final class LaserVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
+    let intensity = self.intensity * fade.at(effectTimeUs)
     guard intensity > 0 else { return nil }
     let lights = PartyLights.at(beatsUs: beatsUs, effectTimeUs: effectTimeUs)
     return [intensity, lights.phase * speed, lights.step, lights.mix, beams]

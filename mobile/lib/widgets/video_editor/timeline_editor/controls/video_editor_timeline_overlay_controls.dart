@@ -49,9 +49,9 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_laye
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/layer_blend_mode_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/layer_style_actions.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_ducking_sheet.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_equalizer_sheet.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_layer_animation_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_saved_title_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_controls.dart';
@@ -656,14 +656,18 @@ class _FilterOverlayControls extends StatelessWidget {
   }
 }
 
-/// Controls for a video effect: delete, edit, duplicate, split, and done.
+/// Controls for a video effect: delete, edit, fade, duplicate, split, and
+/// done.
 ///
-/// Edit reopens the effects editor on this effect, keeping its window.
+/// Edit reopens the effects editor on this effect, keeping its window. Fade
+/// sets how long it grows in at the start of its window and dies away at the
+/// end, for every effect that can fade (see [EditorEffectType.canFade]).
 /// Duplicate places the copy right after it in the list, overlapping until
 /// moved, except for a flashing effect, which may not overlap another; split
 /// cuts it at the playhead, the tail becoming a new effect whose animation
-/// starts over there. An intro or outro has no split: each half would play
-/// the whole reveal or cover again.
+/// starts over there, the head keeping the fade in and the tail the fade out.
+/// An intro or outro has no split: each half would play the whole reveal or
+/// cover again.
 class _EffectOverlayControls extends StatelessWidget {
   const _EffectOverlayControls({required this.item});
 
@@ -679,6 +683,12 @@ class _EffectOverlayControls extends StatelessWidget {
         reduceMotion: context.reduceMotion,
         effectId: item.id,
       ),
+      onFade: item.effectType?.canFade ?? false
+          ? () => _fadeEffect(context: context)
+          : null,
+      hasFade: item.hasFade,
+      fadeIcon: DivineIconName.fadeInOut,
+      fadeSemanticLabel: context.l10n.videoEditorFadeEffectSemanticLabel,
       onDuplicated: () => _duplicateEffect(context: context),
       onSplit: item.effectType?.isIntroOutro ?? false
           ? null
@@ -690,6 +700,42 @@ class _EffectOverlayControls extends StatelessWidget {
   void _removeEffect({required BuildContext context}) {
     VideoEditorScope.of(context).editor?.removeVideoEffect(item.id);
     TimelineOverlayControls._deselect(context);
+  }
+
+  /// Opens the fade sheet of the effect. A confirmed change becomes one undo
+  /// step.
+  Future<void> _fadeEffect({required BuildContext context}) async {
+    final editor = VideoEditorScope.of(context).editor;
+    if (editor == null) return;
+
+    final effect = editor.stateManager.videoEffectEntries
+        .where((e) => e.id == item.id)
+        .firstOrNull;
+    if (effect == null) return;
+
+    final result = await VineBottomSheet.show<FadeSelection>(
+      context: context,
+      expanded: false,
+      scrollable: false,
+      isScrollControlled: true,
+      body: VideoEditorFadeSheet(
+        length: item.duration,
+        initialFadeIn: effect.fadeIn,
+        initialFadeOut: effect.fadeOut,
+      ),
+    );
+    if (result == null || !context.mounted) return;
+
+    // Re-read the effects after the async gap: an undo may have changed them
+    // while the sheet was open.
+    final effects = editor.stateManager.videoEffectEntries;
+    final index = effects.indexWhere((e) => e.id == item.id);
+    if (index < 0) return;
+    effects[index] = effects[index].withFades(
+      fadeIn: result.fadeIn,
+      fadeOut: result.fadeOut,
+    );
+    editor.setVideoEffectEntries(effects);
   }
 
   void _duplicateEffect({required BuildContext context}) {
@@ -726,14 +772,16 @@ class _EffectOverlayControls extends StatelessWidget {
     if (index < 0) return;
 
     final effect = effects[index];
+    // The fade in stays with the head and the fade out with the tail: the cut
+    // itself is a new edge, which starts and ends at full strength.
     final second = effect
         .withId(_copyId(item.id))
-        .retimed(startTime: splitAt, endTime: item.endTime);
+        .retimed(startTime: splitAt, endTime: item.endTime)
+        .withFades(fadeIn: Duration.zero, fadeOut: effect.fadeOut);
 
-    effects[index] = effect.retimed(
-      startTime: item.startTime,
-      endTime: splitAt,
-    );
+    effects[index] = effect
+        .retimed(startTime: item.startTime, endTime: splitAt)
+        .withFades(fadeIn: effect.fadeIn, fadeOut: Duration.zero);
     effects.insert(index + 1, second);
     editor.setVideoEffectEntries(effects);
     context.read<TimelineOverlayBloc>().add(
@@ -952,13 +1000,13 @@ class _SoundOverlayControls extends StatelessWidget {
         .firstOrNull;
     if (sound == null) return;
 
-    final result = await VineBottomSheet.show<AudioFadeSelection>(
+    final result = await VineBottomSheet.show<FadeSelection>(
       context: context,
       expanded: false,
       scrollable: false,
       isScrollControlled: true,
-      body: VideoEditorAudioFadeSheet(
-        soundLength: item.duration,
+      body: VideoEditorFadeSheet(
+        length: item.duration,
         initialFadeIn: sound.fadeInDuration,
         initialFadeOut: sound.fadeOutDuration,
       ),

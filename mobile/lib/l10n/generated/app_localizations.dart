@@ -19635,7 +19635,7 @@ abstract class AppLocalizations {
   /// **'Plays for {seconds}s'**
   String videoEditorSpeedResultingLength(String seconds);
 
-  /// Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet.
+  /// Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet.
   ///
   /// In en, this message translates to:
   /// **'Fade'**
@@ -19647,7 +19647,13 @@ abstract class AppLocalizations {
   /// **'Fade the selected sound in and out'**
   String get videoEditorFadeSoundSemanticLabel;
 
-  /// Title of the bottom sheet for setting how long a sound fades in and out.
+  /// Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade the selected effect in and out'**
+  String get videoEditorFadeEffectSemanticLabel;
+
+  /// Title of the bottom sheet for setting how long a sound or an effect fades in and out.
   ///
   /// In en, this message translates to:
   /// **'Fade in & out'**

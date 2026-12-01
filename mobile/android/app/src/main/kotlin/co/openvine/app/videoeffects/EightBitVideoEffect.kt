@@ -21,17 +21,20 @@ import kotlin.math.roundToInt
  * the picture turns into pixel art), `size` (0.5–4: how large the pixels are,
  * as a share of the default) and `levels` (2–15: how many shades red and green
  * each take; blue takes three sevenths as many).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class EightBitVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val pixel = numberOf(params, "size", 1f, 0.5f, 4f)
 
     private val levels = numberOf(params, "levels", 7f, 2f, 15f).roundToInt().toFloat()
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uPixel", pixel)
         shader.setFloat("uLevels", levels)
     }

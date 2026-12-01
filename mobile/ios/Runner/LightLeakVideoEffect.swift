@@ -18,17 +18,20 @@ import pro_video_editor
 /// share of the default; 0 holds them still). The lights move with the time
 /// since the effect started, so they follow the same path in the preview and in
 /// the export.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class LightLeakVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.lightLeak"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let hue: [Double]
   private let spread: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     hue = Self.turn(degrees: Self.readNumber(params, "hue", fallback: 0, in: 0...360))
     spread = Self.readNumber(params, "size", fallback: 1, in: 0.5...2)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...3)
@@ -44,7 +47,9 @@ final class LightLeakVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, Double(effectTimeUs) / 1_000_000] + hue + [spread, speed] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0
+      ? [intensity, Double(effectTimeUs) / 1_000_000] + hue + [spread, speed] : nil
   }
 
   static let function = "divineLightLeak"

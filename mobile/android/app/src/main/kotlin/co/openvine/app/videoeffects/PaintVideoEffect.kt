@@ -18,6 +18,7 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
  * the picture turns into paint), `size` (0.5–3: how large the brush strokes
  * are, as a share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class PaintVideoEffect(private val style: Style, params: Map<String, Any?>) :
     ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -30,10 +31,12 @@ class PaintVideoEffect(private val style: Style, params: Map<String, Any?>) :
 
     private val intensity = intensityOf(params)
 
+    private val fade = EffectFade.of(params)
+
     private val brush = numberOf(params, "size", 1f, 0.5f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uStyle", style.shaderValue)
         shader.setFloat("uBrush", brush)
     }

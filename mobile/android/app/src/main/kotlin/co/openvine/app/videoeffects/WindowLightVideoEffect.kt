@@ -23,10 +23,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * drift, as a share of the default; 0 holds them still). The stripes move with
  * the time since the effect started, so they are in the same place in the
  * preview and in the export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class WindowLightVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val slant = turnOf(numberOf(params, "angle", ANGLE, -60f, 60f)).let {
         // The slats run across this direction; its length sets their spacing.
@@ -40,7 +43,7 @@ class WindowLightVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAG
     private val speed = numberOf(params, "speed", 1f, 0f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloats("uSlant", slant)
         shader.setFloat("uSlat", slat)

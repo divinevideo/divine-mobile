@@ -5595,6 +5595,7 @@
   },
   "videoEditorFadeLabel": "Tăng giảm dần",
   "videoEditorFadeSoundSemanticLabel": "Đặt tăng dần và giảm dần cho âm thanh đã chọn",
+  "videoEditorFadeEffectSemanticLabel": "Đặt hiện dần và mờ dần cho hiệu ứng đã chọn",
   "videoEditorFadeSheetTitle": "Tăng dần & giảm dần",
   "videoEditorFadeInLabel": "Tăng dần",
   "videoEditorFadeOutLabel": "Giảm dần",

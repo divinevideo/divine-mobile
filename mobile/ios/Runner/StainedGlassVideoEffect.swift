@@ -17,16 +17,19 @@ import pro_video_editor
 /// the picture turns into glass), `size` (0.5–2.5: how large the panes are, as
 /// a share of the default) and `outline` (0.3–3: how wide the lead between them
 /// is, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class StainedGlassVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.stainedGlass"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let pane: Double
   private let lead: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     pane = Self.readNumber(params, "size", fallback: 1, in: 0.5...2.5)
     lead = Self.readNumber(params, "outline", fallback: 1, in: 0.3...3)
     super.init(function: Self.function, source: Self.source)
@@ -41,7 +44,8 @@ final class StainedGlassVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [pane, lead] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [pane, lead] : nil
   }
 
   static let function = "divineStainedGlass"

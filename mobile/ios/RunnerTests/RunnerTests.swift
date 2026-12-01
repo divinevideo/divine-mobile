@@ -6319,3 +6319,52 @@ final class OpenDivineCameraIntentTests: XCTestCase {
     XCTAssertEqual(openedURLs, [URL(string: "divine://quick-action/camera")!])
   }
 }
+
+final class EffectFadeTests: XCTestCase {
+  private func fade(_ fadeInUs: Int64, _ fadeOutUs: Int64, durationUs: Int64?) -> EffectFade {
+    var params: [String: Any] = ["fadeInUs": fadeInUs, "fadeOutUs": fadeOutUs]
+    if let durationUs { params["durationUs"] = durationUs }
+    return EffectFade.read(params)
+  }
+
+  func testAnEffectWithoutAFadeShowsInFullThroughoutItsWindow() {
+    let none = EffectFade.read(["intensity": 0.7])
+
+    XCTAssertTrue(none.isNone)
+    for t: Int64 in [0, 500_000, 3_000_000] { XCTAssertEqual(none.at(t), 1) }
+  }
+
+  func testGrowsFromNothingOverTheFadeInAlongAnEaseInOutCurve() {
+    let fadeIn = fade(1_000_000, 0, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeIn.at(0), 0)
+    XCTAssertEqual(fadeIn.at(250_000), 0.15625, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(1_000_000), 1)
+    XCTAssertEqual(fadeIn.at(2_999_999), 1)
+  }
+
+  func testShrinksToNothingOverTheFadeOutAtTheEndOfItsWindow() {
+    let fadeOut = fade(0, 1_000_000, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeOut.at(2_000_000), 1)
+    XCTAssertEqual(fadeOut.at(2_500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeOut.at(3_000_000), 0)
+  }
+
+  func testShrinksFadesThatOutlastTheWindowUntilTheyMeet() {
+    // 3 s in and 1 s out over 2 s: 1.5 s in, 0.5 s out.
+    let fades = fade(3_000_000, 1_000_000, durationUs: 2_000_000)
+
+    XCTAssertEqual(fades.at(750_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_500_000), 1, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_750_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testCannotFadeOutWithoutKnowingWhereTheWindowEnds() {
+    let fades = fade(1_000_000, 1_000_000, durationUs: nil)
+
+    XCTAssertEqual(fades.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(60_000_000), 1)
+  }
+}

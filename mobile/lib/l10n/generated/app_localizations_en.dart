@@ -11633,6 +11633,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fade the selected sound in and out';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Fade the selected effect in and out';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in & out';
 
   @override

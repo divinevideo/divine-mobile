@@ -1,20 +1,21 @@
-// ABOUTME: Widget tests for VideoEditorAudioFadeSheet.
-// ABOUTME: Covers labels, fitting both fades into the sound, and cancel/confirm results.
+// ABOUTME: Widget tests for VideoEditorFadeSheet.
+// ABOUTME: Covers labels, the two-handle slider, fitting both fades into the
+// ABOUTME: item, and cancel/confirm results.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_fade_sheet.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
 
 /// Opens the sheet from a base route and keeps what it pops.
 class _Harness {
-  AudioFadeSelection? result;
+  FadeSelection? result;
   bool popped = false;
 
   Widget build({
-    required Duration soundLength,
+    required Duration length,
     Duration initialFadeIn = Duration.zero,
     Duration initialFadeOut = Duration.zero,
   }) {
@@ -28,7 +29,7 @@ class _Harness {
             builder: (context, state) => Scaffold(
               body: TextButton(
                 onPressed: () async {
-                  result = await context.push<AudioFadeSelection>('/fade');
+                  result = await context.push<FadeSelection>('/fade');
                   popped = true;
                 },
                 child: const Text('open'),
@@ -38,8 +39,8 @@ class _Harness {
               GoRoute(
                 path: 'fade',
                 builder: (context, state) => Scaffold(
-                  body: VideoEditorAudioFadeSheet(
-                    soundLength: soundLength,
+                  body: VideoEditorFadeSheet(
+                    length: length,
                     initialFadeIn: initialFadeIn,
                     initialFadeOut: initialFadeOut,
                   ),
@@ -55,14 +56,14 @@ class _Harness {
 
 Future<_Harness> _open(
   WidgetTester tester, {
-  Duration soundLength = const Duration(seconds: 6),
+  Duration length = const Duration(seconds: 6),
   Duration initialFadeIn = Duration.zero,
   Duration initialFadeOut = Duration.zero,
 }) async {
   final harness = _Harness();
   await tester.pumpWidget(
     harness.build(
-      soundLength: soundLength,
+      length: length,
       initialFadeIn: initialFadeIn,
       initialFadeOut: initialFadeOut,
     ),
@@ -72,12 +73,11 @@ Future<_Harness> _open(
   return harness;
 }
 
-DivineSlider _slider(WidgetTester tester, String label) => tester
-    .widgetList<DivineSlider>(find.byType(DivineSlider))
-    .singleWhere((slider) => slider.semanticLabel == label);
+DivineRangeSlider _slider(WidgetTester tester) =>
+    tester.widget<DivineRangeSlider>(find.byType(DivineRangeSlider));
 
-Future<void> _drag(WidgetTester tester, String label, double seconds) async {
-  _slider(tester, label).onChanged!(seconds);
+Future<void> _slide(WidgetTester tester, double start, double end) async {
+  _slider(tester).onChanged!(RangeValues(start, end));
   await tester.pump();
 }
 
@@ -93,9 +93,11 @@ Future<void> _tapIcon(WidgetTester tester, DivineIconName icon) async {
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
-  group(VideoEditorAudioFadeSheet, () {
+  group(VideoEditorFadeSheet, () {
     group('renders', () {
-      testWidgets('shows the title and a slider per fade', (tester) async {
+      testWidgets('shows the title, both fades and one slider', (
+        tester,
+      ) async {
         await _open(tester);
 
         expect(find.text(l10n.videoEditorFadeSheetTitle), findsOneWidget);
@@ -107,30 +109,32 @@ void main() {
           ),
           findsNothing,
         );
-        expect(find.byType(DivineSlider), findsNWidgets(2));
+        expect(find.byType(DivineRangeSlider), findsOneWidget);
       });
 
-      testWidgets('shows the initial fades in seconds', (tester) async {
+      testWidgets('spans the whole length of the item, the left handle at '
+          'the end of the fade in and the right one at the start of the fade '
+          'out', (tester) async {
         await _open(
           tester,
+          length: const Duration(seconds: 6, milliseconds: 300),
           initialFadeIn: const Duration(milliseconds: 500),
           initialFadeOut: const Duration(milliseconds: 1500),
         );
 
+        expect(_slider(tester).max, 6.3);
+        expect(_slider(tester).values.start, 0.5);
+        expect(_slider(tester).values.end, closeTo(4.8, 1e-9));
         expect(find.text('0.5s'), findsOneWidget);
         expect(find.text('1.5s'), findsOneWidget);
       });
 
-      testWidgets('lets a fade run the whole length of the sound', (
+      testWidgets('cannot be moved on an item shorter than one step', (
         tester,
       ) async {
-        await _open(
-          tester,
-          soundLength: const Duration(seconds: 6, milliseconds: 300),
-        );
+        await _open(tester, length: const Duration(milliseconds: 50));
 
-        expect(_slider(tester, l10n.videoEditorFadeInLabel).max, 6.3);
-        expect(_slider(tester, l10n.videoEditorFadeOutLabel).max, 6.3);
+        expect(_slider(tester).onChanged, isNull);
       });
     });
 
@@ -139,7 +143,7 @@ void main() {
           'fade in', (tester) async {
         await _open(
           tester,
-          soundLength: const Duration(seconds: 2),
+          length: const Duration(seconds: 2),
           initialFadeIn: const Duration(milliseconds: 1500),
           initialFadeOut: const Duration(milliseconds: 1500),
         );
@@ -148,20 +152,26 @@ void main() {
         expect(find.text('0.5s'), findsOneWidget);
       });
 
-      testWidgets('lengthening one fade shortens the other where they meet', (
+      testWidgets('stops a handle dragged past the other where they meet', (
         tester,
       ) async {
         final harness = await _open(
           tester,
-          soundLength: const Duration(seconds: 4),
+          length: const Duration(seconds: 4),
           initialFadeOut: const Duration(seconds: 2),
         );
 
-        await _drag(tester, l10n.videoEditorFadeInLabel, 3);
+        final slider = find.byType(DivineRangeSlider);
+        final width = tester.getSize(slider).width;
+        await tester.dragFrom(
+          tester.getCenter(slider) - Offset(width / 2 - 1, 0),
+          Offset(width, 0),
+        );
+        await tester.pumpAndSettle();
         await _tapIcon(tester, DivineIconName.check);
 
-        expect(harness.result?.fadeIn, const Duration(seconds: 3));
-        expect(harness.result?.fadeOut, const Duration(seconds: 1));
+        expect(harness.result?.fadeIn, const Duration(seconds: 2));
+        expect(harness.result?.fadeOut, const Duration(seconds: 2));
       });
     });
 
@@ -169,13 +179,12 @@ void main() {
       testWidgets('confirm returns the picked fades', (tester) async {
         final harness = await _open(tester);
 
-        await _drag(tester, l10n.videoEditorFadeInLabel, 0.5);
-        await _drag(tester, l10n.videoEditorFadeOutLabel, 2.04);
+        await _slide(tester, 0.5, 3.96);
         await _tapIcon(tester, DivineIconName.check);
 
         expect(harness.popped, isTrue);
         expect(harness.result?.fadeIn, const Duration(milliseconds: 500));
-        // Snapped to the 100 ms slider step.
+        // The right handle snapped to the 100 ms step at 4 s of 6 s.
         expect(harness.result?.fadeOut, const Duration(seconds: 2));
       });
 
@@ -185,7 +194,7 @@ void main() {
           initialFadeIn: const Duration(seconds: 1),
         );
 
-        await _drag(tester, l10n.videoEditorFadeInLabel, 2);
+        await _slide(tester, 2, 6);
         await _tapIcon(tester, DivineIconName.x);
 
         expect(harness.popped, isTrue);

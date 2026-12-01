@@ -3279,6 +3279,7 @@
   "videoEditorSpeedResultingLength": "Trwa {seconds} s",
   "videoEditorFadeLabel": "Zanikanie",
   "videoEditorFadeSoundSemanticLabel": "Ustaw zgłaśnianie i wyciszanie wybranego dźwięku",
+  "videoEditorFadeEffectSemanticLabel": "Ustaw płynne pojawianie się i znikanie wybranego efektu",
   "videoEditorFadeSheetTitle": "Zgłaśnianie i wyciszanie",
   "videoEditorFadeInLabel": "Zgłaśnianie",
   "videoEditorFadeOutLabel": "Wyciszanie",

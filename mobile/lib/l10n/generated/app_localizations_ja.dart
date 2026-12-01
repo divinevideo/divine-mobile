@@ -11004,6 +11004,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '選択したサウンドのフェードイン・アウトを設定';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '選択したエフェクトのフェードイン・アウトを設定';
+
+  @override
   String get videoEditorFadeSheetTitle => 'フェードイン・アウト';
 
   @override

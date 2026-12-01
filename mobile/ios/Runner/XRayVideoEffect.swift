@@ -12,15 +12,18 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
 /// the picture turns into the X-ray), `color` (the film's colour where it is
 /// densest, as an ARGB integer: a pale blue by default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class XRayVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.xray"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let film: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     film = Self.readColor(params, "color", fallback: 0xFFC7_E6FF)
     super.init(function: Self.function, source: Self.source)
   }
@@ -34,7 +37,8 @@ final class XRayVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + film : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + film : nil
   }
 
   static let function = "divineXRay"

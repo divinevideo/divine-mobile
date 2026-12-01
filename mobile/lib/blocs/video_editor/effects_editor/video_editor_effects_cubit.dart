@@ -239,8 +239,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   ///
   /// A new effect is added over the whole video, an intro at the start of it
   /// and an outro at its end (see [defaultVideoEffectWindow]); an edited one
-  /// keeps its place in the list, and its window while it stays the same kind
-  /// of effect. An effect turned into an intro, an outro or one over the
+  /// keeps its place in the list, its fades where the new type can fade, and
+  /// its window while it stays the same kind of effect. An effect turned into an intro, an outro or one over the
   /// whole video is placed as a new one of that kind would be. A new effect
   /// with nothing picked adds nothing, and an edited one dialed down to no
   /// intensity is removed, except an intro or outro, whose intensity shapes
@@ -286,7 +286,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           endTime: keepsWindow ? entry.endTime : picked.endTime,
           onBeat: picked.onBeat,
           settings: settings,
-        ),
+        ).withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut),
       );
     }
     if (committedId == null && picked != null) {

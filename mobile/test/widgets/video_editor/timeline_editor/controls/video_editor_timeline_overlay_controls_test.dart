@@ -48,8 +48,8 @@ import 'package:openvine/providers/voice_effect_providers.dart';
 import 'package:openvine/repositories/saved_title_style_repository.dart';
 import 'package:openvine/services/video_editor/voice_effect_service.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_audio_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
+import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_layer_animation_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_saved_title_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_action_bar.dart';
@@ -1014,6 +1014,27 @@ void main() {
 
       expect(find.text(l10n.videoEditorDuplicateLabel), findsOneWidget);
       expect(find.text(l10n.videoEditorSplitLabel), findsNothing);
+      expect(
+        find.bySemanticsLabel(l10n.videoEditorFadeEffectSemanticLabel),
+        findsNothing,
+      );
+    });
+
+    testWidgets('offers a fade for an effect that can fade', (tester) async {
+      const item = TimelineOverlayItem(
+        id: 'effect-1',
+        type: TimelineOverlayType.effect,
+        startTime: Duration.zero,
+        endTime: Duration(seconds: 5),
+        effectType: EditorEffectType.builtIn(pve.VideoEffectType.glitch),
+      );
+
+      await tester.pumpWidget(build(item));
+
+      expect(
+        find.bySemanticsLabel(l10n.videoEditorFadeEffectSemanticLabel),
+        findsOneWidget,
+      );
     });
 
     group('behavior', () {
@@ -2615,16 +2636,14 @@ void main() {
             find.bySemanticsLabel(l10n.videoEditorFadeSoundSemanticLabel),
           );
           await tester.pumpAndSettle();
+          // The 4 s sound: fading in until 1.5 s, and not fading out.
           tester
-              .widgetList<DivineSlider>(find.byType(DivineSlider))
-              .singleWhere(
-                (slider) => slider.semanticLabel == l10n.videoEditorFadeInLabel,
-              )
-              .onChanged!(1.5);
+              .widget<DivineRangeSlider>(find.byType(DivineRangeSlider))
+              .onChanged!(const RangeValues(1.5, 4));
           await tester.pump();
           await tester.tap(
             find.descendant(
-              of: find.byType(VideoEditorAudioFadeSheet),
+              of: find.byType(VideoEditorFadeSheet),
               matching: find.byWidgetPredicate(
                 (w) => w is DivineIconButton && w.icon == DivineIconName.check,
               ),
@@ -3266,6 +3285,69 @@ void main() {
           );
           expect(effects.map((e) => e.intensity), [0.5, 0.5]);
           expect(effects.last.id, isNot('effect-1'));
+        });
+
+        testWidgets('split keeps the fade in on the head and the fade out on '
+            'the tail', (tester) async {
+          final faded = glitch.withFades(
+            fadeIn: const Duration(milliseconds: 500),
+            fadeOut: const Duration(seconds: 1),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [faded.toMap()],
+          });
+          when(() => mainBloc.state).thenReturn(
+            const VideoEditorMainState(currentPosition: Duration(seconds: 3)),
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoEditorSplitSelectedClipSemanticLabel,
+            ),
+          );
+          await tester.pump();
+
+          expect(
+            committedEffects().map((e) => (e.fadeIn, e.fadeOut)),
+            [
+              (const Duration(milliseconds: 500), Duration.zero),
+              (Duration.zero, const Duration(seconds: 1)),
+            ],
+          );
+        });
+
+        testWidgets('fade sets how long the effect fades in and out', (
+          tester,
+        ) async {
+          when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+
+          await tester.pumpWidget(
+            buildWithEditor(item, mockEditor, mainBloc, routed: true),
+          );
+          await tester.tap(
+            find.bySemanticsLabel(l10n.videoEditorFadeEffectSemanticLabel),
+          );
+          await tester.pumpAndSettle();
+          // The 4 s window: fading in until 1.5 s, out from 3 s.
+          tester
+              .widget<DivineRangeSlider>(find.byType(DivineRangeSlider))
+              .onChanged!(const RangeValues(1.5, 3));
+          await tester.pump();
+          await tester.tap(
+            find.descendant(
+              of: find.byType(VideoEditorFadeSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is DivineIconButton && w.icon == DivineIconName.check,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final effect = committedEffects().single;
+          expect(effect.fadeIn, const Duration(milliseconds: 1500));
+          expect(effect.fadeOut, const Duration(seconds: 1));
+          expect(effect.intensity, 0.5);
         });
 
         testWidgets('split and duplicate keep an effect on the beat on the '

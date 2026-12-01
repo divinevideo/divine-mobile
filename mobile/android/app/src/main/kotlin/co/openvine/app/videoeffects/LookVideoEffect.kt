@@ -26,18 +26,21 @@ import java.util.concurrent.ConcurrentHashMap
  * frames carry, so the preview and the export look the same on every
  * platform. The picker tile's `shaders/look.frag` is the same lookup.
  *
- * Its one param, from the Dart `CustomVideoEffect`, is `intensity` (0–1: how
- * much of the look is mixed over the picture).
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
+ * much of the look is mixed over the picture) and the `fadeInUs`, `fadeOutUs`
+ * and `durationUs` that fade its strength in and out.
  */
 class LookVideoEffect(table: Bitmap, params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
 
+    private val fade = EffectFade.of(params)
+
     private val tableTexture = upload(table)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setTexture("uTable", tableTexture, 1)
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
     }
 
     override fun release() {

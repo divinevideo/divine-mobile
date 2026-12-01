@@ -69,6 +69,9 @@ class _VideoEditorEffectsPreviewState extends State<VideoEditorEffectsPreview> {
     return VideoEffectPreview(
       effects: videoEffectsOnOutput(effects, timelineMap, beats: beats),
       position: _outputPosition,
+      // An effect without an end fades out where the video loops, as in the
+      // export.
+      videoDuration: timelineMap.loopPoint,
       child: widget.child,
     );
   }

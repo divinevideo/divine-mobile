@@ -3279,6 +3279,7 @@
   "videoEditorSpeedResultingLength": "Dura {seconds} s",
   "videoEditorFadeLabel": "Dissolvenza",
   "videoEditorFadeSoundSemanticLabel": "Imposta la dissolvenza in entrata e in uscita del suono selezionato",
+  "videoEditorFadeEffectSemanticLabel": "Imposta la dissolvenza in entrata e in uscita dell'effetto selezionato",
   "videoEditorFadeSheetTitle": "Dissolvenza in entrata e in uscita",
   "videoEditorFadeInLabel": "Dissolvenza in entrata",
   "videoEditorFadeOutLabel": "Dissolvenza in uscita",

@@ -23,10 +23,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * it drifts, as a share of the default; 0 holds it still). The band moves with
  * the time since the effect started, so it follows the same path in the preview
  * and in the export.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class PrismVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val position = numberOf(params, "position", 0.72f, 0f, 1f)
 
@@ -35,7 +38,7 @@ class PrismVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_S
     private val speed = numberOf(params, "speed", 1f, 0f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloat("uPosition", position)
         shader.setFloat("uWidth", width)

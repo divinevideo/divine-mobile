@@ -22,17 +22,20 @@ import pro_video_editor
 /// the beat the colours change and the ball turns the other way on each beat;
 /// otherwise the colours change every one and a half seconds and it keeps
 /// turning one way.
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class DiscoVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.disco"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let beatsUs: [Int64]?
   private let spotSize: Double
   private let speed: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     beatsUs = BlurHits.beats(params)
     spotSize = Self.readNumber(params, "size", fallback: 1, in: 0.5...2)
     speed = Self.readNumber(params, "speed", fallback: 1, in: 0...3)
@@ -48,6 +51,7 @@ final class DiscoVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
+    let intensity = self.intensity * fade.at(effectTimeUs)
     guard intensity > 0 else { return nil }
     let lights = PartyLights.at(beatsUs: beatsUs, effectTimeUs: effectTimeUs)
     return [intensity, lights.phase * speed, lights.step, lights.mix, spotSize]

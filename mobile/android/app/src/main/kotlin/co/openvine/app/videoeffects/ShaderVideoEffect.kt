@@ -141,3 +141,64 @@ vec3 tap(vec2 q) {
 """
     }
 }
+
+/**
+ * How far an effect has faded in or out at a moment of its window, from 0
+ * (none of it) to 1 (all of it), read from the `fadeInUs`, `fadeOutUs` and
+ * `durationUs` params the Dart editor adds to an effect that fades (#11690).
+ *
+ * The effect's strength rises along an ease-in-out curve over the first
+ * `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
+ * `durationUs`; fades that together outlast the window shrink in proportion
+ * until they meet. Without a fade, or without a window length for a fade
+ * out, it stays at 1. The Swift `EffectFade` and pro_video_editor's built-in
+ * effects ramp along the same curve.
+ */
+class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
+    private val inUs: Double
+    private val outUs: Double
+    private val durationUs: Double = if (durationUs.isFinite()) durationUs.coerceAtLeast(0.0) else 0.0
+
+    init {
+        var fadeIn = if (fadeInUs.isFinite()) fadeInUs.coerceAtLeast(0.0) else 0.0
+        // A fade out needs to know where the window ends.
+        var fadeOut =
+            if (fadeOutUs.isFinite() && this.durationUs > 0.0) fadeOutUs.coerceAtLeast(0.0) else 0.0
+        val total = fadeIn + fadeOut
+        if (this.durationUs > 0.0 && total > this.durationUs) {
+            fadeIn *= this.durationUs / total
+            fadeOut *= this.durationUs / total
+        }
+        inUs = fadeIn
+        outUs = fadeOut
+    }
+
+    /** Whether the effect always shows at full strength. */
+    val isNone: Boolean get() = inUs <= 0.0 && outUs <= 0.0
+
+    /** The share of the effect's strength [effectTimeUs] after its window started. */
+    fun at(effectTimeUs: Long): Float {
+        if (isNone) return 1f
+        val t = effectTimeUs.toDouble()
+        var x = 1.0
+        if (inUs > 0.0) x = minOf(x, t / inUs)
+        if (outUs > 0.0) x = minOf(x, (durationUs - t) / outUs)
+        x = x.coerceIn(0.0, 1.0)
+        return (x * x * (3.0 - 2.0 * x)).toFloat()
+    }
+
+    companion object {
+        const val FADE_IN_PARAM = "fadeInUs"
+        const val FADE_OUT_PARAM = "fadeOutUs"
+        const val DURATION_PARAM = "durationUs"
+
+        /** No fade: always 1. */
+        val NONE = EffectFade(0.0, 0.0, 0.0)
+
+        /** The fade in [params], or [NONE] when they hold none. */
+        fun of(params: Map<String, Any?>): EffectFade {
+            fun number(key: String) = (params[key] as? Number)?.toDouble() ?: 0.0
+            return EffectFade(number(FADE_IN_PARAM), number(FADE_OUT_PARAM), number(DURATION_PARAM))
+        }
+    }
+}

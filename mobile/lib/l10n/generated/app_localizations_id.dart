@@ -11445,6 +11445,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Atur suara masuk dan keluar perlahan untuk suara yang dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Atur munculnya dan hilangnya efek yang dipilih secara perlahan';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override

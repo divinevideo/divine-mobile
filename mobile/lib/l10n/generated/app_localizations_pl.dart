@@ -11768,6 +11768,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ustaw zgłaśnianie i wyciszanie wybranego dźwięku';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ustaw płynne pojawianie się i znikanie wybranego efektu';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Zgłaśnianie i wyciszanie';
 
   @override

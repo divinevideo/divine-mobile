@@ -5595,6 +5595,7 @@
   },
   "videoEditorFadeLabel": "Pudar",
   "videoEditorFadeSoundSemanticLabel": "Tetapkan masuk dan keluar perlahan untuk bunyi dipilih",
+  "videoEditorFadeEffectSemanticLabel": "Tetapkan masuk dan keluar perlahan untuk kesan dipilih",
   "videoEditorFadeSheetTitle": "Masuk & keluar perlahan",
   "videoEditorFadeInLabel": "Masuk perlahan",
   "videoEditorFadeOutLabel": "Keluar perlahan",

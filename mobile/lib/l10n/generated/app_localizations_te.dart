@@ -11828,6 +11828,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎంచుకున్న ధ్వని కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ఎంచుకున్న ఎఫెక్ట్ కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ఫేడ్ ఇన్ & అవుట్';
 
   @override
