@@ -4,6 +4,7 @@ import 'dart:developer';
 import 'dart:math' show max, min;
 
 import 'package:clock/clock.dart';
+import 'package:meta/meta.dart';
 
 import '../client_utils/keys.dart';
 import '../event.dart';
@@ -86,8 +87,13 @@ class NostrRemoteSigner extends NostrSigner {
   void Function(String authUrl)? onAuthUrlReceived;
 
   /// Tracks request IDs for which we've already opened an auth URL
-  /// This prevents opening the same auth URL multiple times on reconnection
+  /// This prevents opening the same auth URL multiple times on reconnection.
+  /// An entry goes when its request settles or the signer closes (#8101).
   final Set<String> _openedAuthUrls = {};
+
+  /// How many request ids are remembered as having opened an auth URL.
+  @visibleForTesting
+  int get openedAuthChallengeCount => _openedAuthUrls.length;
 
   /// The time of the first connect: the subscription window's start until
   /// [_newestAnswerAt] moves it later.
@@ -280,6 +286,9 @@ class NostrRemoteSigner extends NostrSigner {
             final method =
                 _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
             _requestSockets.remove(response.id);
+            // A replayed challenge for a settled request is already dropped by
+            // the callbacks check above, so its entry is no longer needed.
+            _openedAuthUrls.remove(response.id);
             if (completer != null) {
               // Check if bunker returned an error response
               final error = response.error;
@@ -657,6 +666,7 @@ class NostrRemoteSigner extends NostrSigner {
               _pendingRequestEvents.remove(request.id);
               _pendingRequestMethods.remove(request.id);
               _requestSockets.remove(request.id);
+              _openedAuthUrls.remove(request.id);
               throw TimeoutException(
                 'Bunker request timed out after ${timeout}s',
                 Duration(seconds: timeout),
@@ -815,6 +825,7 @@ class NostrRemoteSigner extends NostrSigner {
     _pendingRequestEvents.clear();
     _pendingRequestMethods.clear();
     _requestSockets.clear();
+    _openedAuthUrls.clear();
     _relayRetryCount.clear();
     _stableRelays.clear();
     _subscriptionIds.clear();
