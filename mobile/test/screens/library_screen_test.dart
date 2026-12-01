@@ -2236,6 +2236,7 @@ void main() {
           await tester.pump();
           await tester.tap(find.text(en.libraryCreateVideo(1)));
           await tester.pump();
+          expect(lookups, hasLength(1));
           for (final lookup in lookups.toList()) {
             lookup.complete(editedAutosave);
             await tester.pumpAndSettle();
@@ -2244,6 +2245,44 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(reporter.recordedErrors, isEmpty);
           verify(() => mockDraftStorageService.saveDraft(any())).called(1);
+          expect(publish.clearAllCalls, equals(1));
+        });
+
+        // The router applies the editor push on the next frame, so a tap that
+        // lands before it still finds the Library current.
+        testWidgets('a tap before the editor opens does not replace the '
+            'session again', (tester) async {
+          // The first tap's clips schedule an autosave the second keep flushes.
+          when(
+            () => mockDraftStorageService.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenAnswer((_) async {});
+          await selectClip(tester);
+          Future<void> settleWithoutFrame() async {
+            for (var i = 0; i < 20; i++) {
+              await tester.idle();
+            }
+          }
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          lookups.single.complete(null);
+          await settleWithoutFrame();
+          expect(publish.clearAllCalls, equals(1));
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await settleWithoutFrame();
+          for (final lookup in lookups.skip(1).toList()) {
+            lookup.complete(null);
+          }
+          await settleWithoutFrame();
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(lookups, hasLength(1));
           expect(publish.clearAllCalls, equals(1));
         });
 
@@ -2265,6 +2304,8 @@ void main() {
           expect(find.text(en.videoMetadataFailedToSaveSnackbar), findsNothing);
           verifyNever(() => mockDraftStorageService.saveDraft(any()));
           expect(publish.clearAllCalls, isZero);
+          // The editor did not open over the Library.
+          expect(find.byType(ClipsTab), findsOneWidget);
         });
 
         testWidgets('a draft store failure says so and keeps the session', (
@@ -2287,6 +2328,7 @@ void main() {
           );
           expect(publish.clearAllCalls, isZero);
           expect(reporter.recordedErrors, isEmpty);
+          expect(find.byType(ClipsTab), findsOneWidget);
         });
       });
 

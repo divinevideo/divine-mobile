@@ -377,9 +377,9 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
 
   late int _activeTabIndex;
 
-  /// Set while "Create video" keeps and clears the old session. A second tap
-  /// in that window started a second keep, and the first tap's clear ended
-  /// the session it was keeping.
+  /// Set while "Create video" keeps and clears the old session, until the
+  /// editor it opens is on screen. A second tap in that window started a
+  /// second keep, and the first tap's clear ended the session it was keeping.
   bool _isReplacingSession = false;
 
   /// Tabs of the current mode, in bar order. See [_libraryTabs].
@@ -651,16 +651,28 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
 
     if (_isReplacingSession) return;
     _isReplacingSession = true;
-    final bool replaced;
+    var replaced = false;
     try {
       replaced = await _replaceSessionWith(context, selectedClips);
     } finally {
-      _isReplacingSession = false;
+      if (!replaced) _isReplacingSession = false;
     }
-    if (!replaced || !context.mounted) return;
-    await const VideoEditorRouteData(
+    if (!replaced) return;
+    if (!context.mounted) {
+      _isReplacingSession = false;
+      return;
+    }
+    final editorClosed = const VideoEditorRouteData(
       from: VideoEditorScreen.libraryOrigin,
     ).push<void>(context);
+    // The router opens the editor on the next frame, and until then this
+    // route is still current. Releasing after that frame, not after the
+    // editor closes, keeps the button live if the editor leaves by a route
+    // this screen never sees popped.
+    SchedulerBinding.instance.addPostFrameCallback(
+      (_) => _isReplacingSession = false,
+    );
+    await editorClosed;
     // Re-sync selection with ClipManager after returning from editor.
     if (!context.mounted) return;
     final currentClipIds = ref
