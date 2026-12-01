@@ -19,7 +19,7 @@ The pubkey that signed the auth event identifies the account whose progress is r
 
 Returns the account's progress (`QuestProgress`).
 
-- **`tz`.** An IANA zone such as `Europe/London`. The service stores the zone from the first call and uses it to unlock each day at local midnight. A later call with a different zone changes future unlocks. Days that already unlocked and the enrollment deadline keep their original times.
+- **`tz`.** An IANA zone such as `Europe/London`. The service stores the zone from the first call and uses it to unlock each day at local midnight. A later call with a different zone changes future unlocks. Days that already unlocked keep their unlock time and on-time cutoff, and the enrollment deadline keeps its original time.
 - **`200`.** Returns the progress body. See [Progress body](#progress-body).
 - **`401`.** Returns `unauthorized`.
 
@@ -74,6 +74,7 @@ Opts a finisher in to, or out of, the New Diviners spot in Explore. Body (`Quest
 | Status | Code | When |
 |---|---|---|
 | `204` | — | Saved. |
+| `400` | `invalid_request` | The body is malformed, or `optIn` is not a boolean. |
 | `403` | `not_finished` | The account has not finished all 30 quests. |
 
 Opting in does not feature anyone by itself. A person approves each finisher first.
@@ -121,7 +122,7 @@ The example shows one day. A real body has all 30.
   `confirmation` tells the app how to help complete the day, not the only way it can be completed. The service may also mark a day `done` from other evidence. For example, an invite day confirmed by `app` is done when the app reports the share, or when a friend the account invited finishes their own day 1, whichever comes first.
 - **`state`.** One of `locked`, `open` or `done`.
 - **`completedAt` / `onTime`.** A done quest carries its completion timestamp and whether it was completed on its own day. Incomplete quests have no completion timestamp and their on-time flag is false.
-- **`current` / `target`.** Present for counted quests.
+- **`current` / `target`.** Present for counted quests, in every state.
 - **`params`.** Quest-specific values, such as a prompt or challenge id.
 - **`awards`.** Badge awards already published for the account. Each award has:
   - `kind`: one of `week_1`, `week_2`, `week_3`, `ultimate` or `ultimate_on_time`.
@@ -135,7 +136,7 @@ The example shows one day. A real body has all 30.
 - **Unlocks.** Day 1 is the day the account joins. A new day unlocks at each local midnight after that.
 - **Protected accounts.** The service assigns alternative quest ids on days that would otherwise require an invite, a message, a group chat or a Rooms post. The substitutes count toward the same milestones and awards with no extra steps.
 - **Catch-up.** Any unlocked quest can be completed late. All 30 must be done before `deadline` to earn Ultimate Diviner.
-- **On time.** A quest is on time when it is completed before the local midnight after it unlocked. A 30/30 on-time run earns `ultimate_on_time` as well as `ultimate`.
+- **On time.** A quest is on time when it is completed before the local midnight after it unlocked, in the zone that unlocked it. That cutoff is fixed when the day unlocks and does not move if the zone changes later. A 30/30 on-time run earns `ultimate_on_time` as well as `ultimate`.
 - **Milestones.** Week badges are awarded at 7, 14 and 21 completed quests, in any order of days.
 - **Awards.** Awards are NIP-58 kind 8 events from the Divine issuer key. They appear in `awards` once they are published.
 - **Spam.** Public quests count only activity on other people's content where that applies, with rate limits and minimum-effort checks, so a quest never rewards spam.
