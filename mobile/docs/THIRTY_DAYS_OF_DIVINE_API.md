@@ -110,7 +110,7 @@ The example shows one day. A real body has all 30.
 
 - **`status`.** One of `active`, `completed`, `expired`, `holdout` or `not_eligible`. The app shows the quest only for `active` and `completed`. An account in `holdout` is part of the measurement group that gets no quest (#11633).
 - **`version`.** Required, an integer.
-- **`today`.** The current day number, from 1 to 45. It is required while `status` is `active` and absent otherwise. If a time-zone change puts the local calendar past day 45 before the deadline, return 45 until the deadline.
+- **`today`.** The current day number, from 1 to 45. It is required while `status` is `active` and absent otherwise. If a time-zone change puts the local calendar past day 45 before the deadline, return 45 until the deadline. If it puts the local date before the join date, return 1.
 - **`deadline`.** The start of local calendar day 46 in the time zone saved on the first call. The join date in that zone counts as day 1. The deadline is exclusive and stays fixed when the zone changes.
 - **`days`.** Exactly 30 entries, one per day from 1 to 30. They may arrive in any order. Every entry needs an integer `day` and a non-empty `questId`. For `holdout` and `not_eligible`, `days` may be left out or sent as `[]`.
 - **`questId`.** An id only. The app maps it to localized copy, so the server never sends display text.
