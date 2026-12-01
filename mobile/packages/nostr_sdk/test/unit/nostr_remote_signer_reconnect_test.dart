@@ -234,59 +234,38 @@ void main() {
 
       tearDown(() => server.close());
 
-      /// Connects a signer on the test clock, answers one request, drops the
-      /// socket, and returns the `since` of the first and the reconnect REQ.
-      Future<(int, int)> windowAcrossAnswer({
-        required Duration clockAdvance,
-        required Duration answerOffset,
-      }) => withClock(Clock(() => now), () async {
-        final signer = NostrRemoteSigner(
-          RelayMode.baseMode,
-          NostrRemoteSignerInfo(
-            remoteSignerPubkey: getPublicKey(bunkerPriv),
-            relays: [server.url],
-            nsec: Nip19.encodePrivateKey(generatePrivateKey()),
-          ),
-        );
-        addTearDown(signer.close);
-        await signer.connect(sendConnectRequest: false);
-        await _until(() => server.connections.single.reqs.isNotEmpty);
-        final first = _since(server.connections.single.reqs.single);
-
-        now = start.add(clockAdvance);
-        answeredAt = start.add(answerOffset);
-        await expectLater(
-          signer.sendAndWaitForResult(
+      test('accepts an answer after the bunker clock moves back', () async {
+        await withClock(Clock(() => now), () async {
+          final signer = NostrRemoteSigner(
+            RelayMode.baseMode,
+            NostrRemoteSignerInfo(
+              remoteSignerPubkey: getPublicKey(bunkerPriv),
+              relays: [server.url],
+              nsec: Nip19.encodePrivateKey(generatePrivateKey()),
+            ),
+          );
+          addTearDown(signer.close);
+          Future<String?> requestPublicKey() => signer.sendAndWaitForResult(
             NostrRemoteRequest('get_public_key', []),
             timeout: 3,
-          ),
-          completion(equals(userPub)),
-        );
-        await server.dropConnections();
-        await _until(
-          () =>
-              server.connections.length == 2 &&
-              server.connections.last.reqs.isNotEmpty,
-        );
-        return (first, _since(server.connections.last.reqs.last));
-      });
+          );
+          await signer.connect(sendConnectRequest: false);
+          await _until(() => server.connections.single.reqs.isNotEmpty);
 
-      test('starts a new socket 30 s before the newest answer', () async {
-        final (first, reconnect) = await windowAcrossAnswer(
-          clockAdvance: const Duration(seconds: 100),
-          answerOffset: const Duration(seconds: 50),
-        );
+          now = start.add(const Duration(seconds: 100));
+          answeredAt = start.add(const Duration(seconds: 50));
+          await expectLater(requestPublicKey(), completion(equals(userPub)));
+          await server.dropConnections();
+          await _until(
+            () =>
+                server.connections.length == 2 &&
+                server.connections.last.reqs.isNotEmpty,
+          );
 
-        expect(reconnect, equals(first + 50));
-      });
-
-      test('never starts a new socket after this device\'s clock', () async {
-        final (first, reconnect) = await windowAcrossAnswer(
-          clockAdvance: Duration.zero,
-          answerOffset: const Duration(hours: 1),
-        );
-
-        expect(reconnect, equals(first));
+          // The bunker's clock is corrected 45 s back after its last answer.
+          answeredAt = start.add(const Duration(seconds: 5));
+          await expectLater(requestPublicKey(), completion(equals(userPub)));
+        });
       });
     });
   });
@@ -323,9 +302,6 @@ Future<void> _answerAsBunker(
   )..sign(bunkerPriv);
   server.deliverToSubscribers(response.toJson());
 }
-
-int _since(List<dynamic> req) =>
-    (req[2] as Map<String, dynamic>)['since'] as int;
 
 Future<void> _until(
   bool Function() condition, {

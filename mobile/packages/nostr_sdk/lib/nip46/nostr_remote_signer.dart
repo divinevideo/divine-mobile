@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
-import 'dart:math' show max, min;
 
 import 'package:clock/clock.dart';
 import 'package:meta/meta.dart';
@@ -95,14 +94,9 @@ class NostrRemoteSigner extends NostrSigner {
   @visibleForTesting
   int get openedAuthChallengeCount => _openedAuthUrls.length;
 
-  /// The time of the first connect: the subscription window's start until
-  /// [_newestAnswerAt] moves it later.
+  /// The time of the first connect: every socket's subscription window starts
+  /// here, so an answer is still accepted after the bunker's clock moves back.
   int? _subscriptionSinceTimestamp;
-
-  /// `created_at` of the newest answer accepted from the remote signer, on the
-  /// signer's own clock. Nothing older is waited for, so the window a new
-  /// socket subscribes with starts here rather than at the first connect.
-  int? _newestAnswerAt;
 
   /// The id of the kind-24133 subscription saved on each relay.
   final Map<Relay, String> _subscriptionIds = {};
@@ -237,7 +231,6 @@ class NostrRemoteSigner extends NostrSigner {
             event.pubkey,
           );
           if (response != null) {
-            await _noteAnswer(event.createdAt);
             if (response.result == 'auth_url' && !response.isAuthChallenge) {
               log(
                 '[NIP46] onMessage: ignoring malformed auth challenge for '
@@ -428,21 +421,6 @@ class NostrRemoteSigner extends NostrSigner {
     }
   }
 
-  /// Moves the window of every relay's saved subscription up to an answer the
-  /// remote signer sent at [createdAt], capped at this device's clock so one
-  /// future-dated answer cannot move it past answers still to come.
-  ///
-  /// A relay that keeps ephemeral events would otherwise send the whole
-  /// session's answers again on every new socket.
-  Future<void> _noteAnswer(int createdAt) async {
-    final answeredAt = min(createdAt, _nowInSeconds());
-    if (answeredAt <= (_newestAnswerAt ?? 0)) return;
-    _newestAnswerAt = answeredAt;
-    for (final relay in List<Relay>.of(relays)) {
-      await _subscribe(relay);
-    }
-  }
-
   /// Subscription events reach [onMessage] through [Relay.onMessage].
   static void _routedByOnMessage(Event event) {}
 
@@ -555,8 +533,7 @@ class NostrRemoteSigner extends NostrSigner {
       log('[NIP46] genQueryMsg: pubkey is null');
       return null;
     }
-    final firstSince = _subscriptionSinceTimestamp ??= _nowInSeconds();
-    final since = max(firstSince, _newestAnswerAt ?? firstSince);
+    final since = _subscriptionSinceTimestamp ??= _nowInSeconds();
     // The receive-side author check remains the backstop for a relay that
     // ignores this filter.
     return Filter(
