@@ -79,6 +79,17 @@ class _MemoryCacheDao implements CacheDao {
   }
 }
 
+/// The session `NostrService` publishes once its client has initialized: the
+/// reconciler takes its owner from it, not from the client's key cache.
+class _ReadyNostrSession extends NostrSession {
+  _ReadyNostrSession(this._ready);
+
+  final NostrSessionReadiness _ready;
+
+  @override
+  NostrSessionReadiness build() => _ready;
+}
+
 /// The `BlockListSigner` the repository needs, backed by a real local key.
 class _LocalBlockListSigner implements BlockListSigner {
   _LocalBlockListSigner(this._signer, this._pubkey);
@@ -222,6 +233,14 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         nostrServiceProvider.overrideWithValue(client),
+        nostrSessionProvider.overrideWith(
+          () => _ReadyNostrSession(
+            NostrSessionReadiness.nostrReady(
+              pubkey: authorPubkey,
+              client: client,
+            ),
+          ),
+        ),
         followRepositoryProvider.overrideWithValue(follows),
         contentBlocklistRepositoryProvider.overrideWithValue(blocks),
       ],
