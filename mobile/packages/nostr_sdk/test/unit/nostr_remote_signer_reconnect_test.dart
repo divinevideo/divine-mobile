@@ -109,6 +109,30 @@ void main() {
         );
       });
 
+      test('answers a running request whose redial is refused after the '
+          'signer stopped retrying', () async {
+        // Five refused handshakes spend the signer's own retry budget.
+        server.rejectUpgrades = 5;
+        await signer.relays.single.disconnect();
+        await _until(
+          () =>
+              server.rejectUpgrades == 0 &&
+              signer.relays.single.relayStatus.connected ==
+                  ClientConnected.disconnect,
+          timeout: const Duration(seconds: 10),
+        );
+        server.rejectUpgrades = 1;
+
+        // The transport's first backoff is 2 s; a stalled request times out.
+        await expectLater(
+          signer.sendAndWaitForResult(
+            NostrRemoteRequest('get_public_key', []),
+            timeout: 8,
+          ),
+          completion(equals(userPub)),
+        );
+      });
+
       test(
         'writes a request made mid-reconnect once, behind the REQ',
         () async {

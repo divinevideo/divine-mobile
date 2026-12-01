@@ -570,10 +570,11 @@ class NostrRemoteSigner extends NostrSigner {
         );
         try {
           final connected = await _connect(relay);
-          // A paused signer runs no reconnect loop of its own, so a refused
-          // redial would leave the request waiting for an EOSE that never
-          // comes. The transport's backoff redials, and that EOSE sends it.
-          if (!connected && _isPaused && !_isClosed && relay is RelayBase) {
+          // A refused redial starts no backoff, and the signer's own loop is
+          // off while paused and spent after a long outage, so the request
+          // would wait for an EOSE that never comes. The transport's backoff
+          // redials, as a queued send did before, and that EOSE sends it.
+          if (!connected && !_isClosed && relay is RelayBase) {
             relay.scheduleReconnect();
           }
           if (connected) {
