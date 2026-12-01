@@ -192,6 +192,10 @@ class DivineCameraPlugin :
                 setVideoStabilizationMode(mode, oneShotResult)
             }
 
+            "setPictureSettings" -> {
+                setPictureSettings(call, oneShotResult)
+            }
+
             "switchCamera" -> {
                 val lens = call.argument<String>("lens") ?: "back"
                 switchCamera(lens, oneShotResult)
@@ -400,6 +404,26 @@ class DivineCameraPlugin :
             result.success(success)
         } catch (e: Exception) {
             result.error("STABILIZATION_ERROR", e.message, null)
+        }
+    }
+
+    private fun setPictureSettings(call: MethodCall, result: Result) {
+        val controller = cameraController
+        if (controller == null) {
+            result.error("NOT_INITIALIZED", "Camera not initialized", null)
+            return
+        }
+        try {
+            val state = controller.setPictureSettings(
+                exposureOffset = (call.argument<Double>("exposureOffset") ?: 0.0).toFloat(),
+                exposureLocked = call.argument<Boolean>("isExposureLocked") ?: false,
+                focusLocked = call.argument<Boolean>("isFocusLocked") ?: false,
+                whiteBalanceLocked = call.argument<Boolean>("isWhiteBalanceLocked") ?: false,
+                whiteBalanceMode = call.argument<String>("whiteBalanceMode") ?: "auto"
+            )
+            result.success(state)
+        } catch (e: Exception) {
+            result.error("PICTURE_SETTINGS_ERROR", e.message, null)
         }
     }
 

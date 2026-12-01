@@ -17,6 +17,7 @@ import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_shu
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_sound_chip.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_audio_progress_bar.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_countdown_overlay.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_record_button.dart';
@@ -108,88 +109,101 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
               ),
             ),
 
-          // Action buttons
-          const Align(
-            alignment: .centerRight,
-            child: VideoRecorderCaptureActions(),
-          ),
-
-          // Zoom ruler — floats above the record button and only appears
-          // while the user is pinch-zooming.
-          const Align(
-            alignment: .bottomCenter,
-            child: Padding(
-              padding: .fromLTRB(20, 0, 20, _zoomIndicatorBottomInset),
-              child: VideoRecorderZoomIndicator(),
-            ),
-          ),
-
-          /// Record button
-          Align(
-            alignment: .bottomCenter,
-            child: Padding(
-              padding: const .fromLTRB(20, 0, 20, 24),
-              child: Row(
-                mainAxisAlignment: .spaceBetween,
+          // The controls step aside while the camera settings page is open,
+          // so they do not show through it when it fades to the camera.
+          Positioned.fill(
+            child: HiddenWhileCameraSettingsOpen(
+              child: Stack(
+                fit: .expand,
                 children: [
-                  AnimatedOpacity(
-                    duration: const Duration(milliseconds: 220),
-                    opacity: undoButtonVisible ? 1 : 0,
-                    child: IgnorePointer(
-                      ignoring: !undoButtonVisible,
-                      child: DivineIconButton(
-                        icon: .trash,
-                        semanticLabel:
-                            context.l10n.videoRecorderDeleteLastClipLabel,
-                        semanticIdentifier: SemanticIds.cameraDeleteClipButton,
-                        type: .ghostOverMedia,
-                        size: .small,
-                        onPressed: recorderMode.capturesStills
-                            ? () => context.read<VideoRecorderBloc>().add(
-                                const VideoRecorderStopMotionFrameUndone(),
-                              )
-                            : () => _deleteLastClip(context, ref),
+                  // Action buttons
+                  const Align(
+                    alignment: .centerRight,
+                    child: VideoRecorderCaptureActions(),
+                  ),
+
+                  // Zoom ruler — floats above the record button and only appears
+                  // while the user is pinch-zooming.
+                  const Align(
+                    alignment: .bottomCenter,
+                    child: Padding(
+                      padding: .fromLTRB(20, 0, 20, _zoomIndicatorBottomInset),
+                      child: VideoRecorderZoomIndicator(),
+                    ),
+                  ),
+
+                  /// Record button
+                  Align(
+                    alignment: .bottomCenter,
+                    child: Padding(
+                      padding: const .fromLTRB(20, 0, 20, 24),
+                      child: Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 220),
+                            opacity: undoButtonVisible ? 1 : 0,
+                            child: IgnorePointer(
+                              ignoring: !undoButtonVisible,
+                              child: DivineIconButton(
+                                icon: .trash,
+                                semanticLabel: context
+                                    .l10n
+                                    .videoRecorderDeleteLastClipLabel,
+                                semanticIdentifier:
+                                    SemanticIds.cameraDeleteClipButton,
+                                type: .ghostOverMedia,
+                                size: .small,
+                                onPressed: recorderMode.capturesStills
+                                    ? () => context.read<VideoRecorderBloc>().add(
+                                        const VideoRecorderStopMotionFrameUndone(),
+                                      )
+                                    : () => _deleteLastClip(context, ref),
+                              ),
+                            ),
+                          ),
+
+                          const RecordButton(),
+
+                          /// Dummy placeholder button
+                          const Opacity(
+                            opacity: 0,
+                            child: IgnorePointer(
+                              child: DivineIconButton(
+                                icon: .trash,
+                                type: .ghostOverMedia,
+                                size: .small,
+                                onPressed: null,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
 
-                  const RecordButton(),
+                  // The sound's waveform, overlaid as the progress bar while a take
+                  // runs against it.
+                  if (offersSound) const VideoRecorderAudioProgressBar(),
 
-                  /// Dummy placeholder button
-                  const Opacity(
-                    opacity: 0,
-                    child: IgnorePointer(
-                      child: DivineIconButton(
-                        icon: .trash,
-                        type: .ghostOverMedia,
-                        size: .small,
-                        onPressed: null,
-                      ),
+                  // Top bar with close-button and confirm-button
+                  Align(
+                    alignment: .topCenter,
+                    child: VideoRecorderCaptureTopBar(
+                      fromEditor: fromEditor,
+                      center:
+                          topBarCenter ??
+                          (offersSound ? const VideoRecorderSoundChip() : null),
+                      showRecordingProgress: !(offersSound && hasSound),
                     ),
                   ),
+
+                  // Countdown overlay
+                  const VideoRecorderCountdownOverlay(),
                 ],
               ),
             ),
           ),
-
-          // The sound's waveform, overlaid as the progress bar while a take
-          // runs against it.
-          if (offersSound) const VideoRecorderAudioProgressBar(),
-
-          // Top bar with close-button and confirm-button
-          Align(
-            alignment: .topCenter,
-            child: VideoRecorderCaptureTopBar(
-              fromEditor: fromEditor,
-              center:
-                  topBarCenter ??
-                  (offersSound ? const VideoRecorderSoundChip() : null),
-              showRecordingProgress: !(offersSound && hasSound),
-            ),
-          ),
-
-          // Countdown overlay
-          const VideoRecorderCountdownOverlay(),
 
           // Stop-motion: collects the captured stills into one clip, then opens
           // the editor.

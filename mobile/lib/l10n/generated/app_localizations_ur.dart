@@ -9366,6 +9366,79 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'کیمرہ کے اختیارات چھپائیں';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'کیمرہ کی ترتیبات کھولیں';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'ترتیبات';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'کیمرہ کی ترتیبات';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ایکسپوژر';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'چمک';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'ایکسپوژر لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'ہر کلپ میں چمک ایک جیسی رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'فوکس';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'فوکس لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'فوکس کو موجودہ فاصلے پر رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'وائٹ بیلنس';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'روشنی';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'خودکار';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'بلب';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'فلورسنٹ';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'دن کی روشنی';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'ابر آلود';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'وائٹ بیلنس لاک کریں';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'ہر کلپ میں رنگ ایک جیسے رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'صرف خودکار کے ساتھ';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'سب ری سیٹ کریں';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'جب آپ کیمرہ پلٹیں یا بند کریں تو سب کچھ خودکار پر واپس آ جاتا ہے۔';
+
+  @override
   String get videoRecorderStabilizationLabel => 'استحکام';
 
   @override

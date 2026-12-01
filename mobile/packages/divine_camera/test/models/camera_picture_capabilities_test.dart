@@ -1,0 +1,85 @@
+import 'package:divine_camera/divine_camera.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group(CameraPictureCapabilities, () {
+    const full = CameraPictureCapabilities(
+      minExposureOffset: -3,
+      maxExposureOffset: 3,
+      exposureOffsetStep: 1 / 6,
+      isExposureLockSupported: true,
+      isFocusLockSupported: true,
+      isWhiteBalanceLockSupported: true,
+      availableWhiteBalanceModes: [
+        DivineWhiteBalanceMode.auto,
+        DivineWhiteBalanceMode.daylight,
+      ],
+    );
+
+    group('fromMap', () {
+      test('reads every value', () {
+        expect(CameraPictureCapabilities.fromMap(full.toMap()), full);
+      });
+
+      test('reads a camera without any control from an empty map', () {
+        final none = CameraPictureCapabilities.fromMap(const {});
+
+        expect(none, const CameraPictureCapabilities());
+        expect(none.hasAny, isFalse);
+      });
+    });
+
+    group('isExposureOffsetSupported', () {
+      test('is true with a step and a range', () {
+        expect(full.isExposureOffsetSupported, isTrue);
+      });
+
+      test('is false without a step', () {
+        expect(
+          const CameraPictureCapabilities(
+            minExposureOffset: -2,
+            maxExposureOffset: 2,
+          ).isExposureOffsetSupported,
+          isFalse,
+        );
+      });
+    });
+
+    group('isWhiteBalancePresetSupported', () {
+      test('is true with a preset beyond auto', () {
+        expect(full.isWhiteBalancePresetSupported, isTrue);
+      });
+
+      test('is false with auto alone', () {
+        expect(
+          const CameraPictureCapabilities().isWhiteBalancePresetSupported,
+          isFalse,
+        );
+      });
+    });
+
+    group('hasAny', () {
+      test('is true when only a lock is supported', () {
+        expect(
+          const CameraPictureCapabilities(
+            isFocusLockSupported: true,
+          ).hasAny,
+          isTrue,
+        );
+      });
+    });
+
+    group('toString', () {
+      test('names every value', () {
+        expect(
+          full.toString(),
+          allOf(
+            contains('minExposureOffset: -3'),
+            contains('isFocusLockSupported: true'),
+            contains('daylight'),
+          ),
+        );
+      });
+    });
+  });
+}

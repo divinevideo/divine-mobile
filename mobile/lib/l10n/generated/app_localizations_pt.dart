@@ -9455,6 +9455,80 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Ocultar opções da câmera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Abrir configurações da câmera';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Configurações';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Configurações da câmera';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exposição';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Brilho';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Travar exposição';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Mantém o mesmo brilho de um clipe para outro';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Foco';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Travar foco';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Mantém o foco na distância atual';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'Balanço de branco';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Luz';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Automático';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Lâmpada';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescente';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Luz do dia';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Nublado';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Travar balanço de branco';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Mantém as mesmas cores de um clipe para outro';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Só no Automático';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Redefinir tudo';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Tudo volta para o automático quando você inverte a câmera ou a fecha.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Estabilização';
 
   @override

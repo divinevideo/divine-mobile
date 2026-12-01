@@ -4,9 +4,12 @@
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
+        DivineWhiteBalanceMode,
         PhotoCaptureResult,
         RemoteRecordTrigger;
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +28,7 @@ class MockCameraService extends CameraService {
   DivineCameraLens _currentLens = DivineCameraLens.back;
   DivineVideoStabilizationMode stabilizationMode =
       DivineVideoStabilizationMode.off;
+  CameraPictureSettings _pictureSettings = const CameraPictureSettings();
 
   MockCameraService.create({
     required super.onUpdateState,
@@ -90,6 +94,12 @@ class MockCameraService extends CameraService {
     DivineVideoStabilizationMode mode,
   ) async {
     stabilizationMode = mode;
+    return true;
+  }
+
+  @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async {
+    _pictureSettings = settings;
     return true;
   }
 
@@ -188,6 +198,25 @@ class MockCameraService extends CameraService {
 
   @override
   bool get isVideoStabilizationSupported => true;
+
+  @override
+  CameraPictureSettings get pictureSettings => _pictureSettings;
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      const CameraPictureCapabilities(
+        minExposureOffset: -2,
+        maxExposureOffset: 2,
+        exposureOffsetStep: 1 / 3,
+        isExposureLockSupported: true,
+        isFocusLockSupported: true,
+        isWhiteBalanceLockSupported: true,
+        availableWhiteBalanceModes: [
+          DivineWhiteBalanceMode.auto,
+          DivineWhiteBalanceMode.daylight,
+          DivineWhiteBalanceMode.cloudy,
+        ],
+      );
 
   @override
   CameraLensMetadata? get currentLensMetadata => null;

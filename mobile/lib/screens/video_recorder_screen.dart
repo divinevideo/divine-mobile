@@ -52,6 +52,7 @@ import 'package:openvine/widgets/video_recorder/modes/together/video_recorder_to
 import 'package:openvine/widgets/video_recorder/modes/upload/video_recorder_upload_stack.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_bottom_bar.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_navigation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -926,53 +927,62 @@ class _VideoRecorderScaffold extends StatelessWidget {
       child: Scaffold(
         backgroundColor: context.vineColors.surfaceContainerHigh,
         resizeToAvoidBottomInset: false,
-        body: Column(
+        body: Stack(
           children: [
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                child: switch (context.select(
-                  (VideoRecorderBloc b) => b.state.recorderMode,
-                )) {
-                  .upload => const VideoRecorderUploadStack(),
-                  .capture => VideoRecorderCaptureStack(fromEditor: fromEditor),
-                  // Stop-motion reuses the capture stack — each shutter
-                  // tap adds a still to the session, which joins the
-                  // clip list as one frames-based clip, so the capture
-                  // flow (clips, library, editor, ghost) applies
-                  // unchanged. It only fills the top bar's center slot,
-                  // where capture mode shows its sound chip, with the
-                  // session's remaining-shots budget.
-                  .stopMotion => VideoRecorderCaptureStack(
-                    fromEditor: fromEditor,
-                    topBarCenter: const VideoRecorderStopMotionBudget(),
-                  ),
-                  .classic => const VideoRecorderClassicStack(),
-                  .together => const VideoRecorderTogetherStack(),
-                },
-              ),
-            ),
-
-            if (!lockedMode)
-              const Padding(
-                padding: .symmetric(vertical: 22),
-                child: VideoRecorderBottomBar(),
-              )
-            else
-              // Editor-hosted recorder: no mode wheel and no library
-              // navigation, but the library button still renders as a
-              // read-only capture counter (last still + count badge).
-              const Padding(
-                padding: .symmetric(vertical: 22),
-                child: SafeArea(
-                  top: false,
-                  child: Row(
-                    children: [
-                      VideoRecorderLibraryButton(interactive: false),
-                    ],
+            Column(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: switch (context.select(
+                      (VideoRecorderBloc b) => b.state.recorderMode,
+                    )) {
+                      .upload => const VideoRecorderUploadStack(),
+                      .capture => VideoRecorderCaptureStack(
+                        fromEditor: fromEditor,
+                      ),
+                      // Stop-motion reuses the capture stack — each shutter
+                      // tap adds a still to the session, which joins the
+                      // clip list as one frames-based clip, so the capture
+                      // flow (clips, library, editor, ghost) applies
+                      // unchanged. It only fills the top bar's center slot,
+                      // where capture mode shows its sound chip, with the
+                      // session's remaining-shots budget.
+                      .stopMotion => VideoRecorderCaptureStack(
+                        fromEditor: fromEditor,
+                        topBarCenter: const VideoRecorderStopMotionBudget(),
+                      ),
+                      .classic => const VideoRecorderClassicStack(),
+                      .together => const VideoRecorderTogetherStack(),
+                    },
                   ),
                 ),
-              ),
+
+                if (!lockedMode)
+                  const Padding(
+                    padding: .symmetric(vertical: 22),
+                    child: HiddenWhileCameraSettingsOpen(
+                      child: VideoRecorderBottomBar(),
+                    ),
+                  )
+                else
+                  // Editor-hosted recorder: no mode wheel and no library
+                  // navigation, but the library button still renders as a
+                  // read-only capture counter (last still + count badge).
+                  const Padding(
+                    padding: .symmetric(vertical: 22),
+                    child: SafeArea(
+                      top: false,
+                      child: Row(
+                        children: [
+                          VideoRecorderLibraryButton(interactive: false),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const Positioned.fill(child: VideoRecorderCameraSettingsLayer()),
           ],
         ),
       ),

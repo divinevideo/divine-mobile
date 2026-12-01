@@ -9145,6 +9145,78 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'የካሜራ አማራጮችን ደብቅ';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'የካሜራ ቅንብሮችን ክፈት';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'ብሩህነት';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'የተጋላጭነት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'የትኩረት መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'ትኩረቱን አሁን ባለው ርቀት ያቆያል';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'አምፖል';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'ፍሎረሰንት';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'የቀን ብርሃን';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'ደመናማ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'የነጭ ሚዛን መቆለፊያ';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'ቀለሞቹን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'በራስ-ሰር ብቻ ይሰራል';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ሁሉም ወደ ራስ-ሰር ይመለሳል።';
+
+  @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';
 
   @override

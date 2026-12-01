@@ -13,6 +13,8 @@ import 'package:collection/collection.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -335,6 +337,14 @@ class VideoRecorderBloc
     on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
+    on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
+    on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
+    on<VideoRecorderPictureSettingsChanged>(
+      _onPictureSettingsChanged,
+      // A slider drag sends a value per tick; only the latest one matters,
+      // and an older one landing late must not move the slider back.
+      transformer: restartable(),
+    );
     on<VideoRecorderDualCameraToggled>(
       _onDualCameraToggled,
       // Each toggle rebuilds the native capture session; a tap that lands
@@ -1174,7 +1184,13 @@ class VideoRecorderBloc
     }
 
     _focusPointTimer?.cancel();
-    emit(state.copyWith(focusPoint: event.value));
+    emit(
+      state.copyWith(
+        focusPoint: event.value,
+        // The tap released any focus and exposure lock.
+        pictureSettings: _cameraService.pictureSettings,
+      ),
+    );
 
     _focusPointTimer = Timer(const Duration(milliseconds: 800), () {
       if (isClosed) return;
@@ -1203,7 +1219,10 @@ class VideoRecorderBloc
         name: 'VideoRecorderBloc',
         category: LogCategory.video,
       );
+      return;
     }
+    // The new metering point released any exposure lock.
+    emit(state.copyWith(pictureSettings: _cameraService.pictureSettings));
   }
 
   void _onRecordingToggleRequested(
@@ -1319,6 +1338,7 @@ class VideoRecorderBloc
         clearStoppedTakePath: true,
         // The rail hides while the take runs, and comes back folded.
         isActionRailExpanded: false,
+        isCameraSettingsOpen: false,
       ),
     );
     unawaited(HapticService.recordingFeedback());
@@ -2771,6 +2791,49 @@ class VideoRecorderBloc
     emit(state.copyWith(isActionRailExpanded: !state.isActionRailExpanded));
   }
 
+  void _onCameraSettingsOpened(
+    VideoRecorderCameraSettingsOpened event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    if (state.hasRecordingInFlight ||
+        state.isIntervalCaptureRunning ||
+        !state.offersCameraSettings) {
+      return;
+    }
+    emit(state.copyWith(isCameraSettingsOpen: true));
+  }
+
+  void _onCameraSettingsClosed(
+    VideoRecorderCameraSettingsClosed event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    emit(state.copyWith(isCameraSettingsOpen: false));
+  }
+
+  Future<void> _onPictureSettingsChanged(
+    VideoRecorderPictureSettingsChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.settings == state.pictureSettings) return;
+    // Show the value right away so the slider follows the finger; the
+    // camera's applied value replaces it below.
+    emit(state.copyWith(pictureSettings: event.settings));
+    final success = await _cameraService.setPictureSettings(event.settings);
+    if (!success) {
+      Log.warning(
+        '⚠️ Failed to apply picture settings: ${event.settings}',
+        name: 'VideoRecorderBloc',
+        category: LogCategory.video,
+      );
+    }
+    emit(
+      state.copyWith(
+        pictureSettings: _cameraService.pictureSettings,
+        pictureCapabilities: _cameraService.pictureCapabilities,
+      ),
+    );
+  }
+
   /// Whether a grid-supporting [mode] should show the grid: the user's last
   /// persisted choice, defaulting to on.
   bool _gridLinesEnabledFor(VideoRecorderMode mode) =>
@@ -3176,6 +3239,7 @@ class VideoRecorderBloc
         countdownValue: seconds,
         // The rail hides while the loop runs, and comes back folded.
         isActionRailExpanded: false,
+        isCameraSettingsOpen: false,
       ),
     );
     _armIntervalCaptureTick();
@@ -3462,6 +3526,13 @@ class VideoRecorderBloc
         showGridLines: state.showGridLines,
         // A flip re-syncs, and the rail it was tapped on stays open.
         isActionRailExpanded: state.isActionRailExpanded,
+        // A flip puts the picture settings back to auto, and a lens with
+        // none of them has nothing left to show on the open page.
+        pictureSettings: _cameraService.pictureSettings,
+        pictureCapabilities: _cameraService.pictureCapabilities,
+        isCameraSettingsOpen:
+            state.isCameraSettingsOpen &&
+            _cameraService.pictureCapabilities.hasAny,
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,

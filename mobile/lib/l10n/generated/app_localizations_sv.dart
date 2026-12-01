@@ -9364,6 +9364,79 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Dölj kameraalternativ';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Öppna kamerainställningar';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Inställningar';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Kamerainställningar';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exponering';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Ljusstyrka';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Lås exponering';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Håller ljusstyrkan lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Lås fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Håller fokus på nuvarande avstånd';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Vitbalans';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Ljus';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Glödlampa';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Lysrör';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Dagsljus';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Molnigt';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Lås vitbalans';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Håller färgerna lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Bara med Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Återställ allt';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Allt går tillbaka till auto när du vänder kameran eller stänger den.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilisering';
 
   @override

@@ -9450,6 +9450,81 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Скрий опциите на камерата';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Отвори настройките на камерата';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Настройки';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Настройки на камерата';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Експозиция';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Яркост';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Заключи експозицията';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Запазва яркостта еднаква от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Фокус';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Заключи фокуса';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Задържа фокуса на текущото разстояние';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection =>
+      'Баланс на бялото';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Светлина';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Авто';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Крушка';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Флуоресцентна';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Дневна светлина';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Облачно';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Заключи баланса на бялото';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Запазва цветовете еднакви от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Само с Авто';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Нулирай всичко';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Всичко се връща на Авто, когато обърнеш камерата или я затвориш.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Стабилизация';
 
   @override

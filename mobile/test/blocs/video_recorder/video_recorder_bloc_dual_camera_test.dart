@@ -109,6 +109,12 @@ void main() {
       ).thenReturn(const [DivineVideoStabilizationMode.off]);
       when(() => camera.isVideoStabilizationSupported).thenReturn(false);
       when(
+        () => camera.pictureSettings,
+      ).thenReturn(const CameraPictureSettings());
+      when(
+        () => camera.pictureCapabilities,
+      ).thenReturn(const CameraPictureCapabilities());
+      when(
         () => camera.videoStabilizationMode,
       ).thenReturn(DivineVideoStabilizationMode.off);
       when(() => camera.isDualCameraSupported).thenReturn(true);

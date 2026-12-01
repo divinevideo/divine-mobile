@@ -9579,6 +9579,81 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Ascunde opțiunile camerei';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Deschide setările camerei';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Setări';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Setările camerei';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Expunere';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Luminozitate';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'Blochează expunerea';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Păstrează aceeași luminozitate de la un clip la altul';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel =>
+      'Blochează focalizarea';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Păstrează focalizarea la distanța actuală';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Balans de alb';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Lumină';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Bec';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescent';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Lumina zilei';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Înnorat';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Blochează balansul de alb';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Păstrează aceleași culori de la un clip la altul';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Doar cu Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Resetează tot';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Totul revine la automat când întorci camera sau o închizi.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilizare';
 
   @override

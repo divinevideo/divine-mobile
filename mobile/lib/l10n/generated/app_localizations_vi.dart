@@ -9317,6 +9317,78 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Ẩn tùy chọn camera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Mở cài đặt camera';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Cài đặt';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Cài đặt camera';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Phơi sáng';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Độ sáng';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Khóa phơi sáng';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Giữ độ sáng như nhau giữa các clip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Khóa lấy nét';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Giữ lấy nét ở khoảng cách hiện tại';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Cân bằng trắng';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Ánh sáng';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Tự động';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Bóng đèn';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Huỳnh quang';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Ánh sáng ban ngày';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Nhiều mây';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Khóa cân bằng trắng';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Giữ màu sắc như nhau giữa các clip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Chỉ khi ở Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Đặt lại tất cả';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Mọi thứ trở về tự động khi bạn lật camera hoặc đóng nó.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Chống rung';
 
   @override

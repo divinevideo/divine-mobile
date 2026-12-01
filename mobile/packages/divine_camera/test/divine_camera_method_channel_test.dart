@@ -235,6 +235,63 @@ void main() {
       expect(result, isTrue);
     });
 
+    test('setPictureSettings sends the settings and reads the state', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setPictureSettings') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return {
+                'isInitialized': true,
+                'pictureSettings': {
+                  'exposureOffset': 0.5,
+                  'isExposureLocked': true,
+                  'whiteBalanceMode': 'daylight',
+                },
+                'minExposureOffset': -2.0,
+                'maxExposureOffset': 2.0,
+                'exposureOffsetStep': 0.5,
+                'isExposureLockSupported': true,
+                'availableWhiteBalanceModes': ['auto', 'daylight'],
+              };
+            }
+            return null;
+          });
+
+      const settings = CameraPictureSettings(
+        exposureOffset: 0.6,
+        isExposureLocked: true,
+        whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+      );
+      final state = await platform.setPictureSettings(settings);
+
+      expect(sentArgs, settings.toMap());
+      expect(
+        state?.pictureSettings,
+        const CameraPictureSettings(
+          exposureOffset: 0.5,
+          isExposureLocked: true,
+          whiteBalanceMode: DivineWhiteBalanceMode.daylight,
+        ),
+      );
+      expect(state?.pictureCapabilities.isExposureOffsetSupported, isTrue);
+      expect(state?.pictureCapabilities.availableWhiteBalanceModes, const [
+        DivineWhiteBalanceMode.auto,
+        DivineWhiteBalanceMode.daylight,
+      ]);
+    });
+
+    test('setPictureSettings returns null when nothing applied', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      final state = await platform.setPictureSettings(
+        const CameraPictureSettings(),
+      );
+
+      expect(state, isNull);
+    });
+
     test('setExposurePoint returns true', () async {
       final result = await platform.setExposurePoint(const Offset(0.3, 0.7));
 

@@ -9434,6 +9434,80 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itago ang mga opsyon ng camera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Buksan ang camera settings';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Settings';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Camera settings';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exposure';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Liwanag';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel =>
+      'I-lock ang exposure';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Pare-pareho ang liwanag sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'I-lock ang focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Nananatili ang focus sa kasalukuyang layo';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Ilaw';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Bumbilya';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescent';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Liwanag ng araw';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Maulap';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'I-lock ang white balance';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Pare-pareho ang kulay sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Gumagana lang sa Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'I-reset lahat';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Babalik sa auto ang lahat kapag nag-flip ka ng camera o isinara mo ito.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Estabilisasyon';
 
   @override
