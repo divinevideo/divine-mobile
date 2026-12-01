@@ -117,8 +117,9 @@ class VideoEditorConstants {
   /// after the matrix is given a unique per-instance id.
   static const String tuneKindMetaKey = 'tuneKind';
 
-  /// Maximum number of characters allowed in a description.
-  static const int descriptionLimit = 1_000;
+  /// Maximum combined UTF-8 byte size allowed for video metadata
+  /// (title, description, and tags).
+  static const int maxMetadataBytes = 64 * 1024;
 
   /// Maximum number of collaborators allowed per video.
   static const int maxCollaborators = 5;

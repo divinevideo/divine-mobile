@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -108,6 +107,16 @@ class _CaptionFieldView extends ConsumerWidget {
     );
   }
 
+  bool _withinMetadataByteLimit(WidgetRef ref, String nextDescription) {
+    final editorState = ref.read(videoEditorProvider);
+    return metadataUtf8ByteLength(
+          title: editorState.title,
+          description: nextDescription.trim(),
+          tags: editorState.tags,
+        ) <=
+        VideoEditorConstants.maxMetadataBytes;
+  }
+
   void _onSuggestionSelected(
     BuildContext context,
     WidgetRef ref,
@@ -120,8 +129,7 @@ class _CaptionFieldView extends ConsumerWidget {
       display: displayName,
     );
     if (insertion == null) return;
-    if (insertion.text.characters.length >
-        VideoEditorConstants.descriptionLimit) {
+    if (!_withinMetadataByteLimit(ref, insertion.text)) {
       return;
     }
 
@@ -142,15 +150,13 @@ class _CaptionFieldView extends ConsumerWidget {
     context.read<CaptionMentionsCubit>().clear();
   }
 
-  bool _canSelectSuggestion(String displayName) {
+  bool _canSelectSuggestion(WidgetRef ref, String displayName) {
     final insertion = applyMentionSelection(
       text: controller.text,
       cursor: controller.selection.baseOffset,
       display: displayName,
     );
-    return insertion != null &&
-        insertion.text.characters.length <=
-            VideoEditorConstants.descriptionLimit;
+    return insertion != null && _withinMetadataByteLimit(ref, insertion.text);
   }
 
   @override
@@ -159,54 +165,20 @@ class _CaptionFieldView extends ConsumerWidget {
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
-        Stack(
-          children: [
-            DivineTextField(
-              controller: controller,
-              labelText: context.l10n.videoMetadataDescriptionLabel,
-              focusNode: focusNode,
-              keyboardType: .multiline,
-              textInputAction: .newline,
-              primaryWhenFilled: true,
-              minLines: 1,
-              maxLines: 10,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(
-                  VideoEditorConstants.descriptionLimit,
-                ),
-              ],
-              onChanged: (value) => _onChanged(context, ref, value),
-            ),
-            Positioned(
-              // Align the counter to the field's content padding so a
-              // future tweak to [DivineTextField.defaultContentPadding]
-              // keeps it in sync. The -1 nudges the baseline up to match
-              // the floating label.
-              top: DivineTextField.defaultContentPadding.top - 1,
-              right: DivineTextField.defaultContentPadding.right,
-              child: ValueListenableBuilder(
-                valueListenable: controller,
-                builder: (context, value, child) {
-                  return AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: controller.text.isNotEmpty
-                        ? Text(
-                            '${controller.text.length}/'
-                            '${VideoEditorConstants.descriptionLimit}',
-                            style: VineTheme.labelSmallFont(
-                              color: context.vineColors.onSurfaceMuted,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  );
-                },
-              ),
-            ),
-          ],
+        DivineTextField(
+          controller: controller,
+          labelText: context.l10n.videoMetadataDescriptionLabel,
+          focusNode: focusNode,
+          keyboardType: .multiline,
+          textInputAction: .newline,
+          primaryWhenFilled: true,
+          minLines: 1,
+          maxLines: 10,
+          onChanged: (value) => _onChanged(context, ref, value),
         ),
         if (enableMentionAutocomplete)
           _CaptionMentionSuggestions(
-            canSelect: _canSelectSuggestion,
+            canSelect: (displayName) => _canSelectSuggestion(ref, displayName),
             onSelect: (pubkey, displayName) =>
                 _onSuggestionSelected(context, ref, pubkey, displayName),
           ),

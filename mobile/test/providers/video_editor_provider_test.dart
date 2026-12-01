@@ -350,57 +350,69 @@ void main() {
       });
     });
 
-    group('updateMetadata description trimming', () {
+    group('updateMetadata description trimming and 64KB byte limit', () {
       test(
-        'truncates description by grapheme clusters without splitting emoji',
+        'preserves descriptions longer than 1,000 characters within the 64KB '
+        'limit',
         () {
           final notifier = container.read(videoEditorProvider.notifier);
 
-          // Build a description that exceeds descriptionLimit by repeating a
-          // multi-code-unit emoji ("🎉" is one grapheme but 2 UTF-16 code
-          // units). Naive substring on UTF-16 code units would split the
-          // surrogate pair at the boundary and produce an invalid string.
           const emoji = '🎉';
-          final longDescription =
-              emoji * (VideoEditorConstants.descriptionLimit + 10);
+          final longDescription = emoji * 1_500;
 
           notifier.updateMetadata(description: longDescription);
-          final stored = container.read(videoEditorProvider).description;
+          final state = container.read(videoEditorProvider);
 
-          expect(
-            stored.characters.length,
-            VideoEditorConstants.descriptionLimit,
-            reason: 'should be truncated to limit measured in graphemes',
-          );
-          // The truncated string must remain composed of full emoji
-          // graphemes — i.e. its UTF-16 code-unit length must be exactly
-          // 2 * descriptionLimit (each emoji = 2 code units).
-          expect(
-            stored.length,
-            VideoEditorConstants.descriptionLimit * 2,
-            reason: 'no surrogate pair was split mid-character',
-          );
-          expect(
-            stored.characters.every((g) => g == emoji),
-            isTrue,
-            reason: 'every grapheme is the original emoji',
-          );
+          expect(state.metadataLimitReached, isFalse);
+          expect(state.description, equals(longDescription));
+          expect(state.description.characters.length, 1_500);
         },
       );
 
-      test('preserves descriptions shorter than the limit verbatim', () {
+      test('preserves short descriptions verbatim', () {
         final notifier = container.read(videoEditorProvider.notifier);
 
         notifier.updateMetadata(description: 'short text');
         expect(container.read(videoEditorProvider).description, 'short text');
       });
 
-      test('trims whitespace before applying the grapheme limit', () {
+      test('trims surrounding whitespace', () {
         final notifier = container.read(videoEditorProvider.notifier);
 
         notifier.updateMetadata(description: '   hello world   ');
         expect(container.read(videoEditorProvider).description, 'hello world');
       });
+
+      test(
+        'rejects updates exceeding the 64KB combined UTF-8 byte limit and '
+        'recovers once shortened',
+        () {
+          final notifier = container.read(videoEditorProvider.notifier);
+          final atLimit = 'a' * VideoEditorConstants.maxMetadataBytes;
+          final overLimit = 'a' * (VideoEditorConstants.maxMetadataBytes + 1);
+
+          notifier.updateMetadata(description: atLimit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          expect(container.read(videoEditorProvider).description, atLimit);
+
+          notifier.updateMetadata(description: overLimit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(container.read(videoEditorProvider).description, atLimit);
+
+          notifier.updateMetadata(description: 'shorter');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          expect(container.read(videoEditorProvider).description, 'shorter');
+        },
+      );
     });
 
     group('caption mentions', () {

@@ -79,6 +79,22 @@ final c2paSigningTokenMissingProvider = Provider<bool>(
   (ref) => !C2paSigningService.hasSigningToken && !kForceC2paPromptInDebug,
 );
 
+/// Computes the combined UTF-8 byte length of video metadata
+/// (title, description, and tags) for [VideoEditorConstants.maxMetadataBytes].
+int metadataUtf8ByteLength({
+  required String title,
+  required String description,
+  required Iterable<String> tags,
+}) {
+  final titleBytes = utf8.encode(title).length;
+  final descriptionBytes = utf8.encode(description).length;
+  final tagsBytes = tags.fold<int>(
+    0,
+    (sum, tag) => sum + utf8.encode(tag).length,
+  );
+  return titleBytes + descriptionBytes + tagsBytes;
+}
+
 /// Result of a [VideoEditorNotifier.saveAsDraft] attempt.
 ///
 /// Replaces a bare `bool` so the UI can tell a real failure apart from a
@@ -499,14 +515,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final rawTitle = title ?? state.title;
     final rawDescription = description ?? state.description;
 
-    // Trim for storage (but after hashtag extraction). Truncate by
-    // grapheme clusters via `characters` so we never split inside a
-    // surrogate pair or combining sequence (emoji, flags, etc.).
+    // Trim for storage (after hashtag extraction).
     final cleanedTitle = rawTitle.trim();
-    final trimmedDescription = rawDescription.trim();
-    final cleanedDescription = trimmedDescription.characters
-        .take(VideoEditorConstants.descriptionLimit)
-        .toString();
+    final cleanedDescription = rawDescription.trim();
 
     // Only extract hashtags when text changes, not when tags are manually edited
     final Set<String> requestedTags;
@@ -565,17 +576,14 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
 
     // Calculate total size in bytes (UTF-8 encoded)
-    // Calculate total size
-    const maxBytes = 64 * 1024; // 64KB
-    final titleBytes = utf8.encode(cleanedTitle).length;
-    final descriptionBytes = utf8.encode(cleanedDescription).length;
-    final tagsBytes = allTags.isEmpty
-        ? 0
-        : allTags.fold<int>(0, (sum, tag) => sum + utf8.encode(tag).length);
-    final totalBytes = titleBytes + descriptionBytes + tagsBytes;
+    final totalBytes = metadataUtf8ByteLength(
+      title: cleanedTitle,
+      description: cleanedDescription,
+      tags: allTags,
+    );
 
     // Check if limit is exceeded
-    if (totalBytes > maxBytes) {
+    if (totalBytes > VideoEditorConstants.maxMetadataBytes) {
       Log.warning(
         '⚠️ Metadata exceeds 64KB limit ($totalBytes bytes) - update rejected',
         name: 'VideoEditorNotifier',
