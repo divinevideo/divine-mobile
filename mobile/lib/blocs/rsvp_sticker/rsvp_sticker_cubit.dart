@@ -22,7 +22,6 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// Reads the event at [address], starting at [start], through [repository],
   /// as [viewer], and sets its reminder through [notifications]; a tap on the
   /// reminder opens the video [videoId], at [videoAddress] when it has one.
-  /// A viewer [isRestricted] may not say they come.
   RsvpStickerCubit({
     required RsvpRepository repository,
     required NotificationService notifications,
@@ -31,7 +30,6 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
     required this.viewer,
     required this.videoId,
     this.videoAddress,
-    this.isRestricted = false,
   }) : _repository = repository,
        _notifications = notifications,
        super(const RsvpStickerState());
@@ -54,14 +52,13 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// The address of the video the sticker is on, when it has one.
   final String? videoAddress;
 
-  /// Whether the viewer is a protected minor, kept out of events as they
-  /// are out of messages.
-  final bool isRestricted;
-
-  /// Whether the viewer may answer now: a protected minor may take back an
-  /// answer given before the restriction, so it leaves the card, but not
-  /// give one.
-  bool get mayAnswer => !isRestricted || state.attendance.isGoing;
+  /// Whether the viewer may answer now: a protected minor, kept out of
+  /// events as they are out of messages, may take back an answer given
+  /// before the restriction, so it leaves the card, but not give one.
+  ///
+  /// Asked when the viewer answers, so a verdict that comes in while the card
+  /// is shown applies without replacing it.
+  bool get mayAnswer => !_repository.isRestricted || state.attendance.isGoing;
 
   /// The id of [viewer]'s reminder for the event at [address], the same
   /// every time the app runs, so a later answer finds the reminder an earlier
@@ -90,7 +87,21 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
       return;
     }
     emitIfOpen(
-      state.copyWith(status: RsvpStickerStatus.ready, attendance: attendance),
+      state.copyWith(
+        status: RsvpStickerStatus.ready,
+        everyone: attendance,
+        attendance: _repository.visible(attendance),
+      ),
+    );
+  }
+
+  /// Shows who is coming again under the blocks and mutes in force now,
+  /// from what was read, so an answer on its way is neither dropped nor
+  /// read back before the relays have it.
+  void blocksChanged() {
+    if (state.status != RsvpStickerStatus.ready) return;
+    emitIfOpen(
+      state.copyWith(attendance: _repository.visible(state.everyone)),
     );
   }
 
@@ -98,7 +109,8 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// sets or removes the reminder showing [reminderTitle] and [reminderBody]
   /// when the event starts, which opens the video.
   ///
-  /// The answer shows at once and is taken back if it cannot be sent. A tap
+  /// The answer shows at once and is taken back if it cannot be sent, or if
+  /// the account turns out not to be allowed to join while it is sent. A tap
   /// while one is on its way, or one a viewer may not give, see [mayAnswer],
   /// does nothing.
   Future<void> toggled({
@@ -112,11 +124,13 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
         state.response == RsvpResponseStatus.sending) {
       return;
     }
-    final before = state.attendance;
-    final going = !before.isGoing;
+    final before = state.everyone;
+    final going = !state.attendance.isGoing;
+    final answered = _withOwnAnswer(before, viewer, going: going);
     emit(
       state.copyWith(
-        attendance: _withOwnAnswer(before, viewer, going: going),
+        everyone: answered,
+        attendance: _repository.visible(answered),
         response: RsvpResponseStatus.sending,
       ),
     );
@@ -125,17 +139,17 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
         address,
         status: going ? RsvpStatus.accepted : RsvpStatus.declined,
       );
+    } on RsvpRestrictedException catch (error, stackTrace) {
+      addError(error, stackTrace);
+      _takeBack(before, RsvpResponseStatus.refused);
+      return;
     } on RsvpException catch (error, stackTrace) {
       addError(error, stackTrace);
-      emitIfOpen(
-        state.copyWith(attendance: before, response: RsvpResponseStatus.failed),
-      );
+      _takeBack(before, RsvpResponseStatus.failed);
       return;
     } catch (error, stackTrace) {
       addError(Reportable(error, context: 'toggled'), stackTrace);
-      emitIfOpen(
-        state.copyWith(attendance: before, response: RsvpResponseStatus.failed),
-      );
+      _takeBack(before, RsvpResponseStatus.failed);
       return;
     }
     // Nothing to be reminded of once it started; one set before still goes.
@@ -165,6 +179,17 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
       ),
     );
   }
+
+  /// Shows [everyone] again as it was before an answer that did not go out,
+  /// under the blocks in force now, with [response].
+  void _takeBack(RsvpAttendance everyone, RsvpResponseStatus response) =>
+      emitIfOpen(
+        state.copyWith(
+          everyone: everyone,
+          attendance: _repository.visible(everyone),
+          response: response,
+        ),
+      );
 
   /// [attendance] with [viewer] coming, the newest, or no longer coming.
   static RsvpAttendance _withOwnAnswer(

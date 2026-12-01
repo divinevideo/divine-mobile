@@ -37,6 +37,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -271,11 +272,41 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final attendance = await container
-          .read(rsvpRepositoryProvider)
-          .fetchAttendance(address);
+      final repository = container.read(rsvpRepositoryProvider);
+      final attendance = repository.visible(
+        await repository.fetchAttendance(address),
+      );
 
       expect(attendance.going, equals([friend]));
+    });
+
+    test('asks whether the account is a protected minor when it is used, '
+        'also on an instance a rebuild replaced', () {
+      var restricted = false;
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(_MockAuthService()),
+          nostrServiceProvider.overrideWithValue(_MockNostrClient()),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            _MockBlocklistRepository(),
+          ),
+          contentPolicyEngineProvider.overrideWithValue(
+            ContentPolicyEngine.defaultRules(),
+          ),
+          isDmRestrictedProvider.overrideWith((ref) => restricted),
+        ],
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(rsvpRepositoryProvider);
+      expect(repository.isRestricted, isFalse);
+
+      restricted = true;
+      container
+        ..invalidate(isDmRestrictedProvider)
+        ..invalidate(rsvpRepositoryProvider);
+      container.read(rsvpRepositoryProvider);
+
+      expect(repository.isRestricted, isTrue);
     });
   });
 

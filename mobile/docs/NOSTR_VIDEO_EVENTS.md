@@ -498,15 +498,24 @@ minutes while the relays do not return it. Saying "I'm in" also sets a local
 reminder for when the event starts, and taking it back removes it. The player
 shows an RSVP only when the event's address names the video's creator, and
 leaves out of who is coming, and the count, the accounts the viewer blocked or
-muted and those that blocked them, reading them again when that changes.
+muted and those that blocked them. A block or mute made while the card is on
+screen applies at once, from what the card already read, so an answer on its
+way is not dropped.
 Deleting the video deletes its calendar
 event in the same `kind:5`, with an `a` tag for the event's address and a
-`["k", "31923"]`; the RSVPs are other accounts' events and stay.
+`["k", "31923"]`; the RSVPs are other accounts' events and stay. The `a` tag
+deletes the versions stamped up to the deletion's own `created_at`
+(NIP-09), so a revision of the event stamped later, as a re-edit within the
+same second can be, survives it. Naming the event's id too would need a read
+before deleting; this is a known limit.
 
 Protected minors are kept out of events, as they are out of messages: the
 editor does not offer them the RSVP sticker, a draft carrying one is refused
 when it posts, and a tap on "I'm in" tells them joining isn't available. They
-can still take back an answer given before the restriction.
+can still take back an answer given before the restriction. `RsvpRepository`
+asks again right before it signs a calendar event, or an RSVP saying the
+account comes, so a verdict that arrives during an upload or an answer still
+stops it.
 
 Building and reading the events lives in `mobile/packages/rsvp_repository`;
 the player's copy is `mobile/lib/widgets/video_feed_item/rsvp_sticker_overlay.dart`.

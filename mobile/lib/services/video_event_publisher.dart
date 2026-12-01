@@ -40,7 +40,7 @@ import 'package:openvine/utils/sound_reuse_source.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll, PollKind;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
-    show CalendarEvent, RsvpException, RsvpRepository;
+    show CalendarEvent, RsvpException, RsvpRepository, RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
@@ -809,6 +809,11 @@ class VideoEventPublisher {
     } on AccountRestrictedPublishException {
       _totalEventsFailed++;
       rethrow;
+    } on RsvpRestrictedException {
+      // A protected-minor verdict that came in during the upload: the publish
+      // layer names the sticker instead of calling it a network failure.
+      _totalEventsFailed++;
+      rethrow;
     } on ScheduledSignatureTimestampException {
       // The signer answered with a different publish time; the caller turns
       // that into a scheduling failure rather than a transport one.
@@ -972,7 +977,8 @@ class VideoEventPublisher {
   /// left out: there would be nothing to answer. A video carries one; any
   /// further RSVP sticker is left out too.
   ///
-  /// Throws an [RsvpException] if the calendar event could not be published.
+  /// Throws an [RsvpException] if the calendar event could not be published,
+  /// an [RsvpRestrictedException] when the account may not plan one.
   Future<List<VideoStickerRegion>> _publishCalendarEventOf(
     List<VideoStickerRegion> regions,
     CalendarEvent? calendarEvent,

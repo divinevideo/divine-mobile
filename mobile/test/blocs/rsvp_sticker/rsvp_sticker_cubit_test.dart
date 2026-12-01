@@ -1,6 +1,8 @@
 // ABOUTME: Tests the RSVP sticker cubit: reading who is coming, and saying the
 // ABOUTME: viewer comes or no longer does, with the reminder that follows.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -26,29 +28,57 @@ void main() {
   group(RsvpStickerCubit, () {
     late _MockRsvpRepository repository;
     late _MockNotificationService notifications;
+    late bool restricted;
+    late Set<String> hidden;
 
     setUpAll(() {
       registerFallbackValue(RsvpStatus.accepted);
       registerFallbackValue(DateTime(2000));
+      registerFallbackValue(const RsvpAttendance());
     });
 
     setUp(() {
       repository = _MockRsvpRepository();
       notifications = _MockNotificationService();
+      restricted = false;
+      hidden = {};
+      when(() => repository.isRestricted).thenAnswer((_) => restricted);
+      // As the repository does: the blocks in force when asked, the viewer
+      // always kept.
+      when(() => repository.visible(any())).thenAnswer((invocation) {
+        final everyone = invocation.positionalArguments.first as RsvpAttendance;
+        return RsvpAttendance(
+          going: [
+            for (final pubkey in everyone.going)
+              if (pubkey == _viewer || !hidden.contains(pubkey)) pubkey,
+          ],
+          countIsAtLeast: everyone.countIsAtLeast,
+          ownStatus: everyone.ownStatus,
+        );
+      });
     });
 
-    RsvpStickerCubit build({
-      DateTime? start,
-      String? viewer,
-      bool isRestricted = false,
-    }) => RsvpStickerCubit(
-      repository: repository,
-      notifications: notifications,
-      address: _address,
-      start: start ?? _future,
-      viewer: viewer ?? _viewer,
-      videoId: 'd' * 64,
-      isRestricted: isRestricted,
+    RsvpStickerCubit build({DateTime? start, String? viewer}) =>
+        RsvpStickerCubit(
+          repository: repository,
+          notifications: notifications,
+          address: _address,
+          start: start ?? _future,
+          viewer: viewer ?? _viewer,
+          videoId: 'd' * 64,
+        );
+
+    /// Read, with [attendance] both everyone and who the viewer sees.
+    RsvpStickerState ready(
+      RsvpAttendance attendance, {
+      RsvpResponseStatus response = RsvpResponseStatus.none,
+      RsvpReminderStatus? reminder,
+    }) => RsvpStickerState(
+      status: RsvpStickerStatus.ready,
+      everyone: attendance,
+      attendance: attendance,
+      response: response,
+      reminder: reminder,
     );
 
     void attendanceIs(RsvpAttendance attendance) => when(
@@ -103,10 +133,22 @@ void main() {
         setUp: () => attendanceIs(attendance),
         build: build,
         act: (cubit) => cubit.load(),
+        expect: () => [ready(attendance)],
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'keeps everyone read, and shows those the viewer can see',
+        setUp: () {
+          hidden = {_friend};
+          attendanceIs(RsvpAttendance(going: [_friend, _host]));
+        },
+        build: build,
+        act: (cubit) => cubit.load(),
         expect: () => [
           RsvpStickerState(
             status: RsvpStickerStatus.ready,
-            attendance: attendance,
+            everyone: RsvpAttendance(going: [_friend, _host]),
+            attendance: RsvpAttendance(going: [_host]),
           ),
         ],
       );
@@ -145,14 +187,9 @@ void main() {
             ownStatus: RsvpStatus.accepted,
           );
           return [
-            RsvpStickerState(
-              status: RsvpStickerStatus.ready,
-              attendance: going,
-              response: RsvpResponseStatus.sending,
-            ),
-            RsvpStickerState(
-              status: RsvpStickerStatus.ready,
-              attendance: going,
+            ready(going, response: RsvpResponseStatus.sending),
+            ready(
+              going,
               response: RsvpResponseStatus.joined,
               reminder: RsvpReminderStatus.set,
             ),
@@ -194,12 +231,8 @@ void main() {
         },
         skip: 2,
         expect: () => [
-          RsvpStickerState(
-            status: RsvpStickerStatus.ready,
-            attendance: RsvpAttendance(
-              going: [_friend],
-              ownStatus: RsvpStatus.declined,
-            ),
+          ready(
+            RsvpAttendance(going: [_friend], ownStatus: RsvpStatus.declined),
             response: RsvpResponseStatus.left,
             reminder: RsvpReminderStatus.removed,
           ),
@@ -234,12 +267,8 @@ void main() {
         },
         skip: 2,
         expect: () => [
-          RsvpStickerState(
-            status: RsvpStickerStatus.ready,
-            attendance: RsvpAttendance(
-              going: [_viewer],
-              ownStatus: RsvpStatus.accepted,
-            ),
+          ready(
+            RsvpAttendance(going: [_viewer], ownStatus: RsvpStatus.accepted),
             response: RsvpResponseStatus.joined,
           ),
         ],
@@ -261,9 +290,8 @@ void main() {
         },
         skip: 2,
         expect: () => [
-          RsvpStickerState(
-            status: RsvpStickerStatus.ready,
-            attendance: RsvpAttendance(going: [_friend]),
+          ready(
+            RsvpAttendance(going: [_friend]),
             response: RsvpResponseStatus.failed,
           ),
         ],
@@ -286,10 +314,7 @@ void main() {
         },
         skip: 2,
         expect: () => [
-          const RsvpStickerState(
-            status: RsvpStickerStatus.ready,
-            response: RsvpResponseStatus.failed,
-          ),
+          ready(const RsvpAttendance(), response: RsvpResponseStatus.failed),
         ],
         errors: () => [
           isA<Reportable<Object>>().having(
@@ -301,9 +326,37 @@ void main() {
       );
 
       blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'takes the answer back, saying why, when the account may no longer '
+        'join while it is sent',
+        setUp: () {
+          attendanceIs(RsvpAttendance(going: [_friend]));
+          when(
+            () => repository.respond(any(), status: any(named: 'status')),
+          ).thenThrow(const RsvpRestrictedException('may not join'));
+        },
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          await toggle(cubit);
+        },
+        skip: 2,
+        expect: () => [
+          ready(
+            RsvpAttendance(going: [_friend]),
+            response: RsvpResponseStatus.refused,
+          ),
+        ],
+        errors: () => [isA<RsvpRestrictedException>()],
+        verify: (_) => verifyZeroInteractions(notifications),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
         'does nothing for a protected minor who has not said they come',
-        setUp: () => attendanceIs(RsvpAttendance(going: [_friend])),
-        build: () => build(isRestricted: true),
+        setUp: () {
+          restricted = true;
+          attendanceIs(RsvpAttendance(going: [_friend]));
+        },
+        build: build,
         act: (cubit) async {
           await cubit.load();
           expect(cubit.mayAnswer, isFalse);
@@ -319,6 +372,7 @@ void main() {
       blocTest<RsvpStickerCubit, RsvpStickerState>(
         'lets a protected minor take back an answer given before',
         setUp: () {
+          restricted = true;
           attendanceIs(
             RsvpAttendance(
               going: [_viewer, _friend],
@@ -328,7 +382,7 @@ void main() {
           respondSucceeds();
           reminderAnswers(ReminderToggle.cancelled);
         },
-        build: () => build(isRestricted: true),
+        build: build,
         act: (cubit) async {
           await cubit.load();
           expect(cubit.mayAnswer, isTrue);
@@ -340,6 +394,23 @@ void main() {
       );
 
       blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'asks whether the viewer may answer when they tap, not when the card '
+        'was made',
+        setUp: () => attendanceIs(RsvpAttendance(going: [_friend])),
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          restricted = true;
+          await toggle(cubit);
+        },
+        skip: 1,
+        expect: () => const <RsvpStickerState>[],
+        verify: (_) => verifyNever(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
         'does nothing before who is coming is read',
         build: build,
         act: toggle,
@@ -347,6 +418,89 @@ void main() {
         verify: (_) => verifyNever(
           () => repository.respond(any(), status: any(named: 'status')),
         ),
+      );
+    });
+
+    group('blocksChanged', () {
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'shows who is coming under the new blocks without reading again',
+        setUp: () => attendanceIs(RsvpAttendance(going: [_friend, _host])),
+        build: build,
+        act: (cubit) async {
+          await cubit.load();
+          hidden = {_friend};
+          cubit.blocksChanged();
+        },
+        skip: 1,
+        expect: () => [
+          RsvpStickerState(
+            status: RsvpStickerStatus.ready,
+            everyone: RsvpAttendance(going: [_friend, _host]),
+            attendance: RsvpAttendance(going: [_host]),
+          ),
+        ],
+        verify: (_) =>
+            verify(() => repository.fetchAttendance(_address)).called(1),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'keeps an answer on its way, and sends it once',
+        setUp: () {
+          attendanceIs(RsvpAttendance(going: [_friend]));
+          reminderAnswers(ReminderToggle.scheduled);
+        },
+        build: build,
+        act: (cubit) async {
+          final sent = Completer<void>();
+          when(
+            () => repository.respond(any(), status: any(named: 'status')),
+          ).thenAnswer((_) => sent.future);
+          await cubit.load();
+          final answer = toggle(cubit);
+          hidden = {_friend};
+          cubit.blocksChanged();
+          // A second tap while the first answer is on its way does nothing.
+          await toggle(cubit);
+          sent.complete();
+          await answer;
+        },
+        skip: 2,
+        expect: () {
+          final everyone = RsvpAttendance(
+            going: [_viewer, _friend],
+            ownStatus: RsvpStatus.accepted,
+          );
+          final shown = RsvpAttendance(
+            going: [_viewer],
+            ownStatus: RsvpStatus.accepted,
+          );
+          return [
+            RsvpStickerState(
+              status: RsvpStickerStatus.ready,
+              everyone: everyone,
+              attendance: shown,
+              response: RsvpResponseStatus.sending,
+            ),
+            RsvpStickerState(
+              status: RsvpStickerStatus.ready,
+              everyone: everyone,
+              attendance: shown,
+              response: RsvpResponseStatus.joined,
+              reminder: RsvpReminderStatus.set,
+            ),
+          ];
+        },
+        verify: (_) => verify(
+          () => repository.respond(_address, status: RsvpStatus.accepted),
+        ).called(1),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'does nothing before who is coming is read',
+        build: build,
+        act: (cubit) => cubit.blocksChanged(),
+        expect: () => const <RsvpStickerState>[],
+        verify: (_) => verifyNever(() => repository.visible(any())),
       );
     });
   });

@@ -41,6 +41,8 @@ import 'package:openvine/services/video_publish/published_room_notification.dart
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
+import 'package:rsvp_repository/rsvp_repository.dart'
+    show RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/video_publish/publish_result.dart';
@@ -1258,6 +1260,9 @@ class VideoPublishService {
     }
     if (e is AudioReuseNotPermittedException) {
       return PublishErrorKind.audioReuseNotPermitted;
+    }
+    if (e is RsvpRestrictedException) {
+      return PublishErrorKind.rsvpStickerRestricted;
     }
     if (e is DraftOverlayRestoreException) {
       // The draft has to be opened in the editor; a plain retry reads the

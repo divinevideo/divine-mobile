@@ -223,6 +223,25 @@ void main() {
       expect(published, isEmpty);
     });
 
+    test('passes on a refusal to plan an event for the publish to name, and '
+        'keeps the video back', () async {
+      when(() => rsvpRepository.publishCalendarEvent(calendarEvent)).thenThrow(
+        const RsvpRestrictedException('may not plan an event'),
+      );
+
+      await expectLater(
+        publisher.publishDirectUpload(
+          upload(),
+          allowVideoReuse: false,
+          stickerRegions: const [rsvpRegion],
+          calendarEvent: calendarEvent,
+        ),
+        throwsA(isA<RsvpRestrictedException>()),
+      );
+
+      expect(published, isEmpty);
+    });
+
     test('leaves out an RSVP sticker with no calendar event to '
         'publish', () async {
       expect(

@@ -71,6 +71,7 @@ void main() {
   late String? signAs;
   late int now;
   late RsvpBlockFilter? blockFilter;
+  late bool restricted;
 
   setUpAll(() {
     registerFallbackValue(<Filter>[]);
@@ -85,20 +86,17 @@ void main() {
     signAs = null;
     now = 1500;
     blockFilter = null;
+    restricted = false;
   });
 
   RsvpRepository repository() => RsvpRepository(
     nostrClient: nostrClient,
     currentPubkey: () => pubkey,
     blockFilter: blockFilter,
+    isRestricted: () => restricted,
     now: () => now,
     signEvent:
-        ({
-          required kind,
-          required content,
-          required tags,
-          createdAt,
-        }) async {
+        ({required kind, required content, required tags, createdAt}) async {
           signed.add((kind: kind, tags: tags, createdAt: createdAt));
           if (!signs) return null;
           return _signed(
@@ -159,6 +157,28 @@ void main() {
       await repository().publishCalendarEvent(_event);
 
       expect(signed.single.createdAt, equals(2001));
+    });
+
+    test('refuses an account that may not plan an event, as asked after the '
+        'read', () async {
+      when(
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+          dTag: any(named: 'dTag'),
+        ),
+      ).thenAnswer((_) async {
+        // The verdict arrives while the version it replaces is read.
+        restricted = true;
+        return const CurrentVersionAbsent();
+      });
+
+      await expectLater(
+        repository().publishCalendarEvent(_event),
+        throwsA(isA<RsvpRestrictedException>()),
+      );
+      expect(signed, isEmpty);
+      verifyNever(() => nostrClient.publishEventAwaitOk(any()));
     });
 
     test('publishes nothing when a relay did not answer the read', () async {
@@ -275,30 +295,22 @@ void main() {
       expect(own.d, equals([_address]));
     });
 
-    test('leaves out and does not count those the viewer cannot see', () async {
-      final friend = _hex(10);
-      final blocked = _hex(11);
-      blockFilter = {blocked}.contains;
-      stubRsvps([
-        _rsvp(friend, 'accepted'),
-        _rsvp(blocked, 'accepted', createdAt: 1200),
-      ]);
+    test(
+      'keeps those the block filter hides, for visible to leave out',
+      () async {
+        final friend = _hex(10);
+        final blocked = _hex(11);
+        blockFilter = {blocked}.contains;
+        stubRsvps([
+          _rsvp(friend, 'accepted'),
+          _rsvp(blocked, 'accepted', createdAt: 1200),
+        ]);
 
-      final attendance = await repository().fetchAttendance(_address);
+        final attendance = await repository().fetchAttendance(_address);
 
-      expect(attendance.going, equals([friend]));
-      expect(attendance.count, equals(1));
-    });
-
-    test('keeps the viewer coming whatever the block filter says', () async {
-      blockFilter = (_) => true;
-      stubRsvps([_rsvp(_viewer, 'accepted')]);
-
-      final attendance = await repository().fetchAttendance(_address);
-
-      expect(attendance.going, equals([_viewer]));
-      expect(attendance.isGoing, isTrue);
-    });
+        expect(attendance.going, equals([blocked, friend]));
+      },
+    );
 
     test('breaks a tie between versions by the lower id', () async {
       final person = _hex(10);
@@ -378,6 +390,77 @@ void main() {
         () => repository().fetchAttendance('34236:$_host:x'),
         throwsArgumentError,
       );
+    });
+  });
+
+  group('visible', () {
+    final friend = _hex(10);
+    final blocked = _hex(11);
+    final everyone = RsvpAttendance(
+      going: [_viewer, friend, blocked],
+      countIsAtLeast: true,
+      ownStatus: RsvpStatus.accepted,
+    );
+
+    test('leaves out and does not count those the viewer cannot see', () {
+      blockFilter = {blocked}.contains;
+
+      final attendance = repository().visible(everyone);
+
+      expect(attendance.going, equals([_viewer, friend]));
+      expect(attendance.count, equals(2));
+      expect(attendance.countIsAtLeast, isTrue);
+      expect(attendance.ownStatus, equals(RsvpStatus.accepted));
+    });
+
+    test('keeps the viewer coming whatever the block filter says', () {
+      blockFilter = (_) => true;
+
+      final attendance = repository().visible(everyone);
+
+      expect(attendance.going, equals([_viewer]));
+      expect(attendance.isGoing, isTrue);
+    });
+
+    test('asks the block filter each time, without reading again', () {
+      final hidden = <String>{};
+      blockFilter = hidden.contains;
+      final rsvps = repository();
+
+      final before = rsvps.visible(everyone);
+      hidden.add(friend);
+      final after = rsvps.visible(everyone);
+
+      expect(before.going, equals([_viewer, friend, blocked]));
+      expect(after.going, equals([_viewer, blocked]));
+      verifyNever(() => nostrClient.queryEvents(any()));
+    });
+  });
+
+  group('isRestricted', () {
+    test('is false without a restriction to ask', () {
+      final rsvps = RsvpRepository(
+        nostrClient: nostrClient,
+        currentPubkey: () => pubkey,
+        signEvent:
+            ({
+              required kind,
+              required content,
+              required tags,
+              createdAt,
+            }) async => null,
+      );
+
+      expect(rsvps.isRestricted, isFalse);
+    });
+
+    test('follows the restriction as it changes', () {
+      final rsvps = repository();
+      expect(rsvps.isRestricted, isFalse);
+
+      restricted = true;
+
+      expect(rsvps.isRestricted, isTrue);
     });
   });
 
@@ -484,6 +567,47 @@ void main() {
       await rsvps.respond(_address, status: RsvpStatus.accepted);
 
       expect(signed.single.createdAt, equals(now + 61));
+    });
+
+    for (final status in [RsvpStatus.accepted, RsvpStatus.tentative]) {
+      test('refuses to say a restricted account comes (${status.name}), as '
+          'asked after the read', () async {
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+          ),
+        ).thenAnswer((_) async {
+          // The verdict arrives while the answer it replaces is read.
+          restricted = true;
+          return const CurrentVersionAbsent();
+        });
+
+        await expectLater(
+          repository().respond(_address, status: status),
+          throwsA(
+            isA<RsvpRestrictedException>().having(
+              (e) => e.toString(),
+              'toString',
+              startsWith('RsvpRestrictedException: '),
+            ),
+          ),
+        );
+        expect(signed, isEmpty);
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+    }
+
+    test('lets a restricted account say it no longer comes', () async {
+      restricted = true;
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+
+      await repository().respond(_address, status: RsvpStatus.declined);
+
+      expect(signed.single.tags, contains(equals(['status', 'declined'])));
+      verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
     });
 
     test('sends nothing when a relay did not answer the read', () async {

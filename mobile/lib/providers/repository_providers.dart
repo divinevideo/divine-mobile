@@ -49,6 +49,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/provider_identity_stream.dart';
 import 'package:openvine/providers/relay_providers.dart';
@@ -161,14 +162,21 @@ final pollRepositoryProvider = Provider<PollRepository>((ref) {
 
 /// The calendar events RSVP stickers point to and the RSVPs on them, read
 /// and published through the app's relays as the signed-in account. Who is
-/// coming leaves out the accounts the content policy hides, as comments do.
+/// coming leaves out the accounts the content policy hides, as comments do,
+/// and a protected minor may not plan or join an event, as they may not send
+/// messages.
 final rsvpRepositoryProvider = Provider<RsvpRepository>((ref) {
   final authService = ref.watch(authServiceProvider);
+  // Read through the container when asked, not watched: a verdict must not
+  // replace the repository under an answer on its way, and an instance a
+  // rebuild replaced can still be asked by the answer it is sending.
+  final container = ref.container;
   return RsvpRepository(
     nostrClient: ref.watch(nostrServiceProvider),
     signEvent: authService.createAndSignEvent,
     currentPubkey: () => authService.currentPublicKeyHex,
     blockFilter: createBlockedAuthorFilter(ref),
+    isRestricted: () => container.read(isDmRestrictedProvider),
   );
 });
 

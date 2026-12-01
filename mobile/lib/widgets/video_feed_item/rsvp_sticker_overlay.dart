@@ -12,7 +12,6 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
-import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -51,10 +50,6 @@ class RsvpStickerOverlay extends ConsumerWidget {
     final notifications = ref.watch(notificationServiceProvider);
     final session = ref.watch(nostrSessionProvider);
     final viewer = session.pubkey;
-    final isRestricted = ref.watch(isDmRestrictedProvider);
-    // Bumped when the viewer blocks or mutes someone, or is blocked, so who is
-    // coming is read again under the new policy.
-    final blocklistVersion = ref.watch(blocklistVersionProvider);
     final start = data.countdownEnd;
     if (start == null) return const SizedBox.shrink();
     // Ignored rather than built without its buttons, which would read who is
@@ -63,15 +58,14 @@ class RsvpStickerOverlay extends ConsumerWidget {
       ignoring: !isActive,
       child: BlocProvider(
         // Another account has its own answer, and a read made before the
-        // relays were up found no one.
+        // relays were up found no one. A block or a protected-minor verdict
+        // does not replace the card: it would drop an answer on its way.
         key: ValueKey((
           repository,
           notifications,
           region.target,
           viewer,
           session.isReadyForActiveClient,
-          isRestricted,
-          blocklistVersion,
         )),
         create: (_) {
           final cubit = RsvpStickerCubit(
@@ -82,7 +76,6 @@ class RsvpStickerOverlay extends ConsumerWidget {
             viewer: viewer,
             videoId: video.id,
             videoAddress: video.addressableId,
-            isRestricted: isRestricted,
           );
           runDetached(
             cubit.load(),
@@ -99,6 +92,8 @@ class RsvpStickerOverlay extends ConsumerWidget {
             final l10n = context.l10n;
             final message = switch ((state.response, state.reminder)) {
               (RsvpResponseStatus.failed, _) => l10n.videoStickerRsvpFailed,
+              (RsvpResponseStatus.refused, _) =>
+                l10n.videoStickerRsvpUnavailable,
               (RsvpResponseStatus.joined, RsvpReminderStatus.set) =>
                 l10n.videoStickerRsvpJoined,
               (
@@ -146,6 +141,11 @@ class _RsvpStickerView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Bumped when the viewer blocks or mutes someone, or is blocked.
+    ref.listen(
+      blocklistVersionProvider,
+      (_, _) => context.read<RsvpStickerCubit>().blocksChanged(),
+    );
     final state = context.watch<RsvpStickerCubit>().state;
     final ready = state.status == RsvpStickerStatus.ready;
     final attendance = state.attendance;

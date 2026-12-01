@@ -23,6 +23,10 @@ typedef RsvpEventSigner =
 /// viewer, because they blocked or muted it, or it blocked them.
 typedef RsvpBlockFilter = bool Function(String pubkey);
 
+/// Whether the signed-in account may not plan or join events, as a
+/// protected minor may not.
+typedef RsvpRestriction = bool Function();
+
 /// A calendar event or an RSVP that could not be read, signed or sent.
 class RsvpException implements Exception {
   /// Creates the exception.
@@ -38,6 +42,16 @@ class RsvpException implements Exception {
   String toString() => 'RsvpException: $message';
 }
 
+/// A calendar event or an RSVP saying the account comes, refused because the
+/// signed-in account may not plan or join events.
+class RsvpRestrictedException extends RsvpException {
+  /// Creates the exception.
+  const RsvpRestrictedException(super.message);
+
+  @override
+  String toString() => 'RsvpRestrictedException: $message';
+}
+
 /// Calendar events on videos and the RSVPs on them.
 ///
 /// Both are addressable, so a new version replaces the one before: each is
@@ -49,24 +63,32 @@ class RsvpRepository {
   /// Creates the repository, reading and publishing through [nostrClient],
   /// signing with [signEvent] as the account [currentPubkey] names. [now] is
   /// the Nostr time a replacement is stamped after. Those [blockFilter]
-  /// hides are left out of who is coming.
+  /// hides are left out of who [visible] shows, and while [isRestricted]
+  /// the account may not plan or join an event.
   RsvpRepository({
     required NostrClient nostrClient,
     required RsvpEventSigner signEvent,
     required String? Function() currentPubkey,
     RsvpBlockFilter? blockFilter,
+    RsvpRestriction? isRestricted,
     int Function() now = NostrTimestamp.now,
   }) : _nostrClient = nostrClient,
        _signEvent = signEvent,
        _currentPubkey = currentPubkey,
        _blockFilter = blockFilter,
+       _isRestricted = isRestricted,
        _now = now;
 
   final NostrClient _nostrClient;
   final RsvpEventSigner _signEvent;
   final String? Function() _currentPubkey;
   final RsvpBlockFilter? _blockFilter;
+  final RsvpRestriction? _isRestricted;
   final int Function() _now;
+
+  /// Whether the signed-in account may not plan or join an event now. It may
+  /// still say it no longer comes.
+  bool get isRestricted => _isRestricted?.call() ?? false;
 
   /// The kind of an RSVP.
   static const int rsvpKind = 31925;
@@ -94,7 +116,8 @@ class RsvpRepository {
   ///
   /// Throws an [RsvpException] when there is no account, the version it
   /// replaces could not be read from every relay, it could not be signed, or
-  /// no relay took it.
+  /// no relay took it, and an [RsvpRestrictedException] when the account may
+  /// not plan an event, as asked right before it is signed.
   Future<String> publishCalendarEvent(CalendarEvent event) async {
     final pubkey = _currentPubkey();
     if (pubkey == null) {
@@ -105,6 +128,7 @@ class RsvpRepository {
       pubkey: pubkey,
       dTag: event.id,
     );
+    _checkMayJoin('calendar event');
     final signed = await _signEvent(
       kind: CalendarEvent.eventKind,
       content: '',
@@ -118,7 +142,7 @@ class RsvpRepository {
 
   /// Who is coming to the calendar event at [address], and what the viewer
   /// said. A read no relay answered in time finds no one. Accounts the
-  /// block filter hides are left out, so they are not counted either.
+  /// block filter hides are still in; [visible] leaves them out.
   ///
   /// Throws an [ArgumentError] if [address] is no calendar event's.
   Future<RsvpAttendance> fetchAttendance(String address) async {
@@ -158,7 +182,6 @@ class RsvpRepository {
         latest.values
             .where((rsvp) => rsvp.status == RsvpStatus.accepted)
             .map((rsvp) => rsvp.event)
-            .where((event) => event.pubkey == viewer || !_isHidden(event))
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return RsvpAttendance(
@@ -170,6 +193,24 @@ class RsvpRepository {
     );
   }
 
+  /// [attendance] without the accounts the block filter hides now, so they
+  /// are not counted either. The viewer always stays.
+  ///
+  /// It reads nothing, so a block or mute made since [attendance] was read
+  /// applies at once, and an answer on its way is kept.
+  RsvpAttendance visible(RsvpAttendance attendance) {
+    final viewer = _currentPubkey();
+    return RsvpAttendance(
+      going: [
+        for (final pubkey in attendance.going)
+          if (pubkey == viewer || !(_blockFilter?.call(pubkey) ?? false))
+            pubkey,
+      ],
+      countIsAtLeast: attendance.countIsAtLeast,
+      ownStatus: attendance.ownStatus,
+    );
+  }
+
   /// Answers the calendar event at [address] with [status] as the viewer,
   /// replacing what they answered before.
   ///
@@ -178,6 +219,9 @@ class RsvpRepository {
   /// * [ArgumentError] if [address] is no calendar event's.
   /// * [RsvpException] if there is no account, the RSVP it replaces could not
   ///   be read from every relay, it could not be signed, or no relay took it.
+  /// * [RsvpRestrictedException] if the account may not join an event, as
+  ///   asked right before it is signed, unless [status] says it does not
+  ///   come.
   Future<void> respond(String address, {required RsvpStatus status}) async {
     _checkAddress(address);
     final viewer = _currentPubkey();
@@ -200,6 +244,7 @@ class RsvpRepository {
     final createdAt = before.isEmpty
         ? null
         : math.max(before.reduce(math.max), _now());
+    if (status != RsvpStatus.declined) _checkMayJoin('RSVP');
     final signed = await _signEvent(
       kind: rsvpKind,
       content: '',
@@ -277,7 +322,14 @@ class RsvpRepository {
     }
   }
 
-  bool _isHidden(Event event) => _blockFilter?.call(event.pubkey) ?? false;
+  /// Throws an [RsvpRestrictedException] when the account may not plan or
+  /// join an event. Asked right before signing, so a verdict that came in
+  /// during the read before it still stops [what].
+  void _checkMayJoin(String what) {
+    if (isRestricted) {
+      throw RsvpRestrictedException('The account may not send this $what');
+    }
+  }
 
   /// What [event] says about coming to [address], or `null` when it is no
   /// RSVP to it.

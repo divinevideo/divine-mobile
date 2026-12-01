@@ -28,6 +28,9 @@ enum RsvpResponseStatus {
 
   /// Could not be sent, and was taken back.
   failed,
+
+  /// Not sent: the account may not join events. Taken back.
+  refused,
 }
 
 /// What became of the reminder an answer set or removed.
@@ -49,6 +52,7 @@ enum RsvpReminderStatus {
 class RsvpStickerState extends Equatable {
   const RsvpStickerState({
     this.status = RsvpStickerStatus.loading,
+    this.everyone = const RsvpAttendance(),
     this.attendance = const RsvpAttendance(),
     this.response = RsvpResponseStatus.none,
     this.reminder,
@@ -56,7 +60,12 @@ class RsvpStickerState extends Equatable {
 
   final RsvpStickerStatus status;
 
-  /// Who is coming, the viewer's own answer included.
+  /// Everyone read to be coming, those the viewer blocked or muted included,
+  /// with the viewer's own answer: what [attendance] is worked out from
+  /// again when the blocks change.
+  final RsvpAttendance everyone;
+
+  /// Who is coming as the viewer sees it, the viewer's own answer included.
   final RsvpAttendance attendance;
 
   /// What became of the viewer's last answer.
@@ -68,16 +77,24 @@ class RsvpStickerState extends Equatable {
 
   RsvpStickerState copyWith({
     RsvpStickerStatus? status,
+    RsvpAttendance? everyone,
     RsvpAttendance? attendance,
     RsvpResponseStatus? response,
     RsvpReminderStatus? Function()? reminder,
   }) => RsvpStickerState(
     status: status ?? this.status,
+    everyone: everyone ?? this.everyone,
     attendance: attendance ?? this.attendance,
     response: response ?? this.response,
     reminder: reminder == null ? this.reminder : reminder(),
   );
 
   @override
-  List<Object?> get props => [status, attendance, response, reminder];
+  List<Object?> get props => [
+    status,
+    everyone,
+    attendance,
+    response,
+    reminder,
+  ];
 }

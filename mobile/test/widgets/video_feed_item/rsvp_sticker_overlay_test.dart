@@ -1,6 +1,8 @@
 // ABOUTME: Tests an RSVP sticker on a playing video: it shows who is coming and
 // ABOUTME: takes the viewer's answer, telling them what became of it.
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,6 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
-import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/services/notification_service.dart';
@@ -68,16 +69,35 @@ void main() {
     late _MockRsvpRepository repository;
     late _MockNotificationService notifications;
     late int interactions;
+    late bool restricted;
+    late Set<String> hidden;
 
     setUpAll(() {
       registerFallbackValue(RsvpStatus.accepted);
       registerFallbackValue(DateTime(2000));
+      registerFallbackValue(const RsvpAttendance());
     });
 
     setUp(() {
       repository = _MockRsvpRepository();
       notifications = _MockNotificationService();
       interactions = 0;
+      restricted = false;
+      hidden = {};
+      when(() => repository.isRestricted).thenAnswer((_) => restricted);
+      // As the repository does: the blocks in force when asked, the viewer
+      // always kept.
+      when(() => repository.visible(any())).thenAnswer((invocation) {
+        final everyone = invocation.positionalArguments.first as RsvpAttendance;
+        return RsvpAttendance(
+          going: [
+            for (final pubkey in everyone.going)
+              if (pubkey == _viewer || !hidden.contains(pubkey)) pubkey,
+          ],
+          countIsAtLeast: everyone.countIsAtLeast,
+          ownStatus: everyone.ownStatus,
+        );
+      });
       when(() => repository.fetchAttendance(_address)).thenAnswer(
         (_) async => RsvpAttendance(going: [_friend]),
       );
@@ -106,14 +126,12 @@ void main() {
     Future<void> pump(
       WidgetTester tester, {
       NostrSessionReadiness? session,
-      bool isProtected = false,
     }) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             rsvpRepositoryProvider.overrideWithValue(repository),
             notificationServiceProvider.overrideWithValue(notifications),
-            isDmRestrictedProvider.overrideWithValue(isProtected),
             nostrSessionProvider.overrideWith(
               () => _Session(session ?? ready(_viewer)),
             ),
@@ -157,17 +175,52 @@ void main() {
     });
 
     group('blocks', () {
-      testWidgets('reads who is coming again when the blocklist changes', (
-        tester,
-      ) async {
-        await pump(tester);
-        verify(() => repository.fetchAttendance(_address)).called(1);
-
+      void block(WidgetTester tester, String pubkey) {
+        hidden.add(pubkey);
         ProviderScope.containerOf(
           tester.element(find.byType(RsvpStickerOverlay)),
         ).read(blocklistVersionProvider.notifier).increment();
+      }
+
+      testWidgets('leaves out who the viewer blocks at once, without reading '
+          'again', (tester) async {
+        await pump(tester);
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+
+        block(tester, _friend);
         await tester.pump();
 
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsNothing);
+        verify(() => repository.fetchAttendance(_address)).called(1);
+      });
+
+      testWidgets('keeps an answer on its way through a block, and sends it '
+          'once', (tester) async {
+        final sent = Completer<void>();
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenAnswer((_) => sent.future);
+        await pump(tester);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pump();
+        block(tester, _friend);
+        await tester.pump();
+
+        // Only the viewer is left, and the card still says they come.
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoingButton), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpButton), findsNothing);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpGoingButton));
+        sent.complete();
+        await tester.pump();
+
+        expect(find.text(l10n.videoStickerRsvpGoingButton), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
+        verify(
+          () => repository.respond(_address, status: RsvpStatus.accepted),
+        ).called(1);
         verify(() => repository.fetchAttendance(_address)).called(1);
       });
     });
@@ -206,7 +259,8 @@ void main() {
       });
 
       testWidgets('keeps a protected minor out of the event', (tester) async {
-        await pump(tester, isProtected: true);
+        restricted = true;
+        await pump(tester);
 
         await tester.tap(find.text(l10n.videoStickerRsvpButton));
         await tester.pump();
@@ -227,7 +281,8 @@ void main() {
             ownStatus: RsvpStatus.accepted,
           ),
         );
-        await pump(tester, isProtected: true);
+        restricted = true;
+        await pump(tester);
 
         await tester.tap(find.text(l10n.videoStickerRsvpGoingButton));
         await tester.pump();
@@ -236,6 +291,21 @@ void main() {
         verify(
           () => repository.respond(_address, status: RsvpStatus.declined),
         ).called(1);
+      });
+
+      testWidgets('takes the answer back and says joining is not available '
+          'when the account may no longer join', (tester) async {
+        when(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ).thenThrow(const RsvpRestrictedException('may not join'));
+        await pump(tester);
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        await tester.pump();
+
+        expect(find.text(l10n.videoStickerRsvpUnavailable), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
       });
 
       testWidgets('takes the answer back and says so when it cannot be '
