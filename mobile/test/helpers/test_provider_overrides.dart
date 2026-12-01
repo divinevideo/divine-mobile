@@ -57,6 +57,19 @@ class _IneligibleOgDivinerService extends Fake
   Future<bool> isEligible(String pubkey) async => false;
 }
 
+/// A [NostrSession] that starts in a phase the test chooses.
+///
+/// Its inherited `update` still works, so a test can move the session on
+/// through `container.read(nostrSessionProvider.notifier).update(...)`.
+class FixedNostrSession extends NostrSession {
+  FixedNostrSession(this._initial);
+
+  final NostrSessionReadiness _initial;
+
+  @override
+  NostrSessionReadiness build() => _initial;
+}
+
 class MockSharedPreferences extends Mock implements SharedPreferences {}
 
 class MockAuthService extends Mock implements AuthService {}
@@ -452,11 +465,15 @@ MockVideoEventService createMockVideoEventService() {
 }
 
 /// Standard provider overrides that fix most ProviderException failures
+///
+/// [nostrSession] pins `nostrSessionProvider`, which is where "who is signed
+/// in" comes from; without it the session is derived from the auth service.
 List<Override> getStandardTestOverrides({
   SharedPreferences? mockSharedPreferences,
   AuthService? mockAuthService,
   AnalyticsService? analyticsService,
   NostrClient? mockNostrService,
+  NostrSessionReadiness? nostrSession,
   SubscriptionManager? mockSubscriptionManager,
   BlossomAuthService? mockBlossomAuthService,
   MediaCacheManager? mockMediaCacheManager,
@@ -510,6 +527,8 @@ List<Override> getStandardTestOverrides({
     // Future<List<String>>.
     nostrServiceProvider.overrideWithValue(mockNostr),
     subscriptionManagerProvider.overrideWithValue(mockSub),
+    if (nostrSession != null)
+      nostrSessionProvider.overrideWith(() => FixedNostrSession(nostrSession)),
 
     // The real triggers read the relay pool and connectivity_plus, which a
     // widget test does not stand up; a test that retries passes its own.
@@ -590,6 +609,7 @@ Widget testProviderScope({
   AuthService? mockAuthService,
   AnalyticsService? analyticsService,
   NostrClient? mockNostrService,
+  NostrSessionReadiness? nostrSession,
   SubscriptionManager? mockSubscriptionManager,
   BlossomAuthService? mockBlossomAuthService,
   MediaCacheManager? mockMediaCacheManager,
@@ -607,6 +627,7 @@ Widget testProviderScope({
         mockAuthService: mockAuthService,
         analyticsService: analyticsService,
         mockNostrService: mockNostrService,
+        nostrSession: nostrSession,
         mockSubscriptionManager: mockSubscriptionManager,
         mockBlossomAuthService: mockBlossomAuthService,
         mockMediaCacheManager: mockMediaCacheManager,
@@ -669,6 +690,7 @@ Widget testMaterialApp({
   AuthService? mockAuthService,
   AnalyticsService? analyticsService,
   NostrClient? mockNostrService,
+  NostrSessionReadiness? nostrSession,
   SubscriptionManager? mockSubscriptionManager,
   BlossomAuthService? mockBlossomAuthService,
   MediaCacheManager? mockMediaCacheManager,
@@ -687,6 +709,7 @@ Widget testMaterialApp({
     mockAuthService: mockAuthService,
     analyticsService: analyticsService,
     mockNostrService: mockNostrService,
+    nostrSession: nostrSession,
     mockSubscriptionManager: mockSubscriptionManager,
     mockBlossomAuthService: mockBlossomAuthService,
     mockMediaCacheManager: mockMediaCacheManager,
