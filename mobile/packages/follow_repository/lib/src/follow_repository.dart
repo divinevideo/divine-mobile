@@ -1151,8 +1151,9 @@ class FollowRepository {
   /// contact list. A relay refresh updates that selection through the same
   /// timestamp ordering and pending-edit reconciliation used before publishing.
   ///
-  /// A replay or inconclusive refresh remains [CacheResult.cached]; only a
-  /// conclusive read is [CacheResult.live] and written to the profile cache.
+  /// A replay requires an existing repository selection. A replay or
+  /// inconclusive refresh remains [CacheResult.cached]; only a conclusive read
+  /// is [CacheResult.live] and written to the profile cache.
   /// Ongoing changes arrive on [followingStream].
   /// Resolves the account before reading the cache or contacting relays.
   /// Emits an error when no account is signed in.
@@ -1175,13 +1176,20 @@ class FollowRepository {
       fromJson: FollowingSnapshot.fromJson,
       toJson: (s) => refreshed && isCurrentOwner() ? s.toJson() : '',
       ttl: _profileListCacheTtl,
-    ).takeWhile((_) => isCurrentOwner()).map((result) {
+    ).takeWhile((_) => isCurrentOwner()).map<CacheResult<FollowingSnapshot>?>((
+      result,
+    ) {
       // Re-read at delivery: an edit may have happened during cache I/O.
       final current = snapshot();
+      if (result.isStale &&
+          _followingProvenance == null &&
+          current.pubkeys.isEmpty) {
+        return null;
+      }
       return result.isLive && refreshed
           ? CacheResult.live(current)
           : CacheResult.cached(current);
-    });
+    }).whereType<CacheResult<FollowingSnapshot>>();
   }
 
   /// Cache-backed stream of another user's followers.

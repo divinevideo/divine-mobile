@@ -375,6 +375,31 @@ void main() {
       expect(await iterator.moveNext(), isFalse);
     });
 
+    test('does not replay an empty list before membership is known', () async {
+      await dao.write(
+        key: 'current-user:my_following',
+        payload: const FollowingSnapshot(pubkeys: ['disk'], count: 1).toJson(),
+      );
+      final refreshGate = Completer<void>();
+      final repo = _TestableFollowRepository(
+        nostrClient: mockNostrClient,
+        refreshGate: refreshGate,
+        othersFollowersResult: const [],
+        othersFollowingResult: const FollowingSnapshot(pubkeys: [], count: 0),
+      );
+      final events = <CacheResult<FollowingSnapshot>>[];
+      final subscription = repo.watchMyFollowingCached().listen(events.add);
+      addTearDown(subscription.cancel);
+
+      await pumpEventQueue();
+      expect(events, isEmpty);
+
+      refreshGate.complete();
+      await pumpEventQueue();
+      expect(events.single.isLive, isTrue);
+      expect(events.single.data.pubkeys, isEmpty);
+    });
+
     test(
       'inconclusive refresh is stale and does not write the cache',
       () async {
