@@ -1511,6 +1511,67 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testLoopingChangeKeepsAPlayingClipPlaying() throws {
+    try playLooping()
+    let reportsBeforeChange = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+
+    // No longer looping, the clip plays on to its end.
+    try waitForState("the clip plays on to its end", since: reportsBeforeChange) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testPauseDuringLoopingRebuildStaysPaused() throws {
+    let player = try playLooping()
+
+    // Back to back, as the editor's detached clips send them: the rebuild's
+    // seek is still on its way when the pause arrives (#9861).
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("pause")
+    let reportsAfterPause = registrar.fakeMessenger.sentMessages.count
+    let pausedAt = player.currentTime().seconds
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+
+    XCTAssertEqual(player.rate, 0, "the rebuild's seek must not override the pause")
+    XCTAssertEqual(player.currentTime().seconds, pausedAt, accuracy: 0.05)
+    XCTAssertEqual(
+      states(since: reportsAfterPause).compactMap { $0["status"] as? String }
+        .filter { $0 != "paused" },
+      [],
+      "the paused clip must not play on"
+    )
+  }
+
+  func testStopDuringLoopingRebuildKeepsTheNextLoadPaused() throws {
+    let player = try playLooping()
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("stop")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(player.rate, 0, "the rebuild's seek must not restart a stopped player")
+
+    // A rate left above zero on the empty queue plays the next load at once.
+    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
+    try waitForLoad("the next media loads paused")
+    RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+    XCTAssertEqual(player.rate, 0)
+    XCTAssertEqual(latestState()?["status"] as? String, "paused")
+  }
+
+  /// Plays the clip with looping on, so that a `setLooping(false)` after it
+  /// is a change and rebuilds the queue.
+  @discardableResult
+  private func playLooping() throws -> AVPlayer {
+    let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
+    _ = try invoke("setLooping", ["looping": true])
+    _ = try invoke("play")
+    try waitForState("the looping clip plays") { $0["status"] as? String == "playing" }
+    XCTAssertGreaterThan(player.rate, 0)
+    return player
+  }
+
   func testSeekBeforeAnyMediaIsLoadedIsAnswered() throws {
     let bareId = Self.playerId - 1
     plugin.handle(
