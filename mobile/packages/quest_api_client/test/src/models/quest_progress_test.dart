@@ -131,17 +131,24 @@ void main() {
         final day = QuestDay.fromJson(
           _days(loadFixtureMap('progress_active.json')).first,
         )!;
+        final award = QuestProgress.fromJson(
+          loadFixture('progress_completed.json'),
+        )!.awards.first;
         final days = [day];
+        final awards = [award];
         final progress = QuestProgress(
           version: 1,
           status: QuestStatus.holdout,
           days: days,
+          awards: awards,
         );
         final before = progress.hashCode;
 
         days.clear();
+        awards.clear();
 
         expect(progress.days, equals([day]));
+        expect(progress.awards, equals([award]));
         expect(progress.hashCode, equals(before));
       });
     });
@@ -301,6 +308,34 @@ void main() {
         (params['nested']! as Map<String, Object?>)['level'] = 2;
 
         expect(day, equals(QuestDay.fromJson(dayWithParams())));
+      });
+
+      test('copies nested maps and sets of any type from the caller', () {
+        final nested = <Object?, Object?>{'level': 1};
+        final tags = <Object?>{'a'};
+        final day = QuestDay(
+          day: 1,
+          questId: 'profile_basics',
+          confirmation: QuestConfirmation.app,
+          state: QuestDayState.open,
+          params: {'nested': nested, 'tags': tags},
+        );
+        final before = day.hashCode;
+
+        nested['level'] = 2;
+        tags.add('b');
+
+        expect(day.params['nested'], equals({'level': 1}));
+        expect(day.params['tags'], equals({'a'}));
+        expect(day.hashCode, equals(before));
+        expect(
+          () => (day.params['nested']! as Map<Object?, Object?>)['level'] = 3,
+          throwsUnsupportedError,
+        );
+        expect(
+          () => (day.params['tags']! as Set<Object?>).add('c'),
+          throwsUnsupportedError,
+        );
       });
 
       test('rejects changes to params at any depth', () {

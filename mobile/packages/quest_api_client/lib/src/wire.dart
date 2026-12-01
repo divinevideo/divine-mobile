@@ -17,8 +17,8 @@ final _hasOffset = RegExp(
 
 /// Returns an unmodifiable deep copy of a decoded JSON object.
 ///
-/// Nested maps and lists are copied too, so neither the caller nor a reader
-/// can change the copy.
+/// Every nested map, list and set is copied too, whatever its type arguments,
+/// so neither the caller nor a reader can change the copy.
 Map<String, Object?> freezeJsonObject(Map<String, Object?> json) =>
     Map.unmodifiable({
       for (final MapEntry(:key, :value) in json.entries)
@@ -27,6 +27,10 @@ Map<String, Object?> freezeJsonObject(Map<String, Object?> json) =>
 
 Object? _freezeJson(Object? value) => switch (value) {
   final Map<String, Object?> map => freezeJsonObject(map),
+  final Map<Object?, Object?> map => Map<Object?, Object?>.unmodifiable({
+    for (final MapEntry(:key, :value) in map.entries) key: _freezeJson(value),
+  }),
   final List<Object?> list => List<Object?>.unmodifiable(list.map(_freezeJson)),
+  final Set<Object?> set => Set<Object?>.unmodifiable(set.map(_freezeJson)),
   _ => value,
 };
