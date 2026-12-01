@@ -100,6 +100,19 @@ enum DraftSaveOutcome {
   failed,
 }
 
+/// Thrown by [VideoEditorNotifier.keepAutosaveAsDraft] when the session it was
+/// keeping ended first: a reset, an account switch, or the caller's own
+/// `isCurrent` check. Nothing failed, so callers stop without reporting it.
+class AutosaveSessionChangedException implements Exception {
+  /// Creates the exception.
+  const AutosaveSessionChangedException();
+
+  @override
+  String toString() =>
+      'AutosaveSessionChangedException: '
+      'the autosave session changed while keeping it';
+}
+
 final videoEditorProvider =
     NotifierProvider<VideoEditorNotifier, VideoEditorProviderState>(
       VideoEditorNotifier.new,
@@ -1556,8 +1569,12 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// draft. A caller that then gives up before replacing the autosave
   /// passes that id to [discardKeptDraft], or the session is listed twice.
   ///
-  /// Throws when the draft store fails; nothing is deleted, so the autosave
-  /// is still there.
+  /// Throws:
+  ///
+  /// * [AutosaveSessionChangedException] if the session ends, or [isCurrent]
+  ///   turns false, while it is being kept.
+  /// * whatever the draft store throws; nothing is deleted, so the autosave
+  ///   is still there.
   Future<String?> keepAutosaveAsDraft({
     Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
     bool Function()? isCurrent,
@@ -1568,7 +1585,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       if (!ref.mounted ||
           session != _autosaveSession ||
           isCurrent?.call() == false) {
-        throw StateError('The autosave session changed while keeping it');
+        throw const AutosaveSessionChangedException();
       }
     }
 
