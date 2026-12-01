@@ -110,23 +110,32 @@ void main() {
       );
 
       group('renders', () {
-        testWidgets('both names of a crew of two', (tester) async {
+        testWidgets('both names of a crew of two, on one line', (
+          tester,
+        ) async {
           await pumpCrew(tester, crewOf(['Anna', 'Tom']));
 
           expect(
-            find.text(l10n.videoEditorSocialStickerCrewTwo('Anna', 'Tom')),
+            find.text(l10n.videoEditorSocialStickerCrewNames('Anna', 'Tom')),
             findsOneWidget,
           );
+          expect(find.byType(StickerTextLine), findsOneWidget);
         });
 
-        testWidgets('the first two names and how many more it names', (
+        testWidgets('the first two names, and beneath them how many more', (
           tester,
         ) async {
           await pumpCrew(tester, crewOf(['Anna', 'Tom', 'Lia', 'Max', 'Kim']));
 
+          final names = find.text(
+            l10n.videoEditorSocialStickerCrewNames('Anna', 'Tom'),
+          );
+          final others = find.text(l10n.videoEditorSocialStickerCrewOthers(3));
+          expect(names, findsOneWidget);
+          expect(others, findsOneWidget);
           expect(
-            find.text(l10n.videoEditorSocialStickerCrewMore('Anna', 'Tom', 3)),
-            findsOneWidget,
+            tester.getTopLeft(others).dy,
+            greaterThan(tester.getBottomLeft(names).dy - 1),
           );
         });
 

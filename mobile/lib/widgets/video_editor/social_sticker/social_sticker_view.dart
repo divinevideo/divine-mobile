@@ -74,7 +74,7 @@ class SocialStickerView extends StatelessWidget {
   }
 
   /// The sticker's text, as it reads on the video and to a screen reader; a
-  /// crew's names, which it shows in a sentence; see [crewTextOf].
+  /// crew's names, which it shows on two lines; see [crewNamesOf].
   static String textOf(SocialStickerData data) => switch (data.kind) {
     SocialStickerKind.mention => '@${data.name ?? ''}',
     SocialStickerKind.crew =>
@@ -107,24 +107,34 @@ class SocialStickerView extends StatelessWidget {
     ].join(' · '),
   };
 
-  /// What a crew of [people] reads: the first two names, and how many more
-  /// it names, such as "with Anna, Tom +2".
+  /// What a crew of [people] reads to a screen reader: both its lines.
   static String crewTextOf(
+    AppLocalizations l10n,
+    List<SocialStickerPerson> people,
+  ) => [crewNamesOf(l10n, people), ?crewOthersOf(l10n, people)].join(', ');
+
+  /// The first line of a crew of [people]: its first two names, such as
+  /// "Anna & Tom".
+  static String crewNamesOf(
     AppLocalizations l10n,
     List<SocialStickerPerson> people,
   ) => switch (people) {
     [] => '',
     [final only] => only.name,
-    [final first, final second] => l10n.videoEditorSocialStickerCrewTwo(
+    [final first, final second, ...] => l10n.videoEditorSocialStickerCrewNames(
       first.name,
       second.name,
-    ),
-    [final first, final second, ...] => l10n.videoEditorSocialStickerCrewMore(
-      first.name,
-      second.name,
-      people.length - 2,
     ),
   };
+
+  /// The second line of a crew of [people]: how many it names beyond its
+  /// first two, such as "+2 more"; `null` when it names no more.
+  static String? crewOthersOf(
+    AppLocalizations l10n,
+    List<SocialStickerPerson> people,
+  ) => people.length > 2
+      ? l10n.videoEditorSocialStickerCrewOthers(people.length - 2)
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -388,10 +398,11 @@ class _CountdownCard extends StatelessWidget {
 }
 
 /// The side of an avatar on a crew, ring included.
-const double _crewAvatarSize = 64;
+const double _crewAvatarSize = 72;
 
-/// A crew: the avatars of its first people, one over the next, and the
-/// first two names with how many more it names.
+/// A crew: the avatars of its first people, one over the next, beside its
+/// first two names and, beneath them in a quieter line, how many more it
+/// names.
 class _CrewPill extends StatelessWidget {
   const _CrewPill({required this.data, required this.palette});
 
@@ -400,10 +411,12 @@ class _CrewPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final background = palette.background;
+    final others = SocialStickerView.crewOthersOf(l10n, data.people);
     return StickerPill(
       palette: palette,
-      padding: const EdgeInsetsDirectional.fromSTEB(12, 12, 32, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 32, 10),
       child: Row(
         mainAxisSize: .min,
         spacing: 16,
@@ -416,9 +429,25 @@ class _CrewPill extends StatelessWidget {
                 ? background
                 : palette.ink,
           ),
-          StickerTextLine(
-            text: SocialStickerView.crewTextOf(context.l10n, data.people),
-            style: palette.textStyle(),
+          Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              StickerTextLine(
+                text: SocialStickerView.crewNamesOf(l10n, data.people),
+                style: palette.textStyle(fontSize: 36),
+              ),
+              if (others != null)
+                StickerTextLine(
+                  text: others,
+                  style: palette
+                      .textStyle(fontSize: 27)
+                      .copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: palette.ink.withValues(alpha: 0.72),
+                      ),
+                ),
+            ],
           ),
         ],
       ),

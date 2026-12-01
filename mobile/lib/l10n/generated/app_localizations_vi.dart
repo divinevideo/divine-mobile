@@ -12117,21 +12117,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorSocialStickerCrew => 'Hội';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return 'cùng $first và $second';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first và $second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: 'cùng $first, $second +$others',
-      one: 'cùng $first, $second +$others',
+      other: '+$count người khác',
+      one: '+$count người khác',
     );
     return '$_temp0';
   }
@@ -12148,6 +12144,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return 'Xóa $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Kéo để sắp xếp lại $name';
   }
 
   @override

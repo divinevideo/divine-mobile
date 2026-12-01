@@ -12,6 +12,8 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_control
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_kind_row.dart';
 
+import '../../../helpers/scroll.dart';
+
 void main() {
   group(InteractiveStickerKindRow, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -244,28 +246,31 @@ void main() {
     }
 
     group('renders', () {
-      testWidgets('a sample crew right after the mention', (tester) async {
+      testWidgets('a sample crew at the end of the row', (tester) async {
         await pump(tester);
+        final row = tester.state<ScrollableState>(find.byType(Scrollable));
+        row.position.jumpTo(row.position.maxScrollExtent);
+        await tester.pump();
 
         final labels = tester
             .widgetList<StickerKindTile>(find.byType(StickerKindTile))
-            .map((tile) => tile.label)
-            .take(2);
+            .map((tile) => tile.label);
+        expect(labels.last, equals(l10n.videoEditorSocialStickerCrew));
         expect(
-          labels,
-          equals([
-            l10n.videoEditorSocialStickerMention,
-            l10n.videoEditorSocialStickerCrew,
-          ]),
+          labels.where((label) => label == l10n.videoEditorSocialStickerCrew),
+          hasLength(1),
         );
         expect(
           find.text(
-            l10n.videoEditorSocialStickerCrewMore(
+            l10n.videoEditorSocialStickerCrewNames(
               l10n.videoEditorSocialStickerCrewSampleFirst,
               l10n.videoEditorSocialStickerCrewSampleSecond,
-              2,
             ),
           ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoEditorSocialStickerCrewOthers(2)),
           findsOneWidget,
         );
       });
@@ -274,8 +279,15 @@ void main() {
     group('interactions', () {
       testWidgets('a tap on the crew pops its kind', (tester) async {
         final popped = await pump(tester);
+        final crew = find.text(l10n.videoEditorSocialStickerCrew);
+        await scrollUntilTappable(
+          tester,
+          crew,
+          200,
+          scrollable: find.byType(Scrollable),
+        );
 
-        await tester.tap(find.text(l10n.videoEditorSocialStickerCrew));
+        await tester.tap(crew);
         await tester.pumpAndSettle();
 
         expect(popped, equals([SocialStickerKind.crew]));

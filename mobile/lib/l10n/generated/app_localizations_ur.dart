@@ -12172,21 +12172,17 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorSocialStickerCrew => 'ٹولہ';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return '$first اور $second کے ساتھ';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first اور $second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: '$first، $second +$others کے ساتھ',
-      one: '$first، $second +$others کے ساتھ',
+      other: '+$count اور',
+      one: '+$count اور',
     );
     return '$_temp0';
   }
@@ -12203,6 +12199,11 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return '$name کو ہٹائیں';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name کی ترتیب بدلنے کے لیے گھسیٹیں';
   }
 
   @override

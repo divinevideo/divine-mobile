@@ -9840,9 +9840,9 @@
   "@videoEditorSocialStickerCrew": {
     "description": "Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it."
   },
-  "videoEditorSocialStickerCrewTwo": "with {first} and {second}",
-  "@videoEditorSocialStickerCrewTwo": {
-    "description": "Text on a crew sticker naming exactly two people, after their stacked avatars. Lowercase start, like a caption; the names are the people's display names.",
+  "videoEditorSocialStickerCrewNames": "{first} & {second}",
+  "@videoEditorSocialStickerCrewNames": {
+    "description": "First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.",
     "placeholders": {
       "first": {
         "type": "String",
@@ -9854,19 +9854,11 @@
       }
     }
   },
-  "videoEditorSocialStickerCrewMore": "{others, plural, =1{with {first}, {second} +{others}} other{with {first}, {second} +{others}}}",
-  "@videoEditorSocialStickerCrewMore": {
-    "description": "Text on a crew sticker naming three or more people: the first two names, then a plus sign and how many more people are on it, such as \"with Anna, Tom +2\". Lowercase start, like a caption. Languages that write the count out may inflect it per plural form.",
+  "videoEditorSocialStickerCrewOthers": "{count, plural, =1{+{count} more} other{+{count} more}}",
+  "@videoEditorSocialStickerCrewOthers": {
+    "description": "Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as \"+2 more\". Languages that write the count out may inflect it per plural form.",
     "placeholders": {
-      "first": {
-        "type": "String",
-        "example": "Anna"
-      },
-      "second": {
-        "type": "String",
-        "example": "Tom"
-      },
-      "others": {
+      "count": {
         "type": "int",
         "example": "2"
       }
@@ -9887,6 +9879,16 @@
   "videoEditorSocialStickerCrewRemove": "Remove {name}",
   "@videoEditorSocialStickerCrewRemove": {
     "description": "Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewReorder": "Drag to reorder {name}",
+  "@videoEditorSocialStickerCrewReorder": {
+    "description": "Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.",
     "placeholders": {
       "name": {
         "type": "String",

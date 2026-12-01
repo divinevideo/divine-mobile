@@ -11489,21 +11489,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorSocialStickerCrew => '伙伴';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return '和$first、$second一起';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first和$second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: '和$first、$second及其他$others人一起',
-      one: '和$first、$second及其他$others人一起',
+      other: '另外$count人',
+      one: '另外$count人',
     );
     return '$_temp0';
   }
@@ -11520,6 +11516,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return '移除$name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '拖动以调整 $name 的顺序';
   }
 
   @override

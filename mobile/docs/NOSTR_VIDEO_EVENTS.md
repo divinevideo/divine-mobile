@@ -306,12 +306,12 @@ The newer kinds:
   solid `light`, `brand` and `highlight` looks, so the copy hides the date in
   the frames.
 - `crew` names several people at once on one pill: the avatars of the first
-  three, one over the next, and the first two names with how many more it
-  names, such as "with Anna, Tom +2". Each of them is also mentioned in the
-  post with a `p` tag, like a mention sticker's profile. It is never
-  published with `style`, as its avatars are not in the tag. A tap lists
-  everyone on it, each with a follow button, and a tap on one opens their
-  profile. A video can carry several.
+  three, one over the next, beside the first two names ("Anna & Tom") and,
+  on a quieter line beneath, how many more it names ("+2 more"). Each of
+  them is also mentioned in the post with a `p` tag, like a mention
+  sticker's profile. It is never published with `style`, as its avatars are
+  not in the tag. A tap lists everyone on it, each with a follow button, and
+  a tap on one opens their profile. A video can carry several.
 - `reply` shows the avatar, name and comment the video replies to, as they
   were when the reply camera was opened, or the thumbnail and creator of the
   video. It is never published with `style`, as its picture is not in the tag.

@@ -134,6 +134,17 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
     ),
   );
 
+  /// Moves the person at [from] on the crew to [to], counted with them
+  /// already taken out, so the creator chooses who comes first.
+  void crewPersonMoved(int from, int to) {
+    final people = [...state.data.people];
+    if (from < 0 || from >= people.length) return;
+    final target = to.clamp(0, people.length - 1);
+    if (target == from) return;
+    people.insert(target, people.removeAt(from));
+    emit(state.copyWith(data: state.data.copyWith(people: people)));
+  }
+
   /// Shows [text] as the hashtag, the way it would be published.
   void hashtagChanged(String text) => emit(
     state.copyWith(

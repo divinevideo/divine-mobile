@@ -20793,21 +20793,17 @@ abstract class AppLocalizations {
   /// **'Crew'**
   String get videoEditorSocialStickerCrew;
 
-  /// Text on a crew sticker naming exactly two people, after their stacked avatars. Lowercase start, like a caption; the names are the people's display names.
+  /// First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.
   ///
   /// In en, this message translates to:
-  /// **'with {first} and {second}'**
-  String videoEditorSocialStickerCrewTwo(String first, String second);
+  /// **'{first} & {second}'**
+  String videoEditorSocialStickerCrewNames(String first, String second);
 
-  /// Text on a crew sticker naming three or more people: the first two names, then a plus sign and how many more people are on it, such as "with Anna, Tom +2". Lowercase start, like a caption. Languages that write the count out may inflect it per plural form.
+  /// Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as "+2 more". Languages that write the count out may inflect it per plural form.
   ///
   /// In en, this message translates to:
-  /// **'{others, plural, =1{with {first}, {second} +{others}} other{with {first}, {second} +{others}}}'**
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  );
+  /// **'{count, plural, =1{+{count} more} other{+{count} more}}'**
+  String videoEditorSocialStickerCrewOthers(int count);
 
   /// Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language.
   ///
@@ -20832,6 +20828,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove {name}'**
   String videoEditorSocialStickerCrewRemove(String name);
+
+  /// Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder {name}'**
+  String videoEditorSocialStickerCrewReorder(String name);
 
   /// Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two.
   ///

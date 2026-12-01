@@ -31,6 +31,16 @@ class SocialStickerKindRow extends StatelessWidget {
         kind: SocialStickerKind.mention,
         name: l10n.videoEditorSocialStickerMentionSample,
       ),
+      SocialStickerData(
+        kind: SocialStickerKind.hashtag,
+        hashtag: l10n.videoEditorSocialStickerHashtagSample,
+      ),
+      // A domain is not translated; Divine's own stands in for any.
+      const SocialStickerData(
+        kind: SocialStickerKind.link,
+        url: 'https://divine.video',
+      ),
+      ?soundCredit,
       // Four people, so the sample shows how a crew counts the rest; only the
       // first two are named on it.
       SocialStickerData(
@@ -45,16 +55,6 @@ class SocialStickerKindRow extends StatelessWidget {
             SocialStickerPerson(pubkey: '$index', name: name),
         ],
       ),
-      SocialStickerData(
-        kind: SocialStickerKind.hashtag,
-        hashtag: l10n.videoEditorSocialStickerHashtagSample,
-      ),
-      // A domain is not translated; Divine's own stands in for any.
-      const SocialStickerData(
-        kind: SocialStickerKind.link,
-        url: 'https://divine.video',
-      ),
-      ?soundCredit,
     ];
     return _SampleRow(samples: samples);
   }

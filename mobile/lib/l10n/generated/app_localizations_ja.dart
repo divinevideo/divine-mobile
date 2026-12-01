@@ -11606,21 +11606,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorSocialStickerCrew => '仲間';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return '$firstと$secondと一緒に';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$firstと$second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: '$first、$secondほか$others人と一緒に',
-      one: '$first、$secondほか$others人と一緒に',
+      other: 'ほか$count人',
+      one: 'ほか$count人',
     );
     return '$_temp0';
   }
@@ -11637,6 +11633,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return '$nameを外す';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'ドラッグして $name を並べ替え';
   }
 
   @override

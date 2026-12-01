@@ -12261,21 +12261,17 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorSocialStickerCrew => 'Crew';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return 'kasama sina $first at $second';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first at $second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: 'kasama sina $first, $second +$others',
-      one: 'kasama sina $first, $second +$others',
+      other: '+$count pa',
+      one: '+$count pa',
     );
     return '$_temp0';
   }
@@ -12292,6 +12288,11 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return 'Alisin si $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'I-drag para baguhin ang pagkakasunod-sunod ng $name';
   }
 
   @override

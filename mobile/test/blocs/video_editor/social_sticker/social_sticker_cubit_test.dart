@@ -152,6 +152,27 @@ void main() {
       );
 
       blocTest<SocialStickerCubit, SocialStickerState>(
+        'moves someone to another place on the crew',
+        build: () => build(crewOf([anna, tom, lia])),
+        act: (cubit) => cubit.crewPersonMoved(2, 0),
+        expect: () => [
+          isA<SocialStickerState>().having(pubkeysOf, 'pubkeys', [
+            lia,
+            anna,
+            tom,
+          ]),
+        ],
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
+        'stays as it is when someone is dropped back in their place',
+        build: () => build(crewOf([anna, tom])),
+        act: (cubit) => cubit.crewPersonMoved(1, 1),
+        expect: () => const <SocialStickerState>[],
+        verify: (cubit) => expect(pubkeysOf(cubit.state), equals([anna, tom])),
+      );
+
+      blocTest<SocialStickerCubit, SocialStickerState>(
         'adds no one twice',
         build: () => build(crewOf([anna, tom])),
         act: (cubit) =>

@@ -12471,21 +12471,17 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorSocialStickerCrew => 'బృందం';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return '$first, $secondలతో';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first, $second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: '$first, $second మరియు మరో $others మందితో',
-      one: '$first, $second మరియు మరో $others వ్యక్తితో',
+      other: 'మరో $count మంది',
+      one: 'మరో $count వ్యక్తి',
     );
     return '$_temp0';
   }
@@ -12502,6 +12498,11 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return '$nameను తీసివేయండి';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name క్రమాన్ని మార్చడానికి లాగండి';
   }
 
   @override

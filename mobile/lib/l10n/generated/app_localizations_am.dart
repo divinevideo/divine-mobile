@@ -11899,21 +11899,17 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorSocialStickerCrew => 'ቡድን';
 
   @override
-  String videoEditorSocialStickerCrewTwo(String first, String second) {
-    return 'ከ$first እና $second ጋር';
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first እና $second';
   }
 
   @override
-  String videoEditorSocialStickerCrewMore(
-    String first,
-    String second,
-    int others,
-  ) {
+  String videoEditorSocialStickerCrewOthers(int count) {
     String _temp0 = intl.Intl.pluralLogic(
-      others,
+      count,
       locale: localeName,
-      other: 'ከ$first፣ $second +$others ጋር',
-      one: 'ከ$first፣ $second +$others ጋር',
+      other: '+$count ሌሎች',
+      one: '+$count ሌላ',
     );
     return '$_temp0';
   }
@@ -11930,6 +11926,11 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String videoEditorSocialStickerCrewRemove(String name) {
     return '$nameን ያስወግዱ';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$nameን ለማስተካከል ይጎትቱ';
   }
 
   @override

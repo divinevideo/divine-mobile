@@ -109,7 +109,8 @@ void main() {
         expect(find.text('Lia'), findsOneWidget);
         expect(
           find.bySemanticsLabel(
-            l10n.videoEditorSocialStickerCrewMore('Anna', 'Tom', 1),
+            '${l10n.videoEditorSocialStickerCrewNames('Anna', 'Tom')}, '
+            '${l10n.videoEditorSocialStickerCrewOthers(1)}',
           ),
           findsOneWidget,
         );
@@ -232,6 +233,36 @@ void main() {
         expect(
           results.single?.people.map((person) => person.name),
           equals(['Anna', 'Lia']),
+        );
+      });
+
+      testWidgets('puts whoever is dragged to the top first on the crew', (
+        tester,
+      ) async {
+        final results = await pumpSheet(
+          tester,
+          initial: crewOf(['Anna', 'Tom', 'Lia']),
+        );
+
+        final drag = await tester.startGesture(
+          tester.getCenter(
+            find.bySemanticsLabel(
+              l10n.videoEditorSocialStickerCrewReorder('Lia'),
+            ),
+          ),
+        );
+        for (var step = 0; step < 6; step++) {
+          await drag.moveBy(const Offset(0, -30));
+          await tester.pump();
+        }
+        await drag.up();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorInfoStickerAdd));
+        await tester.pumpAndSettle();
+
+        expect(
+          results.single?.people.map((person) => person.name),
+          equals(['Lia', 'Anna', 'Tom']),
         );
       });
 
