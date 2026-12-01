@@ -2824,8 +2824,8 @@ class CameraController(
 
         // The lens in use takes the zoom. Mid-take a lens switch would end
         // the take, so a zoom that belongs to another lens stays here too,
-        // zooming as far as this lens goes rather than taking the other
-        // lens's ratio (on the main camera, the telephoto's ratio for 3.5x
+        // as close as this lens's range allows, rather than taking the other
+        // lens's ratio (on the main camera, a 3x telephoto's ratio for 3.5x
         // is 1.17x). Either way the reply is the zoom this lens shows.
         val cam = camera ?: return null
         return try {
