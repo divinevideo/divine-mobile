@@ -177,7 +177,7 @@ void main() {
     }
 
     test(
-      'own Following refresh adopts a newer cross-device unfollow',
+      'own Following keeps a newer cross-device unfollow on offline startup',
       () async {
         SharedPreferences.setMockInitialValues({
           'following_list_$owner':
@@ -212,6 +212,13 @@ void main() {
           fromJson: FollowingSnapshot.fromJson,
         );
         expect(cached?.pubkeys, [alice]);
+
+        await repository.dispose();
+        final reopened = buildRepository();
+        addTearDown(reopened.dispose);
+        // The startup relay subscription has no events while offline.
+        await reopened.initialize();
+        expect(reopened.followingPubkeys, [alice]);
       },
     );
 

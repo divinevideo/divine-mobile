@@ -3057,10 +3057,16 @@ class FollowRepository {
   }
 
   /// Save following list to local storage
-  Future<void> _saveToLocalStorage() async {
+  Future<void> _saveToLocalStorage({String? expectedOwner}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentUserPubkey = _nostrClient.publicKey;
+      if (expectedOwner != null &&
+          (_isDisposed ||
+              !_nostrClient.hasKeys ||
+              currentUserPubkey != expectedOwner)) {
+        return;
+      }
 
       if (currentUserPubkey.isNotEmpty) {
         final provenance = _followingProvenance;
@@ -3441,7 +3447,11 @@ class FollowRepository {
   /// arrives as a timeout rather than as an empty answer.
   Future<bool> _refreshCurrentUserContactList({bool forDisplay = false}) async {
     final pubkey = _nostrClient.publicKey;
-    if (_isDisposed || !_nostrClient.hasKeys || pubkey.isEmpty) return false;
+    bool isCurrentOwner() =>
+        !_isDisposed &&
+        _nostrClient.hasKeys &&
+        _nostrClient.publicKey == pubkey;
+    if (pubkey.isEmpty || !isCurrentOwner()) return false;
 
     final result = await _nostrClient.queryEventsDetailed(
       [
@@ -3450,11 +3460,7 @@ class FollowRepository {
       requireAllRelaysSettled: true,
       timeout: _contactListReadTimeout,
     );
-    if (_isDisposed ||
-        !_nostrClient.hasKeys ||
-        _nostrClient.publicKey != pubkey) {
-      return false;
-    }
+    if (!isCurrentOwner()) return false;
 
     final conclusive = !result.timedOut && !result.noRelays;
     // Display reads can trigger confirmed-unfollow cleanup through adoption.
@@ -3476,13 +3482,18 @@ class FollowRepository {
       // follows the newest event had already dropped (#8266): the `p` tags
       // come from [_publishableFollows], not from this event.
       final source = forDisplay ? 'following refresh' : 'pre-publish read';
-      _adoptContactList(
+      final adopted = _adoptContactList(
         _followsOf(newest, source: source),
         createdAt: newest.createdAt,
         eventId: newest.id,
         source: source,
         pending: _pendingLocalChange(),
       );
+      if (adopted && forDisplay) {
+        // A later relay subscription may replay this same event and skip it.
+        await _saveToLocalStorage(expectedOwner: pubkey);
+        if (!isCurrentOwner()) return false;
+      }
     }
 
     return conclusive;
