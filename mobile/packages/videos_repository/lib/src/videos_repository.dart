@@ -4895,21 +4895,36 @@ class VideosRepository {
       }
 
       fetchedCursor = nextCursor;
-      currentResponse = await _fetchRecommendationsPage(
-        pubkey: pubkey,
-        limit: _nextRecommendationPageLimit(
-          limit: limit,
-          missingUnseen: minUnseen - unseenCount,
-          candidates: videos.length,
-          unseen: unseenCount,
-          remainingBudget: candidateBudget - candidatesRead,
-        ),
-        cursor: fetchedCursor,
-        seed: requestSeed,
-        seedVideoId: seedVideoId,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
-      );
+      try {
+        currentResponse = await _fetchRecommendationsPage(
+          pubkey: pubkey,
+          limit: _nextRecommendationPageLimit(
+            limit: limit,
+            missingUnseen: minUnseen - unseenCount,
+            candidates: videos.length,
+            unseen: unseenCount,
+            remainingBudget: candidateBudget - candidatesRead,
+          ),
+          cursor: fetchedCursor,
+          seed: requestSeed,
+          seedVideoId: seedVideoId,
+          preferredLanguages: preferredLanguages,
+          viewerCountry: viewerCountry,
+        );
+      } on FunnelcakeException catch (e) {
+        // Without an unseen video there is nothing to show, so the caller
+        // handles the failure as before.
+        if (unseenCount == 0) rethrow;
+        // The page already has new videos: show them, and resume from the
+        // last cursor the server answered.
+        Log.warning(
+          'For You recommendations top-up failed, keeping '
+          '$unseenCount unseen videos: $e',
+          name: 'VideosRepository',
+          category: LogCategory.video,
+        );
+        break;
+      }
       pageCount++;
       nextCursor = currentResponse.nextCursor;
       hasMore = currentResponse.hasMore;

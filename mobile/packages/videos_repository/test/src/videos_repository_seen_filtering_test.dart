@@ -1487,6 +1487,97 @@ void main() {
         expect(result.videos.map((v) => v.id), equals(['popular-unseen']));
       },
     );
+
+    test(
+      'getRecommendedVideos keeps the unseen recommendations when a top-up '
+      'page fails',
+      () async {
+        when(
+          () => mockFunnelcake.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#cursor] == 'c1') {
+            throw const FunnelcakeException('recommendations failed');
+          }
+          return RecommendationsResponse(
+            videos: [
+              for (var i = 0; i < 9; i++) _stats('seen-first-$i'),
+              _stats('fresh-first'),
+            ],
+            source: 'personalized',
+            hasMore: true,
+            nextCursor: 'c1',
+          );
+        });
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id.startsWith('seen-'),
+          ),
+        );
+
+        final result = await repo.getRecommendedVideos(
+          userPubkey: 'u',
+          limit: 10,
+          cursor: 'c0',
+        );
+
+        expect(result.videos.map((v) => v.id), equals(['fresh-first']));
+        expect(result.paginationCursor, equals('c1'));
+        expect(result.hasMore, isTrue);
+        expect(result.recommendationPageCount, equals(1));
+      },
+    );
+
+    test(
+      'getRecommendedVideos rethrows a failed top-up page when nothing '
+      'unseen was read',
+      () async {
+        when(
+          () => mockFunnelcake.getRecommendations(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+            seed: any(named: 'seed'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#cursor] == 'c1') {
+            throw const FunnelcakeException('recommendations failed');
+          }
+          return RecommendationsResponse(
+            videos: [for (var i = 0; i < 10; i++) _stats('seen-first-$i')],
+            source: 'personalized',
+            hasMore: true,
+            nextCursor: 'c1',
+          );
+        });
+
+        final repo = VideosRepository(
+          nostrClient: mockNostr,
+          funnelcakeApiClient: mockFunnelcake,
+          seenVideoLookup: SeenVideoLookup(
+            wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+                id.startsWith('seen-'),
+          ),
+        );
+
+        await expectLater(
+          repo.getRecommendedVideos(userPubkey: 'u', limit: 10, cursor: 'c0'),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      },
+    );
   });
 
   group('filterOutRecentlySeenVideos helper', () {
