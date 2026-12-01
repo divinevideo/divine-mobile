@@ -200,6 +200,32 @@ void main() {
       },
     );
 
+    test('own Following emits one row per followed pubkey', () async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (
+          events: [
+            contactList(createdAt: 2000, follows: [alice, bob, alice]),
+          ],
+          timedOut: false,
+          noRelays: false,
+        ),
+      );
+
+      final result = await repository.watchMyFollowingCached().single;
+
+      expect(result.data.pubkeys, [alice, bob]);
+      expect(result.data.count, 2);
+    });
+
     // The live shape. `cacheUserEvent` is called only from
     // `_broadcastContactList`, so PersonalEventCache holds the last event THIS
     // device published. A cross-device unfollow arrives over the subscription,

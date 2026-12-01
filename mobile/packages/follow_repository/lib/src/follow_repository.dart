@@ -546,7 +546,7 @@ class FollowRepository {
   /// creators missing from the list must check this first.
   bool get isFollowingConfirmedByRelay => _followingConfirmedByRelay;
 
-  /// Drops entries that are not 32-byte hex pubkeys.
+  /// Keeps distinct 32-byte hex pubkeys in their original order.
   ///
   /// Every source of the following list is untrusted: Kind 3 events are
   /// written by any Nostr client, and both the REST API and our caches are
@@ -574,7 +574,7 @@ class FollowRepository {
       );
     }
 
-    return valid;
+    return valid.toSet().toList();
   }
 
   /// Emit current state to stream (only if the list actually changed)
@@ -1018,56 +1018,15 @@ class FollowRepository {
         ])
         .timeout(_fetchFollowersTimeout);
 
-    return _followingSnapshot(events.firstOrNull, pubkey);
-  }
-
-  /// Refreshes the own-following cache for the resolved [owner]. An
-  /// inconclusive empty response leaves the cached list available.
-  @visibleForOverriding
-  Future<FollowingSnapshot> fetchMyFollowingSnapshot(String owner) async {
-    final result = await _nostrClient
-        .readEvents([
-          Filter(
-            authors: [owner],
-            kinds: const [EventKind.contactList],
-            limit: 1,
-          ),
-        ], requireAllRelaysSettled: true)
-        .timeout(_fetchFollowersTimeout);
-    if (result.events.isEmpty &&
-        (!result.isComplete ||
-            result.answeredNetworkRelayCount == 0 ||
-            result.unsentNetworkRelayCount > 0 ||
-            result.hasCapEvidence)) {
-      throw Exception(
-        'Following list refresh did not get a conclusive answer from relays '
-        '(${result.endedBy.name})',
-      );
-    }
-    return _followingSnapshot(result.events.firstOrNull, owner);
-  }
-
-  FollowingSnapshot _followingSnapshot(Event? event, String pubkey) {
-    final following = <String>[];
-    if (event != null) {
-      for (final tag in event.tags) {
-        if (tag.isNotEmpty && tag[0] == 'p' && tag.length > 1) {
-          final followedPubkey = tag[1];
-          if (!following.contains(followedPubkey)) {
-            following.add(followedPubkey);
-          }
-        }
-      }
+    if (events.isEmpty) {
+      return const FollowingSnapshot(pubkeys: [], count: 0);
     }
 
-    // Invalid entries must not surface as ghost rows or be persisted by
-    // CacheSync. Count follows the sanitized list so it matches the rows.
-    final sanitized = _sanitizePubkeys(
-      following,
+    final follows = _followsOf(
+      events.first,
       source: 'Kind 3 event from $pubkey',
     );
-
-    return FollowingSnapshot(pubkeys: sanitized, count: sanitized.length);
+    return FollowingSnapshot(pubkeys: follows, count: follows.length);
   }
 
   // ---- CacheSync-backed stale-while-revalidate watchers --------------------

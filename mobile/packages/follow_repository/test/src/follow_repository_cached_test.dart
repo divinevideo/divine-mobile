@@ -98,7 +98,6 @@ class _TestableFollowRepository extends FollowRepository {
 
   int getFollowersCallCount = 0;
   int getMyFollowersCallCount = 0;
-  int fetchMyFollowingSnapshotCallCount = 0;
   int getOthersFollowingCallCount = 0;
 
   @override
@@ -157,12 +156,6 @@ class _TestableFollowRepository extends FollowRepository {
   @override
   Future<int> getFollowerCount(String pubkey) async =>
       othersFollowerCountResult;
-
-  @override
-  Future<FollowingSnapshot> fetchMyFollowingSnapshot(String owner) async {
-    fetchMyFollowingSnapshotCallCount++;
-    return othersFollowingResult;
-  }
 
   @override
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
