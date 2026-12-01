@@ -3,6 +3,12 @@
 
 part of '../auth_service.dart';
 
+/// The prefix of CacheSync entries keyed while an owner key was still `''`.
+///
+/// They belong to no account, so every sign-out drops them, with or without
+/// a leaving account (#8321).
+const _ownerlessCacheSyncKeyPrefix = ':';
+
 final _completedSignOutProofs = Expando<_CompletedSignOutProof>();
 final _runningSignOuts = Expando<_RunningSignOut>();
 
@@ -793,9 +799,9 @@ extension _AccountSignOut on AuthService {
         await prefs.remove('current_user_pubkey_hex');
       }
 
-      if (currentPubkey != null) {
+      for (final prefix in [?currentPubkey, _ownerlessCacheSyncKeyPrefix]) {
         try {
-          await CacheSync.invalidatePrefix(currentPubkey);
+          await CacheSync.invalidatePrefix(prefix);
         } catch (e, stack) {
           if (deleteLocalUserData) userDataCleanupError ??= e;
           Log.error(
