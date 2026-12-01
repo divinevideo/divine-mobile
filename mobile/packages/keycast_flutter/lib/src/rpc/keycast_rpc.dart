@@ -245,7 +245,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       throw RpcException(json['error'].toString(), method: method);
     }
 
-    if (!json.containsKey('result')) {
+    if (json['result'] == null) {
       throw RpcException('Missing result in response', method: method);
     }
 
@@ -425,7 +425,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> nip44Encrypt(String pubkey, String plaintext) async {
+  Future<String> nip44Encrypt(String pubkey, String plaintext) async {
     return _call('nip44_encrypt', [
       pubkey,
       plaintext,
@@ -433,7 +433,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> nip44Decrypt(String pubkey, String ciphertext) async {
+  Future<String> nip44Decrypt(String pubkey, String ciphertext) async {
     return _call('nip44_decrypt', [
       pubkey,
       ciphertext,
@@ -441,7 +441,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> encrypt(String pubkey, String plaintext) async {
+  Future<String> encrypt(String pubkey, String plaintext) async {
     return _call('nip04_encrypt', [
       pubkey,
       plaintext,
@@ -449,7 +449,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> decrypt(String pubkey, String ciphertext) async {
+  Future<String> decrypt(String pubkey, String ciphertext) async {
     return _call('nip04_decrypt', [
       pubkey,
       ciphertext,
