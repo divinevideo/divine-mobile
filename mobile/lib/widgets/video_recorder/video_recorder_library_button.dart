@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,6 +43,13 @@ class _VideoRecorderLibraryButtonState
   /// Newest stop-motion-set thumbnail from the persisted clip library.
   String? _libraryStopMotionThumbnailPath;
 
+  /// Whether the persisted clip library holds a video clip, whether or not
+  /// any of them has a thumbnail on disk.
+  bool _libraryHasVideoClips = false;
+
+  /// Whether the persisted clip library holds a stop-motion set.
+  bool _libraryHasStopMotionClips = false;
+
   @override
   void initState() {
     super.initState();
@@ -80,17 +89,30 @@ class _VideoRecorderLibraryButtonState
     final service = ref.read(clipLibraryServiceProvider);
     final libraryClips = await service.getAllClips();
     if (!mounted) return;
+    final videoClips = libraryClips.where((clip) => !clip.isStopMotion);
+    final stopMotionClips = libraryClips.where((clip) => clip.isStopMotion);
+    final videoThumbnailPath = _firstExistingPath(
+      videoClips.map((clip) => clip.galleryThumbnailPath),
+    );
+    final stopMotionThumbnailPath = _firstExistingPath(
+      stopMotionClips.map((clip) => clip.thumbnailPath),
+    );
     setState(() {
-      _libraryVideoThumbnailPath = libraryClips
-          .where((clip) => !clip.isStopMotion)
-          .firstOrNull
-          ?.galleryThumbnailPath;
-      _libraryStopMotionThumbnailPath = libraryClips
-          .where((clip) => clip.isStopMotion)
-          .firstOrNull
-          ?.thumbnailPath;
+      _libraryHasVideoClips = videoClips.isNotEmpty;
+      _libraryHasStopMotionClips = stopMotionClips.isNotEmpty;
+      _libraryVideoThumbnailPath = videoThumbnailPath;
+      _libraryStopMotionThumbnailPath = stopMotionThumbnailPath;
     });
   }
+
+  /// The first of [paths], newest clip first, whose file is on disk.
+  ///
+  /// The recorder saves a take to the library before its thumbnail exists and
+  /// drops the thumbnail when the session ends first, so the newest clip can
+  /// have none until the library screen recovers it. Previewing only the
+  /// newest clip left the button blank, and disabled, over a full library.
+  static String? _firstExistingPath(Iterable<String?> paths) =>
+      paths.nonNulls.where((path) => File(path).existsSync()).firstOrNull;
 
   @override
   Widget build(BuildContext context) {
@@ -133,22 +155,22 @@ class _VideoRecorderLibraryButtonState
       thumbnailPath =
           stopMotionFrames.lastOrNull ?? _libraryStopMotionThumbnailPath;
       count = stopMotionFrames.length;
-      hasClips =
-          stopMotionFrames.isNotEmpty ||
-          _libraryStopMotionThumbnailPath != null;
+      hasClips = stopMotionFrames.isNotEmpty || _libraryHasStopMotionClips;
     } else {
       thumbnailPath = _lastKnownThumbnailPath ?? _libraryVideoThumbnailPath;
       count = clips.length;
-      hasClips = clips.isNotEmpty || _libraryVideoThumbnailPath != null;
+      hasClips = clips.isNotEmpty || _libraryHasVideoClips;
     }
 
     return BlocListener<VideoRecorderBloc, VideoRecorderBlocState>(
-      // A stop-motion session ended by a mode switch stays in the library as
-      // its newest set. The button outlives the switch, so the preview it
-      // loaded on init would still show the set before it.
+      // The preview is loaded on init, and the library can change under the
+      // button: a stop-motion session ended by a mode switch stays in the
+      // library as its newest set, and discarding the autosaved session
+      // deletes clips the library listed.
       listenWhen: (previous, current) =>
-          previous.stopMotionFrames.isNotEmpty &&
-          previous.recorderMode != current.recorderMode,
+          (previous.stopMotionFrames.isNotEmpty &&
+              previous.recorderMode != current.recorderMode) ||
+          previous.libraryRevision != current.libraryRevision,
       listener: (_, _) => _loadLibraryThumbnailDetached(),
       child: Padding(
         padding: const .only(left: 16),

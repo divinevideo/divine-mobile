@@ -878,6 +878,23 @@ void main() {
       expect(fakeEditor.removeAutosavedDraftCalls, equals(1));
       expect(find.byKey(const Key('offer-autosave')), findsOneWidget);
     });
+
+    testWidgets('tells the recorder the library changed once Discard has '
+        'removed the session', (tester) async {
+      final removal = fakeEditor.removeGate = Completer<void>();
+      final l10n = await pushRecorderAndOffer(tester);
+
+      await tester.tap(find.text(l10n.videoRecorderAutosaveDiscardButton));
+      await tester.pump();
+      verifyNever(() => recorderBloc.add(const VideoRecorderLibraryChanged()));
+
+      removal.complete();
+      await tester.pumpAndSettle();
+
+      verify(
+        () => recorderBloc.add(const VideoRecorderLibraryChanged()),
+      ).called(1);
+    });
   });
 }
 

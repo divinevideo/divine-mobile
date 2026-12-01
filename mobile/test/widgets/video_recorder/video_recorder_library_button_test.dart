@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -454,29 +455,58 @@ void main() {
     });
 
     group('library fallback per mode', () {
-      final videoClip = DivineVideoClip(
-        id: 'lib-video',
-        video: EditorVideo.file('/lib/video.mp4'),
+      // The button previews only a thumbnail that is on disk.
+      late Directory thumbnailDir;
+      late String videoThumb;
+      late String stopMotionThumb;
+      late String endedSessionThumb;
+      late DivineVideoClip videoClip;
+      late DivineVideoClip stopMotionClip;
+
+      String thumbnailFile(String name) =>
+          (File('${thumbnailDir.path}/$name')..createSync()).path;
+
+      DivineVideoClip libraryVideoClip({
+        required String id,
+        required DateTime recordedAt,
+        String? thumbnailPath,
+      }) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('/lib/$id.mp4'),
         duration: const Duration(seconds: 5),
-        recordedAt: DateTime(2024),
+        recordedAt: recordedAt,
         targetAspectRatio: .vertical,
         originalAspectRatio: 9 / 16,
-        thumbnailPath: '/lib/video_thumb.jpg',
+        thumbnailPath: thumbnailPath,
       );
-      final stopMotionClip = DivineVideoClip(
-        id: 'lib-sm',
-        stopMotionFrames: const [
-          StopMotionClipFrame(
-            path: '/lib/sm_thumb.jpg',
-            duration: Duration(milliseconds: 42),
-          ),
-        ],
-        duration: const Duration(milliseconds: 42),
-        recordedAt: DateTime(2024),
-        targetAspectRatio: .vertical,
-        originalAspectRatio: 9 / 16,
-        thumbnailPath: '/lib/sm_thumb.jpg',
-      );
+
+      setUp(() {
+        thumbnailDir = Directory.systemTemp.createTempSync('library_button_');
+        videoThumb = thumbnailFile('video_thumb.jpg');
+        stopMotionThumb = thumbnailFile('sm_thumb.jpg');
+        endedSessionThumb = thumbnailFile('a.jpg');
+        videoClip = libraryVideoClip(
+          id: 'lib-video',
+          recordedAt: DateTime(2024),
+          thumbnailPath: videoThumb,
+        );
+        stopMotionClip = DivineVideoClip(
+          id: 'lib-sm',
+          stopMotionFrames: [
+            StopMotionClipFrame(
+              path: stopMotionThumb,
+              duration: const Duration(milliseconds: 42),
+            ),
+          ],
+          duration: const Duration(milliseconds: 42),
+          recordedAt: DateTime(2024),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+          thumbnailPath: stopMotionThumb,
+        );
+      });
+
+      tearDown(() => thumbnailDir.deleteSync(recursive: true));
 
       testWidgets(
         'stop-motion mode previews the newest stop-motion set, not the '
@@ -495,11 +525,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byKey(const ValueKey('/lib/sm_thumb.jpg')), findsOne);
-          expect(
-            find.byKey(const ValueKey('/lib/video_thumb.jpg')),
-            findsNothing,
-          );
+          expect(find.byKey(ValueKey(stopMotionThumb)), findsOne);
+          expect(find.byKey(ValueKey(videoThumb)), findsNothing);
         },
       );
 
@@ -514,8 +541,8 @@ void main() {
           await tester.pumpWidget(buildWidget());
           await tester.pumpAndSettle();
 
-          expect(find.byKey(const ValueKey('/lib/video_thumb.jpg')), findsOne);
-          expect(find.byKey(const ValueKey('/lib/sm_thumb.jpg')), findsNothing);
+          expect(find.byKey(ValueKey(videoThumb)), findsOne);
+          expect(find.byKey(ValueKey(stopMotionThumb)), findsNothing);
         },
       );
 
@@ -524,17 +551,17 @@ void main() {
         (tester) async {
           final endedSession = DivineVideoClip(
             id: 'clip_sm_ended',
-            stopMotionFrames: const [
+            stopMotionFrames: [
               StopMotionClipFrame(
-                path: '/frames/a.jpg',
-                duration: Duration(milliseconds: 42),
+                path: endedSessionThumb,
+                duration: const Duration(milliseconds: 42),
               ),
             ],
             duration: const Duration(milliseconds: 42),
             recordedAt: DateTime(2025),
             targetAspectRatio: .vertical,
             originalAspectRatio: 9 / 16,
-            thumbnailPath: '/frames/a.jpg',
+            thumbnailPath: endedSessionThumb,
           );
           when(
             () => mockClipLibraryService.getAllClips(),
@@ -544,9 +571,9 @@ void main() {
 
           await tester.pumpWidget(
             buildWidget(
-              recorderState: const VideoRecorderBlocState(
+              recorderState: VideoRecorderBlocState(
                 recorderMode: VideoRecorderMode.stopMotion,
-                stopMotionFrames: ['/frames/a.jpg', '/frames/b.jpg'],
+                stopMotionFrames: [endedSessionThumb, '/frames/b.jpg'],
               ),
               recorderStates: states.stream,
             ),
@@ -566,8 +593,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.byKey(const ValueKey('/frames/a.jpg')), findsOne);
-          expect(find.byKey(const ValueKey('/lib/sm_thumb.jpg')), findsNothing);
+          expect(find.byKey(ValueKey(endedSessionThumb)), findsOne);
+          expect(find.byKey(ValueKey(stopMotionThumb)), findsNothing);
         },
       );
 
@@ -595,6 +622,97 @@ void main() {
           expect(detector.onTap, isNull);
         },
       );
+
+      // A take is saved before its thumbnail exists, and keeps none when the
+      // session ends first. Only the newest clip was ever looked at, so such a
+      // clip left the button blank and disabled over a full library.
+      testWidgets(
+        'previews the newest clip whose thumbnail is on disk, skipping one '
+        'without a thumbnail and one whose thumbnail is gone',
+        (tester) async {
+          when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+            (_) async => [
+              libraryVideoClip(id: 'no-thumb', recordedAt: DateTime(2026)),
+              libraryVideoClip(
+                id: 'gone-thumb',
+                recordedAt: DateTime(2025),
+                thumbnailPath: '${thumbnailDir.path}/deleted.jpg',
+              ),
+              videoClip,
+            ],
+          );
+
+          await tester.pumpWidget(buildWidget());
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(ValueKey(videoThumb)), findsOne);
+          final detector = tester.widget<GestureDetector>(
+            find.byType(GestureDetector),
+          );
+          expect(detector.onTap, isNotNull);
+        },
+      );
+
+      // The preview is loaded on open, before the autosave offer. Discarding
+      // the session there deletes the clips only it held, so the preview
+      // could show one that no longer exists.
+      testWidgets('previews the library again once it changed under the '
+          'recorder', (tester) async {
+        final discardedThumb = thumbnailFile('discarded.jpg');
+        when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+          (_) async => [
+            libraryVideoClip(
+              id: 'autosave-only',
+              recordedAt: DateTime(2026),
+              thumbnailPath: discardedThumb,
+            ),
+            videoClip,
+          ],
+        );
+        final states = StreamController<VideoRecorderBlocState>();
+        addTearDown(states.close);
+
+        await tester.pumpWidget(buildWidget(recorderStates: states.stream));
+        await tester.pumpAndSettle();
+        expect(find.byKey(ValueKey(discardedThumb)), findsOne);
+
+        File(discardedThumb).deleteSync();
+        when(
+          () => mockClipLibraryService.getAllClips(),
+        ).thenAnswer((_) async => [videoClip]);
+        states.add(const VideoRecorderBlocState(libraryRevision: 1));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(ValueKey(videoThumb)), findsOne);
+        expect(find.byKey(ValueKey(discardedThumb)), findsNothing);
+      });
+
+      testWidgets('opens the library when no clip in it has a thumbnail yet', (
+        tester,
+      ) async {
+        when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+          (_) async => [
+            libraryVideoClip(id: 'no-thumb', recordedAt: DateTime(2026)),
+          ],
+        );
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        final detector = tester.widget<GestureDetector>(
+          find.byType(GestureDetector),
+        );
+        expect(detector.onTap, isNotNull);
+        final semantics = tester.widget<Semantics>(
+          find
+              .descendant(
+                of: find.byType(VideoRecorderLibraryButton),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        );
+        expect(semantics.properties.enabled, isTrue);
+      });
     });
 
     group('opening the library', () {

@@ -284,6 +284,11 @@ class VideoRecorderBloc
     on<VideoRecorderRemoteStateRefreshRequested>(
       (event, emit) => _syncRemoteRecorder(state),
     );
+    on<VideoRecorderLibraryChanged>(
+      (event, emit) => emit(
+        state.copyWith(libraryRevision: state.libraryRevision + 1),
+      ),
+    );
     on<VideoRecorderFlashToggled>(_onFlashToggled);
     on<VideoRecorderAspectRatioToggled>(_onAspectRatioToggled);
     on<VideoRecorderAspectRatioSet>(_onAspectRatioSet);
@@ -2684,6 +2689,9 @@ class VideoRecorderBloc
         // A reset leaves native remote control as it is, so the sheets that
         // paused it still need their resumes to count.
         remoteRecordPauseCount: state.remoteRecordPauseCount,
+        // Only a library change moves the revision, or a reset would read
+        // as one.
+        libraryRevision: state.libraryRevision,
       ),
     );
   }
@@ -3583,6 +3591,7 @@ class VideoRecorderBloc
         // A sheet that paused remote control can be open across the re-sync
         // that initialize emits, and stays paused until it closes.
         remoteRecordPauseCount: state.remoteRecordPauseCount,
+        libraryRevision: state.libraryRevision,
         // Preserve the in-progress stop-motion capture session: a camera-field
         // re-sync must not wipe already-captured frames, or the session would
         // split into several one-frame recordings (and lose frames on

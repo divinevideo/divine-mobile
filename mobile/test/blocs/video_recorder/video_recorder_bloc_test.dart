@@ -4190,6 +4190,32 @@ void main() {
         act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
         expect: () => const [VideoRecorderBlocState(remoteRecordPauseCount: 1)],
       );
+
+      // A revision that fell back to 0 would read as a library change.
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'keeps the library revision',
+        build: () => buildBloc()
+          ..emit(
+            const VideoRecorderBlocState(zoomLevel: 3, libraryRevision: 2),
+          ),
+        act: (bloc) => bloc.add(const VideoRecorderResetRequested()),
+        expect: () => const [VideoRecorderBlocState(libraryRevision: 2)],
+      );
+    });
+
+    group('VideoRecorderLibraryChanged', () {
+      setUp(stubRecorderDefaults);
+      blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+        'moves the library revision on every change',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const VideoRecorderLibraryChanged())
+          ..add(const VideoRecorderLibraryChanged()),
+        expect: () => const [
+          VideoRecorderBlocState(libraryRevision: 1),
+          VideoRecorderBlocState(libraryRevision: 2),
+        ],
+      );
     });
 
     group('VideoRecorderRecorderModeSet', () {
