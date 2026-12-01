@@ -9,6 +9,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -152,6 +153,22 @@ void main() {
         expect(find.text('Skate session'), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpGoing(1)), findsOneWidget);
         expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
+      });
+    });
+
+    group('blocks', () {
+      testWidgets('reads who is coming again when the blocklist changes', (
+        tester,
+      ) async {
+        await pump(tester);
+        verify(() => repository.fetchAttendance(_address)).called(1);
+
+        ProviderScope.containerOf(
+          tester.element(find.byType(RsvpStickerOverlay)),
+        ).read(blocklistVersionProvider.notifier).increment();
+        await tester.pump();
+
+        verify(() => repository.fetchAttendance(_address)).called(1);
       });
     });
 

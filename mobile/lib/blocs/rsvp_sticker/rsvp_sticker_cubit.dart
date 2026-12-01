@@ -22,6 +22,7 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// Reads the event at [address], starting at [start], through [repository],
   /// as [viewer], and sets its reminder through [notifications]; a tap on the
   /// reminder opens the video [videoId], at [videoAddress] when it has one.
+  /// A viewer [isRestricted] may not say they come.
   RsvpStickerCubit({
     required RsvpRepository repository,
     required NotificationService notifications,
@@ -30,6 +31,7 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
     required this.viewer,
     required this.videoId,
     this.videoAddress,
+    this.isRestricted = false,
   }) : _repository = repository,
        _notifications = notifications,
        super(const RsvpStickerState());
@@ -51,6 +53,15 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
 
   /// The address of the video the sticker is on, when it has one.
   final String? videoAddress;
+
+  /// Whether the viewer is a protected minor, kept out of events as they
+  /// are out of messages.
+  final bool isRestricted;
+
+  /// Whether the viewer may answer now: a protected minor may take back an
+  /// answer given before the restriction, so it leaves the card, but not
+  /// give one.
+  bool get mayAnswer => !isRestricted || state.attendance.isGoing;
 
   /// The id of [viewer]'s reminder for the event at [address], the same
   /// every time the app runs, so a later answer finds the reminder an earlier
@@ -88,13 +99,15 @@ class RsvpStickerCubit extends Cubit<RsvpStickerState>
   /// when the event starts, which opens the video.
   ///
   /// The answer shows at once and is taken back if it cannot be sent. A tap
-  /// while one is on its way does nothing.
+  /// while one is on its way, or one a viewer may not give, see [mayAnswer],
+  /// does nothing.
   Future<void> toggled({
     required String reminderTitle,
     required String reminderBody,
   }) async {
     final viewer = this.viewer;
     if (viewer == null ||
+        !mayAnswer ||
         state.status != RsvpStickerStatus.ready ||
         state.response == RsvpResponseStatus.sending) {
       return;

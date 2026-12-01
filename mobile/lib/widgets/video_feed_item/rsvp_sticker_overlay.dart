@@ -9,6 +9,7 @@ import 'package:models/models.dart' show VideoEvent, VideoStickerRegion;
 import 'package:openvine/blocs/rsvp_sticker/rsvp_sticker_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -50,6 +51,10 @@ class RsvpStickerOverlay extends ConsumerWidget {
     final notifications = ref.watch(notificationServiceProvider);
     final session = ref.watch(nostrSessionProvider);
     final viewer = session.pubkey;
+    final isRestricted = ref.watch(isDmRestrictedProvider);
+    // Bumped when the viewer blocks or mutes someone, or is blocked, so who is
+    // coming is read again under the new policy.
+    final blocklistVersion = ref.watch(blocklistVersionProvider);
     final start = data.countdownEnd;
     if (start == null) return const SizedBox.shrink();
     // Ignored rather than built without its buttons, which would read who is
@@ -65,6 +70,8 @@ class RsvpStickerOverlay extends ConsumerWidget {
           region.target,
           viewer,
           session.isReadyForActiveClient,
+          isRestricted,
+          blocklistVersion,
         )),
         create: (_) {
           final cubit = RsvpStickerCubit(
@@ -75,6 +82,7 @@ class RsvpStickerOverlay extends ConsumerWidget {
             viewer: viewer,
             videoId: video.id,
             videoAddress: video.addressableId,
+            isRestricted: isRestricted,
           );
           runDetached(
             cubit.load(),
@@ -111,7 +119,6 @@ class RsvpStickerOverlay extends ConsumerWidget {
             data: data,
             isSignedIn: viewer != null,
             canAnswer: session.isReadyForActiveClient,
-            isRestricted: ref.watch(isDmRestrictedProvider),
             onInteraction: onInteraction,
           ),
         ),
@@ -128,7 +135,6 @@ class _RsvpStickerView extends ConsumerWidget {
     required this.data,
     required this.isSignedIn,
     required this.canAnswer,
-    required this.isRestricted,
     required this.onInteraction,
   });
 
@@ -136,10 +142,6 @@ class _RsvpStickerView extends ConsumerWidget {
   final SocialStickerData data;
   final bool isSignedIn;
   final bool canAnswer;
-
-  /// Whether the viewer is a protected minor, kept out of events as out of
-  /// messages: they may take back an answer given before, not give one.
-  final bool isRestricted;
   final VoidCallback? onInteraction;
 
   @override
@@ -178,7 +180,7 @@ class _RsvpStickerView extends ConsumerWidget {
     final cubit = context.read<RsvpStickerCubit>();
     final reason = !isSignedIn
         ? l10n.videoStickerRsvpSignIn
-        : isRestricted && !cubit.state.attendance.isGoing
+        : !cubit.mayAnswer
         ? l10n.videoStickerRsvpUnavailable
         : !canAnswer
         ? l10n.videoStickerPollNotReady

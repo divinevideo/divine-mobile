@@ -37,15 +37,19 @@ void main() {
       notifications = _MockNotificationService();
     });
 
-    RsvpStickerCubit build({DateTime? start, String? viewer}) =>
-        RsvpStickerCubit(
-          repository: repository,
-          notifications: notifications,
-          address: _address,
-          start: start ?? _future,
-          viewer: viewer ?? _viewer,
-          videoId: 'd' * 64,
-        );
+    RsvpStickerCubit build({
+      DateTime? start,
+      String? viewer,
+      bool isRestricted = false,
+    }) => RsvpStickerCubit(
+      repository: repository,
+      notifications: notifications,
+      address: _address,
+      start: start ?? _future,
+      viewer: viewer ?? _viewer,
+      videoId: 'd' * 64,
+      isRestricted: isRestricted,
+    );
 
     void attendanceIs(RsvpAttendance attendance) => when(
       () => repository.fetchAttendance(_address),
@@ -294,6 +298,45 @@ void main() {
             isA<StateError>(),
           ),
         ],
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'does nothing for a protected minor who has not said they come',
+        setUp: () => attendanceIs(RsvpAttendance(going: [_friend])),
+        build: () => build(isRestricted: true),
+        act: (cubit) async {
+          await cubit.load();
+          expect(cubit.mayAnswer, isFalse);
+          await toggle(cubit);
+        },
+        skip: 1,
+        expect: () => const <RsvpStickerState>[],
+        verify: (_) => verifyNever(
+          () => repository.respond(any(), status: any(named: 'status')),
+        ),
+      );
+
+      blocTest<RsvpStickerCubit, RsvpStickerState>(
+        'lets a protected minor take back an answer given before',
+        setUp: () {
+          attendanceIs(
+            RsvpAttendance(
+              going: [_viewer, _friend],
+              ownStatus: RsvpStatus.accepted,
+            ),
+          );
+          respondSucceeds();
+          reminderAnswers(ReminderToggle.cancelled);
+        },
+        build: () => build(isRestricted: true),
+        act: (cubit) async {
+          await cubit.load();
+          expect(cubit.mayAnswer, isTrue);
+          await toggle(cubit);
+        },
+        verify: (_) => verify(
+          () => repository.respond(_address, status: RsvpStatus.declined),
+        ).called(1),
       );
 
       blocTest<RsvpStickerCubit, RsvpStickerState>(

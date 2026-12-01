@@ -498,7 +498,8 @@ minutes while the relays do not return it. Saying "I'm in" also sets a local
 reminder for when the event starts, and taking it back removes it. The player
 shows an RSVP only when the event's address names the video's creator, and
 leaves out of who is coming, and the count, the accounts the viewer blocked or
-muted and those that blocked them. Deleting the video deletes its calendar
+muted and those that blocked them, reading them again when that changes.
+Deleting the video deletes its calendar
 event in the same `kind:5`, with an `a` tag for the event's address and a
 `["k", "31923"]`; the RSVPs are other accounts' events and stay.
 
