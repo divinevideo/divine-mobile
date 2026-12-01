@@ -1064,6 +1064,7 @@
   "videoStickerReplySemanticLabel": "جواب اسٹیکر، وہ کھولتا ہے جس کا یہ ویڈیو جواب ہے",
   "videoStickerCrewSemanticLabel": "ٹولہ اسٹیکر، دکھاتا ہے کہ اس ویڈیو میں کون ہے",
   "videoStickerCrewSheetTitle": "اس ویڈیو میں",
+  "videoStickerCrewSheetEmpty": "یہاں دکھانے کے لیے کوئی نہیں۔",
   "videoStickerCountdownDays": "{count, plural, =1{{count} دن} other{{count} دن}}",
   "videoStickerCountdownReminderSet": "یاد دہانی لگ گئی۔ وقت آنے پر ہم آپ کو بتائیں گے۔",
   "videoStickerCountdownReminderRemoved": "یاد دہانی ہٹا دی گئی۔",

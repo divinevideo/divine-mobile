@@ -1064,6 +1064,7 @@
   "videoStickerReplySemanticLabel": "Pelekat balasan, membuka apa yang dibalas oleh video ini",
   "videoStickerCrewSemanticLabel": "Pelekat kumpulan, menunjukkan siapa yang ada dalam video ini",
   "videoStickerCrewSheetTitle": "Dalam video ini",
+  "videoStickerCrewSheetEmpty": "Tiada sesiapa untuk dipaparkan di sini.",
   "videoStickerCountdownDays": "{count, plural, other{{count} hari}}",
   "videoStickerCountdownReminderSet": "Peringatan ditetapkan. Kami akan beritahu anda apabila tiba masanya.",
   "videoStickerCountdownReminderRemoved": "Peringatan dibuang.",

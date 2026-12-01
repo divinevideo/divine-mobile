@@ -2056,6 +2056,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'Med i videon';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'Ingen att visa här.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

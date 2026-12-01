@@ -1064,6 +1064,7 @@
   "videoStickerReplySemanticLabel": "Nhãn dán trả lời, mở nội dung video này trả lời",
   "videoStickerCrewSemanticLabel": "Nhãn dán hội, cho biết những ai có trong video này",
   "videoStickerCrewSheetTitle": "Trong video này",
+  "videoStickerCrewSheetEmpty": "Không có ai để hiển thị ở đây.",
   "videoStickerCountdownDays": "{count, plural, other{{count} ngày}}",
   "videoStickerCountdownReminderSet": "Đã đặt lời nhắc. Chúng mình sẽ báo khi đến giờ.",
   "videoStickerCountdownReminderRemoved": "Đã xóa lời nhắc.",

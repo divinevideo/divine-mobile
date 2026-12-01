@@ -2083,6 +2083,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'En este video';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'No hay nadie para mostrar acá.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

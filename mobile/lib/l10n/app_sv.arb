@@ -772,6 +772,7 @@
   "videoStickerReplySemanticLabel": "Svarsklistermärke, öppnar det som videon svarar på",
   "videoStickerCrewSemanticLabel": "Crewklistermärke, visar vilka som är med i videon",
   "videoStickerCrewSheetTitle": "Med i videon",
+  "videoStickerCrewSheetEmpty": "Ingen att visa här.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} dag} other{{count} dagar}}",
   "videoStickerCountdownReminderSet": "Påminnelse inställd. Vi hör av oss när det är dags.",
   "videoStickerCountdownReminderRemoved": "Påminnelsen togs bort.",

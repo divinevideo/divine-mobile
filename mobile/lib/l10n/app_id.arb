@@ -769,6 +769,7 @@
   "videoStickerReplySemanticLabel": "Stiker balasan, membuka apa yang dibalas video ini",
   "videoStickerCrewSemanticLabel": "Stiker kru, menampilkan siapa saja yang ada di video ini",
   "videoStickerCrewSheetTitle": "Di video ini",
+  "videoStickerCrewSheetEmpty": "Tidak ada yang bisa ditampilkan di sini.",
   "videoStickerCountdownDays": "{count, plural, other{{count} hari}}",
   "videoStickerCountdownReminderSet": "Pengingat dipasang. Kami kabari saat waktunya tiba.",
   "videoStickerCountdownReminderRemoved": "Pengingat dihapus.",

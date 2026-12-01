@@ -1995,6 +1995,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'Bu videoda';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'Burada gösterilecek kimse yok.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

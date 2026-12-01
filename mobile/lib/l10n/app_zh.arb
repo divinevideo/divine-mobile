@@ -1064,6 +1064,7 @@
   "videoStickerReplySemanticLabel": "回复贴纸，打开这个视频回复的内容",
   "videoStickerCrewSemanticLabel": "伙伴贴纸，显示这个视频里有谁",
   "videoStickerCrewSheetTitle": "视频里的人",
+  "videoStickerCrewSheetEmpty": "这里没有可显示的人。",
   "videoStickerCountdownDays": "{count, plural, other{{count} 天}}",
   "videoStickerCountdownReminderSet": "提醒已设置，到时间我们会通知你。",
   "videoStickerCountdownReminderRemoved": "提醒已移除。",

@@ -10,6 +10,7 @@ import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/follow_relationship_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
@@ -52,8 +53,13 @@ void main() {
       label: pubkeys.map((pubkey) => names[pubkey]).join('\n'),
     );
 
-    /// Opens [region] the way a tap on it in the player does.
-    Future<void> open(WidgetTester tester, VideoStickerRegion region) async {
+    /// Opens [region] the way a tap on it in the player does, for a viewer
+    /// from whom the content policy hides the [hidden] pubkeys.
+    Future<void> open(
+      WidgetTester tester,
+      VideoStickerRegion region, {
+      Set<String> hidden = const {},
+    }) async {
       await tester.pumpWidget(
         testMaterialApp(
           mockFollowRepository: followRepository,
@@ -61,6 +67,7 @@ void main() {
             contentBlocklistRepositoryProvider.overrideWithValue(
               blocklistRepository,
             ),
+            hiddenAuthorFilterProvider.overrideWithValue(hidden.contains),
             for (final MapEntry(key: pubkey, value: name) in names.entries) ...[
               userProfileReactiveProvider(pubkey).overrideWith(
                 (ref) => Stream.value(
@@ -115,6 +122,27 @@ void main() {
             .map((tile) => tile.pubkey);
         expect(rows, equals([lia, anna, tom]));
         expect(find.text('Lia'), findsOneWidget);
+      });
+
+      testWidgets('no one the content policy hides from the viewer', (
+        tester,
+      ) async {
+        await open(tester, crewOf([anna, tom, lia]), hidden: {tom});
+
+        final rows = tester
+            .widgetList<UserProfileTile>(find.byType(UserProfileTile))
+            .map((tile) => tile.pubkey);
+        expect(rows, equals([anna, lia]));
+        expect(find.text('Tom'), findsNothing);
+      });
+
+      testWidgets('that no one is left to show when all of them are hidden', (
+        tester,
+      ) async {
+        await open(tester, crewOf([anna, tom]), hidden: {anna, tom});
+
+        expect(find.byType(UserProfileTile), findsNothing);
+        expect(find.text(l10n.videoStickerCrewSheetEmpty), findsOneWidget);
       });
 
       testWidgets('whom the viewer follows already', (tester) async {

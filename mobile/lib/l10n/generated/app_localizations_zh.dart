@@ -1914,6 +1914,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoStickerCrewSheetTitle => '视频里的人';
 
   @override
+  String get videoStickerCrewSheetEmpty => '这里没有可显示的人。';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

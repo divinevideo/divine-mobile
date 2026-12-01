@@ -2012,6 +2012,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'በዚህ ቪዲዮ ውስጥ';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'እዚህ የሚታይ ሰው የለም።';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -2058,6 +2058,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'Nasa video na ito';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'Walang maipapakita rito.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

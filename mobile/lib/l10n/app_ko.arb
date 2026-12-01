@@ -585,6 +585,7 @@
   "videoStickerReplySemanticLabel": "답글 스티커, 이 동영상이 답하는 대상 열기",
   "videoStickerCrewSemanticLabel": "크루 스티커, 이 동영상에 나오는 사람 보기",
   "videoStickerCrewSheetTitle": "이 동영상에 나오는 사람",
+  "videoStickerCrewSheetEmpty": "표시할 사람이 없어요.",
   "videoStickerCountdownDays": "{count, plural, other{{count}일}}",
   "videoStickerCountdownReminderSet": "알림을 설정했어요. 때가 되면 알려 드릴게요.",
   "videoStickerCountdownReminderRemoved": "알림을 삭제했어요.",

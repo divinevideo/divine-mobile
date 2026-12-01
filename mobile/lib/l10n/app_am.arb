@@ -907,6 +907,7 @@
   "videoStickerReplySemanticLabel": "የምላሽ ተለጣፊ፣ ይህ ቪዲዮ የሚመልሰውን ይከፍታል",
   "videoStickerCrewSemanticLabel": "የቡድን ተለጣፊ፣ በዚህ ቪዲዮ ውስጥ ያሉትን ያሳያል",
   "videoStickerCrewSheetTitle": "በዚህ ቪዲዮ ውስጥ",
+  "videoStickerCrewSheetEmpty": "እዚህ የሚታይ ሰው የለም።",
   "videoStickerCountdownDays": "{count, plural, =1{{count} ቀን} other{{count} ቀናት}}",
   "videoStickerCountdownReminderSet": "ማስታወሻ ተዘጋጅቷል። ጊዜው ሲደርስ እናሳውቅዎታለን።",
   "videoStickerCountdownReminderRemoved": "ማስታወሻው ተወግዷል።",

@@ -648,6 +648,7 @@
   "videoStickerReplySemanticLabel": "Reply sticker, binubuksan ang sinasagot ng video na ito",
   "videoStickerCrewSemanticLabel": "Crew sticker, ipinapakita kung sino ang nasa video na ito",
   "videoStickerCrewSheetTitle": "Nasa video na ito",
+  "videoStickerCrewSheetEmpty": "Walang maipapakita rito.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} araw} other{{count} araw}}",
   "videoStickerCountdownReminderSet": "Na-set na ang reminder. Sasabihan ka namin pag oras na.",
   "videoStickerCountdownReminderRemoved": "Tinanggal ang reminder.",

@@ -311,7 +311,9 @@ The newer kinds:
   them is also mentioned in the post with a `p` tag, like a mention
   sticker's profile. It is never published with `style`, as its avatars are
   not in the tag. A tap lists everyone on it, each with a follow button, and
-  a tap on one opens their profile. A video can carry several.
+  a tap on one opens their profile; the list leaves out anyone the viewer
+  blocked or muted, or who blocked or muted the viewer, as comments do. A
+  video can carry several.
 - `reply` shows the avatar, name and comment the video replies to, as they
   were when the reply camera was opened, or the thumbnail and creator of the
   video. It is never published with `style`, as its picture is not in the tag.

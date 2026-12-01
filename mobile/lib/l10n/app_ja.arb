@@ -769,6 +769,7 @@
   "videoStickerReplySemanticLabel": "返信ステッカー、この動画の返信先を開きます",
   "videoStickerCrewSemanticLabel": "仲間ステッカー、この動画に出ている人を表示します",
   "videoStickerCrewSheetTitle": "この動画に出ている人",
+  "videoStickerCrewSheetEmpty": "表示できる人はいません。",
   "videoStickerCountdownDays": "{count, plural, other{{count}日}}",
   "videoStickerCountdownReminderSet": "リマインダーを設定しました。時間になったらお知らせします。",
   "videoStickerCountdownReminderRemoved": "リマインダーを削除しました。",

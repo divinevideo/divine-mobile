@@ -2060,6 +2060,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'اس ویڈیو میں';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'یہاں دکھانے کے لیے کوئی نہیں۔';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

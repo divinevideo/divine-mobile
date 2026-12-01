@@ -841,6 +841,7 @@
   "videoStickerReplySemanticLabel": "Стикер с отговор, отваря това, на което отговаря видеото",
   "videoStickerCrewSemanticLabel": "Стикер с компания, показва кой е във видеото",
   "videoStickerCrewSheetTitle": "Във видеото",
+  "videoStickerCrewSheetEmpty": "Тук няма кого да покажем.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} ден} other{{count} дни}}",
   "videoStickerCountdownReminderSet": "Напомнянето е зададено. Ще ти пишем, когато стане време.",
   "videoStickerCountdownReminderRemoved": "Напомнянето е премахнато.",

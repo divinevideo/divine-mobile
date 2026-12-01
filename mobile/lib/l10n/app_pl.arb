@@ -772,6 +772,7 @@
   "videoStickerReplySemanticLabel": "Naklejka z odpowiedzią, otwiera to, na co odpowiada ten film",
   "videoStickerCrewSemanticLabel": "Naklejka z ekipą, pokazuje, kto jest w tym filmie",
   "videoStickerCrewSheetTitle": "W tym filmie",
+  "videoStickerCrewSheetEmpty": "Nie ma tu nikogo do pokazania.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} dzień} few{{count} dni} many{{count} dni} other{{count} dnia}}",
   "videoStickerCountdownReminderSet": "Przypomnienie ustawione. Damy znać, gdy nadejdzie czas.",
   "videoStickerCountdownReminderRemoved": "Przypomnienie usunięte.",

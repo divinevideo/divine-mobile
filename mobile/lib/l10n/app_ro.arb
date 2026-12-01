@@ -772,6 +772,7 @@
   "videoStickerReplySemanticLabel": "Sticker cu răspuns, deschide la ce răspunde acest videoclip",
   "videoStickerCrewSemanticLabel": "Sticker cu gașca, arată cine apare în acest videoclip",
   "videoStickerCrewSheetTitle": "În acest videoclip",
+  "videoStickerCrewSheetEmpty": "Nu e nimeni de afișat aici.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} zi} few{{count} zile} other{{count} de zile}}",
   "videoStickerCountdownReminderSet": "Memento setat. Te anunțăm când e momentul.",
   "videoStickerCountdownReminderRemoved": "Memento șters.",

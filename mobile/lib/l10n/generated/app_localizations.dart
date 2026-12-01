@@ -3523,6 +3523,12 @@ abstract class AppLocalizations {
   /// **'In this video'**
   String get videoStickerCrewSheetTitle;
 
+  /// Shown in the sheet a crew sticker opens when the viewer may see none of the people on it, because they blocked or muted them or were blocked or muted by them. Keep it neutral: it must not say why.
+  ///
+  /// In en, this message translates to:
+  /// **'No one to show here.'**
+  String get videoStickerCrewSheetEmpty;
+
   /// The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.
   ///
   /// In en, this message translates to:

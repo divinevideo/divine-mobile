@@ -1,9 +1,11 @@
-// ABOUTME: The sheet a crew sticker on a video opens: everyone it names, each
-// ABOUTME: with a follow button; a tap on someone opens their profile.
+// ABOUTME: The sheet a crew sticker on a video opens: everyone it names that
+// ABOUTME: the viewer may see, each with a follow button and their profile.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/crew_sticker_people/crew_sticker_people_cubit.dart';
 import 'package:openvine/blocs/my_following/my_following_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -29,6 +31,9 @@ Future<void> showCrewStickerSheet(
 
 /// The people [pubkeys] name, each a row with a follow button; a tap on a
 /// row closes the sheet and opens their profile.
+///
+/// Anyone the viewer blocked or muted, or who blocked or muted the viewer, is
+/// left out, as their comments are.
 class CrewStickerPeople extends ConsumerWidget {
   const CrewStickerPeople({required this.pubkeys, super.key});
 
@@ -39,26 +44,47 @@ class CrewStickerPeople extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final followRepository = ref.watch(followRepositoryProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
-    return BlocProvider(
-      // A new account's follows start the list over.
-      key: ValueKey((followRepository, blocklistRepository)),
-      create: (_) => MyFollowingBloc(
-        consumptionAnalytics: ref.read(consumptionAnalyticsTrackerProvider),
-        followRepository: followRepository,
-        contentBlocklistRepository: blocklistRepository,
-      )..add(const MyFollowingListLoadRequested()),
-      child: _CrewStickerPeopleList(pubkeys: pubkeys),
+    final isHidden = ref.watch(hiddenAuthorFilterProvider);
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          // A new account's follows start the list over.
+          key: ValueKey((followRepository, blocklistRepository)),
+          create: (_) => MyFollowingBloc(
+            consumptionAnalytics: ref.read(consumptionAnalyticsTrackerProvider),
+            followRepository: followRepository,
+            contentBlocklistRepository: blocklistRepository,
+          )..add(const MyFollowingListLoadRequested()),
+        ),
+        BlocProvider(
+          // A block or mute while the sheet is open takes them off it.
+          key: ValueKey(isHidden),
+          create: (_) =>
+              CrewStickerPeopleCubit(pubkeys: pubkeys, isHidden: isHidden),
+        ),
+      ],
+      child: const _CrewStickerPeopleList(),
     );
   }
 }
 
 class _CrewStickerPeopleList extends StatelessWidget {
-  const _CrewStickerPeopleList({required this.pubkeys});
-
-  final List<String> pubkeys;
+  const _CrewStickerPeopleList();
 
   @override
   Widget build(BuildContext context) {
+    final pubkeys = context.watch<CrewStickerPeopleCubit>().state;
+    if (pubkeys.isEmpty) {
+      return Padding(
+        padding: const .fromLTRB(16, 8, 16, 24),
+        child: Text(
+          context.l10n.videoStickerCrewSheetEmpty,
+          style: VineTheme.bodyMediumFont(
+            color: context.vineColors.secondaryText,
+          ),
+        ),
+      );
+    }
     // The sheet is as tall as its rows, and scrolls them on a short screen.
     return Column(
       mainAxisSize: .min,

@@ -2089,6 +2089,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoStickerCrewSheetTitle => 'Във видеото';
 
   @override
+  String get videoStickerCrewSheetEmpty => 'Тук няма кого да покажем.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -772,6 +772,7 @@
   "videoStickerReplySemanticLabel": "Antwoordsticker, opent waarop deze video reageert",
   "videoStickerCrewSemanticLabel": "Crewsticker, toont wie er in deze video zit",
   "videoStickerCrewSheetTitle": "In deze video",
+  "videoStickerCrewSheetEmpty": "Niemand om hier te tonen.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} dag} other{{count} dagen}}",
   "videoStickerCountdownReminderSet": "Herinnering gezet. We laten het je weten als het zover is.",
   "videoStickerCountdownReminderRemoved": "Herinnering verwijderd.",

@@ -772,6 +772,7 @@
   "videoStickerReplySemanticLabel": "Sticker de respuesta, abre a qué responde este video",
   "videoStickerCrewSemanticLabel": "Sticker de grupo, muestra quiénes están en este video",
   "videoStickerCrewSheetTitle": "En este video",
+  "videoStickerCrewSheetEmpty": "No hay nadie para mostrar acá.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} día} many{{count} días} other{{count} días}}",
   "videoStickerCountdownReminderSet": "Recordatorio listo. Te avisamos cuando sea el momento.",
   "videoStickerCountdownReminderRemoved": "Recordatorio eliminado.",

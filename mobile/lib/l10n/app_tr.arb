@@ -769,6 +769,7 @@
   "videoStickerReplySemanticLabel": "Yanıt çıkartması, bu videonun yanıt verdiği şeyi açar",
   "videoStickerCrewSemanticLabel": "Ekip çıkartması, bu videoda kimlerin olduğunu gösterir",
   "videoStickerCrewSheetTitle": "Bu videoda",
+  "videoStickerCrewSheetEmpty": "Burada gösterilecek kimse yok.",
   "videoStickerCountdownDays": "{count, plural, =1{{count} gün} other{{count} gün}}",
   "videoStickerCountdownReminderSet": "Hatırlatıcı kuruldu. Zamanı gelince haber veririz.",
   "videoStickerCountdownReminderRemoved": "Hatırlatıcı kaldırıldı.",

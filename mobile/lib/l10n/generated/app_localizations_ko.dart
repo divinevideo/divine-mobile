@@ -1909,6 +1909,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoStickerCrewSheetTitle => '이 동영상에 나오는 사람';
 
   @override
+  String get videoStickerCrewSheetEmpty => '표시할 사람이 없어요.';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
