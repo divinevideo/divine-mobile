@@ -76,6 +76,24 @@ const List<ContentFilterReason> roomReportReasons = [
   ContentFilterReason.other,
 ];
 
+/// Returns [reasons] without [ContentFilterReason.underageUser] when the
+/// reported account is a server-verified classic Vine restored account.
+///
+/// Restored Vine accounts predate Vine's 2017 shutdown, so an under-16
+/// account age review cannot apply to them; content concerns on archived
+/// videos still belong under the remaining reasons (such as
+/// [ContentFilterReason.childSafety] or [ContentFilterReason.csam]).
+List<ContentFilterReason> reportReasonsForAccount({
+  required bool isClassicVineAccount,
+  List<ContentFilterReason> reasons = ContentFilterReason.values,
+}) {
+  if (!isClassicVineAccount) return reasons;
+  return [
+    for (final reason in reasons)
+      if (reason != ContentFilterReason.underageUser) reason,
+  ];
+}
+
 /// NIP-32 namespace for Divine's report labels, used as the `L` tag and as
 /// each `l` tag's third element.
 const String kReportLabelNamespace = 'social.nos.ontology';
