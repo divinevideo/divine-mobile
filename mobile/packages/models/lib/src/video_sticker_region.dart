@@ -56,7 +56,10 @@ enum VideoStickerKind {
 
   /// This video's video replies: their avatars, how many there are and the
   /// latest ones' thumbnails. A tap opens them.
-  replies;
+  replies,
+
+  /// Several people at once, by their hex pubkeys. A tap lists them.
+  crew;
 
   /// Whether a viewer votes on the sticker rather than opening something.
   bool get isPoll => this == poll || this == quiz || this == slider;
@@ -158,8 +161,10 @@ class VideoStickerRegion extends Equatable {
   /// to; for a [VideoStickerKind.reply], the hex id of the comment or video
   /// it replies to; for a poll, quiz or slider, the hex id of its poll event,
   /// or empty before it is published; for a [VideoStickerKind.prompt], the
-  /// address of the chain's first video, or empty on that video itself; and
-  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies].
+  /// address of the chain's first video, or empty on that video itself;
+  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies];
+  /// and for a [VideoStickerKind.crew], the hex pubkeys of its people,
+  /// separated by a space; see [crewPubkeys].
   final String target;
 
   /// The sticker's centre, as a fraction of the frame's width.
@@ -195,7 +200,8 @@ class VideoStickerRegion extends Equatable {
   /// one per line; for a poll or a quiz, its question and then its answers,
   /// one per line; for a slider, its question and then its emoji; a
   /// question's question; a prompt's prompt and then its hashtag, without
-  /// its `#`, one per line; the title of a replies sticker.
+  /// its `#`, one per line; the title of a replies sticker; for a crew, the
+  /// name of each of its people, one per line, in the order of its target.
   final String? label;
 
   /// Who may answer a prompt or replies sticker;
@@ -207,6 +213,19 @@ class VideoStickerRegion extends Equatable {
 
   /// The longest full name of a place a tag may carry.
   static const int maxPlaceLength = 200;
+
+  /// The fewest people a [VideoStickerKind.crew] names; one is a mention.
+  static const int minCrewSize = 2;
+
+  /// The most people a [VideoStickerKind.crew] names.
+  static const int maxCrewSize = 10;
+
+  /// The hex pubkeys of a [VideoStickerKind.crew]'s people, in the order it
+  /// shows them, or empty for any other kind.
+  List<String> get crewPubkeys =>
+      kind == VideoStickerKind.crew && target.isNotEmpty
+      ? target.split(' ')
+      : const [];
 
   /// The moment a [VideoStickerKind.countdown] counts down to, or `null` for
   /// any other kind.
@@ -296,7 +315,8 @@ class VideoStickerRegion extends Equatable {
 
   /// The region [tag] publishes, or `null` when it is no sticker tag or
   /// names something a viewer could not safely open, or is a poll, quiz or
-  /// slider whose label lays out no vote.
+  /// slider whose label lays out no vote, or a crew whose label does not name
+  /// each of its people.
   static VideoStickerRegion? fromTag(List<String> tag) {
     if (tag.length < 5 || tag[0] != tagName) return null;
     final kind = VideoStickerKind.values.asNameMap()[tag[1]];
@@ -329,6 +349,12 @@ class VideoStickerRegion extends Equatable {
       return null;
     }
     if (kind == VideoStickerKind.replies && !_isOneLine(label)) return null;
+    // A crew names each of its people, which a reader shows before their
+    // profiles are in.
+    if (kind == VideoStickerKind.crew &&
+        !_isCrewLabel(label, target.split(' ').length)) {
+      return null;
+    }
     final audience = kind.takesVideoAnswers
         ? _audience(tag.elementAtOrNull(9))
         : VideoStickerAudience.everyone;
@@ -386,6 +412,15 @@ class VideoStickerRegion extends Equatable {
     return prompt.trim().isNotEmpty && _target(.hashtag, hashtag) == hashtag;
   }
 
+  /// Whether [label] names [people] people, each on a line of their own,
+  /// within [maxLabelLength].
+  static bool _isCrewLabel(String label, int people) {
+    final lines = label.split('\n');
+    return label.length <= maxLabelLength &&
+        lines.length == people &&
+        lines.every((line) => line.trim().isNotEmpty);
+  }
+
   /// Whether [label] is one line of text within [maxLabelLength].
   static bool _isOneLine(String label) =>
       label.trim().isNotEmpty &&
@@ -418,7 +453,8 @@ class VideoStickerRegion extends Equatable {
   /// and the year 10000, a reply only to an event id, a poll, quiz or slider
   /// by its event id, and otherwise by nothing, meaning no vote, a prompt by
   /// the address of its chain's first video, or by nothing when it is that
-  /// video, and a question or a replies sticker always by nothing.
+  /// video, a question or a replies sticker always by nothing, and a crew
+  /// only by [minCrewSize] to [maxCrewSize] different pubkeys.
   static String? _target(VideoStickerKind kind, String raw) {
     final value = raw.trim();
     switch (kind) {
@@ -477,6 +513,15 @@ class VideoStickerRegion extends Equatable {
         return isVideoAddress(value) ? value : null;
       case VideoStickerKind.question || VideoStickerKind.replies:
         return '';
+      case VideoStickerKind.crew:
+        final pubkeys = value.toLowerCase().split(RegExp(r'\s+'));
+        if (pubkeys.length < minCrewSize ||
+            pubkeys.length > maxCrewSize ||
+            pubkeys.toSet().length != pubkeys.length ||
+            !pubkeys.every(NostrHexUtils.isValidPubkey)) {
+          return null;
+        }
+        return pubkeys.join(' ');
     }
   }
 

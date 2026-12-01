@@ -2044,6 +2044,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'ملصق رد، يفتح ما يرد عليه هذا الفيديو';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'ملصق فريق، يعرض من في هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'في هذا الفيديو';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12157,6 +12164,58 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'تتم الإشارة إلى هذا الشخص في منشورك ويصله إشعار.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'فريق';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'مع $first و$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'مع $first، $second +$others',
+      many: 'مع $first، $second +$others',
+      few: 'مع $first، $second +$others',
+      two: 'مع $first، $second +$others',
+      one: 'مع $first، $second +$others',
+      zero: 'مع $first، $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارة';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'عمر';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'إضافة شخص';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'إزالة $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'يلزم شخصان على الأقل.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'لا يتسع الملصق الواحد لأكثر من هذا العدد.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'تتم الإشارة إلى كل من فيه في منشورك ويصل إليهم إشعار.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'كتابة وسم';

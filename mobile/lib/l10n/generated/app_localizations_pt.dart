@@ -2071,6 +2071,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sticker de resposta, abre o que este vídeo responde';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker de turma, mostra quem está neste vídeo';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Neste vídeo';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12263,6 +12270,56 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'A pessoa é mencionada no seu post e recebe uma notificação.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Turma';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'com $first e $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'com $first, $second +$others',
+      many: 'com $first, $second +$others',
+      one: 'com $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Pedro';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Adicionar alguém';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Remover $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Adicione pelo menos duas pessoas.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Não cabe mais ninguém em um sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Cada pessoa é mencionada no seu post e recebe uma notificação.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Digite uma hashtag';

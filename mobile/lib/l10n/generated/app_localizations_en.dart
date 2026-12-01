@@ -2056,6 +2056,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reply sticker, opens what this video replies to';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crew sticker, shows who\'s in this video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'In this video';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12247,6 +12254,54 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'They\'re mentioned in your post and get a notification.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'with $first and $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'with $first, $second +$others',
+      one: 'with $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Anna';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Tom';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Add someone';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Add at least two people.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'That\'s as many people as one sticker can hold.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Everyone on it is mentioned in your post and gets a notification.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Type a hashtag';

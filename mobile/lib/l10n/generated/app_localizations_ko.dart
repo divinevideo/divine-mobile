@@ -1903,6 +1903,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoStickerReplySemanticLabel => '답글 스티커, 이 동영상이 답하는 대상 열기';
 
   @override
+  String get videoStickerCrewSemanticLabel => '크루 스티커, 이 동영상에 나오는 사람 보기';
+
+  @override
+  String get videoStickerCrewSheetTitle => '이 동영상에 나오는 사람';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11617,6 +11623,52 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerMentionNote => '게시물에서 멘션되고 알림을 받아요.';
+
+  @override
+  String get videoEditorSocialStickerCrew => '크루';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return '$first, $second님과 함께';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: '$first, $second 외 $others명과 함께',
+      one: '$first, $second 외 $others명과 함께',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => '지민';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => '하늘';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => '사람 추가';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name 제거';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '두 명 이상 추가해 주세요.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '스티커 하나에 더 이상 추가할 수 없어요.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '모두 게시물에서 멘션되고 알림을 받아요.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => '해시태그 입력';

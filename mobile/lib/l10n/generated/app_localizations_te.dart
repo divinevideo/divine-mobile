@@ -2096,6 +2096,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'ప్రత్యుత్తర స్టిక్కర్, ఈ వీడియో దేనికి ప్రత్యుత్తరమో దాన్ని తెరుస్తుంది';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'బృందం స్టిక్కర్, ఈ వీడియోలో ఎవరున్నారో చూపిస్తుంది';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'ఈ వీడియోలో';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12459,6 +12466,54 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'మీ పోస్ట్‌లో వారి ప్రస్తావన ఉంటుంది, వారికి నోటిఫికేషన్ వస్తుంది.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'బృందం';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return '$first, $secondలతో';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: '$first, $second మరియు మరో $others మందితో',
+      one: '$first, $second మరియు మరో $others వ్యక్తితో',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'లక్ష్మి';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'రవి';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ఎవరినైనా జోడించండి';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameను తీసివేయండి';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'కనీసం ఇద్దరిని జోడించండి.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ఒక స్టిక్కర్‌లో ఇంతకంటే ఎక్కువ మందిని జోడించలేరు.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'దీనిలోని అందరి ప్రస్తావన మీ పోస్ట్‌లో ఉంటుంది, అందరికీ నోటిఫికేషన్ వస్తుంది.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'హ్యాష్‌ట్యాగ్ టైప్ చేయండి';

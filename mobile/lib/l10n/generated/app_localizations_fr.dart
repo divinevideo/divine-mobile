@@ -2093,6 +2093,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Sticker réponse, ouvre ce à quoi cette vidéo répond';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker crew, montre qui est dans cette vidéo';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Dans cette vidéo';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12346,6 +12353,56 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'La personne est mentionnée dans ta publication et reçoit une notification.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'avec $first et $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'avec $first, $second +$others',
+      many: 'avec $first, $second +$others',
+      one: 'avec $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Léa';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Hugo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Ajouter quelqu\'un';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Retirer $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Ajoute au moins deux personnes.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Un sticker ne peut pas accueillir plus de monde.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Chaque personne est mentionnée dans ta publication et reçoit une notification.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Écris un hashtag';

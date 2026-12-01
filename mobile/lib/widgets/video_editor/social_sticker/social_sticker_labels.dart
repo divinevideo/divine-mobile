@@ -5,11 +5,12 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 
 extension SocialStickerLabels on AppLocalizations {
-  /// What [kind] is called: "Mention", "Hashtag", "Link", "Sound",
+  /// What [kind] is called: "Mention", "Crew", "Hashtag", "Link", "Sound",
   /// "Countdown", "Reply", "Poll", "Quiz", "Slider", "Question", "Add yours"
   /// or "Replies".
   String socialStickerKindLabel(SocialStickerKind kind) => switch (kind) {
     SocialStickerKind.mention => videoEditorSocialStickerMention,
+    SocialStickerKind.crew => videoEditorSocialStickerCrew,
     SocialStickerKind.hashtag => videoEditorSocialStickerHashtag,
     SocialStickerKind.link => videoEditorSocialStickerLink,
     SocialStickerKind.soundCredit => videoEditorSocialStickerSoundCredit,

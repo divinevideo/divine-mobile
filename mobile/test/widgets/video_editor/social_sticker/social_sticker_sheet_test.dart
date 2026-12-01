@@ -1,5 +1,5 @@
-// ABOUTME: Tests the social sticker sheet: its preview, hashtags and their
-// ABOUTME: limit, links, and switching the sound a sound credit credits.
+// ABOUTME: Tests the social sticker sheet: its preview, a crew's people, the
+// ABOUTME: hashtag limit, links, and the sound a sound credit credits.
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
@@ -12,8 +12,11 @@ import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/widgets/user_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_sheet.dart';
+
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -44,11 +47,15 @@ void main() {
       List<SocialStickerData> soundChoices = const [],
     }) async {
       final results = <SocialStickerData?>[];
+      final blocklistRepository = _MockContentBlocklistRepository();
+      when(() => blocklistRepository.isBlocked(any())).thenReturn(false);
+      when(() => blocklistRepository.hasBlockedUs(any())).thenReturn(false);
+      when(() => blocklistRepository.hasMutedUs(any())).thenReturn(false);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             contentBlocklistRepositoryProvider.overrideWithValue(
-              _MockContentBlocklistRepository(),
+              blocklistRepository,
             ),
             hashtagRepositoryProvider.overrideWithValue(hashtagRepository),
           ],
@@ -80,7 +87,38 @@ void main() {
       return results;
     }
 
+    SocialStickerData crewOf(List<String> names) => SocialStickerData(
+      kind: SocialStickerKind.crew,
+      people: [
+        for (final (index, name) in names.indexed)
+          SocialStickerPerson(
+            pubkey: testPubkeyFromSeed(index + 1),
+            name: name,
+          ),
+      ],
+    );
+
     group('renders', () {
+      testWidgets('a crew with everyone on it and how it reads', (
+        tester,
+      ) async {
+        await pumpSheet(tester, initial: crewOf(['Anna', 'Tom', 'Lia']));
+
+        expect(find.text('Anna'), findsOneWidget);
+        expect(find.text('Tom'), findsOneWidget);
+        expect(find.text('Lia'), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(
+            l10n.videoEditorSocialStickerCrewMore('Anna', 'Tom', 1),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoEditorSocialStickerCrewNote),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('the line being typed in whole above the button', (
         tester,
       ) async {
@@ -176,6 +214,71 @@ void main() {
         );
         expect(results, isEmpty);
       });
+      testWidgets('takes someone off a crew before placing it', (
+        tester,
+      ) async {
+        final results = await pumpSheet(
+          tester,
+          initial: crewOf(['Anna', 'Tom', 'Lia']),
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorSocialStickerCrewRemove('Tom')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorInfoStickerAdd));
+        await tester.pumpAndSettle();
+
+        expect(
+          results.single?.people.map((person) => person.name),
+          equals(['Anna', 'Lia']),
+        );
+      });
+
+      testWidgets('places no crew of one person, and asks for another', (
+        tester,
+      ) async {
+        final results = await pumpSheet(
+          tester,
+          initial: crewOf(['Anna', 'Tom']),
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorSocialStickerCrewRemove('Tom')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorInfoStickerAdd));
+        await tester.pumpAndSettle();
+
+        expect(results, isEmpty);
+        expect(
+          find.text(l10n.videoEditorSocialStickerCrewMinimum),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('opens no people search once the crew is full', (
+        tester,
+      ) async {
+        await pumpSheet(
+          tester,
+          initial: crewOf([for (var i = 0; i < 10; i++) 'Person $i']),
+        );
+
+        await tester.ensureVisible(
+          find.text(l10n.videoEditorSocialStickerCrewAdd),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorSocialStickerCrewAdd));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(UserPickerSheet), findsNothing);
+        expect(
+          find.text(l10n.videoEditorSocialStickerCrewFull),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('adds a link typed without its scheme', (tester) async {
         final results = await pumpSheet(
           tester,

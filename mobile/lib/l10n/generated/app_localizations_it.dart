@@ -2086,6 +2086,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Sticker risposta, apre ciò a cui risponde questo video';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker crew, mostra chi c\'è in questo video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'In questo video';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12306,6 +12313,56 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Viene menzionato nel tuo post e riceve una notifica.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'con $first e $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'con $first, $second +$others',
+      many: 'con $first, $second +$others',
+      one: 'con $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Giulia';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Luca';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Aggiungi qualcuno';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Rimuovi $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Aggiungi almeno due persone.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Uno sticker non può contenere più persone di così.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Ogni persona viene menzionata nel tuo post e riceve una notifica.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Scrivi un hashtag';

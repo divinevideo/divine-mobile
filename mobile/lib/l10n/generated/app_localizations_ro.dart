@@ -2107,6 +2107,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Sticker cu răspuns, deschide la ce răspunde acest videoclip';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker cu gașca, arată cine apare în acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'În acest videoclip';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12402,6 +12409,56 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Persoana e menționată în postarea ta și primește o notificare.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Gașcă';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'cu $first și $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'cu $first, $second +$others',
+      few: 'cu $first, $second +$others',
+      one: 'cu $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ioana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Andrei';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Adaugă pe cineva';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Elimină $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Adaugă cel puțin două persoane.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Nu mai încap alte persoane pe un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Fiecare persoană e menționată în postarea ta și primește o notificare.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Scrie un hashtag';

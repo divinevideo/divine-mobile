@@ -2053,6 +2053,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'جواب اسٹیکر، وہ کھولتا ہے جس کا یہ ویڈیو جواب ہے';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'ٹولہ اسٹیکر، دکھاتا ہے کہ اس ویڈیو میں کون ہے';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'اس ویڈیو میں';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12160,6 +12167,55 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'آپ کی پوسٹ میں ان کا ذکر ہوگا اور انہیں اطلاع ملے گی۔';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'ٹولہ';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return '$first اور $second کے ساتھ';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: '$first، $second +$others کے ساتھ',
+      one: '$first، $second +$others کے ساتھ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارہ';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'علی';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'کسی کو شامل کریں';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name کو ہٹائیں';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'کم از کم دو لوگ شامل کریں۔';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ایک اسٹیکر میں اس سے زیادہ لوگ نہیں آ سکتے۔';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'آپ کی پوسٹ میں ان سب کا ذکر ہوگا اور سب کو اطلاع ملے گی۔';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'ہیش ٹیگ لکھیں';

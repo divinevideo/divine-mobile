@@ -3511,6 +3511,18 @@ abstract class AppLocalizations {
   /// **'Reply sticker, opens what this video replies to'**
   String get videoStickerReplySemanticLabel;
 
+  /// Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew sticker, shows who\'s in this video'**
+  String get videoStickerCrewSemanticLabel;
+
+  /// Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'In this video'**
+  String get videoStickerCrewSheetTitle;
+
   /// The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.
   ///
   /// In en, this message translates to:
@@ -20774,6 +20786,70 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They\'re mentioned in your post and get a notification.'**
   String get videoEditorSocialStickerMentionNote;
+
+  /// Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew'**
+  String get videoEditorSocialStickerCrew;
+
+  /// Text on a crew sticker naming exactly two people, after their stacked avatars. Lowercase start, like a caption; the names are the people's display names.
+  ///
+  /// In en, this message translates to:
+  /// **'with {first} and {second}'**
+  String videoEditorSocialStickerCrewTwo(String first, String second);
+
+  /// Text on a crew sticker naming three or more people: the first two names, then a plus sign and how many more people are on it, such as "with Anna, Tom +2". Lowercase start, like a caption. Languages that write the count out may inflect it per plural form.
+  ///
+  /// In en, this message translates to:
+  /// **'{others, plural, =1{with {first}, {second} +{others}} other{with {first}, {second} +{others}}}'**
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  );
+
+  /// Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Anna'**
+  String get videoEditorSocialStickerCrewSampleFirst;
+
+  /// Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first.
+  ///
+  /// In en, this message translates to:
+  /// **'Tom'**
+  String get videoEditorSocialStickerCrewSampleSecond;
+
+  /// Row in the crew sticker sheet that opens the people search to add one more person to the sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone'**
+  String get videoEditorSocialStickerCrewAdd;
+
+  /// Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String videoEditorSocialStickerCrewRemove(String name);
+
+  /// Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least two people.'**
+  String get videoEditorSocialStickerCrewMinimum;
+
+  /// Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s as many people as one sticker can hold.'**
+  String get videoEditorSocialStickerCrewFull;
+
+  /// Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on it is mentioned in your post and gets a notification.'**
+  String get videoEditorSocialStickerCrewNote;
 
   /// Label of the field where the creator types the hashtag a hashtag sticker shows.
   ///

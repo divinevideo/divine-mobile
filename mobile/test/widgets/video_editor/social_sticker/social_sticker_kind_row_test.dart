@@ -1,5 +1,5 @@
-// ABOUTME: Tests the interactive sticker row of the sticker sheet: it offers the
-// ABOUTME: question, Add yours and replies with sample answers, and one card.
+// ABOUTME: Tests the sticker sheet's rows: the social row's sample crew, and
+// ABOUTME: the interactive row's question, Add yours, replies and one card.
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,6 +199,86 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(popped, equals([SocialStickerKind.question]));
+      });
+    });
+  });
+
+  group(SocialStickerKindRow, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    Future<List<Object?>> pump(WidgetTester tester) async {
+      final popped = <Object?>[];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () async =>
+                      popped.add(await context.push<Object>('/row')),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'row',
+                builder: (_, _) => const Scaffold(body: SocialStickerKindRow()),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return popped;
+    }
+
+    group('renders', () {
+      testWidgets('a sample crew right after the mention', (tester) async {
+        await pump(tester);
+
+        final labels = tester
+            .widgetList<StickerKindTile>(find.byType(StickerKindTile))
+            .map((tile) => tile.label)
+            .take(2);
+        expect(
+          labels,
+          equals([
+            l10n.videoEditorSocialStickerMention,
+            l10n.videoEditorSocialStickerCrew,
+          ]),
+        );
+        expect(
+          find.text(
+            l10n.videoEditorSocialStickerCrewMore(
+              l10n.videoEditorSocialStickerCrewSampleFirst,
+              l10n.videoEditorSocialStickerCrewSampleSecond,
+              2,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('a tap on the crew pops its kind', (tester) async {
+        final popped = await pump(tester);
+
+        await tester.tap(find.text(l10n.videoEditorSocialStickerCrew));
+        await tester.pumpAndSettle();
+
+        expect(popped, equals([SocialStickerKind.crew]));
       });
     });
   });

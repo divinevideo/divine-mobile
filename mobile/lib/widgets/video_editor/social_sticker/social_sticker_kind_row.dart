@@ -31,6 +31,20 @@ class SocialStickerKindRow extends StatelessWidget {
         kind: SocialStickerKind.mention,
         name: l10n.videoEditorSocialStickerMentionSample,
       ),
+      // Four people, so the sample shows how a crew counts the rest; only the
+      // first two are named on it.
+      SocialStickerData(
+        kind: SocialStickerKind.crew,
+        people: [
+          for (final (index, name) in [
+            l10n.videoEditorSocialStickerCrewSampleFirst,
+            l10n.videoEditorSocialStickerCrewSampleSecond,
+            l10n.videoEditorSocialStickerCrewSampleFirst,
+            l10n.videoEditorSocialStickerCrewSampleSecond,
+          ].indexed)
+            SocialStickerPerson(pubkey: '$index', name: name),
+        ],
+      ),
       SocialStickerData(
         kind: SocialStickerKind.hashtag,
         hashtag: l10n.videoEditorSocialStickerHashtagSample,

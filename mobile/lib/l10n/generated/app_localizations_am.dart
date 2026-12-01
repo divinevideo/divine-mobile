@@ -2005,6 +2005,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'የምላሽ ተለጣፊ፣ ይህ ቪዲዮ የሚመልሰውን ይከፍታል';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'የቡድን ተለጣፊ፣ በዚህ ቪዲዮ ውስጥ ያሉትን ያሳያል';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'በዚህ ቪዲዮ ውስጥ';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11887,6 +11894,54 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'ቡድን';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'ከ$first እና $second ጋር';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'ከ$first፣ $second +$others ጋር',
+      one: 'ከ$first፣ $second +$others ጋር',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ሀና';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ዳዊት';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ሰው ያክሉ';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameን ያስወግዱ';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'ቢያንስ ሁለት ሰዎችን ያክሉ።';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'አንድ ተለጣፊ ከዚህ በላይ ሰዎችን መያዝ አይችልም።';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'በላዩ ላይ ያሉት ሁሉ በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'ሃሽታግ ይጻፉ';

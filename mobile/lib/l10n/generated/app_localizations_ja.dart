@@ -1893,6 +1893,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoStickerReplySemanticLabel => '返信ステッカー、この動画の返信先を開きます';
 
   @override
+  String get videoStickerCrewSemanticLabel => '仲間ステッカー、この動画に出ている人を表示します';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'この動画に出ている人';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11595,6 +11601,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerMentionNote => '投稿でメンションされ、通知が届きます。';
+
+  @override
+  String get videoEditorSocialStickerCrew => '仲間';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return '$firstと$secondと一緒に';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: '$first、$secondほか$others人と一緒に',
+      one: '$first、$secondほか$others人と一緒に',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ハナ';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ソラ';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'メンバーを追加';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameを外す';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '2人以上追加してください。';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '1つのステッカーにはこれ以上追加できません。';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '全員が投稿でメンションされ、通知が届きます。';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'ハッシュタグを入力';

@@ -1908,6 +1908,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoStickerReplySemanticLabel => '回复贴纸，打开这个视频回复的内容';
 
   @override
+  String get videoStickerCrewSemanticLabel => '伙伴贴纸，显示这个视频里有谁';
+
+  @override
+  String get videoStickerCrewSheetTitle => '视频里的人';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11478,6 +11484,52 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerMentionNote => '对方会在你的帖子中被提及，并收到通知。';
+
+  @override
+  String get videoEditorSocialStickerCrew => '伙伴';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return '和$first、$second一起';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: '和$first、$second及其他$others人一起',
+      one: '和$first、$second及其他$others人一起',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => '小雨';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => '阿杰';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => '添加成员';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '移除$name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '至少添加两个人。';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '一个贴纸最多只能放这么多人。';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '上面的每个人都会在你的帖子中被提及，并收到通知。';
 
   @override
   String get videoEditorSocialStickerHashtagHint => '输入话题标签';

@@ -2031,6 +2031,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pelekat balasan, membuka apa yang dibalas oleh video ini';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Pelekat kumpulan, menunjukkan siapa yang ada dalam video ini';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Dalam video ini';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12161,6 +12168,55 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Mereka disebut dalam siaran anda dan menerima pemberitahuan.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Kumpulan';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'bersama $first dan $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'bersama $first, $second +$others',
+      one: 'bersama $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Aisyah';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Hafiz';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Tambah seseorang';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Buang $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Tambah sekurang-kurangnya dua orang.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Satu pelekat tidak boleh memuatkan lebih ramai orang lagi.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Semua orang di dalamnya disebut dalam siaran anda dan menerima pemberitahuan.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Taip hashtag';

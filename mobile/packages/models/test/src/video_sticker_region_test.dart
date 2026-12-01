@@ -551,6 +551,103 @@ void main() {
       });
     });
 
+    group('crew', () {
+      const anna =
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+      const tom =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
+      List<String> tag(String target, String label) => [
+        'sticker',
+        'crew',
+        target,
+        '0.5 0.5 0.4 0.1',
+        '0',
+        '',
+        '',
+        '',
+        label,
+      ];
+
+      test('publishes every pubkey in full and a name for each', () {
+        const region = VideoStickerRegion(
+          kind: VideoStickerKind.crew,
+          target: '$_pubkey $anna $tom',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.4,
+          height: 0.1,
+          label: 'Lia\nAnna\nTom',
+        );
+
+        expect(
+          region.toTag(),
+          equals(tag('$_pubkey $anna $tom', 'Lia\nAnna\nTom')),
+        );
+        expect(VideoStickerRegion.fromTag(region.toTag()), equals(region));
+        expect(region.crewPubkeys, equals([_pubkey, anna, tom]));
+      });
+
+      test('reads its pubkeys in lower case, however they are spaced', () {
+        final region = VideoStickerRegion.fromTag(
+          tag(' ${anna.toUpperCase()}  \t$tom ', 'Anna\nTom'),
+        );
+
+        expect(region?.target, equals('$anna $tom'));
+        expect(region?.crewPubkeys, equals([anna, tom]));
+      });
+
+      test('drops a crew of too few, too many or repeated people', () {
+        final eleven = [
+          for (var i = 0; i <= VideoStickerRegion.maxCrewSize; i++)
+            i.toRadixString(16) * 64,
+        ];
+
+        expect(VideoStickerRegion.fromTag(tag(anna, 'Anna')), isNull);
+        expect(
+          VideoStickerRegion.fromTag(
+            tag(eleven.join(' '), List.filled(eleven.length, 'x').join('\n')),
+          ),
+          isNull,
+        );
+        expect(
+          VideoStickerRegion.fromTag(tag('$anna $anna', 'Anna\nAnna')),
+          isNull,
+        );
+      });
+
+      test('drops a crew naming someone by anything but a hex pubkey', () {
+        expect(
+          [
+            tag('$anna npub1notahexkey', 'Anna\nTom'),
+            tag('$anna ${tom.substring(8)}', 'Anna\nTom'),
+            tag('$anna,$tom', 'Anna\nTom'),
+          ].map(VideoStickerRegion.fromTag),
+          everyElement(isNull),
+        );
+      });
+
+      test('drops a crew whose label does not name each of its people', () {
+        expect(
+          [
+            tag('$anna $tom', ''),
+            tag('$anna $tom', 'Anna'),
+            tag('$anna $tom', 'Anna\nTom\nLia'),
+            tag('$anna $tom', 'Anna\n '),
+            tag(
+              '$anna $tom',
+              'Anna\n${'x' * VideoStickerRegion.maxLabelLength}',
+            ),
+          ].map(VideoStickerRegion.fromTag),
+          everyElement(isNull),
+        );
+      });
+
+      test('has no pubkeys of a crew on any other kind', () {
+        expect(_link.crewPubkeys, isEmpty);
+      });
+    });
+
     group('VideoStickerKind', () {
       test('takes answers on votes, questions and prompts only', () {
         expect(

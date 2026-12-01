@@ -12,6 +12,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_crew_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_inputs.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_poll_inputs.dart';
@@ -124,6 +125,7 @@ class SocialStickerSheet extends StatelessWidget {
                 if (isTyping) preview,
                 ...switch (kind) {
                   SocialStickerKind.mention => const [SocialStickerPersonRow()],
+                  SocialStickerKind.crew => const [SocialStickerCrewFields()],
                   SocialStickerKind.hashtag => [
                     SocialStickerHashtagField(autofocus: isNew),
                   ],

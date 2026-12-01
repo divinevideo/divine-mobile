@@ -2051,6 +2051,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Reply sticker, binubuksan ang sinasagot ng video na ito';
 
   @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crew sticker, ipinapakita kung sino ang nasa video na ito';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Nasa video na ito';
+
+  @override
   String videoStickerCountdownDays(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12249,6 +12256,55 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Mamemention sila sa post mo at makakatanggap ng notification.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewTwo(String first, String second) {
+    return 'kasama sina $first at $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewMore(
+    String first,
+    String second,
+    int others,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      others,
+      locale: localeName,
+      other: 'kasama sina $first, $second +$others',
+      one: 'kasama sina $first, $second +$others',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Migo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Magdagdag ng tao';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Alisin si $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Magdagdag ng hindi bababa sa dalawang tao.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Hanggang dito lang ang kaya ng isang sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Mamemention silang lahat sa post mo at makakatanggap ng notification.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Mag-type ng hashtag';

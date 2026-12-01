@@ -1437,6 +1437,14 @@
   "@videoStickerReplySemanticLabel": {
     "description": "Screen reader label for the button over a reply sticker on a playing video; tapping it opens the comment or video this video replies to."
   },
+  "videoStickerCrewSemanticLabel": "Crew sticker, shows who's in this video",
+  "@videoStickerCrewSemanticLabel": {
+    "description": "Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names."
+  },
+  "videoStickerCrewSheetTitle": "In this video",
+  "@videoStickerCrewSheetTitle": {
+    "description": "Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons."
+  },
   "videoStickerCountdownDays": "{count, plural, =1{{count} day} other{{count} days}}",
   "@videoStickerCountdownDays": {
     "description": "The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.",
@@ -9827,6 +9835,76 @@
   "videoEditorSocialStickerMentionNote": "They're mentioned in your post and get a notification.",
   "@videoEditorSocialStickerMentionNote": {
     "description": "Help line in the mention sticker sheet: placing the sticker mentions the person in the post, which notifies them."
+  },
+  "videoEditorSocialStickerCrew": "Crew",
+  "@videoEditorSocialStickerCrew": {
+    "description": "Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it."
+  },
+  "videoEditorSocialStickerCrewTwo": "with {first} and {second}",
+  "@videoEditorSocialStickerCrewTwo": {
+    "description": "Text on a crew sticker naming exactly two people, after their stacked avatars. Lowercase start, like a caption; the names are the people's display names.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "second": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewMore": "{others, plural, =1{with {first}, {second} +{others}} other{with {first}, {second} +{others}}}",
+  "@videoEditorSocialStickerCrewMore": {
+    "description": "Text on a crew sticker naming three or more people: the first two names, then a plus sign and how many more people are on it, such as \"with Anna, Tom +2\". Lowercase start, like a caption. Languages that write the count out may inflect it per plural form.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "second": {
+        "type": "String",
+        "example": "Tom"
+      },
+      "others": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewSampleFirst": "Anna",
+  "@videoEditorSocialStickerCrewSampleFirst": {
+    "description": "Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language."
+  },
+  "videoEditorSocialStickerCrewSampleSecond": "Tom",
+  "@videoEditorSocialStickerCrewSampleSecond": {
+    "description": "Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first."
+  },
+  "videoEditorSocialStickerCrewAdd": "Add someone",
+  "@videoEditorSocialStickerCrewAdd": {
+    "description": "Row in the crew sticker sheet that opens the people search to add one more person to the sticker."
+  },
+  "videoEditorSocialStickerCrewRemove": "Remove {name}",
+  "@videoEditorSocialStickerCrewRemove": {
+    "description": "Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewMinimum": "Add at least two people.",
+  "@videoEditorSocialStickerCrewMinimum": {
+    "description": "Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two."
+  },
+  "videoEditorSocialStickerCrewFull": "That's as many people as one sticker can hold.",
+  "@videoEditorSocialStickerCrewFull": {
+    "description": "Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled."
+  },
+  "videoEditorSocialStickerCrewNote": "Everyone on it is mentioned in your post and gets a notification.",
+  "@videoEditorSocialStickerCrewNote": {
+    "description": "Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them."
   },
   "videoEditorSocialStickerHashtagHint": "Type a hashtag",
   "@videoEditorSocialStickerHashtagHint": {

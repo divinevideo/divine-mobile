@@ -16,6 +16,8 @@ import 'package:openvine/models/video_reply_context.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:pro_image_editor/pro_image_editor.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 const _pubkey =
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
 
@@ -75,6 +77,18 @@ void main() {
             prompt: 'Show your desk',
             hashtag: 'desksetup',
             chainRoot: '34236:$_pubkey:desk-1',
+          ),
+          SocialStickerData(
+            kind: SocialStickerKind.crew,
+            style: InfoStickerStyle.brand,
+            people: [
+              SocialStickerPerson(
+                pubkey: testPubkeyFromSeed(1),
+                name: 'Anna',
+                pictureUrl: 'https://divine.video/anna.jpg',
+              ),
+              SocialStickerPerson(pubkey: testPubkeyFromSeed(2), name: 'Tom'),
+            ],
           ),
         ];
 
@@ -786,6 +800,135 @@ void main() {
       });
     });
 
+    group('crew', () {
+      final anna = testPubkeyFromSeed(1);
+      final tom = testPubkeyFromSeed(2);
+      final lia = testPubkeyFromSeed(3);
+
+      SocialStickerPerson person(String pubkey, [String name = 'Someone']) =>
+          SocialStickerPerson(pubkey: pubkey, name: name);
+
+      SocialStickerData crew(List<SocialStickerPerson> people) =>
+          SocialStickerData(kind: SocialStickerKind.crew, people: people);
+
+      UserProfile profile(
+        String pubkey, {
+        String? displayName,
+        String? picture,
+      }) => UserProfile(
+        pubkey: pubkey,
+        name: 'handle',
+        displayName: displayName,
+        picture: picture,
+        rawData: const {},
+        createdAt: DateTime(2026),
+        eventId: 'event',
+      );
+
+      test('names each person by their name, with their avatar', () {
+        final sticker = SocialStickerData.crewOf([
+          profile(anna, displayName: 'Anna', picture: ' https://a.jpg '),
+          profile(tom, displayName: 'Tom'),
+        ]);
+
+        expect(sticker.kind, equals(SocialStickerKind.crew));
+        expect(
+          sticker.people,
+          equals([
+            SocialStickerPerson(
+              pubkey: anna,
+              name: 'Anna',
+              pictureUrl: 'https://a.jpg',
+            ),
+            SocialStickerPerson(pubkey: tom, name: 'Tom'),
+          ]),
+        );
+      });
+
+      test('keeps a name on one line and cuts a long one short', () {
+        final person = SocialStickerPerson.of(
+          profile(anna, displayName: 'Anna\nvon  ${'Berg' * 10}'),
+        );
+
+        expect(person.name, isNot(contains('\n')));
+        expect(
+          person.name.length,
+          equals(SocialStickerPerson.maxNameLength),
+        );
+        expect(person.name, startsWith('Anna von Berg'));
+        expect(person.name, endsWith('…'));
+      });
+
+      test('needs two to ten different people to be placed', () {
+        final eleven = [
+          for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize + 1; seed++)
+            person(testPubkeyFromSeed(seed)),
+        ];
+
+        expect(crew([person(anna)]).isComplete, isFalse);
+        expect(crew([person(anna), person(anna)]).isComplete, isFalse);
+        expect(crew([person(anna), person('npub1nope')]).isComplete, isFalse);
+        expect(crew([person(anna), person(tom, ' ')]).isComplete, isFalse);
+        expect(crew([person(anna), person(tom)]).isComplete, isTrue);
+        expect(crew(eleven.take(10).toList()).isComplete, isTrue);
+        expect(crew(eleven).isComplete, isFalse);
+      });
+
+      test('is published with every pubkey in full and a name for each', () {
+        final sticker = crew([
+          person(anna.toUpperCase(), 'Anna'),
+          person(tom, 'Tom'),
+          person(lia, 'Lia'),
+        ]);
+
+        expect(sticker.tapKind, equals(VideoStickerKind.crew));
+        expect(sticker.tapTarget, equals('$anna $tom $lia'));
+        expect(sticker.tapLabel, equals('Anna\nTom\nLia'));
+
+        final region = VideoStickerRegion.fromTag(
+          VideoStickerRegion(
+            kind: sticker.tapKind,
+            target: sticker.tapTarget!,
+            centerX: 0.5,
+            centerY: 0.5,
+            width: 0.4,
+            height: 0.1,
+            label: sticker.tapLabel,
+          ).toTag(),
+        );
+
+        expect(region?.crewPubkeys, equals([anna, tom, lia]));
+        expect(region?.labelLines, equals(['Anna', 'Tom', 'Lia']));
+      });
+
+      test('is never drawn again over the frames: its avatars are not in '
+          'the tag', () {
+        final sticker = crew([person(anna, 'Anna'), person(tom, 'Tom')]);
+
+        expect(sticker.canBeRedrawn(emojiFontLoaded: true), isFalse);
+        expect(
+          SocialStickerData.ofRegion(
+            VideoStickerRegion(
+              kind: VideoStickerKind.crew,
+              target: sticker.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.1,
+              style: 'light',
+              label: sticker.tapLabel,
+            ),
+          ),
+          isNull,
+        );
+      });
+
+      test('takes a pill look, and is no interactive card', () {
+        expect(SocialStickerKind.crew.styles, equals(InfoStickerStyle.pills));
+        expect(SocialStickerKind.crew.isInteractiveCard, isFalse);
+      });
+    });
+
     group('withLyric', () {
       test('drops a blank line of lyrics', () {
         const credit = SocialStickerData(
@@ -830,6 +973,33 @@ void main() {
     );
 
     group('of', () {
+      test('mentions every person on a crew, once each', () {
+        final anna = testPubkeyFromSeed(1);
+        final credits = SocialStickerCredits.of([
+          mention,
+          _layer(
+            SocialStickerData(
+              kind: SocialStickerKind.crew,
+              people: [
+                SocialStickerPerson(pubkey: anna.toUpperCase(), name: 'Anna'),
+                const SocialStickerPerson(pubkey: _pubkey, name: 'alice'),
+              ],
+            ).toMeta(),
+          ),
+          // One person is no crew yet, and mentions no one.
+          _layer(
+            SocialStickerData(
+              kind: SocialStickerKind.crew,
+              people: [
+                SocialStickerPerson(pubkey: testPubkeyFromSeed(2), name: 'T'),
+              ],
+            ).toMeta(),
+          ),
+        ]);
+
+        expect(credits.mentionPubkeys, equals({_pubkey, anna}));
+      });
+
       test('collects the hashtags, mentioned public keys and links', () {
         final credits = SocialStickerCredits.of([
           hashtag,
