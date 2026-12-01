@@ -2785,7 +2785,9 @@ class CameraController(
      *
      * Returns the applied zoom plus the currently available range as a
      * map for the platform channel (shared contract with iOS, where the
-     * OS can silently clamp the request), or null on failure.
+     * OS can silently clamp the request), or null on failure. A zoom the
+     * lens in use cannot show, such as another lens's zoom mid-take, comes
+     * back as the nearest zoom it does show.
      */
     fun setZoomLevel(level: Float): Map<String, Double>? {
         // Without auto lens switching, use direct camera zoom
@@ -2822,18 +2824,32 @@ class CameraController(
             return zoomStateMap(clampedVirtual, virtualMinZoom, virtualMaxZoom)
         }
 
-        // Same lens: adjust native zoom directly
+        // The lens in use takes the zoom. Mid-take a lens switch would end
+        // the take, so a zoom that belongs to another lens stays here too,
+        // as close as this lens's range allows, rather than taking the other
+        // lens's ratio (on the main camera, a 3x telephoto's ratio for 3.5x
+        // is 1.17x). Either way the reply is the zoom this lens shows.
         val cam = camera ?: return null
         return try {
+            val lensRatio = currentLensZoomRatio()
             val clampedNative =
-                nativeZoom.coerceIn(minZoom, maxZoom)
+                nativeZoomOnLens(clampedVirtual, lensRatio, minZoom, maxZoom)
             cam.cameraControl.setZoomRatio(clampedNative)
             currentZoom = clampedNative
-            zoomStateMap(clampedVirtual, virtualMinZoom, virtualMaxZoom)
+            virtualCurrentZoom =
+                virtualZoomShown(clampedVirtual, lensRatio, clampedNative)
+            zoomStateMap(virtualCurrentZoom, virtualMinZoom, virtualMaxZoom)
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to set zoom level", e)
             null
         }
+    }
+
+    /** How far the lens in use is zoomed in relative to the main camera. */
+    private fun currentLensZoomRatio(): Float = when (currentLensType) {
+        "ultraWide" -> ultraWideZoomRatio
+        "telephoto" -> telephotoZoomRatio
+        else -> 1.0f
     }
 
     private fun zoomStateMap(

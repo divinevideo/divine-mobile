@@ -105,10 +105,11 @@ abstract class CameraService {
   /// Sets the zoom level.
   ///
   /// Returns the zoom level the camera actually applied, or null on
-  /// failure. The applied zoom can be lower than [value] when the OS
+  /// failure. The applied zoom can differ from [value] when the OS
   /// restricts the available zoom range at runtime (iOS clamps such
-  /// requests silently); [minZoomLevel] / [maxZoomLevel] reflect the
-  /// refreshed range after the call.
+  /// requests silently), or when the Android lens in use cannot show it;
+  /// [minZoomLevel] / [maxZoomLevel] reflect the refreshed range after the
+  /// call.
   Future<double?> setZoomLevel(double value);
 
   /// Switches between front and back camera. Returns true if successful.
