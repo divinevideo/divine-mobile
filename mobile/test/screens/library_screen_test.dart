@@ -141,6 +141,20 @@ class _GatedVideoPublishNotifier extends VideoPublishNotifier {
   }
 }
 
+/// Ends the editor session the way the real [clearAll] does, without the
+/// recorder and publish state the library does not render.
+class _SessionEndingVideoPublishNotifier extends VideoPublishNotifier {
+  int clearAllCalls = 0;
+
+  @override
+  Future<void> clearAll({bool keepAutosavedDraft = false}) {
+    clearAllCalls++;
+    return ref
+        .read(videoEditorProvider.notifier)
+        .reset(keepAutosavedDraft: true);
+  }
+}
+
 /// Lets a test move the publish flow into its preparing step, which is what
 /// puts the screen's preparing overlay up.
 class _PreparableVideoPublishNotifier extends VideoPublishNotifier {
@@ -2147,6 +2161,134 @@ void main() {
           expect(reporter.recordedErrors, isEmpty);
         },
       );
+
+      group('keeping the session before creating a video', () {
+        final clip = DivineVideoClip(
+          id: 'selected',
+          video: EditorVideo.file('/test/selected.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: models.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          thumbnailPath: '/test/selected.jpg',
+          ghostFramePath: '/test/selected_ghost.jpg',
+        );
+        final editedAutosave = _createTestDraft().copyWith(
+          id: VideoEditorConstants.autoSaveId,
+        );
+        late List<Completer<DivineVideoDraft?>> lookups;
+        late _SessionEndingVideoPublishNotifier publish;
+
+        setUp(() {
+          lookups = [];
+          publish = _SessionEndingVideoPublishNotifier();
+          when(
+            () => mockClipLibraryService.getAllClips(),
+          ).thenAnswer((_) async => [clip]);
+          when(
+            () => mockDraftStorageService.draftExists(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) async => true);
+          // Each keep waits on its own lookup, so a test decides when the
+          // session it holds finishes.
+          when(
+            () => mockDraftStorageService.getDraftById(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) {
+            final lookup = Completer<DivineVideoDraft?>();
+            lookups.add(lookup);
+            return lookup.future;
+          });
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        Future<void> selectClip(WidgetTester tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              initialTabIndex: 1,
+              tabsMode: LibraryTabsMode.withoutSounds,
+              routed: true,
+              extraOverrides: [
+                videoPublishProvider.overrideWith(() => publish),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          BlocProvider.of<ClipsLibraryBloc>(
+              tester.element(find.byType(ClipsTab)),
+            )
+            ..add(const ClipsLibraryEnterSelectionMode())
+            ..add(ClipsLibraryToggleSelection(clip));
+          await tester.pumpAndSettle();
+        }
+
+        // The first tap's clear ended the session the second tap was still
+        // keeping, which reached Crashlytics as a StateError.
+        testWidgets('a second tap neither keeps the session twice nor '
+            'reports', (tester) async {
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          for (final lookup in lookups.toList()) {
+            lookup.complete(editedAutosave);
+            await tester.pumpAndSettle();
+          }
+
+          expect(tester.takeException(), isNull);
+          expect(reporter.recordedErrors, isEmpty);
+          verify(() => mockDraftStorageService.saveDraft(any())).called(1);
+          expect(publish.clearAllCalls, equals(1));
+        });
+
+        testWidgets('a session that ends while it is kept stops without a '
+            'report or an error', (tester) async {
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          // An account switch resets the editor the same way.
+          await ProviderScope.containerOf(
+            tester.element(find.byType(LibraryScreen)),
+          ).read(videoEditorProvider.notifier).reset(keepAutosavedDraft: true);
+          lookups.single.complete(editedAutosave);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(reporter.recordedErrors, isEmpty);
+          expect(find.text(en.videoMetadataFailedToSaveSnackbar), findsNothing);
+          verifyNever(() => mockDraftStorageService.saveDraft(any()));
+          expect(publish.clearAllCalls, isZero);
+        });
+
+        testWidgets('a draft store failure says so and keeps the session', (
+          tester,
+        ) async {
+          when(
+            () => mockDraftStorageService.saveDraft(any()),
+          ).thenAnswer((_) async => throw const FileSystemException('full'));
+          await selectClip(tester);
+
+          await tester.tap(find.text(en.libraryCreateVideo(1)));
+          await tester.pump();
+          lookups.single.complete(editedAutosave);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(
+            find.text(en.videoMetadataFailedToSaveSnackbar),
+            findsOneWidget,
+          );
+          expect(publish.clearAllCalls, isZero);
+          expect(reporter.recordedErrors, isEmpty);
+        });
+      });
 
       // The category flows chain several sheets, so they are the longest-lived
       // detached work on this screen. Whatever one of them throws must reach
