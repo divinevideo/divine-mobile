@@ -2,7 +2,8 @@
 // ABOUTME: Pins the vanish-source priming that keeps #8208 from regressing
 // ABOUTME: and the contact-list flush when relays come back (#8331), and
 // ABOUTME: that a disposed container's curated-list sync stays quiet (#10288),
-// ABOUTME: and that a series append drops the repository's cached series.
+// ABOUTME: and that a series append drops the repository's cached series,
+// ABOUTME: and that an event's guest list hides who the viewer cannot see.
 
 import 'dart:async';
 import 'dart:convert';
@@ -48,6 +49,7 @@ import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_responses_repository/video_responses_repository.dart'
     show RepliesCuration;
@@ -218,6 +220,62 @@ void main() {
         engine: ContentPolicyEngine.defaultRules(),
       );
       expect(filter(author, rootAuthorPubkey: owner), isTrue);
+    });
+  });
+
+  group('rsvpRepositoryProvider', () {
+    test('leaves out who the viewer muted and who blocked them', () async {
+      final viewer = 'a' * 64;
+      final friend = 'd' * 64;
+      final muted = 'e' * 64;
+      final blockedUs = '2' * 64;
+      final address = '31923:${'3' * 64}:skate-1';
+      final client = _MockNostrClient();
+      final auth = _MockAuthService();
+      final blocks = _MockBlocklistRepository();
+      when(() => auth.currentPublicKeyHex).thenReturn(viewer);
+      when(() => blocks.currentState).thenReturn(
+        ContentPolicyState(
+          currentUserPubkey: viewer,
+          mutedPubkeys: {muted},
+          blockedPubkeys: const {},
+          pubkeysBlockingUs: {blockedUs},
+          pubkeysMutingUs: const {},
+        ),
+      );
+      Event rsvp(String pubkey) => Event.fromJson({
+        'id': pubkey,
+        'pubkey': pubkey,
+        'created_at': 1000,
+        'kind': RsvpRepository.rsvpKind,
+        'tags': [
+          ['a', address],
+          ['d', address],
+          ['status', 'accepted'],
+        ],
+        'content': '',
+        'sig': '',
+      });
+      when(() => client.queryEvents(any())).thenAnswer(
+        (_) async => [rsvp(friend), rsvp(muted), rsvp(blockedUs)],
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(auth),
+          nostrServiceProvider.overrideWithValue(client),
+          contentBlocklistRepositoryProvider.overrideWithValue(blocks),
+          contentPolicyEngineProvider.overrideWithValue(
+            ContentPolicyEngine.defaultRules(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final attendance = await container
+          .read(rsvpRepositoryProvider)
+          .fetchAttendance(address);
+
+      expect(attendance.going, equals([friend]));
     });
   });
 

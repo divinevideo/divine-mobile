@@ -70,6 +70,7 @@ void main() {
   late String? pubkey;
   late String? signAs;
   late int now;
+  late RsvpBlockFilter? blockFilter;
 
   setUpAll(() {
     registerFallbackValue(<Filter>[]);
@@ -83,11 +84,13 @@ void main() {
     pubkey = _viewer;
     signAs = null;
     now = 1500;
+    blockFilter = null;
   });
 
   RsvpRepository repository() => RsvpRepository(
     nostrClient: nostrClient,
     currentPubkey: () => pubkey,
+    blockFilter: blockFilter,
     now: () => now,
     signEvent:
         ({
@@ -270,6 +273,31 @@ void main() {
       expect(own.kinds, equals([RsvpRepository.rsvpKind]));
       expect(own.authors, equals([_viewer]));
       expect(own.d, equals([_address]));
+    });
+
+    test('leaves out and does not count those the viewer cannot see', () async {
+      final friend = _hex(10);
+      final blocked = _hex(11);
+      blockFilter = {blocked}.contains;
+      stubRsvps([
+        _rsvp(friend, 'accepted'),
+        _rsvp(blocked, 'accepted', createdAt: 1200),
+      ]);
+
+      final attendance = await repository().fetchAttendance(_address);
+
+      expect(attendance.going, equals([friend]));
+      expect(attendance.count, equals(1));
+    });
+
+    test('keeps the viewer coming whatever the block filter says', () async {
+      blockFilter = (_) => true;
+      stubRsvps([_rsvp(_viewer, 'accepted')]);
+
+      final attendance = await repository().fetchAttendance(_address);
+
+      expect(attendance.going, equals([_viewer]));
+      expect(attendance.isGoing, isTrue);
     });
 
     test('breaks a tie between versions by the lower id', () async {

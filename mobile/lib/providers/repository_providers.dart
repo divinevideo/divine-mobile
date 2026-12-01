@@ -160,13 +160,15 @@ final pollRepositoryProvider = Provider<PollRepository>((ref) {
 });
 
 /// The calendar events RSVP stickers point to and the RSVPs on them, read
-/// and published through the app's relays as the signed-in account.
+/// and published through the app's relays as the signed-in account. Who is
+/// coming leaves out the accounts the content policy hides, as comments do.
 final rsvpRepositoryProvider = Provider<RsvpRepository>((ref) {
   final authService = ref.watch(authServiceProvider);
   return RsvpRepository(
     nostrClient: ref.watch(nostrServiceProvider),
     signEvent: authService.createAndSignEvent,
     currentPubkey: () => authService.currentPublicKeyHex,
+    blockFilter: createBlockedAuthorFilter(ref),
   );
 });
 

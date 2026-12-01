@@ -19,6 +19,10 @@ typedef RsvpEventSigner =
       int? createdAt,
     });
 
+/// Whether the account with hex public key `pubkey` is hidden from the
+/// viewer, because they blocked or muted it, or it blocked them.
+typedef RsvpBlockFilter = bool Function(String pubkey);
+
 /// A calendar event or an RSVP that could not be read, signed or sent.
 class RsvpException implements Exception {
   /// Creates the exception.
@@ -44,20 +48,24 @@ class RsvpException implements Exception {
 class RsvpRepository {
   /// Creates the repository, reading and publishing through [nostrClient],
   /// signing with [signEvent] as the account [currentPubkey] names. [now] is
-  /// the Nostr time a replacement is stamped after.
+  /// the Nostr time a replacement is stamped after. Those [blockFilter]
+  /// hides are left out of who is coming.
   RsvpRepository({
     required NostrClient nostrClient,
     required RsvpEventSigner signEvent,
     required String? Function() currentPubkey,
+    RsvpBlockFilter? blockFilter,
     int Function() now = NostrTimestamp.now,
   }) : _nostrClient = nostrClient,
        _signEvent = signEvent,
        _currentPubkey = currentPubkey,
+       _blockFilter = blockFilter,
        _now = now;
 
   final NostrClient _nostrClient;
   final RsvpEventSigner _signEvent;
   final String? Function() _currentPubkey;
+  final RsvpBlockFilter? _blockFilter;
   final int Function() _now;
 
   /// The kind of an RSVP.
@@ -109,7 +117,8 @@ class RsvpRepository {
   }
 
   /// Who is coming to the calendar event at [address], and what the viewer
-  /// said. A read no relay answered in time finds no one.
+  /// said. A read no relay answered in time finds no one. Accounts the
+  /// block filter hides are left out, so they are not counted either.
   ///
   /// Throws an [ArgumentError] if [address] is no calendar event's.
   Future<RsvpAttendance> fetchAttendance(String address) async {
@@ -149,6 +158,7 @@ class RsvpRepository {
         latest.values
             .where((rsvp) => rsvp.status == RsvpStatus.accepted)
             .map((rsvp) => rsvp.event)
+            .where((event) => event.pubkey == viewer || !_isHidden(event))
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return RsvpAttendance(
@@ -266,6 +276,8 @@ class RsvpRepository {
       );
     }
   }
+
+  bool _isHidden(Event event) => _blockFilter?.call(event.pubkey) ?? false;
 
   /// What [event] says about coming to [address], or `null` when it is no
   /// RSVP to it.
