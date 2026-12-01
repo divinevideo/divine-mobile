@@ -287,6 +287,18 @@ void main() {
 
         expect(QuestDay.fromJson(day), isNull);
       });
+
+      test('rejects day numbers outside the quest calendar', () {
+        final day = _days(loadFixtureMap('progress_active.json')).first;
+
+        for (final number in [0, 31]) {
+          expect(
+            QuestDay.fromJson({...day, 'day': number}),
+            isNull,
+            reason: 'day $number',
+          );
+        }
+      });
     });
     group('immutability', () {
       Map<String, Object?> dayWithParams() => {

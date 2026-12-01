@@ -22,9 +22,6 @@ enum QuestStatus {
   notEligible,
 }
 
-/// The number of days in the quest calendar.
-const int questDayCount = 30;
-
 const _questWindowDays = 45;
 
 /// An account's 30 Days of Divine progress, as the quest service reports it.

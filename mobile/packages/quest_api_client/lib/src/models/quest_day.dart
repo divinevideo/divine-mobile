@@ -2,6 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:meta/meta.dart';
 import 'package:quest_api_client/src/wire.dart';
 
+/// The number of days in the quest calendar.
+const int questDayCount = 30;
+
 /// Where a day stands for the account.
 enum QuestDayState {
   /// Not unlocked yet.
@@ -110,7 +113,8 @@ class QuestDay extends Equatable {
     final questId = json['questId'];
     final confirmation = _confirmationFromWire(json['confirmation']);
     final state = _stateFromWire(json['state']);
-    if (day is! int || questId is! String || questId.isEmpty) return null;
+    if (day is! int || day < 1 || day > questDayCount) return null;
+    if (questId is! String || questId.isEmpty) return null;
     final params = json['params'];
     return QuestDay._(
       day: day,
