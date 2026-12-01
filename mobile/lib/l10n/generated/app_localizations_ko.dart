@@ -1881,6 +1881,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return '플레이리스트 스티커, $title 열기';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '멘션 스티커, 프로필 열기';
 
   @override
@@ -8921,6 +8926,75 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => '카메라 옵션 숨기기';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => '카메라 설정 열기';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => '설정';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => '카메라 설정';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => '노출';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => '밝기';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => '노출 고정';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint => '클립마다 밝기를 똑같이 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => '초점';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => '초점 고정';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint => '초점을 현재 거리에 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => '화이트 밸런스';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => '조명';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => '자동';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => '백열등';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => '형광등';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => '주광';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => '흐림';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel => '화이트 밸런스 고정';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      '클립마다 색감을 똑같이 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      '자동일 때만 사용할 수 있어요';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => '모두 초기화';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      '카메라를 뒤집거나 닫으면 모두 자동으로 돌아가요.';
+
+  @override
   String get videoRecorderStabilizationLabel => '흔들림 보정';
 
   @override
@@ -11572,6 +11646,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => '아직 웹 주소가 아니에요.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => '플레이리스트';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => '내 레시피 모음';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => '제목';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      '공개 목록 중 하나를 골라 주세요. 시청자가 스티커를 탭하면 목록이 열려요.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '아직 공개 목록이 없어요. 프로필에서 공개로 설정한 목록이 여기에 표시돼요.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '비공개 목록은 시청자에게 보이지 않아요. 여기서 고르려면 프로필에서 목록을 공개로 바꿔 주세요.';
 
   @override
   String get videoEditorInteractiveStickersTitle => '인터랙티브';

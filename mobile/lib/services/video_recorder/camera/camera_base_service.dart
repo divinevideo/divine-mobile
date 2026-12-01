@@ -4,6 +4,8 @@
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -105,10 +107,11 @@ abstract class CameraService {
   /// Sets the zoom level.
   ///
   /// Returns the zoom level the camera actually applied, or null on
-  /// failure. The applied zoom can be lower than [value] when the OS
+  /// failure. The applied zoom can differ from [value] when the OS
   /// restricts the available zoom range at runtime (iOS clamps such
-  /// requests silently); [minZoomLevel] / [maxZoomLevel] reflect the
-  /// refreshed range after the call.
+  /// requests silently), or when the Android lens in use cannot show it;
+  /// [minZoomLevel] / [maxZoomLevel] reflect the refreshed range after the
+  /// call.
   Future<double?> setZoomLevel(double value);
 
   /// Switches between front and back camera. Returns true if successful.
@@ -116,6 +119,16 @@ abstract class CameraService {
 
   /// Sets the video stabilization mode. Returns true if applied.
   Future<bool> setVideoStabilizationMode(DivineVideoStabilizationMode mode);
+
+  /// Applies exposure compensation, the exposure, focus and white balance
+  /// locks, and the white balance mode. The camera clamps what it cannot do,
+  /// so read the applied values from [pictureSettings]. Returns true if
+  /// applied.
+  Future<bool> setPictureSettings(CameraPictureSettings settings);
+
+  /// Reads [pictureSettings] and [pictureCapabilities] from the camera in use
+  /// again: a zoom that changes lens can bind another camera unreported.
+  Future<void> refreshPictureSettings();
 
   /// Switches to a specific camera lens. Returns true if successful.
   Future<bool> setLens(DivineCameraLens lens);
@@ -199,6 +212,15 @@ abstract class CameraService {
 
   /// Whether the active camera supports video stabilization beyond off.
   bool get isVideoStabilizationSupported;
+
+  /// The exposure, lock and white balance values the camera applies.
+  ///
+  /// A tap to focus releases the focus and exposure locks, and a flip
+  /// between front and back puts every value back to auto.
+  CameraPictureSettings get pictureSettings;
+
+  /// Which picture settings the active camera supports.
+  CameraPictureCapabilities get pictureCapabilities;
 
   /// Metadata for the currently active camera lens.
   /// Returns null if metadata is not available.

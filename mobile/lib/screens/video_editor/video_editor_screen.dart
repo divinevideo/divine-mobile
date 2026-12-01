@@ -953,7 +953,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
         if (person == null || !mounted) return null;
         initial = SocialStickerData.mentionOf(person);
-      case SocialStickerKind.hashtag || SocialStickerKind.link:
+      case SocialStickerKind.hashtag ||
+          SocialStickerKind.link ||
+          SocialStickerKind.playlist:
         initial = SocialStickerData(kind: kind);
       case SocialStickerKind.soundCredit:
         final first = soundCredits.firstOrNull;

@@ -3475,6 +3475,12 @@ abstract class AppLocalizations {
   /// **'Link sticker, opens {url}'**
   String videoStickerLinkSemanticLabel(String url);
 
+  /// Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist sticker, opens {title}'**
+  String videoStickerPlaylistSemanticLabel(String title);
+
   /// Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile.
   ///
   /// In en, this message translates to:
@@ -15657,6 +15663,138 @@ abstract class AppLocalizations {
   /// **'Hide camera options'**
   String get videoRecorderRailHideOptionsLabel;
 
+  /// Screen-reader label and tooltip of the gear button on the recorder's unfolded control rail. It opens the camera settings page with exposure, focus and white balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Open camera settings'**
+  String get videoRecorderOpenCameraSettingsLabel;
+
+  /// Short visible name of the gear button that opens the camera settings, shown next to its icon while the recorder's control rail is unfolded.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get videoRecorderRailCameraSettingsLabel;
+
+  /// Title of the camera settings page, which lies over the live camera in the recorder.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera settings'**
+  String get videoRecorderCameraSettingsTitle;
+
+  /// Section header on the camera settings page above the brightness slider and the exposure lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Exposure'**
+  String get videoRecorderCameraSettingsExposureSection;
+
+  /// Label of the slider that makes the camera picture brighter or darker (exposure compensation). The value shows as a signed number like +0.7.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightness'**
+  String get videoRecorderCameraSettingsBrightnessLabel;
+
+  /// Switch on the camera settings page that holds the camera's brightness at its current values.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock exposure'**
+  String get videoRecorderCameraSettingsExposureLockLabel;
+
+  /// Supporting line under the exposure lock switch. A Divine video is made of several short clips.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the brightness the same from clip to clip'**
+  String get videoRecorderCameraSettingsExposureLockHint;
+
+  /// Section header on the camera settings page above the focus lock.
+  ///
+  /// In en, this message translates to:
+  /// **'Focus'**
+  String get videoRecorderCameraSettingsFocusSection;
+
+  /// Switch on the camera settings page that holds the camera's focus at its current distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock focus'**
+  String get videoRecorderCameraSettingsFocusLockLabel;
+
+  /// Supporting line under the focus lock switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the focus at its current distance'**
+  String get videoRecorderCameraSettingsFocusLockHint;
+
+  /// Section header on the camera settings page above the light slider and the white balance lock. Use the usual photography term.
+  ///
+  /// In en, this message translates to:
+  /// **'White balance'**
+  String get videoRecorderCameraSettingsWhiteBalanceSection;
+
+  /// Label of the slider that picks which kind of light the scene is lit by (white balance preset): Auto, light bulb, fluorescent, daylight or cloudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get videoRecorderCameraSettingsLightLabel;
+
+  /// White balance preset: the camera picks the white balance itself. Shown as the value of the light slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get videoRecorderWhiteBalanceAuto;
+
+  /// White balance preset for warm indoor light from ordinary light bulbs (tungsten, about 3200 K).
+  ///
+  /// In en, this message translates to:
+  /// **'Light bulb'**
+  String get videoRecorderWhiteBalanceIncandescent;
+
+  /// White balance preset for fluorescent tube light (about 4000 K).
+  ///
+  /// In en, this message translates to:
+  /// **'Fluorescent'**
+  String get videoRecorderWhiteBalanceFluorescent;
+
+  /// White balance preset for direct sunlight (about 5500 K).
+  ///
+  /// In en, this message translates to:
+  /// **'Daylight'**
+  String get videoRecorderWhiteBalanceDaylight;
+
+  /// White balance preset for overcast daylight (about 6500 K).
+  ///
+  /// In en, this message translates to:
+  /// **'Cloudy'**
+  String get videoRecorderWhiteBalanceCloudy;
+
+  /// Switch on the camera settings page that holds the camera's automatic white balance at its current values.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock white balance'**
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel;
+
+  /// Supporting line under the white balance lock switch while the light slider is on Auto.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the colors the same from clip to clip'**
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint;
+
+  /// Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Works with Auto only'**
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
+
+  /// Button at the end of the camera settings page that puts every value back to automatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all'**
+  String get videoRecorderCameraSettingsResetLabel;
+
+  /// Note at the end of the camera settings page: the values are not kept.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything goes back to auto when you flip the camera or close the recorder.'**
+  String get videoRecorderCameraSettingsFootnote;
+
   /// No description provided for @videoRecorderStabilizationLabel.
   ///
   /// In en, this message translates to:
@@ -20690,6 +20828,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That\'s not a web address yet.'**
   String get videoEditorSocialStickerLinkInvalid;
+
+  /// Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get videoEditorSocialStickerPlaylist;
+
+  /// Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos.
+  ///
+  /// In en, this message translates to:
+  /// **'All my recipes'**
+  String get videoEditorSocialStickerPlaylistSample;
+
+  /// Label of the field for the title a playlist sticker shows; it starts as the picked list's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get videoEditorSocialStickerPlaylistTitleHint;
+
+  /// Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one of your public lists. Viewers tap the sticker to open it.'**
+  String get videoEditorSocialStickerPlaylistNote;
+
+  /// Shown in the playlist sticker sheet when the creator has no video lists at all to point to.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists yet. Lists you make public on your profile show up here.'**
+  String get videoEditorSocialStickerPlaylistEmpty;
+
+  /// Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can\'t see private lists. Make one public on your profile to pick it here.'**
+  String get videoEditorSocialStickerPlaylistPrivateNote;
 
   /// Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player.
   ///

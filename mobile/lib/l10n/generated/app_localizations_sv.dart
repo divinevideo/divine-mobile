@@ -2023,6 +2023,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Spellisteklistermärke, öppnar $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Omnämnandeklistermärke, öppnar profilen';
 
@@ -9364,6 +9369,79 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Dölj kameraalternativ';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel =>
+      'Öppna kamerainställningar';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Inställningar';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Kamerainställningar';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exponering';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Ljusstyrka';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Lås exponering';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Håller ljusstyrkan lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Lås fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Håller fokus på nuvarande avstånd';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'Vitbalans';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Ljus';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Glödlampa';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Lysrör';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Dagsljus';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Molnigt';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Lås vitbalans';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Håller färgerna lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Bara med Auto';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Återställ allt';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Allt går tillbaka till auto när du vänder kameran eller stänger den.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilisering';
 
   @override
@@ -12120,6 +12198,27 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'Det är inte en webbadress än.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Spellista';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Alla mina recept';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titel';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Välj en av dina offentliga listor. Tittare trycker på klistermärket för att öppna den.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Inga offentliga listor än. Listor du gör offentliga i din profil visas här.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Tittare ser inte privata listor. Gör en offentlig i din profil för att välja den här.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktiva';

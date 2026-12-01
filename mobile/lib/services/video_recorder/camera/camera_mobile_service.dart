@@ -282,7 +282,8 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
     // No per-call log: a pinch sends one request per pointer update.
     try {
       // DivineCamera clamps the request and returns what the camera
-      // actually applied (which iOS can silently cap below the request).
+      // actually applied: iOS can silently cap it, and an Android lens
+      // reports the nearest zoom it shows.
       final applied = await _camera.setZoomLevel(value);
       if (applied != null && (applied - value).abs() > 0.01) {
         Log.debug(
@@ -359,6 +360,35 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
         category: .video,
       );
       return false;
+    }
+  }
+
+  @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async {
+    if (!_isInitialized) return false;
+    try {
+      return await _camera.setPictureSettings(settings);
+    } catch (e) {
+      Log.error(
+        '📷 Failed to set picture settings (unexpected error): $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
+      return false;
+    }
+  }
+
+  @override
+  Future<void> refreshPictureSettings() async {
+    if (!_isInitialized) return;
+    try {
+      await _camera.refreshPictureSettings();
+    } catch (e) {
+      Log.error(
+        '📷 Failed to refresh picture settings: $e',
+        name: 'CameraMobileService',
+        category: .video,
+      );
     }
   }
 
@@ -660,6 +690,13 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
   @override
   bool get isVideoStabilizationSupported =>
       _camera.state.isVideoStabilizationSupported;
+
+  @override
+  CameraPictureSettings get pictureSettings => _camera.state.pictureSettings;
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      _camera.state.pictureCapabilities;
 
   @override
   CameraLensMetadata? get currentLensMetadata =>

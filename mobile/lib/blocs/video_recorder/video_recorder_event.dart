@@ -99,6 +99,13 @@ final class VideoRecorderRemoteStateRefreshRequested
   const VideoRecorderRemoteStateRefreshRequested();
 }
 
+/// The persisted clip library changed under the open recorder by something
+/// other than its own takes, such as discarding the autosaved session, which
+/// deletes the clips only that session held.
+final class VideoRecorderLibraryChanged extends VideoRecorderEvent {
+  const VideoRecorderLibraryChanged();
+}
+
 /// Cycles flash mode `off → torch → auto → off`.
 final class VideoRecorderFlashToggled extends VideoRecorderEvent {
   const VideoRecorderFlashToggled();
@@ -372,6 +379,28 @@ final class VideoRecorderGridLinesToggled extends VideoRecorderEvent {
 /// back to flash, lens and aspect ratio.
 final class VideoRecorderActionRailToggled extends VideoRecorderEvent {
   const VideoRecorderActionRailToggled();
+}
+
+/// Opens the camera settings page over the recorder.
+final class VideoRecorderCameraSettingsOpened extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsOpened();
+}
+
+/// Closes the camera settings page.
+final class VideoRecorderCameraSettingsClosed extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsClosed();
+}
+
+/// Applies new exposure, lock and white balance values to the camera.
+///
+/// Sent on every slider tick while dragging; the latest one wins.
+final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
+  const VideoRecorderPictureSettingsChanged(this.settings);
+
+  final CameraPictureSettings settings;
+
+  @override
+  List<Object?> get props => [settings];
 }
 
 /// Turns dual-camera capture on or off: every take records the front and the

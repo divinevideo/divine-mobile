@@ -377,6 +377,11 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
 
   late int _activeTabIndex;
 
+  /// Set while "Create video" keeps and clears the old session, until the
+  /// editor it opens is on screen. A second tap in that window started a
+  /// second keep, and the first tap's clear ended the session it was keeping.
+  bool _isReplacingSession = false;
+
   /// Tabs of the current mode, in bar order. See [_libraryTabs].
   List<_LibraryTab> get _tabs => _libraryTabs(
     selectionMode: widget.selectionMode,
@@ -633,37 +638,6 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
   }) async {
     if (selectedClips.isEmpty) return;
 
-    if (!widget.selectionMode) {
-      // Keep the unfinished session before replacing it with selected clips.
-      final videoEditor = ref.read(videoEditorProvider.notifier);
-      final videoPublish = ref.read(videoPublishProvider.notifier);
-      final keptDraftId = await videoEditor.keepAutosaveAsDraft();
-      if (!mounted ||
-          !context.mounted ||
-          ModalRoute.of(context)?.isCurrent == false) {
-        if (keptDraftId != null) {
-          await videoEditor.discardKeptDraft(keptDraftId);
-        }
-        return;
-      }
-      await videoPublish.clearAll();
-      if (!mounted) return;
-
-      final clipManagerNotifier = ref.read(clipManagerProvider.notifier);
-      // Drop unreadable stills (deleted / zero-byte captures), then collapse
-      // multiple stop-motion sets into one frames clip: the frame-first
-      // editor edits a single frames list (the shape a recorder session
-      // produces), so each set's stills line up on one timeline.
-      final usableClips = [
-        for (final clip in selectedClips)
-          ?StopMotionFrameOps.sanitizedClip(clip),
-      ];
-      final merged = StopMotionFrameOps.mergeClips(usableClips);
-      for (final clip in merged != null ? [merged] : usableClips) {
-        clipManagerNotifier.insertClip(clipManagerNotifier.clips.length, clip);
-      }
-    }
-
     if (widget.selectionMode) {
       final disabledIds = widget.editorClips.map((c) => c.id).toSet();
       final newClips = selectedClips
@@ -672,20 +646,98 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
       clipsBloc.add(const ClipsLibraryClearSelection());
       if (!context.mounted) return;
       context.pop(newClips);
-    } else {
-      if (!context.mounted) return;
-      await const VideoEditorRouteData(
-        from: VideoEditorScreen.libraryOrigin,
-      ).push<void>(context);
-      // Re-sync selection with ClipManager after returning from editor.
-      if (!context.mounted) return;
-      final currentClipIds = ref
-          .read(clipManagerProvider)
-          .clips
-          .map((c) => c.id)
-          .toSet();
-      clipsBloc.add(ClipsLibraryLoadRequested(preSelectedIds: currentClipIds));
+      return;
     }
+
+    if (_isReplacingSession) return;
+    _isReplacingSession = true;
+    var replaced = false;
+    try {
+      replaced = await _replaceSessionWith(context, selectedClips);
+    } finally {
+      if (!replaced) _isReplacingSession = false;
+    }
+    if (!replaced) return;
+    if (!context.mounted) {
+      _isReplacingSession = false;
+      return;
+    }
+    final editorClosed = const VideoEditorRouteData(
+      from: VideoEditorScreen.libraryOrigin,
+    ).push<void>(context);
+    // The router opens the editor on the next frame, and until then this
+    // route is still current. Releasing after that frame, not after the
+    // editor closes, keeps the button live if the editor leaves by a route
+    // this screen never sees popped.
+    SchedulerBinding.instance.addPostFrameCallback(
+      (_) => _isReplacingSession = false,
+    );
+    await editorClosed;
+    // Re-sync selection with ClipManager after returning from editor.
+    if (!context.mounted) return;
+    final currentClipIds = ref
+        .read(clipManagerProvider)
+        .clips
+        .map((c) => c.id)
+        .toSet();
+    clipsBloc.add(ClipsLibraryLoadRequested(preSelectedIds: currentClipIds));
+  }
+
+  /// Keeps the unfinished session as a draft, then replaces it with
+  /// [selectedClips]. Returns whether the editor should open on them.
+  Future<bool> _replaceSessionWith(
+    BuildContext context,
+    List<DivineVideoClip> selectedClips,
+  ) async {
+    final videoEditor = ref.read(videoEditorProvider.notifier);
+    final videoPublish = ref.read(videoPublishProvider.notifier);
+    final String? keptDraftId;
+    try {
+      keptDraftId = await videoEditor.keepAutosaveAsDraft();
+    } on AutosaveSessionChangedException {
+      // Something else ended the session first, such as an account switch,
+      // so it is no longer this tap's to replace.
+      Log.info(
+        'Stopped creating a video: the session it was keeping ended',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return false;
+    } catch (_) {
+      // The session is still autosaved; replacing it now could lose it.
+      if (context.mounted && ModalRoute.of(context)?.isCurrent != false) {
+        _showSnackBar(
+          context,
+          label: context.l10n.videoMetadataFailedToSaveSnackbar,
+          error: true,
+        );
+      }
+      rethrow;
+    }
+    if (!mounted ||
+        !context.mounted ||
+        ModalRoute.of(context)?.isCurrent == false) {
+      if (keptDraftId != null) {
+        await videoEditor.discardKeptDraft(keptDraftId);
+      }
+      return false;
+    }
+    await videoPublish.clearAll();
+    if (!mounted) return false;
+
+    final clipManagerNotifier = ref.read(clipManagerProvider.notifier);
+    // Drop unreadable stills (deleted / zero-byte captures), then collapse
+    // multiple stop-motion sets into one frames clip: the frame-first
+    // editor edits a single frames list (the shape a recorder session
+    // produces), so each set's stills line up on one timeline.
+    final usableClips = [
+      for (final clip in selectedClips) ?StopMotionFrameOps.sanitizedClip(clip),
+    ];
+    final merged = StopMotionFrameOps.mergeClips(usableClips);
+    for (final clip in merged != null ? [merged] : usableClips) {
+      clipManagerNotifier.insertClip(clipManagerNotifier.clips.length, clip);
+    }
+    return true;
   }
 
   /// Picks videos from the device gallery and adds those shot with the

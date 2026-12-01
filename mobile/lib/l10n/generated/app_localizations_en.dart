@@ -2031,6 +2031,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Playlist sticker, opens $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Mention sticker, opens the profile';
 
@@ -9455,6 +9460,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Hide camera options';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Open camera settings';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Settings';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Camera settings';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Exposure';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Brightness';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Lock exposure';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Keeps the brightness the same from clip to clip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Lock focus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Keeps the focus at its current distance';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Light';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Auto';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Light bulb';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Fluorescent';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Daylight';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Cloudy';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Lock white balance';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Keeps the colors the same from clip to clip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Works with Auto only';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Reset all';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Everything goes back to auto when you flip the camera or close the recorder.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilization';
 
   @override
@@ -12202,6 +12279,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoEditorSocialStickerLinkInvalid =>
       'That\'s not a web address yet.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'All my recipes';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Title';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pick one of your public lists. Viewers tap the sticker to open it.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'No public lists yet. Lists you make public on your profile show up here.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Viewers can\'t see private lists. Make one public on your profile to pick it here.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';

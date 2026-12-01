@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
     show
         AudioEvent,
+        CuratedList,
         UserProfile,
         VideoStickerAudience,
         VideoStickerKind,
@@ -44,6 +45,12 @@ void main() {
             kind: SocialStickerKind.link,
             url: 'https://divine.video/',
             linkTitle: 'Divine',
+          ),
+          const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            style: InfoStickerStyle.highlight,
+            playlistAddress: '30005:$_pubkey:recipes',
+            playlistTitle: 'All my recipes',
           ),
           const SocialStickerData(
             kind: SocialStickerKind.soundCredit,
@@ -798,6 +805,120 @@ void main() {
         expect(credit.withLyric('  ').lyric, isNull);
       });
     });
+
+    group('playlist', () {
+      CuratedList list({
+        String id = 'recipes',
+        String? pubkey,
+        String name = 'All my recipes',
+        bool isPublic = true,
+        DateTime? updatedAt,
+      }) => CuratedList(
+        id: id,
+        pubkey: pubkey,
+        name: name,
+        videoEventIds: const [],
+        createdAt: DateTime.utc(2026),
+        updatedAt: updatedAt ?? DateTime.utc(2026),
+        isPublic: isPublic,
+      );
+
+      test("points to a list by its own author, or by the owner's key", () {
+        final own = SocialStickerData.playlistOf(
+          list(),
+          owner: _pubkey.toUpperCase(),
+          style: InfoStickerStyle.brand,
+        );
+        final authored = SocialStickerData.playlistOf(
+          list(pubkey: _pubkey.toUpperCase()),
+          owner: 'unused',
+        );
+
+        expect(own.playlistAddress, equals('30005:$_pubkey:recipes'));
+        expect(own.style, equals(InfoStickerStyle.brand));
+        expect(authored.playlistAddress, equals('30005:$_pubkey:recipes'));
+      });
+
+      test("shows the list's name on one line, cut to fit", () {
+        final long = SocialStickerData.playlistOf(
+          list(name: '  Every\nsingle ${'recipe ' * 10}'),
+          owner: _pubkey,
+        );
+
+        expect(long.playlistTitle, startsWith('Every single recipe'));
+        expect(
+          long.playlistTitle!.length,
+          lessThanOrEqualTo(SocialStickerData.maxPlaylistTitleLength),
+        );
+        expect(long.isComplete, isTrue);
+      });
+
+      test('publishes its list as the target and its title as the label', () {
+        final playlist = SocialStickerData.playlistOf(list(), owner: _pubkey);
+
+        expect(playlist.tapKind, equals(VideoStickerKind.playlist));
+        expect(playlist.tapTarget, equals('30005:$_pubkey:recipes'));
+        expect(playlist.tapLabel, equals('All my recipes'));
+        expect(
+          SocialStickerData.ofRegion(
+            VideoStickerRegion(
+              kind: playlist.tapKind,
+              target: playlist.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.05,
+              style: playlist.style.name,
+              label: playlist.tapLabel,
+            ),
+          ),
+          equals(playlist),
+        );
+      });
+
+      test('is not placed without a list or a title', () {
+        final playlist = SocialStickerData.playlistOf(list(), owner: _pubkey);
+
+        expect(
+          const SocialStickerData(kind: SocialStickerKind.playlist).isComplete,
+          isFalse,
+        );
+        expect(playlist.copyWith(playlistTitle: ' ').isComplete, isFalse);
+        expect(playlist.copyWith(playlistTitle: ' ').tapTarget, isNull);
+        expect(
+          const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            playlistAddress: '30000:$_pubkey:recipes',
+            playlistTitle: 'All my recipes',
+          ).isComplete,
+          isFalse,
+        );
+      });
+
+      test('offers the public lists first, the most recently changed first, '
+          'then the private ones', () {
+        final older = list(id: 'older', updatedAt: DateTime.utc(2026));
+        final newer = list(id: 'newer', updatedAt: DateTime.utc(2026, 2));
+        final private = list(
+          id: 'private',
+          isPublic: false,
+          updatedAt: DateTime.utc(2026, 3),
+        );
+        final olderPrivate = list(id: 'old-private', isPublic: false);
+
+        expect(
+          SocialStickerData.playlistChoices([
+            older,
+            olderPrivate,
+            private,
+            newer,
+          ]),
+          equals([newer, older, private, olderPrivate]),
+        );
+        expect(SocialStickerData.canPointTo(newer), isTrue);
+        expect(SocialStickerData.canPointTo(private), isFalse);
+      });
+    });
   });
 
   group(SocialStickerCredits, () {
@@ -886,6 +1007,20 @@ void main() {
         expect(credits.hashtags, equals({'desksetup'}));
         expect(credits.mentionPubkeys, isEmpty);
         expect(credits.poll, isNull);
+      });
+
+      test('adds nothing for a playlist', () {
+        final credits = SocialStickerCredits.of([
+          _layer(
+            const SocialStickerData(
+              kind: SocialStickerKind.playlist,
+              playlistAddress: '30005:$_pubkey:recipes',
+              playlistTitle: 'All my recipes',
+            ).toMeta(),
+          ),
+        ]);
+
+        expect(credits, equals(const SocialStickerCredits()));
       });
     });
 

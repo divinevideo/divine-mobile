@@ -1,5 +1,5 @@
 // ABOUTME: An area of a published video a viewer can tap: a sticker that opens
-// ABOUTME: a page, profile, hashtag, sound, place or replies, or takes answers.
+// ABOUTME: a page, profile, hashtag, list, sound, place or replies, or answers.
 
 import 'dart:math' as math;
 
@@ -18,6 +18,10 @@ enum VideoStickerKind {
 
   /// The feed of a hashtag.
   hashtag,
+
+  /// A NIP-51 video list, by its address `30005:<pubkey>:<d>`, shown by its
+  /// title. A tap opens the list.
+  playlist,
 
   /// The page of the credited sound, or of the video's own sound, the one
   /// its audio reference names, when the target is empty.
@@ -158,8 +162,9 @@ class VideoStickerRegion extends Equatable {
   /// to; for a [VideoStickerKind.reply], the hex id of the comment or video
   /// it replies to; for a poll, quiz or slider, the hex id of its poll event,
   /// or empty before it is published; for a [VideoStickerKind.prompt], the
-  /// address of the chain's first video, or empty on that video itself; and
-  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies].
+  /// address of the chain's first video, or empty on that video itself;
+  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies];
+  /// and for a [VideoStickerKind.playlist], the address of its list.
   final String target;
 
   /// The sticker's centre, as a fraction of the frame's width.
@@ -195,7 +200,7 @@ class VideoStickerRegion extends Equatable {
   /// one per line; for a poll or a quiz, its question and then its answers,
   /// one per line; for a slider, its question and then its emoji; a
   /// question's question; a prompt's prompt and then its hashtag, without
-  /// its `#`, one per line; the title of a replies sticker.
+  /// its `#`, one per line; the title of a replies sticker or a playlist.
   final String? label;
 
   /// Who may answer a prompt or replies sticker;
@@ -219,6 +224,15 @@ class VideoStickerRegion extends Equatable {
       seconds * Duration.millisecondsPerSecond,
       isUtc: true,
     );
+  }
+
+  /// The author, as lowercase hex, and the d-tag of the list a
+  /// [VideoStickerKind.playlist] opens, or `null` for any other kind.
+  ({String pubkey, String listId})? get listCoordinate {
+    if (kind != VideoStickerKind.playlist) return null;
+    final parts = target.split(':');
+    if (parts.length < 3) return null;
+    return (pubkey: parts[1], listId: parts.skip(2).join(':'));
   }
 
   /// The lines of [label], which a poll, quiz or slider shows: its question
@@ -295,8 +309,9 @@ class VideoStickerRegion extends Equatable {
   }
 
   /// The region [tag] publishes, or `null` when it is no sticker tag or
-  /// names something a viewer could not safely open, or is a poll, quiz or
-  /// slider whose label lays out no vote.
+  /// names something a viewer could not safely open, is a poll, quiz or
+  /// slider whose label lays out no vote, or a playlist without its title on
+  /// one line.
   static VideoStickerRegion? fromTag(List<String> tag) {
     if (tag.length < 5 || tag[0] != tagName) return null;
     final kind = VideoStickerKind.values.asNameMap()[tag[1]];
@@ -328,7 +343,11 @@ class VideoStickerRegion extends Equatable {
     if (!kind.isPoll && kind.takesAnswers && !_isPromptLabel(kind, label)) {
       return null;
     }
-    if (kind == VideoStickerKind.replies && !_isOneLine(label)) return null;
+    if ((kind == VideoStickerKind.replies ||
+            kind == VideoStickerKind.playlist) &&
+        !_isOneLine(label)) {
+      return null;
+    }
     final audience = kind.takesVideoAnswers
         ? _audience(tag.elementAtOrNull(9))
         : VideoStickerAudience.everyone;
@@ -404,6 +423,22 @@ class VideoStickerRegion extends Equatable {
         !dTag.contains(RegExp(r'[\u0000-\u001f\u007f]'));
   }
 
+  /// Whether [value] is the address of a video list, `30005:<pubkey>:<d>`,
+  /// the way a playlist names its list, with the pubkey in lowercase.
+  static bool isVideoListAddress(String value) {
+    final parts = value.split(':');
+    if (parts.length < 3 || value.length > maxVideoAddressLength) return false;
+    final dTag = parts.skip(2).join(':');
+    return parts[0] == videoListKind &&
+        NostrHexUtils.isValidPubkey(parts[1]) &&
+        parts[1] == parts[1].toLowerCase() &&
+        dTag.isNotEmpty &&
+        !dTag.contains(RegExp(r'[\u0000-\u001f\u007f]'));
+  }
+
+  /// The kind of a NIP-51 video list, the only one a playlist opens.
+  static const String videoListKind = '30005';
+
   /// The kinds of the addressable videos a prompt's chain can start with.
   static const Set<String> _videoKinds = {'34235', '34236'};
 
@@ -418,7 +453,8 @@ class VideoStickerRegion extends Equatable {
   /// and the year 10000, a reply only to an event id, a poll, quiz or slider
   /// by its event id, and otherwise by nothing, meaning no vote, a prompt by
   /// the address of its chain's first video, or by nothing when it is that
-  /// video, and a question or a replies sticker always by nothing.
+  /// video, a question or a replies sticker always by nothing, and a
+  /// playlist only by the address of a video list, its pubkey lowercased.
   static String? _target(VideoStickerKind kind, String raw) {
     final value = raw.trim();
     switch (kind) {
@@ -477,6 +513,15 @@ class VideoStickerRegion extends Equatable {
         return isVideoAddress(value) ? value : null;
       case VideoStickerKind.question || VideoStickerKind.replies:
         return '';
+      case VideoStickerKind.playlist:
+        final parts = value.split(':');
+        if (parts.length < 3) return null;
+        final address = [
+          parts[0],
+          parts[1].toLowerCase(),
+          ...parts.skip(2),
+        ].join(':');
+        return isVideoListAddress(address) ? address : null;
     }
   }
 

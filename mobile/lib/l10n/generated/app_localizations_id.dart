@@ -1962,6 +1962,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Stiker playlist, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Stiker sebutan, membuka profil';
 
@@ -9270,6 +9275,78 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderRailHideOptionsLabel => 'Sembunyikan opsi kamera';
 
   @override
+  String get videoRecorderOpenCameraSettingsLabel => 'Buka pengaturan kamera';
+
+  @override
+  String get videoRecorderRailCameraSettingsLabel => 'Pengaturan';
+
+  @override
+  String get videoRecorderCameraSettingsTitle => 'Pengaturan kamera';
+
+  @override
+  String get videoRecorderCameraSettingsExposureSection => 'Eksposur';
+
+  @override
+  String get videoRecorderCameraSettingsBrightnessLabel => 'Kecerahan';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockLabel => 'Kunci eksposur';
+
+  @override
+  String get videoRecorderCameraSettingsExposureLockHint =>
+      'Menjaga kecerahan tetap sama di setiap klip';
+
+  @override
+  String get videoRecorderCameraSettingsFocusSection => 'Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockLabel => 'Kunci fokus';
+
+  @override
+  String get videoRecorderCameraSettingsFocusLockHint =>
+      'Menjaga fokus di jarak saat ini';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
+
+  @override
+  String get videoRecorderCameraSettingsLightLabel => 'Cahaya';
+
+  @override
+  String get videoRecorderWhiteBalanceAuto => 'Otomatis';
+
+  @override
+  String get videoRecorderWhiteBalanceIncandescent => 'Bohlam';
+
+  @override
+  String get videoRecorderWhiteBalanceFluorescent => 'Neon';
+
+  @override
+  String get videoRecorderWhiteBalanceDaylight => 'Siang hari';
+
+  @override
+  String get videoRecorderWhiteBalanceCloudy => 'Berawan';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockLabel =>
+      'Kunci white balance';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockHint =>
+      'Menjaga warna tetap sama di setiap klip';
+
+  @override
+  String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
+      'Hanya dengan Otomatis';
+
+  @override
+  String get videoRecorderCameraSettingsResetLabel => 'Atur ulang semua';
+
+  @override
+  String get videoRecorderCameraSettingsFootnote =>
+      'Semuanya kembali ke otomatis saat kamu membalik kamera atau menutupnya.';
+
+  @override
   String get videoRecorderStabilizationLabel => 'Stabilisasi';
 
   @override
@@ -12014,6 +12091,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerLinkInvalid => 'Itu belum alamat web.';
+
+  @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resepku';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Judul';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu daftar publikmu. Penonton mengetuk stikernya untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada daftar publik. Daftar yang kamu jadikan publik di profilmu muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak bisa melihat daftar privat. Jadikan salah satunya publik di profilmu supaya bisa dipilih di sini.';
 
   @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';

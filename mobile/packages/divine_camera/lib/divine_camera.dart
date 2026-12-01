@@ -3,6 +3,7 @@
 
 import 'package:divine_camera/divine_camera_platform_interface.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
@@ -17,6 +18,8 @@ import 'package:flutter/widgets.dart';
 // Export models for external use
 export 'src/models/camera_lens.dart';
 export 'src/models/camera_lens_metadata.dart';
+export 'src/models/camera_picture_capabilities.dart';
+export 'src/models/camera_picture_settings.dart';
 export 'src/models/camera_state.dart';
 export 'src/models/camera_zoom_state.dart';
 export 'src/models/flash_mode.dart';
@@ -27,6 +30,7 @@ export 'src/models/secondary_camera_state.dart';
 export 'src/models/video_quality.dart';
 export 'src/models/video_recording_result.dart';
 export 'src/models/video_stabilization_mode.dart';
+export 'src/models/white_balance_mode.dart';
 // Export widgets
 export 'src/widgets/camera_preview_widget.dart';
 
@@ -205,9 +209,16 @@ class DivineCamera {
   /// raw sensor axes here so a rotated preview focuses the right spot; see
   /// [_sensorOrientedPoint].
   /// Returns true if successful.
+  ///
+  /// A tap on the preview overrides a held focus and exposure, so a
+  /// successful call releases the focus and exposure locks.
   Future<bool> setFocusPoint(Offset offset) async {
     if (!_state.isFocusPointSupported) return false;
-    return _platform.setFocusPoint(_sensorOrientedPoint(offset));
+    final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
+    if (success) {
+      _releaseLocks(focus: true, exposure: true);
+    }
+    return success;
   }
 
   /// Sets the exposure point.
@@ -216,9 +227,29 @@ class DivineCamera {
   /// coordinates (0.0-1.0); it is mapped onto the raw sensor axes here the same
   /// way as [setFocusPoint].
   /// Returns true if successful.
+  ///
+  /// A successful call releases the exposure lock, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
-    return _platform.setExposurePoint(_sensorOrientedPoint(offset));
+    final success = await _platform.setExposurePoint(
+      _sensorOrientedPoint(offset),
+    );
+    if (success) {
+      _releaseLocks(focus: false, exposure: true);
+    }
+    return success;
+  }
+
+  /// Mirrors the locks the platform dropped when a metering point was set.
+  void _releaseLocks({required bool focus, required bool exposure}) {
+    final settings = _state.pictureSettings;
+    final released = settings.copyWith(
+      isFocusLocked: focus ? false : null,
+      isExposureLocked: exposure ? false : null,
+    );
+    if (released == settings) return;
+    _state = _state.copyWith(pictureSettings: released);
+    _notifyStateChanged();
   }
 
   /// Maps a point normalized against the displayed (upright) preview back into
@@ -244,8 +275,14 @@ class DivineCamera {
   /// Call this to reset focus behavior after a tap-to-focus.
   /// For example, when recording ends or camera switches.
   /// Returns true if successful.
+  ///
+  /// A successful call also releases the focus and exposure locks.
   Future<bool> cancelFocusAndMetering() async {
-    return _platform.cancelFocusAndMetering();
+    final success = await _platform.cancelFocusAndMetering();
+    if (success) {
+      _releaseLocks(focus: true, exposure: true);
+    }
+    return success;
   }
 
   /// Sets the zoom level.
@@ -253,10 +290,12 @@ class DivineCamera {
   /// [level] the zoom level to set.
   ///
   /// Returns the zoom level the camera actually applied, or `null` when
-  /// the platform failed to apply it. The applied zoom can be lower than
-  /// [level]: on iOS virtual multi-camera devices the system restricts
+  /// the platform failed to apply it. The applied zoom can differ from
+  /// [level]. On iOS virtual multi-camera devices the system restricts
   /// the available zoom range at runtime and silently clamps out-of-range
   /// assignments, so the platform reads the factor back after setting it.
+  /// On Android, a zoom the back lens in use cannot show, such as another
+  /// lens's zoom during a recording, comes back as the nearest one it does.
   /// The live range reported alongside it replaces [minZoomLevel] /
   /// [maxZoomLevel], keeping [state] honest in both directions (it heals
   /// once a runtime restriction lifts).
@@ -323,6 +362,44 @@ class DivineCamera {
       _notifyStateChanged();
     }
     return success;
+  }
+
+  /// Applies exposure compensation, the exposure, focus and white balance
+  /// locks, and the white balance mode.
+  ///
+  /// The platform clamps what the active camera cannot do
+  /// ([CameraState.pictureCapabilities]), so read the applied values from
+  /// [CameraState.pictureSettings] afterwards. They are
+  /// re-applied after every bind and reset when the camera flips between
+  /// front and back. A camera that has just opened or changed lens meters its
+  /// scene first, and the locks take hold once it has settled. On platforms
+  /// without these controls (macOS, Linux) this returns false.
+  ///
+  /// Returns true when the platform applied the settings.
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async {
+    final applied = await _platform.setPictureSettings(settings);
+    if (applied == null) return false;
+    _state = _state.copyWith(
+      pictureSettings: applied.pictureSettings,
+      pictureCapabilities: applied.pictureCapabilities,
+    );
+    _notifyStateChanged();
+    return true;
+  }
+
+  /// Reads the picture settings and capabilities of the camera in use again.
+  ///
+  /// A zoom that changes lens on Android binds another camera without
+  /// reporting it, so [CameraState.pictureCapabilities] can still describe
+  /// the previous one; read them again before showing them.
+  Future<void> refreshPictureSettings() async {
+    if (!_state.isInitialized) return;
+    final current = await _platform.getCameraState();
+    _state = _state.copyWith(
+      pictureSettings: current.pictureSettings,
+      pictureCapabilities: current.pictureCapabilities,
+    );
+    _notifyStateChanged();
   }
 
   /// Switches to a specific camera lens.

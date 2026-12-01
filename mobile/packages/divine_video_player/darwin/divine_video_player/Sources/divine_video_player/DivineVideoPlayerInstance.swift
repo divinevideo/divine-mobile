@@ -343,6 +343,15 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// Read when that seek lands, not when it is sent, so a pause arriving in
     /// between still wins.
     private var playsWhenLeavingEnd = false
+    /// Whether a queue rebuilt for a looping change plays on once its seek
+    /// lands: it was playing when the rebuild began, and no pause, stop or
+    /// replacement has arrived since.
+    ///
+    /// Read when that seek lands, as [playsWhenLeavingEnd] is. The editor's
+    /// detached clips send `setLooping` and `pause` back to back, and a
+    /// resume decided when the rebuild began played them again after the
+    /// pause (#9861).
+    private var resumesAfterLoopingRebuild = false
     /// Set when a seek off the end that should resume playback lands while
     /// the app is inactive, so the clip plays once it is active again.
     /// Separate from [wasPlayingBeforePause]: a pause cancels this, never that.
@@ -475,6 +484,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         case "pause":
             resumesSeekOnForeground = false
             playsWhenLeavingEnd = false
+            resumesAfterLoopingRebuild = false
             player?.pause()
             audioOverlayManager.pauseAndDeactivateAll()
             result(nil)
@@ -573,6 +583,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
         seekGeneration += 1
         playsWhenLeavingEnd = false
+        resumesAfterLoopingRebuild = false
         resumesSeekOnForeground = false
         wasPlayingBeforePause = false
         armSetClipsTimeout()
@@ -1735,6 +1746,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // Pause and clear media so the surface goes blank.
         player?.pause()
         playsWhenLeavingEnd = false
+        resumesAfterLoopingRebuild = false
         releaseClipAudioLoop()
         clipLoopSource = nil
         remoteClipLoader?.cancel()
@@ -2144,18 +2156,18 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // beginning is the only safe resume position.
         let playerTime = player.currentTime()
         let resumeTime = playerTime.isNumeric ? playerTime : .zero
-        let shouldResume = player.rate > 0
+        resumesAfterLoopingRebuild = player.rate > 0
         currentStatus = "ready"
         configureQueue(with: item)
         player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
             guard let self else { return }
             self.textureOutput?.forceRefresh(for: resumeTime)
             self.syncAudioOverlays()
-            if shouldResume {
-                self.player?.play()
-                self.player?.rate = Float(self.speed)
-                self.audioOverlayManager.resumeActive(speed: self.speed)
-            }
+            guard self.resumesAfterLoopingRebuild else { return }
+            self.resumesAfterLoopingRebuild = false
+            self.player?.play()
+            self.player?.rate = Float(self.speed)
+            self.audioOverlayManager.resumeActive(speed: self.speed)
         }
     }
 
@@ -2813,6 +2825,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         textureOutput?.suspendFrameDelivery()
         clipAudioSyncClock.stop()
         wasPlayingBeforePause = player?.rate ?? 0 > 0
+        // A looping rebuild still seeking hands its resume to the foreground,
+        // which [wasPlayingBeforePause] already carries.
+        resumesAfterLoopingRebuild = false
         if wasPlayingBeforePause {
             player?.pause()
             audioOverlayManager.pauseAndDeactivateAll()
@@ -2855,6 +2870,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         diagnosticDisposed = true
         seekGeneration += 1
         playsWhenLeavingEnd = false
+        resumesAfterLoopingRebuild = false
         resumesSeekOnForeground = false
         if let observer = timeObserver {
             player?.removeTimeObserver(observer)

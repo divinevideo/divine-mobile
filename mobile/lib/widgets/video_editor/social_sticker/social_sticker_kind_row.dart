@@ -12,7 +12,8 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labe
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 
 /// A horizontal row of the social stickers; tapping one calls [onSelected]
-/// with its [SocialStickerKind].
+/// with its [SocialStickerKind]. The playlist is offered whether or not the
+/// creator has a list yet: its sheet says how to make one public.
 ///
 /// The sound credit is offered only with a [soundCredit] to show, which a
 /// video has when one of its sounds has a title.
@@ -46,6 +47,10 @@ class SocialStickerKindRow extends StatelessWidget {
       const SocialStickerData(
         kind: SocialStickerKind.link,
         url: 'https://divine.video',
+      ),
+      SocialStickerData(
+        kind: SocialStickerKind.playlist,
+        playlistTitle: l10n.videoEditorSocialStickerPlaylistSample,
       ),
       ?soundCredit,
     ];

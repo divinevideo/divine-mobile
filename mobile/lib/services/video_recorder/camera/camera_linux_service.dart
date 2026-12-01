@@ -4,6 +4,8 @@
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraLensMetadata,
+        CameraPictureCapabilities,
+        CameraPictureSettings,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -82,6 +84,13 @@ class CameraLinuxService extends CameraService {
   bool get isVideoStabilizationSupported => false;
 
   @override
+  CameraPictureSettings get pictureSettings => const CameraPictureSettings();
+
+  @override
+  CameraPictureCapabilities get pictureCapabilities =>
+      const CameraPictureCapabilities();
+
+  @override
   CameraLensMetadata? get currentLensMetadata => null;
 
   @override
@@ -126,6 +135,15 @@ class CameraLinuxService extends CameraService {
   Future<bool> setVideoStabilizationMode(
     DivineVideoStabilizationMode mode,
   ) async => false;
+
+  @override
+  Future<bool> setPictureSettings(CameraPictureSettings settings) async =>
+      false;
+
+  @override
+  Future<void> refreshPictureSettings() async {
+    // Intentional no-op: Linux cameras have no picture settings to read.
+  }
 
   @override
   Future<bool> setLens(DivineCameraLens lens) async => false;
