@@ -17,6 +17,9 @@ import 'package:flutter/widgets.dart';
 extension MediaQueryExtensions on BuildContext {
   /// Whether the platform asked for reduced motion.
   ///
+  /// Covers Android's Remove animations and, through `PlatformReduceMotion`
+  /// at the app root, iOS's Reduce Motion.
+  ///
   /// Gate animations on this and fall back to `Duration.zero` or a static
   /// frame — see `.claude/rules/accessibility.md`.
   bool get reduceMotion => MediaQuery.disableAnimationsOf(this);
