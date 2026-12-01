@@ -40,6 +40,7 @@ void main() {
     late _MockNostrClient mockNostrClient;
     late FakeCacheDao cacheDao;
     late List<Event> Function(int kind) getCachedEventsByKind;
+    late StreamController<Event> liveContactLists;
 
     const owner =
         'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012';
@@ -86,6 +87,8 @@ void main() {
 
       mockNostrClient = _MockNostrClient();
       getCachedEventsByKind = (_) => [];
+      liveContactLists = StreamController<Event>.broadcast();
+      addTearDown(liveContactLists.close);
 
       when(() => mockNostrClient.hasKeys).thenReturn(true);
       when(() => mockNostrClient.publicKey).thenReturn(owner);
@@ -99,14 +102,24 @@ void main() {
           sendAfterAuth: any(named: 'sendAfterAuth'),
           onEose: any(named: 'onEose'),
         ),
-      ).thenAnswer((_) => const Stream<Event>.empty());
+      ).thenAnswer(
+        (invocation) => invocation.namedArguments[#subscriptionId] == null
+            ? const Stream<Event>.empty()
+            : liveContactLists.stream,
+      );
       when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
     });
 
-    for (final unfollow in [false, true]) {
+    for (final (unfollow, subscriptionFirst) in [
+      (false, false),
+      (true, false),
+      (false, true),
+      (true, true),
+    ]) {
       test(
         'own Following keeps a withheld ${unfollow ? 'unfollow' : 'follow'} '
-        'across a new mount',
+        'across a new mount, ${subscriptionFirst ? 'subscription' : 'refresh'} '
+        'first',
         () async {
           SharedPreferences.setMockInitialValues({
             'following_list_$owner':
@@ -152,6 +165,10 @@ void main() {
             // Another device follows Carol before this device can publish.
             if (mount == 1) {
               remote = contactList(createdAt: 2000, follows: [alice, carol]);
+              if (subscriptionFirst) {
+                liveContactLists.add(remote);
+                await pumpEventQueue();
+              }
             }
             final expected = [
               if (!unfollow) alice,

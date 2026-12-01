@@ -3687,10 +3687,11 @@ class FollowRepository {
   /// fingerprint it looked for — and it re-broadcast the union, publishing the
   /// resurrected follows back to the relay (#8266).
   void _processContactListEvent(Event event) {
-    // A relay may echo a publish before its send completes, while another
-    // local edit is already queued. Adopt the remote base without losing
-    // those edits, just as the pre-publish read does.
-    final pending = _pendingFollowEdits.isEmpty ? null : _pendingLocalChange();
+    // Preserve edits while a publish is in flight or waiting for a retry.
+    final pending =
+        _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending
+        ? _pendingLocalChange()
+        : null;
     final adopted = _adoptContactList(
       _followsOf(event, source: 'network Kind 3 event ${event.id}'),
       createdAt: event.createdAt,
