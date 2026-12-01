@@ -512,6 +512,7 @@ class FollowRepository {
   /// The [initialize] run in flight. A second caller waits for it rather than
   /// loading, querying and subscribing a second time alongside it.
   Future<void>? _initializing;
+  ({String owner, Future<void> load})? _localFollowingLoad;
 
   // In-memory cache — my followers (populated after first fetch)
   List<String> _cachedMyFollowersPubkeys = [];
@@ -2556,7 +2557,7 @@ class FollowRepository {
       await _restorePersistedMyFollowers();
 
       // 1. Load from local storage first for immediate UI display
-      await _loadFromLocalStorage();
+      await _hydrateLocalFollowing(_nostrClient.publicKey);
 
       // 2. Load from PersonalEventCache if available
       await _loadFromPersonalEventCache();
@@ -2900,19 +2901,29 @@ class FollowRepository {
     );
   }
 
+  /// Shares local hydration between startup and a display refresh.
+  Future<void> _hydrateLocalFollowing(String owner) {
+    final existing = _localFollowingLoad;
+    if (existing != null && existing.owner == owner) return existing.load;
+    final load = _loadFromLocalStorage(owner);
+    _localFollowingLoad = (owner: owner, load: load);
+    return load;
+  }
+
   /// Load following list from local storage (SharedPreferences).
   ///
   /// Reads both schema versions: a bare JSON array is the pre-#8266 v1 record
   /// and yields no timestamp, so it seeds the list but loses to the first
   /// source that can name one.
-  Future<void> _loadFromLocalStorage() async {
+  Future<void> _loadFromLocalStorage(String owner) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final currentUserPubkey = _nostrClient.publicKey;
-      if (currentUserPubkey.isEmpty) return;
+      if (_isDisposed || owner.isEmpty || _nostrClient.publicKey != owner) {
+        return;
+      }
 
       final cached = prefs.getString(
-        FollowingCacheRecord.storageKey(currentUserPubkey),
+        FollowingCacheRecord.storageKey(owner),
       );
       if (cached == null) return;
 
@@ -2936,7 +2947,7 @@ class FollowRepository {
       // versioned envelope so the next launch can order it.
       if (record.needsMigration ||
           sanitizedPubkeys.length != cachedPubkeys.length) {
-        await _saveToLocalStorage();
+        await _saveToLocalStorage(expectedOwner: owner);
       }
     } catch (e) {
       Log.error(
@@ -3460,6 +3471,11 @@ class FollowRepository {
         _nostrClient.hasKeys &&
         _nostrClient.publicKey == pubkey;
     if (pubkey.isEmpty || !isCurrentOwner()) return false;
+
+    if (forDisplay) {
+      await _hydrateLocalFollowing(pubkey);
+      if (!isCurrentOwner()) return false;
+    }
 
     final result = await _nostrClient.queryEventsDetailed(
       [

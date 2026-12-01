@@ -1,7 +1,10 @@
 // ABOUTME: Reproduction for #8266 — contact-list selection must follow NIP-01
 // ABOUTME: (newest created_at wins), not "whichever list has more p tags".
 
+import 'dart:async';
+
 import 'package:cache_sync/cache_sync.dart';
+import 'package:db_client/db_client.dart' show MyFollowersDao;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -27,6 +30,8 @@ class _MockNostrClient extends Mock implements NostrClient {
 }
 
 class _MockEvent extends Mock implements Event {}
+
+class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
 
 class _FakeContactList extends Fake implements ContactList {}
 
@@ -59,13 +64,15 @@ void main() {
       createdAt: createdAt,
     );
 
-    FollowRepository buildRepository() => FollowRepository(
-      nostrClient: mockNostrClient,
-      isCacheInitialized: () => true,
-      getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
-      cacheUserEvent: (_) {},
-      indexerRelayUrls: const [],
-    );
+    FollowRepository buildRepository({MyFollowersDao? followersDao}) =>
+        FollowRepository(
+          nostrClient: mockNostrClient,
+          myFollowersDao: followersDao,
+          isCacheInitialized: () => true,
+          getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+          cacheUserEvent: (_) {},
+          indexerRelayUrls: const [],
+        );
 
     setUpAll(() {
       registerFallbackValue(_MockEvent());
@@ -219,6 +226,52 @@ void main() {
         // The startup relay subscription has no events while offline.
         await reopened.initialize();
         expect(reopened.followingPubkeys, [alice]);
+      },
+    );
+
+    test(
+      'own Following compares relay results with the saved contact list',
+      () async {
+        final prefsJson =
+            '{"v":2,"created_at":2000,'
+            '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}';
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner': prefsJson,
+        });
+        final followersDao = _MockMyFollowersDao();
+        final followerRead =
+            Completer<List<({String pubkey, int? followedAt})>>();
+        when(() => followersDao.followersOf(owner)).thenAnswer(
+          (_) => followerRead.future,
+        );
+        final repository = buildRepository(followersDao: followersDao);
+        addTearDown(repository.dispose);
+        final initialization = repository.initialize();
+        addTearDown(() async {
+          followerRead.complete([]);
+          await initialization;
+        });
+        when(
+          () => mockNostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [
+              contactList(createdAt: 1000, follows: [alice]),
+            ],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+
+        final result = await repository.watchMyFollowingCached().single;
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(result.data.pubkeys, [alice, bob]);
+        expect(prefs.getString('following_list_$owner'), prefsJson);
       },
     );
 
