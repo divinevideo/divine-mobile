@@ -1339,15 +1339,18 @@ CommentsRepository commentsRepository(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
   final funnelcakeClient = ref.watch(funnelcakeApiClientProvider);
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
+  final authService = ref.watch(authServiceProvider);
 
   final repository = CommentsRepository(
     nostrClient: nostrClient,
     funnelcakeApiClient: funnelcakeClient,
     blockFilter: commentBlockFilter(
       // Read per comment. A replaced repository's Ref can no longer read the
-      // session, so it reports no viewer and keeps no own-video exception.
-      viewerPubkey: () =>
-          ref.mounted ? ref.read(nostrSessionProvider).signedInPubkey : null,
+      // session, but an open comments surface may still filter through it,
+      // so it falls back to the auth service's live identity.
+      viewerPubkey: () => ref.mounted
+          ? ref.read(nostrSessionProvider).signedInPubkey
+          : authService.currentPublicKeyHex,
       blocklistRepository: blocklistRepository,
       engine: ref.watch(contentPolicyEngineProvider),
     ),

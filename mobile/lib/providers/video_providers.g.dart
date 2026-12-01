@@ -320,7 +320,7 @@ final class VideoEventServiceProvider
   }
 }
 
-String _$videoEventServiceHash() => r'a25cd97bfe380c6eccc77e3b2d747cd5a0cc06e6';
+String _$videoEventServiceHash() => r'fbebaf14969b99b035c78455ae7cb86eac50b10d';
 
 /// Video event publisher for publishing video events to Nostr relays
 
@@ -1096,7 +1096,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'5fd81b1efd0dea871d7a29dc070addbb0d6a48f4';
+String _$videosRepositoryHash() => r'd51cc899538b432dadd1e3ab3268aae9f927016f';
 
 /// Provider for LikesRepository instance
 ///

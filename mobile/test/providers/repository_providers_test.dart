@@ -270,9 +270,13 @@ void main() {
           onEose: any(named: 'onEose'),
         ),
       ).thenAnswer((_) => Stream.value(comment));
+      final auth = _MockAuthService();
+      // Only the session names the owner here.
+      when(() => auth.currentPublicKeyHex).thenReturn(null);
       final container = ProviderContainer(
         overrides: [
           nostrServiceProvider.overrideWithValue(client),
+          authServiceProvider.overrideWithValue(auth),
           nostrSessionProvider.overrideWith(
             () => _TestNostrSession(
               NostrSessionReadiness.identityKnown(pubkey: owner),
@@ -290,6 +294,80 @@ void main() {
 
       final comments = await container
           .read(commentsRepositoryProvider)
+          .watchComments(
+            rootEventId: rootId,
+            rootEventKind: 34236,
+            rootAddressableId: address,
+          )
+          .toList();
+
+      expect(comments.map((c) => c.authorPubkey), equals([blocked]));
+    });
+
+    test('an instance kept after the provider rebuilt still keeps a blocked '
+        "author's comment on the owner's own video", () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final blocklistRepository = ContentBlocklistRepository(
+        prefs: await SharedPreferences.getInstance(),
+      );
+      addTearDown(blocklistRepository.dispose);
+      final listClient = _MockNostrClient();
+      when(() => listClient.publicKey).thenReturn(owner);
+      when(
+        () => listClient.subscribe(any()),
+      ).thenAnswer((_) => const Stream<Event>.empty());
+      await blocklistRepository.syncMuteListsInBackground(listClient, owner);
+      await blocklistRepository.blockUser(blocked, ourPubkey: owner);
+
+      final comment = Event(blocked, 1111, [
+        ['E', rootId],
+        ['A', address],
+        ['K', '34236'],
+        ['P', owner],
+        ['e', rootId],
+        ['k', '34236'],
+        ['p', owner],
+      ], 'nice one');
+      final client = _MockNostrClient();
+      when(() => client.publicKey).thenReturn('');
+      when(
+        () => client.subscribe(
+          any(),
+          subscriptionId: any(named: 'subscriptionId'),
+          onEose: any(named: 'onEose'),
+        ),
+      ).thenAnswer((_) => Stream.value(comment));
+      final auth = _MockAuthService();
+      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      final container = ProviderContainer(
+        overrides: [
+          nostrServiceProvider.overrideWithValue(client),
+          authServiceProvider.overrideWithValue(auth),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              NostrSessionReadiness.identityKnown(pubkey: owner),
+            ),
+          ),
+          funnelcakeApiClientProvider.overrideWithValue(
+            FunnelcakeApiClient(baseUrl: ''),
+          ),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      // An open comments surface holds the instance it was built with, while
+      // a same-account client swap rebuilds the provider underneath it.
+      final kept = container.read(commentsRepositoryProvider);
+      container.invalidate(commentsRepositoryProvider);
+      expect(
+        identical(container.read(commentsRepositoryProvider), kept),
+        isFalse,
+      );
+
+      final comments = await kept
           .watchComments(
             rootEventId: rootId,
             rootEventKind: 34236,
