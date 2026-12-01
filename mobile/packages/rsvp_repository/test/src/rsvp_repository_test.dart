@@ -413,6 +413,51 @@ void main() {
       expect(signed.last.createdAt, equals(now + 1));
     });
 
+    test('stamps an answer after one another client filed elsewhere', () async {
+      final elsewhere = _signed(
+        kind: RsvpRepository.rsvpKind,
+        createdAt: now + 60,
+        tags: [
+          ['a', _address],
+          ['d', 'another-client'],
+          ['status', 'declined'],
+        ],
+      );
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+      stubRsvps([elsewhere]);
+      final rsvps = repository();
+
+      expect((await rsvps.fetchAttendance(_address)).isGoing, isFalse);
+      await rsvps.respond(_address, status: RsvpStatus.accepted);
+
+      expect(signed.single.createdAt, equals(now + 61));
+      expect((await rsvps.fetchAttendance(_address)).isGoing, isTrue);
+    });
+
+    test('keeps stamping after it when a later read misses it', () async {
+      final elsewhere = _signed(
+        kind: RsvpRepository.rsvpKind,
+        createdAt: now + 60,
+        tags: [
+          ['a', _address],
+          ['d', 'another-client'],
+          ['status', 'declined'],
+        ],
+      );
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+      final rsvps = repository();
+      stubRsvps([elsewhere]);
+      await rsvps.fetchAttendance(_address);
+      stubRsvps([_rsvp(_viewer, 'accepted', createdAt: now - 100)]);
+      await rsvps.fetchAttendance(_address);
+
+      await rsvps.respond(_address, status: RsvpStatus.accepted);
+
+      expect(signed.single.createdAt, equals(now + 61));
+    });
+
     test('sends nothing when a relay did not answer the read', () async {
       stubCurrent(const CurrentVersionFailed(noRelay: true));
 

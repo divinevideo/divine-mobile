@@ -75,6 +75,12 @@ class RsvpRepository {
   /// The latest RSVP each account sent here on each event, by [_ownKey].
   final Map<String, Event> _sent = {};
 
+  /// When the newest RSVP each account was read to have sent on each event,
+  /// by [_ownKey]. Another client can file it under another `d`, which
+  /// the version an answer replaces does not include, so the answer is
+  /// stamped after it to count as the newest.
+  final Map<String, int> _seenOwn = {};
+
   /// Publishes [event] as the signed-in account, replacing the version of it
   /// they published before, if any; the address viewers answer it at.
   ///
@@ -130,6 +136,15 @@ class RsvpRepository {
     if (sent != null && _now() - sent.createdAt < ownResponseKept.inSeconds) {
       consider(sent);
     }
+    final own = viewer == null ? null : latest[viewer];
+    if (viewer != null && own != null) {
+      // A later read that misses it must not lower the floor.
+      _seenOwn.update(
+        _ownKey(viewer, address),
+        (seen) => math.max(seen, own.event.createdAt),
+        ifAbsent: () => own.event.createdAt,
+      );
+    }
     final going =
         latest.values
             .where((rsvp) => rsvp.status == RsvpStatus.accepted)
@@ -141,7 +156,7 @@ class RsvpRepository {
       // The viewer's answer can come back from both filters.
       countIsAtLeast:
           {for (final event in read) event.id}.length >= maxRsvpsRead,
-      ownStatus: viewer == null ? null : latest[viewer]?.status,
+      ownStatus: own?.status,
     );
   }
 
@@ -167,10 +182,14 @@ class RsvpRepository {
       pubkey: viewer,
       dTag: dTag,
     );
-    final sentBefore = _sent[key]?.createdAt;
-    final createdAt = sentBefore == null
-        ? readAfter
-        : math.max(readAfter ?? 0, math.max(sentBefore + 1, _now()));
+    final before = [
+      ?readAfter,
+      if (_sent[key] case final sent?) sent.createdAt + 1,
+      if (_seenOwn[key] case final seen?) seen + 1,
+    ];
+    final createdAt = before.isEmpty
+        ? null
+        : math.max(before.reduce(math.max), _now());
     final signed = await _signEvent(
       kind: rsvpKind,
       content: '',
