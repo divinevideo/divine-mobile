@@ -836,5 +836,53 @@ void main() {
         expect(state.canAddQuery, isFalse);
       });
     });
+
+    group('published tags', () {
+      final fifteen = {for (var i = 0; i < 15; i++) 'tag$i'};
+
+      TagsPickerBloc createPublished(Set<String> published) => TagsPickerBloc(
+        hashtagRepository: repo,
+        initialTags: published,
+        publishedTags: published,
+      );
+
+      blocTest<TagsPickerBloc, TagsPickerState>(
+        'come back above the limit after a removal (#11635)',
+        build: () => createPublished(fifteen),
+        act: (b) => b
+          ..add(const TagsPickerTagRemoved('tag0'))
+          ..add(const TagsPickerTagsAdded(['tag0'])),
+        verify: (b) {
+          expect(b.state.selectedTags, fifteen);
+          expect(b.state.notice, TagsPickerNotice.none);
+        },
+      );
+
+      blocTest<TagsPickerBloc, TagsPickerState>(
+        'need room once the video carries a new tag',
+        build: () => createPublished(ten.toSet()),
+        act: (b) => b
+          ..add(const TagsPickerTagRemoved('tag0'))
+          ..add(const TagsPickerTagsAdded(['replacement', 'tag0'])),
+        verify: (b) {
+          expect(b.state.selectedTags, {...ten.skip(1), 'replacement'});
+          expect(b.state.notice, TagsPickerNotice.tagLimitReached);
+        },
+      );
+
+      test('are offered and kept in the field only while they fit', () {
+        final state = TagsPickerState(
+          selectedTags: fifteen.difference({'tag0'}),
+          publishedTags: fifteen,
+          query: 'tag',
+          searchResults: const ['tag0', 'tagged'],
+        );
+
+        expect(state.suggestions, ['tag0']);
+        expect(state.turnsAwayAtLimit('tag0'), isFalse);
+        expect(state.turnsAwayAtLimit('tagged'), isTrue);
+        expect(state.canAddQuery, isFalse);
+      });
+    });
   });
 }

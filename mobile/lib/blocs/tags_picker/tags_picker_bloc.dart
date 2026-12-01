@@ -88,6 +88,7 @@ class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
     required HashtagRepository hashtagRepository,
     required Set<String> initialTags,
     Set<String> stickerTags = const {},
+    Set<String> publishedTags = const {},
   }) : _hashtagRepository = hashtagRepository,
        super(
          TagsPickerState(
@@ -95,6 +96,7 @@ class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
              initialTags,
            ).toSet(),
            stickerTags: stickerTags,
+           publishedTags: publishedTags,
          ),
        ) {
     on<TagsPickerTagsAdded>(_onTagsAdded);
@@ -184,8 +186,9 @@ class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
     );
   }
 
-  /// Adds every valid token that still fits under
-  /// [HashtagExtractor.maxHashtagsPerVideo], counting the sticker tags.
+  /// Adds every valid token the video has room for under
+  /// [HashtagExtractor.isWithinCountLimit], counting the sticker tags, so a
+  /// tag the video was published with can come back above the limit.
   ///
   /// A token over [HashtagExtractor.maxHashtagLength] is dropped and flagged
   /// with [TagsPickerNotice.tagTooLong] rather than truncated. A new tag that
@@ -209,8 +212,11 @@ class TagsPickerBloc extends Bloc<TagsPickerEvent, TagsPickerState> {
       // Checked before the limit, so a tag the video already has is never a
       // rejection.
       if (state.stickerTags.contains(tag) || updated.contains(tag)) continue;
-      if ({...state.stickerTags, ...updated}.length >=
-          HashtagExtractor.maxHashtagsPerVideo) {
+      if (!HashtagExtractor.isWithinCountLimit({
+        ...state.stickerTags,
+        ...updated,
+        tag,
+      }, publishedTags: state.publishedTags)) {
         droppedForLimit = true;
         continue;
       }

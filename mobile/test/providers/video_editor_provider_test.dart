@@ -2808,6 +2808,39 @@ void main() {
       },
     );
 
+    test('keeps a legacy tag retyped one keystroke at a time (#11635)', () {
+      final tags = {for (var i = 0; i < 15; i++) 'tag$i'};
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..initFromPublishedVideo(
+          buildVideo(content: 'meet #tag3', hashtags: tags.toList()),
+        );
+
+      notifier.updateMetadata(description: 'meet #tag');
+      expect(
+        container.read(videoEditorProvider).tags,
+        tags.difference({'tag3'}),
+      );
+
+      notifier.updateMetadata(description: 'meet #tag3');
+      expect(container.read(videoEditorProvider).tags, tags);
+    });
+
+    test('returns a published tag past the limit only beside the others', () {
+      final tags = {for (var i = 0; i < 10; i++) 'tag$i'};
+      final kept = tags.difference({'tag0'});
+      container.read(videoEditorProvider.notifier)
+        ..initFromPublishedVideo(buildVideo(hashtags: tags.toList()))
+        ..updateMetadata(tags: {...kept, 'replacement'})
+        ..updateMetadata(tags: {...kept, 'replacement', 'tag0'});
+
+      // Eleven tags with one the video was not published with would be
+      // refused on save.
+      expect(container.read(videoEditorProvider).tags, {
+        ...kept,
+        'replacement',
+      });
+    });
+
     test('drops a mixed-case tag once the caption loses its hashtag', () {
       final notifier = container.read(videoEditorProvider.notifier)
         ..initFromPublishedVideo(

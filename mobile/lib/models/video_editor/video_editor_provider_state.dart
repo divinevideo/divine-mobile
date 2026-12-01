@@ -38,6 +38,7 @@ class VideoEditorProviderState {
     this.title = '',
     this.description = '',
     this.tags = const {},
+    this.publishedTags = const {},
     this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
@@ -122,6 +123,10 @@ class VideoEditorProviderState {
 
   /// List of hashtags/tags associated with the video for discovery.
   final Set<String> tags;
+
+  /// The tags the published video carried when this edit began, empty for a
+  /// new post. Only these may stay on a video above the hashtag limit.
+  final Set<String> publishedTags;
 
   /// The part of [tags] the caption added, which goes again when the caption
   /// loses its hashtag. Every other tag was there on its own, so typing
@@ -413,6 +418,7 @@ class VideoEditorProviderState {
       title: title ?? this.title,
       description: description ?? this.description,
       tags: tags ?? this.tags,
+      publishedTags: publishedTags,
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),

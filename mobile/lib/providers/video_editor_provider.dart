@@ -529,14 +529,24 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
 
     // Keep every existing tag the creator retained, even on legacy videos
-    // above the limit. Only new additions need room; never make room for them
-    // by silently dropping another tag.
+    // above the limit. Only additions need room, and never at the cost of
+    // another tag. A tag the video was published with can come back above the
+    // limit, so retyping one in the caption keeps it (#11635); those go first,
+    // so a new tag never takes the place of one the video had.
     final existingTags = HashtagExtractor.normalizeHashtags(state.tags).toSet();
     final allTags = requestedTags.intersection(existingTags);
     final stickerTags = state.stickerCredits.hashtags;
-    for (final tag in requestedTags.difference(existingTags)) {
-      if ({...stickerTags, ...allTags}.length <
-          HashtagExtractor.maxHashtagsPerVideo) {
+    final publishedTags = state.publishedTags;
+    final addedTags = requestedTags.difference(existingTags);
+    for (final tag in [
+      ...addedTags.where(publishedTags.contains),
+      ...addedTags.where((tag) => !publishedTags.contains(tag)),
+    ]) {
+      if (HashtagExtractor.isWithinCountLimit({
+        ...stickerTags,
+        ...allTags,
+        tag,
+      }, publishedTags: publishedTags)) {
         allTags.add(tag);
       }
     }

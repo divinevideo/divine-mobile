@@ -378,6 +378,7 @@ void main() {
       Future<void> openPicker(
         WidgetTester tester, {
         Set<String> tags = const {},
+        Set<String> publishedTags = const {},
         List<String> stickerHashtags = const [],
       }) async {
         await tester.pumpWidget(
@@ -385,6 +386,7 @@ void main() {
             hashtagRepository: hashtagRepository,
             videoEditorState: VideoEditorProviderState(
               tags: tags,
+              publishedTags: publishedTags,
               editorEditingParameters: stickerHashtags.isEmpty
                   ? null
                   : _withHashtagStickers(stickerHashtags),
@@ -700,6 +702,31 @@ void main() {
             expect(fieldText(tester), isEmpty);
           },
         );
+
+        testWidgets('brings back a legacy tag removed in the sheet (#11635)', (
+          tester,
+        ) async {
+          final fifteen = {for (var i = 0; i < 15; i++) 'tag$i'};
+          await openPicker(tester, tags: fifteen, publishedTags: fifteen);
+          await tester.tap(chip('tag0'), warnIfMissed: false);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 250));
+          expect(chip('tag0'), findsNothing);
+
+          await submit(tester, 'tag0');
+
+          expect(chip('tag0'), findsOneWidget);
+          expect(fieldText(tester), isEmpty);
+          expect(
+            find.text(
+              l10n.videoMetadataTagsPickerTagLimitRemoveCount(
+                HashtagExtractor.maxHashtagsPerVideo,
+                5,
+              ),
+            ),
+            findsNothing,
+          );
+        });
 
         testWidgets('below the limit still clears the field', (tester) async {
           await openPicker(tester, tags: tenTags.take(9).toSet());

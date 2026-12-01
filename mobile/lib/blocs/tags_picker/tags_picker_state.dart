@@ -35,6 +35,7 @@ final class TagsPickerState extends Equatable {
   const TagsPickerState({
     this.selectedTags = const <String>{},
     this.stickerTags = const <String>{},
+    this.publishedTags = const <String>{},
     this.query = '',
     this.searchResults = const <String>[],
     this.status = TagsPickerStatus.initial,
@@ -47,6 +48,10 @@ final class TagsPickerState extends Equatable {
   /// The hashtags of the hashtag stickers on the video. They count toward
   /// the limit and cannot be removed here, only with their sticker.
   final Set<String> stickerTags;
+
+  /// The tags the published video carried when its edit began, empty for a
+  /// new post. Only these can come back on a video above the limit.
+  final Set<String> publishedTags;
 
   /// Every tag the video will carry: [stickerTags] and [selectedTags].
   Set<String> get allTags => {...stickerTags, ...selectedTags};
@@ -64,7 +69,8 @@ final class TagsPickerState extends Equatable {
   final TagsPickerNotice notice;
 
   /// Whether the video already carries at least
-  /// [HashtagExtractor.maxHashtagsPerVideo] tags, so nothing more can be added.
+  /// [HashtagExtractor.maxHashtagsPerVideo] tags, so no new tag fits. A tag it
+  /// was published with can still come back while every other tag is one too.
   bool get isAtTagLimit =>
       allTags.length >= HashtagExtractor.maxHashtagsPerVideo;
 
@@ -81,12 +87,20 @@ final class TagsPickerState extends Equatable {
   }
 
   /// Whether committing [raw] would be turned away for the tag limit: it is a
-  /// valid tag the video does not carry yet, and the video is at the limit.
+  /// valid tag the video does not carry yet, and there is no room for it.
   bool turnsAwayAtLimit(String raw) {
-    if (!isAtTagLimit) return false;
     final tag = HashtagExtractor.normalizeVideoHashtag(raw);
-    return tag != null && !allTags.contains(tag);
+    return tag != null && !allTags.contains(tag) && !_canAdd(tag);
   }
+
+  /// Whether the normalized [tag] would join the video: it is not on it yet,
+  /// and the video stays within [HashtagExtractor.isWithinCountLimit].
+  bool _canAdd(String tag) =>
+      !allTags.contains(tag) &&
+      HashtagExtractor.isWithinCountLimit({
+        ...allTags,
+        tag,
+      }, publishedTags: publishedTags);
 
   /// Search results in the form they would be added — normalized and
   /// deduplicated — minus anything already selected or not addable.
@@ -96,7 +110,7 @@ final class TagsPickerState extends Equatable {
         .map(HashtagExtractor.normalizeVideoHashtag)
         .nonNulls
         .toSet()
-        .where((s) => !allTags.contains(s))
+        .where(_canAdd)
         .toList();
   }
 
@@ -108,8 +122,7 @@ final class TagsPickerState extends Equatable {
   /// Whether committing the query would add a new tag.
   bool get canAddQuery {
     final s = sanitizedQuery;
-    if (s.isEmpty || isAtTagLimit) return false;
-    return !allTags.contains(s);
+    return s.isNotEmpty && _canAdd(s);
   }
 
   TagsPickerState copyWith({
@@ -122,6 +135,7 @@ final class TagsPickerState extends Equatable {
     return TagsPickerState(
       selectedTags: selectedTags ?? this.selectedTags,
       stickerTags: stickerTags,
+      publishedTags: publishedTags,
       query: query ?? this.query,
       searchResults: searchResults ?? this.searchResults,
       status: status ?? this.status,
@@ -133,6 +147,7 @@ final class TagsPickerState extends Equatable {
   List<Object?> get props => [
     selectedTags,
     stickerTags,
+    publishedTags,
     query,
     searchResults,
     status,

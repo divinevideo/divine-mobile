@@ -27,6 +27,7 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     title: title,
     description: content,
     tags: tags,
+    publishedTags: tags,
     // An event does not say which tags its caption added; a tag the caption
     // names counts as one, so deleting that hashtag still removes it.
     captionTags: tags.intersection(
