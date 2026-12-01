@@ -248,6 +248,61 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets("lets every route read iOS's Reduce Motion", (tester) async {
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      bool? routeDisablesAnimations;
+      final router = GoRouter(
+        initialLocation: '/page',
+        routes: [
+          GoRoute(
+            path: '/page',
+            builder: (context, _) {
+              routeDisablesAnimations = MediaQuery.disableAnimationsOf(
+                context,
+              );
+              return const SizedBox();
+            },
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      final localeCubit = _MockLocaleCubit();
+      when(() => localeCubit.state).thenReturn(const LocaleState());
+      final appearanceCubit = _MockAppearanceCubit();
+      when(() => appearanceCubit.state).thenReturn(AppearanceMode.dark);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            goRouterProvider.overrideWithValue(router),
+            crashReportingServiceProvider.overrideWithValue(
+              _RecordingCrashReportingService(),
+            ),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.unauthenticated,
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.largeScreenLayout,
+            ).overrideWithValue(false),
+          ],
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<LocaleCubit>.value(value: localeCubit),
+              BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+            ],
+            child: const DivineMaterialApp(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(routeDisablesAnimations, isTrue);
+    });
   });
 
   group('PlatformBrightnessStatusBar', () {

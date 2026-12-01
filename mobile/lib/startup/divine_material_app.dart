@@ -20,6 +20,7 @@ import 'package:openvine/startup/database_corruption_gate.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/back_on_escape.dart';
 import 'package:openvine/ui/macos_menu_bar.dart';
+import 'package:openvine/ui/platform_reduce_motion.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/email_confirmation/email_confirmation_notice.dart';
 import 'package:openvine/widgets/video_editor/eyedropper/eyedropper_source.dart';
@@ -81,23 +82,28 @@ class DivineMaterialApp extends ConsumerWidget {
         //
         // BackOnEscape sits just above the navigator, so Escape closes the
         // screen on top wherever the focus is.
-        builder: (context, child) => MacosMenuBar(
-          onOpenSupportCenter: () => runDetached(
-            ref.read(goRouterProvider).push<void>(RoutePaths.supportCenter),
-            'open support center from the menu bar',
-            logName: 'DivineMaterialApp',
-            category: LogCategory.ui,
-          ),
-          child: LayerRasterizerHost(
-            rasterizer: ref.read(layerRasterizerProvider),
-            child: DatabaseCorruptionGate(
-              child: AppReviewCoordinator(
-                child: AdaptiveLayoutScope(
-                  child: EyedropperSources(
-                    child: ShareDeliveryHost(
-                      child: EmailConfirmationNotice(
-                        child: BackOnEscape(
-                          child: child ?? const SizedBox.shrink(),
+        //
+        // PlatformReduceMotion sits outermost, so everything below reads
+        // iOS's Reduce Motion through MediaQuery.disableAnimations (#11667).
+        builder: (context, child) => PlatformReduceMotion(
+          child: MacosMenuBar(
+            onOpenSupportCenter: () => runDetached(
+              ref.read(goRouterProvider).push<void>(RoutePaths.supportCenter),
+              'open support center from the menu bar',
+              logName: 'DivineMaterialApp',
+              category: LogCategory.ui,
+            ),
+            child: LayerRasterizerHost(
+              rasterizer: ref.read(layerRasterizerProvider),
+              child: DatabaseCorruptionGate(
+                child: AppReviewCoordinator(
+                  child: AdaptiveLayoutScope(
+                    child: EyedropperSources(
+                      child: ShareDeliveryHost(
+                        child: EmailConfirmationNotice(
+                          child: BackOnEscape(
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
                     ),
