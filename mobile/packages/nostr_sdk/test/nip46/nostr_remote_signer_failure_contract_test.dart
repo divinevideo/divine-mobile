@@ -8,14 +8,38 @@ import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/nip19/nip19.dart';
+import 'package:nostr_sdk/nip46/nostr_remote_request.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer_info.dart';
+import 'package:nostr_sdk/relay/client_connected.dart';
 import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_mode.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:test/test.dart';
+
+class _RecordingRelay extends RelayBase {
+  _RecordingRelay()
+    : super(
+        'wss://relay.example.com',
+        RelayStatus('wss://relay.example.com')
+          ..connected = ClientConnected.connected,
+      );
+
+  final request = Completer<Event>();
+
+  @override
+  Future<bool> send(
+    List<dynamic> message, {
+    bool queueIfFailed = true,
+    bool skipReconnect = false,
+    DateTime? deadline,
+  }) async {
+    request.complete(Event.fromJson(message[1] as Map<String, dynamic>));
+    return true;
+  }
+}
 
 void main() {
   group('NostrRemoteSigner failure contract (#8713)', () {
@@ -76,24 +100,30 @@ void main() {
       });
 
       test('carrying only an error refuses the request', () async {
-        final request = pending('req-1');
-        request.future.ignore();
+        final relay = _RecordingRelay();
+        signer.relays.add(relay);
+        final request = signer.nip44Decrypt(clientPub, 'ciphertext');
+        request.ignore();
+        final sent = await relay.request.future;
+        final rpc = await NostrRemoteRequest.decrypt(
+          sent.content,
+          LocalNostrSigner(bunkerPriv),
+          clientPub,
+        );
         final reply = await bunkerReply({
-          'id': 'req-1',
+          'id': rpc!.id,
           'error': 'invalid payload length: 7',
         });
 
-        await signer.onMessage(idleRelay(), ['EVENT', 'sub', reply.toJson()]);
+        await signer.onMessage(relay, ['EVENT', 'sub', reply.toJson()]);
 
-        expect(request.isCompleted, isTrue);
+        expect(signer.callbacks, isEmpty);
         await expectLater(
-          request.future,
+          request,
           throwsA(
-            isA<SignerRequestRefusedException>().having(
-              (e) => e.reason,
-              'reason',
-              'invalid payload length: 7',
-            ),
+            isA<SignerRequestRefusedException>()
+                .having((e) => e.operation, 'operation', 'nip44_decrypt')
+                .having((e) => e.reason, 'reason', 'invalid payload length: 7'),
           ),
         );
       });
