@@ -15,6 +15,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 
 const _pubkey =
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
@@ -75,6 +76,13 @@ void main() {
             prompt: 'Show your desk',
             hashtag: 'desksetup',
             chainRoot: '34236:$_pubkey:desk-1',
+          ),
+          SocialStickerData(
+            kind: SocialStickerKind.rsvp,
+            countdownTitle: 'Skate session',
+            countdownEnd: DateTime.utc(2026, 12, 5, 14),
+            localeName: 'de_CH',
+            rsvpId: 'skate-1',
           ),
         ];
 
@@ -433,6 +441,84 @@ void main() {
 
         expect(countdown.isComplete, isFalse);
         expect(countdown.tapTarget, isNull);
+      });
+    });
+
+    group('rsvp', () {
+      final start = DateTime.utc(2026, 12, 5, 14);
+      final rsvp = SocialStickerData.rsvp(
+        now: DateTime(2026),
+        id: 'skate-1',
+      ).copyWith(countdownTitle: ' Skate session ', countdownEnd: start);
+
+      test('starts at the full hour after a day from now, with an id of its '
+          'own', () {
+        final first = SocialStickerData.rsvp(now: DateTime(2026, 10, 30, 14));
+        final second = SocialStickerData.rsvp(now: DateTime(2026, 10, 30, 14));
+
+        expect(first.countdownEnd, equals(DateTime(2026, 10, 31, 15).toUtc()));
+        expect(first.rsvpId, isNotEmpty);
+        expect(first.rsvpId, isNot(equals(second.rsvpId)));
+        expect(first.kind.isInteractiveCard, isTrue);
+        expect(first.kind.styles, equals([InfoStickerStyle.light]));
+      });
+
+      test('cannot be placed without a title on one line', () {
+        expect(
+          SocialStickerData.rsvp(now: DateTime(2026)).isComplete,
+          isFalse,
+        );
+        expect(
+          rsvp.copyWith(countdownTitle: 'Skate\nsession').isComplete,
+          isFalse,
+        );
+        expect(rsvp.isComplete, isTrue);
+      });
+
+      test('is published without an address, its title and start on two '
+          'lines', () {
+        expect(rsvp.tapKind, equals(VideoStickerKind.rsvp));
+        expect(rsvp.tapTarget, isEmpty);
+        expect(rsvp.tapLabel, equals('Skate session\n1796479200'));
+      });
+
+      test('is published as the calendar event it shows', () {
+        expect(
+          rsvp.toCalendarEvent(),
+          equals(
+            CalendarEvent(id: 'skate-1', title: 'Skate session', start: start),
+          ),
+        );
+        expect(
+          SocialStickerData.rsvp(now: DateTime(2026)).toCalendarEvent(),
+          isNull,
+        );
+      });
+
+      test('comes back from the tag with the id of its calendar event', () {
+        final region = VideoStickerRegion.fromTag([
+          'sticker',
+          'rsvp',
+          '31923:$_pubkey:skate-1',
+          '0.5 0.5 0.6 0.3',
+          '0',
+          '',
+          '',
+          'light',
+          rsvp.tapLabel!,
+        ])!;
+
+        expect(
+          SocialStickerData.ofRegion(region),
+          equals(
+            SocialStickerData(
+              kind: SocialStickerKind.rsvp,
+              countdownTitle: 'Skate session',
+              countdownEnd: start,
+              rsvpId: 'skate-1',
+            ),
+          ),
+        );
       });
     });
 
@@ -842,6 +928,23 @@ void main() {
         expect(credits.mentionPubkeys, equals({_pubkey}));
         expect(credits.links, equals({'https://divine.video/'}));
         expect(credits.poll, isNull);
+      });
+
+      test('carries the calendar event of the first RSVP sticker', () {
+        SocialStickerData rsvp(String title) => SocialStickerData(
+          kind: SocialStickerKind.rsvp,
+          countdownTitle: title,
+          countdownEnd: DateTime.utc(2026, 12, 5, 14),
+          rsvpId: title,
+        );
+
+        final credits = SocialStickerCredits.of([
+          _layer(rsvp('First').toMeta()),
+          _layer(rsvp('Second').toMeta()),
+        ]);
+
+        expect(credits.calendarEvent?.title, equals('First'));
+        expect(credits.hashtags, isEmpty);
       });
 
       test('carries the poll of the first poll sticker', () {

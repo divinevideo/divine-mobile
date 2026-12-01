@@ -426,6 +426,8 @@ class VideoPublishService {
           stickerRegions: _publishedStickerRegions(draft),
           // Published ahead of the video, whose poll sticker then points to it.
           poll: stickerCredits.poll,
+          // Likewise for the calendar event an RSVP sticker points to.
+          calendarEvent: stickerCredits.calendarEvent,
           inspiredByAddressableId: draft.inspiredByVideo?.addressableId,
           inspiredByRelayUrl: draft.inspiredByVideo?.relayUrl,
           inspiredByNpubs: draft.inspiredByNpubs,

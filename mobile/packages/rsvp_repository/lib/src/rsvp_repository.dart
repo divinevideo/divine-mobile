@@ -1,0 +1,258 @@
+// ABOUTME: Publishes the NIP-52 calendar event an RSVP sticker points to, reads
+// ABOUTME: who said they come, and publishes the viewer's own kind:31925 RSVP.
+
+import 'dart:math' as math;
+
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show Event, Filter, NostrTimestamp, PublishOutcome;
+import 'package:rsvp_repository/src/calendar_event.dart';
+import 'package:rsvp_repository/src/rsvp_attendance.dart';
+
+/// Signs an event of [kind] as the signed-in account, stamped [createdAt]
+/// when given, or gives `null` when it cannot.
+typedef RsvpEventSigner =
+    Future<Event?> Function({
+      required int kind,
+      required String content,
+      required List<List<String>> tags,
+      int? createdAt,
+    });
+
+/// A calendar event or an RSVP that could not be read, signed or sent.
+class RsvpException implements Exception {
+  /// Creates the exception.
+  const RsvpException(this.message, {this.outcome});
+
+  /// What went wrong.
+  final String message;
+
+  /// How the relays answered, when the event was signed and sent.
+  final PublishOutcome? outcome;
+
+  @override
+  String toString() => 'RsvpException: $message';
+}
+
+/// Calendar events on videos and the RSVPs on them.
+///
+/// Both are addressable, so a new version replaces the one before: each is
+/// published only after the version it replaces was read from every relay.
+/// The RSVPs are counted here from the `kind:31925` events the relays hold,
+/// read in one request of at most [maxRsvpsRead]. An RSVP the viewer sent
+/// here counts as theirs before the relays return it; see [ownResponseKept].
+class RsvpRepository {
+  /// Creates the repository, reading and publishing through [nostrClient],
+  /// signing with [signEvent] as the account [currentPubkey] names. [now] is
+  /// the Nostr time a replacement is stamped after.
+  RsvpRepository({
+    required NostrClient nostrClient,
+    required RsvpEventSigner signEvent,
+    required String? Function() currentPubkey,
+    int Function() now = NostrTimestamp.now,
+  }) : _nostrClient = nostrClient,
+       _signEvent = signEvent,
+       _currentPubkey = currentPubkey,
+       _now = now;
+
+  final NostrClient _nostrClient;
+  final RsvpEventSigner _signEvent;
+  final String? Function() _currentPubkey;
+  final int Function() _now;
+
+  /// The kind of an RSVP.
+  static const int rsvpKind = 31925;
+
+  /// The most RSVPs one read asks for, the most the Divine relays answer.
+  static const int maxRsvpsRead = 5000;
+
+  /// How long an RSVP sent here counts while the relays do not return it.
+  ///
+  /// A relay's `OK` means it took the RSVP, not that it serves it yet, so a
+  /// read soon after would show the viewer's answer undone.
+  static const Duration ownResponseKept = Duration(minutes: 10);
+
+  /// The latest RSVP each account sent here on each event, by [_ownKey].
+  final Map<String, Event> _sent = {};
+
+  /// Publishes [event] as the signed-in account, replacing the version of it
+  /// they published before, if any; the address viewers answer it at.
+  ///
+  /// Throws an [RsvpException] when there is no account, the version it
+  /// replaces could not be read from every relay, it could not be signed, or
+  /// no relay took it.
+  Future<String> publishCalendarEvent(CalendarEvent event) async {
+    final pubkey = _currentPubkey();
+    if (pubkey == null) {
+      throw const RsvpException('No account to publish the calendar event as');
+    }
+    final createdAt = await _stampAfterCurrent(
+      kind: CalendarEvent.eventKind,
+      pubkey: pubkey,
+      dTag: event.id,
+    );
+    final signed = await _signEvent(
+      kind: CalendarEvent.eventKind,
+      content: '',
+      tags: event.toTags(),
+      createdAt: createdAt,
+    );
+    if (signed == null) {
+      throw const RsvpException('Could not sign the calendar event');
+    }
+    await _publish(signed, what: 'calendar event');
+    return event.addressOf(signed.pubkey);
+  }
+
+  /// Who is coming to the calendar event at [address], and what the viewer
+  /// said. A read no relay answered in time finds no one.
+  ///
+  /// Throws an [ArgumentError] if [address] is no calendar event's.
+  Future<RsvpAttendance> fetchAttendance(String address) async {
+    _checkAddress(address);
+    final viewer = _currentPubkey();
+    final read = await _nostrClient.queryEvents([
+      Filter(kinds: [rsvpKind], a: [address], limit: maxRsvpsRead),
+    ]);
+    final latest = <String, ({Event event, RsvpStatus status})>{};
+    void consider(Event event) {
+      final status = _statusOf(event, address);
+      if (status == null) return;
+      final before = latest[event.pubkey];
+      if (before == null || _isNewer(event, before.event)) {
+        latest[event.pubkey] = (event: event, status: status);
+      }
+    }
+
+    read.forEach(consider);
+    final sent = viewer == null ? null : _sent[_ownKey(viewer, address)];
+    if (sent != null && _now() - sent.createdAt < ownResponseKept.inSeconds) {
+      consider(sent);
+    }
+    final going =
+        latest.values
+            .where((rsvp) => rsvp.status == RsvpStatus.accepted)
+            .map((rsvp) => rsvp.event)
+            .toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return RsvpAttendance(
+      going: [for (final event in going) event.pubkey],
+      countIsAtLeast: read.length >= maxRsvpsRead,
+      ownStatus: viewer == null ? null : latest[viewer]?.status,
+    );
+  }
+
+  /// Answers the calendar event at [address] with [status] as the viewer,
+  /// replacing what they answered before.
+  ///
+  /// Throws:
+  ///
+  /// * [ArgumentError] if [address] is no calendar event's.
+  /// * [RsvpException] if there is no account, the RSVP it replaces could not
+  ///   be read from every relay, it could not be signed, or no relay took it.
+  Future<void> respond(String address, {required RsvpStatus status}) async {
+    _checkAddress(address);
+    final viewer = _currentPubkey();
+    if (viewer == null) {
+      throw const RsvpException('No account to answer the calendar event as');
+    }
+    // One RSVP per account and event, so a new answer replaces the last.
+    final dTag = address;
+    final key = _ownKey(viewer, address);
+    final readAfter = await _stampAfterCurrent(
+      kind: rsvpKind,
+      pubkey: viewer,
+      dTag: dTag,
+    );
+    final sentBefore = _sent[key]?.createdAt;
+    final createdAt = sentBefore == null
+        ? readAfter
+        : math.max(readAfter ?? 0, math.max(sentBefore + 1, _now()));
+    final signed = await _signEvent(
+      kind: rsvpKind,
+      content: '',
+      tags: [
+        ['a', address],
+        ['d', dTag],
+        ['status', status.name],
+        ['p', CalendarEvent.pubkeyOfAddress(address)!],
+      ],
+      createdAt: createdAt,
+    );
+    if (signed == null) {
+      throw const RsvpException('Could not sign the RSVP');
+    }
+    await _publish(signed, what: 'RSVP');
+    _sent[key] = signed;
+  }
+
+  /// The time a replacement of the newest [kind] event by [pubkey] at
+  /// [dTag] is stamped with: after that one, or `null` for now when there is
+  /// none.
+  ///
+  /// Throws an [RsvpException] when it cannot be read from every relay: a
+  /// relay that did not answer may hold a newer version, which a replacement
+  /// built without it would delete.
+  Future<int?> _stampAfterCurrent({
+    required int kind,
+    required String pubkey,
+    required String dTag,
+  }) async {
+    final current = await _nostrClient.readCurrentVersion(
+      kind: kind,
+      pubkey: pubkey,
+      dTag: dTag,
+    );
+    return switch (current) {
+      CurrentVersionFound(:final event) => math.max(
+        event.createdAt + 1,
+        _now(),
+      ),
+      CurrentVersionAbsent() => null,
+      CurrentVersionFailed() => throw const RsvpException(
+        'Could not read the version it replaces from every relay',
+      ),
+    };
+  }
+
+  Future<void> _publish(Event event, {required String what}) async {
+    final PublishOutcome outcome;
+    try {
+      outcome = await _nostrClient.publishEventAwaitOk(event);
+    } on Exception catch (error) {
+      throw RsvpException('Could not send the $what: $error');
+    }
+    if (outcome.failed) {
+      throw RsvpException(
+        'No relay took the $what: ${outcome.summary}',
+        outcome: outcome,
+      );
+    }
+  }
+
+  /// What [event] says about coming to [address], or `null` when it is no
+  /// RSVP to it.
+  static RsvpStatus? _statusOf(Event event, String address) {
+    if (event.kind != rsvpKind) return null;
+    String? tag(String name) => event.tags
+        .where((tag) => tag.length > 1 && tag[0] == name)
+        .map((tag) => tag[1])
+        .firstOrNull;
+    if (tag('a') != address) return null;
+    return RsvpStatus.parse(tag('status'));
+  }
+
+  /// Whether [event] replaces [other]: it is later, or as late with the
+  /// lower id (NIP-01).
+  static bool _isNewer(Event event, Event other) =>
+      event.createdAt > other.createdAt ||
+      (event.createdAt == other.createdAt && event.id.compareTo(other.id) < 0);
+
+  static String _ownKey(String pubkey, String address) => '$pubkey|$address';
+
+  static void _checkAddress(String address) {
+    if (CalendarEvent.pubkeyOfAddress(address) == null) {
+      throw ArgumentError.value(address, 'address', 'No calendar event');
+    }
+  }
+}

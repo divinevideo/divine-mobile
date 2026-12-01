@@ -456,6 +456,44 @@ void main() {
         );
       });
 
+      test('reads an RSVP by its event address, title and start', () {
+        const address = '31923:$_pubkey:skate-1';
+        final region = VideoStickerRegion.fromTag(
+          voteTag('rsvp', address, 'Skate session\n1796479200'),
+        );
+
+        expect(region?.kind, equals(VideoStickerKind.rsvp));
+        expect(region?.target, equals(address));
+        expect(region?.labelLines.first, equals('Skate session'));
+        expect(region?.rsvpStart, equals(DateTime.utc(2026, 12, 5, 14)));
+      });
+
+      test('takes an RSVP naming no event as one not published yet', () {
+        expect(
+          VideoStickerRegion.fromTag(
+            voteTag('rsvp', '', 'Skate session\n1796479200'),
+          )?.target,
+          isEmpty,
+        );
+      });
+
+      test('drops an RSVP with no event address, title or start', () {
+        for (final (target, label) in [
+          ('34236:$_pubkey:skate-1', 'Skate session\n1796479200'),
+          ('31923:nope:skate-1', 'Skate session\n1796479200'),
+          ('31923:$_pubkey:skate-1', 'Skate session'),
+          ('31923:$_pubkey:skate-1', '\n1796479200'),
+          ('31923:$_pubkey:skate-1', 'Skate session\nsoon'),
+          ('31923:$_pubkey:skate-1', 'Skate\n1796479200\nPark'),
+        ]) {
+          expect(
+            VideoStickerRegion.fromTag(voteTag('rsvp', target, label)),
+            isNull,
+            reason: '$target $label',
+          );
+        }
+      });
+
       test('reads who may answer a prompt or replies sticker', () {
         for (final kind in ['prompt', 'replies']) {
           final label = kind == 'prompt'
@@ -552,7 +590,7 @@ void main() {
     });
 
     group('VideoStickerKind', () {
-      test('takes answers on votes, questions and prompts only', () {
+      test('takes answers on votes, questions, prompts and RSVPs only', () {
         expect(
           VideoStickerKind.values.where((kind) => kind.takesAnswers),
           equals([
@@ -561,6 +599,7 @@ void main() {
             VideoStickerKind.slider,
             VideoStickerKind.question,
             VideoStickerKind.prompt,
+            VideoStickerKind.rsvp,
           ]),
         );
       });
@@ -592,6 +631,12 @@ void main() {
     group('countdownEnd', () {
       test('is null for any other kind', () {
         expect(_link.countdownEnd, isNull);
+      });
+    });
+
+    group('rsvpStart', () {
+      test('is null for any other kind', () {
+        expect(_link.rsvpStart, isNull);
       });
     });
 

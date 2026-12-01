@@ -2034,6 +2034,46 @@ class AppLocalizationsAm extends AppLocalizations {
       'ጊዜው ደርሷል! ያስቀመጡት የኋሊት ቆጠራ አሁን አልቋል።';
 
   @override
+  String get videoStickerRsvpButton => 'እገኛለሁ';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'ተመዝግበዋል';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ተሳታፊዎች',
+      one: '$count ተሳታፊ',
+      zero: 'ቀድመው ይመዝገቡ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ተሳታፊዎች';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'እገኛለሁ፦ $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'እንደሚገኙ ለማሳወቅ ይግቡ።';
+
+  @override
+  String get videoStickerRsvpFailed => 'አልደረሰም። እንደገና ይሞክሩ።';
+
+  @override
+  String get videoStickerRsvpJoined => 'ተመዝግበዋል! ሲጀምር እናስታውስዎታለን።';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'አሁን እየጀመረ ነው። እንደሚገኙ አሳውቀዋል።';
+
+  @override
   String get videoStickerQuizRightAnswer => 'ትክክለኛ መልስ';
 
   @override
@@ -11858,6 +11898,19 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => 'ያ ጊዜ አልፏል። አዲስ ይምረጡ።';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'እገኛለሁ';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'የስኬትቦርድ ቀን';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ምን እየሆነ ነው?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'ተመልካቾች እንደሚገኙ ማሳወቅ እና ሲጀምር ማስታወሻ ማግኘት ይችላሉ።';
 
   @override
   String get videoEditorSocialStickerReply => 'ምላሽ';

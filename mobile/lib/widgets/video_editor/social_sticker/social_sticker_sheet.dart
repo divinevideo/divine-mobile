@@ -135,7 +135,7 @@ class SocialStickerSheet extends StatelessWidget {
                     SocialStickerSoundDesignPicker(),
                     SocialStickerLyricField(),
                   ],
-                  SocialStickerKind.countdown => [
+                  SocialStickerKind.countdown || SocialStickerKind.rsvp => [
                     SocialStickerCountdownFields(autofocus: isNew),
                   ],
                   // What it replies to comes from the reply itself.

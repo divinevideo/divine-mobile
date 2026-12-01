@@ -1466,6 +1466,57 @@
   "@videoStickerCountdownReminderBody": {
     "description": "Text of the notification a viewer gets when a countdown they set a reminder for ends; the countdown's title is the notification's title."
   },
+  "videoStickerRsvpButton": "I'm in",
+  "@videoStickerRsvpButton": {
+    "description": "Button on an RSVP sticker in the player: the viewer says they come to the event."
+  },
+  "videoStickerRsvpGoingButton": "You're in",
+  "@videoStickerRsvpGoingButton": {
+    "description": "The RSVP sticker's button once the viewer said they come; tapping it again takes that back."
+  },
+  "videoStickerRsvpGoing": "{count, plural, =0{Be the first} =1{1 going} other{{count} going}}",
+  "@videoStickerRsvpGoing": {
+    "description": "On an RSVP sticker in the player: how many people said they come to the event.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoStickerRsvpGoingAtLeast": "{count} going",
+  "@videoStickerRsvpGoingAtLeast": {
+    "description": "On an RSVP sticker in the player: how many people said they come, when the count is only a floor. {count} is pre-formatted, such as 500+.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "videoStickerRsvpJoinSemanticLabel": "I'm in: {title}",
+  "@videoStickerRsvpJoinSemanticLabel": {
+    "description": "Screen-reader label of the button on an RSVP sticker, read with its on/off state; {title} is the event's title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "videoStickerRsvpSignIn": "Sign in to say you're in.",
+  "@videoStickerRsvpSignIn": {
+    "description": "Snackbar when a signed-out viewer taps the button on an RSVP sticker."
+  },
+  "videoStickerRsvpFailed": "That didn't go through. Try again.",
+  "@videoStickerRsvpFailed": {
+    "description": "Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back."
+  },
+  "videoStickerRsvpJoined": "You're in! We'll remind you when it starts.",
+  "@videoStickerRsvpJoined": {
+    "description": "Snackbar after a viewer says they come to an event on an RSVP sticker and a reminder is set for when it starts."
+  },
+  "videoStickerRsvpReminderBody": "It's starting now. You said you're in.",
+  "@videoStickerRsvpReminderBody": {
+    "description": "Text of the notification a viewer gets when an event they said they come to starts; the event's title is the notification's title."
+  },
   "videoStickerQuizRightAnswer": "Right answer",
   "@videoStickerQuizRightAnswer": {
     "description": "Said by a screen reader of the right answer of a quiz sticker on a video, once the viewer has answered."
@@ -9795,6 +9846,22 @@
   "videoEditorSocialStickerCountdownOver": "That moment has passed. Pick a new one.",
   "@videoEditorSocialStickerCountdownOver": {
     "description": "Warning in the countdown sticker sheet when the countdown's date and time are already over, for example in a draft reopened later."
+  },
+  "videoEditorSocialStickerRsvp": "I'm in",
+  "@videoEditorSocialStickerRsvp": {
+    "description": "Name of the RSVP sticker in the video editor's sticker picker and timeline: a card with an event's title and start time that viewers answer with an 'I'm in' button. Named after what viewers do with it, like 'Add yours'."
+  },
+  "videoEditorSocialStickerRsvpSample": "Skate session",
+  "@videoEditorSocialStickerRsvpSample": {
+    "description": "Sample title of an event on the RSVP sticker's preview in the sticker picker."
+  },
+  "videoEditorSocialStickerRsvpTitleHint": "What's happening?",
+  "@videoEditorSocialStickerRsvpTitleHint": {
+    "description": "Label of the field where the creator names the event on an RSVP sticker."
+  },
+  "videoEditorSocialStickerRsvpNote": "Viewers can say they're in and get a reminder when it starts.",
+  "@videoEditorSocialStickerRsvpNote": {
+    "description": "Note under an RSVP sticker's title field: what viewers can do with the sticker."
   },
   "videoEditorSocialStickerReply": "Reply",
   "@videoEditorSocialStickerReply": {

@@ -6,8 +6,8 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 
 extension SocialStickerLabels on AppLocalizations {
   /// What [kind] is called: "Mention", "Hashtag", "Link", "Sound",
-  /// "Countdown", "Reply", "Poll", "Quiz", "Slider", "Question", "Add yours"
-  /// or "Replies".
+  /// "Countdown", "Reply", "Poll", "Quiz", "Slider", "Question", "Add yours",
+  /// "Replies" or "I'm in".
   String socialStickerKindLabel(SocialStickerKind kind) => switch (kind) {
     SocialStickerKind.mention => videoEditorSocialStickerMention,
     SocialStickerKind.hashtag => videoEditorSocialStickerHashtag,
@@ -21,6 +21,7 @@ extension SocialStickerLabels on AppLocalizations {
     SocialStickerKind.question => videoEditorSocialStickerQuestion,
     SocialStickerKind.addYours => videoEditorSocialStickerAddYours,
     SocialStickerKind.replies => videoEditorSocialStickerReplies,
+    SocialStickerKind.rsvp => videoEditorSocialStickerRsvp,
   };
 
   /// What [design] is called: "Note", "Record" and so on.

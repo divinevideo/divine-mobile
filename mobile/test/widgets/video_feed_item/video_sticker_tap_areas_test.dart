@@ -28,12 +28,16 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
+import 'package:openvine/widgets/video_feed_item/rsvp_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_sticker_tap_areas.dart';
+import 'package:rsvp_repository/rsvp_repository.dart';
 import 'package:video_responses_repository/video_responses_repository.dart';
 
 class _MockController extends Mock implements DivineVideoPlayerController {}
 
 class _MockNotificationService extends Mock implements NotificationService {}
+
+class _MockRsvpRepository extends Mock implements RsvpRepository {}
 
 class _MockVideoResponsesRepository extends Mock
     implements VideoResponsesRepository {}
@@ -250,9 +254,14 @@ void main() {
     late int playerDoubleTaps;
     late int playerHolds;
     late _MockVideoResponsesRepository responsesRepository;
+    late _MockRsvpRepository rsvpRepository;
 
     setUp(() {
       responsesRepository = _MockVideoResponsesRepository();
+      rsvpRepository = _MockRsvpRepository();
+      when(
+        () => rsvpRepository.fetchAttendance(any()),
+      ).thenAnswer((_) async => const RsvpAttendance());
       when(
         () => responsesRepository.fetchReplies(
           videoId: any(named: 'videoId'),
@@ -295,6 +304,8 @@ void main() {
               responsesRepository,
             ),
             followRepositoryProvider.overrideWithValue(_MockFollowRepository()),
+            // An RSVP reads who is coming.
+            rsvpRepositoryProvider.overrideWithValue(rsvpRepository),
             stickerResponsesFilterProvider.overrideWithValue(
               (videos) => videos,
             ),
@@ -536,6 +547,29 @@ void main() {
         await tester.tap(find.text('Ask me anything'), warnIfMissed: false);
         await tester.pump(kDoubleTapTimeout);
         expect(opened, isEmpty);
+      });
+
+      testWidgets('draws an RSVP as its card only when whoever posted the '
+          'video published its event', (tester) async {
+        VideoStickerRegion rsvp(String host, double centerY) =>
+            VideoStickerRegion(
+              kind: VideoStickerKind.rsvp,
+              target: '31923:$host:skate-1',
+              centerX: 0.5,
+              centerY: centerY,
+              width: 0.6,
+              height: 0.2,
+              style: 'light',
+              label: 'Skate session\n4084005600',
+            );
+
+        await pump(tester, [
+          rsvp('a' * 64, 0.3),
+          rsvp('e' * 64, 0.7),
+        ], isActive: false);
+
+        expect(find.byType(RsvpStickerOverlay), findsOneWidget);
+        expect(find.text('Skate session'), findsOneWidget);
       });
 
       testWidgets('leaves an Add yours only some may answer out of its '

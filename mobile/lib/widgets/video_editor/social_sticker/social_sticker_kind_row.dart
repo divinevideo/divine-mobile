@@ -49,12 +49,12 @@ class SocialStickerKindRow extends StatelessWidget {
 /// A horizontal row of the interactive stickers; tapping one pops the sheet
 /// with its [SocialStickerKind].
 ///
-/// Replies and Add yours, the most used, come right after the countdown. The
-/// reply is offered only with a [reply] to show, which a video recorded as a
-/// reply has. The interactive cards, replies, Add yours, a poll, quiz, slider
-/// and question, are offered only while the video has none of them,
-/// [hasInteractiveCard] being false: a video carries one. The question is
-/// offered only when [canAskQuestion].
+/// Replies and Add yours, the most used, come right after the countdown, and
+/// the RSVP after them. The reply is offered only with a [reply] to show,
+/// which a video recorded as a reply has. The interactive cards, replies, Add
+/// yours, an RSVP, a poll, quiz, slider and question, are offered only while
+/// the video has none of them, [hasInteractiveCard] being false: a video
+/// carries one. The question is offered only when [canAskQuestion].
 class InteractiveStickerKindRow extends StatelessWidget {
   const InteractiveStickerKindRow({
     this.reply,
@@ -77,15 +77,25 @@ class InteractiveStickerKindRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final now = clock.now();
+    final localeName = Localizations.localeOf(context).toString();
+    final use24HourFormat = MediaQuery.alwaysUse24HourFormatOf(context);
     final sample =
         SocialStickerData.countdown(
-          now: clock.now().add(const Duration(days: 11)),
-          localeName: Localizations.localeOf(context).toString(),
-          use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+          now: now.add(const Duration(days: 11)),
+          localeName: localeName,
+          use24HourFormat: use24HourFormat,
         ).copyWith(
           countdownTitle: context.l10n.videoEditorSocialStickerCountdownSample,
         );
     final l10n = context.l10n;
+    final rsvp = SocialStickerData.rsvp(
+      now: now.add(const Duration(days: 4)),
+      localeName: localeName,
+      use24HourFormat: use24HourFormat,
+      // A sample is never placed: the sheet makes the sticker anew.
+      id: 'sample',
+    ).copyWith(countdownTitle: l10n.videoEditorSocialStickerRsvpSample);
     final mostUsed = [
       SocialStickerData.interactive(
         SocialStickerKind.replies,
@@ -129,7 +139,7 @@ class InteractiveStickerKindRow extends StatelessWidget {
     return _SampleRow(
       samples: [
         sample,
-        if (!hasInteractiveCard) ...mostUsed,
+        if (!hasInteractiveCard) ...[...mostUsed, rsvp],
         ?reply,
         if (!hasInteractiveCard) ...polls,
       ],
@@ -138,7 +148,7 @@ class InteractiveStickerKindRow extends StatelessWidget {
 }
 
 /// A sideways row of [samples], each popping the sheet with its kind; an Add
-/// yours or replies sample shows sample people who answered.
+/// yours, replies or RSVP sample shows sample people who answered.
 class _SampleRow extends StatelessWidget {
   const _SampleRow({required this.samples});
 

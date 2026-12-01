@@ -2137,6 +2137,47 @@ class AppLocalizationsRo extends AppLocalizations {
       'A venit momentul! Numărătoarea inversă pe care ai salvat-o tocmai s-a încheiat.';
 
   @override
+  String get videoStickerRsvpButton => 'Vin';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Vii';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de persoane vin',
+      few: '$count persoane vin',
+      one: '$count persoană vine',
+      zero: 'Încă nimeni',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count de persoane vin';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Vin: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Conectează-te ca să spui că vii.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Nu a ajuns. Încearcă din nou.';
+
+  @override
+  String get videoStickerRsvpJoined => 'Vii! Îți amintim când începe.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Începe acum. Ai spus că vii.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Răspuns corect';
 
   @override
@@ -12375,6 +12416,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Momentul a trecut. Alege unul nou.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Vin și eu';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesiune de skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Ce se întâmplă?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Cei care se uită pot spune că vin și primesc un memento când începe.';
 
   @override
   String get videoEditorSocialStickerReply => 'Răspuns';

@@ -2015,6 +2015,48 @@ class AppLocalizationsId extends AppLocalizations {
       'Sudah waktunya! Hitung mundur yang kamu simpan baru saja selesai.';
 
   @override
+  String get videoStickerRsvpButton => 'Aku ikut';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Kamu ikut';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orang ikut',
+      one: '$count orang ikut',
+      zero: 'Belum ada yang ikut',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count orang ikut';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Aku ikut: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Masuk dulu untuk bilang kamu ikut.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Tidak terkirim. Coba lagi.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Kamu ikut! Kami ingatkan saat acaranya mulai.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Sudah mulai. Kamu bilang mau ikut.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Jawaban benar';
 
   @override
@@ -12035,6 +12077,19 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Momen itu sudah lewat. Pilih yang baru.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Aku ikut';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesi skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Ada acara apa?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Penonton bisa bilang mereka ikut dan dapat pengingat saat acaranya mulai.';
 
   @override
   String get videoEditorSocialStickerReply => 'Balasan';

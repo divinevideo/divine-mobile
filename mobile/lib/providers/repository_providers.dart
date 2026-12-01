@@ -78,6 +78,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:poll_repository/poll_repository.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:rsvp_repository/rsvp_repository.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -155,6 +156,17 @@ final pollRepositoryProvider = Provider<PollRepository>((ref) {
     funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     // Named in a vote's `e` tag, the same relay the publisher names on a poll.
     relayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
+  );
+});
+
+/// The calendar events RSVP stickers point to and the RSVPs on them, read
+/// and published through the app's relays as the signed-in account.
+final rsvpRepositoryProvider = Provider<RsvpRepository>((ref) {
+  final authService = ref.watch(authServiceProvider);
+  return RsvpRepository(
+    nostrClient: ref.watch(nostrServiceProvider),
+    signEvent: authService.createAndSignEvent,
+    currentPubkey: () => authService.currentPublicKeyHex,
   );
 });
 

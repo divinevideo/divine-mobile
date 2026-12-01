@@ -2080,6 +2080,48 @@ class AppLocalizationsFil extends AppLocalizations {
       'Oras na! Kakatapos lang ng countdown na na-save mo.';
 
   @override
+  String get videoStickerRsvpButton => 'Sasama ako';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Kasama ka';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ang sasama',
+      one: '$count ang sasama',
+      zero: 'Mauna ka na',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ang sasama';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Sasama ako: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Mag-sign in para sabihing sasama ka.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Hindi naipadala. Subukan ulit.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Kasama ka na! Ire-remind ka namin pag nagsimula na.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Magsisimula na. Sinabi mong sasama ka.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Tamang sagot';
 
   @override
@@ -12223,6 +12265,19 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Lumipas na ang oras na \'yan. Pumili ng bago.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Sasama ako';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skate session';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Anong meron?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Puwedeng sabihin ng viewers na sasama sila at makakuha ng reminder pag nagsimula na.';
 
   @override
   String get videoEditorSocialStickerReply => 'Reply';

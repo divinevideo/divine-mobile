@@ -2102,6 +2102,49 @@ class AppLocalizationsPt extends AppLocalizations {
       'Chegou a hora! A contagem regressiva que você salvou acabou de terminar.';
 
   @override
+  String get videoStickerRsvpButton => 'Eu vou';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Você vai';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vão',
+      many: '$count vão',
+      one: '$count vai',
+      zero: 'Ninguém ainda',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count vão';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Eu vou: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Entre para confirmar presença.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Não foi enviado. Tente de novo.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Presença confirmada! A gente te lembra quando começar.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Está começando. Você disse que ia.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Resposta certa';
 
   @override
@@ -12238,6 +12281,19 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Esse momento já passou. Escolha um novo.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Eu vou';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sessão de skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'O que vai rolar?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Quem assiste pode confirmar presença e receber um lembrete quando começar.';
 
   @override
   String get videoEditorSocialStickerReply => 'Resposta';

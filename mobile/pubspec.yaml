@@ -84,6 +84,7 @@ workspace:
   - packages/publishing_suggestions
   - packages/profile_repository
   - packages/reposts_repository
+  - packages/rsvp_repository
   - packages/sound_service
   - packages/sounds_repository
   - packages/text_sanitizer
@@ -319,6 +320,9 @@ dependencies:
 
   # Poll Repository - NIP-88 polls, quizzes and sliders on videos
   poll_repository:
+
+  # RSVP Repository - NIP-52 calendar events and RSVPs on videos
+  rsvp_repository:
 
   # Video Responses Repository - a video's video replies and Add yours answers
   video_responses_repository:

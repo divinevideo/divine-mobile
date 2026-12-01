@@ -63,6 +63,7 @@ poll_repository 100
 profile_repository 100
 publishing_suggestions 100
 reposts_repository 100
+rsvp_repository 100
 sound_service 100
 sounds_repository 100
 text_sanitizer 100

@@ -2095,6 +2095,50 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het is zover! Het aftellen dat je hebt bewaard is net afgelopen.';
 
   @override
+  String get videoStickerRsvpButton => 'Ik ben erbij';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Je bent erbij';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count zijn erbij',
+      one: '$count is erbij',
+      zero: 'Nog niemand',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count zijn erbij';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Ik ben erbij: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'Log in om te laten weten dat je erbij bent.';
+
+  @override
+  String get videoStickerRsvpFailed =>
+      'Dat is niet aangekomen. Probeer het opnieuw.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Je bent erbij! We herinneren je eraan als het begint.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Het begint nu. Je zei dat je erbij bent.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Goed antwoord';
 
   @override
@@ -12187,6 +12231,19 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Dat moment is voorbij. Kies een nieuw.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Ik ben erbij';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skatesessie';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Wat gaat er gebeuren?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Kijkers kunnen laten weten dat ze erbij zijn en krijgen een herinnering als het begint.';
 
   @override
   String get videoEditorSocialStickerReply => 'Antwoord';

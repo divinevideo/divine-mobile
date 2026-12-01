@@ -2049,6 +2049,48 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đến giờ rồi! Đếm ngược bạn đã lưu vừa kết thúc.';
 
   @override
+  String get videoStickerRsvpButton => 'Mình tham gia';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Bạn sẽ tham gia';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count người tham gia',
+      one: '$count người tham gia',
+      zero: 'Chưa có ai',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count người tham gia';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Mình tham gia: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Đăng nhập để báo bạn tham gia.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Chưa gửi được. Hãy thử lại.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Bạn đã tham gia! Mình sẽ nhắc khi sự kiện bắt đầu.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Sắp bắt đầu rồi. Bạn đã báo tham gia.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Đáp án đúng';
 
   @override
@@ -12083,6 +12125,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Thời điểm đó đã qua. Chọn thời điểm mới nhé.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Tham gia';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Buổi trượt ván';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Có sự kiện gì?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Người xem có thể báo tham gia và nhận lời nhắc khi sự kiện bắt đầu.';
 
   @override
   String get videoEditorSocialStickerReply => 'Trả lời';

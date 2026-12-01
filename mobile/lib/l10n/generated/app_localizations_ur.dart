@@ -2082,6 +2082,48 @@ class AppLocalizationsUr extends AppLocalizations {
       'وقت آ گیا! آپ کی محفوظ کی ہوئی الٹی گنتی ابھی ختم ہوئی۔';
 
   @override
+  String get videoStickerRsvpButton => 'میں شامل ہوں';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'آپ شامل ہیں';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count افراد شامل ہیں',
+      one: '$count شخص شامل ہے',
+      zero: 'ابھی کوئی نہیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count افراد شامل ہیں';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'میں شامل ہوں: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'شرکت بتانے کے لیے سائن ان کریں۔';
+
+  @override
+  String get videoStickerRsvpFailed => 'نہیں پہنچا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'آپ شامل ہیں! شروع ہونے پر ہم یاد دلائیں گے۔';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'ابھی شروع ہو رہا ہے۔ آپ نے شرکت بتائی تھی۔';
+
+  @override
   String get videoStickerQuizRightAnswer => 'درست جواب';
 
   @override
@@ -12136,6 +12178,19 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'وہ وقت گزر چکا ہے۔ نیا وقت منتخب کریں۔';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'شرکت';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'اسکیٹ سیشن';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'کیا ہو رہا ہے؟';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'دیکھنے والے اپنی شرکت بتا سکتے ہیں اور شروع ہونے پر یاد دہانی پا سکتے ہیں۔';
 
   @override
   String get videoEditorSocialStickerReply => 'جواب';

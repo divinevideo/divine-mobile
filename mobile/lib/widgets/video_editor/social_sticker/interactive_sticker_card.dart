@@ -1,5 +1,5 @@
-// ABOUTME: Draws a question, Add yours or replies sticker on its white card, and
-// ABOUTME: in the player who joined or replied, live, over the same card.
+// ABOUTME: Draws a question, Add yours, replies or RSVP sticker on its white card,
+// ABOUTME: and in the player who joined, replied or is coming, live, over it.
 
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
@@ -43,8 +43,9 @@ class StickerResponsePreview extends Equatable {
   List<Object?> get props => [avatarUrl, avatarColor, thumbnailUrl, isBlurred];
 }
 
-/// Who joined an Add yours or replied to a video, as its sticker shows it in
-/// the player: how many, and the latest ones first.
+/// Who joined an Add yours, replied to a video or is coming to an RSVP's
+/// event, as its sticker shows it in the player: how many, and the latest
+/// ones first.
 class StickerResponses extends Equatable {
   const StickerResponses({
     this.count = 0,
@@ -103,15 +104,16 @@ const Duration repliesThumbnailInterval = Duration(seconds: 3);
 /// before.
 const Duration repliesThumbnailFade = Duration(milliseconds: 250);
 
-/// A question, Add yours or replies sticker on the white card every
+/// A question, Add yours, replies or RSVP sticker on the white card every
 /// interactive sticker is drawn on.
 ///
 /// In the frames it shows no one's avatar and no number, which would freeze
 /// at posting; the player lays it over them again [overFrames] with the
 /// [responses] once they are in. A question takes an answer through
 /// [onAnswer], an Add yours through [onJoin] and shows who joined through
-/// [onOpenResponses], and a replies sticker opens them through
-/// [onOpenResponses]; without, the card takes no tap.
+/// [onOpenResponses], a replies sticker opens them through
+/// [onOpenResponses], and an RSVP says the viewer comes, or no longer does,
+/// through [onRsvp]; without, the card takes no tap.
 class InteractiveStickerCard extends StatelessWidget {
   const InteractiveStickerCard({
     required this.data,
@@ -121,6 +123,8 @@ class InteractiveStickerCard extends StatelessWidget {
     this.onJoin,
     this.onOpenResponses,
     this.watchOnly = false,
+    this.isGoing = false,
+    this.onRsvp,
     super.key,
   });
 
@@ -145,6 +149,12 @@ class InteractiveStickerCard extends StatelessWidget {
 
   /// Opens who joined an Add yours or the replies.
   final VoidCallback? onOpenResponses;
+
+  /// Whether the viewer said they come to an RSVP's event.
+  final bool isGoing;
+
+  /// Says the viewer comes to an RSVP's event, or no longer does.
+  final VoidCallback? onRsvp;
 
   @override
   Widget build(BuildContext context) {
@@ -184,6 +194,12 @@ class InteractiveStickerCard extends StatelessWidget {
                 onJoin: onJoin,
                 onOpenResponses: onOpenResponses,
               ),
+              SocialStickerKind.rsvp => _Rsvp(
+                data: data,
+                responses: responses,
+                isGoing: isGoing,
+                onRsvp: onRsvp,
+              ),
               _ => _Replies(
                 data: data,
                 responses: responses,
@@ -197,7 +213,7 @@ class InteractiveStickerCard extends StatelessWidget {
   }
 }
 
-/// A sharp copy of a question, Add yours or replies sticker, filling the box
+/// A sharp copy of a question, Add yours, replies or RSVP sticker, filling the box
 /// the same sticker takes in a video's frames, to be laid over it there.
 ///
 /// Its card is drawn at that box, hiding the sticker beneath, and the rest is
@@ -212,6 +228,8 @@ class InteractiveStickerCopy extends StatelessWidget {
     this.onJoin,
     this.onOpenResponses,
     this.watchOnly = false,
+    this.isGoing = false,
+    this.onRsvp,
     super.key,
   });
 
@@ -223,6 +241,12 @@ class InteractiveStickerCopy extends StatelessWidget {
 
   /// See [InteractiveStickerCard.watchOnly].
   final bool watchOnly;
+
+  /// See [InteractiveStickerCard.isGoing].
+  final bool isGoing;
+
+  /// See [InteractiveStickerCard.onRsvp].
+  final VoidCallback? onRsvp;
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +261,8 @@ class InteractiveStickerCopy extends StatelessWidget {
           onJoin: onJoin,
           onOpenResponses: onOpenResponses,
           watchOnly: watchOnly,
+          isGoing: isGoing,
+          onRsvp: onRsvp,
         ),
       ),
     );
@@ -420,6 +446,122 @@ class _AddYours extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: onJoin,
+                  child: ExcludeSemantics(child: button),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// An RSVP: its title and when its event starts over who is coming and the
+/// button that says the viewer comes too, which shows once they do.
+class _Rsvp extends StatelessWidget {
+  const _Rsvp({
+    required this.data,
+    required this.responses,
+    required this.isGoing,
+    required this.onRsvp,
+  });
+
+  final SocialStickerData data;
+  final StickerResponses? responses;
+  final bool isGoing;
+  final VoidCallback? onRsvp;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final responses = this.responses;
+    final latest = responses?.latest ?? const <StickerResponsePreview>[];
+    final title = data.countdownTitle ?? '';
+    final going = SizedBox(
+      height: interactiveCardRowHeight,
+      child: Column(
+        mainAxisAlignment: .center,
+        crossAxisAlignment: .start,
+        spacing: 8,
+        children: [
+          if (latest.isNotEmpty)
+            _Avatars(responses: latest, size: _compactAvatarSize),
+          if (responses != null)
+            FittedBox(
+              fit: .scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: StickerTextLine(
+                text: responses.countIsAtLeast
+                    ? l10n.videoStickerRsvpGoingAtLeast(
+                        responses.countAtLeastLabel,
+                      )
+                    : l10n.videoStickerRsvpGoing(responses.count),
+                style: interactiveCardTextStyle(34),
+              ),
+            ),
+        ],
+      ),
+    );
+    final button = SizedBox(
+      height: interactiveCardRowHeight,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: isGoing
+              ? VineTheme.vineGreen.withValues(alpha: 0.16)
+              : VineTheme.vineGreen,
+          borderRadius: BorderRadius.circular(interactiveCardRowHeight / 2),
+        ),
+        child: Padding(
+          padding: const .symmetric(horizontal: 32),
+          child: Center(
+            child: StickerTextLine(
+              text: isGoing
+                  ? l10n.videoStickerRsvpGoingButton
+                  : l10n.videoStickerRsvpButton,
+              // Dark ink on the pale button, which white would not read on.
+              style: interactiveCardTextStyle(42).copyWith(
+                color: isGoing ? interactiveCardInk : interactiveCardColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final onRsvp = this.onRsvp;
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      spacing: 12,
+      children: [
+        StickerTextLine(
+          text: title,
+          style: interactiveCardTextStyle(54),
+          maxLines: 2,
+          textAlign: .center,
+        ),
+        StickerTextLine(
+          text: SocialStickerView.countdownDateOf(data),
+          style: interactiveCardTextStyle(
+            36,
+          ).copyWith(color: interactiveCardInk.withValues(alpha: 0.6)),
+          textAlign: .center,
+        ),
+        const SizedBox(height: 8),
+        Row(
+          spacing: 20,
+          children: [
+            Expanded(child: going),
+            if (onRsvp == null)
+              button
+            else
+              Semantics(
+                button: true,
+                toggled: isGoing,
+                // Read with its toggled state: on once the viewer is in.
+                label: l10n.videoStickerRsvpJoinSemanticLabel(title),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onRsvp,
                   child: ExcludeSemantics(child: button),
                 ),
               ),

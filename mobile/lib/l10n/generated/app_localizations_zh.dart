@@ -1933,6 +1933,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoStickerCountdownReminderBody => '时间到！你保存的倒计时刚刚结束。';
 
   @override
+  String get videoStickerRsvpButton => '我要去';
+
+  @override
+  String get videoStickerRsvpGoingButton => '你会去';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 人要去',
+      one: '$count 人要去',
+      zero: '还没有人报名',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count 人要去';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '我要去：$title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '登录后才能报名。';
+
+  @override
+  String get videoStickerRsvpFailed => '没有发送成功，请重试。';
+
+  @override
+  String get videoStickerRsvpJoined => '报名成功！开始时会提醒你。';
+
+  @override
+  String get videoStickerRsvpReminderBody => '现在开始了。你已报名。';
+
+  @override
   String get videoStickerQuizRightAnswer => '正确答案';
 
   @override
@@ -11453,6 +11493,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => '这个时间已经过了，选个新的吧。';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '报名';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => '滑板聚会';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => '有什么活动？';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote => '观众可以报名，并在开始时收到提醒。';
 
   @override
   String get videoEditorSocialStickerReply => '回复';

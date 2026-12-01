@@ -2017,6 +2017,48 @@ class AppLocalizationsTr extends AppLocalizations {
       'Zamanı geldi! Kaydettiğin geri sayım az önce bitti.';
 
   @override
+  String get videoStickerRsvpButton => 'Katılıyorum';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Katılıyorsun';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kişi katılıyor',
+      one: '$count kişi katılıyor',
+      zero: 'Henüz kimse yok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count kişi katılıyor';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Katılıyorum: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Katıldığını söylemek için giriş yap.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Gönderilemedi. Tekrar dene.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Katılıyorsun! Başladığında hatırlatırız.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Şimdi başlıyor. Katılacağını söylemiştin.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Doğru cevap';
 
   @override
@@ -12046,6 +12088,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'O an geçti. Yenisini seç.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Katılıyorum';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Kaykay buluşması';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Etkinlik adı';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'İzleyenler katılacaklarını söyleyebilir ve başladığında hatırlatma alır.';
 
   @override
   String get videoEditorSocialStickerReply => 'Yanıt';

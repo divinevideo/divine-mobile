@@ -2077,6 +2077,50 @@ class AppLocalizationsAr extends AppLocalizations {
       'حان الوقت! انتهى العدّ التنازلي المحفوظ للتو.';
 
   @override
+  String get videoStickerRsvpButton => 'سأحضر';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'حضورك مؤكد';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تأكيد',
+      many: '$count تأكيدًا',
+      few: '$count تأكيدات',
+      two: 'تأكيدان',
+      one: 'تأكيد واحد',
+      zero: 'بانتظار أول تأكيد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count تأكيد';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'سأحضر: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'يلزم تسجيل الدخول لتأكيد الحضور.';
+
+  @override
+  String get videoStickerRsvpFailed =>
+      'تعذّر الإرسال. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String get videoStickerRsvpJoined => 'تم تأكيد حضورك! سنذكّرك عند البدء.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'يبدأ الآن. لقد أكّدت حضورك.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'إجابة صحيحة';
 
   @override
@@ -12131,6 +12175,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'مضى هذا الوقت. اختيار وقت جديد.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'سأحضر';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'جلسة سكيت';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ما المناسبة؟';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'يمكن للمشاهدين تأكيد حضورهم وتلقي تذكير عند البدء.';
 
   @override
   String get videoEditorSocialStickerReply => 'رد';

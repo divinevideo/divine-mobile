@@ -3547,6 +3547,60 @@ abstract class AppLocalizations {
   /// **'It\'s time! The countdown you saved just ended.'**
   String get videoStickerCountdownReminderBody;
 
+  /// Button on an RSVP sticker in the player: the viewer says they come to the event.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in'**
+  String get videoStickerRsvpButton;
+
+  /// The RSVP sticker's button once the viewer said they come; tapping it again takes that back.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in'**
+  String get videoStickerRsvpGoingButton;
+
+  /// On an RSVP sticker in the player: how many people said they come to the event.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Be the first} =1{1 going} other{{count} going}}'**
+  String videoStickerRsvpGoing(int count);
+
+  /// On an RSVP sticker in the player: how many people said they come, when the count is only a floor. {count} is pre-formatted, such as 500+.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} going'**
+  String videoStickerRsvpGoingAtLeast(String count);
+
+  /// Screen-reader label of the button on an RSVP sticker, read with its on/off state; {title} is the event's title.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in: {title}'**
+  String videoStickerRsvpJoinSemanticLabel(String title);
+
+  /// Snackbar when a signed-out viewer taps the button on an RSVP sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to say you\'re in.'**
+  String get videoStickerRsvpSignIn;
+
+  /// Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t go through. Try again.'**
+  String get videoStickerRsvpFailed;
+
+  /// Snackbar after a viewer says they come to an event on an RSVP sticker and a reminder is set for when it starts.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in! We\'ll remind you when it starts.'**
+  String get videoStickerRsvpJoined;
+
+  /// Text of the notification a viewer gets when an event they said they come to starts; the event's title is the notification's title.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s starting now. You said you\'re in.'**
+  String get videoStickerRsvpReminderBody;
+
   /// Said by a screen reader of the right answer of a quiz sticker on a video, once the viewer has answered.
   ///
   /// In en, this message translates to:
@@ -20726,6 +20780,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That moment has passed. Pick a new one.'**
   String get videoEditorSocialStickerCountdownOver;
+
+  /// Name of the RSVP sticker in the video editor's sticker picker and timeline: a card with an event's title and start time that viewers answer with an 'I'm in' button. Named after what viewers do with it, like 'Add yours'.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in'**
+  String get videoEditorSocialStickerRsvp;
+
+  /// Sample title of an event on the RSVP sticker's preview in the sticker picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Skate session'**
+  String get videoEditorSocialStickerRsvpSample;
+
+  /// Label of the field where the creator names the event on an RSVP sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s happening?'**
+  String get videoEditorSocialStickerRsvpTitleHint;
+
+  /// Note under an RSVP sticker's title field: what viewers can do with the sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can say they\'re in and get a reminder when it starts.'**
+  String get videoEditorSocialStickerRsvpNote;
 
   /// Name of the sticker that shows the comment or video a video reply answers; the sheet title and timeline label for it.
   ///

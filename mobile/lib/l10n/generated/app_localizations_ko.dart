@@ -1930,6 +1930,46 @@ class AppLocalizationsKo extends AppLocalizations {
       '시간이 됐어요! 저장한 카운트다운이 방금 끝났어요.';
 
   @override
+  String get videoStickerRsvpButton => '참석할게요';
+
+  @override
+  String get videoStickerRsvpGoingButton => '참석 예정';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count명 참석 예정',
+      one: '$count명 참석 예정',
+      zero: '아직 참석자가 없어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count명 참석 예정';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '참석할게요: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '참석하려면 로그인하세요.';
+
+  @override
+  String get videoStickerRsvpFailed => '전송되지 않았어요. 다시 시도해 주세요.';
+
+  @override
+  String get videoStickerRsvpJoined => '참석 완료! 시작할 때 알려 드릴게요.';
+
+  @override
+  String get videoStickerRsvpReminderBody => '지금 시작해요. 참석하겠다고 하셨어요.';
+
+  @override
   String get videoStickerQuizRightAnswer => '정답';
 
   @override
@@ -11591,6 +11631,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => '이미 지난 시간이에요. 새로 골라 주세요.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '참석';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => '스케이트 세션';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => '어떤 일정인가요?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      '시청자는 참석 의사를 표시하고 시작할 때 알림을 받을 수 있어요.';
 
   @override
   String get videoEditorSocialStickerReply => '답글';
