@@ -1000,8 +1000,9 @@ void main() {
       expect(find.text(l10n.videoEditorDoneLabel), findsOneWidget);
     });
 
-    testWidgets('offers no split for an intro or outro, whose halves would '
-        'each play it all again', (tester) async {
+    testWidgets('offers neither split nor fade for an intro or outro, whose '
+        'halves would each play it all again and which already reveals or '
+        'covers the picture', (tester) async {
       const item = TimelineOverlayItem(
         id: 'outro',
         type: TimelineOverlayType.effect,
@@ -3348,6 +3349,51 @@ void main() {
           expect(effect.fadeIn, const Duration(milliseconds: 1500));
           expect(effect.fadeOut, const Duration(seconds: 1));
           expect(effect.intensity, 0.5);
+        });
+
+        testWidgets('fade opens on the fades a trimmed effect plays with, and '
+            'leaves them stored as they are when confirmed untouched', (
+          tester,
+        ) async {
+          // 3 s fades on each side of the 4 s window play as 2 s each.
+          final faded = glitch.withFades(
+            fadeIn: const Duration(seconds: 3),
+            fadeOut: const Duration(seconds: 3),
+          );
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [faded.toMap()],
+          });
+          when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+
+          await tester.pumpWidget(
+            buildWithEditor(item, mockEditor, mainBloc, routed: true),
+          );
+          await tester.tap(
+            find.bySemanticsLabel(l10n.videoEditorFadeEffectSemanticLabel),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            tester
+                .widget<DivineRangeSlider>(find.byType(DivineRangeSlider))
+                .values,
+            const RangeValues(2, 2),
+          );
+
+          await tester.tap(
+            find.descendant(
+              of: find.byType(VideoEditorFadeSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is DivineIconButton && w.icon == DivineIconName.check,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(VideoEditorFadeSheet), findsNothing);
+          verifyNever(
+            () => mockEditor.addHistory(meta: any(named: 'meta')),
+          );
         });
 
         testWidgets('split and duplicate keep an effect on the beat on the '

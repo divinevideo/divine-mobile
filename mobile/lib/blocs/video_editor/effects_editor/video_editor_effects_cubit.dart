@@ -240,14 +240,14 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// A new effect is added over the whole video, an intro at the start of it
   /// and an outro at its end (see [defaultVideoEffectWindow]); an edited one
   /// keeps its place in the list, its fades where the new type can fade, and
-  /// its window while it stays the same kind of effect. An effect turned into an intro, an outro or one over the
-  /// whole video is placed as a new one of that kind would be. A new effect
-  /// with nothing picked adds nothing, and an edited one dialed down to no
-  /// intensity is removed, except an intro or outro, whose intensity shapes
-  /// its look. A flashing effect replaces other flashing effects in its
-  /// window, and an effect that reads earlier frames other such effects (see
-  /// [withoutExclusiveOverlaps]); `replaced` names the group whose effects it
-  /// replaced, for the UI to explain.
+  /// its window while it stays the same kind of effect. An effect turned into
+  /// an intro, an outro or one over the whole video is placed as a new one of
+  /// that kind would be. A new effect with nothing picked adds nothing, and an
+  /// edited one dialed down to no intensity is removed, except an intro or
+  /// outro, whose intensity shapes its look. A flashing effect replaces other
+  /// flashing effects in its window, and an effect that reads earlier frames
+  /// other such effects (see [withoutExclusiveOverlaps]); `replaced` names the
+  /// group whose effects it replaced, for the UI to explain.
   ({List<EditorVideoEffect> effects, EditorEffectExclusiveGroup? replaced})
   confirm() {
     final selection = state.selection;

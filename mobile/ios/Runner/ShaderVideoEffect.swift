@@ -149,16 +149,13 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 /// The effect's strength rises along an ease-in-out curve over the first
 /// `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
 /// `durationUs`; fades that together outlast the window shrink in proportion
-/// until they meet. Without a fade, or without a window length for a fade
-/// out, it stays at 1. The Android `EffectFade` and pro_video_editor's
-/// built-in effects ramp along the same curve.
-struct EffectFade: Equatable {
+/// until they meet. Without a window length a fade out is dropped, and
+/// without any fade it stays at 1. The Android `EffectFade` and
+/// pro_video_editor's built-in effects ramp along the same curve.
+struct EffectFade {
   static let fadeInParam = "fadeInUs"
   static let fadeOutParam = "fadeOutUs"
   static let durationParam = "durationUs"
-
-  /// No fade: always 1.
-  static let none = EffectFade(fadeInUs: 0, fadeOutUs: 0, durationUs: 0)
 
   private let inUs: Double
   private let outUs: Double
@@ -180,7 +177,7 @@ struct EffectFade: Equatable {
     self.durationUs = duration
   }
 
-  /// The fade in `params`, or ``none`` when they hold none.
+  /// The fade in `params`; one that ``isNone`` when they hold none.
   static func read(_ params: [String: Any]) -> EffectFade {
     func number(_ key: String) -> Double { (params[key] as? NSNumber)?.doubleValue ?? 0 }
     return EffectFade(

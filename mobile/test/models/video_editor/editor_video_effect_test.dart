@@ -2662,14 +2662,16 @@ void main() {
   });
 
   group('effect fades', () {
-    DivineVideoClip clip(String id) => DivineVideoClip(
-      id: id,
-      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
-      duration: const Duration(seconds: 3),
-      recordedAt: DateTime(2026),
-      targetAspectRatio: model.AspectRatio.vertical,
-      originalAspectRatio: 9 / 16,
-    );
+    DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+        DivineVideoClip(
+          id: id,
+          video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          transition: transition,
+        );
 
     // Two 3 s clips, so 6 s of editor timeline and of exported video.
     final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
@@ -2837,6 +2839,29 @@ void main() {
 
         expect(onOutput.fadeIn, const Duration(microseconds: 333333));
         expect(onOutput.fadeOut, const Duration(microseconds: 666666));
+      });
+
+      test('ends a window that runs past the loop point there, so its fade '
+          'out ends there too', () {
+        // A 400 ms loop-restart dissolve ends the exported video at 5.6 s,
+        // while the effect runs to the end of the 6 s editor timeline.
+        final looped = TransitionTimelineMap.fromClips([
+          clip('a'),
+          clip(
+            'b',
+            transition: const ClipTransition(
+              type: ClipTransitionType.dissolve,
+              duration: Duration(milliseconds: 400),
+            ),
+          ),
+        ]);
+
+        final onOutput = videoEffectsOnOutput([
+          vignette(end: const Duration(seconds: 6)),
+        ], looped).single;
+
+        expect(onOutput.endTime, ms(5600));
+        expect(onOutput.fadeOut, ms(1000));
       });
     });
 

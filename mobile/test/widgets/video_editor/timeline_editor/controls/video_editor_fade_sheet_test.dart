@@ -1,8 +1,9 @@
 // ABOUTME: Widget tests for VideoEditorFadeSheet.
-// ABOUTME: Covers labels, the two-handle slider, fitting both fades into the
-// ABOUTME: item, and cancel/confirm results.
+// ABOUTME: Covers labels, screen reader sliders, the two-handle slider, fitting
+// ABOUTME: both fades into the item, and cancel/confirm results.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -125,8 +126,8 @@ void main() {
         expect(_slider(tester).max, 6.3);
         expect(_slider(tester).values.start, 0.5);
         expect(_slider(tester).values.end, closeTo(4.8, 1e-9));
-        expect(find.text('0.5s'), findsOneWidget);
-        expect(find.text('1.5s'), findsOneWidget);
+        expect(find.text(l10n.videoEditorEffectSeconds('0.5')), findsOneWidget);
+        expect(find.text(l10n.videoEditorEffectSeconds('1.5')), findsOneWidget);
       });
 
       testWidgets('cannot be moved on an item shorter than one step', (
@@ -135,6 +136,60 @@ void main() {
         await _open(tester, length: const Duration(milliseconds: 50));
 
         expect(_slider(tester).onChanged, isNull);
+      });
+
+      testWidgets('keeps the handles in order where they meet', (
+        tester,
+      ) async {
+        // 0.6 - 0.5 in doubles lands just below 0.1, before the left handle.
+        await _open(
+          tester,
+          length: const Duration(milliseconds: 600),
+          initialFadeIn: const Duration(milliseconds: 100),
+          initialFadeOut: const Duration(milliseconds: 500),
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(_slider(tester).values, const RangeValues(0.1, 0.1));
+      });
+
+      testWidgets('names both fades as sliders for screen readers, each '
+          'stepping its own length', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await _open(
+          tester,
+          length: const Duration(seconds: 4),
+          initialFadeIn: const Duration(seconds: 1),
+          initialFadeOut: const Duration(milliseconds: 500),
+        );
+
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(l10n.videoEditorFadeInLabel),
+          ),
+          isSemantics(
+            isSlider: true,
+            value: l10n.videoEditorEffectSeconds('1.0'),
+            hasIncreaseAction: true,
+            hasDecreaseAction: true,
+          ),
+        );
+        tester.semantics.performAction(
+          find.semantics.byLabel(l10n.videoEditorFadeOutLabel),
+          SemanticsAction.increase,
+        );
+        await tester.pump();
+
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(l10n.videoEditorFadeOutLabel),
+          ),
+          isSemantics(
+            isSlider: true,
+            value: l10n.videoEditorEffectSeconds('0.6'),
+          ),
+        );
+        semantics.dispose();
       });
     });
 
@@ -148,8 +203,8 @@ void main() {
           initialFadeOut: const Duration(milliseconds: 1500),
         );
 
-        expect(find.text('1.5s'), findsOneWidget);
-        expect(find.text('0.5s'), findsOneWidget);
+        expect(find.text(l10n.videoEditorEffectSeconds('1.5')), findsOneWidget);
+        expect(find.text(l10n.videoEditorEffectSeconds('0.5')), findsOneWidget);
       });
 
       testWidgets('stops a handle dragged past the other where they meet', (
@@ -186,6 +241,22 @@ void main() {
         expect(harness.result?.fadeIn, const Duration(milliseconds: 500));
         // The right handle snapped to the 100 ms step at 4 s of 6 s.
         expect(harness.result?.fadeOut, const Duration(seconds: 2));
+      });
+
+      testWidgets('confirm returns nothing when the fades are as they were', (
+        tester,
+      ) async {
+        final harness = await _open(
+          tester,
+          initialFadeIn: const Duration(seconds: 1),
+        );
+
+        await _slide(tester, 2, 6);
+        await _slide(tester, 1, 6);
+        await _tapIcon(tester, DivineIconName.check);
+
+        expect(harness.popped, isTrue);
+        expect(harness.result, isNull);
       });
 
       testWidgets('cancel returns nothing', (tester) async {

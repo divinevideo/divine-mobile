@@ -16779,7 +16779,7 @@ abstract class AppLocalizations {
   /// **'{effect} settings'**
   String videoEditorEffectSettingsTitle(String effect);
 
-  /// A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.
+  /// A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.
   ///
   /// In en, this message translates to:
   /// **'{seconds} s'**
@@ -19659,13 +19659,13 @@ abstract class AppLocalizations {
   /// **'Fade in & out'**
   String get videoEditorFadeSheetTitle;
 
-  /// Label of the slider for how long a sound rises from silence to full volume when it starts.
+  /// Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts.
   ///
   /// In en, this message translates to:
   /// **'Fade in'**
   String get videoEditorFadeInLabel;
 
-  /// Label of the slider for how long a sound falls from full volume to silence before it ends.
+  /// Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends.
   ///
   /// In en, this message translates to:
   /// **'Fade out'**

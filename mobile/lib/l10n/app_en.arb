@@ -7653,7 +7653,7 @@
   },
   "videoEditorEffectSeconds": "{seconds} s",
   "@videoEditorEffectSeconds": {
-    "description": "A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.",
+    "description": "A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.",
     "placeholders": {
       "seconds": {
         "type": "String",
@@ -9098,11 +9098,11 @@
   },
   "videoEditorFadeInLabel": "Fade in",
   "@videoEditorFadeInLabel": {
-    "description": "Label of the slider for how long a sound rises from silence to full volume when it starts."
+    "description": "Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts."
   },
   "videoEditorFadeOutLabel": "Fade out",
   "@videoEditorFadeOutLabel": {
-    "description": "Label of the slider for how long a sound falls from full volume to silence before it ends."
+    "description": "Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends."
   },
   "videoEditorDuckingLabel": "Ducking",
   "@videoEditorDuckingLabel": {

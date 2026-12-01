@@ -150,9 +150,9 @@ vec3 tap(vec2 q) {
  * The effect's strength rises along an ease-in-out curve over the first
  * `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
  * `durationUs`; fades that together outlast the window shrink in proportion
- * until they meet. Without a fade, or without a window length for a fade
- * out, it stays at 1. The Swift `EffectFade` and pro_video_editor's built-in
- * effects ramp along the same curve.
+ * until they meet. Without a window length a fade out is dropped, and
+ * without any fade it stays at 1. The Swift `EffectFade` and
+ * pro_video_editor's built-in effects ramp along the same curve.
  */
 class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
     private val inUs: Double
@@ -192,10 +192,7 @@ class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
         const val FADE_OUT_PARAM = "fadeOutUs"
         const val DURATION_PARAM = "durationUs"
 
-        /** No fade: always 1. */
-        val NONE = EffectFade(0.0, 0.0, 0.0)
-
-        /** The fade in [params], or [NONE] when they hold none. */
+        /** The fade in [params]; one that [isNone] when they hold none. */
         fun of(params: Map<String, Any?>): EffectFade {
             fun number(key: String) = (params[key] as? Number)?.toDouble() ?: 0.0
             return EffectFade(number(FADE_IN_PARAM), number(FADE_OUT_PARAM), number(DURATION_PARAM))

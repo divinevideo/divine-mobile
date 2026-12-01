@@ -1135,9 +1135,10 @@ class EditorVideoEffect extends Equatable {
   /// [tunnelPeriodUs].
   static const periodParam = 'periodUs';
 
-  /// The param an intro or outro reads how long its window lasts from, when
-  /// it is rendered, in microseconds, so it is fully revealed or covered
-  /// right where the window ends. See [customVideoEffectRenderParams].
+  /// The param an intro or outro, and an effect that fades, reads how long
+  /// its window lasts from, when it is rendered, in microseconds, so it is
+  /// fully revealed or covered, or faded out, right where the window ends.
+  /// See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
   /// The param a flashing custom effect, lightning or a blast, reads when it
@@ -1530,19 +1531,35 @@ Duration effectFadeOf(Object? param) => param is num && param.isFinite
   if (fadeIn <= Duration.zero && fadeOut <= Duration.zero) return null;
   final window = end - start;
   if (window <= Duration.zero) return null;
-  var inUs = math.max(0, fadeIn.inMicroseconds);
-  var outUs = math.max(0, fadeOut.inMicroseconds);
-  final total = inUs + outUs;
-  if (total > window.inMicroseconds) {
-    inUs = inUs * window.inMicroseconds ~/ total;
-    outUs = outUs * window.inMicroseconds ~/ total;
-  }
+  final fitted = effectFadesWithin(window, fadeIn: fadeIn, fadeOut: fadeOut);
   final renderedStart = toRendered(start);
   final renderedEnd = toRendered(end);
   return (
-    fadeIn: toRendered(start + Duration(microseconds: inUs)) - renderedStart,
-    fadeOut: renderedEnd - toRendered(end - Duration(microseconds: outUs)),
+    fadeIn: toRendered(start + fitted.fadeIn) - renderedStart,
+    fadeOut: renderedEnd - toRendered(end - fitted.fadeOut),
     window: renderedEnd - renderedStart,
+  );
+}
+
+/// [fadeIn] and [fadeOut] shrunk in proportion until together they last no
+/// longer than [window], as every renderer of an effect shrinks them. A fade
+/// below zero counts as none.
+({Duration fadeIn, Duration fadeOut}) effectFadesWithin(
+  Duration window, {
+  required Duration fadeIn,
+  required Duration fadeOut,
+}) {
+  var inUs = math.max(0, fadeIn.inMicroseconds);
+  var outUs = math.max(0, fadeOut.inMicroseconds);
+  final windowUs = math.max(0, window.inMicroseconds);
+  final total = inUs + outUs;
+  if (total > windowUs) {
+    inUs = inUs * windowUs ~/ total;
+    outUs = outUs * windowUs ~/ total;
+  }
+  return (
+    fadeIn: Duration(microseconds: inUs),
+    fadeOut: Duration(microseconds: outUs),
   );
 }
 
@@ -2063,13 +2080,20 @@ List<VideoEffect> videoEffectsOnOutput(
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
 }) {
+  final loopPoint = timelineMap.loopPoint;
   final result = <VideoEffect>[];
   for (final entry in effects) {
     // Custom effects go through [customVideoEffectsOnOutput].
     final effect = entry.effect;
     if (effect == null) continue;
     var start = timelineMap.editorToOutputOrNull(effect.startTime);
-    final end = timelineMap.editorToOutputOrNull(effect.endTime);
+    // Ends where the video loops at the latest, as a custom effect does, so
+    // its fade out ends there too.
+    final requestedEnd = timelineMap.editorToOutputOrNull(effect.endTime);
+    final end = requestedEnd != null && requestedEnd > loopPoint
+        ? loopPoint
+        : requestedEnd;
+    if (start != null && end != null && start >= end) continue;
     if (entry.onBeat) {
       final from = start ?? Duration.zero;
       final inWindow = [
@@ -2080,7 +2104,7 @@ List<VideoEffect> videoEffectsOnOutput(
           ? _spacedForFlashing(inWindow)
           : inWindow;
       if (triggers.isEmpty) continue;
-      final (:fadeIn, :fadeOut) = _outputFadesOf(effect, timelineMap);
+      final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
       result.add(
         VideoEffect(
           type: effect.type,
@@ -2110,7 +2134,7 @@ List<VideoEffect> videoEffectsOnOutput(
       start = _roundUp(start, flashingEffectStartGrid);
       if (end != null && start >= end) continue;
     }
-    final (:fadeIn, :fadeOut) = _outputFadesOf(effect, timelineMap);
+    final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
     result.add(
       VideoEffect(
         type: effect.type,
@@ -2123,7 +2147,6 @@ List<VideoEffect> videoEffectsOnOutput(
       ),
     );
   }
-  final loopPoint = timelineMap.loopPoint;
   return _withinFlashLimit(
     [
       for (final effect in _endFlashingBeforeLoopPoint(
@@ -2184,17 +2207,21 @@ Map<String, double> _paramsWithoutFades(Map<String, double> params) => {
 };
 
 /// The fades of the built-in [effect], set on the editor timeline, on the
-/// exported video; see [renderedEffectFades]. A window without an end ends
-/// where the video loops.
+/// exported video, where its window ends at [outputEnd]; see
+/// [renderedEffectFades]. A window without an end ends where the video loops.
 ({Duration fadeIn, Duration fadeOut}) _outputFadesOf(
   VideoEffect effect,
+  Duration? outputEnd,
   TransitionTimelineMap timelineMap,
 ) {
+  final endTime = effect.endTime;
   final fades = renderedEffectFades(
     fadeIn: effectFadeOf(effect.params[EditorVideoEffect.fadeInParam]),
     fadeOut: effectFadeOf(effect.params[EditorVideoEffect.fadeOutParam]),
     start: effect.startTime ?? Duration.zero,
-    end: effect.endTime ?? timelineMap.outputToEditor(timelineMap.loopPoint),
+    end: endTime != null && timelineMap.editorToOutput(endTime) == outputEnd
+        ? endTime
+        : timelineMap.outputToEditor(outputEnd ?? timelineMap.loopPoint),
     toRendered: timelineMap.editorToOutput,
   );
   return (

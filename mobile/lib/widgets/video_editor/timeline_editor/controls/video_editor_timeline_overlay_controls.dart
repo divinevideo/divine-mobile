@@ -24,6 +24,7 @@ import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
@@ -713,6 +714,13 @@ class _EffectOverlayControls extends StatelessWidget {
         .firstOrNull;
     if (effect == null) return;
 
+    // Fades kept from before a trim can outlast the effect; the sheet opens
+    // on the shorter ones the effect plays with.
+    final shown = effectFadesWithin(
+      item.duration,
+      fadeIn: effect.fadeIn,
+      fadeOut: effect.fadeOut,
+    );
     final result = await VineBottomSheet.show<FadeSelection>(
       context: context,
       expanded: false,
@@ -720,8 +728,8 @@ class _EffectOverlayControls extends StatelessWidget {
       isScrollControlled: true,
       body: VideoEditorFadeSheet(
         length: item.duration,
-        initialFadeIn: effect.fadeIn,
-        initialFadeOut: effect.fadeOut,
+        initialFadeIn: shown.fadeIn,
+        initialFadeOut: shown.fadeOut,
       ),
     );
     if (result == null || !context.mounted) return;

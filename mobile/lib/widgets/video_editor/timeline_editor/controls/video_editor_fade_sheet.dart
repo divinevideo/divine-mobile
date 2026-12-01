@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -16,6 +17,9 @@ typedef FadeSelection = ({Duration fadeIn, Duration fadeOut});
 /// marks where the fade in ends and its right handle where the fade out
 /// starts, in [VideoEditorConstants.fadeStep] steps. The handles cannot pass
 /// each other, so the two fades together never outlast the item.
+///
+/// Pops the new [FadeSelection] when the creator confirms a change, and
+/// `null` when they cancel or confirm the fades the sheet opened with.
 class VideoEditorFadeSheet extends StatefulWidget {
   const VideoEditorFadeSheet({
     required this.length,
@@ -36,6 +40,7 @@ class VideoEditorFadeSheet extends StatefulWidget {
 
 class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
   late final Duration _length;
+  late final FadeSelection _initial;
   late final ValueNotifier<FadeSelection> _fade;
 
   @override
@@ -43,10 +48,11 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
     super.initState();
     _length = _snap(widget.length);
     final fadeIn = _fitInto(_length, _snap(widget.initialFadeIn));
-    _fade = ValueNotifier((
+    _initial = (
       fadeIn: fadeIn,
       fadeOut: _fitInto(_length - fadeIn, _snap(widget.initialFadeOut)),
-    ));
+    );
+    _fade = ValueNotifier(_initial);
   }
 
   @override
@@ -59,12 +65,6 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
   Duration _snap(Duration value) {
     final step = VideoEditorConstants.fadeStep.inMilliseconds;
     return Duration(milliseconds: value.inMilliseconds ~/ step * step);
-  }
-
-  /// [fade] shortened to at most [room], and never below zero.
-  Duration _fitInto(Duration room, Duration fade) {
-    if (fade.isNegative) return Duration.zero;
-    return fade > room ? room : fade;
   }
 
   /// The slider position [seconds] from the start, on a whole step.
@@ -80,6 +80,11 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
       fadeIn: _fitInto(_length, fadeEnd),
       fadeOut: _fitInto(_length - fadeEnd, _length - fadeOutStart),
     );
+  }
+
+  void _onDone() {
+    final fade = _fade.value;
+    context.pop<FadeSelection>(fade == _initial ? null : fade);
   }
 
   @override
@@ -113,7 +118,7 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
                 icon: DivineIconName.check,
                 size: DivineIconButtonSize.small,
                 semanticLabel: l10n.videoEditorDoneLabel,
-                onPressed: () => context.pop<FadeSelection>(_fade.value),
+                onPressed: _onDone,
               ),
             ],
           ),
@@ -131,6 +136,7 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
               length: _length,
               fade: fade,
               onChanged: _onChanged,
+              onFadeChanged: (fade) => _fade.value = fade,
             ),
           ),
         ),
@@ -139,24 +145,37 @@ class _VideoEditorFadeSheetState extends State<VideoEditorFadeSheet> {
   }
 }
 
+/// [fade] shortened to at most [room], and never below zero.
+Duration _fitInto(Duration room, Duration fade) {
+  if (fade.isNegative) return Duration.zero;
+  return fade > room ? room : fade;
+}
+
 /// Both fades' labels and values over the slider that sets them.
 class _FadeControl extends StatelessWidget {
   const _FadeControl({
     required this.length,
     required this.fade,
     required this.onChanged,
+    required this.onFadeChanged,
   });
 
   final Duration length;
   final FadeSelection fade;
   final ValueChanged<RangeValues> onChanged;
 
+  /// Called when a screen reader steps one fade up or down.
+  final ValueChanged<FadeSelection> onFadeChanged;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final steps =
         length.inMilliseconds ~/ VideoEditorConstants.fadeStep.inMilliseconds;
-    final seconds = length.inMilliseconds / 1000;
+    final enabled = steps > 0;
+    const step = VideoEditorConstants.fadeStep;
+    final fadeInRoom = length - fade.fadeOut;
+    final fadeOutRoom = length - fade.fadeIn;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -168,48 +187,93 @@ class _FadeControl extends StatelessWidget {
           children: [
             _FadeValue(
               label: l10n.videoEditorFadeInLabel,
-              value: _secondsLabel(fade.fadeIn),
+              value: fade.fadeIn,
+              increased: _fitInto(fadeInRoom, fade.fadeIn + step),
+              decreased: _fitInto(fadeInRoom, fade.fadeIn - step),
               alignment: CrossAxisAlignment.start,
+              onChanged: enabled
+                  ? (value) => onFadeChanged((
+                      fadeIn: value,
+                      fadeOut: fade.fadeOut,
+                    ))
+                  : null,
             ),
             _FadeValue(
               label: l10n.videoEditorFadeOutLabel,
-              value: _secondsLabel(fade.fadeOut),
+              value: fade.fadeOut,
+              increased: _fitInto(fadeOutRoom, fade.fadeOut + step),
+              decreased: _fitInto(fadeOutRoom, fade.fadeOut - step),
               alignment: CrossAxisAlignment.end,
+              onChanged: enabled
+                  ? (value) => onFadeChanged((
+                      fadeIn: fade.fadeIn,
+                      fadeOut: value,
+                    ))
+                  : null,
             ),
           ],
         ),
-        DivineRangeSlider(
-          values: RangeValues(
-            fade.fadeIn.inMilliseconds / 1000,
-            seconds - fade.fadeOut.inMilliseconds / 1000,
+        // The values above are the screen reader's sliders: RangeSlider
+        // names its handles only by percentage, and its right handle marks
+        // where the fade out starts, not how long it lasts.
+        ExcludeSemantics(
+          child: DivineRangeSlider(
+            values: RangeValues(
+              fade.fadeIn.inMilliseconds / 1000,
+              (length - fade.fadeOut).inMilliseconds / 1000,
+            ),
+            max: length.inMilliseconds / 1000,
+            divisions: enabled ? steps : null,
+            onChanged: enabled ? onChanged : null,
           ),
-          max: seconds,
-          divisions: steps > 0 ? steps : null,
-          onChanged: steps > 0 ? onChanged : null,
         ),
       ],
     );
   }
-
-  static String _secondsLabel(Duration value) =>
-      '${(value.inMilliseconds / 1000).toStringAsFixed(1)}s';
 }
 
-/// One fade's name and how long it lasts.
+/// One fade's name and how long it lasts, which a screen reader adjusts as a
+/// slider.
 class _FadeValue extends StatelessWidget {
   const _FadeValue({
     required this.label,
     required this.value,
+    required this.increased,
+    required this.decreased,
     required this.alignment,
+    required this.onChanged,
   });
 
   final String label;
-  final String value;
+  final Duration value;
+
+  /// The fade one step longer, as far as the other fade leaves room.
+  final Duration increased;
+
+  /// The fade one step shorter, down to none.
+  final Duration decreased;
+
   final CrossAxisAlignment alignment;
+  final ValueChanged<Duration>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    final l10n = context.l10n;
+    final onChanged = this.onChanged;
+    final seconds = _secondsLabel(l10n, value);
+    return Semantics(
+      slider: true,
+      label: label,
+      value: seconds,
+      increasedValue: _secondsLabel(l10n, increased),
+      decreasedValue: _secondsLabel(l10n, decreased),
+      onIncrease: onChanged != null && increased != value
+          ? () => onChanged(increased)
+          : null,
+      onDecrease: onChanged != null && decreased != value
+          ? () => onChanged(decreased)
+          : null,
+      excludeSemantics: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: alignment,
@@ -222,7 +286,7 @@ class _FadeValue extends StatelessWidget {
             ),
           ),
           Text(
-            value,
+            seconds,
             style: VineTheme.bodyMediumFont(
               color: context.vineColors.mutedText,
             ),
@@ -231,4 +295,11 @@ class _FadeValue extends StatelessWidget {
       ),
     );
   }
+
+  static String _secondsLabel(AppLocalizations l10n, Duration value) =>
+      l10n.videoEditorEffectSeconds(
+        NumberFormat('0.0', l10n.localeName).format(
+          value.inMilliseconds / 1000,
+        ),
+      );
 }
