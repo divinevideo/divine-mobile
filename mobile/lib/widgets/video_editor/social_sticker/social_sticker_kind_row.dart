@@ -1,8 +1,8 @@
 // ABOUTME: The rows of social and interactive stickers in the sticker sheet,
-// ABOUTME: each shown with a sample of what it looks like; a tap pops its kind.
+// ABOUTME: each shown with a sample of what it looks like; a tap hands on its
+// ABOUTME: kind.
 
 import 'package:clock/clock.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -11,13 +11,20 @@ import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_labels.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 
-/// A horizontal row of the social stickers; tapping one pops the sheet with
-/// its [SocialStickerKind].
+/// A horizontal row of the social stickers; tapping one calls [onSelected]
+/// with its [SocialStickerKind].
 ///
 /// The sound credit is offered only with a [soundCredit] to show, which a
 /// video has when one of its sounds has a title.
 class SocialStickerKindRow extends StatelessWidget {
-  const SocialStickerKindRow({this.soundCredit, super.key});
+  const SocialStickerKindRow({
+    required this.onSelected,
+    this.soundCredit,
+    super.key,
+  });
+
+  /// Called with the kind of the tapped sticker.
+  final ValueChanged<SocialStickerKind> onSelected;
 
   /// The credit for the video's first creditable sound, or `null` when it
   /// has none.
@@ -42,12 +49,12 @@ class SocialStickerKindRow extends StatelessWidget {
       ),
       ?soundCredit,
     ];
-    return _SampleRow(samples: samples);
+    return _SampleRow(samples: samples, onSelected: onSelected);
   }
 }
 
-/// A horizontal row of the interactive stickers; tapping one pops the sheet
-/// with its [SocialStickerKind].
+/// A horizontal row of the interactive stickers; tapping one calls
+/// [onSelected] with its [SocialStickerKind].
 ///
 /// Replies and Add yours, the most used, come right after the countdown. The
 /// reply is offered only with a [reply] to show, which a video recorded as a
@@ -57,11 +64,15 @@ class SocialStickerKindRow extends StatelessWidget {
 /// offered only when [canAskQuestion].
 class InteractiveStickerKindRow extends StatelessWidget {
   const InteractiveStickerKindRow({
+    required this.onSelected,
     this.reply,
     this.hasInteractiveCard = false,
     this.canAskQuestion = true,
     super.key,
   });
+
+  /// Called with the kind of the tapped sticker.
+  final ValueChanged<SocialStickerKind> onSelected;
 
   /// The sticker showing what the video replies to, or `null` when it
   /// replies to nothing.
@@ -133,16 +144,18 @@ class InteractiveStickerKindRow extends StatelessWidget {
         ?reply,
         if (!hasInteractiveCard) ...polls,
       ],
+      onSelected: onSelected,
     );
   }
 }
 
-/// A sideways row of [samples], each popping the sheet with its kind; an Add
-/// yours or replies sample shows sample people who answered.
+/// A sideways row of [samples], each calling [onSelected] with its kind; an
+/// Add yours or replies sample shows sample people who answered.
 class _SampleRow extends StatelessWidget {
-  const _SampleRow({required this.samples});
+  const _SampleRow({required this.samples, required this.onSelected});
 
   final List<SocialStickerData> samples;
+  final ValueChanged<SocialStickerKind> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +173,7 @@ class _SampleRow extends StatelessWidget {
           final sample = samples[index];
           return StickerKindTile(
             label: l10n.socialStickerKindLabel(sample.kind),
-            onTap: () => context.pop(sample.kind),
+            onTap: () => onSelected(sample.kind),
             child: SocialStickerView(
               data: sample,
               responses: sampleStickerResponses,

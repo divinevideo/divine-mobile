@@ -1,7 +1,6 @@
 // ABOUTME: The row of info stickers in the sticker sheet, each shown with a
-// ABOUTME: sample of what it looks like; tapping one pops its kind.
+// ABOUTME: sample of what it looks like; tapping one hands on its kind.
 
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
@@ -9,10 +8,13 @@ import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_labels.d
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_controls.dart';
 
-/// A horizontal row of every info sticker kind; tapping one pops the sheet
-/// with its [InfoStickerKind].
+/// A horizontal row of every info sticker kind; tapping one calls
+/// [onSelected] with its [InfoStickerKind].
 class InfoStickerKindRow extends StatelessWidget {
-  const InfoStickerKindRow({super.key});
+  const InfoStickerKindRow({required this.onSelected, super.key});
+
+  /// Called with the kind of the tapped sticker.
+  final ValueChanged<InfoStickerKind> onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -33,7 +35,7 @@ class InfoStickerKindRow extends StatelessWidget {
           final kind = InfoStickerKind.values[index];
           return StickerKindTile(
             label: l10n.infoStickerKindLabel(kind),
-            onTap: () => context.pop(kind),
+            onTap: () => onSelected(kind),
             child: InfoStickerView(
               data: _sample(context, kind, locale, use24HourFormat),
             ),
