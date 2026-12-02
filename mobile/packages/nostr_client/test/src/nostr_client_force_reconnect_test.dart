@@ -688,7 +688,7 @@ void main() {
   group('$NostrClient forceReconnectAll (#11343, #11446)', () {
     for (final explicitTarget in [false, true]) {
       test(
-        'triggers first-write AUTH after reconnect (targeted: $explicitTarget)',
+        'delivers on a challenge-on-write relay (targeted: $explicitTarget)',
         () async {
           final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
           final url = 'ws://127.0.0.1:${server.port}';
@@ -758,11 +758,19 @@ void main() {
           final old = nostr.relayPool.getRelay(url)!;
           expect(old.relayStatus.alwaysAuth, isTrue);
 
-          expect(
-            await client.forceReconnectAll(),
-            ForceReconnectOutcome.completed,
-          );
-          expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+          if (explicitTarget) {
+            final pool = nostr.relayPool
+              ..suspendIdleConnections(retainUrls: {});
+            expect(pool.isConnectionSuspended(url), isTrue);
+            await pumpEventQueue();
+            expect(old.relayStatus.authed, isFalse);
+          } else {
+            expect(
+              await client.forceReconnectAll(),
+              ForceReconnectOutcome.completed,
+            );
+            expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+          }
           final next = _note('after reconnect');
           expect(
             await client.publishEvent(
@@ -772,6 +780,8 @@ void main() {
             isA<PublishSuccess>(),
           );
           expect(await accepted.last.future.timeout(_answerDelay), next.id);
+          expect(nostr.relayPool.tempRelayUrls, isEmpty);
+          expect(nostr.relayPool.getRelay(url), isNot(same(old)));
           expect(sockets, hasLength(2));
         },
       );

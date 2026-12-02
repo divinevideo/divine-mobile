@@ -4120,6 +4120,10 @@ class RelayPool {
         }
       }
 
+      // A dormant socket cannot finish AUTH or deliver a frame. Active
+      // publishes can promote it through the relay manager before fan-out.
+      if (deadline == null && isConnectionSuspended(relay.url)) continue;
+
       // Ask the socket as well as the status mirror. The mirror is written from
       // the connection layer's state stream, so it can still read `disconnect`
       // while a handshake is in flight — and then the only thing left to notice

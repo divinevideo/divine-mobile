@@ -816,23 +816,24 @@ class NostrClient {
     final hasExplicitTargets =
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
-    // Checks health of relays, attempts reconnection if none connected,
-    // and exits if reconnect is unsuccessful. Explicit target relays use
-    // temporary SDK connections, so they do not require the configured pool
-    // to already have a connected relay.
+    // The default fan-out needs one working configured relay. An explicit
+    // publish can also go to targets outside the configured pool.
     if (!hasExplicitTargets && !await _prepareConfiguredPublish()) {
       if (useOptimisticCache) _rollbackCachedEvent(event.id);
       return const PublishNoRelays();
     }
 
+    final recoveringTargets = effectiveTargets == null
+        ? const <String>{}
+        : await _relayManager.recoverSuspendedPublishTargets(effectiveTargets);
     final sentEvent = await _nostr.sendEvent(
       event,
       targetRelays: effectiveTargets,
-      // Also pass as tempRelays so the SDK creates temporary connections
-      // to target relays not already in the connected pool. Without this,
-      // targetRelays only filters the existing pool and the event could
-      // be sent to zero relays.
-      tempRelays: effectiveTargets,
+      // A managed recovery owns that URL through the handshake. Opening a
+      // second socket would race its relay AUTH bookkeeping.
+      tempRelays: effectiveTargets
+          ?.where((target) => !recoveringTargets.contains(target))
+          .toList(),
     );
 
     if (sentEvent == null) {

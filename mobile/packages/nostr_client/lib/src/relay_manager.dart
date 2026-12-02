@@ -586,6 +586,42 @@ class RelayManager {
       _relayPool.isConnectionSuspended(url) &&
       _relayPool.getRelay(url)?.relayStatus.writeAccess == true;
 
+  /// Wakes the configured sockets named by an ordinary publish.
+  ///
+  /// Returns the targets owned by this recovery so the caller does not open
+  /// a temporary socket for the same URL while the configured dial is active.
+  Future<Set<String>> recoverSuspendedPublishTargets(
+    Iterable<String> targets,
+  ) async {
+    final handled = <String>{};
+    final dials = <Future<bool>>[];
+    final deadline = clock.now().add(reconnectSweepBudget);
+    for (final target in targets) {
+      final url = normalizeRelayUrl(target);
+      if (url == null || !_configuredRelays.contains(url)) continue;
+      final suspended = _relayPool.isConnectionSuspended(url);
+      final dial = _publishSpareDials[url];
+      if (!suspended && dial == null) continue;
+      handled.add(target);
+      if (dial != null || _isSuspendedWriter(url)) {
+        dials.add(
+          _publishSpareDials.putIfAbsent(
+            url,
+            () => _dialSuspendedWriter(url),
+          ),
+        );
+      }
+    }
+    if (dials.isNotEmpty) {
+      await _waitUntil(
+        Future.wait(dials),
+        deadline,
+        'Targeted publish reconnect',
+      );
+    }
+    return handled;
+  }
+
   Future<bool> _recoverSuspendedWriter(DateTime deadline) async {
     // A promoted writer is no longer suspended. Concurrent publishes still
     // join its dial before opening another spare.

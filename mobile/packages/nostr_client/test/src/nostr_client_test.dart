@@ -221,6 +221,12 @@ void main() {
       reset(mockNostr);
       reset(mockRelayManager);
     });
+    void stubNoSuspendedPublishTargets() {
+      when(
+        () => mockRelayManager.recoverSuspendedPublishTargets(any()),
+      ).thenAnswer((_) async => const <String>{});
+    }
+
     group('constructor and properties', () {
       test('publicKey returns the nostr public key', () {
         expect(client.publicKey, equals(testPublicKey));
@@ -643,6 +649,8 @@ void main() {
     });
 
     group('publishEvent', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('publishes event successfully', () async {
         final event = _createTestEvent();
         when(
@@ -4577,6 +4585,8 @@ void main() {
     });
 
     group('sendRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('sends repost successfully', () async {
         const eventId = 'event-to-repost';
         final repostEvent = _createTestEvent(kind: EventKind.repost);
@@ -4671,6 +4681,8 @@ void main() {
     });
 
     group('sendGenericRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       const addressableId = '''
 34236:82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2
 :unique-identifier''';
@@ -4919,6 +4931,8 @@ void main() {
     });
 
     group('deleteEvents', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('deletes multiple events successfully', () async {
         final eventIds = ['event-1', 'event-2', 'event-3'];
         final deleteEvent = _createTestEvent(kind: EventKind.eventDeletion);
@@ -5001,6 +5015,8 @@ void main() {
     });
 
     group('sendContactList', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('sends contact list successfully', () async {
         final contacts = ContactList();
         const content = '{"relay":"preferences"}';
