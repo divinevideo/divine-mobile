@@ -2271,11 +2271,13 @@ class CameraController: NSObject {
             if dualError == nil {
                 isDualCameraEnabled = true
                 // The main camera's properties were written while the flag
-                // still said one camera, so the boost may have been turned on.
-                if let device = videoDevice, device.isLowLightBoostSupported {
+                // still said one camera, and the second camera keeps whatever
+                // an earlier single-camera session left on it.
+                for device in [videoDevice, secondaryDevice].compactMap({ $0 })
+                where device.isLowLightBoostSupported {
                     do {
                         try device.lockForConfiguration()
-                        applyLowLightBoost(to: device)
+                        device.automaticallyEnablesLowLightBoostWhenAvailable = false
                         device.unlockForConfiguration()
                     } catch {
                         DivineCameraLog.shared.warning(
