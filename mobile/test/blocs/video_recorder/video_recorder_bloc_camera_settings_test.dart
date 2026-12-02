@@ -440,7 +440,38 @@ void main() {
       );
 
       test(
-        'a late rejection does not undo a newer microphone choice',
+        'a rejected choice does not undo the choice tapped after it',
+        () async {
+          final usbReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setAudioInput('builtIn'),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'));
+          await pumpEventQueue();
+          expect(bloc.state.selectedAudioInputId, 'usb');
+          verifyNever(() => micCamera.setAudioInput('builtIn'));
+
+          usbReply.complete(false);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+          verify(() => micCamera.setAudioInput('builtIn')).called(1);
+        },
+      );
+
+      test(
+        'two rejected choices leave the camera pick selected',
         () async {
           final usbReply = Completer<bool>();
           final builtInReply = Completer<bool>();
@@ -460,14 +491,20 @@ void main() {
             ..add(const VideoRecorderAudioInputSelected('usb'))
             ..add(const VideoRecorderAudioInputSelected('builtIn'));
           await pumpEventQueue();
-          expect(bloc.state.selectedAudioInputId, 'builtIn');
-
           usbReply.complete(false);
           await pumpEventQueue();
-          builtInReply.complete(true);
+          builtInReply.complete(false);
           await pumpEventQueue();
 
-          expect(bloc.state.selectedAudioInputId, 'builtIn');
+          expect(bloc.state.selectedAudioInputId, isNull);
+
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) async => false);
+          bloc.add(const VideoRecorderAudioInputSelected('usb'));
+          await pumpEventQueue();
+
+          verify(() => micCamera.setAudioInput('usb')).called(2);
         },
       );
 

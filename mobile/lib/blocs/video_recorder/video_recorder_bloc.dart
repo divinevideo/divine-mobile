@@ -346,7 +346,12 @@ class VideoRecorderBloc
     on<VideoRecorderLevelChanged>(_onLevelChanged);
     on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
     on<VideoRecorderLowLightBoostChanged>(_onLowLightBoostChanged);
-    on<VideoRecorderAudioInputSelected>(_onAudioInputSelected);
+    // One microphone request at a time: a refused choice rolls back to the
+    // one before it, which must be what the camera actually holds.
+    on<VideoRecorderAudioInputSelected>(
+      _onAudioInputSelected,
+      transformer: sequential(),
+    );
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
@@ -2935,7 +2940,7 @@ class VideoRecorderBloc
       name: 'VideoRecorderBloc',
       category: LogCategory.video,
     );
-    // A newer choice made while this one was pending already shows.
+    // A reset made while this choice was pending already shows.
     if (state.selectedAudioInputId != id) return;
     // The camera kept the previous microphone, so the page shows it again
     // and a second tap on the same row can retry.
