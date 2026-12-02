@@ -419,6 +419,43 @@ void main() {
         throwsFormatException,
       );
     });
+
+    test('preserves alpha when rotating a grayscale-alpha PNG', () {
+      final header = Uint8List(13);
+      ByteData.sublistView(header)
+        ..setUint32(0, 2)
+        ..setUint32(4, 1);
+      header[8] = 8;
+      header[9] = 4; // grayscale + alpha
+      final buffer = img.OutputBuffer();
+      (img.ExifData()..imageIfd.orientation = 6).write(buffer);
+      final input = Uint8List.fromList([
+        137,
+        80,
+        78,
+        71,
+        13,
+        10,
+        26,
+        10,
+        ..._chunk('IHDR', header),
+        ..._chunk('eXIf', buffer.getBytes()),
+        ..._chunk('IDAT', zlib.encode([0, 220, 0, 25, 255])),
+        ..._chunk('IEND', []),
+      ]);
+      final result = ImageMetadataStripper.stripMetadataBytes(
+        bytes: input,
+        filename: 'image.png',
+      );
+      final output = img.decodePng(result.bytes)!;
+      expect(output.width, 1);
+      expect(output.height, 2);
+      expect(output.getPixel(0, 0).r, 220);
+      expect(output.getPixel(0, 0).a, 0);
+      expect(output.getPixel(0, 1).r, 25);
+      expect(output.getPixel(0, 1).a, 255);
+      expect(output.exif.isEmpty, isTrue);
+    });
   });
 
   group('File sanitization platform and content handling', () {
