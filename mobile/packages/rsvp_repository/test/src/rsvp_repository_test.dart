@@ -1,6 +1,8 @@
 // ABOUTME: Tests publishing a video's calendar event, reading who said they
 // ABOUTME: come to it, and publishing a viewer's RSVP.
 
+import 'dart:async';
+
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
@@ -72,6 +74,7 @@ void main() {
   late int now;
   late RsvpBlockFilter? blockFilter;
   late bool restricted;
+  late Future<void>? approval;
 
   setUpAll(() {
     registerFallbackValue(<Filter>[]);
@@ -87,6 +90,7 @@ void main() {
     now = 1500;
     blockFilter = null;
     restricted = false;
+    approval = null;
   });
 
   RsvpRepository repository() => RsvpRepository(
@@ -98,6 +102,8 @@ void main() {
     signEvent:
         ({required kind, required content, required tags, createdAt}) async {
           signed.add((kind: kind, tags: tags, createdAt: createdAt));
+          // An external signer waits for the account to approve.
+          await approval;
           if (!signs) return null;
           return _signed(
             kind: kind,
@@ -178,6 +184,24 @@ void main() {
         throwsA(isA<RsvpRestrictedException>()),
       );
       expect(signed, isEmpty);
+      verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+    });
+
+    test('sends nothing when the account may no longer plan an event once '
+        'it is signed', () async {
+      stubCurrent(const CurrentVersionAbsent());
+      stubPublish();
+      final approved = Completer<void>();
+      approval = approved.future;
+
+      final publishing = repository().publishCalendarEvent(_event);
+      await pumpEventQueue();
+      expect(signed, hasLength(1));
+      // The verdict arrives while the signer waits for approval.
+      restricted = true;
+      approved.complete();
+
+      await expectLater(publishing, throwsA(isA<RsvpRestrictedException>()));
       verifyNever(() => nostrClient.publishEventAwaitOk(any()));
     });
 
@@ -595,6 +619,27 @@ void main() {
           ),
         );
         expect(signed, isEmpty);
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+
+      test('sends nothing saying a restricted account comes (${status.name}) '
+          'once it is signed', () async {
+        stubCurrent(const CurrentVersionAbsent());
+        stubPublish();
+        final approved = Completer<void>();
+        approval = approved.future;
+
+        final answering = repository().respond(_address, status: status);
+        await pumpEventQueue();
+        expect(signed, hasLength(1));
+        // The verdict arrives while the signer waits for approval.
+        restricted = true;
+        approved.complete();
+
+        await expectLater(
+          answering,
+          throwsA(isA<RsvpRestrictedException>()),
+        );
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
       });
     }

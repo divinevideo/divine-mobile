@@ -117,7 +117,8 @@ class RsvpRepository {
   /// Throws an [RsvpException] when there is no account, the version it
   /// replaces could not be read from every relay, it could not be signed, or
   /// no relay took it, and an [RsvpRestrictedException] when the account may
-  /// not plan an event, as asked right before it is signed.
+  /// not plan an event, as asked right before it is signed and again right
+  /// before it is sent.
   Future<String> publishCalendarEvent(CalendarEvent event) async {
     final pubkey = _currentPubkey();
     if (pubkey == null) {
@@ -136,6 +137,7 @@ class RsvpRepository {
       createdAt: createdAt,
     );
     final checked = _checkSigned(signed, pubkey, what: 'calendar event');
+    _checkMayJoin('calendar event');
     await _publish(checked, what: 'calendar event');
     return event.addressOf(checked.pubkey);
   }
@@ -220,8 +222,8 @@ class RsvpRepository {
   /// * [RsvpException] if there is no account, the RSVP it replaces could not
   ///   be read from every relay, it could not be signed, or no relay took it.
   /// * [RsvpRestrictedException] if the account may not join an event, as
-  ///   asked right before it is signed, unless [status] says it does not
-  ///   come.
+  ///   asked right before it is signed and again right before it is sent,
+  ///   unless [status] says it does not come.
   Future<void> respond(String address, {required RsvpStatus status}) async {
     _checkAddress(address);
     final viewer = _currentPubkey();
@@ -257,6 +259,7 @@ class RsvpRepository {
       createdAt: createdAt,
     );
     final checked = _checkSigned(signed, viewer, what: 'RSVP');
+    if (status != RsvpStatus.declined) _checkMayJoin('RSVP');
     await _publish(checked, what: 'RSVP');
     _sent[key] = checked;
   }
@@ -324,7 +327,8 @@ class RsvpRepository {
 
   /// Throws an [RsvpRestrictedException] when the account may not plan or
   /// join an event. Asked right before signing, so a verdict that came in
-  /// during the read before it still stops [what].
+  /// during the read before it stops [what], and again right before sending,
+  /// for one that came in while an external signer was asked to sign.
   void _checkMayJoin(String what) {
     if (isRestricted) {
       throw RsvpRestrictedException('The account may not send this $what');

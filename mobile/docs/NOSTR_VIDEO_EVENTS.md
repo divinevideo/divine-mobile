@@ -545,7 +545,8 @@ editor does not offer them the RSVP sticker, a draft carrying one is refused
 when it posts, and a tap on "I'm in" tells them joining isn't available. They
 can still take back an answer given before the restriction. `RsvpRepository`
 asks again right before it signs a calendar event, or an RSVP saying the
-account comes, so a verdict that arrives during an upload or an answer still
+account comes, and once more right before it sends it, so a verdict that
+arrives during an upload, an answer or an external signer's approval still
 stops it.
 
 Building and reading the events lives in `mobile/packages/rsvp_repository`;
