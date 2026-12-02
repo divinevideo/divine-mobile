@@ -71,6 +71,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final SocialSignInRepository _repository;
   final AuthService _authService;
 
+  /// The only shape Keycast accepts; anything else counts as a failed try.
+  static final RegExp _mailboxCodePattern = RegExp(r'^[0-9a-fA-F]{16}$');
+
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
     emit(
@@ -96,6 +99,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
           ensureCurrent: () => _ensureCurrent(attempt),
         );
       } on SocialMailboxCodeRequired catch (e) {
+        // A newer auth action during the request makes the code useless.
+        _ensureCurrent(attempt);
         emitIfOpen(
           state.copyWith(
             status: SocialSignInStatus.awaitingMailboxCode,
@@ -114,12 +119,25 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// Continues the paused sign-in with the [code] Keycast emailed.
   ///
   /// A wrong or expired code keeps the code screen open with
-  /// [SocialSignInState.mailboxCodeRejected] set.
+  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not 16 hex
+  /// characters is rejected without asking Keycast, which would count it
+  /// against the account's sign-in attempts.
   Future<void> submitMailboxCode(String code) async {
     final step = state.mailboxStep;
+    final trimmed = code.trim();
     if (state.status != SocialSignInStatus.awaitingMailboxCode ||
         step == null ||
-        code.trim().isEmpty) {
+        trimmed.isEmpty) {
+      return;
+    }
+    if (!_mailboxCodePattern.hasMatch(trimmed)) {
+      emit(
+        state.copyWith(
+          status: SocialSignInStatus.awaitingMailboxCode,
+          mailboxStep: step,
+          mailboxCodeRejected: true,
+        ),
+      );
       return;
     }
     final provider = step.challenge.provider;
@@ -138,7 +156,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
           ensureCurrent: () => _ensureCurrent(step.attempt),
         );
       } on SocialSignInException catch (e) {
+        if (!_isConfirming(step)) return;
         if (e.failure != SocialLoginFailure.invalidMailboxCode) rethrow;
+        _ensureCurrent(step.attempt);
         Log.info(
           'Sign in with ${provider.name}: mailbox code rejected',
           name: 'SocialSignInCubit',
@@ -153,15 +173,22 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         );
         return;
       }
+      // The person left the code step while the code was checked.
+      if (!_isConfirming(step)) return;
       await _activate(provider, result, step.attempt);
     });
   }
 
-  /// Drops the paused sign-in when the person leaves the code screen.
+  /// Drops the paused sign-in when the person leaves the code screen,
+  /// including the answer to a code still being checked.
   void cancelMailboxCode() {
-    if (state.status != SocialSignInStatus.awaitingMailboxCode) return;
-    emit(state.copyWith(status: SocialSignInStatus.idle));
+    if (!state.needsMailboxCode) return;
+    emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
   }
+
+  bool _isConfirming(SocialMailboxStep step) =>
+      state.status == SocialSignInStatus.confirmingMailboxCode &&
+      identical(state.mailboxStep, step);
 
   void _ensureCurrent(PendingAuthAttempt attempt) {
     if (isClosed) throw const AccountActivationRetiredException();

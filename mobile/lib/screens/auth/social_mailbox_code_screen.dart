@@ -2,6 +2,7 @@
 // ABOUTME: enters the code Keycast emailed before it links an account.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
@@ -51,16 +52,30 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     final isConfirming =
         state.status == SocialSignInStatus.confirmingMailboxCode;
 
-    return BlocListener<SocialSignInCubit, SocialSignInState>(
-      listenWhen: (previous, current) =>
-          previous.needsMailboxCode && !current.needsMailboxCode,
-      listener: (context, _) {
-        final route = ModalRoute.of(context);
-        if (route != null && route.isCurrent) Navigator.of(context).pop();
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<SocialSignInCubit, SocialSignInState>(
+          listenWhen: (previous, current) =>
+              previous.needsMailboxCode && !current.needsMailboxCode,
+          listener: (context, _) {
+            final route = ModalRoute.of(context);
+            if (route != null && route.isCurrent) Navigator.of(context).pop();
+          },
+        ),
+        // The error appears under the field without moving focus.
+        BlocListener<SocialSignInCubit, SocialSignInState>(
+          listenWhen: (previous, current) =>
+              current.mailboxCodeRejected && !previous.mailboxCodeRejected,
+          listener: (context, _) => SemanticsService.sendAnnouncement(
+            View.of(context),
+            context.l10n.authSocialMailboxCodeInvalid,
+            Directionality.of(context),
+          ),
+        ),
+      ],
       child: PopScope(
-        // A code being checked cannot be dropped: a rejection would bring
-        // the sign-in back to the code step with no page to show it.
+        // Leaving drops the sign-in, so a code already sent to Keycast is
+        // allowed to finish first.
         canPop: !isConfirming,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) context.read<SocialSignInCubit>().cancelMailboxCode();

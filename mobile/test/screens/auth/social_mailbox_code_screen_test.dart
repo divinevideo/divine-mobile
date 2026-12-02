@@ -171,6 +171,23 @@ void main() {
       });
     });
 
+    group('accessibility', () {
+      testWidgets('announces a rejected code', (tester) async {
+        whenListen(
+          cubit,
+          Stream.value(codeState(rejected: true)),
+          initialState: codeState(),
+        );
+
+        await pumpCodeStep(tester);
+
+        expect(
+          tester.takeAnnouncements().map((a) => a.message),
+          contains(_l10n.authSocialMailboxCodeInvalid),
+        );
+      });
+    });
+
     group('navigation', () {
       testWidgets('closes itself once the sign-in leaves the code step', (
         tester,
