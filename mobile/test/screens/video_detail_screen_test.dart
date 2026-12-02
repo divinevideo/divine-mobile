@@ -30,6 +30,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
@@ -1769,7 +1770,7 @@ void main() {
         'shows blocked-author message instead of not-found when viewer '
         'blocked the author',
         (tester) async {
-          final authorPubkey = 'a' * 64;
+          final authorPubkey = testPubkeyFromSeed(1);
           final video = createTestVideoEvent(
             id: 'viewer_blocked_video_id',
             pubkey: authorPubkey,
@@ -1812,7 +1813,7 @@ void main() {
         'opens the author profile when View profile is tapped on the '
         'blocked-author screen',
         (tester) async {
-          final authorPubkey = 'b' * 64;
+          final authorPubkey = testPubkeyFromSeed(2);
           final expectedNpub = NostrKeyUtils.encodePubKey(authorPubkey);
           final video = createTestVideoEvent(
             id: 'viewer_blocked_profile_video_id',
@@ -1896,7 +1897,7 @@ void main() {
         'keeps generic video not found message when the author blocked the '
         'viewer',
         (tester) async {
-          final authorPubkey = 'c' * 64;
+          final authorPubkey = testPubkeyFromSeed(3);
           final video = createTestVideoEvent(
             id: 'blocked_us_video_id',
             pubkey: authorPubkey,
@@ -1931,7 +1932,7 @@ void main() {
         'keeps generic video not found message when a blocked author video '
         'was locally deleted',
         (tester) async {
-          final authorPubkey = 'd' * 64;
+          final authorPubkey = testPubkeyFromSeed(4);
           final video = createTestVideoEvent(
             id: 'deleted_blocked_video_id',
             pubkey: authorPubkey,
@@ -1966,7 +1967,7 @@ void main() {
       testWidgets(
         'switches from blocked-author screen to player after unblocking',
         (tester) async {
-          final authorPubkey = 'e' * 64;
+          final authorPubkey = testPubkeyFromSeed(5);
           final video = createTestVideoEvent(
             id: 'unblock_author_video_id',
             pubkey: authorPubkey,
