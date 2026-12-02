@@ -446,7 +446,6 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                         actions,
                         secureAccountPromptDismissal,
                         supporterPromptDismissal,
-                        registeredKeyConflict?.email,
                       ),
                     ),
                   ),
@@ -606,14 +605,12 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
     List<ProfileActionType> actions,
     SecureAccountPromptDismissalStore secureAccountPromptDismissal,
     SupporterPromptDismissalStore supporterPromptDismissal,
-    String? recoveryEmail,
   ) {
     _runProfileDetached(
       _awaitProfileResult(
         showProfileActionsSheet(
           context: context,
           actions: actions,
-          recoveryEmail: recoveryEmail,
           onMaybeLater: (action) {
             final dismissal = switch (action) {
               ProfileActionType.secureAccount =>

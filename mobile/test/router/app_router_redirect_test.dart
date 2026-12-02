@@ -265,6 +265,32 @@ void main() {
       },
     );
 
+    test('allows account recovery without an email in the location', () async {
+      final container = await buildContainer();
+      expect(
+        appRouterRedirect(
+          container.read(_refProbeProvider),
+          stateFor('/welcome/login-options?recovery=true'),
+        ),
+        isNull,
+      );
+    });
+
+    test('recovery marker does not bypass the minor review gate', () async {
+      final container = await buildContainer(
+        reviewStatus: const MinorAccountReviewStatus(
+          restrictionStatus: AccountRestrictionStatus.restrictedMinorReview,
+        ),
+      );
+      expect(
+        appRouterRedirect(
+          container.read(_refProbeProvider),
+          stateFor('/welcome/login-options?recovery=true'),
+        ),
+        MinorAccountReviewScreen.path,
+      );
+    });
+
     test(
       'still bounces an anonymous authenticated user to the feed on plain '
       'login options with no recovery param',

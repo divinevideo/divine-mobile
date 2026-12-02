@@ -7,10 +7,9 @@ import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth_service.dart';
 
 class RegisteredKeyConflict {
-  const RegisteredKeyConflict({required this.pubkeyHex, required this.email});
+  const RegisteredKeyConflict({required this.pubkeyHex});
 
   final String pubkeyHex;
-  final String email;
 }
 
 class RegisteredKeyConflictStore {
@@ -41,7 +40,6 @@ class RegisteredKeyConflictStore {
   void record({
     required String expectedPubkeyHex,
     required AccountActivationReceipt? expectedActivation,
-    required String email,
   }) {
     if (_controller.isClosed) return;
     if (_authService.currentPublicKeyHex != expectedPubkeyHex) return;
@@ -56,7 +54,6 @@ class RegisteredKeyConflictStore {
     _recordedActivation = expectedActivation;
     _conflict = RegisteredKeyConflict(
       pubkeyHex: expectedPubkeyHex,
-      email: email,
     );
     _controller.add(_conflict);
   }

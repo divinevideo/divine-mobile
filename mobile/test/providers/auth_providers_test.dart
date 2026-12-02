@@ -560,18 +560,18 @@ void main() {
       store.record(
         expectedPubkeyHex: pubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'first@example.com',
       );
       await pumpEventQueue();
-      expect(subscription.read()?.email, 'first@example.com');
+      final first = subscription.read();
+      expect(first?.pubkeyHex, pubkey);
 
       store.record(
         expectedPubkeyHex: pubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'second@example.com',
       );
       await pumpEventQueue();
-      expect(subscription.read()?.email, 'second@example.com');
+      expect(subscription.read()?.pubkeyHex, pubkey);
+      expect(identical(first, subscription.read()), isFalse);
       // The auth-state mirror and conflict notifier each subscribe once.
       verify(() => authService.authStateStream).called(2);
     });
@@ -598,12 +598,11 @@ void main() {
           .record(
             expectedPubkeyHex: pubkey,
             expectedActivation: authService.committedAccountActivationReceipt,
-            email: 'existing@example.com',
           );
       await pumpEventQueue();
       expect(
-        container.read(registeredKeyConflictProvider)?.email,
-        'existing@example.com',
+        container.read(registeredKeyConflictProvider)?.pubkeyHex,
+        pubkey,
       );
 
       authState = AuthState.unauthenticated;
@@ -634,12 +633,11 @@ void main() {
           .record(
             expectedPubkeyHex: pubkey,
             expectedActivation: authService.committedAccountActivationReceipt,
-            email: 'existing@example.com',
           );
       await pumpEventQueue();
       expect(
-        container.read(registeredKeyConflictProvider)?.email,
-        'existing@example.com',
+        container.read(registeredKeyConflictProvider)?.pubkeyHex,
+        pubkey,
       );
 
       when(() => authService.currentPublicKeyHex).thenReturn(_accountPubkey);

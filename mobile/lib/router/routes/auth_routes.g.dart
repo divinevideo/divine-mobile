@@ -99,6 +99,13 @@ mixin $LoginOptionsRouteData on GoRouteData {
       LoginOptionsRouteData(
         email: state.uri.queryParameters['email'],
         error: state.uri.queryParameters['error'],
+        recovery:
+            _$convertMapValue(
+              'recovery',
+              state.uri.queryParameters,
+              _$boolConverter,
+            ) ??
+            false,
       );
 
   LoginOptionsRouteData get _self => this as LoginOptionsRouteData;
@@ -109,6 +116,7 @@ mixin $LoginOptionsRouteData on GoRouteData {
     queryParams: {
       if (_self.email != null) 'email': _self.email,
       if (_self.error != null) 'error': _self.error,
+      if (_self.recovery != false) 'recovery': _self.recovery.toString(),
     },
   );
 
@@ -156,6 +164,26 @@ mixin $ResetPasswordRouteData on GoRouteData {
 
   @override
   void replace(BuildContext context) => context.replace(location);
+}
+
+T? _$convertMapValue<T>(
+  String key,
+  Map<String, String> map,
+  T? Function(String) converter,
+) {
+  final value = map[key];
+  return value == null ? null : converter(value);
+}
+
+bool _$boolConverter(String value) {
+  switch (value) {
+    case 'true':
+      return true;
+    case 'false':
+      return false;
+    default:
+      throw UnsupportedError('Cannot convert "$value" into a bool.');
+  }
 }
 
 RouteBase get $keyImportRouteData => GoRouteData.$route(

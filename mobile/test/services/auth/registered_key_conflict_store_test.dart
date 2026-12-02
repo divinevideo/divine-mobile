@@ -41,25 +41,21 @@ void main() {
       store.record(
         expectedPubkeyHex: secondPubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'late@example.com',
       );
       expect(store.current, isNull);
 
       store.record(
         expectedPubkeyHex: firstPubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'existing@example.com',
       );
 
       expect(store.current?.pubkeyHex, firstPubkey);
-      expect(store.current?.email, 'existing@example.com');
     });
 
     test('clears recovery context when authentication ends', () async {
       store.record(
         expectedPubkeyHex: firstPubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'existing@example.com',
       );
       final cleared = store.stream.firstWhere((value) => value == null);
 
@@ -73,7 +69,6 @@ void main() {
       store.record(
         expectedPubkeyHex: firstPubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'existing@example.com',
       );
       when(() => authService.currentPublicKeyHex).thenReturn(secondPubkey);
       final cleared = store.stream.firstWhere((value) => value == null);
@@ -95,7 +90,6 @@ void main() {
       store.record(
         expectedPubkeyHex: firstPubkey,
         expectedActivation: firstActivation,
-        email: 'existing@example.com',
       );
       expect(store.current?.pubkeyHex, firstPubkey);
 
@@ -117,13 +111,12 @@ void main() {
       store.record(
         expectedPubkeyHex: firstPubkey,
         expectedActivation: authService.committedAccountActivationReceipt,
-        email: 'existing@example.com',
       );
 
       store.syncAuthState(AuthState.checking);
       store.syncAuthState(AuthState.authenticating);
 
-      expect(store.current?.email, 'existing@example.com');
+      expect(store.current?.pubkeyHex, firstPubkey);
     });
   });
 }

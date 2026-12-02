@@ -900,7 +900,6 @@ void main() {
           goRouter: mockGoRouter,
           registeredKeyConflict: const RegisteredKeyConflict(
             pubkeyHex: currentPubkey,
-            email: 'existing@example.com',
           ),
         ),
       );
@@ -918,7 +917,7 @@ void main() {
 
       verify(
         () => mockGoRouter.push(
-          '/welcome/login-options?email=existing%40example.com',
+          '/welcome/login-options?recovery=true',
         ),
       ).called(1);
     });

@@ -140,11 +140,9 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       );
       void recordRegisteredKeyConflict({
         required String expectedPubkeyHex,
-        required String email,
       }) => registeredKeyConflictStore.record(
         expectedPubkeyHex: expectedPubkeyHex,
         expectedActivation: ownerActivation,
-        email: email,
       );
       final ownerPublicKeyHex = authService.currentPublicKeyHex;
       final nsec = await authService.exportNsec();
@@ -187,7 +185,6 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
     required bool Function() isCurrentActivation,
     required void Function({
       required String expectedPubkeyHex,
-      required String email,
     })
     recordRegisteredKeyConflict,
   }) async {
@@ -211,7 +208,6 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
         if (isRegisteredKey && ownerPublicKeyHex != null) {
           recordRegisteredKeyConflict(
             expectedPubkeyHex: ownerPublicKeyHex,
-            email: email,
           );
         }
         if (!mounted) return;

@@ -736,12 +736,15 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     }
     // Allow an anonymously-authenticated user through to login options when
     // they arrive from the Secure account key-conflict recovery flow, which
-    // deep-links here with a prefilled `email` param. Without this they would
+    // uses an explicit recovery marker or the existing form's `email` param.
+    // Without this they would
     // be bounced to the feed and the "sign in to the existing account"
     // recovery affordance would dead-end.
     if (authService.isAnonymous &&
         location == WelcomeScreen.loginOptionsPath &&
-        state.uri.queryParameters.containsKey(AuthQueryParameters.email)) {
+        (state.uri.queryParameters.containsKey(AuthQueryParameters.email) ||
+            state.uri.queryParameters[AuthQueryParameters.recovery] ==
+                'true')) {
       return deepLinkRewrite;
     }
     if (_suppressNextAuthenticatedAuthRouteRedirect) {

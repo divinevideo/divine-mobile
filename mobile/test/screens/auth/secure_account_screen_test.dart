@@ -691,7 +691,6 @@ void main() {
           () => mockRegisteredKeyConflictStore.record(
             expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
             expectedActivation: any(named: 'expectedActivation'),
-            email: any(named: 'email'),
           ),
         ).thenReturn(null);
       });
@@ -842,7 +841,6 @@ void main() {
             () => mockRegisteredKeyConflictStore.record(
               expectedPubkeyHex: automaticOwnerPublicKeyHex,
               expectedActivation: expectedActivation,
-              email: 'existing@example.com',
             ),
           ).called(1);
         },
@@ -866,7 +864,6 @@ void main() {
             () => mockRegisteredKeyConflictStore.record(
               expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
               expectedActivation: any(named: 'expectedActivation'),
-              email: any(named: 'email'),
             ),
           );
         },
@@ -900,8 +897,8 @@ void main() {
         );
 
         expect(
-          container.read(registeredKeyConflictProvider)?.email,
-          'existing@example.com',
+          container.read(registeredKeyConflictProvider)?.pubkeyHex,
+          automaticOwnerPublicKeyHex,
         );
       });
 

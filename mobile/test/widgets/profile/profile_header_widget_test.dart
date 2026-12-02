@@ -3850,7 +3850,6 @@ void main() {
             isAnonymous: true,
             registeredKeyConflict: const RegisteredKeyConflict(
               pubkeyHex: testUserHex,
-              email: 'existing@example.com',
             ),
             goRouter: mockGoRouter,
           ),
@@ -3886,7 +3885,7 @@ void main() {
 
         verify(
           () => mockGoRouter.push<void>(
-            '/welcome/login-options?email=existing%40example.com',
+            '/welcome/login-options?recovery=true',
           ),
         ).called(1);
       });
