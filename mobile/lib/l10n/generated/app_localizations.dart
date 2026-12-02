@@ -6239,6 +6239,36 @@ abstract class AppLocalizations {
   /// **'This sign-in option isn\'t available on this device.'**
   String get authSocialSignInUnavailable;
 
+  /// Title of the screen where the person enters the code emailed during Google or Apple sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get authSocialMailboxCodeTitle;
+
+  /// Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.'**
+  String get authSocialMailboxCodeBody;
+
+  /// Label of the text field for the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get authSocialMailboxCodeLabel;
+
+  /// Button that checks the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get authSocialMailboxCodeSubmit;
+
+  /// Shown under the code field when the emailed sign-in code is wrong or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn\'t work or has expired. Check it, or go back and start over.'**
+  String get authSocialMailboxCodeInvalid;
+
   /// Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically.
   ///
   /// In en, this message translates to:

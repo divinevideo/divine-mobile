@@ -3499,6 +3499,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authSocialSignInUnavailable => 'このサインイン方法はこのデバイスでは利用できません。';
 
   @override
+  String get authSocialMailboxCodeTitle => 'メールを確認してください';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'このメールアドレスがあなたのものであることを確認するため、コードをお送りしました。コードを入力してサインインを完了してください。有効期限は5分です。';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'コード';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '続ける';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'コードが正しくないか、有効期限が切れています。確認するか、戻ってやり直してください。';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'このメールアドレスにはすでに Divine アカウントがあります。メールアドレスとパスワードでサインインしてください。';
 

@@ -3747,6 +3747,23 @@ class AppLocalizationsNl extends AppLocalizations {
       'Deze inlogoptie is niet beschikbaar op dit apparaat.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Check je e-mail';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'We hebben je net een code gemaild om te bevestigen dat dit adres van jou is. Vul hem in om het inloggen af te ronden. Hij is 5 minuten geldig.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Doorgaan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Die code klopt niet of is verlopen. Controleer hem, of ga terug en begin opnieuw.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Er bestaat al een Divine-account met dit e-mailadres. Log in met je e-mail en wachtwoord.';
 

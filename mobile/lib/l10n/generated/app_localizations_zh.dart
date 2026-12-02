@@ -3498,6 +3498,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSocialSignInUnavailable => '此设备不支持这种登录方式。';
 
   @override
+  String get authSocialMailboxCodeTitle => '查看你的邮箱';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '我们刚给你发了一个验证码，用来确认这个邮箱属于你。输入验证码即可完成登录。验证码 5 分钟内有效。';
+
+  @override
+  String get authSocialMailboxCodeLabel => '验证码';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '继续';
+
+  @override
+  String get authSocialMailboxCodeInvalid => '验证码不正确或已过期。请检查一下，或者返回重新开始。';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       '这个邮箱已经有 Divine 账号了。请用邮箱和密码登录。';
 

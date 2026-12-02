@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/repositories/social_sign_in_repository.dart';
+import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/widgets/auth/social_sign_in_buttons.dart';
 
@@ -23,6 +24,13 @@ class _MockSocialSignInCubit extends MockCubit<SocialSignInState>
 class _MockRepository extends Mock implements SocialSignInRepository {}
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
+
+class _FakeMailboxChallenge extends Fake implements SocialMailboxChallenge {
+  @override
+  SocialProvider get provider => SocialProvider.google;
+}
 
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
 
@@ -176,15 +184,18 @@ void main() {
 
     setUpAll(() => registerFallbackValue(SocialProvider.google));
 
-    Future<void> pumpScope(WidgetTester tester) => tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          socialSignInRepositoryProvider.overrideWithValue(repository),
-          authServiceProvider.overrideWithValue(_MockAuthService()),
-        ],
-        child: _app(const SocialSignInScope(child: SocialSignInButtons())),
-      ),
-    );
+    Future<void> pumpScope(WidgetTester tester, {AuthService? authService}) =>
+        tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              socialSignInRepositoryProvider.overrideWithValue(repository),
+              authServiceProvider.overrideWithValue(
+                authService ?? _MockAuthService(),
+              ),
+            ],
+            child: _app(const SocialSignInScope(child: SocialSignInButtons())),
+          ),
+        );
 
     testWidgets('offers the providers this device supports', (tester) async {
       when(() => repository.isAvailable(any())).thenReturn(true);
@@ -224,6 +235,39 @@ void main() {
       await pumpScope(tester);
 
       expect(find.byType(DivineButton), findsNothing);
+    });
+
+    testWidgets('opens the code step when Keycast emails a code, '
+        'and offers the buttons again after the person leaves it', (
+      tester,
+    ) async {
+      final authService = _MockAuthService();
+      when(
+        authService.capturePendingAuthAttempt,
+      ).thenReturn(_MockPendingAuthAttempt());
+      when(authService.acceptTerms).thenAnswer((_) async {});
+      when(() => repository.isAvailable(any())).thenReturn(true);
+      when(
+        () => repository.signIn(
+          any(),
+          ensureCurrent: any(named: 'ensureCurrent'),
+        ),
+      ).thenThrow(SocialMailboxCodeRequired(_FakeMailboxChallenge()));
+
+      await pumpScope(tester, authService: authService);
+      await tester.tap(find.text(_l10n.authContinueWithGoogle));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SocialMailboxCodeScreen), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel(_l10n.commonBack));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SocialMailboxCodeScreen), findsNothing);
+      expect(
+        _button(tester, _l10n.authContinueWithGoogle).onPressed,
+        isNotNull,
+      );
     });
   });
 

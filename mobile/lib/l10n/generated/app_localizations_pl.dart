@@ -3847,6 +3847,23 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ta metoda logowania nie jest dostępna na tym urządzeniu.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Sprawdź pocztę';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Właśnie wysłaliśmy Ci kod, żeby potwierdzić, że ten adres należy do Ciebie. Wpisz go, aby dokończyć logowanie. Jest ważny przez 5 minut.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Dalej';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Ten kod nie działa albo wygasł. Sprawdź go albo wróć i zacznij od nowa.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Konto Divine z tym e-mailem już istnieje. Zaloguj się e-mailem i hasłem.';
 

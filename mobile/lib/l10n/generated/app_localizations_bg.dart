@@ -3780,6 +3780,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Този начин за вход не е наличен на това устройство.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Провери имейла си';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Току-що ти изпратихме код по имейл, за да потвърдим, че адресът е твой. Въведи го, за да завършиш влизането. Валиден е 5 минути.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Код';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Продължи';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Кодът не става или е изтекъл. Провери го или се върни и започни отначало.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Вече има акаунт в Divine с този имейл. Влез с имейла и паролата си.';
 

@@ -3717,6 +3717,23 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilihan log masuk ini tidak tersedia pada peranti ini.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Semak e-mel anda';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Kami baru sahaja menghantar kod ke e-mel anda untuk mengesahkan alamat ini milik anda. Masukkan kod itu untuk melengkapkan log masuk. Kod sah selama 5 minit.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Teruskan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Kod itu tidak berfungsi atau sudah tamat tempoh. Semak semula, atau kembali dan mula semula.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'E-mel ini sudah mempunyai akaun Divine. Log masuk dengan e-mel dan kata laluan anda.';
 

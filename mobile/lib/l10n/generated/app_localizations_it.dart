@@ -3784,6 +3784,23 @@ class AppLocalizationsIt extends AppLocalizations {
       'Questo metodo di accesso non è disponibile su questo dispositivo.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Controlla la tua email';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Ti abbiamo appena inviato un codice via email per confermare che questo indirizzo è tuo. Inseriscilo per completare l\'accesso. È valido per 5 minuti.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Codice';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continua';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Il codice non è valido o è scaduto. Controllalo, oppure torna indietro e ricomincia.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Esiste già un account Divine con questa email. Accedi con email e password.';
 

@@ -3869,6 +3869,23 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ సైన్ ఇన్ ఎంపిక ఈ పరికరంలో అందుబాటులో లేదు.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'మీ ఇమెయిల్‌ను చూడండి';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ఈ చిరునామా మీదేనని నిర్ధారించడానికి మేము ఇప్పుడే మీకు ఒక కోడ్ పంపాము. సైన్ ఇన్ పూర్తి చేయడానికి దాన్ని నమోదు చేయండి. ఇది 5 నిమిషాలు చెల్లుతుంది.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'కోడ్';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'కొనసాగించండి';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ఆ కోడ్ పని చేయలేదు లేదా గడువు ముగిసింది. దాన్ని తనిఖీ చేయండి, లేదా వెనక్కి వెళ్లి మళ్లీ ప్రారంభించండి.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'ఈ ఇమెయిల్‌తో ఇప్పటికే Divine ఖాతా ఉంది. మీ ఇమెయిల్ మరియు పాస్‌వర్డ్‌తో సైన్ ఇన్ చేయండి.';
 

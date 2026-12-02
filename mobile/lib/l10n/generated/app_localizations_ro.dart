@@ -3844,6 +3844,23 @@ class AppLocalizationsRo extends AppLocalizations {
       'Această opțiune de conectare nu e disponibilă pe acest dispozitiv.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Verifică-ți e-mailul';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Tocmai ți-am trimis un cod pe e-mail ca să confirmăm că adresa e a ta. Introdu-l ca să termini conectarea. E valabil 5 minute.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Cod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuă';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Codul nu a funcționat sau a expirat. Verifică-l sau întoarce-te și începe din nou.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Există deja un cont Divine cu acest e-mail. Conectează-te cu e-mailul și parola.';
 

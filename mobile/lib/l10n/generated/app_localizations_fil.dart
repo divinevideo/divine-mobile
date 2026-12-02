@@ -3746,6 +3746,23 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi available ang sign-in option na ito sa device na ito.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'I-check ang email mo';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Nag-email kami sa\'yo ng code para makumpirma na sa\'yo ang address na ito. Ilagay ito para matapos ang pag-sign in. Valid ito nang 5 minuto.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Magpatuloy';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Hindi gumana ang code o expired na ito. I-check ulit, o bumalik at magsimula ulit.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'May Divine account na ang email na ito. Mag-sign in gamit ang email at password mo.';
 

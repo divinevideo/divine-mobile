@@ -3792,6 +3792,23 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce mode de connexion n\'est pas disponible sur cet appareil.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Vérifie tes e-mails';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'On vient de t\'envoyer un code par e-mail pour confirmer que cette adresse est bien la tienne. Saisis-le pour terminer la connexion. Il est valable 5 minutes.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuer';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Ce code ne fonctionne pas ou a expiré. Vérifie-le, ou reviens en arrière pour recommencer.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Un compte Divine existe déjà avec cet e-mail. Connecte-toi avec ton e-mail et ton mot de passe.';
 
