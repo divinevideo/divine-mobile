@@ -3174,8 +3174,9 @@ final class ShaderVideoEffectTests: XCTestCase {
       let difference = compare(effect, seconds: 0, expected)
       // A hard edge flips the few pixels right on it; anywhere else only
       // half-float rounding and the kernels' guard against a grey's angle
-      // differ.
-      if (settings["softness"] as? Int) == 0 {
+      // differ. At Range 0 only exact matches keep their colour, so no pixel
+      // sits on the edge and the exact reds must match too.
+      if (settings["softness"] as? Int) == 0, (settings["range"] as? Int) != 0 {
         XCTAssertLessThan(difference.share, 0.002, "intensity \(intensity), \(settings)")
       } else {
         XCTAssertLessThan(difference.worst, 0.006, "intensity \(intensity), \(settings)")
