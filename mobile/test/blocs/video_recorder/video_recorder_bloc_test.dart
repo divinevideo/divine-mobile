@@ -609,6 +609,34 @@ void main() {
         });
       });
 
+      test('sends 1× on engaging the detent while an older zoom request is '
+          'still in flight', () async {
+        final pending = <double, Completer<double?>>{};
+        when(() => cameraService.setZoomLevel(any())).thenAnswer((inv) {
+          final value = inv.positionalArguments.first as double;
+          return (pending[value] = Completer<double?>()).future;
+        });
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        // Applied zoom stays at the default 1× while 1.35× is pending.
+        bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 1.35)));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.93)));
+        await pumpEventQueue();
+
+        expect(bloc.state.snappedTo1x, isTrue);
+        expect(pending.keys, containsAll(<double>[1.35, 1.0]));
+
+        pending[1.35]!.complete(1.35);
+        pending[1.0]!.complete(1.0);
+        await pumpEventQueue();
+
+        expect(bloc.state.zoomLevel, equals(1.0));
+      });
+
       test('does not snap a pinch that starts at 1× and leaves it', () async {
         when(
           () => cameraService.setZoomLevel(any()),

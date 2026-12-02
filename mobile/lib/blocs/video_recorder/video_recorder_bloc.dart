@@ -2455,7 +2455,8 @@ class VideoRecorderBloc
     // engaging and releasing barely move the picture.
     const snapCaptureRadius = 0.055;
     const gravityRadius = 0.15;
-    var snapped = state.snappedTo1x;
+    final wasSnapped = state.snappedTo1x;
+    var snapped = wasSnapped;
     DateTime? snapTime = state.snapTime;
 
     if (hasUltraWideRange) {
@@ -2517,7 +2518,13 @@ class VideoRecorderBloc
     final pushedPastBound =
         newZoom > _cameraService.maxZoomLevel ||
         newZoom < _cameraService.minZoomLevel;
-    if ((state.zoomLevel - clampedZoom).abs() > 0.01 || pushedPastBound) {
+    // Engaging the detent always sends 1×: the applied zoom can already sit
+    // within 0.01 of 1× while an older request (say 1.35×) is still in
+    // flight, and that request would otherwise land after the snap.
+    final engagedDetent = snapped && !wasSnapped;
+    if ((state.zoomLevel - clampedZoom).abs() > 0.01 ||
+        pushedPastBound ||
+        engagedDetent) {
       add(VideoRecorderZoomLevelSet(clampedZoom));
     }
   }
