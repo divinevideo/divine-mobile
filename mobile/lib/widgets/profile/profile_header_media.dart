@@ -909,21 +909,58 @@ void _pushAvatarLightbox(
   // (branch) and the lightbox (root) are matched. A PageRoute — not a
   // PopupRoute like showGeneralDialog — is required for the HeroController.
   _runProfileDetached(
-    _awaitProfileResult(
-      Navigator.of(context, rootNavigator: true).push<void>(
-        PageRouteBuilder<void>(
-          opaque: false,
-          barrierColor: VineTheme.transparent,
-          barrierDismissible: true,
-          barrierLabel: context.l10n.profileAvatarLightboxBarrierLabel,
-          pageBuilder: (_, _, _) => lightbox,
-          transitionsBuilder: (context, animation, _, child) =>
-              FadeTransition(opacity: animation, child: child),
-        ),
+    _pushAvatarLightboxRoute(
+      context,
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: VineTheme.transparent,
+        barrierDismissible: true,
+        barrierLabel: context.l10n.profileAvatarLightboxBarrierLabel,
+        pageBuilder: (_, _, _) => lightbox,
+        transitionsBuilder: (context, animation, _, child) =>
+            FadeTransition(opacity: animation, child: child),
       ),
     ),
     description,
   );
+}
+
+/// Shares lightbox visibility between the header avatar and banner behind it.
+/// The lightbox is pushed on the root navigator, which does not change the
+/// current route of a profile hosted in a shell branch.
+class ProfileAvatarLightboxScope
+    extends InheritedNotifier<ValueNotifier<PageRoute<void>?>> {
+  const ProfileAvatarLightboxScope({
+    required ValueNotifier<PageRoute<void>?> openRoute,
+    required super.child,
+    super.key,
+  }) : super(notifier: openRoute);
+
+  static bool _isOpenOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ProfileAvatarLightboxScope>()
+          ?.notifier
+          ?.value !=
+      null;
+}
+
+Future<void> _pushAvatarLightboxRoute(
+  BuildContext context,
+  PageRoute<void> route,
+) async {
+  final scope = context
+      .getElementForInheritedWidgetOfExactType<ProfileAvatarLightboxScope>();
+  final openRoute = (scope?.widget as ProfileAvatarLightboxScope?)?.notifier;
+  final popped = Navigator.of(context, rootNavigator: true).push<void>(route);
+  openRoute?.value = route;
+  await popped;
+  if (openRoute == null) return;
+
+  // The blurred backdrop stays on screen through the reverse transition.
+  await route.completed;
+  if (scope!.mounted && identical(openRoute.value, route)) {
+    openRoute.value = null;
+  }
 }
 
 class _AvatarLightbox extends StatelessWidget {

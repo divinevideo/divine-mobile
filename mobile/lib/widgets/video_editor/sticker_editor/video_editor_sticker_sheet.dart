@@ -29,6 +29,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
     this.reply,
     this.hasInteractiveCard = false,
     this.canAskQuestion = true,
+    this.canPlanEvent = true,
   });
 
   final ScrollController? scrollController;
@@ -50,6 +51,10 @@ class VideoEditorStickerSheet extends StatelessWidget {
   /// Whether the account may ask a question, whose answers come as private
   /// messages; see [InteractiveStickerKindRow.canAskQuestion].
   final bool canAskQuestion;
+
+  /// Whether the account may plan an event with an RSVP sticker; see
+  /// [InteractiveStickerKindRow.canPlanEvent].
+  final bool canPlanEvent;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +118,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
               reply: reply,
               hasInteractiveCard: hasInteractiveCard,
               canAskQuestion: canAskQuestion,
+              canPlanEvent: canPlanEvent,
             ),
           ),
 

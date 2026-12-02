@@ -1698,6 +1698,16 @@ class AppLocalizationsId extends AppLocalizations {
       'Mungkin sudah dihapus, di luar jangkauan, atau disembunyikan sama pengaturanmu.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Data lokalmu rusak';
 
   @override
@@ -1962,6 +1972,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Stiker playlist, membuka $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Stiker sebutan, membuka profil';
 
@@ -1985,6 +2000,17 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Stiker balasan, membuka apa yang dibalas video ini';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Stiker kru, menampilkan siapa saja yang ada di video ini';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Di video ini';
+
+  @override
+  String get videoStickerCrewSheetEmpty =>
+      'Tidak ada yang bisa ditampilkan di sini.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2013,6 +2039,52 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Sudah waktunya! Hitung mundur yang kamu simpan baru saja selesai.';
+
+  @override
+  String get videoStickerRsvpButton => 'Aku ikut';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Kamu ikut';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orang ikut',
+      one: '$count orang ikut',
+      zero: 'Belum ada yang ikut',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count orang ikut';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Aku ikut: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Masuk dulu untuk bilang kamu ikut.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Ikut acara tidak tersedia untuk akunmu.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Tidak terkirim. Coba lagi.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Kamu ikut! Kami ingatkan saat acaranya mulai.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Sudah mulai. Kamu bilang mau ikut.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Jawaban benar';
@@ -3581,6 +3653,23 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Opsi masuk ini tidak tersedia di perangkat ini.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Cek email kamu';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Kami baru saja mengirim kode ke email kamu untuk memastikan alamat ini milikmu. Masukkan kodenya untuk menyelesaikan proses masuk. Kode berlaku 5 menit.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kode';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Lanjutkan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Kode itu tidak cocok atau sudah kedaluwarsa. Periksa lagi, atau kembali dan mulai dari awal.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8145,6 +8234,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Akunmu tidak bisa memposting stiker pertanyaan, karena jawabannya datang sebagai pesan pribadi. Hapus stikernya, lalu posting lagi.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Akunmu tidak bisa memposting stiker acara. Hapus stikernya, lalu posting lagi.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Perangkatmu tidak bisa mengekspor klip terlepas sebanyak ini sekaligus. Kembalikan beberapa ke timeline lalu coba lagi.';
 
@@ -9279,6 +9372,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Pengaturan kamera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Jendela bidik';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Menampilkan garis yang berubah hijau saat kamera lurus';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Eksposur';
 
   @override
@@ -9290,6 +9393,14 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Menjaga kecerahan tetap sama di setiap klip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Peningkat cahaya rendah';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Mencerahkan adegan gelap, tapi video bisa tampak patah-patah';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9335,11 +9446,37 @@ class AppLocalizationsId extends AppLocalizations {
       'Hanya dengan Otomatis';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatis';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kamera memilih mikrofonnya';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikrofon ponsel';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kabel';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, merekam dengan kualitas lebih rendah';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Atur ulang semua';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Semuanya kembali ke otomatis saat kamu membalik kamera atau menutupnya.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Eksposur, fokus, dan white balance kembali ke otomatis saat kamu membalik kamera atau menutupnya.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisasi';
@@ -9668,6 +9805,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Kacamata 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Layar Konsol Genggam';
 
   @override
   String get videoEditorEffectRiso => 'Cetak Riso';
@@ -10118,6 +10261,24 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Panjang gelombang';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC berkedip';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Cap tanggal';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tanggal';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Warna terang';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Warna gelap';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';
@@ -11517,6 +11678,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Atur suara masuk dan keluar perlahan untuk suara yang dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Atur munculnya dan hilangnya efek yang dipilih secara perlahan';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override
@@ -12062,6 +12227,56 @@ class AppLocalizationsId extends AppLocalizations {
       'Mereka disebut di postinganmu dan mendapat notifikasi.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Kru';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lainnya',
+      one: '+$count lainnya',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Sari';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Budi';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Tambahkan seseorang';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Hapus $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Seret untuk mengubah urutan $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Tambahkan minimal dua orang.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Satu stiker tidak muat lebih banyak orang lagi.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Semuanya disebut di postinganmu dan mendapat notifikasi.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Ketik hashtag';
 
   @override
@@ -12088,6 +12303,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'Itu belum alamat web.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Semua resepku';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Judul';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pilih salah satu daftar publikmu. Penonton mengetuk stikernya untuk membukanya.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Belum ada daftar publik. Daftar yang kamu jadikan publik di profilmu muncul di sini.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Penonton tidak bisa melihat daftar privat. Jadikan salah satunya publik di profilmu supaya bisa dipilih di sini.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';
 
   @override
@@ -12107,6 +12343,19 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Momen itu sudah lewat. Pilih yang baru.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Aku ikut';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesi skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Ada acara apa?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Penonton bisa bilang mereka ikut dan dapat pengingat saat acaranya mulai.';
 
   @override
   String get videoEditorSocialStickerReply => 'Balasan';

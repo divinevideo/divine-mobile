@@ -7,6 +7,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
@@ -390,6 +391,24 @@ void main() {
           ),
           vignette,
         ]);
+      });
+
+      test('keeps the fades of an edited effect, which the timeline sets', () {
+        final faded = vhs.withFades(
+          fadeIn: const Duration(milliseconds: 500),
+          fadeOut: const Duration(seconds: 1),
+        );
+        final cubit = buildCubit()
+          ..syncApplied([faded, vignette])
+          ..startEditing(effectId: 'vhs')
+          ..selectType(EditorEffectType.swirl)
+          ..setIntensity(0.9);
+        addTearDown(cubit.close);
+
+        final edited = cubit.confirm().effects.first;
+        expect(edited.type, EditorEffectType.swirl);
+        expect(edited.fadeIn, const Duration(milliseconds: 500));
+        expect(edited.fadeOut, const Duration(seconds: 1));
       });
 
       test('removes an edited effect dialed down to no intensity', () {
@@ -891,6 +910,122 @@ void main() {
           await cubit.close();
         },
       );
+    });
+
+    group('date stamp', () {
+      DivineVideoClip clip(String id, DateTime recordedAt) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: recordedAt,
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+      );
+
+      VideoEditorEffectsCubit buildRecorded() =>
+          VideoEditorEffectsCubit(
+            createId: () => 'new',
+            dateStampLayout: DateStampLayout.dayMonthYearDots,
+          )..syncBeatSource(
+            sounds: const [],
+            clips: [
+              clip('first', DateTime(1998, 12, 24, 18, 30)),
+              clip('second', DateTime(2026, 12, 2)),
+            ],
+          );
+
+      test('starts a new stamp at the day the first clip was recorded, '
+          "written the creator's way", () async {
+        final cubit = buildRecorded();
+
+        expect(
+          cubit.state.dateStamp,
+          const DateStampDefaults(
+            day: 19981224,
+            layout: DateStampLayout.dayMonthYearDots,
+          ),
+        );
+        await cubit.close();
+      });
+
+      test('has no day before the editor says which clips it has', () async {
+        final cubit = VideoEditorEffectsCubit(
+          dateStampLayout: DateStampLayout.dayMonthYearDots,
+        )..selectType(EditorEffectType.camcorder);
+
+        expect(cubit.state.dateStamp, isNull);
+        expect(cubit.state.selectedSettings[EffectSettingKeys.date], 0);
+        await cubit.close();
+      });
+
+      test('stores the day and the way it is written with a new '
+          'camcorder', () async {
+        final cubit = buildRecorded()
+          ..startEditing()
+          ..selectType(EditorEffectType.camcorder);
+
+        final added = cubit.confirm().effects.single;
+
+        expect(added.custom!.params[EffectSettingKeys.date], 19981224);
+        expect(
+          added.custom!.params[EffectSettingKeys.dateFormat],
+          DateStampLayout.dayMonthYearDots.index,
+        );
+        expect(camcorderStampGlyphs(added.custom!.params), [
+          2, 4, 10, 1, 2, 10, 1, 9, 9, 8, //
+        ]);
+        await cubit.close();
+      });
+
+      test('keeps a day the user picked, and goes back to the recording day '
+          'on a reset', () async {
+        final cubit = buildRecorded()
+          ..startEditing()
+          ..selectType(EditorEffectType.camcorder)
+          ..setSetting(EffectSettingKeys.date, 20001231)
+          ..setSetting(
+            EffectSettingKeys.dateFormat,
+            DateStampLayout.yearMonthDayDashes.index,
+          );
+        expect(cubit.state.selectedSettings[EffectSettingKeys.date], 20001231);
+
+        cubit.resetSettings(EffectSettingGroup.look);
+
+        final settings = cubit.state.selectedSettings;
+        expect(settings[EffectSettingKeys.date], 19981224);
+        expect(
+          settings[EffectSettingKeys.dateFormat],
+          DateStampLayout.dayMonthYearDots.index,
+        );
+        await cubit.close();
+      });
+
+      test('keeps the stored day of a camcorder edited after the clips '
+          'changed', () async {
+        final committed = EditorVideoEffect.of(
+          id: 'camcorder',
+          type: EditorEffectType.camcorder,
+          intensity: 0.7,
+          settings: {
+            EffectSettingKeys.date: 20001231,
+            EffectSettingKeys.dateFormat:
+                DateStampLayout.monthDayYearSlashes.index,
+          },
+        );
+        final cubit = buildRecorded()
+          ..syncApplied([committed])
+          ..startEditing(effectId: 'camcorder')
+          ..setIntensity(0.9);
+
+        final edited = cubit.confirm().effects.single;
+
+        expect(edited.custom!.params[EffectSettingKeys.date], 20001231);
+        expect(
+          edited.custom!.params[EffectSettingKeys.dateFormat],
+          DateStampLayout.monthDayYearSlashes.index,
+        );
+        await cubit.close();
+      });
     });
 
     group('drops settings', () {

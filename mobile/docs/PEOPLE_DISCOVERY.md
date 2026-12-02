@@ -35,14 +35,43 @@ the matching vendored artifact as-is or regenerate and re-vendor against the
 squash commit, and verify that the server accepts the event. These are rollout
 prerequisites, not permission to deploy or enable this client change.
 
+### Trust-and-safety gates before enabling either switch
+
+These are unresolved. Each needs an owner decision and its implementation
+before either switch is turned on:
+
+1. **Archive label provenance.** `is_classic` can be claimed by tagging a video
+   `platform=vine`, so a new account can appear as a classic Viner. Options: the
+   backend sets `is_classic` only from the verified-archive signal; the client
+   hides the label until a verified signal exists; or the label is reworded so
+   it claims no provenance.
+2. **Preview thumbnails and the viewer's content filters.** The client always
+   requests `content_safety=default` and the response carries no content
+   labels, so a card cannot apply the viewer's `ContentFilterPreference`.
+   Categories the viewer set to warn (blurred in feeds) or hide still show
+   unblurred on a card. Options: return the preview's labels and apply the
+   viewer's preferences on the card (hide falls back to the avatar, warn
+   blurs); omit `video_preview` when the video has any label; or send the
+   viewer's preferences so the server filters.
+3. **Approved-minor candidates.** Neither the client nor the backend excludes
+   accounts approved as minors (or with parental-consent status) from
+   suggestions, so they can be suggested to strangers. Options: the backend
+   drops them from its candidate pools; or the backend does so and the client
+   also drops them where it already knows the status, as a backstop.
+
 ## Shared recommendations
 
 `GET /api/users/{pubkey}/follow-suggestions` provides a cursor-paginated blend of
 follow-graph, personalized, classic and cold-start candidates. Gorse contributes
 creators from its video candidates; this is independent of video-feed watched
-filtering and pagination. Classic labels identify restored content, not a claim
-that a creator has returned to Divine. Generic explanations are used when a
-specific recommendation reason cannot be shown with evidence.
+filtering and pagination. The classic label is shown when the response sets
+`is_classic`, which the backend derives from classic-pool membership or a video
+whose `platform` is `vine`. That `platform` value comes from the event's own
+`platform` tag, which any publisher can write, so the label is not verified
+archive provenance: it does not prove the content was restored from Vine, nor
+that a creator has returned to Divine. See the [trust-and-safety gates](#trust-and-safety-gates-before-enabling-either-switch).
+Generic explanations are used when a specific recommendation reason cannot be
+shown with evidence.
 
 The account-scoped repository filters the viewer, follows, blocked accounts and
 local dismissals on every read. Dismissals stay on the device, are keyed to the

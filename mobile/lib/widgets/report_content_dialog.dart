@@ -13,6 +13,7 @@ import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/l10n/content_filter_reason_localizations.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/services/content_moderation_types.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
@@ -368,6 +369,21 @@ class ReportContentDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final target = _target;
+    final isVerifiedArchiveVideo =
+        !target.isUserReport && (video?.isVerifiedArchive ?? false);
+    final isClassicVineAccount =
+        isVerifiedArchiveVideo ||
+        ref.watch(
+          ogVinerCacheServiceProvider.select(
+            (service) => service.isOgViner(target.authorPubkey),
+          ),
+        );
+    final effectiveReasons = reportReasonsForAccount(
+      isClassicVineAccount: isClassicVineAccount,
+      reasons: reasons,
+    );
+
     return BlocProvider<ReportSubmissionCubit>(
       create: (_) => ReportSubmissionCubit(
         // Account-scoped dependencies are resolved late rather than watched
@@ -375,10 +391,10 @@ class ReportContentDialog extends ConsumerWidget {
         // switches use the current account's durable reporting queue.
         resolveContentReportingService: () =>
             ref.read(contentReportingServiceProvider.future),
-        target: _target,
+        target: target,
       ),
       child: _ReportContentView(
-        reasons: reasons,
+        reasons: effectiveReasons,
         subject: subject,
         isFromShareMenu: isFromShareMenu,
         isPrivate: !publishesPublicReport,
@@ -468,12 +484,24 @@ class _ReportContentViewState extends State<_ReportContentView> {
   /// Submission needs a reason; "Other" additionally needs details, but that
   /// stays a tap-time inline error so the reason for the block is explained.
   bool _canSubmit(bool isSubmitting) =>
-      _selectedReason != null && !isSubmitting;
+      _selectedReason != null &&
+      widget.reasons.contains(_selectedReason) &&
+      !isSubmitting;
 
   @override
   void initState() {
     super.initState();
     _detailsFocusNode.addListener(_onDetailsFocusChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ReportContentView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedReason != null && !widget.reasons.contains(_selectedReason)) {
+      _selectedReason = null;
+      _errorMessage = null;
+      _noteRequired = false;
+    }
   }
 
   /// The details field shows for every reason, so whichever way it takes
@@ -726,7 +754,7 @@ class _ReportContentViewState extends State<_ReportContentView> {
 
   Future<void> _submitReport(ReportSubmissionCubit cubit) async {
     final reason = _selectedReason;
-    if (reason == null) return;
+    if (reason == null || !widget.reasons.contains(reason)) return;
 
     // One reason serves this whole submit, captured before the first await
     // and handed to the cubit. The kind-1984 publish and the moderation DM

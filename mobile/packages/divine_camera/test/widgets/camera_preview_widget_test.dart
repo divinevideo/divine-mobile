@@ -46,6 +46,19 @@ class MockDivineCameraPlatform
   Future<bool> setVolumeKeysEnabled({required bool enabled}) async => true;
 
   @override
+  Stream<DeviceGravity> gravityUpdates() => const Stream.empty();
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async =>
+      null;
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async => const [];
+
+  @override
+  Future<bool> setAudioInput(String? id) async => false;
+
+  @override
   Future<void> updateRemoteRecorderState(RemoteRecorderState? state) async {}
 
   @override

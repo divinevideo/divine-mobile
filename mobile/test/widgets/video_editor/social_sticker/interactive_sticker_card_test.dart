@@ -1,5 +1,5 @@
-// ABOUTME: Tests the question, Add yours and replies cards: what the frames show,
-// ABOUTME: who joined or replied in the player's copy, and the buttons on them.
+// ABOUTME: Tests the question, Add yours, replies and RSVP cards: what the frames
+// ABOUTME: show, who joined or is coming in the player's copy, and their buttons.
 
 import 'dart:async';
 import 'dart:io';
@@ -7,7 +7,9 @@ import 'dart:ui' as ui;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:file/local.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +17,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
@@ -34,6 +37,13 @@ void main() {
     final replies = SocialStickerData.interactive(
       SocialStickerKind.replies,
       prompt: 'Reply with a video',
+    );
+    final rsvp = SocialStickerData(
+      kind: SocialStickerKind.rsvp,
+      countdownTitle: 'Skate session',
+      countdownEnd: DateTime.utc(2026, 12, 5, 14),
+      localeName: 'en',
+      rsvpId: 'skate-1',
     );
     const responses = StickerResponses(
       count: 3,
@@ -57,6 +67,38 @@ void main() {
     );
 
     group('renders', () {
+      testWidgets('an RSVP with its title and date, and no one in the '
+          'frames', (tester) async {
+        await pump(
+          tester,
+          FittedBox(child: InteractiveStickerCard(data: rsvp)),
+        );
+
+        expect(find.text('Skate session'), findsOneWidget);
+        expect(
+          find.text(SocialStickerView.countdownDateOf(rsvp)),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoStickerRsvpButton), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoing(0)), findsNothing);
+      });
+
+      testWidgets('the copy of an RSVP with who is coming, the viewer '
+          'among them', (tester) async {
+        await pump(
+          tester,
+          InteractiveStickerCopy(
+            data: rsvp,
+            responses: responses,
+            isGoing: true,
+          ),
+        );
+
+        expect(find.text(l10n.videoStickerRsvpGoing(3)), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpGoingButton), findsOneWidget);
+        expect(find.text(l10n.videoStickerRsvpButton), findsNothing);
+      });
+
       testWidgets('a question over its answer field', (tester) async {
         await pump(
           tester,
@@ -395,6 +437,28 @@ void main() {
         expect(opened, equals(1));
       });
 
+      testWidgets("an RSVP takes the viewer's answer on its button, also "
+          'from a screen reader', (tester) async {
+        var answered = 0;
+        await pump(
+          tester,
+          InteractiveStickerCopy(
+            data: rsvp,
+            responses: responses,
+            onRsvp: () => answered++,
+          ),
+        );
+
+        await tester.tap(find.text(l10n.videoStickerRsvpButton));
+        tester.semantics.tap(
+          find.semantics.byLabel(
+            l10n.videoStickerRsvpJoinSemanticLabel('Skate session'),
+          ),
+        );
+
+        expect(answered, equals(2));
+      });
+
       testWidgets('a replies sticker opens the replies', (tester) async {
         var opened = 0;
         await pump(
@@ -489,6 +553,7 @@ void main() {
       Future<void> pumpThumbnails(
         WidgetTester tester, {
         bool reduceMotion = false,
+        ValueListenable<bool>? tickersEnabled,
       }) async {
         picture = (await tester.runAsync(_writePng))!;
         final cache = createMockMediaCacheManager();
@@ -504,6 +569,14 @@ void main() {
           MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (_, child) => tickersEnabled == null
+                ? child!
+                : ValueListenableBuilder(
+                    valueListenable: tickersEnabled,
+                    builder: (_, enabled, child) =>
+                        TickerMode(enabled: enabled, child: child!),
+                    child: child,
+                  ),
             home: Builder(
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(
@@ -586,6 +659,66 @@ void main() {
 
         expect(thumbnail(a), findsNothing);
         expect(thumbnail(b), findsOneWidget);
+      });
+
+      testWidgets('holds the current picture while its tickers are muted', (
+        tester,
+      ) async {
+        final tickersEnabled = ValueNotifier(true);
+        addTearDown(tickersEnabled.dispose);
+        await pumpThumbnails(tester, tickersEnabled: tickersEnabled);
+        await load(tester, [a, b]);
+        expect(thumbnail(a), findsOneWidget);
+
+        tickersEnabled.value = false;
+        await tester.pump();
+        await tester.pump(repliesThumbnailInterval);
+        expect(thumbnail(b), findsNothing);
+
+        tickersEnabled.value = true;
+        await tester.pump();
+        await tester.pump(repliesThumbnailInterval);
+        await tester.pumpAndSettle();
+        expect(thumbnail(b), findsOneWidget);
+        expect(thumbnail(a), findsNothing);
+      });
+
+      testWidgets('cancels thumbnail timer callbacks in the background', (
+        tester,
+      ) async {
+        Future<void> setLifecycle(AppLifecycleState state) =>
+            tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              SystemChannels.lifecycle.name,
+              SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+              (_) {},
+            );
+        await setLifecycle(AppLifecycleState.resumed);
+        addTearDown(() => setLifecycle(AppLifecycleState.resumed));
+        var ticks = 0;
+        await runZoned(
+          () async {
+            await pumpThumbnails(tester);
+            await load(tester, [a, b]);
+            expect(thumbnail(a), findsOneWidget);
+
+            await setLifecycle(AppLifecycleState.paused);
+            await tester.pump(repliesThumbnailInterval);
+            expect(ticks, 0);
+
+            await setLifecycle(AppLifecycleState.resumed);
+            await tester.pump(repliesThumbnailInterval);
+            await tester.pumpAndSettle();
+            expect(ticks, 1);
+            expect(thumbnail(b), findsOneWidget);
+          },
+          zoneSpecification: ZoneSpecification(
+            createPeriodicTimer: (self, parent, zone, duration, callback) =>
+                parent.createPeriodicTimer(zone, duration, (timer) {
+                  if (duration == repliesThumbnailInterval) ticks++;
+                  callback(timer);
+                }),
+          ),
+        );
       });
 
       testWidgets('shows the next one only once its picture is loaded', (

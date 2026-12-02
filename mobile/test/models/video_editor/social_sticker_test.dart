@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
     show
         AudioEvent,
+        CuratedList,
         UserProfile,
         VideoStickerAudience,
         VideoStickerKind,
@@ -15,6 +16,9 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
+
+import '../../helpers/test_pubkeys.dart';
 
 const _pubkey =
     'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
@@ -46,6 +50,12 @@ void main() {
             linkTitle: 'Divine',
           ),
           const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            style: InfoStickerStyle.highlight,
+            playlistAddress: '30005:$_pubkey:recipes',
+            playlistTitle: 'All my recipes',
+          ),
+          const SocialStickerData(
             kind: SocialStickerKind.soundCredit,
             style: InfoStickerStyle.glass,
             soundTitle: 'Song',
@@ -75,6 +85,25 @@ void main() {
             prompt: 'Show your desk',
             hashtag: 'desksetup',
             chainRoot: '34236:$_pubkey:desk-1',
+          ),
+          SocialStickerData(
+            kind: SocialStickerKind.rsvp,
+            countdownTitle: 'Skate session',
+            countdownEnd: DateTime.utc(2026, 12, 5, 14),
+            localeName: 'de_CH',
+            rsvpId: 'skate-1',
+          ),
+          SocialStickerData(
+            kind: SocialStickerKind.crew,
+            style: InfoStickerStyle.brand,
+            people: [
+              SocialStickerPerson(
+                pubkey: testPubkeyFromSeed(1),
+                name: 'Anna',
+                pictureUrl: 'https://divine.video/anna.jpg',
+              ),
+              SocialStickerPerson(pubkey: testPubkeyFromSeed(2), name: 'Tom'),
+            ],
           ),
         ];
 
@@ -436,6 +465,132 @@ void main() {
       });
     });
 
+    group('rsvp', () {
+      final start = DateTime.utc(2026, 12, 5, 14);
+      final rsvp = SocialStickerData.rsvp(
+        now: DateTime(2026),
+        id: 'skate-1',
+      ).copyWith(countdownTitle: ' Skate session ', countdownEnd: start);
+
+      test('starts at the full hour after a day from now, with an id of its '
+          'own', () {
+        final first = SocialStickerData.rsvp(now: DateTime(2026, 10, 30, 14));
+        final second = SocialStickerData.rsvp(now: DateTime(2026, 10, 30, 14));
+
+        expect(first.countdownEnd, equals(DateTime(2026, 10, 31, 15).toUtc()));
+        expect(first.rsvpId, isNotEmpty);
+        expect(first.rsvpId, isNot(equals(second.rsvpId)));
+        expect(first.kind.isInteractiveCard, isTrue);
+        expect(first.kind.styles, equals([InfoStickerStyle.light]));
+      });
+
+      test('cannot be placed without a title on one line', () {
+        expect(
+          SocialStickerData.rsvp(now: DateTime(2026)).isComplete,
+          isFalse,
+        );
+        expect(
+          rsvp.copyWith(countdownTitle: 'Skate\nsession').isComplete,
+          isFalse,
+        );
+        expect(rsvp.isComplete, isTrue);
+      });
+
+      test('is published without an address, its title and start on two '
+          'lines', () {
+        expect(rsvp.tapKind, equals(VideoStickerKind.rsvp));
+        expect(rsvp.tapTarget, isEmpty);
+        expect(rsvp.tapLabel, equals('Skate session\n1796479200'));
+      });
+
+      test('is published as the calendar event it shows', () {
+        expect(
+          rsvp.toCalendarEvent(),
+          equals(
+            CalendarEvent(id: 'skate-1', title: 'Skate session', start: start),
+          ),
+        );
+        expect(
+          SocialStickerData.rsvp(now: DateTime(2026)).toCalendarEvent(),
+          isNull,
+        );
+      });
+
+      test('gets new ids throughout a saved state, one per old id', () {
+        final hashtag = const SocialStickerData(
+          kind: SocialStickerKind.hashtag,
+          hashtag: 'summer',
+        ).toMeta();
+        final saved = <String, dynamic>{
+          'references': {
+            'a': {
+              'exportConfigs': {'meta': rsvp.toMeta()},
+            },
+            'b': {
+              'exportConfigs': {'meta': hashtag},
+            },
+          },
+          'layers': [
+            {
+              'exportConfigs': {'meta': rsvp.toMeta()},
+            },
+          ],
+        };
+
+        final swapped = SocialStickerData.withNewRsvpIds(
+          saved,
+          (id) => 'new-$id',
+        );
+
+        Map<String, dynamic> metaOf(Object? layer) =>
+            ((layer! as Map)['exportConfigs'] as Map)['meta']
+                as Map<String, dynamic>;
+        final references = swapped['references'] as Map<String, dynamic>;
+        final layers = swapped['layers'] as List<dynamic>;
+        expect(
+          SocialStickerData.fromMeta(metaOf(references['a']))?.rsvpId,
+          equals('new-skate-1'),
+        );
+        expect(
+          SocialStickerData.fromMeta(metaOf(layers.single))?.rsvpId,
+          equals('new-skate-1'),
+        );
+        expect(metaOf(references['b']), equals(hashtag));
+        expect(
+          SocialStickerData.fromMeta(
+            metaOf((saved['layers'] as List<dynamic>).single),
+          )?.rsvpId,
+          equals('skate-1'),
+        );
+      });
+
+      test('comes back from the tag with the id of its calendar event', () {
+        final region = VideoStickerRegion.fromTag([
+          'sticker',
+          'rsvp',
+          '31923:$_pubkey:skate-1',
+          '0.5 0.5 0.6 0.3',
+          '0',
+          '',
+          '',
+          'light',
+          rsvp.tapLabel!,
+        ])!;
+
+        expect(
+          SocialStickerData.ofRegion(region),
+          equals(
+            SocialStickerData(
+              kind: SocialStickerKind.rsvp,
+              countdownTitle: 'Skate session',
+              countdownEnd: start,
+              rsvpId: 'skate-1',
+            ),
+          ),
+        );
+      });
+    });
+
     group('replyTo', () {
       const comment = VideoReplyContext(
         rootEventId:
@@ -786,6 +941,174 @@ void main() {
       });
     });
 
+    group('crew', () {
+      final anna = testPubkeyFromSeed(1);
+      final tom = testPubkeyFromSeed(2);
+      final lia = testPubkeyFromSeed(3);
+
+      SocialStickerPerson person(String pubkey, [String name = 'Someone']) =>
+          SocialStickerPerson(pubkey: pubkey, name: name);
+
+      SocialStickerData crew(List<SocialStickerPerson> people) =>
+          SocialStickerData(kind: SocialStickerKind.crew, people: people);
+
+      UserProfile profile(
+        String pubkey, {
+        String? displayName,
+        String? picture,
+      }) => UserProfile(
+        pubkey: pubkey,
+        name: 'handle',
+        displayName: displayName,
+        picture: picture,
+        rawData: const {},
+        createdAt: DateTime(2026),
+        eventId: 'event',
+      );
+
+      test('names each person by their name, with their avatar', () {
+        final sticker = SocialStickerData.crewOf([
+          profile(anna, displayName: 'Anna', picture: ' https://a.jpg '),
+          profile(tom, displayName: 'Tom'),
+        ]);
+
+        expect(sticker.kind, equals(SocialStickerKind.crew));
+        expect(
+          sticker.people,
+          equals([
+            SocialStickerPerson(
+              pubkey: anna,
+              name: 'Anna',
+              pictureUrl: 'https://a.jpg',
+            ),
+            SocialStickerPerson(pubkey: tom, name: 'Tom'),
+          ]),
+        );
+      });
+
+      test('keeps a name on one line and cuts a long one short', () {
+        final person = SocialStickerPerson.of(
+          profile(anna, displayName: 'Anna\nvon  ${'Berg' * 10}'),
+        );
+
+        expect(person.name, isNot(contains('\n')));
+        expect(
+          person.name.length,
+          equals(SocialStickerPerson.maxNameLength),
+        );
+        expect(person.name, startsWith('Anna von Berg'));
+        expect(person.name, endsWith('…'));
+      });
+
+      test('names someone with a blank display name by their handle', () {
+        final person = SocialStickerPerson.of(
+          profile(anna, displayName: '   '),
+        );
+
+        expect(person.name, equals('handle'));
+      });
+
+      test('fits ten names made of emoji into the label of a tag', () {
+        final people = [
+          for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize; seed++)
+            SocialStickerPerson.of(
+              profile(testPubkeyFromSeed(seed), displayName: '😀' * 24),
+            ),
+        ];
+        final sticker = crew(people);
+
+        expect(people.first.name, endsWith('…'));
+        expect(
+          people.first.name.length,
+          lessThanOrEqualTo(SocialStickerPerson.maxNameUnits),
+        );
+        expect(sticker.isComplete, isTrue);
+        expect(
+          VideoStickerRegion.fromTag(
+            VideoStickerRegion(
+              kind: sticker.tapKind,
+              target: sticker.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.1,
+              label: sticker.tapLabel,
+            ).toTag(),
+          )?.crewPubkeys,
+          hasLength(VideoStickerRegion.maxCrewSize),
+        );
+      });
+
+      test('needs two to ten different people to be placed', () {
+        final eleven = [
+          for (var seed = 1; seed <= VideoStickerRegion.maxCrewSize + 1; seed++)
+            person(testPubkeyFromSeed(seed)),
+        ];
+
+        expect(crew([person(anna)]).isComplete, isFalse);
+        expect(crew([person(anna), person(anna)]).isComplete, isFalse);
+        expect(crew([person(anna), person('npub1nope')]).isComplete, isFalse);
+        expect(crew([person(anna), person(tom, ' ')]).isComplete, isFalse);
+        expect(crew([person(anna), person(tom)]).isComplete, isTrue);
+        expect(crew(eleven.take(10).toList()).isComplete, isTrue);
+        expect(crew(eleven).isComplete, isFalse);
+      });
+
+      test('is published with every pubkey in full and a name for each', () {
+        final sticker = crew([
+          person(anna.toUpperCase(), 'Anna'),
+          person(tom, 'Tom'),
+          person(lia, 'Lia'),
+        ]);
+
+        expect(sticker.tapKind, equals(VideoStickerKind.crew));
+        expect(sticker.tapTarget, equals('$anna $tom $lia'));
+        expect(sticker.tapLabel, equals('Anna\nTom\nLia'));
+
+        final region = VideoStickerRegion.fromTag(
+          VideoStickerRegion(
+            kind: sticker.tapKind,
+            target: sticker.tapTarget!,
+            centerX: 0.5,
+            centerY: 0.5,
+            width: 0.4,
+            height: 0.1,
+            label: sticker.tapLabel,
+          ).toTag(),
+        );
+
+        expect(region?.crewPubkeys, equals([anna, tom, lia]));
+        expect(region?.labelLines, equals(['Anna', 'Tom', 'Lia']));
+      });
+
+      test('is never drawn again over the frames: its avatars are not in '
+          'the tag', () {
+        final sticker = crew([person(anna, 'Anna'), person(tom, 'Tom')]);
+
+        expect(sticker.canBeRedrawn(emojiFontLoaded: true), isFalse);
+        expect(
+          SocialStickerData.ofRegion(
+            VideoStickerRegion(
+              kind: VideoStickerKind.crew,
+              target: sticker.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.1,
+              style: 'light',
+              label: sticker.tapLabel,
+            ),
+          ),
+          isNull,
+        );
+      });
+
+      test('takes a pill look, and is no interactive card', () {
+        expect(SocialStickerKind.crew.styles, equals(InfoStickerStyle.pills));
+        expect(SocialStickerKind.crew.isInteractiveCard, isFalse);
+      });
+    });
+
     group('withLyric', () {
       test('drops a blank line of lyrics', () {
         const credit = SocialStickerData(
@@ -796,6 +1119,120 @@ void main() {
         );
 
         expect(credit.withLyric('  ').lyric, isNull);
+      });
+    });
+
+    group('playlist', () {
+      CuratedList list({
+        String id = 'recipes',
+        String? pubkey,
+        String name = 'All my recipes',
+        bool isPublic = true,
+        DateTime? updatedAt,
+      }) => CuratedList(
+        id: id,
+        pubkey: pubkey,
+        name: name,
+        videoEventIds: const [],
+        createdAt: DateTime.utc(2026),
+        updatedAt: updatedAt ?? DateTime.utc(2026),
+        isPublic: isPublic,
+      );
+
+      test("points to a list by its own author, or by the owner's key", () {
+        final own = SocialStickerData.playlistOf(
+          list(),
+          owner: _pubkey.toUpperCase(),
+          style: InfoStickerStyle.brand,
+        );
+        final authored = SocialStickerData.playlistOf(
+          list(pubkey: _pubkey.toUpperCase()),
+          owner: 'unused',
+        );
+
+        expect(own.playlistAddress, equals('30005:$_pubkey:recipes'));
+        expect(own.style, equals(InfoStickerStyle.brand));
+        expect(authored.playlistAddress, equals('30005:$_pubkey:recipes'));
+      });
+
+      test("shows the list's name on one line, cut to fit", () {
+        final long = SocialStickerData.playlistOf(
+          list(name: '  Every\nsingle ${'recipe ' * 10}'),
+          owner: _pubkey,
+        );
+
+        expect(long.playlistTitle, startsWith('Every single recipe'));
+        expect(
+          long.playlistTitle!.length,
+          lessThanOrEqualTo(SocialStickerData.maxPlaylistTitleLength),
+        );
+        expect(long.isComplete, isTrue);
+      });
+
+      test('publishes its list as the target and its title as the label', () {
+        final playlist = SocialStickerData.playlistOf(list(), owner: _pubkey);
+
+        expect(playlist.tapKind, equals(VideoStickerKind.playlist));
+        expect(playlist.tapTarget, equals('30005:$_pubkey:recipes'));
+        expect(playlist.tapLabel, equals('All my recipes'));
+        expect(
+          SocialStickerData.ofRegion(
+            VideoStickerRegion(
+              kind: playlist.tapKind,
+              target: playlist.tapTarget!,
+              centerX: 0.5,
+              centerY: 0.5,
+              width: 0.4,
+              height: 0.05,
+              style: playlist.style.name,
+              label: playlist.tapLabel,
+            ),
+          ),
+          equals(playlist),
+        );
+      });
+
+      test('is not placed without a list or a title', () {
+        final playlist = SocialStickerData.playlistOf(list(), owner: _pubkey);
+
+        expect(
+          const SocialStickerData(kind: SocialStickerKind.playlist).isComplete,
+          isFalse,
+        );
+        expect(playlist.copyWith(playlistTitle: ' ').isComplete, isFalse);
+        expect(playlist.copyWith(playlistTitle: ' ').tapTarget, isNull);
+        expect(
+          const SocialStickerData(
+            kind: SocialStickerKind.playlist,
+            playlistAddress: '30000:$_pubkey:recipes',
+            playlistTitle: 'All my recipes',
+          ).isComplete,
+          isFalse,
+        );
+      });
+
+      test('offers the public lists first, the most recently changed first, '
+          'then the private ones', () {
+        final older = list(id: 'older', updatedAt: DateTime.utc(2026));
+        final newer = list(id: 'newer', updatedAt: DateTime.utc(2026, 2));
+        final private = list(
+          id: 'private',
+          isPublic: false,
+          updatedAt: DateTime.utc(2026, 3),
+        );
+        final olderPrivate = list(id: 'old-private', isPublic: false);
+
+        expect(
+          SocialStickerData.playlistChoices([
+            older,
+            olderPrivate,
+            private,
+            newer,
+          ]),
+          equals([newer, older, private, olderPrivate]),
+        );
+        expect(SocialStickerData.canPointTo(newer), isTrue);
+        expect(SocialStickerData.canPointTo(private), isFalse);
       });
     });
   });
@@ -830,6 +1267,33 @@ void main() {
     );
 
     group('of', () {
+      test('mentions every person on a crew, once each', () {
+        final anna = testPubkeyFromSeed(1);
+        final credits = SocialStickerCredits.of([
+          mention,
+          _layer(
+            SocialStickerData(
+              kind: SocialStickerKind.crew,
+              people: [
+                SocialStickerPerson(pubkey: anna.toUpperCase(), name: 'Anna'),
+                const SocialStickerPerson(pubkey: _pubkey, name: 'alice'),
+              ],
+            ).toMeta(),
+          ),
+          // One person is no crew yet, and mentions no one.
+          _layer(
+            SocialStickerData(
+              kind: SocialStickerKind.crew,
+              people: [
+                SocialStickerPerson(pubkey: testPubkeyFromSeed(2), name: 'T'),
+              ],
+            ).toMeta(),
+          ),
+        ]);
+
+        expect(credits.mentionPubkeys, equals({_pubkey, anna}));
+      });
+
       test('collects the hashtags, mentioned public keys and links', () {
         final credits = SocialStickerCredits.of([
           hashtag,
@@ -842,6 +1306,23 @@ void main() {
         expect(credits.mentionPubkeys, equals({_pubkey}));
         expect(credits.links, equals({'https://divine.video/'}));
         expect(credits.poll, isNull);
+      });
+
+      test('carries the calendar event of the first RSVP sticker', () {
+        SocialStickerData rsvp(String title) => SocialStickerData(
+          kind: SocialStickerKind.rsvp,
+          countdownTitle: title,
+          countdownEnd: DateTime.utc(2026, 12, 5, 14),
+          rsvpId: title,
+        );
+
+        final credits = SocialStickerCredits.of([
+          _layer(rsvp('First').toMeta()),
+          _layer(rsvp('Second').toMeta()),
+        ]);
+
+        expect(credits.calendarEvent?.title, equals('First'));
+        expect(credits.hashtags, isEmpty);
       });
 
       test('carries the poll of the first poll sticker', () {
@@ -886,6 +1367,20 @@ void main() {
         expect(credits.hashtags, equals({'desksetup'}));
         expect(credits.mentionPubkeys, isEmpty);
         expect(credits.poll, isNull);
+      });
+
+      test('adds nothing for a playlist', () {
+        final credits = SocialStickerCredits.of([
+          _layer(
+            const SocialStickerData(
+              kind: SocialStickerKind.playlist,
+              playlistAddress: '30005:$_pubkey:recipes',
+              playlistTitle: 'All my recipes',
+            ).toMeta(),
+          ),
+        ]);
+
+        expect(credits, equals(const SocialStickerCredits()));
       });
     });
 

@@ -13,7 +13,8 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:unified_logger/unified_logger.dart';
 
-/// What [NotificationService.toggleReminder] did.
+/// What [NotificationService.toggleReminder] or
+/// [NotificationService.setReminder] did.
 enum ReminderToggle {
   /// The reminder is set.
   scheduled,
@@ -794,6 +795,51 @@ class NotificationService {
       final pending = await _flutterLocalNotificationsPlugin
           .pendingNotificationRequests();
       if (pending.any((request) => request.id == id)) {
+        await _flutterLocalNotificationsPlugin.cancel(id: id);
+        return ReminderToggle.cancelled;
+      }
+      await ensurePermission();
+      if (!hasPermissions) return ReminderToggle.denied;
+      await _flutterLocalNotificationsPlugin.zonedSchedule(
+        id: id,
+        scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        notificationDetails: _reminderDetails,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: title,
+        body: body,
+        payload: payload,
+      );
+      return ReminderToggle.scheduled;
+    } on Exception catch (e) {
+      Log.error(
+        'Failed to set or remove reminder $id: $e',
+        name: 'NotificationService',
+        category: LogCategory.system,
+      );
+      return ReminderToggle.failed;
+    }
+  }
+
+  /// Sets a reminder that shows [title] and [body] at [at], tapped to open
+  /// what [payload] points to, in place of one set before with [id]; or, when
+  /// [enabled] is false, removes that one.
+  ///
+  /// Unlike [toggleReminder], the caller says which it wants, as when a
+  /// viewer says they come to an event, or no longer do, and the reminder
+  /// follows. Setting one asks for notification permission when the platform
+  /// has not decided yet.
+  Future<ReminderToggle> setReminder({
+    required int id,
+    required bool enabled,
+    required String title,
+    required String body,
+    required DateTime at,
+    String? payload,
+  }) async {
+    if (kIsWeb) return ReminderToggle.failed;
+    try {
+      if (!_pluginInitialized) await _initializePlugin();
+      if (!enabled) {
         await _flutterLocalNotificationsPlugin.cancel(id: id);
         return ReminderToggle.cancelled;
       }

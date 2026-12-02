@@ -96,6 +96,11 @@ class VideoRecorderBlocState extends Equatable {
     this.initializationError,
     this.showLastClipOverlay = false,
     this.showGridLines = false,
+    this.isLevelSupported = false,
+    this.showLevel = false,
+    this.isLowLightBoostEnabled = false,
+    this.audioInputs = const [],
+    this.selectedAudioInputId,
     this.isActionRailExpanded = false,
     this.isCameraSettingsOpen = false,
     this.pictureSettings = const CameraPictureSettings(),
@@ -106,6 +111,7 @@ class VideoRecorderBlocState extends Equatable {
     this.recordingLockedForNavigation = false,
     this.editorNavigationInProgress = false,
     this.remoteRecordPauseCount = 0,
+    this.libraryRevision = 0,
     this.baseZoomLevel = 1.0,
     this.snappedTo1x = false,
     this.lastRawZoom = 1.0,
@@ -288,6 +294,25 @@ class VideoRecorderBlocState extends Equatable {
   /// Whether to show the rule-of-thirds grid overlay on the camera preview.
   final bool showGridLines;
 
+  /// Whether the device has the motion sensors the viewfinder level reads.
+  final bool isLevelSupported;
+
+  /// Whether the user turned the viewfinder level on. Persisted per device;
+  /// the level shows only where [isLevelSupported] is true as well.
+  final bool showLevel;
+
+  /// Whether the user turned the low-light boost on. Persisted per device;
+  /// it works only on a camera whose [pictureCapabilities] support it.
+  final bool isLowLightBoostEnabled;
+
+  /// The microphones connected when the camera settings page last opened.
+  final List<CameraAudioInput> audioInputs;
+
+  /// The [CameraAudioInput.id] of the microphone the user chose, or null to
+  /// let the camera pick. Kept until the recorder closes, and dropped when
+  /// the microphone is no longer connected.
+  final String? selectedAudioInputId;
+
   /// Whether the capture rail lists every control with its name, rather than
   /// only flash, lens and aspect ratio.
   ///
@@ -354,6 +379,11 @@ class VideoRecorderBlocState extends Equatable {
   /// offer waits on an asynchronous lookup and can open over another sheet,
   /// and closing it must not resume control under the one still open.
   final int remoteRecordPauseCount;
+
+  /// Incremented when the persisted clip library changes under the open
+  /// recorder by something other than its own takes, such as discarding the
+  /// autosaved session, so a view previewing the library reads it again.
+  final int libraryRevision;
 
   /// True while any sheet over the preview has paused remote record control.
   ///
@@ -490,8 +520,20 @@ class VideoRecorderBlocState extends Equatable {
       !isChromaKeyActive;
 
   /// Whether the camera settings control shows: the active camera supports
-  /// at least one picture setting.
-  bool get offersCameraSettings => pictureCapabilities.hasAny;
+  /// at least one picture setting, or the device can show the level.
+  bool get offersCameraSettings =>
+      pictureCapabilities.hasAny || isLevelSupported;
+
+  /// Whether the viewfinder draws the level.
+  bool get isLevelVisible => showLevel && isLevelSupported;
+
+  /// Whether any value on the camera settings page differs from its default,
+  /// so there is something to reset.
+  bool get isCameraSettingsCustomized =>
+      pictureSettings.isCustomized ||
+      showLevel ||
+      isLowLightBoostEnabled ||
+      selectedAudioInputId != null;
 
   /// Whether a wall measurement is running.
   bool get isMeasuringChromaKey =>
@@ -587,6 +629,12 @@ class VideoRecorderBlocState extends Equatable {
     CameraInitializationError? initializationError,
     bool? showLastClipOverlay,
     bool? showGridLines,
+    bool? isLevelSupported,
+    bool? showLevel,
+    bool? isLowLightBoostEnabled,
+    List<CameraAudioInput>? audioInputs,
+    String? selectedAudioInputId,
+    bool clearSelectedAudioInputId = false,
     bool? isActionRailExpanded,
     bool? isCameraSettingsOpen,
     CameraPictureSettings? pictureSettings,
@@ -597,6 +645,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? recordingLockedForNavigation,
     bool? editorNavigationInProgress,
     int? remoteRecordPauseCount,
+    int? libraryRevision,
     double? baseZoomLevel,
     bool? snappedTo1x,
     double? lastRawZoom,
@@ -666,6 +715,14 @@ class VideoRecorderBlocState extends Equatable {
       initializationError: initializationError ?? this.initializationError,
       showLastClipOverlay: showLastClipOverlay ?? this.showLastClipOverlay,
       showGridLines: showGridLines ?? this.showGridLines,
+      isLevelSupported: isLevelSupported ?? this.isLevelSupported,
+      showLevel: showLevel ?? this.showLevel,
+      isLowLightBoostEnabled:
+          isLowLightBoostEnabled ?? this.isLowLightBoostEnabled,
+      audioInputs: audioInputs ?? this.audioInputs,
+      selectedAudioInputId: clearSelectedAudioInputId
+          ? null
+          : selectedAudioInputId ?? this.selectedAudioInputId,
       isActionRailExpanded: isActionRailExpanded ?? this.isActionRailExpanded,
       isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
       pictureSettings: pictureSettings ?? this.pictureSettings,
@@ -680,6 +737,7 @@ class VideoRecorderBlocState extends Equatable {
           editorNavigationInProgress ?? this.editorNavigationInProgress,
       remoteRecordPauseCount:
           remoteRecordPauseCount ?? this.remoteRecordPauseCount,
+      libraryRevision: libraryRevision ?? this.libraryRevision,
       baseZoomLevel: baseZoomLevel ?? this.baseZoomLevel,
       snappedTo1x: snappedTo1x ?? this.snappedTo1x,
       lastRawZoom: lastRawZoom ?? this.lastRawZoom,
@@ -746,6 +804,11 @@ class VideoRecorderBlocState extends Equatable {
     initializationError,
     showLastClipOverlay,
     showGridLines,
+    isLevelSupported,
+    showLevel,
+    isLowLightBoostEnabled,
+    audioInputs,
+    selectedAudioInputId,
     isActionRailExpanded,
     isCameraSettingsOpen,
     pictureSettings,
@@ -756,6 +819,7 @@ class VideoRecorderBlocState extends Equatable {
     recordingLockedForNavigation,
     editorNavigationInProgress,
     remoteRecordPauseCount,
+    libraryRevision,
     baseZoomLevel,
     snappedTo1x,
     lastRawZoom,

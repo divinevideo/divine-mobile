@@ -87,6 +87,9 @@ class _BadgeAwardViewState extends State<BadgeAwardView> {
       filterMode: UserPickerFilterMode.allUsers,
       title: context.l10n.badgeAwardPickAction,
       excludePubkeys: _pickedPubkeys.toSet(),
+      // Awarding your own badge is valid NIP-58 and the repository handles
+      // it, including taking it back.
+      includeViewer: true,
       onUserToggled: (profile) {
         setState(() {
           if (!_pickedPubkeys.remove(profile.pubkey)) {

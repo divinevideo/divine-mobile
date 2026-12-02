@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:pointycastle/export.dart';
 import '../client_utils/keys.dart' as keys;
 import '../event.dart';
@@ -66,16 +68,32 @@ class LocalNostrSigner implements NostrSigner {
     return _agreement!;
   }
 
+  /// Throws [FormatException] when [pubkey] is not a 64-digit point on the
+  /// curve.
   @override
   Future<String?> nip44Decrypt(pubkey, ciphertext) async {
-    var sealKey = NIP44V2.shareSecret(_privateKey, pubkey);
+    var sealKey = _conversationKey(pubkey);
     return await NIP44V2.decrypt(ciphertext, sealKey);
   }
 
+  /// Throws [FormatException] when [pubkey] is not a 64-digit point on the
+  /// curve.
   @override
   Future<String?> nip44Encrypt(pubkey, plaintext) async {
-    var conversationKey = NIP44V2.shareSecret(_privateKey, pubkey);
+    var conversationKey = _conversationKey(pubkey);
     return await NIP44V2.encrypt(plaintext, conversationKey);
+  }
+
+  /// The NIP-44 conversation key with [pubkey], validated first: the curve
+  /// library reports an off-curve key as an `ArgumentError`, which reads as a
+  /// bug, but a peer key is untrusted input.
+  Uint8List _conversationKey(String pubkey) {
+    // getPubkey pads a short key, but shareSecret needs exactly 32 bytes.
+    if (pubkey.length != 64) {
+      throw const FormatException('Public key must be 64 hex digits');
+    }
+    NIP04.getPubkey(pubkey);
+    return NIP44V2.shareSecret(_privateKey, pubkey);
   }
 
   @override

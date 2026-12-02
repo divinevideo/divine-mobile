@@ -1,15 +1,7 @@
-import CoreGraphics
 import CoreImage
 import Foundation
-import ImageIO
 import divine_video_player
 import pro_video_editor
-
-#if os(iOS)
-  import Flutter
-#else
-  import FlutterMacOS
-#endif
 
 /// ASCII: the picture redrawn in characters on black, in a grid of square
 /// cells.
@@ -27,6 +19,7 @@ import pro_video_editor
 /// are, as a share of the default), `single` (1 to draw them in one colour
 /// rather than the picture's own) and `color` (that colour, as an ARGB integer:
 /// terminal green by default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class AsciiVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.ascii"
@@ -35,12 +28,14 @@ final class AsciiVideoEffect: ShaderVideoEffect {
   static let asset = "assets/effects/ascii_glyphs.png"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let char: Double
   private let single: Double
   private let color: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     char = Self.readNumber(params, "size", fallback: 1, in: 0.5...3)
     single = (params["single"] as? NSNumber)?.intValue == 1 ? 1 : 0
     color = Self.readColor(params, "color", fallback: 0xFF33_FF66)
@@ -57,7 +52,8 @@ final class AsciiVideoEffect: ShaderVideoEffect {
 
   /// Leaves the frame as it is when the app does not carry the atlas.
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 && Self.glyphs() != nil ? [intensity, char, single] + color : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 && Self.glyphs() != nil ? [intensity, char, single] + color : nil
   }
 
   override func textures() -> [CIImage] {
@@ -73,40 +69,9 @@ final class AsciiVideoEffect: ShaderVideoEffect {
     lock.lock()
     defer { lock.unlock() }
     if let cached { return cached }
-    let key = FlutterDartProject.lookupKey(forAsset: asset)
-    guard
-      let url = [Bundle.main, Bundle(identifier: "io.flutter.flutter.app")]
-        .lazy
-        .compactMap({ $0?.url(forResource: key, withExtension: nil) })
-        .first,
-      let image = glyphs(fromAtlasAt: url)
-    else { return nil }
+    guard let image = assetImage(asset) else { return nil }
     cached = image
     return image
-  }
-
-  /// Reads an atlas PNG into an image of exactly the values it holds.
-  ///
-  /// The PNG carries no colour profile. It is drawn into a bitmap of its own
-  /// colour space, so Core Graphics converts nothing, and the image is made
-  /// without a colour space, so Core Image converts nothing either.
-  static func glyphs(fromAtlasAt url: URL) -> CIImage? {
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-      let space = image.colorSpace,
-      let context = CGContext(
-        data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-        bytesPerRow: image.width * 4, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-      let pixels = context.data
-    else { return nil }
-    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    return CIImage(
-      bitmapData: Data(bytes: pixels, count: image.width * image.height * 4),
-      bytesPerRow: image.width * 4,
-      size: CGSize(width: image.width, height: image.height),
-      format: .RGBA8,
-      colorSpace: nil)
   }
 
   static let function = "divineAscii"

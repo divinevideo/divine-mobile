@@ -309,7 +309,13 @@ class AppShellBranchContainer extends StatelessWidget {
                 // Above the TickerMode, which its frame traces read it for.
                 child: ScreenFrameTraceTab(
                   selected: isActive,
-                  child: TickerMode(enabled: isActive, child: children[index]),
+                  child: AppShellBranchActivity(
+                    isSelected: isActive,
+                    child: TickerMode(
+                      enabled: isActive,
+                      child: children[index],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -318,4 +324,29 @@ class AppShellBranchContainer extends StatelessWidget {
       }),
     );
   }
+}
+
+/// Tells routes inside a shell branch whether that branch is the selected tab.
+///
+/// A hidden branch keeps its current route, and native players ignore
+/// [TickerMode], so feeds read this to pause when their tab is hidden. A
+/// selected branch can still be covered by a root route or an overlay.
+class AppShellBranchActivity extends InheritedWidget {
+  const AppShellBranchActivity({
+    required this.isSelected,
+    required super.child,
+    super.key,
+  });
+
+  final bool isSelected;
+
+  /// Whether the owning branch is selected; `null` outside a shell branch,
+  /// such as on a root-navigator route.
+  static bool? selectionOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppShellBranchActivity>()
+      ?.isSelected;
+
+  @override
+  bool updateShouldNotify(AppShellBranchActivity oldWidget) =>
+      isSelected != oldWidget.isSelected;
 }

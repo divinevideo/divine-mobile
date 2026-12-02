@@ -1625,6 +1625,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDetailNotFoundBody => '可能被删了，可能够不到，也可能被你的设置隐藏了。';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => '你的本地数据乱套了';
 
   @override
@@ -1886,6 +1896,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return '播放列表贴纸，打开 $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '提及贴纸，打开个人主页';
 
   @override
@@ -1906,6 +1921,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoStickerReplySemanticLabel => '回复贴纸，打开这个视频回复的内容';
+
+  @override
+  String get videoStickerCrewSemanticLabel => '伙伴贴纸，显示这个视频里有谁';
+
+  @override
+  String get videoStickerCrewSheetTitle => '视频里的人';
+
+  @override
+  String get videoStickerCrewSheetEmpty => '这里没有可显示的人。';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -1931,6 +1955,49 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoStickerCountdownReminderBody => '时间到！你保存的倒计时刚刚结束。';
+
+  @override
+  String get videoStickerRsvpButton => '我要去';
+
+  @override
+  String get videoStickerRsvpGoingButton => '你会去';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 人要去',
+      one: '$count 人要去',
+      zero: '还没有人报名',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count 人要去';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '我要去：$title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '登录后才能报名。';
+
+  @override
+  String get videoStickerRsvpUnavailable => '你的账号无法参加活动。';
+
+  @override
+  String get videoStickerRsvpFailed => '没有发送成功，请重试。';
+
+  @override
+  String get videoStickerRsvpJoined => '报名成功！开始时会提醒你。';
+
+  @override
+  String get videoStickerRsvpReminderBody => '现在开始了。你已报名。';
 
   @override
   String get videoStickerQuizRightAnswer => '正确答案';
@@ -3429,6 +3496,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get authSocialSignInUnavailable => '此设备不支持这种登录方式。';
+
+  @override
+  String get authSocialMailboxCodeTitle => '查看你的邮箱';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '我们刚给你发了一个验证码，用来确认这个邮箱属于你。输入验证码即可完成登录。验证码 5 分钟内有效。';
+
+  @override
+  String get authSocialMailboxCodeLabel => '验证码';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '继续';
+
+  @override
+  String get authSocialMailboxCodeInvalid => '验证码不正确或已过期。请检查一下，或者返回重新开始。';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -7737,6 +7820,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '你的账号不能发布提问贴纸，因为回答会以私信形式发来。请移除它，然后重新发布。';
 
   @override
+  String get publishErrorRsvpStickerRestricted => '你的账号不能发布活动贴纸。请移除它，然后重新发布。';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       '你的设备无法一次导出这么多已分离的片段。把其中几个放回时间线后再试。';
 
@@ -8823,6 +8909,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '相机设置';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水平仪';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint => '显示一条线，相机摆正时会变成绿色';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '曝光';
 
   @override
@@ -8833,6 +8928,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '让每段片段的亮度保持一致';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '弱光增强';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '对焦';
@@ -8875,10 +8976,35 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅在自动模式下可用';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自动';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint => '由相机选择麦克风';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '手机麦克风';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有线';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '蓝牙';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '蓝牙，录音质量较低';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '全部重置';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => '翻转或关闭相机后，所有设置都会恢复为自动。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '翻转或关闭相机后，曝光、对焦和白平衡会恢复为自动。';
 
   @override
   String get videoRecorderStabilizationLabel => '防抖';
@@ -9205,6 +9331,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D 眼镜';
+
+  @override
+  String get videoEditorEffectCamcorder => '摄像机';
+
+  @override
+  String get videoEditorEffectHandheld => '掌机屏幕';
 
   @override
   String get videoEditorEffectRiso => '孔版印刷';
@@ -9653,6 +9785,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波长';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '闪烁的 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日期水印';
+
+  @override
+  String get videoEditorEffectSettingDate => '日期';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '格式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '浅色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '深色';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';
@@ -10961,6 +11111,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '设置选中声音的淡入淡出';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '设置选中效果的淡入淡出';
+
+  @override
   String get videoEditorFadeSheetTitle => '淡入淡出';
 
   @override
@@ -11480,6 +11633,53 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorSocialStickerMentionNote => '对方会在你的帖子中被提及，并收到通知。';
 
   @override
+  String get videoEditorSocialStickerCrew => '伙伴';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first和$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另外$count人',
+      one: '另外$count人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => '小雨';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => '阿杰';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => '添加成员';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '移除$name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '拖动以调整 $name 的顺序';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '至少添加两个人。';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '一个贴纸最多只能放这么多人。';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '上面的每个人都会在你的帖子中被提及，并收到通知。';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => '输入话题标签';
 
   @override
@@ -11504,6 +11704,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => '这还不是一个网址。';
 
   @override
+  String get videoEditorSocialStickerPlaylist => '播放列表';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => '我的全部食谱';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => '标题';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote => '选一个你的公开列表。观众点一下贴纸就能打开它。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '还没有公开列表。你在个人资料里设为公开的列表会显示在这里。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '观众看不到私密列表。在个人资料里把一个列表设为公开，就能在这里选择它。';
+
+  @override
   String get videoEditorInteractiveStickersTitle => '互动';
 
   @override
@@ -11520,6 +11740,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => '这个时间已经过了，选个新的吧。';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '报名';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => '滑板聚会';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => '有什么活动？';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote => '观众可以报名，并在开始时收到提醒。';
 
   @override
   String get videoEditorSocialStickerReply => '回复';

@@ -39,6 +39,8 @@ import 'package:openvine/utils/nostr_replacement_timestamp.dart';
 import 'package:openvine/utils/sound_reuse_source.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll, PollKind;
 import 'package:profile_repository/profile_repository.dart';
+import 'package:rsvp_repository/rsvp_repository.dart'
+    show CalendarEvent, RsvpException, RsvpRepository, RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart' show VideosRepository;
 
@@ -76,6 +78,7 @@ class VideoEventPublisher {
     ProofModePublishTagger? proofModeTagger,
     SoundSilenceTrimmer? soundSilenceTrimmer,
     VideosRepository Function()? videosRepositoryGetter,
+    RsvpRepository Function()? rsvpRepositoryGetter,
   }) : assert(
          proofModeTagger == null || iosDeviceAttestationService == null,
          'An injected proofModeTagger ignores iosDeviceAttestationService; '
@@ -89,6 +92,7 @@ class VideoEventPublisher {
        _profileStatsDao = profileStatsDao,
        _publishedEventLocalEcho = publishedEventLocalEcho,
        _videosRepositoryGetter = videosRepositoryGetter,
+       _rsvpRepositoryGetter = rsvpRepositoryGetter,
        _relayPublisher = SignedEventRelayPublisher(
          nostrClient: nostrService,
          eventApiClient: eventApiClient,
@@ -130,6 +134,10 @@ class VideoEventPublisher {
 
   /// The videos repository a republish reads its newest revision from.
   final VideosRepository Function()? _videosRepositoryGetter;
+
+  /// The repository an RSVP sticker's calendar event is published through;
+  /// without, a video drops its RSVP sticker.
+  final RsvpRepository Function()? _rsvpRepositoryGetter;
   final SignedEventRelayPublisher _relayPublisher;
   late final VideoAudioPublisher _audioPublisher;
   final ProofModePublishTagger _proofModeTagger;
@@ -225,6 +233,7 @@ class VideoEventPublisher {
     List<String> linkUrls = const [],
     List<VideoStickerRegion> stickerRegions = const [],
     Poll? poll,
+    CalendarEvent? calendarEvent,
     String? inspiredByAddressableId,
     String? inspiredByRelayUrl,
     List<String> inspiredByNpubs = const [],
@@ -263,6 +272,7 @@ class VideoEventPublisher {
       linkUrls: linkUrls,
       stickerRegions: stickerRegions,
       poll: poll,
+      calendarEvent: calendarEvent,
       inspiredByAddressableId: inspiredByAddressableId,
       inspiredByRelayUrl: inspiredByRelayUrl,
       inspiredByNpubs: inspiredByNpubs,
@@ -308,8 +318,9 @@ class VideoEventPublisher {
   /// (#3538). Nothing about it is persisted here either — a future-dated
   /// event must never enter the publish-retry channel, which would broadcast
   /// it as "now". [expirationTimestamp] is then expected to be relative to
-  /// [scheduledAt] already. A [poll] the video points to is the exception:
-  /// it is broadcast at once, ahead of the held video.
+  /// [scheduledAt] already. A [poll] or [calendarEvent] the video points to
+  /// is the exception: it is broadcast at once, ahead of the held video, so
+  /// an RSVP's title and start are public before the video is.
   ///
   /// Throws:
   ///
@@ -333,6 +344,7 @@ class VideoEventPublisher {
     List<String> linkUrls = const [],
     List<VideoStickerRegion> stickerRegions = const [],
     Poll? poll,
+    CalendarEvent? calendarEvent,
     Duration? thumbnailTimestamp,
     String? inspiredByAddressableId,
     String? inspiredByRelayUrl,
@@ -389,6 +401,7 @@ class VideoEventPublisher {
       linkUrls: linkUrls,
       stickerRegions: stickerRegions,
       poll: poll,
+      calendarEvent: calendarEvent,
       thumbnailTimestamp: thumbnailTimestamp,
       inspiredByAddressableId: inspiredByAddressableId,
       inspiredByRelayUrl: inspiredByRelayUrl,
@@ -437,6 +450,7 @@ class VideoEventPublisher {
     required List<String> linkUrls,
     required List<VideoStickerRegion> stickerRegions,
     required Poll? poll,
+    required CalendarEvent? calendarEvent,
     required Duration? thumbnailTimestamp,
     required String? inspiredByAddressableId,
     required String? inspiredByRelayUrl,
@@ -539,11 +553,13 @@ class VideoEventPublisher {
         clipSourceCredits: clipSourceCredits,
       );
       addVideoLinkTags(tags, linkUrls);
-      // A poll sticker's tag needs its poll's id; it is added once the poll
-      // is out, just before the video is signed.
+      // A poll or RSVP sticker's tag needs its poll's id or its calendar
+      // event's address; it is added once that is out, just before the video
+      // is signed.
       addVideoStickerTags(tags, [
         for (final region in stickerRegions)
-          if (!region.kind.isPoll) region,
+          if (!region.kind.isPoll && region.kind != VideoStickerKind.rsvp)
+            region,
       ]);
       // A saved draft or queued job can bypass the editor's computed choices.
       // Enforce every mixed sound's restriction before publishing either the
@@ -638,10 +654,11 @@ class VideoEventPublisher {
         category: LogCategory.video,
       );
 
-      // A retry that sends the video signed before carries the poll it was
-      // signed with, which went out ahead of it; another would be an orphan.
-      // Otherwise the poll goes out last before the video, so a step that
-      // stops the publish earlier leaves no poll behind.
+      // A retry that sends the video signed before carries the poll and the
+      // calendar event it was signed with, which went out ahead of it;
+      // another poll would be an orphan. Otherwise they go out last before
+      // the video, so a step that stops the publish earlier leaves none
+      // behind.
       if (reusedEvent == null) {
         addVideoStickerTags(
           tags,
@@ -651,6 +668,10 @@ class VideoEventPublisher {
             upload: upload,
             authService: authService,
           ),
+        );
+        addVideoStickerTags(
+          tags,
+          await _publishCalendarEventOf(stickerRegions, calendarEvent),
         );
       }
 
@@ -786,6 +807,11 @@ class VideoEventPublisher {
       _totalEventsFailed++;
       rethrow;
     } on AccountRestrictedPublishException {
+      _totalEventsFailed++;
+      rethrow;
+    } on RsvpRestrictedException {
+      // A protected-minor verdict that came in during the upload: the publish
+      // layer names the sticker instead of calling it a network failure.
       _totalEventsFailed++;
       rethrow;
     } on ScheduledSignatureTimestampException {
@@ -939,6 +965,44 @@ class VideoEventPublisher {
       authService: authService,
     );
     return [pollRegion.withTarget(pollId)];
+  }
+
+  /// The RSVP sticker among [regions], pointing at [calendarEvent] once that
+  /// is published; none when there is no such sticker.
+  ///
+  /// The calendar event goes out before the video that points to it, so a
+  /// viewer never finds the video without its event. Published again with
+  /// the same id, as when the video is edited, it replaces the one before and
+  /// keeps the RSVPs on it. An RSVP sticker without its calendar event is
+  /// left out: there would be nothing to answer. A video carries one; any
+  /// further RSVP sticker is left out too.
+  ///
+  /// Throws an [RsvpException] if the calendar event could not be published,
+  /// an [RsvpRestrictedException] when the account may not plan one.
+  Future<List<VideoStickerRegion>> _publishCalendarEventOf(
+    List<VideoStickerRegion> regions,
+    CalendarEvent? calendarEvent,
+  ) async {
+    final rsvpRegion = regions
+        .where((region) => region.kind == VideoStickerKind.rsvp)
+        .firstOrNull;
+    if (rsvpRegion == null) return const [];
+    final repository = _rsvpRepositoryGetter?.call();
+    if (calendarEvent == null || repository == null) {
+      Log.warning(
+        'Dropping an RSVP sticker with no calendar event to publish',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return const [];
+    }
+    final address = await repository.publishCalendarEvent(calendarEvent);
+    Log.info(
+      'Published calendar event $address',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    return [rsvpRegion.withTarget(address)];
   }
 
   static VideoStickerKind _stickerKindOf(PollKind kind) => switch (kind) {

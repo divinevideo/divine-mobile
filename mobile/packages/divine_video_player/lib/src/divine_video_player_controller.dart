@@ -902,14 +902,16 @@ class DivineVideoPlayerController {
       }
       return;
     }
-    _state = DivineVideoPlayerState.fromMap(map);
+    final update = DivineVideoPlayerState.fromMap(map);
+    // A listener that attaches later must never replay a completed lap.
+    _state = update.didCompleteLoop ? update.copyWith() : update;
 
     if (_state.isFirstFrameRendered && !_firstFrameCompleter.isCompleted) {
       _firstFrameCompleter.complete(true);
     }
     if (_state.hasError) _settleDesktopFirstFrame();
     if (!_stateController.isClosed) {
-      _stateController.add(_state);
+      _stateController.add(update);
     }
   }
 

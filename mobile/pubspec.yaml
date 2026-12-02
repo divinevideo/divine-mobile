@@ -84,6 +84,7 @@ workspace:
   - packages/publishing_suggestions
   - packages/profile_repository
   - packages/reposts_repository
+  - packages/rsvp_repository
   - packages/sound_service
   - packages/sounds_repository
   - packages/text_sanitizer
@@ -320,6 +321,9 @@ dependencies:
   # Poll Repository - NIP-88 polls, quizzes and sliders on videos
   poll_repository:
 
+  # RSVP Repository - NIP-52 calendar events and RSVPs on videos
+  rsvp_repository:
+
   # Video Responses Repository - a video's video replies and Add yours answers
   video_responses_repository:
 
@@ -429,8 +433,8 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.55.1: a stereo sound over a mono clip exports as loud as it previews.
-  pro_video_editor: ^2.55.1
+  # 2.56.0: built-in effects fade in and out.
+  pro_video_editor: ^2.56.0
   pro_image_editor: ^14.30.0
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
@@ -585,6 +589,7 @@ flutter:
     - shaders/bass_hit.frag
     - shaders/blast.frag
     - shaders/bricks.frag
+    - shaders/camcorder.frag
     - shaders/chroma_key.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
@@ -593,6 +598,7 @@ flutter:
     - shaders/eight_bit.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/handheld.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
     - shaders/light_leak.frag

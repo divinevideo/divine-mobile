@@ -1,169 +1,214 @@
-// ABOUTME: Tests for hashtag sorting and relay fetching functionality
-// ABOUTME: Ensures hashtags are sorted by video count and relay queries work correctly
+// ABOUTME: Verifies event-driven hashtag statistics and listener ownership.
+// ABOUTME: Idle or unchanged feeds must not repeat aggregation work.
 
+import 'dart:async';
+
+import 'package:clock/clock.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/hashtag_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 
-// Mock class for VideoEventService
-class MockVideoEventService extends Mock implements VideoEventService {}
+class _NostrClient extends Mock implements NostrClient {}
 
-void main() {
-  setUpAll(() {
-    registerFallbackValue(SubscriptionType.discovery);
-  });
+class _VideoSource extends Mock implements VideoEventService {
+  List<VideoEvent> videos = [];
+  final listeners = <VoidCallback>{};
+  int reads = 0;
+  @override
+  List<VideoEvent> get discoveryVideos {
+    reads++;
+    return videos;
+  }
 
-  group('Hashtag Sorting Tests', () {
-    late HashtagService hashtagService;
-    late MockVideoEventService mockVideoService;
-
-    setUp(() {
-      mockVideoService = MockVideoEventService();
-
-      // Stub before constructing HashtagService, since the constructor
-      // immediately calls _updateHashtagStats() and addListener().
-      when(() => mockVideoService.discoveryVideos).thenReturn([]);
-      when(() => mockVideoService.homeFeedVideos).thenReturn([]);
-      when(() => mockVideoService.getEventCount(any())).thenReturn(0);
-      when(() => mockVideoService.getVideos(any())).thenReturn([]);
-
-      hashtagService = HashtagService(mockVideoService);
-    });
-
-    test('should sort hashtags by video count in descending order', () {
-      // Arrange - Create test videos with different hashtags
-      final testVideos = [
-        _createVideoWithHashtags(['popular', 'trending']),
-        _createVideoWithHashtags(['popular', 'viral']),
-        _createVideoWithHashtags(['popular', 'new']),
-        _createVideoWithHashtags(['trending']),
-        _createVideoWithHashtags(['rare']),
-      ];
-
-      // Update mocks with test data
-      when(() => mockVideoService.discoveryVideos).thenReturn(testVideos);
-
-      // Act - Update hashtag stats
-      hashtagService.refreshHashtagStats();
-      final sortedHashtags = hashtagService.allHashtags;
-
-      // Assert - Check that hashtags are sorted by count
-      expect(sortedHashtags.first, equals('popular')); // 3 videos
-      expect(sortedHashtags[1], equals('trending')); // 2 videos
-      expect(sortedHashtags.length, greaterThanOrEqualTo(3));
-
-      // Verify counts
-      final popularStats = hashtagService.getHashtagStats('popular');
-      final trendingStats = hashtagService.getHashtagStats('trending');
-      final rareStats = hashtagService.getHashtagStats('rare');
-
-      expect(popularStats?.videoCount, equals(3));
-      expect(trendingStats?.videoCount, equals(2));
-      expect(rareStats?.videoCount, equals(1));
-    });
-  });
-
-  group('Relay Hashtag Fetching Tests', () {
-    late MockVideoEventService mockVideoService;
-
-    setUp(() {
-      mockVideoService = MockVideoEventService();
-    });
-
-    test(
-      'should create subscription with hashtag filter for relay query',
-      () async {
-        // Arrange
-        final testHashtags = ['comedy', 'dance'];
-        final expectedVideos = [
-          _createVideoWithHashtags(['comedy']),
-          _createVideoWithHashtags(['dance', 'music']),
-        ];
-
-        // Mock the subscribeToHashtagVideos method
-        when(
-          () => mockVideoService.subscribeToHashtagVideos(
-            testHashtags,
-            limit: any(named: 'limit'),
-          ),
-        ).thenAnswer((_) async {});
-
-        // Mock getVideos method to return expected videos
-        when(
-          () => mockVideoService.getVideos(SubscriptionType.hashtag),
-        ).thenReturn(expectedVideos);
-
-        // Act
-        await mockVideoService.subscribeToHashtagVideos(testHashtags);
-        final videos = mockVideoService.getVideos(SubscriptionType.hashtag);
-
-        // Assert
-        // Verify subscription was called with correct parameters
-        verify(
-          () => mockVideoService.subscribeToHashtagVideos(testHashtags),
-        ).called(1);
-
-        // Verify videos are returned
-        expect(videos.length, equals(2));
-        expect(videos[0].hashtags, contains('comedy'));
-        expect(videos[1].hashtags, contains('dance'));
-      },
-    );
-
-    test('should fetch videos from relay when hashtag is clicked', () async {
-      // Arrange
-      const hashtag = 'viral';
-      final expectedVideos = [
-        _createVideoWithHashtags(['viral', 'trending']),
-        _createVideoWithHashtags(['viral']),
-      ];
-
-      // Mock subscription and video fetching
-      when(
-        () => mockVideoService.subscribeToHashtagVideos([
-          hashtag,
-        ], limit: any(named: 'limit')),
-      ).thenAnswer((_) async {});
-
-      when(
-        () => mockVideoService.getVideos(SubscriptionType.hashtag),
-      ).thenReturn(expectedVideos);
-
-      // Act - Simulate clicking a hashtag
-      await mockVideoService.subscribeToHashtagVideos([hashtag]);
-      final videos = mockVideoService.getVideos(SubscriptionType.hashtag);
-
-      // Assert
-      // Verify subscription was created with the hashtag
-      verify(
-        () => mockVideoService.subscribeToHashtagVideos([hashtag]),
-      ).called(1);
-
-      // Verify videos with the hashtag are returned
-      expect(videos.length, equals(2));
-      expect(videos.every((v) => v.hashtags.contains(hashtag)), isTrue);
-    });
-  });
+  @override
+  List<VideoEvent> get homeFeedVideos => const [];
+  @override
+  int getEventCount(SubscriptionType type) =>
+      type == SubscriptionType.discovery ? videos.length : 0;
+  @override
+  void addListener(VoidCallback listener) => listeners.add(listener);
+  @override
+  void removeListener(VoidCallback listener) => listeners.remove(listener);
+  void notifyVideoUpdate() {
+    for (final listener in listeners.toList()) {
+      listener();
+    }
+  }
 }
 
-// Auto-incrementing counter to guarantee unique IDs across calls.
-int _videoIdCounter = 0;
-
-// Helper function to create test video events
-VideoEvent _createVideoWithHashtags(List<String> hashtags) {
-  final id = _videoIdCounter++;
-  final now = DateTime.now();
-  final timestamp = now.millisecondsSinceEpoch ~/ 1000;
+VideoEvent _video(int index, List<String> tags) {
+  final now = clock.now();
   return VideoEvent(
-    id: 'test_video_$id',
-    pubkey: 'test_pubkey',
-    createdAt: timestamp,
-    timestamp: now, // Required parameter - DateTime type
-    content: 'Test video',
+    id: index.toRadixString(16).padLeft(64, '0'),
+    pubkey: (index + 1).toRadixString(16).padLeft(64, '0'),
+    createdAt: now.millisecondsSinceEpoch ~/ 1000,
+    timestamp: now,
+    content: 'Synthetic video',
     videoUrl: 'https://example.com/video.mp4',
-    hashtags: hashtags,
-    vineId: 'test_vine_$id',
+    hashtags: tags,
   );
+}
+
+void main() {
+  group(HashtagService, () {
+    test('silent source cache clearing retires old hashtag suggestions', () {
+      fakeAsync((async) {
+        final nostr = _NostrClient();
+        when(() => nostr.publicKey).thenReturn('');
+        final source = VideoEventService(
+          nostr,
+          crashReporter: const SilentCrashReporter(),
+        );
+        final service = HashtagService(source);
+        source.injectTestVideos([
+          _video(1, ['old']),
+        ]);
+        expect(service.searchHashtags('old'), ['old']);
+        source.clearVideoEvents();
+        expect(service.searchHashtags('old'), isEmpty);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+        source.dispose();
+      });
+    });
+
+    test('asynchronous relay bursts share one input scan', () {
+      fakeAsync((async) {
+        final source = _VideoSource()
+          ..videos = [
+            _video(1, ['hello']),
+          ];
+        final service = HashtagService(source);
+        final before = source.reads;
+        expect(before, greaterThan(0));
+        for (var i = 0; i < 20; i++) {
+          Timer(Duration(milliseconds: i), source.notifyVideoUpdate);
+        }
+        async.elapse(const Duration(milliseconds: 50));
+        expect(source.reads - before, 1);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+      });
+    });
+
+    test('idle services have no periodic timer', () {
+      fakeAsync((async) {
+        final source = _VideoSource();
+        final service = HashtagService(source);
+        expect(source.listeners, hasLength(1));
+        expect(async.periodicTimerCount, 0);
+        async.elapse(const Duration(hours: 1));
+        expect(service.allHashtags, isEmpty);
+        service.dispose();
+        expect(source.listeners, isEmpty);
+      });
+    });
+    test('unchanged video notifications reuse populated statistics', () {
+      fakeAsync((async) {
+        final source = _VideoSource()
+          ..videos = [
+            _video(1, ['hello']),
+          ];
+        final service = HashtagService(source);
+        final first = service.getHashtagStats('hello');
+        expect(first?.videoCount, 1);
+        for (var i = 0; i < 20; i++) {
+          source.notifyVideoUpdate();
+        }
+        async.flushMicrotasks();
+        expect(service.getHashtagStats('hello'), same(first));
+        service.dispose();
+      });
+    });
+    test('background updates wait until resume and queries reuse the scan', () {
+      fakeAsync((async) {
+        final source = _VideoSource()
+          ..videos = [
+            _video(1, ['hello']),
+          ];
+        final service = HashtagService(source);
+        expect(service.getHashtagStats('hello')?.videoCount, 1);
+        service.setForeground(foreground: false);
+        final reads = source.reads;
+        expect(reads, greaterThan(0));
+        source.videos = [
+          _video(2, ['world']),
+        ];
+        source.notifyVideoUpdate();
+        async.elapse(const Duration(hours: 1));
+        expect(source.reads, reads);
+        expect(service.getHashtagStats('hello')?.videoCount, 1);
+        expect(source.reads, reads);
+        service.setForeground(foreground: true);
+        expect(service.allHashtags, ['world']);
+        final resumedReads = source.reads;
+        expect(resumedReads, greaterThan(reads));
+        expect(service.getHashtagStats('world')?.videoCount, 1);
+        service.getTrendingHashtags();
+        service.getEditorsPicks();
+        expect(source.reads, resumedReads);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+      });
+    });
+
+    test('aggregates unique authors and orders by video count', () {
+      final source = _VideoSource()
+        ..videos = [
+          _video(1, ['popular', 'trending']),
+          _video(2, ['popular', 'rare']),
+          _video(3, ['popular', 'trending']),
+        ];
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+      expect(service.allHashtags, ['popular', 'trending', 'rare']);
+      expect(service.getHashtagStats('popular')?.videoCount, 3);
+      expect(service.getHashtagStats('popular')?.authorCount, 3);
+      expect(service.getEditorsPicks(), ['popular']);
+      expect(service.searchHashtags('Trend'), ['trending']);
+      expect(service.getTrendingHashtags(limit: 1), ['popular']);
+    });
+    test('reads age statistics when needed without an idle timer', () {
+      fakeAsync((async) {
+        final source = _VideoSource()
+          ..videos = [
+            _video(1, ['hello']),
+          ];
+        final service = HashtagService(source);
+        expect(service.getHashtagStats('hello')?.recentVideoCount, 1);
+        async.elapse(const Duration(hours: 24, seconds: 1));
+        expect(service.getHashtagStats('hello')?.recentVideoCount, 0);
+        expect(async.pendingTimers, isEmpty);
+        service.dispose();
+      });
+    });
+    test('delegates hashtag subscription through the service', () async {
+      final source = _VideoSource();
+      when(
+        () => source.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.hashtag,
+          hashtags: ['hello'],
+          limit: 25,
+          replace: false,
+        ),
+      ).thenAnswer((_) async {});
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+      await service.subscribeToHashtagVideos(['hello'], limit: 25);
+      verify(
+        () => source.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.hashtag,
+          hashtags: ['hello'],
+          limit: 25,
+          replace: false,
+        ),
+      ).called(1);
+    });
+  });
 }

@@ -1720,6 +1720,16 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተሰርዞ ሊሆን ይችላል፣ ከአቅም ውጭ ሊሆን ይችላል፣ ወይም በቅንብሮችህ ተደብቆ ሊሆን ይችላል።';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'የአካባቢዎ ውሂብ ተበላሽቷል';
 
   @override
@@ -1982,6 +1992,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'የፕሌይሊስት ተለጣፊ፣ $title ይከፍታል';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'የመጥቀሻ ተለጣፊ፣ መገለጫውን ይከፍታል';
 
   @override
@@ -2003,6 +2018,16 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'የምላሽ ተለጣፊ፣ ይህ ቪዲዮ የሚመልሰውን ይከፍታል';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'የቡድን ተለጣፊ፣ በዚህ ቪዲዮ ውስጥ ያሉትን ያሳያል';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'በዚህ ቪዲዮ ውስጥ';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'እዚህ የሚታይ ሰው የለም።';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2032,6 +2057,49 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'ጊዜው ደርሷል! ያስቀመጡት የኋሊት ቆጠራ አሁን አልቋል።';
+
+  @override
+  String get videoStickerRsvpButton => 'እገኛለሁ';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'ተመዝግበዋል';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ተሳታፊዎች',
+      one: '$count ተሳታፊ',
+      zero: 'ቀድመው ይመዝገቡ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ተሳታፊዎች';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'እገኛለሁ፦ $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'እንደሚገኙ ለማሳወቅ ይግቡ።';
+
+  @override
+  String get videoStickerRsvpUnavailable => 'ዝግጅቶችን መቀላቀል ለመለያዎ አይገኝም።';
+
+  @override
+  String get videoStickerRsvpFailed => 'አልደረሰም። እንደገና ይሞክሩ።';
+
+  @override
+  String get videoStickerRsvpJoined => 'ተመዝግበዋል! ሲጀምር እናስታውስዎታለን።';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'አሁን እየጀመረ ነው። እንደሚገኙ አሳውቀዋል።';
 
   @override
   String get videoStickerQuizRightAnswer => 'ትክክለኛ መልስ';
@@ -3575,6 +3643,23 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'ኢሜይልዎን ይመልከቱ';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ አሁን ኮድ ልከንልዎታል። መግባትን ለመጨረስ ኮዱን ያስገቡ። ኮዱ ለ5 ደቂቃዎች ያገለግላል።';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'ኮድ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'ይቀጥሉ';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ኮዱ አልሰራም ወይም ጊዜው አልፎበታል። ያረጋግጡት፣ ወይም ተመልሰው እንደገና ይጀምሩ።';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8040,6 +8125,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'መለያዎ የጥያቄ ተለጣፊ መለጠፍ አይችልም፣ ምክንያቱም መልሶቹ እንደ የግል መልዕክቶች ይመጣሉ። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'መለያዎ የዝግጅት ተለጣፊ መለጠፍ አይችልም። ያስወግዱት፣ ከዚያ እንደገና ይለጥፉ።';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'መሣሪያዎ ይህን ያህል የተነጠሉ ቅንጥቦችን በአንድ ጊዜ ወደ ውጭ መላክ አይችልም። ጥቂቶቹን ወደ ጊዜ መስመሩ ይመልሱ እና እንደገና ይሞክሩ።';
 
@@ -9154,6 +9243,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ካሜራው ቀጥ ሲሆን አረንጓዴ የሚሆን መስመር ያሳያል';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
 
   @override
@@ -9165,6 +9264,13 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'የዝቅተኛ ብርሃን ማጎልበቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
@@ -9210,11 +9316,36 @@ class AppLocalizationsAm extends AppLocalizations {
       'በራስ-ሰር ብቻ ይሰራል';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'ካሜራው ማይኩን ይመርጣል';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'የስልክ ማይክሮፎን';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'ባለገመድ';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'ብሉቱዝ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'ብሉቱዝ፣ በዝቅተኛ ጥራት ይቀዳል';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ሁሉም ወደ ራስ-ሰር ይመለሳል።';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ተጋላጭነት፣ ትኩረት እና የነጭ ሚዛን ወደ ራስ-ሰር ይመለሳሉ።';
 
   @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';
@@ -9541,6 +9672,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D መነጽር';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ካምኮርደር';
+
+  @override
+  String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
 
   @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
@@ -9989,6 +10126,24 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'የሞገድ ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'ብልጭ ድርግም የሚል REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'የቀን ማህተም';
+
+  @override
+  String get videoEditorEffectSettingDate => 'ቀን';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ጥቁር ቀለም';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';
@@ -11351,6 +11506,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ቀስ ብሎ መግባትና መውጣት';
 
   @override
@@ -11889,6 +12048,55 @@ class AppLocalizationsAm extends AppLocalizations {
       'በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
 
   @override
+  String get videoEditorSocialStickerCrew => 'ቡድን';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first እና $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ሌሎች',
+      one: '+$count ሌላ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ሀና';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ዳዊት';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ሰው ያክሉ';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameን ያስወግዱ';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$nameን ለማስተካከል ይጎትቱ';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'ቢያንስ ሁለት ሰዎችን ያክሉ።';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'አንድ ተለጣፊ ከዚህ በላይ ሰዎችን መያዝ አይችልም።';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'በላዩ ላይ ያሉት ሁሉ በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'ሃሽታግ ይጻፉ';
 
   @override
@@ -11913,6 +12121,27 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'ይህ ገና የድር አድራሻ አይደለም።';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'ፕሌይሊስት';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'ሁሉም የምግብ አዘገጃጀቶቼ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'ርዕስ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'ከይፋዊ ዝርዝሮችዎ አንዱን ይምረጡ። ተመልካቾች ተለጣፊውን ሲነኩት ዝርዝሩ ይከፈታል።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'እስካሁን ይፋዊ ዝርዝር የለም። በመገለጫዎ ላይ ይፋ ያደረጓቸው ዝርዝሮች እዚህ ይታያሉ።';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'ተመልካቾች የግል ዝርዝሮችን አያዩም። እዚህ ለመምረጥ በመገለጫዎ ላይ አንዱን ይፋዊ ያድርጉት።';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'መስተጋብራዊ';
 
   @override
@@ -11930,6 +12159,19 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => 'ያ ጊዜ አልፏል። አዲስ ይምረጡ።';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'እገኛለሁ';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'የስኬትቦርድ ቀን';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ምን እየሆነ ነው?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'ተመልካቾች እንደሚገኙ ማሳወቅ እና ሲጀምር ማስታወሻ ማግኘት ይችላሉ።';
 
   @override
   String get videoEditorSocialStickerReply => 'ምላሽ';

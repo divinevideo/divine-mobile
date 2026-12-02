@@ -38,21 +38,19 @@ class FeedImmersiveChrome extends StatefulWidget {
   State<FeedImmersiveChrome> createState() => _FeedImmersiveChromeState();
 }
 
-class _FeedImmersiveChromeState extends State<FeedImmersiveChrome> {
-  /// Whether the chrome has finished fading back in.
-  ///
-  /// Pointers stay blocked until this is true. Blocking is driven off the
-  /// fade rather than off the flag alone because the flag drops the instant
-  /// the viewer lifts or taps to restore it, while the chrome needs
-  /// [kFeedImmersiveFadeDuration] to become visible again — and a control
-  /// that accepts a tap before the viewer can see it publishes a like or
-  /// opens a report they never chose.
-  bool _fullyVisible = true;
+class _FeedImmersiveChromeState extends State<FeedImmersiveChrome>
+    with SingleTickerProviderStateMixin {
+  late final _opacity = AnimationController(vsync: this);
+  final _flyingCopy = OverlayPortalController()..show();
 
-  /// Whether a tile's picture had landed at the last build.
+  bool? _wasHidden;
   bool? _wasLanded;
 
-  final _flyingCopy = OverlayPortalController()..show();
+  @override
+  void dispose() {
+    _opacity.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,26 +63,29 @@ class _FeedImmersiveChromeState extends State<FeedImmersiveChrome> {
     // so the chrome swaps with it at once instead of fading.
     final swapsWithCopy = _wasLanded != null && _wasLanded != landed;
     _wasLanded = landed;
-    if (swapsWithCopy) _fullyVisible = !hidden;
-    final chrome = IgnorePointer(
-      // Blocked immediately on the way out, and until the fade completes on
-      // the way back in — the chrome is never tappable while invisible.
-      ignoring: hidden || !_fullyVisible,
-      child: AnimatedOpacity(
-        opacity: hidden ? 0.0 : 1.0,
-        // Reduced motion gets the same end state without the cross-fade.
-        duration: MediaQuery.disableAnimationsOf(context) || swapsWithCopy
-            ? Duration.zero
-            : kFeedImmersiveFadeDuration,
+    final target = hidden ? 0.0 : 1.0;
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final switchesAtOnce =
+        _wasHidden == null || swapsWithCopy || !tickersEnabled || reduceMotion;
+    if (switchesAtOnce) {
+      // A page can lose its ticker midway through an existing fade. Set the
+      // endpoint directly so the chrome never freezes at partial opacity.
+      if (_opacity.isAnimating || _opacity.value != target) {
+        _opacity.value = target;
+      }
+    } else if (_wasHidden != hidden) {
+      _opacity.animateTo(
+        target,
+        duration: kFeedImmersiveFadeDuration,
         curve: Curves.easeOut,
-        onEnd: () {
-          final visible = !hidden;
-          if (visible != _fullyVisible) {
-            setState(() => _fullyVisible = visible);
-          }
-        },
-        child: widget.child,
-      ),
+      );
+    }
+    _wasHidden = hidden;
+    final chrome = _ChromePointerGate(
+      animation: _opacity.view,
+      hidden: hidden,
+      child: widget.child,
     );
     final flight = VideoTileTransitionScope.flightOf(context);
     if (flight == null) return chrome;
@@ -103,6 +104,25 @@ class _FeedImmersiveChromeState extends State<FeedImmersiveChrome> {
       child: chrome,
     );
   }
+}
+
+class _ChromePointerGate extends StatusTransitionWidget {
+  const _ChromePointerGate({
+    required super.animation,
+    required this.hidden,
+    required this.child,
+  });
+
+  final bool hidden;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    // Block immediately on the way out and until the chrome is fully visible
+    // on the way back in.
+    ignoring: hidden || animation.value < 1,
+    child: FadeTransition(opacity: animation, child: child),
+  );
 }
 
 /// The copy of a chrome layer that flies with a grid tile's picture, laid out

@@ -1804,6 +1804,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇది మీ సెట్టింగ్‌ల ద్వారా పోయి ఉండవచ్చు, అందుబాటులో లేకుండా ఉండవచ్చు లేదా దాచబడవచ్చు.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'మీ స్థానిక డేటా స్క్రాంబుల్ చేయబడింది';
 
   @override
@@ -2070,6 +2080,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ప్లేలిస్ట్ స్టిక్కర్, $title తెరుస్తుంది';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ప్రస్తావన స్టిక్కర్, ప్రొఫైల్ తెరుస్తుంది';
 
@@ -2094,6 +2109,16 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'ప్రత్యుత్తర స్టిక్కర్, ఈ వీడియో దేనికి ప్రత్యుత్తరమో దాన్ని తెరుస్తుంది';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'బృందం స్టిక్కర్, ఈ వీడియోలో ఎవరున్నారో చూపిస్తుంది';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'ఈ వీడియోలో';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'ఇక్కడ చూపించడానికి ఎవరూ లేరు.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2123,6 +2148,53 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'సమయం వచ్చింది! మీరు సేవ్ చేసిన కౌంట్‌డౌన్ ఇప్పుడే ముగిసింది.';
+
+  @override
+  String get videoStickerRsvpButton => 'వస్తాను';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'మీరు వస్తున్నారు';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count మంది వస్తున్నారు',
+      one: '$count మంది వస్తున్నారు',
+      zero: 'ఇంకా ఎవరూ లేరు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count మంది వస్తున్నారు';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'వస్తాను: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'మీరు వస్తున్నారని చెప్పడానికి సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'మీ ఖాతాకు ఈవెంట్‌లలో చేరడం అందుబాటులో లేదు.';
+
+  @override
+  String get videoStickerRsvpFailed => 'అది చేరలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'మీరు వస్తున్నారు! మొదలైనప్పుడు గుర్తు చేస్తాం.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'ఇప్పుడే మొదలవుతోంది. మీరు వస్తానని చెప్పారు.';
 
   @override
   String get videoStickerQuizRightAnswer => 'సరైన సమాధానం';
@@ -3795,6 +3867,23 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'ఈ సైన్ ఇన్ ఎంపిక ఈ పరికరంలో అందుబాటులో లేదు.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'మీ ఇమెయిల్‌ను చూడండి';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ఈ చిరునామా మీదేనని నిర్ధారించడానికి మేము ఇప్పుడే మీకు ఒక కోడ్ పంపాము. సైన్ ఇన్ పూర్తి చేయడానికి దాన్ని నమోదు చేయండి. ఇది 5 నిమిషాలు చెల్లుతుంది.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'కోడ్';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'కొనసాగించండి';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ఆ కోడ్ పని చేయలేదు లేదా గడువు ముగిసింది. దాన్ని తనిఖీ చేయండి, లేదా వెనక్కి వెళ్లి మళ్లీ ప్రారంభించండి.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8475,6 +8564,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఖాతా ప్రశ్న స్టిక్కర్‌ను పోస్ట్ చేయలేదు, ఎందుకంటే సమాధానాలు ప్రైవేట్ సందేశాలుగా వస్తాయి. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'మీ ఖాతా ఈవెంట్ స్టిక్కర్‌ను పోస్ట్ చేయలేదు. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'మీ పరికరం ఇన్ని వేరు చేసిన క్లిప్‌లను ఒకేసారి ఎగుమతి చేయలేదు. కొన్నింటిని తిరిగి టైమ్‌లైన్‌లో ఉంచి, మళ్లీ ప్రయత్నించండి.';
 
@@ -9634,6 +9727,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'కెమెరా సెట్టింగ్‌లు';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'కెమెరా నిటారుగా ఉన్నప్పుడు ఆకుపచ్చగా మారే గీతను చూపిస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ఎక్స్పోజర్';
 
   @override
@@ -9646,6 +9749,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'క్లిప్ నుండి క్లిప్‌కు ప్రకాశాన్ని ఒకేలా ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'తక్కువ వెలుతురు బూస్ట్';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
@@ -9693,11 +9804,37 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ఆటోమేటిక్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'కెమెరా మైక్‌ను ఎంచుకుంటుంది';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'ఫోన్ మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'వైర్డ్';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'బ్లూటూత్';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'బ్లూటూత్, తక్కువ నాణ్యతతో రికార్డ్ చేస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'అన్నీ రీసెట్ చేయండి';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు అన్నీ ఆటోకు తిరిగి వస్తాయి.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు ఎక్స్పోజర్, ఫోకస్ మరియు వైట్ బ్యాలెన్స్ ఆటోకు తిరిగి వస్తాయి.';
 
   @override
   String get videoRecorderStabilizationLabel => 'స్థిరీకరణ';
@@ -10027,6 +10164,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D కళ్లద్దాలు';
+
+  @override
+  String get videoEditorEffectCamcorder => 'క్యామ్‌కార్డర్';
+
+  @override
+  String get videoEditorEffectHandheld => 'హ్యాండ్‌హెల్డ్ గేమ్ స్క్రీన్';
 
   @override
   String get videoEditorEffectRiso => 'రిసో ప్రింట్';
@@ -10477,6 +10620,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'తరంగదైర్ఘ్యం';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'మెరిసే REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'తేదీ ముద్ర';
+
+  @override
+  String get videoEditorEffectSettingDate => 'తేదీ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'లేత రంగు';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ముదురు రంగు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';
@@ -11904,6 +12065,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎంచుకున్న ధ్వని కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ఎంచుకున్న ఎఫెక్ట్ కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ఫేడ్ ఇన్ & అవుట్';
 
   @override
@@ -12461,6 +12626,55 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ పోస్ట్‌లో వారి ప్రస్తావన ఉంటుంది, వారికి నోటిఫికేషన్ వస్తుంది.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'బృందం';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'మరో $count మంది',
+      one: 'మరో $count వ్యక్తి',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'లక్ష్మి';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'రవి';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ఎవరినైనా జోడించండి';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameను తీసివేయండి';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name క్రమాన్ని మార్చడానికి లాగండి';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'కనీసం ఇద్దరిని జోడించండి.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ఒక స్టిక్కర్‌లో ఇంతకంటే ఎక్కువ మందిని జోడించలేరు.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'దీనిలోని అందరి ప్రస్తావన మీ పోస్ట్‌లో ఉంటుంది, అందరికీ నోటిఫికేషన్ వస్తుంది.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'హ్యాష్‌ట్యాగ్ టైప్ చేయండి';
 
   @override
@@ -12489,6 +12703,27 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇది ఇంకా వెబ్ చిరునామా కాదు.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'ప్లేలిస్ట్';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'నా వంటకాలన్నీ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'శీర్షిక';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'మీ పబ్లిక్ జాబితాలలో ఒకదాన్ని ఎంచుకోండి. వీక్షకులు స్టిక్కర్‌ను ట్యాప్ చేసి దాన్ని తెరుస్తారు.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ఇంకా పబ్లిక్ జాబితాలు లేవు. మీ ప్రొఫైల్‌లో మీరు పబ్లిక్ చేసిన జాబితాలు ఇక్కడ కనిపిస్తాయి.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'వీక్షకులు ప్రైవేట్ జాబితాలను చూడలేరు. ఇక్కడ ఎంచుకోవడానికి మీ ప్రొఫైల్‌లో ఒకదాన్ని పబ్లిక్ చేయండి.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'ఇంటరాక్టివ్';
 
   @override
@@ -12508,6 +12743,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'ఆ సమయం గడిచిపోయింది. కొత్తది ఎంచుకోండి.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'నేను వస్తాను';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'స్కేట్ సెషన్';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ఏం జరుగుతోంది?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'వీక్షకులు తాము వస్తామని చెప్పవచ్చు, మొదలైనప్పుడు రిమైండర్ పొందవచ్చు.';
 
   @override
   String get videoEditorSocialStickerReply => 'ప్రత్యుత్తరం';

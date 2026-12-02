@@ -3031,6 +3031,24 @@ abstract class AppLocalizations {
   /// **'It could be gone, out of reach, or hidden by your settings.'**
   String get videoDetailNotFoundBody;
 
+  /// Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve blocked this user'**
+  String get videoDetailBlockedAuthorTitle;
+
+  /// Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.'**
+  String get videoDetailBlockedAuthorBody;
+
+  /// Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get videoDetailBlockedAuthorViewProfile;
+
   /// Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause.
   ///
   /// In en, this message translates to:
@@ -3475,6 +3493,12 @@ abstract class AppLocalizations {
   /// **'Link sticker, opens {url}'**
   String videoStickerLinkSemanticLabel(String url);
 
+  /// Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist sticker, opens {title}'**
+  String videoStickerPlaylistSemanticLabel(String title);
+
   /// Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile.
   ///
   /// In en, this message translates to:
@@ -3511,6 +3535,24 @@ abstract class AppLocalizations {
   /// **'Reply sticker, opens what this video replies to'**
   String get videoStickerReplySemanticLabel;
 
+  /// Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew sticker, shows who\'s in this video'**
+  String get videoStickerCrewSemanticLabel;
+
+  /// Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'In this video'**
+  String get videoStickerCrewSheetTitle;
+
+  /// Shown in the sheet a crew sticker opens when the viewer may see none of the people on it, because they blocked or muted them or were blocked or muted by them. Keep it neutral: it must not say why.
+  ///
+  /// In en, this message translates to:
+  /// **'No one to show here.'**
+  String get videoStickerCrewSheetEmpty;
+
   /// The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.
   ///
   /// In en, this message translates to:
@@ -3546,6 +3588,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It\'s time! The countdown you saved just ended.'**
   String get videoStickerCountdownReminderBody;
+
+  /// Button on an RSVP sticker in the player: the viewer says they come to the event.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in'**
+  String get videoStickerRsvpButton;
+
+  /// The RSVP sticker's button once the viewer said they come; tapping it again takes that back.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in'**
+  String get videoStickerRsvpGoingButton;
+
+  /// On an RSVP sticker in the player: how many people said they come to the event.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Be the first} =1{1 going} other{{count} going}}'**
+  String videoStickerRsvpGoing(int count);
+
+  /// On an RSVP sticker in the player: how many people said they come, when the count is only a floor. {count} is pre-formatted, such as 500+.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} going'**
+  String videoStickerRsvpGoingAtLeast(String count);
+
+  /// Screen-reader label of the button on an RSVP sticker, read with its on/off state; {title} is the event's title.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in: {title}'**
+  String videoStickerRsvpJoinSemanticLabel(String title);
+
+  /// Snackbar when a signed-out viewer taps the button on an RSVP sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to say you\'re in.'**
+  String get videoStickerRsvpSignIn;
+
+  /// Snackbar when a protected minor taps the button on an RSVP sticker: protected accounts are kept out of events, as out of private messages.
+  ///
+  /// In en, this message translates to:
+  /// **'Joining events isn\'t available for your account.'**
+  String get videoStickerRsvpUnavailable;
+
+  /// Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t go through. Try again.'**
+  String get videoStickerRsvpFailed;
+
+  /// Snackbar after a viewer says they come to an event on an RSVP sticker and a reminder is set for when it starts.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re in! We\'ll remind you when it starts.'**
+  String get videoStickerRsvpJoined;
+
+  /// Text of the notification a viewer gets when an event they said they come to starts; the event's title is the notification's title.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s starting now. You said you\'re in.'**
+  String get videoStickerRsvpReminderBody;
 
   /// Said by a screen reader of the right answer of a quiz sticker on a video, once the viewer has answered.
   ///
@@ -6136,6 +6238,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This sign-in option isn\'t available on this device.'**
   String get authSocialSignInUnavailable;
+
+  /// Title of the screen where the person enters the code emailed during Google or Apple sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get authSocialMailboxCodeTitle;
+
+  /// Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.'**
+  String get authSocialMailboxCodeBody;
+
+  /// Label of the text field for the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get authSocialMailboxCodeLabel;
+
+  /// Button that checks the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get authSocialMailboxCodeSubmit;
+
+  /// Shown under the code field when the emailed sign-in code is wrong or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn\'t work or has expired. Check it, or go back and start over.'**
+  String get authSocialMailboxCodeInvalid;
 
   /// Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically.
   ///
@@ -13814,6 +13946,12 @@ abstract class AppLocalizations {
   /// **'Your account can\'t post a question sticker, since its answers come as private messages. Remove it, then post again.'**
   String get publishErrorQuestionStickerRestricted;
 
+  /// Shown when a post was refused because it carries an RSVP (event) sticker and the account is a protected minor, kept out of events as out of private messages. Removing the sticker in the editor lets it post.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account can\'t post an event sticker. Remove it, then post again.'**
+  String get publishErrorRsvpStickerRestricted;
+
   /// Shown on the post screen when the export failed because the device could not decode every clip detached onto the editor canvas at the same time. Retrying fails the same way, so it tells the user to move some detached clips back onto the timeline (the action labelled videoEditorReattachLabel) and try again. Use the same noun for the clips as this locale's videoEditorDetachedClipLabel.
   ///
   /// In en, this message translates to:
@@ -15675,6 +15813,24 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
+  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewfinder'**
+  String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get videoRecorderCameraSettingsLevelLabel;
+
+  /// Supporting line under the level switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a line that turns green when the camera is straight'**
+  String get videoRecorderCameraSettingsLevelHint;
+
   /// Section header on the camera settings page above the brightness slider and the exposure lock.
   ///
   /// In en, this message translates to:
@@ -15698,6 +15854,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the brightness the same from clip to clip'**
   String get videoRecorderCameraSettingsExposureLockHint;
+
+  /// Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-light boost'**
+  String get videoRecorderCameraSettingsLowLightLabel;
+
+  /// Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightens dark scenes, but video can look choppier there'**
+  String get videoRecorderCameraSettingsLowLightHint;
 
   /// Section header on the camera settings page above the focus lock.
   ///
@@ -15777,17 +15945,65 @@ abstract class AppLocalizations {
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
 
-  /// Button at the end of the camera settings page that puts every value back to automatic.
+  /// Section header on the camera settings page above the list of microphones the video can be recorded with.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get videoRecorderCameraSettingsMicrophoneSection;
+
+  /// First choice in the microphone list on the camera settings page: the camera picks the microphone itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomatic;
+
+  /// Supporting line under the Automatic choice in the microphone list.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera picks the mic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint;
+
+  /// Name of the phone's own microphone in the microphone list on the camera settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone microphone'**
+  String get videoRecorderMicrophoneBuiltIn;
+
+  /// Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Wired'**
+  String get videoRecorderMicrophoneWired;
+
+  /// Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'USB'**
+  String get videoRecorderMicrophoneUsb;
+
+  /// Name of a Bluetooth headset in the microphone list when it has no name of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth'**
+  String get videoRecorderMicrophoneBluetooth;
+
+  /// Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth, records at lower quality'**
+  String get videoRecorderMicrophoneBluetoothHint;
+
+  /// Button at the end of the camera settings page that puts every value on the page back to its default.
   ///
   /// In en, this message translates to:
   /// **'Reset all'**
   String get videoRecorderCameraSettingsResetLabel;
 
-  /// Note at the end of the camera settings page: the values are not kept.
+  /// Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are.
   ///
   /// In en, this message translates to:
-  /// **'Everything goes back to auto when you flip the camera or close the recorder.'**
-  String get videoRecorderCameraSettingsFootnote;
+  /// **'Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.'**
+  String get videoRecorderCameraSettingsPictureFootnote;
 
   /// No description provided for @videoRecorderStabilizationLabel.
   ///
@@ -16407,6 +16623,18 @@ abstract class AppLocalizations {
   /// **'3D Glasses'**
   String get videoEditorEffectAnaglyph;
 
+  /// Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camcorder'**
+  String get videoEditorEffectCamcorder;
+
+  /// Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names.
+  ///
+  /// In en, this message translates to:
+  /// **'Handheld Screen'**
+  String get videoEditorEffectHandheld;
+
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
   /// In en, this message translates to:
@@ -16911,7 +17139,7 @@ abstract class AppLocalizations {
   /// **'{effect} settings'**
   String videoEditorEffectSettingsTitle(String effect);
 
-  /// A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.
+  /// A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.
   ///
   /// In en, this message translates to:
   /// **'{seconds} s'**
@@ -17282,6 +17510,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wavelength'**
   String get videoEditorEffectSettingWavelength;
+
+  /// Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinking REC'**
+  String get videoEditorEffectSettingRecLight;
+
+  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Date stamp'**
+  String get videoEditorEffectSettingDateStamp;
+
+  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get videoEditorEffectSettingDate;
+
+  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorEffectSettingDateFormat;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Light shade'**
+  String get videoEditorEffectSettingLightShade;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark shade'**
+  String get videoEditorEffectSettingDarkShade;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///
@@ -19767,7 +20031,7 @@ abstract class AppLocalizations {
   /// **'Plays for {seconds}s'**
   String videoEditorSpeedResultingLength(String seconds);
 
-  /// Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet.
+  /// Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet.
   ///
   /// In en, this message translates to:
   /// **'Fade'**
@@ -19779,19 +20043,25 @@ abstract class AppLocalizations {
   /// **'Fade the selected sound in and out'**
   String get videoEditorFadeSoundSemanticLabel;
 
-  /// Title of the bottom sheet for setting how long a sound fades in and out.
+  /// Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade the selected effect in and out'**
+  String get videoEditorFadeEffectSemanticLabel;
+
+  /// Title of the bottom sheet for setting how long a sound or an effect fades in and out.
   ///
   /// In en, this message translates to:
   /// **'Fade in & out'**
   String get videoEditorFadeSheetTitle;
 
-  /// Label of the slider for how long a sound rises from silence to full volume when it starts.
+  /// Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts.
   ///
   /// In en, this message translates to:
   /// **'Fade in'**
   String get videoEditorFadeInLabel;
 
-  /// Label of the slider for how long a sound falls from full volume to silence before it ends.
+  /// Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends.
   ///
   /// In en, this message translates to:
   /// **'Fade out'**
@@ -20775,6 +21045,72 @@ abstract class AppLocalizations {
   /// **'They\'re mentioned in your post and get a notification.'**
   String get videoEditorSocialStickerMentionNote;
 
+  /// Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew'**
+  String get videoEditorSocialStickerCrew;
+
+  /// First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} & {second}'**
+  String videoEditorSocialStickerCrewNames(String first, String second);
+
+  /// Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as "+2 more". Languages that write the count out may inflect it per plural form.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{+{count} more} other{+{count} more}}'**
+  String videoEditorSocialStickerCrewOthers(int count);
+
+  /// Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Anna'**
+  String get videoEditorSocialStickerCrewSampleFirst;
+
+  /// Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first.
+  ///
+  /// In en, this message translates to:
+  /// **'Tom'**
+  String get videoEditorSocialStickerCrewSampleSecond;
+
+  /// Row in the crew sticker sheet that opens the people search to add one more person to the sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone'**
+  String get videoEditorSocialStickerCrewAdd;
+
+  /// Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String videoEditorSocialStickerCrewRemove(String name);
+
+  /// Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder {name}'**
+  String videoEditorSocialStickerCrewReorder(String name);
+
+  /// Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least two people.'**
+  String get videoEditorSocialStickerCrewMinimum;
+
+  /// Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s as many people as one sticker can hold.'**
+  String get videoEditorSocialStickerCrewFull;
+
+  /// Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on it is mentioned in your post and gets a notification.'**
+  String get videoEditorSocialStickerCrewNote;
+
   /// Label of the field where the creator types the hashtag a hashtag sticker shows.
   ///
   /// In en, this message translates to:
@@ -20823,6 +21159,42 @@ abstract class AppLocalizations {
   /// **'That\'s not a web address yet.'**
   String get videoEditorSocialStickerLinkInvalid;
 
+  /// Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get videoEditorSocialStickerPlaylist;
+
+  /// Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos.
+  ///
+  /// In en, this message translates to:
+  /// **'All my recipes'**
+  String get videoEditorSocialStickerPlaylistSample;
+
+  /// Label of the field for the title a playlist sticker shows; it starts as the picked list's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get videoEditorSocialStickerPlaylistTitleHint;
+
+  /// Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick one of your public lists. Viewers tap the sticker to open it.'**
+  String get videoEditorSocialStickerPlaylistNote;
+
+  /// Shown in the playlist sticker sheet when the creator has no video lists at all to point to.
+  ///
+  /// In en, this message translates to:
+  /// **'No public lists yet. Lists you make public on your profile show up here.'**
+  String get videoEditorSocialStickerPlaylistEmpty;
+
+  /// Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can\'t see private lists. Make one public on your profile to pick it here.'**
+  String get videoEditorSocialStickerPlaylistPrivateNote;
+
   /// Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player.
   ///
   /// In en, this message translates to:
@@ -20858,6 +21230,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That moment has passed. Pick a new one.'**
   String get videoEditorSocialStickerCountdownOver;
+
+  /// Name of the RSVP sticker in the video editor's sticker picker and timeline: a card with an event's title and start time that viewers answer with an 'I'm in' button. Named after what viewers do with it, like 'Add yours'.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m in'**
+  String get videoEditorSocialStickerRsvp;
+
+  /// Sample title of an event on the RSVP sticker's preview in the sticker picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Skate session'**
+  String get videoEditorSocialStickerRsvpSample;
+
+  /// Label of the field where the creator names the event on an RSVP sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s happening?'**
+  String get videoEditorSocialStickerRsvpTitleHint;
+
+  /// Note under an RSVP sticker's title field: what viewers can do with the sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can say they\'re in and get a reminder when it starts.'**
+  String get videoEditorSocialStickerRsvpNote;
 
   /// Name of the sticker that shows the comment or video a video reply answers; the sheet title and timeline label for it.
   ///

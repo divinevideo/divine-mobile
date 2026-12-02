@@ -23,7 +23,7 @@ class VideoEditorToolbarChip extends StatelessWidget {
     super.key,
   });
 
-  /// The icon before the label.
+  /// The icon before the label; a new icon pops in in place of the old one.
   final DivineIconName icon;
 
   /// The visible text, which is also what a screen reader announces.
@@ -90,10 +90,13 @@ class VideoEditorToolbarChip extends StatelessWidget {
                         ),
                       )
                     else
-                      DivineIcon(
-                        icon: icon,
-                        color: context.vineColors.mutedText,
-                        size: 16,
+                      DivineIconSwap(
+                        swapKey: icon,
+                        child: DivineIcon(
+                          icon: icon,
+                          color: context.vineColors.mutedText,
+                          size: 16,
+                        ),
                       ),
                     Flexible(
                       // Capped like the editor's other chips, so a large

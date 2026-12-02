@@ -10,7 +10,9 @@ import 'package:openvine/blocs/classics_feed/classics_feed_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 /// Dependency boundary for a route-scoped, selected-classic feed.
@@ -118,30 +120,47 @@ class _ClassicsPlaybackView extends ConsumerWidget {
         if (!allowed) cubit.revokePersonalization();
       });
     }
-    return PooledFullscreenVideoFeedScreen(
-      source: const ClassicVinesViewSource(),
-      feedRepository: StreamFeedRepository(
-        videos: cubit.videos,
-        hasMore: cubit.hasMore,
-        onLoadMore: cubit.loadMore,
+    return BlocListener<ClassicsFeedCubit, ClassicFeedSessionState>(
+      listenWhen: (previous, current) => previous.videos != current.videos,
+      listener: (_, state) => runDetached(
+        ref.read(ogVinerCacheServiceProvider).learnFromVideos(state.videos),
+        'learn OG Viners from classics playback',
+        logName: 'ClassicsPlaybackPage',
+        category: LogCategory.ui,
       ),
-      initialIndex: 0,
-      initialVideoId: anchor.id,
-      initialStableId: anchor.feedDedupKey,
-      contextTitle: screen.contextTitle,
-      sponsorName: screen.sponsorName,
-      trafficSource: screen.trafficSource,
-      sourceDetail: screen.sourceDetail,
-      autoOpenComments: screen.autoOpenComments,
-      focusCommentId: screen.focusCommentId,
-      dmReplyContext: screen.dmReplyContext,
-      onBack: screen.onBack,
-      onActiveVideoChanged: (video) {
-        cubit.activateVideo(video);
-        screen.onActiveVideoChanged?.call(video);
-      },
-      onPageChanged: screen.onPageChanged,
-      isAddYoursSeries: screen.isAddYoursSeries,
+      child: PooledFullscreenVideoFeedScreen(
+        source: const ClassicVinesViewSource(),
+        feedRepository: StreamFeedRepository(
+          videos: cubit.videos,
+          hasMore: cubit.hasMore,
+          onLoadMore: cubit.loadMore,
+        ),
+        initialIndex: 0,
+        initialVideoId: anchor.id,
+        initialStableId: anchor.feedDedupKey,
+        contextTitle: screen.contextTitle,
+        sponsorName: screen.sponsorName,
+        trafficSource: screen.trafficSource,
+        sourceDetail: screen.sourceDetail,
+        autoOpenComments: screen.autoOpenComments,
+        focusCommentId: screen.focusCommentId,
+        dmReplyContext: screen.dmReplyContext,
+        onBack: screen.onBack,
+        onActiveVideoChanged: (video) {
+          if (video.isVerifiedArchive) {
+            runDetached(
+              ref.read(ogVinerCacheServiceProvider).learnFromVideos([video]),
+              'learn OG Viner from active classic playback',
+              logName: 'ClassicsPlaybackPage',
+              category: LogCategory.ui,
+            );
+          }
+          cubit.activateVideo(video);
+          screen.onActiveVideoChanged?.call(video);
+        },
+        onPageChanged: screen.onPageChanged,
+        isAddYoursSeries: screen.isAddYoursSeries,
+      ),
     );
   }
 }

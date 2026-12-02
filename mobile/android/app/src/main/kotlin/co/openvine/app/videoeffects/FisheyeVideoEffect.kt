@@ -26,7 +26,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the middle bulges out), `centerX` and `centerY` (0–1: where the bulge sits,
  * as shares of the width from the left and of the height from the top; the
  * middle by default) and `size` (0.3–1.5: the radius, as a share of half the
- * diagonal).
+ * diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the bulge from
+ * flat at the start of the effect's window and flatten it back at its end; see
+ * [EffectFade].
  */
 class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
 
@@ -37,6 +39,8 @@ class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
 
     private val radius = ShaderVideoEffect.numberOf(params, "size", 1f, 0.3f, 1.5f)
 
+    private val fade = EffectFade.of(params)
+
     override val historyOffsetsUs = LongArray(0)
 
     override val historyScale = 1f
@@ -44,18 +48,30 @@ class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
     private val shader = CustomVideoEffectShader(FRAGMENT_SHADER)
 
     override fun render(frame: CustomVideoEffectFrame) {
-        draw(frame.textureId, frame.width, frame.height)
+        draw(frame.textureId, frame.width, frame.height, frame.effectTimeUs)
     }
 
+    override fun render(
+        frameTextureId: Int,
+        width: Int,
+        height: Int,
+        history: List<Int?>,
+        timeUs: Long,
+        effectTimeUs: Long,
+    ) {
+        draw(frameTextureId, width, height, effectTimeUs)
+    }
+
+    // The player calls the timed render; this draws the effect as it starts.
     override fun render(frameTextureId: Int, width: Int, height: Int, history: List<Int?>) {
-        draw(frameTextureId, width, height)
+        draw(frameTextureId, width, height, 0L)
     }
 
-    private fun draw(frameTexture: Int, width: Int, height: Int) {
+    private fun draw(frameTexture: Int, width: Int, height: Int, effectTimeUs: Long) {
         shader.use()
         shader.setTexture("uFrame", frameTexture, 0)
         shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
-        shader.setFloat("uScale", scale)
+        shader.setFloat("uScale", scale * fade.at(effectTimeUs))
         // The shader counts y up from the bottom, the param down from the top.
         shader.setFloats("uCenter", floatArrayOf(center[0], 1f - center[1]))
         shader.setFloat("uRadius", radius)

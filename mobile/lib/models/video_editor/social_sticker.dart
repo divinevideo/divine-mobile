@@ -1,5 +1,5 @@
-// ABOUTME: A social or interactive sticker (mention, hashtag, link, sound, poll,
-// ABOUTME: question and the like), kept in its layer's meta, and what it adds.
+// ABOUTME: A social or interactive sticker (a mention, crew, playlist, poll,
+// ABOUTME: RSVP and more), kept in its layer's meta, and what it adds to the post.
 
 import 'package:characters/characters.dart';
 import 'package:equatable/equatable.dart';
@@ -7,6 +7,7 @@ import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
         AudioEvent,
+        CuratedList,
         NostrHexUtils,
         UserProfile,
         VideoStickerAudience,
@@ -17,6 +18,8 @@ import 'package:openvine/models/video_editor/sticker_text_glyphs.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
+import 'package:uuid/uuid.dart';
 
 /// The [infoStickerLayerKindKey] value of a social sticker layer.
 const String socialStickerLayerKind = 'divine.socialSticker';
@@ -26,12 +29,20 @@ enum SocialStickerKind {
   /// A person, who is mentioned in the post.
   mention,
 
+  /// Several people at once, each mentioned in the post: their avatars and
+  /// names on one pill. A tap in the player lists them.
+  crew,
+
   /// A hashtag, which is added to the post's tags.
   hashtag,
 
   /// A web page, shown by a short title or its domain, whose address is
   /// added to the post.
   link,
+
+  /// One of the creator's video lists, shown by its title. A tap opens the
+  /// list.
+  playlist,
 
   /// The title and artist of a sound used in the video.
   soundCredit,
@@ -66,16 +77,30 @@ enum SocialStickerKind {
 
   /// The video's video replies: the Divine player shows their avatars, how
   /// many there are and the latest ones' thumbnails, and a tap opens them.
-  replies;
+  replies,
+
+  /// A title and the moment an event starts, published as a NIP-52 calendar
+  /// event. The Divine player shows who is coming, and a tap says the viewer
+  /// comes too and sets a reminder for when it starts.
+  rsvp;
 
   /// Whether viewers vote on the sticker.
   bool get isPoll => this == poll || this == quiz || this == slider;
 
   /// Whether the sticker is a card viewers act on in the player: a vote, a
-  /// question, an Add yours or the replies. A video carries one, which stays
-  /// clear of the feed's buttons and caption and above every other layer.
+  /// question, an Add yours, the replies or an RSVP. A video carries one,
+  /// which stays clear of the feed's buttons and caption and above every
+  /// other layer.
   bool get isInteractiveCard =>
-      isPoll || this == question || this == addYours || this == replies;
+      isPoll ||
+      this == question ||
+      this == addYours ||
+      this == replies ||
+      this == rsvp;
+
+  /// Whether the sticker counts down to a moment it shows: a countdown, or
+  /// an RSVP to the moment its event starts.
+  bool get hasMoment => this == countdown || this == rsvp;
 
   /// Whether viewers answer the sticker with a video of their own, so its
   /// creator can choose who may; see [SocialStickerData.audience].
@@ -98,7 +123,8 @@ enum SocialStickerKind {
     slider ||
     question ||
     addYours ||
-    replies => const [InfoStickerStyle.light],
+    replies ||
+    rsvp => const [InfoStickerStyle.light],
     reply => const [InfoStickerStyle.light, InfoStickerStyle.dark],
     _ => InfoStickerStyle.pills,
   };
@@ -138,6 +164,8 @@ class SocialStickerData extends Equatable {
     this.hashtag,
     this.url,
     this.linkTitle,
+    this.playlistAddress,
+    this.playlistTitle,
     this.soundTitle,
     this.soundArtist,
     this.soundId,
@@ -158,6 +186,8 @@ class SocialStickerData extends Equatable {
     this.prompt,
     this.chainRoot,
     this.audience = VideoStickerAudience.everyone,
+    this.rsvpId,
+    this.people = const [],
   });
 
   /// A new poll or quiz of [kind] with two empty answers, or a new slider
@@ -224,6 +254,16 @@ class SocialStickerData extends Equatable {
     );
   }
 
+  /// A crew of [profiles] in [style], each by their name.
+  factory SocialStickerData.crewOf(
+    Iterable<UserProfile> profiles, {
+    InfoStickerStyle style = InfoStickerStyle.light,
+  }) => SocialStickerData(
+    kind: SocialStickerKind.crew,
+    style: style,
+    people: [for (final profile in profiles) SocialStickerPerson.of(profile)],
+  );
+
   /// The credit for [sound], or `null` when it has no title to credit.
   ///
   /// The artist is credited when the sound names one; a third of Divine's
@@ -284,6 +324,53 @@ class SocialStickerData extends Equatable {
   /// The most characters a link's title can have.
   static const int maxLinkTitleLength = 40;
 
+  /// The most characters a playlist's title can have.
+  static const int maxPlaylistTitleLength = 40;
+
+  /// A playlist in [style] pointing to [list], which [owner], a hex public
+  /// key, wrote unless the list names its own author, and showing its name
+  /// cut to [maxPlaylistTitleLength].
+  factory SocialStickerData.playlistOf(
+    CuratedList list, {
+    required String owner,
+    InfoStickerStyle style = InfoStickerStyle.light,
+  }) {
+    final name = list.name.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final chars = name.characters;
+    return SocialStickerData(
+      kind: SocialStickerKind.playlist,
+      style: style,
+      playlistAddress: playlistAddressOf(list, owner: owner),
+      playlistTitle: chars.length <= maxPlaylistTitleLength
+          ? name
+          : chars.take(maxPlaylistTitleLength).toString().trimRight(),
+    );
+  }
+
+  /// The address a playlist opens [list] by, `30005:<pubkey>:<d>`, naming
+  /// [owner] when the list names no author of its own.
+  static String playlistAddressOf(CuratedList list, {required String owner}) =>
+      [
+        VideoStickerRegion.videoListKind,
+        (list.pubkey ?? owner).toLowerCase(),
+        list.id,
+      ].join(':');
+
+  /// [lists] in the order a playlist offers them: the ones it can point to
+  /// first, then the private ones, each the most recently changed first.
+  static List<CuratedList> playlistChoices(Iterable<CuratedList> lists) =>
+      lists.toList()..sort(
+        (a, b) => canPointTo(a) == canPointTo(b)
+            ? b.updatedAt.compareTo(a.updatedAt)
+            : canPointTo(a)
+            ? -1
+            : 1,
+      );
+
+  /// Whether a playlist can point to [list]: a public one, whose videos a
+  /// viewer can see. A private list's videos are encrypted to its owner.
+  static bool canPointTo(CuratedList list) => list.publicationTarget.isPublic;
+
   /// The most characters a countdown's title can have.
   static const int maxCountdownTitleLength = 40;
 
@@ -331,6 +418,46 @@ class SocialStickerData extends Equatable {
     );
   }
 
+  /// A new RSVP, writing its date in [localeName] and its time on a 24-hour
+  /// clock when [use24HourFormat], starting at the full hour after a day from
+  /// [now], with a calendar event of its own; [id] names it for a test.
+  factory SocialStickerData.rsvp({
+    required DateTime now,
+    String? localeName,
+    bool use24HourFormat = false,
+    String? id,
+  }) => SocialStickerData(
+    kind: SocialStickerKind.rsvp,
+    localeName: localeName,
+    use24HourFormat: use24HourFormat,
+    countdownEnd: defaultCountdownEnd(now).toUtc(),
+    rsvpId: id ?? const Uuid().v4(),
+  );
+
+  /// The meta key an RSVP keeps its calendar event's `d` tag under.
+  static const String rsvpIdMetaKey = 'rsvpId';
+
+  /// [saved], an editor's saved state or parameters, with every RSVP's
+  /// calendar event id swapped for the one [newIdOf] gives it, as when a
+  /// draft is copied into a project of its own: published as it was, the
+  /// copy's event would replace the original's and share its RSVPs.
+  static Map<String, dynamic> withNewRsvpIds(
+    Map<String, dynamic> saved,
+    String Function(String id) newIdOf,
+  ) {
+    Object? swap(Object? value) => switch (value) {
+      Map<String, dynamic>() => {
+        for (final MapEntry(:key, value: inner) in value.entries)
+          key: key == rsvpIdMetaKey && inner is String
+              ? newIdOf(inner)
+              : swap(inner),
+      },
+      List<dynamic>() => [for (final item in value) swap(item)],
+      _ => value,
+    };
+    return swap(saved)! as Map<String, dynamic>;
+  }
+
   /// The full hour after a day from [now], where a new countdown starts.
   static DateTime defaultCountdownEnd(DateTime now) {
     final local = now.toLocal();
@@ -365,6 +492,13 @@ class SocialStickerData extends Equatable {
   /// The short title a link sticker shows instead of its domain.
   final String? linkTitle;
 
+  /// The address of the video list a playlist opens, `30005:<pubkey>:<d>`.
+  final String? playlistAddress;
+
+  /// The title a playlist shows, its list's name unless the creator changed
+  /// it.
+  final String? playlistTitle;
+
   /// The title of the credited sound.
   final String? soundTitle;
 
@@ -381,19 +515,21 @@ class SocialStickerData extends Equatable {
   /// A line of lyrics the creator added under a sound credit.
   final String? lyric;
 
-  /// The title a countdown shows over its date, such as "Summer".
+  /// The title a countdown shows over its date, such as "Summer", or the
+  /// title of an RSVP's event.
   final String? countdownTitle;
 
-  /// The moment a countdown counts down to, in UTC.
+  /// The moment a countdown counts down to, or an RSVP's event starts, in
+  /// UTC.
   final DateTime? countdownEnd;
 
-  /// The locale a countdown writes its date in, as `Locale.toString` gives
-  /// it, so a draft reopened in another language looks the way it was
-  /// published.
+  /// The locale a countdown or an RSVP writes its date in, as
+  /// `Locale.toString` gives it, so a draft reopened in another language
+  /// looks the way it was published.
   final String? localeName;
 
-  /// Whether a countdown writes its time on a 24-hour clock, as the phone
-  /// did when it was made.
+  /// Whether a countdown or an RSVP writes its time on a 24-hour clock, as
+  /// the phone did when it was made.
   final bool use24HourFormat;
 
   /// The hex id of the comment or video a reply replies to.
@@ -437,6 +573,14 @@ class SocialStickerData extends Equatable {
   /// yours keeps the one its chain started with.
   final VideoStickerAudience audience;
 
+  /// The `d` tag of an RSVP's calendar event, chosen when the sticker is made
+  /// and kept, so publishing the video again replaces the event and keeps the
+  /// RSVPs on it.
+  final String? rsvpId;
+
+  /// The people a crew names, in the order it shows them.
+  final List<SocialStickerPerson> people;
+
   /// Whether the sticker stays out of the video's frames: an Add yours or
   /// replies sticker only some may answer, which the player shows to them
   /// and to everyone else once someone answered.
@@ -461,8 +605,10 @@ class SocialStickerData extends Equatable {
   /// time left.
   String get _drawnText => [
     name,
+    for (final person in people) person.name,
     hashtag,
     linkTitle ?? linkDomain,
+    playlistTitle,
     soundTitle,
     soundArtist,
     lyric,
@@ -486,9 +632,10 @@ class SocialStickerData extends Equatable {
   /// any other look, so its text needs glyphs every phone draws alike: all in
   /// the sticker font, with emoji in the loaded sticker emoji font. Whether
   /// the sticker holds still is up to the caller; see [isAnimated]. A reply
-  /// is never drawn again: its picture is not in the event.
+  /// or a crew is never drawn again: its pictures are not in the event.
   bool canBeRedrawn({required bool emojiFontLoaded}) =>
       kind != SocialStickerKind.reply &&
+      kind != SocialStickerKind.crew &&
       (style.hasSolidPill ||
           StickerTextGlyphs.of(
             _drawnText,
@@ -507,9 +654,13 @@ class SocialStickerData extends Equatable {
   bool get isComplete => switch (kind) {
     SocialStickerKind.mention =>
       NostrHexUtils.isValidPubkey(pubkey ?? '') && (name?.isNotEmpty ?? false),
+    SocialStickerKind.crew => _isCompleteCrew,
     SocialStickerKind.hashtag =>
       HashtagExtractor.normalizeVideoHashtag(hashtag ?? '') != null,
     SocialStickerKind.link => normalizeLinkUrl(url ?? '') != null,
+    SocialStickerKind.playlist =>
+      VideoStickerRegion.isVideoListAddress(playlistAddress ?? '') &&
+          _hasPlaylistTitle,
     SocialStickerKind.soundCredit => soundTitle?.isNotEmpty ?? false,
     SocialStickerKind.countdown =>
       (countdownTitle?.trim().isNotEmpty ?? false) && countdownEnd != null,
@@ -523,7 +674,39 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.addYours =>
       _hasPrompt &&
           HashtagExtractor.normalizeVideoHashtag(hashtag ?? '') != null,
+    SocialStickerKind.rsvp =>
+      (countdownTitle?.trim().isNotEmpty ?? false) &&
+          !countdownTitle!.contains('\n') &&
+          countdownEnd != null &&
+          (rsvpId?.isNotEmpty ?? false),
   };
+
+  /// Whether a crew names [VideoStickerRegion.minCrewSize] to
+  /// [VideoStickerRegion.maxCrewSize] different people, each by a name on
+  /// one line, and their names fit a sticker tag's label.
+  bool get _isCompleteCrew {
+    final pubkeys = {
+      for (final person in people) person.pubkey.toLowerCase(),
+    };
+    return people.length >= VideoStickerRegion.minCrewSize &&
+        people.length <= VideoStickerRegion.maxCrewSize &&
+        pubkeys.length == people.length &&
+        pubkeys.every(NostrHexUtils.isValidPubkey) &&
+        people.every(
+          (person) =>
+              person.name.trim().isNotEmpty && !person.name.contains('\n'),
+        ) &&
+        (tapLabel?.length ?? 0) <= VideoStickerRegion.maxLabelLength;
+  }
+
+  /// Whether a playlist has a title, on one line no longer than
+  /// [maxPlaylistTitleLength].
+  bool get _hasPlaylistTitle {
+    final text = playlistTitle?.trim() ?? '';
+    return text.isNotEmpty &&
+        !text.contains('\n') &&
+        text.characters.length <= maxPlaylistTitleLength;
+  }
 
   /// Whether a question, Add yours or replies sticker has what it asks or is
   /// titled, on one line no longer than [maxPromptLength].
@@ -575,10 +758,23 @@ class SocialStickerData extends Equatable {
           );
   }
 
+  /// The calendar event an RSVP is published as, or `null` for any other
+  /// sticker or one that is not complete.
+  CalendarEvent? toCalendarEvent() {
+    if (kind != SocialStickerKind.rsvp || !isComplete) return null;
+    return CalendarEvent(
+      id: rsvpId!,
+      title: countdownTitle!.trim(),
+      start: countdownEnd!,
+    );
+  }
+
   /// What a tap on the sticker opens on the published video.
   VideoStickerKind get tapKind => switch (kind) {
     SocialStickerKind.link => VideoStickerKind.link,
+    SocialStickerKind.playlist => VideoStickerKind.playlist,
     SocialStickerKind.mention => VideoStickerKind.mention,
+    SocialStickerKind.crew => VideoStickerKind.crew,
     SocialStickerKind.hashtag => VideoStickerKind.hashtag,
     SocialStickerKind.soundCredit => VideoStickerKind.sound,
     SocialStickerKind.countdown => VideoStickerKind.countdown,
@@ -589,19 +785,27 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.question => VideoStickerKind.question,
     SocialStickerKind.addYours => VideoStickerKind.prompt,
     SocialStickerKind.replies => VideoStickerKind.replies,
+    SocialStickerKind.rsvp => VideoStickerKind.rsvp,
   };
 
-  /// The web address, hex pubkey or hashtag a tap on the published sticker
-  /// opens; for a sound credit its sound's page id, or empty when it has
-  /// none and opens the video's own sound; a countdown's end in Unix seconds;
-  /// a reply's event id; empty for a poll, quiz or slider, whose poll gets its
-  /// id only when it is published; an Add yours's [chainRoot], or empty when
-  /// this video starts its chain; empty for a question or a replies sticker,
-  /// which act on the video itself; `null` when it is not complete.
+  /// The web address, hex pubkey, hashtag or list address a tap on the
+  /// published sticker opens; for a sound credit its sound's page id, or
+  /// empty when it has none and opens the video's own sound; a countdown's
+  /// end in Unix seconds; a reply's event id; empty for a poll, quiz or
+  /// slider, whose poll gets its id only when it is published, and for an
+  /// RSVP, whose calendar event gets its address only then; an Add yours's
+  /// [chainRoot], or empty when this video starts its chain; empty for a
+  /// question or a replies sticker, which act on the video itself; a crew's
+  /// hex pubkeys, separated by a space; `null` when it is not complete.
   String? get tapTarget => switch (kind) {
     SocialStickerKind.link => normalizeLinkUrl(url ?? ''),
+    SocialStickerKind.playlist => isComplete ? playlistAddress : null,
     SocialStickerKind.mention =>
       NostrHexUtils.isValidPubkey(pubkey ?? '') ? pubkey!.toLowerCase() : null,
+    SocialStickerKind.crew =>
+      isComplete
+          ? [for (final person in people) person.pubkey.toLowerCase()].join(' ')
+          : null,
     SocialStickerKind.hashtag => HashtagExtractor.normalizeVideoHashtag(
       hashtag ?? '',
     ),
@@ -615,20 +819,27 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.quiz ||
     SocialStickerKind.slider ||
     SocialStickerKind.question ||
-    SocialStickerKind.replies => isComplete ? '' : null,
+    SocialStickerKind.replies ||
+    SocialStickerKind.rsvp => isComplete ? '' : null,
     SocialStickerKind.addYours => isComplete ? chainRoot ?? '' : null,
   };
 
   /// The text the sticker shows, without its `@` or `#`, so the published
-  /// video can draw it again over itself: for a sound credit its title,
-  /// artist and line of lyrics, one per line; for a reply the name and
-  /// comment it shows, one per line; for a poll or a quiz its question and
-  /// answers, and for a slider its question and emoji, one per line; what a
-  /// question asks; an Add yours's prompt and hashtag, one per line; the
-  /// title of a replies sticker.
+  /// video can draw it again over itself: a playlist's title; for a sound
+  /// credit its title, artist and line of lyrics, one per line; for a reply
+  /// the name and comment it shows, one per line; for a poll or a quiz its
+  /// question and answers, and for a slider its question and emoji, one per
+  /// line; what a question asks; an Add yours's prompt and hashtag, one per
+  /// line; the title of a replies sticker; an RSVP's title and the Unix time
+  /// in seconds its event starts at, one per line; a crew's names, one per
+  /// line.
   String? get tapLabel => switch (kind) {
     SocialStickerKind.link => linkTitle ?? linkDomain,
+    SocialStickerKind.playlist => playlistTitle?.trim(),
     SocialStickerKind.mention => name,
+    SocialStickerKind.crew => [
+      for (final person in people) person.name.trim(),
+    ].join('\n'),
     SocialStickerKind.hashtag => hashtag,
     SocialStickerKind.soundCredit => [
       soundTitle ?? '',
@@ -649,6 +860,11 @@ class SocialStickerData extends Equatable {
     SocialStickerKind.addYours => [
       prompt?.trim() ?? '',
       HashtagExtractor.normalizeVideoHashtag(hashtag ?? '') ?? '',
+    ].join('\n'),
+    SocialStickerKind.rsvp => [
+      countdownTitle?.trim() ?? '',
+      if (countdownEnd case final start?)
+        '${start.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond}',
     ].join('\n'),
   };
 
@@ -672,6 +888,7 @@ class SocialStickerData extends Equatable {
   static SocialStickerData? ofRegion(VideoStickerRegion region) {
     final kind = switch (region.kind) {
       VideoStickerKind.link => SocialStickerKind.link,
+      VideoStickerKind.playlist => SocialStickerKind.playlist,
       VideoStickerKind.mention => SocialStickerKind.mention,
       VideoStickerKind.hashtag => SocialStickerKind.hashtag,
       VideoStickerKind.sound => SocialStickerKind.soundCredit,
@@ -682,7 +899,11 @@ class SocialStickerData extends Equatable {
       VideoStickerKind.question => SocialStickerKind.question,
       VideoStickerKind.prompt => SocialStickerKind.addYours,
       VideoStickerKind.replies => SocialStickerKind.replies,
-      VideoStickerKind.place || VideoStickerKind.reply => null,
+      VideoStickerKind.rsvp => SocialStickerKind.rsvp,
+      // Never drawn again: a reply's or a crew's pictures are not in the tag.
+      VideoStickerKind.place ||
+      VideoStickerKind.reply ||
+      VideoStickerKind.crew => null,
     };
     // One only some may answer is in no frame, and published with no look:
     // it takes its kind's only one.
@@ -700,6 +921,12 @@ class SocialStickerData extends Equatable {
         style: style,
         url: region.target,
         linkTitle: label,
+      ),
+      VideoStickerKind.playlist => SocialStickerData(
+        kind: SocialStickerKind.playlist,
+        style: style,
+        playlistAddress: region.target,
+        playlistTitle: label,
       ),
       VideoStickerKind.mention => SocialStickerData(
         kind: SocialStickerKind.mention,
@@ -750,7 +977,16 @@ class SocialStickerData extends Equatable {
         chainRoot: region.target.isEmpty ? null : region.target,
         audience: region.audience,
       ),
-      VideoStickerKind.place || VideoStickerKind.reply => null,
+      VideoStickerKind.rsvp => SocialStickerData(
+        kind: kind,
+        style: style,
+        countdownTitle: region.labelLines.first,
+        countdownEnd: region.rsvpStart,
+        rsvpId: CalendarEvent.idOfAddress(region.target),
+      ),
+      VideoStickerKind.place ||
+      VideoStickerKind.reply ||
+      VideoStickerKind.crew => null,
     };
   }
 
@@ -787,6 +1023,8 @@ class SocialStickerData extends Equatable {
     'hashtag': ?hashtag,
     'url': ?url,
     'linkTitle': ?linkTitle,
+    'playlistAddress': ?playlistAddress,
+    'playlistTitle': ?playlistTitle,
     'soundTitle': ?soundTitle,
     'soundArtist': ?soundArtist,
     'soundId': ?soundId,
@@ -808,6 +1046,9 @@ class SocialStickerData extends Equatable {
     'chainRoot': ?chainRoot,
     if (kind.takesVideoAnswers && audience.isRestricted)
       'audience': audience.name,
+    rsvpIdMetaKey: ?rsvpId,
+    if (people.isNotEmpty)
+      'people': [for (final person in people) person.toMeta()],
   };
 
   /// This sticker with what is given changed.
@@ -816,6 +1057,7 @@ class SocialStickerData extends Equatable {
     String? pubkey,
     String? name,
     String? hashtag,
+    String? playlistTitle,
     String? soundTitle,
     String? soundArtist,
     SocialStickerSoundDesign? soundDesign,
@@ -830,6 +1072,7 @@ class SocialStickerData extends Equatable {
     String? sliderEmoji,
     String? prompt,
     VideoStickerAudience? audience,
+    List<SocialStickerPerson>? people,
   }) => SocialStickerData(
     kind: kind,
     style: style ?? this.style,
@@ -838,6 +1081,8 @@ class SocialStickerData extends Equatable {
     hashtag: hashtag ?? this.hashtag,
     url: url,
     linkTitle: linkTitle,
+    playlistAddress: playlistAddress,
+    playlistTitle: playlistTitle ?? this.playlistTitle,
     soundTitle: soundTitle ?? this.soundTitle,
     soundArtist: soundArtist ?? this.soundArtist,
     soundId: soundId,
@@ -858,6 +1103,8 @@ class SocialStickerData extends Equatable {
     prompt: prompt ?? this.prompt,
     chainRoot: chainRoot,
     audience: audience ?? this.audience,
+    rsvpId: rsvpId,
+    people: people ?? this.people,
   );
 
   /// This sound credit crediting the sound [sound] credits instead: its
@@ -935,6 +1182,8 @@ class SocialStickerData extends Equatable {
       hashtag: text('hashtag'),
       url: text('url'),
       linkTitle: text('linkTitle'),
+      playlistAddress: text('playlistAddress'),
+      playlistTitle: text('playlistTitle'),
       soundTitle: text('soundTitle'),
       soundArtist: text('soundArtist'),
       soundId: text('soundId'),
@@ -967,6 +1216,12 @@ class SocialStickerData extends Equatable {
       audience: kind.takesVideoAnswers
           ? _draftAudience(meta['audience'])
           : VideoStickerAudience.everyone,
+      rsvpId: text(rsvpIdMetaKey),
+      people: switch (meta['people']) {
+        final List<dynamic> people =>
+          people.map(SocialStickerPerson.fromMeta).nonNulls.toList(),
+        _ => const [],
+      },
     );
   }
 
@@ -995,6 +1250,8 @@ class SocialStickerData extends Equatable {
     hashtag,
     url,
     linkTitle,
+    playlistAddress,
+    playlistTitle,
     soundTitle,
     soundArtist,
     soundId,
@@ -1015,12 +1272,15 @@ class SocialStickerData extends Equatable {
     prompt,
     chainRoot,
     audience,
+    rsvpId,
+    people,
   ];
 }
 
 /// What the social stickers on a video add to its post: a `t` tag for each
-/// hashtag, an Add yours's included, a mention `p` tag for each person, an
-/// `r` tag for each link, and the poll its poll, quiz or slider is published
+/// hashtag, an Add yours's included, a mention `p` tag for each person, a
+/// crew's people included, an `r` tag for each link, the poll its poll, quiz
+/// or slider is published as, and the calendar event its RSVP is published
 /// as.
 ///
 /// Read from the layers whenever it is needed rather than kept on the draft,
@@ -1031,6 +1291,7 @@ class SocialStickerCredits extends Equatable {
     this.mentionPubkeys = const {},
     this.links = const {},
     this.poll,
+    this.calendarEvent,
   });
 
   /// The credits of the social stickers among [layers].
@@ -1039,11 +1300,16 @@ class SocialStickerCredits extends Equatable {
     final mentionPubkeys = <String>{};
     final links = <String>{};
     Poll? poll;
+    CalendarEvent? calendarEvent;
     for (final sticker in layers.map(SocialStickerData.of).nonNulls) {
       if (!sticker.isComplete) continue;
       switch (sticker.kind) {
         case SocialStickerKind.mention:
           mentionPubkeys.add(sticker.pubkey!.toLowerCase());
+        case SocialStickerKind.crew:
+          mentionPubkeys.addAll(
+            sticker.people.map((person) => person.pubkey.toLowerCase()),
+          );
         case SocialStickerKind.hashtag || SocialStickerKind.addYours:
           // An Add yours's answers find each other by its hashtag.
           hashtags.add(
@@ -1051,6 +1317,9 @@ class SocialStickerCredits extends Equatable {
           );
         case SocialStickerKind.link:
           links.add(SocialStickerData.normalizeLinkUrl(sticker.url!)!);
+        case SocialStickerKind.playlist:
+          // Opened from its sticker alone: nothing to add to the post.
+          break;
         case SocialStickerKind.soundCredit:
           // The sound is credited in the event through its own tags already.
           break;
@@ -1067,6 +1336,9 @@ class SocialStickerCredits extends Equatable {
           // Answered in private messages, or made of the video's own
           // replies: nothing to add to the post.
           break;
+        case SocialStickerKind.rsvp:
+          // A video carries one; the editor offers no second.
+          calendarEvent ??= sticker.toCalendarEvent();
       }
     }
     return SocialStickerCredits(
@@ -1074,13 +1346,14 @@ class SocialStickerCredits extends Equatable {
       mentionPubkeys: mentionPubkeys,
       links: links,
       poll: poll,
+      calendarEvent: calendarEvent,
     );
   }
 
   /// The hashtags of the hashtag stickers, in the order they were placed.
   final Set<String> hashtags;
 
-  /// The hex public keys of the people the mention stickers name.
+  /// The hex public keys of the people the mention and crew stickers name.
   final Set<String> mentionPubkeys;
 
   /// The web addresses of the link stickers.
@@ -1090,11 +1363,119 @@ class SocialStickerCredits extends Equatable {
   /// signed.
   final Poll? poll;
 
+  /// The calendar event the video's RSVP is published as, before it is
+  /// signed.
+  final CalendarEvent? calendarEvent;
+
   /// [tags] after the stickers' hashtags, as many as a video can carry. The
   /// stickers' come first: they are drawn into the video, the others are not.
   List<String> hashtagsWith(Iterable<String> tags) =>
       HashtagExtractor.normalizeVideoHashtags([...hashtags, ...tags]);
 
   @override
-  List<Object?> get props => [hashtags, mentionPubkeys, links, poll];
+  List<Object?> get props => [
+    hashtags,
+    mentionPubkeys,
+    links,
+    poll,
+    calendarEvent,
+  ];
+}
+
+/// One of the people a crew sticker names: who they are, the name it shows
+/// for them and their avatar, as they were when the creator picked them.
+class SocialStickerPerson extends Equatable {
+  const SocialStickerPerson({
+    required this.pubkey,
+    required this.name,
+    this.pictureUrl,
+  });
+
+  /// [profile] by their name, kept on one line and cut to [maxNameLength]
+  /// characters and [maxNameUnits] code units.
+  ///
+  /// A name that is blank on one line falls back to their handle, then to the
+  /// name the app makes up for them.
+  factory SocialStickerPerson.of(UserProfile profile) {
+    final name = [
+      profile.bestDisplayName,
+      ?profile.name,
+      profile.defaultDisplayName,
+    ].map(_oneLine).firstWhere((name) => name.isNotEmpty, orElse: () => '');
+    final picture = profile.picture?.trim();
+    return SocialStickerPerson(
+      pubkey: profile.pubkey,
+      name: _fitted(name),
+      pictureUrl: picture == null || picture.isEmpty ? null : picture,
+    );
+  }
+
+  /// [name] with every run of whitespace a single space, trimmed.
+  static String _oneLine(String name) =>
+      UserProfile.sanitizeDisplayName(name)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+
+  /// [name], or as much of it as fits with an ellipsis after it.
+  static String _fitted(String name) {
+    final chars = name.characters;
+    if (chars.length <= maxNameLength && name.length <= maxNameUnits) {
+      return name;
+    }
+    final kept = StringBuffer();
+    var count = 0;
+    for (final char in chars) {
+      if (count == maxNameLength - 1 ||
+          kept.length + char.length + 1 > maxNameUnits) {
+        break;
+      }
+      kept.write(char);
+      count++;
+    }
+    return '${kept.toString().trimRight()}…';
+  }
+
+  /// The person stored in [meta], or `null` when it holds no one.
+  static SocialStickerPerson? fromMeta(Object? meta) {
+    if (meta is! Map) return null;
+    final pubkey = meta['pubkey'];
+    final name = meta['name'];
+    final picture = meta['picture'];
+    if (pubkey is! String || name is! String) return null;
+    return SocialStickerPerson(
+      pubkey: pubkey,
+      name: name,
+      pictureUrl: picture is String ? picture : null,
+    );
+  }
+
+  /// The most characters a name on a crew can have.
+  static const int maxNameLength = 24;
+
+  /// The most UTF-16 code units a name on a crew can take, so the names of
+  /// the most people a crew can name, one per line, fit a sticker tag's
+  /// label, which counts its length in those units. An emoji takes two.
+  static const int maxNameUnits =
+      (VideoStickerRegion.maxLabelLength -
+          (VideoStickerRegion.maxCrewSize - 1)) ~/
+      VideoStickerRegion.maxCrewSize;
+
+  /// Their hex public key.
+  final String pubkey;
+
+  /// The name the crew shows for them.
+  final String name;
+
+  /// Their avatar, or `null` when they have none.
+  final String? pictureUrl;
+
+  /// What is stored in the layer's meta.
+  Map<String, dynamic> toMeta() => {
+    'pubkey': pubkey,
+    'name': name,
+    'picture': ?pictureUrl,
+  };
+
+  @override
+  List<Object?> get props => [pubkey, name, pictureUrl];
 }

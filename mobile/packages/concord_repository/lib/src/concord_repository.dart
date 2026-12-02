@@ -156,6 +156,18 @@ class ConcordRepository {
   Stream<void> get changes => _changes.stream;
   StreamSubscription<Map<String, dynamic>>? _subscription;
   Timer? _expiryTimer;
+  // Deadlines come from message data: a far-off one can overflow Duration on
+  // native, and the web fires any wait over about 24 days at once. Waiting at
+  // most a week and re-arming avoids both.
+  static const _maxDeadlineWait = Duration(days: 7);
+  static const _maxExpiryRetrySeconds = 60;
+  int _expiryRetrySeconds = 1;
+  int? _expiryRetryAt;
+  bool _expiryErrorReported = false;
+  final _legacyExpirations = <String, int?>{};
+  bool _legacyExpiryLoaded = false;
+  bool _foreground = true;
+  int _expiryPurges = 0;
   Future<void> _writes = Future.value();
   bool _closed = false;
   bool _ready = false;
@@ -173,7 +185,90 @@ class ConcordRepository {
   }
 
   void _notify() {
+    _scheduleExpiry();
     if (!_closed) _changes.add(null);
+  }
+
+  /// Pauses expiry timers in the background; returning purges what expired.
+  ///
+  /// Throws the store's error if that purge fails, after reporting it on
+  /// [changes].
+  Future<void> setForeground({required bool foreground}) async {
+    if (_closed || _foreground == foreground) return;
+    _foreground = foreground;
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (!foreground || !_ready) return;
+    try {
+      await purgeExpired(now: _now());
+    } on Object catch (error, stack) {
+      _reportExpiryFailure(error, stack);
+      rethrow;
+    }
+  }
+
+  Iterable<int> get _expirationTimes =>
+      _legacyExpirations.values.whereType<int>().followedBy(
+        _sealed.values.map((record) => record['expiresAt']).whereType<int>(),
+      );
+
+  void _scheduleExpiry() {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (_closed || !_ready || !_foreground || _expiryPurges > 0) return;
+    final now = _now();
+    final retryAt = _expiryRetryAt;
+    int? next;
+    for (final expiry in _expirationTimes) {
+      // Later messages still disappear at their deadlines while earlier
+      // durable removals wait for a retry.
+      final deadline = retryAt != null && retryAt > now && expiry <= now
+          ? retryAt
+          : expiry;
+      if (next == null || deadline < next) next = deadline;
+    }
+    if (next == null) return;
+    final seconds = next <= now
+        ? 0
+        : (next - now).clamp(0, _maxDeadlineWait.inSeconds);
+    _expiryTimer = Timer(Duration(seconds: seconds), _onExpiryDeadline);
+  }
+
+  void _onExpiryDeadline() {
+    _expiryTimer = null;
+    final now = _now();
+    final retryAt = _expiryRetryAt;
+    if (retryAt != null && now < retryAt) {
+      // Fold the new display deadline without writing during the backoff.
+      _notify();
+      return;
+    }
+    unawaited(purgeExpired(now: now).catchError(_reportExpiryFailure));
+  }
+
+  void _reportExpiryFailure(Object error, StackTrace stack) {
+    if (_closed) return;
+    if (_expiryErrorReported) {
+      // More messages could have expired since the first failure.
+      _changes.add(null);
+      return;
+    }
+    _expiryErrorReported = true;
+    _changes.addError(error, stack);
+  }
+
+  Future<void> _loadLegacyExpirations() async {
+    if (_legacyExpiryLoaded || _closed) return;
+    final index = await store.get('index');
+    if (_closed) return;
+    for (final id in (index ?? '').split(',').where((id) => id.isNotEmpty)) {
+      final meta = (await store.get('meta:$id'))?.split('|');
+      if (_closed) return;
+      _legacyExpirations[id] = meta != null && meta.length > 3
+          ? int.tryParse(meta[3])
+          : null;
+    }
+    _legacyExpiryLoaded = true;
   }
 
   Future<void> _saveSealed(
@@ -277,13 +372,6 @@ class ConcordRepository {
             if (!_closed) _changes.addError(error, stack);
           },
         );
-    _expiryTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      unawaited(
-        purgeExpired(now: _now()).catchError((Object error, StackTrace stack) {
-          if (!_closed) _changes.addError(error, stack);
-        }),
-      );
-    });
     _notify();
   }
 
@@ -486,28 +574,37 @@ class ConcordRepository {
     _pendingIds.clear();
     _controls.clear();
     await _restoreOutbox();
-    final index = await store.get('index');
-    if (index == null || index.isEmpty) return List.unmodifiable(_pendingIds);
-    for (final id in index.split(',')) {
-      final body = await store.get('msg:$id');
-      if (body == null) continue;
-      final meta = (await store.get('meta:$id'))?.split('|');
-      _messages.add(
-        ChatMessage(
-          id: id,
-          channelId: meta != null && meta.isNotEmpty ? meta[0] : '',
-          author: meta != null && meta.length > 1 ? meta[1] : '',
-          body: body,
-          createdAt: meta != null && meta.length > 2
-              ? int.tryParse(meta[2]) ?? 0
-              : 0,
-          expiresAt: meta != null && meta.length > 3
-              ? int.tryParse(meta[3])
-              : null,
-        ),
-      );
-      if (await store.get('sent:$id') != '1') _pendingIds.add(id);
-    }
+    // Sends and purges rewrite the index from this map, so it is rebuilt on
+    // the same queue rather than while one of them is running.
+    await _serial(() async {
+      final index = await store.get('index');
+      _legacyExpirations.clear();
+      _legacyExpiryLoaded = false;
+      for (final id in (index ?? '').split(',').where((id) => id.isNotEmpty)) {
+        final meta = (await store.get('meta:$id'))?.split('|');
+        final expiresAt = meta != null && meta.length > 3
+            ? int.tryParse(meta[3])
+            : null;
+        // Kept even without a body, so a purge still removes its other rows.
+        _legacyExpirations[id] = expiresAt;
+        final body = await store.get('msg:$id');
+        if (body == null) continue;
+        _messages.add(
+          ChatMessage(
+            id: id,
+            channelId: meta != null && meta.isNotEmpty ? meta[0] : '',
+            author: meta != null && meta.length > 1 ? meta[1] : '',
+            body: body,
+            createdAt: meta != null && meta.length > 2
+                ? int.tryParse(meta[2]) ?? 0
+                : 0,
+            expiresAt: expiresAt,
+          ),
+        );
+        if (await store.get('sent:$id') != '1') _pendingIds.add(id);
+      }
+      _legacyExpiryLoaded = true;
+    });
     return List.unmodifiable(_pendingIds);
   }
 
@@ -545,56 +642,96 @@ class ConcordRepository {
         throw StateError('pending message has no saved envelope');
       }
       await relay.publish(jsonDecode(saved) as Map<String, dynamic>);
-      await store.put('sent:$id', '1');
-      _pendingIds.remove(id);
+      await _acknowledgeLegacy(id);
     }
   }
+
+  Future<void> _acknowledgeLegacy(String id) => _serial(() async {
+    // A purge that ran first removed the id; a late receipt must not restore
+    // its rows.
+    if (_closed || !_legacyExpirations.containsKey(id)) return;
+    await store.put('sent:$id', '1');
+    _pendingIds.remove(id);
+    _notify();
+  });
 
   /// Purges expired messages from memory and the account-scoped store.
+  ///
+  /// Throws the store's error. A running foreground room retries due work
+  /// on a capped backoff.
   Future<void> purgeExpired({required int now}) async {
-    await _serial(() async {
-      if (_closed) return;
-      final expired = _sealed.entries
-          .where(
-            (e) =>
-                e.value['expiresAt'] is int &&
-                (e.value['expiresAt'] as int) <= now,
-          )
-          .map((e) => e.key)
-          .toSet();
-      if (expired.isEmpty) return;
-      final kept = {..._sealed}..removeWhere((id, _) => expired.contains(id));
-      await _saveSealed(kept);
-      _controls.clear();
-      for (final record in _sealed.values) {
-        if (_channelId != null) {
-          await _openRecord(Map<String, dynamic>.from(record['wrap'] as Map));
+    _expiryPurges++;
+    try {
+      await _serial(() async {
+        if (_closed) return;
+        final expired = _sealed.entries
+            .where(
+              (e) =>
+                  e.value['expiresAt'] is int &&
+                  (e.value['expiresAt'] as int) <= now,
+            )
+            .map((e) => e.key)
+            .toSet();
+        if (expired.isNotEmpty) {
+          final kept = {..._sealed}
+            ..removeWhere((id, _) => expired.contains(id));
+          await _saveSealed(kept);
+          _controls.clear();
+          for (final record in _sealed.values) {
+            if (_channelId != null) {
+              await _openRecord(
+                Map<String, dynamic>.from(record['wrap'] as Map),
+              );
+            }
+          }
+          _notify();
         }
+        if (_closed) return;
+        await _loadLegacyExpirations();
+        if (_closed) return;
+        final expiredLegacy = _legacyExpirations.entries
+            .where((entry) => entry.value != null && entry.value! <= now)
+            .map((entry) => entry.key)
+            .toSet();
+        if (expiredLegacy.isEmpty) return;
+        final kept = {..._legacyExpirations}
+          ..removeWhere((id, _) => expiredLegacy.contains(id));
+        await store.writeBatch(
+          {'index': kept.keys.join(',')},
+          remove: [
+            for (final id in expiredLegacy)
+              for (final key in ['msg', 'meta', 'sent', 'outgoing']) '$key:$id',
+          ],
+        );
+        _messages.removeWhere((m) => m.isExpiredAt(now));
+        for (final id in expiredLegacy) {
+          _legacyExpirations.remove(id);
+          _pendingIds.remove(id);
+        }
+        _notify();
+      });
+      _expiryRetryAt = null;
+      _expiryRetrySeconds = 1;
+      _expiryErrorReported = false;
+    } on Object {
+      final failedAt = _now();
+      if (_expirationTimes.any((expiry) => expiry <= failedAt)) {
+        _expiryRetryAt = failedAt + _expiryRetrySeconds;
+        _expiryRetrySeconds = (_expiryRetrySeconds * 2).clamp(
+          1,
+          _maxExpiryRetrySeconds,
+        );
       }
-      _notify();
-    });
-    if (_closed) return;
-    _messages.removeWhere((m) => m.isExpiredAt(now));
-    final index = await store.get('index');
-    if (index == null) return;
-    final kept = <String>[];
-    for (final id in index.split(',').where((e) => e.isNotEmpty)) {
-      final meta = (await store.get('meta:$id'))?.split('|');
-      final expiresAt = meta != null && meta.length > 3
-          ? int.tryParse(meta[3])
-          : null;
-      if (expiresAt == null || now < expiresAt) {
-        kept.add(id);
-        continue;
-      }
-      _pendingIds.remove(id);
-      for (final key in ['msg', 'meta', 'sent', 'outgoing']) {
-        await store.remove('$key:$id');
-      }
+      rethrow;
+    } finally {
+      _expiryPurges--;
+      _scheduleExpiry();
     }
-    await store.put('index', kept.join(','));
   }
 
+  /// Sends [body] on the legacy envelope path, persisting it before publish.
+  ///
+  /// Throws a [StateError] after [close], or the store's or relay's error.
   Future<StreamEnvelope> send({
     required String communityId,
     required String channelId,
@@ -605,38 +742,40 @@ class ConcordRepository {
   }) async {
     final streamId = deriveStreamId(communityId, channelId);
     final id = deriveMessageId(streamId, author, createdAt, body);
-    _messages.add(
-      ChatMessage(
-        id: id,
-        channelId: channelId,
-        author: author,
-        body: body,
-        createdAt: createdAt,
-        expiresAt: expiresAt,
-      ),
-    );
     final env = StreamEnvelope.seal(
       cipher,
       streamId: streamId,
       plaintext: body,
       createdAt: createdAt,
     );
-    // Persist before publish so an interrupted publish is recoverable.
-    await store.put('msg:$id', body);
-    await store.put(
-      'meta:$id',
-      '$channelId|$author|$createdAt|${expiresAt ?? ''}',
-    );
-    final index = await store.get('index');
-    await store.put(
-      'index',
-      [if (index != null && index.isNotEmpty) index, id].join(','),
-    );
-    await store.put('outgoing:$id', jsonEncode(env.toEventJson(author)));
-    _pendingIds.add(id);
+    // Persist before publish so an interrupted publish is recoverable. The
+    // write queue keeps this, each receipt and every purge in order.
+    await _serial(() async {
+      if (_closed) throw StateError('chat repository is closed');
+      await _loadLegacyExpirations();
+      if (_closed) throw StateError('chat repository is closed');
+      await store.writeBatch({
+        'msg:$id': body,
+        'meta:$id': '$channelId|$author|$createdAt|${expiresAt ?? ''}',
+        'index': {..._legacyExpirations.keys, id}.join(','),
+        'outgoing:$id': jsonEncode(env.toEventJson(author)),
+      });
+      _legacyExpirations[id] = expiresAt;
+      _messages.add(
+        ChatMessage(
+          id: id,
+          channelId: channelId,
+          author: author,
+          body: body,
+          createdAt: createdAt,
+          expiresAt: expiresAt,
+        ),
+      );
+      _pendingIds.add(id);
+      _notify();
+    });
     await relay.publish(env.toEventJson(author));
-    await store.put('sent:$id', '1');
-    _pendingIds.remove(id);
+    await _acknowledgeLegacy(id);
     return env;
   }
 

@@ -48,6 +48,7 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
@@ -864,6 +865,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           // A protected minor messages Divine alone, so answers could never
           // reach them.
           canAskQuestion: !ref.read(isDmRestrictedProvider),
+          // Protected minors are kept out of events, as out of messages.
+          canPlanEvent: !ref.read(isDmRestrictedProvider),
         ),
       ),
     );
@@ -896,6 +899,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       );
       _editor!.addLayer(layer, blockSelectLayer: true);
     }
+  }
+
+  /// How the creator's locale writes a date: their language, in their
+  /// region's conventions where the date data knows that pair, as an info
+  /// sticker writes it.
+  static DateStampLayout _dateStampLayoutOf(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    final region = View.of(context).platformDispatcher.locale.countryCode;
+    return DateStampLayout.forLocale(
+      region == null ? language : '${language}_$region',
+    );
   }
 
   /// Opens the info sticker sheet for a new sticker of [kind] and adds the
@@ -945,7 +959,18 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
         if (person == null || !mounted) return;
         initial = SocialStickerData.mentionOf(person);
-      case SocialStickerKind.hashtag || SocialStickerKind.link:
+      case SocialStickerKind.crew:
+        // The first person picked opens the sheet, where more are added.
+        final person = await pickMentionedPerson(
+          context,
+          viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
+          title: context.l10n.videoEditorSocialStickerCrew,
+        );
+        if (person == null || !mounted) return;
+        initial = SocialStickerData.crewOf([person]);
+      case SocialStickerKind.hashtag ||
+          SocialStickerKind.link ||
+          SocialStickerKind.playlist:
         initial = SocialStickerData(kind: kind);
       case SocialStickerKind.soundCredit:
         final first = soundCredits.firstOrNull;
@@ -976,6 +1001,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         initial = SocialStickerData.interactive(
           kind,
           prompt: context.l10n.videoEditorSocialStickerRepliesSample,
+        );
+      case SocialStickerKind.rsvp:
+        initial = SocialStickerData.rsvp(
+          now: DateTime.now(),
+          localeName: Localizations.localeOf(context).toString(),
+          use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
         );
     }
     final data = await showSocialStickerSheet(
@@ -1569,13 +1600,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Read here, not in the cubit's create, which may not depend on the
+    // locale's inherited widgets.
+    final dateStampLayout = _dateStampLayoutOf(context);
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VideoEditorMainBloc()),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),
-        BlocProvider(create: (_) => VideoEditorEffectsCubit()),
+        BlocProvider(
+          create: (_) =>
+              VideoEditorEffectsCubit(dateStampLayout: dateStampLayout),
+        ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
         BlocProvider(create: (_) => VideoEditorDrawBloc()),
         BlocProvider(create: (_) => VideoEditorTextBloc()),

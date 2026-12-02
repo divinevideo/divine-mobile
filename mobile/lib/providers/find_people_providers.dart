@@ -8,6 +8,7 @@ import 'package:content_policy/content_policy.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/blocs/find_people/find_people_cubit.dart';
+import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
@@ -48,7 +49,13 @@ final findPeopleRepositoryProvider = Provider<FindPeopleRepository>((ref) {
   final auth = ref.watch(authServiceProvider);
   // Reload suggestions when remote signing capability comes online (e.g. cold
   // start with a Keycast account) so surfaces upgrade from public fallback.
-  ref.watch(currentAuthRpcCapabilityProvider);
+  // Only readiness matters: a rebuild re-keys every session on this repository
+  // and drops its pages and pending follows.
+  ref.watch(
+    currentAuthRpcCapabilityProvider.select(
+      (capability) => capability == AuthRpcCapability.rpcReady,
+    ),
+  );
   final follows = ref.watch(followRepositoryProvider);
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
   final engine = ref.watch(contentPolicyEngineProvider);

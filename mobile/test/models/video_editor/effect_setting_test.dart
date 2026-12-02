@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 
 void main() {
@@ -117,6 +118,39 @@ void main() {
     test('reads a seed, with the default arrangement for none', () {
       expect(shuffle.read(42), 42);
       expect(shuffle.read(null), 0);
+    });
+  });
+
+  group(EffectDateSetting, () {
+    const date = EffectDateSetting(
+      key: 'date',
+      label: EffectSettingLabel.date,
+      group: EffectSettingGroup.look,
+    );
+
+    test('reads a day, with none for anything that is not one', () {
+      expect(date.read(20261202), 20261202);
+      expect(date.read(19981224.0), 19981224);
+      expect(date.read(20260230), 0);
+      expect(date.read(18991231), 0);
+      expect(date.read('20261202'), 0);
+      expect(date.read(null), 0);
+      expect(date.defaultParam, 0);
+    });
+  });
+
+  group(EffectDateFormatSetting, () {
+    const format = EffectDateFormatSetting(
+      key: 'dateFormat',
+      label: EffectSettingLabel.dateFormat,
+      group: EffectSettingGroup.look,
+    );
+
+    test('reads a layout, or the first for any other', () {
+      expect(format.read(DateStampLayout.monthDayYearSlashes.index), 3);
+      expect(format.read(DateStampLayout.values.length), 0);
+      expect(format.read(-1), 0);
+      expect(format.read(null), 0);
     });
   });
 

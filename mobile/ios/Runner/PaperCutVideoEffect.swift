@@ -17,16 +17,19 @@ import pro_video_editor
 /// the picture turns into paper), `layers` (2–8: how many sheets the picture is
 /// cut into) and `shadow` (0.3–2.5: how far the sheets stand apart, which sets
 /// how long their shadows are, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class PaperCutVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.paperCut"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let layers: Double
   private let depth: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     layers = Self.readNumber(params, "layers", fallback: 4, in: 2...8).rounded()
     depth = Self.readNumber(params, "shadow", fallback: 1, in: 0.3...2.5)
     super.init(function: Self.function, source: Self.source)
@@ -41,7 +44,8 @@ final class PaperCutVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [layers, depth] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [layers, depth] : nil
   }
 
   static let function = "divinePaperCut"

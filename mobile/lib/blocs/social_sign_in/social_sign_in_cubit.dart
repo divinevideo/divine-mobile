@@ -56,6 +56,8 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
         status: state.status,
         activeProvider: state.activeProvider,
         failureReason: state.failureReason,
+        mailboxStep: state.mailboxStep,
+        mailboxCodeRejected: state.mailboxCodeRejected,
       ),
     );
   }
@@ -69,6 +71,9 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final SocialSignInRepository _repository;
   final AuthService _authService;
 
+  /// The only shape Keycast accepts; anything else counts as a failed try.
+  static final RegExp _mailboxCodePattern = RegExp(r'^[0-9a-fA-F]{16}$');
+
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
     emit(
@@ -79,35 +84,152 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     );
 
     // Taken before the provider sheet opens: a sign-out, account switch or
-    // other sign-in while it or the Keycast exchange runs retires it.
+    // other sign-in while it, the emailed code or the Keycast exchange runs
+    // retires it.
     final attempt = _authService.capturePendingAuthAttempt();
-    try {
+    await _guard(provider, () async {
       await _authService.acceptTerms();
       if (isClosed) return;
-      final result = await _repository.signIn(
-        provider,
-        // Keycast may create or link an account, so neither a closed screen
-        // nor a retired attempt may reach it.
-        ensureCurrent: () {
-          if (isClosed) throw const AccountActivationRetiredException();
-          attempt.ensureCurrent();
-        },
-      );
-      // The screen that started this attempt is gone, so it no longer owns
-      // the sign-in; the unsaved session is dropped with it.
-      if (isClosed) return;
-      await _authService.signInWithDivineOAuth(
-        result.session,
-        newlyRegistered: result.created,
-        pendingAttempt: attempt,
-      );
-      // signInWithDivineOAuth reports most failures through the auth state
-      // instead of throwing.
-      if (!_authService.isAuthenticated) {
-        _fail(provider, SocialSignInFailureReason.failed, 'not authenticated');
+      final SocialSignInResult result;
+      try {
+        result = await _repository.signIn(
+          provider,
+          // Keycast may create or link an account, so neither a closed
+          // screen nor a retired attempt may reach it.
+          ensureCurrent: () => _ensureCurrent(attempt),
+        );
+      } on SocialMailboxCodeRequired catch (e) {
+        // A newer auth action during the request makes the code useless.
+        _ensureCurrent(attempt);
+        emitIfOpen(
+          state.copyWith(
+            status: SocialSignInStatus.awaitingMailboxCode,
+            mailboxStep: SocialMailboxStep(
+              challenge: e.challenge,
+              attempt: attempt,
+            ),
+          ),
+        );
         return;
       }
-      emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
+      await _activate(provider, result, attempt);
+    });
+  }
+
+  /// Continues the paused sign-in with the [code] Keycast emailed.
+  ///
+  /// A wrong or expired code keeps the code screen open with
+  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not 16 hex
+  /// characters is rejected without asking Keycast, which would count it
+  /// against the account's sign-in attempts.
+  Future<void> submitMailboxCode(String code) async {
+    final step = state.mailboxStep;
+    final trimmed = code.trim();
+    if (state.status != SocialSignInStatus.awaitingMailboxCode ||
+        step == null ||
+        trimmed.isEmpty) {
+      return;
+    }
+    if (!_mailboxCodePattern.hasMatch(trimmed)) {
+      emit(
+        state.copyWith(
+          status: SocialSignInStatus.awaitingMailboxCode,
+          mailboxStep: step,
+          mailboxCodeRejected: true,
+        ),
+      );
+      return;
+    }
+    final provider = step.challenge.provider;
+    emit(
+      state.copyWith(
+        status: SocialSignInStatus.confirmingMailboxCode,
+        mailboxStep: step,
+      ),
+    );
+    await _guard(provider, () async {
+      final SocialSignInResult result;
+      try {
+        result = await _repository.confirmMailboxCode(
+          step.challenge,
+          code,
+          ensureCurrent: () => _ensureCurrent(step.attempt),
+        );
+      } on SocialSignInException catch (e) {
+        if (!_isConfirming(step)) return;
+        if (e.failure != SocialLoginFailure.invalidMailboxCode) rethrow;
+        _ensureCurrent(step.attempt);
+        Log.info(
+          'Sign in with ${provider.name}: mailbox code rejected',
+          name: 'SocialSignInCubit',
+          category: LogCategory.auth,
+        );
+        emitIfOpen(
+          state.copyWith(
+            status: SocialSignInStatus.awaitingMailboxCode,
+            mailboxStep: step,
+            mailboxCodeRejected: true,
+          ),
+        );
+        return;
+      } on Object catch (e, stackTrace) {
+        if (_isConfirming(step)) rethrow;
+        // The person left the code step, and a newer sign-in may own the
+        // state: report a programming error without touching it.
+        if (e is Error) addError(e, stackTrace);
+        return;
+      }
+      // The person left the code step while the code was checked.
+      if (!_isConfirming(step)) return;
+      await _activate(provider, result, step.attempt);
+    });
+  }
+
+  /// Drops the paused sign-in when the person leaves the code screen,
+  /// including the answer to a code still being checked.
+  void cancelMailboxCode() {
+    if (!state.needsMailboxCode) return;
+    emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
+  }
+
+  bool _isConfirming(SocialMailboxStep step) =>
+      state.status == SocialSignInStatus.confirmingMailboxCode &&
+      identical(state.mailboxStep, step);
+
+  void _ensureCurrent(PendingAuthAttempt attempt) {
+    if (isClosed) throw const AccountActivationRetiredException();
+    attempt.ensureCurrent();
+  }
+
+  Future<void> _activate(
+    SocialProvider provider,
+    SocialSignInResult result,
+    PendingAuthAttempt attempt,
+  ) async {
+    // The screen that started this attempt is gone, so it no longer owns
+    // the sign-in; the unsaved session is dropped with it.
+    if (isClosed) return;
+    await _authService.signInWithDivineOAuth(
+      result.session,
+      newlyRegistered: result.created,
+      pendingAttempt: attempt,
+    );
+    // signInWithDivineOAuth reports most failures through the auth state
+    // instead of throwing.
+    if (!_authService.isAuthenticated) {
+      _fail(provider, SocialSignInFailureReason.failed, 'not authenticated');
+      return;
+    }
+    emitIfOpen(state.copyWith(status: SocialSignInStatus.signedIn));
+  }
+
+  /// Runs one Keycast step and turns its failures into state.
+  Future<void> _guard(
+    SocialProvider provider,
+    Future<void> Function() step,
+  ) async {
+    try {
+      await step();
     } on SocialIdentityException catch (e) {
       switch (e.failure) {
         case SocialIdentityFailure.cancelled:
@@ -167,19 +289,23 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     _ => '${cause.runtimeType}',
   };
 
-  static SocialSignInFailureReason _reasonFor(SocialLoginFailure failure) =>
-      switch (failure) {
-        SocialLoginFailure.accountLinkRequired =>
-          SocialSignInFailureReason.accountLinkRequired,
-        SocialLoginFailure.emailMissing =>
-          SocialSignInFailureReason.emailMissing,
-        SocialLoginFailure.emailNotVerified =>
-          SocialSignInFailureReason.emailNotVerified,
-        SocialLoginFailure.providerUnavailable =>
-          SocialSignInFailureReason.unavailable,
-        SocialLoginFailure.rateLimited => SocialSignInFailureReason.rateLimited,
-        SocialLoginFailure.network => SocialSignInFailureReason.network,
-        SocialLoginFailure.invalidToken ||
-        SocialLoginFailure.unknown => SocialSignInFailureReason.failed,
-      };
+  static SocialSignInFailureReason _reasonFor(
+    SocialLoginFailure failure,
+  ) => switch (failure) {
+    SocialLoginFailure.accountLinkRequired =>
+      SocialSignInFailureReason.accountLinkRequired,
+    SocialLoginFailure.emailMissing => SocialSignInFailureReason.emailMissing,
+    SocialLoginFailure.emailNotVerified =>
+      SocialSignInFailureReason.emailNotVerified,
+    SocialLoginFailure.providerUnavailable =>
+      SocialSignInFailureReason.unavailable,
+    // Only sent after the person entered a code; a second request for
+    // one, or a code rejected outside the code screen, is unexpected.
+    SocialLoginFailure.mailboxCodeSent ||
+    SocialLoginFailure.invalidMailboxCode => SocialSignInFailureReason.failed,
+    SocialLoginFailure.rateLimited => SocialSignInFailureReason.rateLimited,
+    SocialLoginFailure.network => SocialSignInFailureReason.network,
+    SocialLoginFailure.invalidToken ||
+    SocialLoginFailure.unknown => SocialSignInFailureReason.failed,
+  };
 }

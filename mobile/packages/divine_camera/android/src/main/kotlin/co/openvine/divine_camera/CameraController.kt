@@ -16,6 +16,7 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.TotalCaptureResult
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
@@ -33,6 +34,7 @@ import androidx.camera.video.*
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.Observer
 import com.google.common.util.concurrent.ListenableFuture
 import io.flutter.view.TextureRegistry
 import java.io.File
@@ -67,6 +69,7 @@ class CameraController(
             if (value != null) {
                 meteringGate.bind(cameraIdOf(value))
                 applyPictureSettings(value, refocus = pictureFocusLocked)
+                applyLowLightBoost(value)
             }
         }
     private var preview: Preview? = null
@@ -278,6 +281,34 @@ class CameraController(
     private var pictureFocusLocked: Boolean = false
     private var pictureWhiteBalanceLocked: Boolean = false
     private var pictureWhiteBalanceMode: String = WHITE_BALANCE_AUTO
+
+    // The microphone kind the user chose on the settings page (see
+    // AudioInputSource.kt), or null to let the source pick. Read by every
+    // Recorder build.
+    private var preferredAudioInput: String? = null
+
+    // Whether this controller holds a Bluetooth SCO link open for a chosen
+    // classic Bluetooth headset.
+    private var holdsBluetoothScoLink = false
+
+    // The user's low-light boost choice. Applied to every bound camera that
+    // supports it, while no torch is lit and only one camera runs: CameraX
+    // refuses a torch while the boost is on, and the boost is not meant for
+    // a concurrent pair.
+    private var lowLightBoostRequested: Boolean = false
+
+    // The camera whose boost state is logged, so a rebind moves the observer.
+    private var lowLightBoostObservedInfo: CameraInfo? = null
+    private val lowLightBoostObserver = Observer<Int> { state ->
+        // The boost drops the frame rate in the dark (to 10 fps at worst), so
+        // a report of choppy clips needs to say when it was boosting.
+        val name = when (state) {
+            LowLightBoostState.ACTIVE -> "active"
+            LowLightBoostState.INACTIVE -> "on, waiting for a dark scene"
+            else -> "off"
+        }
+        DivineCameraLog.info("Low-light boost: $name", name = "DivineCamera.LowLight")
+    }
 
     // The last tapped focus point (sensor-normalized), where a focus lock
     // focuses before it holds. Null means the center.
@@ -1269,14 +1300,16 @@ class CameraController(
         val source = audioSourceForInputDeviceTypes(
             types,
             preferUnprocessedAudio = prefersUnprocessedAudio,
-            unprocessedSourceSupported = unprocessedSupported
+            unprocessedSourceSupported = unprocessedSupported,
+            preferredInput = preferredAudioInput
         )
         val inputs = types
             .joinToString(", ") { audioInputTypeName(it) }
             .ifEmpty { "none" }
         DivineCameraLog.info(
             "Audio source: ${audioSourceName(source)} " +
-                "(music mode: $prefersUnprocessedAudio, " +
+                "(chosen mic: ${preferredAudioInput ?: "automatic"}, " +
+                "music mode: $prefersUnprocessedAudio, " +
                 "unprocessed supported: $unprocessedSupported, " +
                 "inputs: $inputs)",
             name = "DivineCamera.Audio"
@@ -2334,12 +2367,16 @@ class CameraController(
                 }
 
                 "torch" -> {
-                    cam.cameraControl.enableTorch(true)
                     isTorchEnabled = true
                     isAutoFlashMode = false
                     currentFlashMode = ImageCapture.FLASH_MODE_OFF
+                    // CameraX refuses the torch while the boost is on.
+                    applyLowLightBoost(cam)
+                    cam.cameraControl.enableTorch(true)
                 }
             }
+            // A torch put out lets the boost back on.
+            applyLowLightBoost(cam)
             applyPhotoFlashMode()
             true
         } catch (e: Exception) {
@@ -2449,7 +2486,10 @@ class CameraController(
                 enableScreenFlash()
                 DivineCameraLog.d(TAG, "Auto flash: Screen flash enabled for front camera")
             } else {
-                camera?.cameraControl?.enableTorch(true)
+                camera?.let { cam ->
+                    applyLowLightBoost(cam)
+                    cam.cameraControl.enableTorch(true)
+                }
                 DivineCameraLog.d(TAG, "Auto flash: Torch enabled for back camera")
             }
         } catch (e: Exception) {
@@ -2471,7 +2511,10 @@ class CameraController(
                 disableScreenFlash()
                 DivineCameraLog.d(TAG, "Auto flash: Screen flash disabled for front camera")
             } else {
-                camera?.cameraControl?.enableTorch(false)
+                camera?.let { cam ->
+                    cam.cameraControl.enableTorch(false)
+                    applyLowLightBoost(cam)
+                }
                 DivineCameraLog.d(TAG, "Auto flash: Torch disabled for back camera")
             }
         } catch (e: Exception) {
@@ -2618,6 +2661,153 @@ class CameraController(
                 "wb=$pictureWhiteBalanceMode"
         )
         return getCameraState()
+    }
+
+    /**
+     * The microphones the picker offers right now, one per kind: maps with
+     * the kind as `id` and `type`, and the product name of the first device
+     * of that kind as `name` (empty for the built-in one).
+     */
+    fun getAudioInputs(): List<Map<String, Any?>> {
+        val audioManager =
+            context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                ?: return emptyList()
+        val devices = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+        val types = devices.map { it.type }.toIntArray()
+        return audioInputKinds(types).map { kind ->
+            val name = if (kind == AUDIO_INPUT_BUILT_IN) {
+                ""
+            } else {
+                devices.firstOrNull { audioInputKind(it.type) == kind }
+                    ?.productName?.toString().orEmpty()
+            }
+            mapOf("id" to kind, "type" to kind, "name" to name)
+        }
+    }
+
+    /**
+     * Records from the chosen kind of microphone ([preferredAudioInput]), or
+     * lets the source pick with null. Returns false for an unknown kind.
+     *
+     * CameraX fixes the audio source when it builds a Recorder, so the
+     * recorder is rebuilt now, or before the next take when one is running.
+     */
+    fun setAudioInput(id: String?): Boolean {
+        val known = setOf(
+            AUDIO_INPUT_BUILT_IN,
+            AUDIO_INPUT_WIRED,
+            AUDIO_INPUT_USB,
+            AUDIO_INPUT_BLUETOOTH
+        )
+        if (id != null && id !in known) return false
+        if (id == preferredAudioInput) return true
+        preferredAudioInput = id
+        DivineCameraLog.info(
+            "Microphone chosen: ${id ?: "automatic"}",
+            name = "DivineCamera.Audio"
+        )
+        updateBluetoothScoLink()
+        val provider = cameraProvider
+        if (isRecording || recording != null || provider == null || camera == null) {
+            recorderNeedsReplacement = true
+            return true
+        }
+        try {
+            replaceRecorder(provider, reason = "the microphone changed")
+        } catch (e: Exception) {
+            DivineCameraLog.e(TAG, "Failed to rebuild the recorder for the microphone", e)
+            recorderNeedsReplacement = true
+        }
+        return true
+    }
+
+    /**
+     * Opens a Bluetooth SCO link while a classic Bluetooth headset is chosen
+     * and connected, and closes it otherwise. A classic headset carries its
+     * microphone only over SCO; the audio policy then records the MIC family
+     * from it. LE Audio needs no link.
+     */
+    @Suppress("DEPRECATION")
+    private fun updateBluetoothScoLink() {
+        val audioManager =
+            context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        val types = audioManager
+            .getDevices(AudioManager.GET_DEVICES_INPUTS)
+            .map { it.type }
+            .toIntArray()
+        val wanted = !isPaused &&
+            preferredAudioInput == AUDIO_INPUT_BLUETOOTH &&
+            needsBluetoothScoLink(types)
+        if (wanted == holdsBluetoothScoLink) return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (wanted) {
+                    val headset = audioManager.availableCommunicationDevices
+                        .firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
+                    holdsBluetoothScoLink =
+                        headset != null && audioManager.setCommunicationDevice(headset)
+                } else {
+                    audioManager.clearCommunicationDevice()
+                    holdsBluetoothScoLink = false
+                }
+            } else if (wanted) {
+                audioManager.startBluetoothSco()
+                audioManager.isBluetoothScoOn = true
+                holdsBluetoothScoLink = true
+            } else {
+                audioManager.isBluetoothScoOn = false
+                audioManager.stopBluetoothSco()
+                holdsBluetoothScoLink = false
+            }
+        } catch (e: Exception) {
+            DivineCameraLog.warning(
+                "Bluetooth microphone link failed: ${e.message}",
+                name = "DivineCamera.Audio"
+            )
+        }
+        DivineCameraLog.info(
+            "Bluetooth microphone link ${if (holdsBluetoothScoLink) "open" else "closed"}",
+            name = "DivineCamera.Audio"
+        )
+    }
+
+    /**
+     * Turns the low-light boost on or off and returns the camera state.
+     *
+     * The choice is kept and applied to every camera bound later. A camera
+     * that cannot boost ignores it, and while the torch is lit or two
+     * cameras run the boost waits. Returns null when no camera is bound.
+     */
+    fun setLowLightBoostEnabled(enabled: Boolean): MutableMap<String, Any?>? {
+        lowLightBoostRequested = enabled
+        val cam = camera ?: return null
+        applyLowLightBoost(cam)
+        DivineCameraLog.d(TAG, "Low-light boost requested: $enabled")
+        return getCameraState()
+    }
+
+    /** Whether the back camera's torch is lit, by the user or by auto flash. */
+    private val isTorchLit: Boolean
+        get() = currentLens != CameraSelector.LENS_FACING_FRONT &&
+            (isTorchEnabled || autoFlashTorchEnabled)
+
+    /**
+     * Writes the low-light boost to [cam]: on when the user asked for it, no
+     * torch is lit and only one camera runs. Call it before lighting the
+     * torch and after putting it out; CameraX runs the two in order.
+     */
+    private fun applyLowLightBoost(cam: Camera) {
+        val info = cam.cameraInfo
+        if (!info.isLowLightBoostSupported) return
+        if (lowLightBoostObservedInfo !== info) {
+            lowLightBoostObservedInfo?.lowLightBoostState?.removeObserver(lowLightBoostObserver)
+            info.lowLightBoostState.observeForever(lowLightBoostObserver)
+            lowLightBoostObservedInfo = info
+        }
+        // The pair's use cases are in place before its main camera is bound.
+        val runsTwoCameras = isDualCameraEnabled || secondaryPreview != null
+        val wanted = lowLightBoostRequested && !isTorchLit && !runsTwoCameras
+        logIfFailed(cam.cameraControl.enableLowLightBoostAsync(wanted), "low-light boost")
     }
 
     /** Puts every picture setting back to the camera's automatic behavior. */
@@ -2868,7 +3058,10 @@ class CameraController(
             "isFocusLockSupported" to (cam?.let { isFocusLockAvailable(it) } ?: false),
             "isWhiteBalanceLockSupported" to (info?.let { isAwbLockAvailable(it) } ?: false),
             "availableWhiteBalanceModes" to
-                (info?.let { availableWhiteBalanceModes(it) } ?: listOf(WHITE_BALANCE_AUTO))
+                (info?.let { availableWhiteBalanceModes(it) } ?: listOf(WHITE_BALANCE_AUTO)),
+            // A concurrent pair runs without the boost.
+            "isLowLightBoostSupported" to
+                (!isDualCameraEnabled && cam?.cameraInfo?.isLowLightBoostSupported == true)
         )
     }
 
@@ -3926,6 +4119,8 @@ class CameraController(
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to unbind camera for pause", e)
         }
+        // A link held in the background would keep the headset in call mode.
+        updateBluetoothScoLink()
     }
 
     /**
@@ -3958,6 +4153,7 @@ class CameraController(
             if (isPaused) {
                 rebindAfterPause(provider)
             }
+            updateBluetoothScoLink()
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to rebind camera on resume", e)
             callback(null, "Failed to resume preview: ${e.message}")
@@ -3973,9 +4169,12 @@ class CameraController(
      * which restarts it. A failed rebind leaves the camera paused, so the
      * next resume retries it.
      */
-    private fun replaceRecorder(provider: ProcessCameraProvider) {
+    private fun replaceRecorder(
+        provider: ProcessCameraProvider,
+        reason: String = "it lost its video source"
+    ) {
         DivineCameraLog.info(
-            "Replacing the recorder that lost its video source",
+            "Replacing the recorder: $reason",
             name = "DivineCamera.Recording"
         )
         val wasBound = !isPaused
@@ -4135,6 +4334,10 @@ class CameraController(
 
             releaseSecondaryCamera()
             isDualCameraEnabled = false
+            lowLightBoostObservedInfo?.lowLightBoostState?.removeObserver(lowLightBoostObserver)
+            lowLightBoostObservedInfo = null
+            preferredAudioInput = null
+            updateBluetoothScoLink()
             cameraProvider?.unbindAll()
             cameraProvider = null
             camera = null

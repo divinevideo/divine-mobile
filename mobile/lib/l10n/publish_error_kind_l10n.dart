@@ -66,6 +66,8 @@ extension PublishErrorKindL10n on AppLocalizations {
         return publishErrorAccountChanged;
       case PublishErrorKind.questionStickerRestricted:
         return publishErrorQuestionStickerRestricted;
+      case PublishErrorKind.rsvpStickerRestricted:
+        return publishErrorRsvpStickerRestricted;
       case PublishErrorKind.generic:
         return publishErrorGeneric;
     }

@@ -1,5 +1,5 @@
 // ABOUTME: An area of a published video a viewer can tap: a sticker that opens
-// ABOUTME: a page, profile, hashtag, sound, place or replies, or takes answers.
+// ABOUTME: a page, profile, hashtag, list, sound, place or replies, or answers.
 
 import 'dart:math' as math;
 
@@ -18,6 +18,10 @@ enum VideoStickerKind {
 
   /// The feed of a hashtag.
   hashtag,
+
+  /// A NIP-51 video list, by its address `30005:<pubkey>:<d>`, shown by its
+  /// title. A tap opens the list.
+  playlist,
 
   /// The page of the credited sound, or of the video's own sound, the one
   /// its audio reference names, when the target is empty.
@@ -56,14 +60,23 @@ enum VideoStickerKind {
 
   /// This video's video replies: their avatars, how many there are and the
   /// latest ones' thumbnails. A tap opens them.
-  replies;
+  replies,
+
+  /// A NIP-52 calendar event viewers say they come to, by its address,
+  /// `31923:<pubkey>:<d>`: its title and when it starts, who is coming and
+  /// the button that says the viewer comes too.
+  rsvp,
+
+  /// Several people at once, by their hex pubkeys. A tap lists them.
+  crew;
 
   /// Whether a viewer votes on the sticker rather than opening something.
   bool get isPoll => this == poll || this == quiz || this == slider;
 
-  /// Whether viewers answer the sticker, by a vote, a private message or a
-  /// video of their own, rather than opening what it shows.
-  bool get takesAnswers => isPoll || this == question || this == prompt;
+  /// Whether viewers answer the sticker, by a vote, a private message, a
+  /// video of their own or an RSVP, rather than opening what it shows.
+  bool get takesAnswers =>
+      isPoll || this == question || this == prompt || this == rsvp;
 
   /// Whether viewers answer the sticker with a video of their own: a prompt
   /// they join, or the video replies a replies sticker shows. Only these
@@ -158,8 +171,13 @@ class VideoStickerRegion extends Equatable {
   /// to; for a [VideoStickerKind.reply], the hex id of the comment or video
   /// it replies to; for a poll, quiz or slider, the hex id of its poll event,
   /// or empty before it is published; for a [VideoStickerKind.prompt], the
-  /// address of the chain's first video, or empty on that video itself; and
-  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies].
+  /// address of the chain's first video, or empty on that video itself;
+  /// empty for a [VideoStickerKind.question] or [VideoStickerKind.replies];
+  /// for a [VideoStickerKind.rsvp], the address of its calendar event, or
+  /// empty before it is published; for a [VideoStickerKind.crew], the hex
+  /// pubkeys of its people, separated by a space (see [crewPubkeys]); and for
+  /// a [VideoStickerKind.playlist],
+  /// the address of its list.
   final String target;
 
   /// The sticker's centre, as a fraction of the frame's width.
@@ -195,7 +213,10 @@ class VideoStickerRegion extends Equatable {
   /// one per line; for a poll or a quiz, its question and then its answers,
   /// one per line; for a slider, its question and then its emoji; a
   /// question's question; a prompt's prompt and then its hashtag, without
-  /// its `#`, one per line; the title of a replies sticker.
+  /// its `#`, one per line; the title of a replies sticker or a playlist; for
+  /// an RSVP, its title and then the Unix time in seconds it starts at, one
+  /// per line; for a crew, the name of each of its people, one per line, in
+  /// the order of its target.
   final String? label;
 
   /// Who may answer a prompt or replies sticker;
@@ -208,6 +229,19 @@ class VideoStickerRegion extends Equatable {
   /// The longest full name of a place a tag may carry.
   static const int maxPlaceLength = 200;
 
+  /// The fewest people a [VideoStickerKind.crew] names; one is a mention.
+  static const int minCrewSize = 2;
+
+  /// The most people a [VideoStickerKind.crew] names.
+  static const int maxCrewSize = 10;
+
+  /// The hex pubkeys of a [VideoStickerKind.crew]'s people, in the order it
+  /// shows them, or empty for any other kind.
+  List<String> get crewPubkeys =>
+      kind == VideoStickerKind.crew && target.isNotEmpty
+      ? target.split(' ')
+      : const [];
+
   /// The moment a [VideoStickerKind.countdown] counts down to, or `null` for
   /// any other kind.
   DateTime? get countdownEnd {
@@ -219,6 +253,28 @@ class VideoStickerRegion extends Equatable {
       seconds * Duration.millisecondsPerSecond,
       isUtc: true,
     );
+  }
+
+  /// When a [VideoStickerKind.rsvp]'s event starts, from the second line of
+  /// its [label], or `null` for any other kind.
+  DateTime? get rsvpStart {
+    final seconds = kind == VideoStickerKind.rsvp
+        ? int.tryParse(labelLines.elementAtOrNull(1) ?? '')
+        : null;
+    if (seconds == null) return null;
+    return DateTime.fromMillisecondsSinceEpoch(
+      seconds * Duration.millisecondsPerSecond,
+      isUtc: true,
+    );
+  }
+
+  /// The author, as lowercase hex, and the d-tag of the list a
+  /// [VideoStickerKind.playlist] opens, or `null` for any other kind.
+  ({String pubkey, String listId})? get listCoordinate {
+    if (kind != VideoStickerKind.playlist) return null;
+    final parts = target.split(':');
+    if (parts.length < 3) return null;
+    return (pubkey: parts[1], listId: parts.skip(2).join(':'));
   }
 
   /// The lines of [label], which a poll, quiz or slider shows: its question
@@ -295,8 +351,9 @@ class VideoStickerRegion extends Equatable {
   }
 
   /// The region [tag] publishes, or `null` when it is no sticker tag or
-  /// names something a viewer could not safely open, or is a poll, quiz or
-  /// slider whose label lays out no vote.
+  /// names something a viewer could not safely open, is a poll, quiz or
+  /// slider whose label lays out no vote, a playlist without its title on
+  /// one line, or a crew whose label does not name each of its people.
   static VideoStickerRegion? fromTag(List<String> tag) {
     if (tag.length < 5 || tag[0] != tagName) return null;
     final kind = VideoStickerKind.values.asNameMap()[tag[1]];
@@ -325,10 +382,24 @@ class VideoStickerRegion extends Equatable {
     // A vote needs the question and what there is to pick, to lay out, and
     // the other stickers taking answers what they ask.
     if (kind.isPoll && !_isPollLabel(kind, label)) return null;
-    if (!kind.isPoll && kind.takesAnswers && !_isPromptLabel(kind, label)) {
+    if (kind == VideoStickerKind.rsvp) {
+      if (!_isRsvpLabel(label)) return null;
+    } else if (!kind.isPoll &&
+        kind.takesAnswers &&
+        !_isPromptLabel(kind, label)) {
       return null;
     }
-    if (kind == VideoStickerKind.replies && !_isOneLine(label)) return null;
+    if ((kind == VideoStickerKind.replies ||
+            kind == VideoStickerKind.playlist) &&
+        !_isOneLine(label)) {
+      return null;
+    }
+    // A crew names each of its people, so a reader can name them before
+    // their profiles are in.
+    if (kind == VideoStickerKind.crew &&
+        !_isCrewLabel(label, target.split(' ').length)) {
+      return null;
+    }
     final audience = kind.takesVideoAnswers
         ? _audience(tag.elementAtOrNull(9))
         : VideoStickerAudience.everyone;
@@ -386,6 +457,24 @@ class VideoStickerRegion extends Equatable {
     return prompt.trim().isNotEmpty && _target(.hashtag, hashtag) == hashtag;
   }
 
+  /// Whether [label] lays out an RSVP: its title and then the Unix time in
+  /// seconds its event starts at, within [maxLabelLength].
+  static bool _isRsvpLabel(String label) {
+    final lines = label.split('\n');
+    if (lines.length != 2 || label.length > maxLabelLength) return false;
+    final [title, start] = lines;
+    return title.trim().isNotEmpty && _target(.countdown, start) == start;
+  }
+
+  /// Whether [label] names [people] people, each on a line of their own,
+  /// within [maxLabelLength].
+  static bool _isCrewLabel(String label, int people) {
+    final lines = label.split('\n');
+    return label.length <= maxLabelLength &&
+        lines.length == people &&
+        lines.every((line) => line.trim().isNotEmpty);
+  }
+
   /// Whether [label] is one line of text within [maxLabelLength].
   static bool _isOneLine(String label) =>
       label.trim().isNotEmpty &&
@@ -404,6 +493,34 @@ class VideoStickerRegion extends Equatable {
         !dTag.contains(RegExp(r'[\u0000-\u001f\u007f]'));
   }
 
+  /// Whether [value] is the address of a time-based calendar event,
+  /// `31923:<pubkey>:<d>`, the way an RSVP names its event.
+  static bool isCalendarEventAddress(String value) {
+    final parts = value.split(':');
+    if (parts.length < 3 || value.length > maxVideoAddressLength) return false;
+    final dTag = parts.skip(2).join(':');
+    return parts[0] == '31923' &&
+        NostrHexUtils.isValidPubkey(parts[1]) &&
+        dTag.isNotEmpty &&
+        !dTag.contains(RegExp(r'[\u0000-\u001f\u007f]'));
+  }
+
+  /// Whether [value] is the address of a video list, `30005:<pubkey>:<d>`,
+  /// the way a playlist names its list, with the pubkey in lowercase.
+  static bool isVideoListAddress(String value) {
+    final parts = value.split(':');
+    if (parts.length < 3 || value.length > maxVideoAddressLength) return false;
+    final dTag = parts.skip(2).join(':');
+    return parts[0] == videoListKind &&
+        NostrHexUtils.isValidPubkey(parts[1]) &&
+        parts[1] == parts[1].toLowerCase() &&
+        dTag.isNotEmpty &&
+        !dTag.contains(RegExp(r'[\u0000-\u001f\u007f]'));
+  }
+
+  /// The kind of a NIP-51 video list, the only one a playlist opens.
+  static const String videoListKind = '30005';
+
   /// The kinds of the addressable videos a prompt's chain can start with.
   static const Set<String> _videoKinds = {'34235', '34236'};
 
@@ -418,7 +535,11 @@ class VideoStickerRegion extends Equatable {
   /// and the year 10000, a reply only to an event id, a poll, quiz or slider
   /// by its event id, and otherwise by nothing, meaning no vote, a prompt by
   /// the address of its chain's first video, or by nothing when it is that
-  /// video, and a question or a replies sticker always by nothing.
+  /// video, a question or a replies sticker always by nothing, an RSVP by
+  /// the address of its calendar event, or by nothing before that is
+  /// published, a playlist only by the address of a video list, its pubkey
+  /// lowercased, and a crew only by [minCrewSize] to [maxCrewSize] different
+  /// pubkeys.
   static String? _target(VideoStickerKind kind, String raw) {
     final value = raw.trim();
     switch (kind) {
@@ -477,6 +598,27 @@ class VideoStickerRegion extends Equatable {
         return isVideoAddress(value) ? value : null;
       case VideoStickerKind.question || VideoStickerKind.replies:
         return '';
+      case VideoStickerKind.rsvp:
+        if (value.isEmpty) return '';
+        return isCalendarEventAddress(value) ? value : null;
+      case VideoStickerKind.crew:
+        final pubkeys = value.toLowerCase().split(RegExp(r'\s+'));
+        if (pubkeys.length < minCrewSize ||
+            pubkeys.length > maxCrewSize ||
+            pubkeys.toSet().length != pubkeys.length ||
+            !pubkeys.every(NostrHexUtils.isValidPubkey)) {
+          return null;
+        }
+        return pubkeys.join(' ');
+      case VideoStickerKind.playlist:
+        final parts = value.split(':');
+        if (parts.length < 3) return null;
+        final address = [
+          parts[0],
+          parts[1].toLowerCase(),
+          ...parts.skip(2),
+        ].join(':');
+        return isVideoListAddress(address) ? address : null;
     }
   }
 

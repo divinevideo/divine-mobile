@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
@@ -31,13 +32,18 @@ part 'video_editor_effects_state.dart';
 /// video's music, from what [syncBeatSource] last said plays.
 class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     with CloseGuardedEmit<VideoEditorEffectsState> {
+  ///
+  /// A new date stamp is written in [dateStampLayout], the creator's
+  /// locale's, once [syncBeatSource] says which day the video was recorded on.
   VideoEditorEffectsCubit({
     String Function()? createId,
     int Function()? createSeed,
     VideoEditorBeatResolver? beatResolver,
+    DateStampLayout dateStampLayout = DateStampLayout.yearMonthDayDashes,
   }) : _createId = createId ?? _uniqueId,
        _createSeed = createSeed ?? _randomSeed,
        _beatResolver = beatResolver ?? VideoEditorBeatResolver(),
+       _dateStampLayout = dateStampLayout,
        super(const VideoEditorEffectsState());
 
   /// The intensity an effect other than an intro or outro starts at when it
@@ -52,6 +58,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   final String Function() _createId;
   final int Function() _createSeed;
   final VideoEditorBeatResolver _beatResolver;
+  final DateStampLayout _dateStampLayout;
 
   static const _uuid = Uuid();
 
@@ -71,15 +78,23 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
-  /// of effects on the beat come from.
+  /// of effects on the beat come from, and the day its first clip was
+  /// recorded on, which a new date stamp shows.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
     final videoEnd = timelineMap.loopPoint;
+    final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
+        dateStamp: recordedAt == null
+            ? null
+            : DateStampDefaults(
+                day: dateStampDayOf(recordedAt.toLocal()),
+                layout: _dateStampLayout,
+              ),
         beatInput: VideoEditorBeatInput(
           parts: beatSourceFor(
             sounds: sounds,
@@ -239,15 +254,15 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   ///
   /// A new effect is added over the whole video, an intro at the start of it
   /// and an outro at its end (see [defaultVideoEffectWindow]); an edited one
-  /// keeps its place in the list, and its window while it stays the same kind
-  /// of effect. An effect turned into an intro, an outro or one over the
-  /// whole video is placed as a new one of that kind would be. A new effect
-  /// with nothing picked adds nothing, and an edited one dialed down to no
-  /// intensity is removed, except an intro or outro, whose intensity shapes
-  /// its look. A flashing effect replaces other flashing effects in its
-  /// window, and an effect that reads earlier frames other such effects (see
-  /// [withoutExclusiveOverlaps]); `replaced` names the group whose effects it
-  /// replaced, for the UI to explain.
+  /// keeps its place in the list, its fades where the new type can fade, and
+  /// its window while it stays the same kind of effect. An effect turned into
+  /// an intro, an outro or one over the whole video is placed as a new one of
+  /// that kind would be. A new effect with nothing picked adds nothing, and an
+  /// edited one dialed down to no intensity is removed, except an intro or
+  /// outro, whose intensity shapes its look. A flashing effect replaces other
+  /// flashing effects in its window, and an effect that reads earlier frames
+  /// other such effects (see [withoutExclusiveOverlaps]); `replaced` names the
+  /// group whose effects it replaced, for the UI to explain.
   ({List<EditorVideoEffect> effects, EditorEffectExclusiveGroup? replaced})
   confirm() {
     final selection = state.selection;
@@ -286,7 +301,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           endTime: keepsWindow ? entry.endTime : picked.endTime,
           onBeat: picked.onBeat,
           settings: settings,
-        ),
+        ).withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut),
       );
     }
     if (committedId == null && picked != null) {

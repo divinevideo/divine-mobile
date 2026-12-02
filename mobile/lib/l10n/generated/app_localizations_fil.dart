@@ -1759,6 +1759,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Baka nabura na, wala sa abot, o nakatago dahil sa mga setting mo.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Nasira ang local data mo';
 
   @override
@@ -2025,6 +2035,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Playlist sticker, binubuksan ang $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Mention sticker, binubuksan ang profile';
 
@@ -2049,6 +2064,16 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Reply sticker, binubuksan ang sinasagot ng video na ito';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crew sticker, ipinapakita kung sino ang nasa video na ito';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Nasa video na ito';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Walang maipapakita rito.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2078,6 +2103,52 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Oras na! Kakatapos lang ng countdown na na-save mo.';
+
+  @override
+  String get videoStickerRsvpButton => 'Sasama ako';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Kasama ka';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ang sasama',
+      one: '$count ang sasama',
+      zero: 'Mauna ka na',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ang sasama';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Sasama ako: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Mag-sign in para sabihing sasama ka.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Hindi available sa account mo ang pagsali sa mga event.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Hindi naipadala. Subukan ulit.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Kasama ka na! Ire-remind ka namin pag nagsimula na.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Magsisimula na. Sinabi mong sasama ka.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Tamang sagot';
@@ -3673,6 +3744,23 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Hindi available ang sign-in option na ito sa device na ito.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'I-check ang email mo';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Nag-email kami sa\'yo ng code para makumpirma na sa\'yo ang address na ito. Ilagay ito para matapos ang pag-sign in. Valid ito nang 5 minuto.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Magpatuloy';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Hindi gumana ang code o expired na ito. I-check ulit, o bumalik at magsimula ulit.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8288,6 +8376,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi makakapag-post ang account mo ng question sticker, dahil dumarating ang mga sagot bilang private message. Alisin ito, saka mag-post ulit.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Hindi makakapag-post ang account mo ng event sticker. Alisin ito, saka mag-post ulit.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Hindi kaya ng device mo na i-export nang sabay-sabay ang ganito karaming na-detach na clip. Ibalik ang ilan sa timeline at subukan ulit.';
 
@@ -9444,6 +9536,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Camera settings';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Level';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Nagpapakita ng linyang nagiging berde kapag tuwid ang camera';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exposure';
 
   @override
@@ -9456,6 +9558,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Pare-pareho ang liwanag sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Low-light boost';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
@@ -9501,11 +9610,37 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gumagana lang sa Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Awtomatiko';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Ang camera ang pipili ng mic';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikropono ng telepono';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'May kable';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, mas mababa ang kalidad ng recording';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'I-reset lahat';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Babalik sa auto ang lahat kapag nag-flip ka ng camera o isinara mo ito.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Babalik sa auto ang exposure, focus at white balance kapag nag-flip ka ng camera o isinara mo ito.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Estabilisasyon';
@@ -9833,6 +9968,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D Glasses';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handheld Screen';
 
   @override
   String get videoEditorEffectRiso => 'Riso Print';
@@ -10285,6 +10426,24 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Haba ng alon';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Kumikislap na REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tatak ng petsa';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Petsa';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Madilim na kulay';
 
   @override
   String get videoEditorEffectSettingStrength => 'Lakas';
@@ -11700,6 +11859,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Itakda ang fade in at fade out ng napiling sound';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Itakda ang fade in at fade out ng napiling effect';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in at fade out';
 
   @override
@@ -12251,6 +12414,56 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mamemention sila sa post mo at makakatanggap ng notification.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first at $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count pa',
+      one: '+$count pa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Migo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Magdagdag ng tao';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Alisin si $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'I-drag para baguhin ang pagkakasunod-sunod ng $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Magdagdag ng hindi bababa sa dalawang tao.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Hanggang dito lang ang kaya ng isang sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Mamemention silang lahat sa post mo at makakatanggap ng notification.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Mag-type ng hashtag';
 
   @override
@@ -12278,6 +12491,27 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'Hindi pa ito web address.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Lahat ng recipe ko';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Pamagat';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Pumili ng isa sa mga public list mo. I-tap ng viewers ang sticker para buksan ito.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Wala ka pang public list. Lalabas dito ang mga list na ginawa mong public sa profile mo.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Hindi nakikita ng viewers ang mga private list. Gawing public ang isa sa profile mo para mapili ito rito.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';
 
   @override
@@ -12297,6 +12531,19 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Lumipas na ang oras na \'yan. Pumili ng bago.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Sasama ako';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skate session';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Anong meron?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Puwedeng sabihin ng viewers na sasama sila at makakuha ng reminder pag nagsimula na.';
 
   @override
   String get videoEditorSocialStickerReply => 'Reply';

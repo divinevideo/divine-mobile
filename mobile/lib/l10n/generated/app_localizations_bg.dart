@@ -1789,6 +1789,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Може да е изтрито, да е извън обсега ни или да е скрито от твоите настройки.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Локалните ти данни се повредиха';
 
   @override
@@ -2057,6 +2067,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Стикер с плейлист, отваря $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Стикер със споменаване, отваря профила';
 
@@ -2080,6 +2095,16 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Стикер с отговор, отваря това, на което отговаря видеото';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Стикер с компания, показва кой е във видеото';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Във видеото';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Тук няма кого да покажем.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2110,6 +2135,51 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Време е! Обратното броене, което запази, току-що приключи.';
+
+  @override
+  String get videoStickerRsvpButton => 'Идвам';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Идваш';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count идват',
+      one: '$count идва',
+      zero: 'Още никой',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count идват';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Идвам: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'Влез в профила си, за да кажеш, че идваш.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Включването в събития не е достъпно за профила ти.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Не беше изпратено. Опитай отново.';
+
+  @override
+  String get videoStickerRsvpJoined => 'Идваш! Ще ти напомним, когато започне.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Започва сега. Каза, че идваш.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Верен отговор';
@@ -3708,6 +3778,23 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Този начин за вход не е наличен на това устройство.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Провери имейла си';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Току-що ти изпратихме код по имейл, за да потвърдим, че адресът е твой. Въведи го, за да завършиш влизането. Валиден е 5 минути.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Код';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Продължи';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Кодът не става или е изтекъл. Провери го или се върни и започни отначало.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8315,6 +8402,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Профилът ти не може да публикува стикер с въпрос, защото отговорите идват като лични съобщения. Премахни го и публикувай отново.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Профилът ти не може да публикува стикер за събитие. Премахни го и публикувай отново.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Устройството ти не може да експортира толкова много откачени клипове наведнъж. Върни няколко на времевата линия и опитай пак.';
 
@@ -9460,6 +9551,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Настройки на камерата';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Визьор';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Показва линия, която става зелена, когато камерата е изправена';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Експозиция';
 
   @override
@@ -9472,6 +9573,14 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Запазва яркостта еднаква от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Усилване при слаба светлина';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Изсветлява тъмни сцени, но там видеото може да накъсва';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Фокус';
@@ -9518,11 +9627,37 @@ class AppLocalizationsBg extends AppLocalizations {
       'Само с Авто';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Микрофон';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Автоматично';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Камерата избира микрофона';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Микрофон на телефона';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Кабелен';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, записва с по-ниско качество';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Нулирай всичко';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Всичко се връща на Авто, когато обърнеш камерата или я затвориш.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Експозицията, фокусът и балансът на бялото се връщат на Авто, когато обърнеш камерата или я затвориш.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Стабилизация';
@@ -9853,6 +9988,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D очила';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Видеокамера';
+
+  @override
+  String get videoEditorEffectHandheld => 'Екран на джобна конзола';
 
   @override
   String get videoEditorEffectRiso => 'Ризограф';
@@ -10305,6 +10446,24 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Дължина на вълната';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Мигащ REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Печат с дата';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Дата';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Формат';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Светъл нюанс';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Тъмен нюанс';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';
@@ -11712,6 +11871,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задаване на плавно усилване и заглушаване за избрания звук';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Задаване на плавно появяване и изчезване за избрания ефект';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Плавно усилване и заглушаване';
 
   @override
@@ -12272,6 +12435,55 @@ class AppLocalizationsBg extends AppLocalizations {
       'Споменат е в публикацията ти и получава известие.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Компания';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first и $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count души',
+      one: '+$count човек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Мария';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Иван';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Добави човек';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Премахни $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Плъзни, за да пренаредиш $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Добави поне двама души.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Повече хора не се събират в един стикер.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Всички на него са споменати в публикацията ти и получават известие.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Въведи хаштаг';
 
   @override
@@ -12299,6 +12511,27 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'Това още не е уеб адрес.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Плейлист';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Всичките ми рецепти';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Заглавие';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Избери един от публичните си списъци. Зрителите докосват стикера, за да го отворят.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Още няма публични списъци. Тук се появяват списъците, които направиш публични в профила си.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Зрителите не виждат частните списъци. Направи един от тях публичен в профила си, за да го избереш тук.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Интерактивни';
 
   @override
@@ -12317,6 +12550,19 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Този момент мина. Избери нов.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Ще дойда';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Скейт сесия';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Какво ще се случва?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Зрителите могат да кажат, че ще дойдат, и да получат напомняне, когато започне.';
 
   @override
   String get videoEditorSocialStickerReply => 'Отговор';

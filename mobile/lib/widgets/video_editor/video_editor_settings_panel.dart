@@ -1,10 +1,13 @@
 // ABOUTME: The settings panel the effects and filter editors show in their
 // ABOUTME: bottom bar: a header, cards of settings and their controls.
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoDatePicker, CupertinoDatePickerMode, DatePickerDateOrder;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
@@ -161,6 +164,7 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
                 key: ValueKey(setting.key),
                 setting: setting,
                 value: values[setting.key] ?? setting.defaultParam,
+                values: values,
                 onChanged: (value) => onChanged(setting.key, value),
                 onShuffle: onShuffle == null
                     ? null
@@ -247,6 +251,12 @@ String effectSettingLabel(
   EffectSettingLabel.vignette => l10n.videoEditorEffectSettingVignette,
   EffectSettingLabel.tempo => l10n.videoEditorEffectSettingTempo,
   EffectSettingLabel.wavelength => l10n.videoEditorEffectSettingWavelength,
+  EffectSettingLabel.recLight => l10n.videoEditorEffectSettingRecLight,
+  EffectSettingLabel.dateStamp => l10n.videoEditorEffectSettingDateStamp,
+  EffectSettingLabel.date => l10n.videoEditorEffectSettingDate,
+  EffectSettingLabel.dateFormat => l10n.videoEditorEffectSettingDateFormat,
+  EffectSettingLabel.lightShade => l10n.videoEditorEffectSettingLightShade,
+  EffectSettingLabel.darkShade => l10n.videoEditorEffectSettingDarkShade,
   EffectSettingLabel.brightness => l10n.videoEditorTuneBrightness,
   EffectSettingLabel.contrast => l10n.videoEditorTuneContrast,
   EffectSettingLabel.saturation => l10n.videoEditorTuneSaturation,
@@ -266,16 +276,20 @@ String effectSettingLabel(
 };
 
 /// The control of one [setting] at [value], as it is stored: a slider, a
-/// colour row, a switch, a row of options or a shuffle button.
+/// colour row, a switch, a row of options, a shuffle button, a date wheel or
+/// a row of ways to write a date.
 ///
 /// [onChanged] gets the new value as it is stored; [onShuffle] runs when a
-/// shuffle button is tapped.
+/// shuffle button is tapped. [values] holds the other settings of the same
+/// effect, by key: a row of ways to write a date shows each with the date
+/// stored under [EffectSettingKeys.date].
 class VideoEditorSettingControl extends StatelessWidget {
   const VideoEditorSettingControl({
     required this.setting,
     required this.value,
     required this.onChanged,
     this.onShuffle,
+    this.values = const {},
     super.key,
   });
 
@@ -283,6 +297,13 @@ class VideoEditorSettingControl extends StatelessWidget {
   final Object value;
   final ValueChanged<Object> onChanged;
   final VoidCallback? onShuffle;
+  final EffectSettingValues values;
+
+  /// The keys a date and the way it is written are stored under, which
+  /// each control reads the other from; the catalog's
+  /// `EffectSettingKeys.date` and `EffectSettingKeys.dateFormat`.
+  static const _dateKey = 'date';
+  static const _dateFormatKey = 'dateFormat';
 
   @override
   Widget build(BuildContext context) {
@@ -330,7 +351,36 @@ class VideoEditorSettingControl extends StatelessWidget {
         padding: padding,
         child: _ChoiceControl(
           label: label,
-          choices: choice.choices,
+          choices: [
+            for (final option in choice.choices)
+              (
+                value: option.value,
+                label: effectSettingLabel(l10n, option.label),
+              ),
+          ],
+          selected: value as int,
+          onChanged: onChanged,
+        ),
+      ),
+      EffectDateSetting() => _DateControl(
+        label: label,
+        day: value as int,
+        order: switch (values[_dateFormatKey]) {
+          final int index when index < DateStampLayout.values.length =>
+            DateStampLayout.values[index].order,
+          _ => null,
+        },
+        onChanged: onChanged,
+      ),
+      EffectDateFormatSetting() => Padding(
+        padding: padding,
+        child: _ChoiceControl(
+          label: label,
+          choices: [
+            for (final layout in DateStampLayout.values)
+              if (layout.text(values[_dateKey] as int? ?? 0) case final sample?)
+                (value: layout.index, label: sample),
+          ],
           selected: value as int,
           onChanged: onChanged,
         ),
@@ -409,13 +459,14 @@ class _ChoiceControl extends StatelessWidget {
   });
 
   final String label;
-  final List<EffectChoice> choices;
+
+  /// The options, each the value it stores and what it is called.
+  final List<({int value, String label})> choices;
   final int selected;
   final ValueChanged<int> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final colors = context.vineColors;
     return Column(
       crossAxisAlignment: .start,
@@ -435,11 +486,10 @@ class _ChoiceControl extends StatelessWidget {
               AnimationPickerChip(
                 selected: choice.value == selected,
                 onTap: () => onChanged(choice.value),
-                semanticLabel:
-                    '$label: ${effectSettingLabel(l10n, choice.label)}',
+                semanticLabel: '$label: ${choice.label}',
                 child: ExcludeSemantics(
                   child: Text(
-                    effectSettingLabel(l10n, choice.label),
+                    choice.label,
                     maxLines: 1,
                     style: VineTheme.labelMediumFont(
                       color: choice.value == selected
@@ -450,6 +500,97 @@ class _ChoiceControl extends StatelessWidget {
                 ),
               ),
           ],
+        ),
+      ],
+    );
+  }
+}
+
+/// A labelled wheel to pick a day on, between [minDateStampDay] and
+/// [maxDateStampDay], its columns in [order] when it is set and in the
+/// locale's order otherwise.
+///
+/// The wheel reads its start only once, so it starts over when [day] changes
+/// from outside, as a reset does, but not while it is turned.
+class _DateControl extends StatefulWidget {
+  const _DateControl({
+    required this.label,
+    required this.day,
+    required this.order,
+    required this.onChanged,
+  });
+
+  final String label;
+
+  /// The day, as [dateStampDayOf] gives it; one that is none shows today.
+  final int day;
+
+  final DateStampOrder? order;
+
+  final ValueChanged<Object> onChanged;
+
+  @override
+  State<_DateControl> createState() => _DateControlState();
+}
+
+class _DateControlState extends State<_DateControl> {
+  /// The day the wheel last reported.
+  int? _turnedTo;
+
+  /// Bumped to start the wheel over.
+  int _start = 0;
+
+  @override
+  void didUpdateWidget(_DateControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.day != oldWidget.day && widget.day != _turnedTo) _start++;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final today = DateTime.now();
+    final shown =
+        dateStampDateOf(widget.day) ??
+        DateTime(today.year, today.month, today.day);
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: const .symmetric(horizontal: 16),
+            child: Text(
+              widget.label,
+              style: VineTheme.bodyMediumFont(color: colors.onSurface),
+            ),
+          ),
+        ),
+        Semantics(
+          label: widget.label,
+          container: true,
+          child: SizedBox(
+            height: 160,
+            child: CupertinoDatePicker(
+              key: ValueKey((_start, widget.order)),
+              mode: CupertinoDatePickerMode.date,
+              dateOrder: switch (widget.order) {
+                DateStampOrder.dayMonthYear => DatePickerDateOrder.dmy,
+                DateStampOrder.monthDayYear => DatePickerDateOrder.mdy,
+                DateStampOrder.yearMonthDay => DatePickerDateOrder.ymd,
+                null => null,
+              },
+              initialDateTime: shown,
+              minimumDate: dateStampDateOf(minDateStampDay),
+              maximumDate: dateStampDateOf(maxDateStampDay),
+              backgroundColor: colors.surfaceContainer,
+              onDateTimeChanged: (date) {
+                final day = dateStampDayOf(date);
+                _turnedTo = day;
+                widget.onChanged(day);
+              },
+            ),
+          ),
         ),
       ],
     );

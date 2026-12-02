@@ -17,6 +17,7 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
     #if os(iOS)
     private var volumeKeyHandler: VolumeKeyHandler?
     private var watchRemoteLink: WatchRemoteLink?
+    private var gravityStreamHandler: GravityStreamHandler?
 
     /// Called on the main queue with the recorder state an Apple Watch remote
     /// can show (`RemoteRecorderState.toMap`), or `nil` when the recorder is
@@ -42,6 +43,13 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         registrar.addMethodCallDelegate(instance, channel: channel)
 
         #if os(iOS)
+        // The viewfinder level. The handler starts the motion sensors only
+        // while Dart listens.
+        let gravityStreamHandler = GravityStreamHandler()
+        FlutterEventChannel(name: "divine_camera/gravity", binaryMessenger: messenger)
+            .setStreamHandler(gravityStreamHandler)
+        instance.gravityStreamHandler = gravityStreamHandler
+
         // Up from launch so a Watch still showing a recorder from a previous
         // run of the app learns that it is gone.
         let watchRemoteLink = WatchRemoteLink(
@@ -168,7 +176,8 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         "initializeCamera", "disposeCamera", "switchCamera",
         "startRecording", "stopRecording", "pausePreview", "resumePreview",
         "setFlashMode", "setRemoteRecordControlEnabled",
-        "setVideoStabilizationMode", "setDualCameraEnabled",
+        "setVideoStabilizationMode", "setDualCameraEnabled", "setLowLightBoostEnabled",
+        "setAudioInput",
     ]
 
     private static func logLifecycleCall(_ call: FlutterMethodCall) {
@@ -280,6 +289,29 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             let lens = args["lens"] as? String ?? "back"
             switchCamera(lens: lens, result: result)
             
+        case "getAudioInputs":
+            result(cameraController?.getAudioInputs() ?? [])
+
+        case "setAudioInput":
+            let args = call.arguments as? [String: Any] ?? [:]
+            guard let controller = cameraController else {
+                result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+                return
+            }
+            controller.setAudioInput(args["id"] as? String) { applied in
+                result(applied)
+            }
+
+        case "setLowLightBoostEnabled":
+            let args = call.arguments as? [String: Any] ?? [:]
+            let enabled = args["enabled"] as? Bool ?? false
+            guard let controller = cameraController else {
+                result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+                return
+            }
+            // Camera state with the boost the camera can do, nil without one.
+            result(controller.setLowLightBoostEnabled(enabled))
+
         case "setDualCameraEnabled":
             let args = call.arguments as? [String: Any] ?? [:]
             let enabled = args["enabled"] as? Bool ?? false

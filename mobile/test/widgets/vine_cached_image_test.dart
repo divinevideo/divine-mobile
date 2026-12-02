@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show SynchronousFuture;
@@ -5,9 +6,24 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
 class _FakeImageCache extends Mock implements MediaCacheManager {}
+
+class _PendingImage extends ImageProvider<_PendingImage> {
+  final ready = Completer<ImageInfo>();
+
+  @override
+  Future<_PendingImage> obtainKey(ImageConfiguration config) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(
+    _PendingImage key,
+    ImageDecoderCallback decode,
+  ) => OneFrameImageStreamCompleter(ready.future);
+}
 
 Widget _deadErrorBuilder(BuildContext context, String url, Object error) {
   return const Text('dead-render', textDirection: TextDirection.ltr);
@@ -75,6 +91,137 @@ void main() {
             authHeaders: any(named: 'authHeaders'),
           ),
         );
+      },
+    );
+
+    testWidgets(
+      'keeps a loaded resize visible and clears it when the URL changes',
+      (tester) async {
+        final original = _PendingImage();
+        final resized = _PendingImage();
+        final replacement = _PendingImage();
+        Widget subject(String url, _PendingImage provider) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: VineCachedImage(
+            imageUrl: url,
+            retainOnResize: true,
+            imageProviderBuilder: (_) => provider,
+          ),
+        );
+        ui.Image frame() {
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder)
+              .drawColor(const Color(0xff33aa44), ui.BlendMode.src);
+          final picture = recorder.endRecording();
+          try {
+            return picture.toImageSync(8, 8);
+          } finally {
+            picture.dispose();
+          }
+        }
+
+        final old = frame();
+        final next = frame();
+        addTearDown(old.dispose);
+        addTearDown(next.dispose);
+        ui.Image? visible() =>
+            tester.widget<RawImage>(find.byType(RawImage)).image;
+
+        await tester.pumpWidget(subject(testUrl, original));
+        original.ready.complete(ImageInfo(image: old.clone()));
+        await tester.pumpAndSettle();
+        expect(visible()!.isCloneOf(old), isTrue);
+        await tester.pumpWidget(subject(testUrl, resized));
+        expect(visible()!.isCloneOf(old), isTrue);
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          1,
+        );
+
+        await tester.pumpWidget(
+          subject('https://example.com/replacement.jpg', replacement),
+        );
+        expect(visible(), isNull);
+        // A new URL fades in from scratch instead of inheriting the old one.
+        expect(
+          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+          0,
+        );
+        replacement.ready.complete(ImageInfo(image: next.clone()));
+        await tester.pumpAndSettle();
+        resized.ready.complete(ImageInfo(image: old.clone()));
+        await tester.pump();
+        expect(visible()!.isCloneOf(next), isTrue);
+      },
+    );
+
+    testWidgets(
+      'hands the size-capped provider to its provider builder',
+      (tester) async {
+        final cache = _FakeImageCache();
+        when(
+          () => cache.getFileFromCache(any()),
+        ).thenAnswer((_) => Completer<Never>().future);
+        debugImageCacheOverride = cache;
+        addTearDown(() => debugImageCacheOverride = null);
+        ImageProvider<Object>? received;
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VineCachedImage(
+              imageUrl: 'https://example.com/capped-poster.jpg',
+              memCacheWidth: 96,
+              memCacheHeight: 48,
+              resizePolicy: ResizeImagePolicy.fit,
+              imageProviderBuilder: (sized) => received = sized,
+            ),
+          ),
+        );
+
+        expect(
+          received,
+          isA<ResizeImage>()
+              .having((image) => image.width, 'width', 96)
+              .having((image) => image.height, 'height', 48)
+              .having((image) => image.policy, 'policy', ResizeImagePolicy.fit),
+        );
+      },
+    );
+
+    testWidgets(
+      'does not refetch a failed image when its provider builder is rebuilt',
+      (tester) async {
+        const url = 'https://example.com/failed-poster.jpg';
+        final cache = _FakeImageCache();
+        when(
+          () => cache.getFileFromCache(any()),
+        ).thenAnswer((_) async => throw StateError('poster missing'));
+        debugImageCacheOverride = cache;
+        addTearDown(() => debugImageCacheOverride = null);
+
+        // A new closure on every build, as BlurredVideoBackdrop passes one.
+        Widget subject(Size band) => Directionality(
+          textDirection: TextDirection.ltr,
+          child: VineCachedImage(
+            imageUrl: url,
+            imageProviderBuilder: (sized) =>
+                BakedPosterImage(sized, band, 8, 8),
+            errorWidget: _deadErrorBuilder,
+          ),
+        );
+
+        await tester.pumpWidget(subject(const Size(100, 40)));
+        await tester.pump();
+        expect(find.text('dead-render'), findsOneWidget);
+
+        for (var rebuild = 0; rebuild < 3; rebuild++) {
+          await tester.pumpWidget(subject(const Size(100, 40)));
+          await tester.pump();
+        }
+
+        expect(find.text('dead-render'), findsOneWidget);
+        verify(() => cache.getFileFromCache(any())).called(1);
       },
     );
 

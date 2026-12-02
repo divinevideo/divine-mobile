@@ -1,10 +1,42 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
+import 'package:media_cache/media_cache.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_feed_item/baked_poster_image.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_metadata/metadata_hero_corners.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+
+import 'poster_fixtures.dart';
+
+class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
+
+/// A centred box whose size follows [size], so a test can resize a backdrop
+/// that is already on screen.
+Widget _resizable(ValueListenable<Size> size, Widget child) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: Center(
+    child: ValueListenableBuilder<Size>(
+      valueListenable: size,
+      builder: (_, value, _) => SizedBox.fromSize(size: value, child: child),
+    ),
+  ),
+);
+
+/// Images drawn through the decode-time bake; web never takes that path.
+Finder _bakedPosters() => find.byWidgetPredicate(
+  (widget) => widget is Image && widget.image is BakedPosterImage,
+);
 
 void main() {
   group(BlurredVideoBackdrop, () {
@@ -34,15 +66,21 @@ void main() {
       );
     }
 
-    testWidgets('renders $ClipRect wrapping $ImageFiltered', (tester) async {
+    testWidgets('renders the baked network poster without live filter layers', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildWidget());
 
-      expect(find.byType(ClipRect), findsOneWidget);
-      expect(find.byType(ImageFiltered), findsOneWidget);
+      expect(
+        tester.widget<Image>(find.byType(Image)).image,
+        isA<BakedPosterImage>(),
+      );
+      expect(find.byType(ImageFiltered), findsNothing);
     });
 
     testWidgets(
-      'omits $ImageFiltered and dims poster when useRuntimeBlur is false',
+      'dims the network poster without baking it when useRuntimeBlur is '
+      'false',
       (tester) async {
         await tester.pumpWidget(
           WidgetsApp(
@@ -60,10 +98,55 @@ void main() {
           ),
         );
 
+        final poster = tester.widget<VineCachedImage>(
+          find.byType(VineCachedImage),
+        );
+        expect(poster.imageProviderBuilder, isNull);
+        expect(poster.fit, BoxFit.cover);
+        expect(_bakedPosters(), findsNothing);
         expect(find.byType(ClipRect), findsOneWidget);
-        expect(find.byType(ImageFiltered), findsNothing);
         final opacity = tester.widget<Opacity>(find.byType(Opacity));
         expect(opacity.opacity, equals(0.25));
+      },
+    );
+
+    testWidgets(
+      'dims the local poster file without baking it when useRuntimeBlur is '
+      'false',
+      (tester) async {
+        await tester.pumpWidget(
+          WidgetsApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            color: const Color(0xFF000000),
+            builder: (_, _) => const SizedBox(
+              width: 400,
+              height: 800,
+              child: BlurredVideoBackdrop(
+                filePath: '/tmp/poster.jpg',
+                useRuntimeBlur: false,
+              ),
+            ),
+          ),
+        );
+
+        final poster = tester.widget<ClipThumbnailImage>(
+          find.byType(ClipThumbnailImage),
+        );
+        expect(poster.path, '/tmp/poster.jpg');
+        expect(poster.fit, BoxFit.cover);
+        expect(_bakedPosters(), findsNothing);
+        expect(
+          tester
+              .widget<Opacity>(
+                find.ancestor(
+                  of: find.byType(ClipThumbnailImage),
+                  matching: find.byType(Opacity),
+                ),
+              )
+              .opacity,
+          equals(0.25),
+        );
       },
     );
 
@@ -74,7 +157,7 @@ void main() {
           buildWidget(videoAspectRatio: 1, useRuntimeBlur: false),
         );
 
-        expect(find.byType(ImageFiltered), findsNothing);
+        expect(_bakedPosters(), findsNothing);
         final opacities = tester.widgetList<Opacity>(find.byType(Opacity));
         expect(opacities.map((o) => o.opacity), equals([0.25, 0.25]));
       },
@@ -91,7 +174,7 @@ void main() {
         );
         expect(display.blurhash, equals(testBlurhash));
         expect(display.opacity, equals(0.5));
-        // The runtime-blur fallback (and its saveLayers) must not mount.
+        // The poster fallback must not mount.
         expect(find.byType(ImageFiltered), findsNothing);
         expect(find.byType(Opacity), findsNothing);
         expect(find.byType(VineCachedImage), findsNothing);
@@ -99,12 +182,15 @@ void main() {
     );
 
     testWidgets(
-      'falls back to the runtime blur when blurhash is empty',
+      'falls back to the baked poster when blurhash is empty',
       (tester) async {
         await tester.pumpWidget(buildWidget(blurhash: ''));
 
         expect(find.byType(BlurhashDisplay), findsNothing);
-        expect(find.byType(ImageFiltered), findsOneWidget);
+        expect(
+          tester.widget<Image>(find.byType(Image)).image,
+          isA<BakedPosterImage>(),
+        );
       },
     );
 
@@ -168,12 +254,21 @@ void main() {
           ),
         );
 
-        final image = tester.widget<ClipThumbnailImage>(
-          find.byType(ClipThumbnailImage),
+        final image = tester.widget<Image>(find.byType(Image));
+        final poster = image.image as BakedPosterImage;
+        final sized = poster.source as ResizeImage;
+        expect((sized.imageProvider as FileImage).file.path, '/tmp/poster.jpg');
+        expect(sized.policy, ResizeImagePolicy.fit);
+        expect(image.excludeFromSemantics, isTrue);
+        expect(
+          image.errorBuilder!(
+            tester.element(find.byType(Image)),
+            Exception(),
+            null,
+          ),
+          isA<SizedBox>(),
         );
-        expect(image.path, equals('/tmp/poster.jpg'));
-        expect(image.fit, equals(BoxFit.cover));
-        expect(find.byType(ImageFiltered), findsOneWidget);
+        expect(find.byType(ImageFiltered), findsNothing);
         expect(find.byType(VineCachedImage), findsNothing);
       },
     );
@@ -210,7 +305,7 @@ void main() {
           find.descendant(
             of: find.byType(BlurredVideoBackdrop),
             matching: find.ancestor(
-              of: find.byType(ImageFiltered),
+              of: find.byType(VineCachedImage),
               matching: find.byType(RepaintBoundary),
             ),
           ),
@@ -247,15 +342,14 @@ void main() {
       },
     );
 
-    testWidgets('uses $BoxFit cover with half opacity', (tester) async {
+    testWidgets('fills the band with the baked crop without a live opacity', (
+      tester,
+    ) async {
       await tester.pumpWidget(buildWidget());
-
-      final image = tester.widget<VineCachedImage>(
-        find.byType(VineCachedImage),
-      );
-      expect(image.fit, equals(BoxFit.cover));
-      final opacity = tester.widget<Opacity>(find.byType(Opacity));
-      expect(opacity.opacity, equals(0.5));
+      final image = tester.widget<Image>(find.byType(Image));
+      expect(image.image, isA<BakedPosterImage>());
+      expect(image.fit, BoxFit.fill);
+      expect(find.byType(Opacity), findsNothing);
     });
 
     testWidgets('errorWidget renders $SizedBox shrink when image fails', (
@@ -278,14 +372,353 @@ void main() {
       expect(box.height, equals(0));
     });
 
+    group('settled poster size', () {
+      const first = Size(360, 550);
+      const second = Size(480, 590);
+
+      BakedPosterImage provider(WidgetTester tester) =>
+          tester.widget<Image>(find.byType(Image)).image as BakedPosterImage;
+
+      ui.Image? visible(WidgetTester tester) =>
+          tester.widget<RawImage>(find.byType(RawImage)).image;
+
+      testWidgets(
+        'keeps the file bitmap through a resize, then bakes the held size',
+        (tester) async {
+          final data = (await tester.runAsync(stripedPosterPng))!;
+          final dir = Directory.systemTemp.createTempSync('settle-poster-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final file = File('${dir.path}/poster.png')..writeAsBytesSync(data);
+          final loaded = (await tester.runAsync(
+            () => readFirstFrame(
+              BakedPosterImage(
+                ResizeImage(
+                  FileImage(file),
+                  width: 96,
+                  height: 96,
+                  policy: ResizeImagePolicy.fit,
+                ),
+                first,
+                96,
+                96,
+              ).resolve(ImageConfiguration.empty),
+            ),
+          ))!;
+          addTearDown(loaded.dispose);
+          final box = ValueNotifier(first);
+          addTearDown(box.dispose);
+
+          await tester.pumpWidget(
+            _resizable(box, BlurredVideoBackdrop(filePath: file.path)),
+          );
+          await tester.pump();
+          expect(provider(tester).layout, first);
+          expect(visible(tester)!.isCloneOf(loaded.image), isTrue);
+
+          box.value = second;
+          await tester.pump();
+          expect(provider(tester).layout, first);
+
+          await tester.pump();
+          await tester.pump();
+          expect(provider(tester).layout, second);
+          // The new bake is still decoding: the old pixels stay up meanwhile.
+          expect(visible(tester)!.isCloneOf(loaded.image), isTrue);
+        },
+      );
+
+      testWidgets(
+        'keeps the network bitmap through a resize, then bakes the held size',
+        (tester) async {
+          const url = 'https://example.com/settle-poster.jpg';
+          final cache = _MockMediaCacheManager();
+          // The resized bake never finishes loading in this test.
+          when(
+            () => cache.getFileFromCache(any()),
+          ).thenAnswer((_) => Completer<Never>().future);
+          debugImageCacheOverride = cache;
+          addTearDown(() => debugImageCacheOverride = null);
+
+          final recorder = ui.PictureRecorder();
+          ui.Canvas(recorder).drawColor(
+            const Color(0xff336699),
+            ui.BlendMode.src,
+          );
+          final picture = recorder.endRecording();
+          final baked = picture.toImageSync(8, 8);
+          picture.dispose();
+          final firstKey = await BakedPosterImage(
+            ResizeImage(
+              MediaCacheImageProvider(url, cacheManager: cache),
+              width: 96,
+              height: 96,
+              policy: ResizeImagePolicy.fit,
+            ),
+            first,
+            96,
+            96,
+          ).obtainKey(ImageConfiguration.empty);
+          PaintingBinding.instance.imageCache.putIfAbsent(
+            firstKey,
+            () => OneFrameImageStreamCompleter(
+              SynchronousFuture<ImageInfo>(ImageInfo(image: baked.clone())),
+            ),
+          );
+          addTearDown(() {
+            PaintingBinding.instance.imageCache.evict(firstKey);
+            baked.dispose();
+          });
+          final box = ValueNotifier(first);
+          addTearDown(box.dispose);
+
+          await tester.pumpWidget(
+            _resizable(box, const BlurredVideoBackdrop(url: url)),
+          );
+          expect(provider(tester).layout, first);
+          expect(visible(tester)!.isCloneOf(baked), isTrue);
+
+          box.value = second;
+          await tester.pump();
+          expect(provider(tester).layout, first);
+
+          await tester.pump();
+          await tester.pump();
+          expect(provider(tester).layout, second);
+          expect(visible(tester)!.isCloneOf(baked), isTrue);
+        },
+      );
+
+      testWidgets(
+        'new letterbox bars gain opacity during the metadata Hero flight',
+        (tester) async {
+          final bytes = (await tester.runAsync(stripedPosterPng))!;
+          final dir = Directory.systemTemp.createTempSync('emerging-bars-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final file = File('${dir.path}/poster.png')..writeAsBytesSync(bytes);
+          final bakes = [<BakedPosterImage>{}, <BakedPosterImage>{}];
+
+          Widget hero(Size size) => Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Hero(
+                tag: 'metadata-preview',
+                createRectTween: (begin, end) =>
+                    RectTween(begin: begin, end: end),
+                flightShuttleBuilder: (_, animation, _, _, to) =>
+                    MetadataHeroCorners(
+                      animation: animation,
+                      destinationBorderRadius: BorderRadius.zero,
+                      child: (to.widget as Hero).child,
+                    ),
+                child: BlurredVideoBackdrop(
+                  filePath: file.path,
+                  videoAspectRatio: 4 / 3,
+                ),
+              ),
+            ),
+          );
+          Future<void> fly(
+            Future<void> Function(Finder bars, double height) sample,
+          ) async {
+            final nav = GlobalKey<NavigatorState>();
+            await tester.pumpWidget(
+              MaterialApp(
+                navigatorKey: nav,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: hero(const Size(300, 225)),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(_bakedPosters(), findsNothing);
+            nav.currentState!.push<void>(
+              PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => hero(const Size(480, 590)),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            final shuttle = find.byType(MetadataHeroCorners);
+            final bars = find.descendant(
+              of: shuttle,
+              matching: _bakedPosters(),
+            );
+            for (var frame = 0; frame < 18; frame++) {
+              await tester.pump(const Duration(milliseconds: 16));
+              expect(bars, findsNWidgets(2));
+              await sample(bars, tester.getSize(bars.first).height);
+            }
+            await tester.pumpAndSettle();
+            await tester.pumpWidget(const SizedBox.shrink());
+          }
+
+          // Discover the requested crops, then warm those exact keys for replay.
+          // Disk/decoder scheduling cannot move a pixel observation to a later frame.
+          await fly((bars, _) async {
+            for (final (index, image)
+                in tester.widgetList<Image>(bars).indexed) {
+              bakes[index].add(image.image as BakedPosterImage);
+            }
+          });
+          await tester.runAsync(() async {
+            for (final bake in {...bakes.first, ...bakes.last}) {
+              await bake.evict();
+              (await readFirstFrame(bake.resolve(ImageConfiguration.empty)))
+                  .dispose();
+            }
+          });
+          final samples = <({double height, int alpha})>[];
+          await fly((bars, height) async {
+            final rasters = find.descendant(
+              of: bars,
+              matching: find.byType(RawImage),
+            );
+            for (final raw in tester.widgetList<RawImage>(rasters)) {
+              final bitmap = raw.image!;
+              final rgba = (await tester.runAsync(bitmap.toByteData))!;
+              final centre =
+                  (bitmap.height ~/ 2 * bitmap.width + bitmap.width ~/ 2) * 4;
+              samples.add((height: height, alpha: rgba.getUint8(centre + 3)));
+            }
+          });
+          expect(samples, hasLength(36));
+          expect(samples.first.height, inExclusiveRange(0, 1));
+          expect(samples.last.height, greaterThan(110));
+          for (final (:height, :alpha) in samples) {
+            if (height < 1) expect(alpha, lessThan(8));
+            if (height >= 60) expect(alpha, greaterThan(80));
+            if (height >= 110) expect(alpha, greaterThan(110));
+          }
+          for (final barBakes in bakes) {
+            // Initial bitmap plus at most six growing-band replacements.
+            expect(barBakes.length, lessThanOrEqualTo(7));
+          }
+        },
+      );
+
+      testWidgets(
+        'a loaded metadata Hero stretches its current poster throughout its flight',
+        (tester) async {
+          final data = (await tester.runAsync(stripedPosterPng))!;
+          final dir = Directory.systemTemp.createTempSync('metadata-poster-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final path = File('${dir.path}/poster.png')..writeAsBytesSync(data);
+          BakedPosterImage at(Size band) => BakedPosterImage(
+            ResizeImage(
+              FileImage(path),
+              width: 96,
+              height: 96,
+              policy: ResizeImagePolicy.fit,
+            ),
+            band,
+            96,
+            96,
+          );
+          final initial = at(const Size(360, 140));
+          final destination = at(const Size(480, 115));
+          final finalFrame = (await tester.runAsync(
+            () => readFirstFrame(destination.resolve(ImageConfiguration.empty)),
+          ))!;
+          addTearDown(finalFrame.dispose);
+          final source = ValueNotifier(path.path);
+          addTearDown(source.dispose);
+          final loaded = (await tester.runAsync(
+            () => readFirstFrame(initial.resolve(ImageConfiguration.empty)),
+          ))!;
+          addTearDown(loaded.dispose);
+          final nav = GlobalKey<NavigatorState>();
+          Widget hero(Size size) => Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: Hero(
+                tag: 'metadata-preview',
+                flightShuttleBuilder: (_, animation, _, _, to) =>
+                    MetadataHeroCorners(
+                      animation: animation,
+                      destinationBorderRadius: BorderRadius.zero,
+                      child: (to.widget as Hero).child,
+                    ),
+                child: ValueListenableBuilder<String>(
+                  valueListenable: source,
+                  builder: (_, file, _) => BlurredVideoBackdrop(
+                    filePath: file,
+                    videoAspectRatio: 4 / 3,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              navigatorKey: nav,
+              home: hero(const Size(360, 550)),
+            ),
+          );
+          await tester.pumpAndSettle();
+          nav.currentState!.push<void>(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => hero(const Size(480, 590)),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          final shuttle = find.byType(MetadataHeroCorners);
+          final bar = find
+              .descendant(of: shuttle, matching: find.byType(Image))
+              .first;
+          final bitmap = find
+              .descendant(of: shuttle, matching: find.byType(RawImage))
+              .first;
+          BakedPosterImage provider() =>
+              tester.widget<Image>(bar).image as BakedPosterImage;
+          final flightStart = provider();
+          expect(flightStart.layout, initial.layout);
+          await tester.pump();
+          expect(
+            tester.widget<RawImage>(bitmap).image!.isCloneOf(loaded.image),
+            isTrue,
+          );
+          final widths = <double>{};
+          final bakes = <Size>{};
+          for (var frame = 0; frame < 10; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            widths.add(tester.getSize(shuttle).width);
+            bakes.add(provider().layout);
+            expect(
+              tester.widget<RawImage>(bitmap).image?.isCloneOf(loaded.image),
+              isTrue,
+            );
+          }
+          expect(widths, hasLength(10));
+          expect(bakes, {flightStart.layout});
+          await tester.pumpAndSettle();
+          final target =
+              tester.widget<Image>(find.byType(Image).first).image
+                  as BakedPosterImage;
+          expect(target.layout, destination.layout);
+          ui.Image? visible() =>
+              tester.widget<RawImage>(find.byType(RawImage).first).image;
+          expect(visible()!.isCloneOf(finalFrame.image), isTrue);
+          source.value = '${dir.path}/replacement.png';
+          await tester.pump();
+          expect(visible(), isNull);
+        },
+      );
+    });
+
     group('letterbox bands', () {
       testWidgets('uses one paint boundary per blurred poster band', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget(videoAspectRatio: 1));
 
-        expect(find.byType(ImageFiltered), findsNWidgets(2));
-        for (final blur in find.byType(ImageFiltered).evaluate()) {
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(find.byType(Opacity), findsNothing);
+        final posters = find.byType(VineCachedImage);
+        expect(posters, findsNWidgets(2));
+        for (final blur in posters.evaluate()) {
           var boundaries = 0;
           blur.visitAncestorElements((element) {
             if (element.widget is RepaintBoundary) boundaries++;

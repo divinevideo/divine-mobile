@@ -63,7 +63,8 @@ class ListAttributionChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                DivineIcon(
+                ShadowedDivineIcon(
+                  shadows: const [],
                   icon: DivineIconName.playlist,
                   size: 14,
                   color: context.vineColors.accentPositive,

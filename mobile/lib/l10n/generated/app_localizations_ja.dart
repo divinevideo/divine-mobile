@@ -1611,6 +1611,16 @@ class AppLocalizationsJa extends AppLocalizations {
       '削除されたか、こちらから届かないか、設定で非表示になっているのかもしれません。';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'ローカルデータが壊れちゃった';
 
   @override
@@ -1871,6 +1881,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'プレイリストステッカー、$title を開きます';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'メンションステッカー、プロフィールを開きます';
 
   @override
@@ -1891,6 +1906,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoStickerReplySemanticLabel => '返信ステッカー、この動画の返信先を開きます';
+
+  @override
+  String get videoStickerCrewSemanticLabel => '仲間ステッカー、この動画に出ている人を表示します';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'この動画に出ている人';
+
+  @override
+  String get videoStickerCrewSheetEmpty => '表示できる人はいません。';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -1918,6 +1942,49 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoStickerCountdownReminderBody => '時間です！保存したカウントダウンが終了しました。';
+
+  @override
+  String get videoStickerRsvpButton => '参加します';
+
+  @override
+  String get videoStickerRsvpGoingButton => '参加予定';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加予定',
+      one: '$count人が参加予定',
+      zero: 'まだ参加者はいません',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count人が参加予定';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '参加します: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '参加を表明するにはログインしてください。';
+
+  @override
+  String get videoStickerRsvpUnavailable => 'このアカウントではイベントに参加できません。';
+
+  @override
+  String get videoStickerRsvpFailed => '送信できませんでした。もう一度お試しください。';
+
+  @override
+  String get videoStickerRsvpJoined => '参加予定に登録しました。開始時にお知らせします。';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'まもなく開始です。参加を表明しています。';
 
   @override
   String get videoStickerQuizRightAnswer => '正解';
@@ -3430,6 +3497,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get authSocialSignInUnavailable => 'このサインイン方法はこのデバイスでは利用できません。';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'メールを確認してください';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'このメールアドレスがあなたのものであることを確認するため、コードをお送りしました。コードを入力してサインインを完了してください。有効期限は5分です。';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'コード';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '続ける';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'コードが正しくないか、有効期限が切れています。確認するか、戻ってやり直してください。';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -7815,6 +7899,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'このアカウントでは質問ステッカーを投稿できないよ。回答はプライベートメッセージで届くから。ステッカーを外してから、もう一回投稿してみて。';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'このアカウントではイベントステッカーを投稿できないよ。ステッカーを外してから、もう一回投稿してみて。';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'この端末では、切り離したクリップをこれほど多く同時に書き出せません。いくつかをタイムラインに戻してから、もう一度お試しください。';
 
@@ -8911,6 +8999,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'カメラ設定';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水準器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'カメラがまっすぐになると緑色に変わる線を表示します';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '露出';
 
   @override
@@ -8921,6 +9019,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => 'クリップ間で明るさを一定に保ちます';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '低照度ブースト';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
@@ -8964,10 +9069,36 @@ class AppLocalizationsJa extends AppLocalizations {
       '自動のときのみ使えます';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自動';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'カメラがマイクを選びます';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'スマホのマイク';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有線';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'Bluetooth（録音品質が下がります）';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'すべてリセット';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => 'カメラを反転するか閉じると、すべて自動に戻ります。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'カメラを反転するか閉じると、露出・フォーカス・ホワイトバランスは自動に戻ります。';
 
   @override
   String get videoRecorderStabilizationLabel => '手ぶれ補正';
@@ -9292,6 +9423,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3Dメガネ';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ビデオカメラ';
+
+  @override
+  String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
 
   @override
   String get videoEditorEffectRiso => 'リソグラフ';
@@ -9740,6 +9877,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波長';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '点滅するREC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日付表示';
+
+  @override
+  String get videoEditorEffectSettingDate => '日付';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '明るい色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '暗い色';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';
@@ -11072,6 +11227,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '選択したサウンドのフェードイン・アウトを設定';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '選択したエフェクトのフェードイン・アウトを設定';
+
+  @override
   String get videoEditorFadeSheetTitle => 'フェードイン・アウト';
 
   @override
@@ -11597,6 +11755,53 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorSocialStickerMentionNote => '投稿でメンションされ、通知が届きます。';
 
   @override
+  String get videoEditorSocialStickerCrew => '仲間';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$firstと$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ほか$count人',
+      one: 'ほか$count人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ハナ';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ソラ';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'メンバーを追加';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameを外す';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'ドラッグして $name を並べ替え';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '2人以上追加してください。';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '1つのステッカーにはこれ以上追加できません。';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '全員が投稿でメンションされ、通知が届きます。';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'ハッシュタグを入力';
 
   @override
@@ -11621,6 +11826,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'まだウェブアドレスではありません。';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'プレイリスト';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'わたしのレシピ集';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'タイトル';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      '公開リストを1つ選んでください。視聴者がステッカーをタップすると、そのリストが開きます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '公開リストはまだありません。プロフィールで公開にしたリストがここに表示されます。';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '非公開リストは視聴者に表示されません。ここで選ぶには、プロフィールでリストを公開にしてください。';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'インタラクティブ';
 
   @override
@@ -11639,6 +11865,19 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'その日時は過ぎています。新しい日時を選んでください。';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '参加';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'スケートセッション';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'イベント名';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      '視聴者は参加を表明でき、開始時にリマインダーを受け取れます。';
 
   @override
   String get videoEditorSocialStickerReply => '返信';

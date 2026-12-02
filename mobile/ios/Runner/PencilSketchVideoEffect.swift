@@ -15,16 +15,19 @@ import pro_video_editor
 /// the picture turns into the sketch), `density` (0.5–2: how close together the
 /// hatching lies, as a share of the default) and `outline` (0–2: how dark the
 /// outlines are, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class PencilSketchVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.pencilSketch"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let density: Double
   private let outline: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     density = Self.readNumber(params, "density", fallback: 1, in: 0.5...2)
     outline = Self.readNumber(params, "outline", fallback: 1, in: 0...2)
     super.init(function: Self.function, source: Self.source)
@@ -39,7 +42,8 @@ final class PencilSketchVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [density, outline] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [density, outline] : nil
   }
 
   static let function = "divinePencilSketch"

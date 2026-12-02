@@ -12,9 +12,11 @@ import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraLensMetadata,
         CameraPictureCapabilities,
         CameraPictureSettings,
+        DeviceGravity,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -284,6 +286,11 @@ class VideoRecorderBloc
     on<VideoRecorderRemoteStateRefreshRequested>(
       (event, emit) => _syncRemoteRecorder(state),
     );
+    on<VideoRecorderLibraryChanged>(
+      (event, emit) => emit(
+        state.copyWith(libraryRevision: state.libraryRevision + 1),
+      ),
+    );
     on<VideoRecorderFlashToggled>(_onFlashToggled);
     on<VideoRecorderAspectRatioToggled>(_onAspectRatioToggled);
     on<VideoRecorderAspectRatioSet>(_onAspectRatioSet);
@@ -336,6 +343,15 @@ class VideoRecorderBloc
     on<VideoRecorderResetRequested>(_onResetRequested);
     on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
+    on<VideoRecorderLevelChanged>(_onLevelChanged);
+    on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
+    on<VideoRecorderLowLightBoostChanged>(_onLowLightBoostChanged);
+    // One microphone request at a time: a refused choice rolls back to the
+    // one before it, which must be what the camera actually holds.
+    on<VideoRecorderAudioInputSelected>(
+      _onAudioInputSelected,
+      transformer: sequential(),
+    );
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
@@ -433,6 +449,9 @@ class VideoRecorderBloc
   bool _isClosing = false;
   Future<void>? _closeFuture;
 
+  /// Keeps an interrupted start canceled after initialization unlocks recording.
+  int _recordingNavigationRevision = 0;
+
   /// Set while [_reconcileDualCamera] runs. A second caller leaves the work
   /// to it, since it checks the mode and mask again after every rebuild.
   bool _isReconcilingDualCamera = false;
@@ -457,6 +476,19 @@ class VideoRecorderBloc
   bool _remotePreviewReady = true;
   int _lifecycleRevision = 0;
   bool _isAppForeground = true;
+
+  /// SharedPreferences key for the viewfinder level's on/off choice.
+  static const levelEnabledPrefsKey = 'camera_level_enabled';
+
+  /// SharedPreferences key for the low-light boost's on/off choice.
+  static const lowLightBoostPrefsKey = 'camera_low_light_boost_enabled';
+
+  /// The keys above that belong to this device, not to an account: an
+  /// account switch leaves the camera as it was.
+  static const List<String> deviceScopedPrefsKeys = [
+    levelEnabledPrefsKey,
+    lowLightBoostPrefsKey,
+  ];
 
   /// How long the zoom ruler stays visible after the last pinch activity
   /// before the auto-hide timer clears it.
@@ -705,6 +737,13 @@ class VideoRecorderBloc
       );
     }
 
+    emit(
+      state.copyWith(
+        showLevel: prefs.getBool(levelEnabledPrefsKey) ?? false,
+        isLowLightBoostEnabled: prefs.getBool(lowLightBoostPrefsKey) ?? false,
+      ),
+    );
+
     // A completed assemble leaves status at `ready` until it navigates to the
     // editor; backing out re-inits without a mode change, so nothing above
     // clears it and `_emitCameraSync` preserves it — the capture guard would
@@ -806,6 +845,16 @@ class VideoRecorderBloc
           pictureCapabilities: _cameraService.pictureCapabilities,
         ),
       );
+    }
+    // A new camera starts without the boost; it keeps the choice for every
+    // lens from here on, including one that cannot boost yet.
+    if (state.isLowLightBoostEnabled) {
+      await _applyLowLightBoost(emit);
+    }
+    // The editor and library round trip release the camera, and the new one
+    // starts on the camera's own pick.
+    if (state.selectedAudioInputId case final id?) {
+      await _audioInputSelection?.setAudioInput(id);
     }
 
     // A mode switched to while the camera was starting could not reach it,
@@ -1345,6 +1394,7 @@ class VideoRecorderBloc
     required Duration remainingDuration,
     required bool shouldRunCountdown,
   }) async {
+    final navigationRevision = _recordingNavigationRevision;
     emit(
       state.copyWith(
         isStartingRecording: true,
@@ -1360,7 +1410,10 @@ class VideoRecorderBloc
     final cancellation = _reactionStartCancellation =
         _reactionRecordingOwner == null ? null : Completer<void>();
     bool shouldAbortStart() =>
-        isClosed || _isClosing || cancellation?.isCompleted == true;
+        isClosed ||
+        _isClosing ||
+        navigationRevision != _recordingNavigationRevision ||
+        cancellation?.isCompleted == true;
 
     if (shouldRunCountdown) {
       final seconds = state.timerDuration.duration.inSeconds;
@@ -1433,21 +1486,6 @@ class VideoRecorderBloc
       return;
     }
 
-    if (state.recordingLockedForNavigation) {
-      // Navigation released (or is releasing) the camera before the native
-      // start ran — abort to idle instead of recording on a camera that is
-      // about to be torn down.
-      trace.aborted();
-      emit(
-        state.copyWith(
-          isStartingRecording: false,
-          pendingStopAfterStart: false,
-          recordingState: VideoRecorderState.idle,
-        ),
-      );
-      return;
-    }
-
     await trace.measure(.soundPrep, _prepareSoundForPlayback);
     if (shouldAbortStart()) {
       _finishCancelledStart(emit, trace);
@@ -1461,7 +1499,13 @@ class VideoRecorderBloc
         ? null
         : Completer<void>();
     try {
-      await _startNativeRecording(emit, trace, clipManager, remainingDuration);
+      await _startNativeRecording(
+        emit,
+        trace,
+        clipManager,
+        remainingDuration,
+        navigationRevision: navigationRevision,
+      );
     } finally {
       if (!state.hasRecordingInFlight) camera?.releaseRetainedCapture();
       pendingStart?.complete();
@@ -1473,8 +1517,9 @@ class VideoRecorderBloc
     Emitter<VideoRecorderBlocState> emit,
     RecordingStartTrace trace,
     ClipManagerNotifier clipManager,
-    Duration remainingDuration,
-  ) async {
+    Duration remainingDuration, {
+    required int navigationRevision,
+  }) async {
     emit(state.copyWith(recordingState: VideoRecorderState.recording));
 
     Log.info(
@@ -1491,7 +1536,7 @@ class VideoRecorderBloc
       ),
     );
 
-    if (state.recordingLockedForNavigation) {
+    if (navigationRevision != _recordingNavigationRevision) {
       // The camera was released for navigation while the native start was in
       // flight. Don't latch a recording the user can never stop.
       trace.aborted();
@@ -1509,7 +1554,7 @@ class VideoRecorderBloc
       );
       _onRecordingStarted?.call(state.recorderMode);
       await trace.measure(.wakelock, WakelockPlus.enable);
-      if (state.recordingLockedForNavigation) {
+      if (navigationRevision != _recordingNavigationRevision) {
         // Navigation locked during the wakelock-enable await, after the native
         // session started. Abort with the same teardown as the in-flight guard
         // above rather than arm a clip manager (60fps timer + stopwatch) that
@@ -2251,13 +2296,16 @@ class VideoRecorderBloc
   /// Aborts a native recording session the navigation lock landed on while a
   /// start was still in flight: best-effort stops + discards the just-started
   /// session (when [sessionStarted]) and returns to idle. Shared by the two
-  /// lock guards in [_onRecordingStartRequested] — after the native start
+  /// revision checks in [_startNativeRecording] — after the native start
   /// returns and after the wakelock-enable await — so neither latches a
   /// recording the user can never stop.
   Future<void> _abortInFlightStartForLock(
     Emitter<VideoRecorderBlocState> emit, {
     required bool sessionStarted,
   }) async {
+    // Enable may have completed after navigation already released the lock.
+    // Release again before camera teardown, which can itself fail or stall.
+    await _disableWakelockSafely();
     if (sessionStarted) {
       final video = await _cameraService.stopRecording();
       if (video != null) {
@@ -2494,12 +2542,10 @@ class VideoRecorderBloc
     emit(state.copyWith(showZoomIndicator: false, isPinchActive: false));
   }
 
-  void _onRecordingLockedForNavigation(
+  Future<void> _onRecordingLockedForNavigation(
     VideoRecorderRecordingLockedForNavigation event,
     Emitter<VideoRecorderBlocState> emit,
-  ) {
-    _lockRecordingForNavigation(emit);
-  }
+  ) => _lockRecordingForNavigation(emit);
 
   void _onEditorNavigationStarted(
     VideoRecorderEditorNavigationStarted event,
@@ -2528,7 +2574,7 @@ class VideoRecorderBloc
       // Idempotent with VideoRecorderRecordingLockedForNavigation (which the
       // View dispatches first, before the push transition). Re-asserting here
       // keeps the recorder safe even if only the pause event is dispatched.
-      _lockRecordingForNavigation(emit);
+      await _lockRecordingForNavigation(emit);
       await _cameraService.dispose();
     } finally {
       final completion = event.completion;
@@ -2541,10 +2587,13 @@ class VideoRecorderBloc
   /// Locks recording for a navigation push: sets the lock, detaches the remote
   /// (volume / Bluetooth) trigger, and resets any in-flight / active recording
   /// to idle so a trigger that raced the navigation can't leave a recording the
-  /// user can never stop. Runs synchronously while the camera is still live —
-  /// the dispose (if any) happens after — so it never races the native start.
+  /// user can never stop. Sets the lock synchronously, then releases the
+  /// wakelock for an active or pending take.
   /// The lock is cleared on the next [VideoRecorderInitializeRequested].
-  void _lockRecordingForNavigation(Emitter<VideoRecorderBlocState> emit) {
+  Future<void> _lockRecordingForNavigation(
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    _recordingNavigationRevision++;
     _cameraService.setOnRemoteRecordTrigger(null);
     _stopIntervalCapture(emit);
     if (state.isRecording || state.isStartingRecording) {
@@ -2560,6 +2609,7 @@ class VideoRecorderBloc
           pendingStopAfterStart: false,
         ),
       );
+      await _disableWakelockSafely();
     } else {
       emit(state.copyWith(recordingLockedForNavigation: true));
     }
@@ -2627,6 +2677,11 @@ class VideoRecorderBloc
       await _readVideoEditor().resetForRecorderMode(
         keepAutosavedDraft: keepAutosavedDraft,
       );
+      // Dropping the autosaved session deletes the clips only it held, which
+      // the library lists.
+      if (!keepAutosavedDraft) {
+        emit(state.copyWith(libraryRevision: state.libraryRevision + 1));
+      }
     }
 
     Log.debug(
@@ -2684,6 +2739,9 @@ class VideoRecorderBloc
         // A reset leaves native remote control as it is, so the sheets that
         // paused it still need their resumes to count.
         remoteRecordPauseCount: state.remoteRecordPauseCount,
+        // Only a library change moves the revision, or a reset would read
+        // as one.
+        libraryRevision: state.libraryRevision,
       ),
     );
   }
@@ -2797,6 +2855,15 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(_kGridLinesEnabledKey, enabled);
   }
 
+  Future<void> _onLevelChanged(
+    VideoRecorderLevelChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.enabled == state.showLevel) return;
+    emit(state.copyWith(showLevel: event.enabled));
+    await _readSharedPreferences().setBool(levelEnabledPrefsKey, event.enabled);
+  }
+
   void _onActionRailToggled(
     VideoRecorderActionRailToggled event,
     Emitter<VideoRecorderBlocState> emit,
@@ -2824,7 +2891,72 @@ class VideoRecorderBloc
         pictureCapabilities: _cameraService.pictureCapabilities,
       ),
     );
+    await _refreshAudioInputs(emit);
   }
+
+  /// Lists the microphones connected now. A chosen one that was unplugged
+  /// goes back to the camera's pick, which the camera already fell back to.
+  Future<void> _refreshAudioInputs(Emitter<VideoRecorderBlocState> emit) async {
+    final selection = _audioInputSelection;
+    if (selection == null) return;
+    final inputs = await selection.getAudioInputs();
+    final selected = state.selectedAudioInputId;
+    final isGone = selected != null && !inputs.any((i) => i.id == selected);
+    if (isGone) {
+      await selection.setAudioInput(null);
+    }
+    emit(
+      state.copyWith(
+        audioInputs: inputs,
+        clearSelectedAudioInputId: isGone,
+      ),
+    );
+  }
+
+  Future<void> _onAudioInputSelected(
+    VideoRecorderAudioInputSelected event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.id == state.selectedAudioInputId) return;
+    await _selectAudioInput(emit, event.id);
+  }
+
+  Future<void> _selectAudioInput(
+    Emitter<VideoRecorderBlocState> emit,
+    String? id,
+  ) async {
+    final selection = _audioInputSelection;
+    if (selection == null) return;
+    final previous = state.selectedAudioInputId;
+    emit(
+      state.copyWith(
+        selectedAudioInputId: id,
+        clearSelectedAudioInputId: id == null,
+      ),
+    );
+    if (await selection.setAudioInput(id)) return;
+    Log.warning(
+      '⚠️ Failed to choose the microphone: ${id ?? 'automatic'}',
+      name: 'VideoRecorderBloc',
+      category: LogCategory.video,
+    );
+    // A settings refresh dropped this microphone while it was pending.
+    if (state.selectedAudioInputId != id) return;
+    // The camera kept the previous microphone, so the page shows it again
+    // and a second tap on the same row can retry.
+    emit(
+      state.copyWith(
+        selectedAudioInputId: previous,
+        clearSelectedAudioInputId: previous == null,
+      ),
+    );
+  }
+
+  /// The camera's microphone choice, or null when it has none.
+  AudioInputSelection? get _audioInputSelection => switch (_cameraService) {
+    final AudioInputSelection selection => selection,
+    _ => null,
+  };
 
   void _onCameraSettingsClosed(
     VideoRecorderCameraSettingsClosed event,
@@ -2836,15 +2968,76 @@ class VideoRecorderBloc
   Future<void> _onPictureSettingsChanged(
     VideoRecorderPictureSettingsChanged event,
     Emitter<VideoRecorderBlocState> emit,
+  ) => _applyPictureSettings(emit, event.settings);
+
+  Future<void> _onCameraSettingsReset(
+    VideoRecorderCameraSettingsReset event,
+    Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (event.settings == state.pictureSettings) return;
+    // Through the microphone queue, so a choice tapped before Reset cannot
+    // land after it.
+    add(const VideoRecorderAudioInputSelected(null));
+    if (state.showLevel) {
+      emit(state.copyWith(showLevel: false));
+      await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
+    }
+    if (state.isLowLightBoostEnabled) {
+      await _setLowLightBoost(emit, enabled: false);
+    }
+    await _applyPictureSettings(emit, const CameraPictureSettings());
+  }
+
+  Future<void> _onLowLightBoostChanged(
+    VideoRecorderLowLightBoostChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.enabled == state.isLowLightBoostEnabled) return;
+    await _setLowLightBoost(emit, enabled: event.enabled);
+  }
+
+  /// Remembers the low-light boost choice and hands it to the camera.
+  Future<void> _setLowLightBoost(
+    Emitter<VideoRecorderBlocState> emit, {
+    required bool enabled,
+  }) async {
+    emit(state.copyWith(isLowLightBoostEnabled: enabled));
+    await _readSharedPreferences().setBool(lowLightBoostPrefsKey, enabled);
+    await _applyLowLightBoost(emit);
+  }
+
+  /// Hands the low-light boost choice to the camera and shows what the camera
+  /// in use supports afterwards.
+  Future<void> _applyLowLightBoost(Emitter<VideoRecorderBlocState> emit) async {
+    final control = switch (_cameraService) {
+      final LowLightBoostControl control => control,
+      _ => null,
+    };
+    if (control == null) return;
+    final enabled = state.isLowLightBoostEnabled;
+    if (!await control.setLowLightBoostEnabled(enabled: enabled)) {
+      Log.warning(
+        '⚠️ Failed to set the low-light boost: $enabled',
+        name: 'VideoRecorderBloc',
+        category: LogCategory.video,
+      );
+    }
+    emit(
+      state.copyWith(pictureCapabilities: _cameraService.pictureCapabilities),
+    );
+  }
+
+  Future<void> _applyPictureSettings(
+    Emitter<VideoRecorderBlocState> emit,
+    CameraPictureSettings settings,
+  ) async {
+    if (settings == state.pictureSettings) return;
     // Show the value right away so the slider follows the finger; the
     // camera's applied value replaces it below.
-    emit(state.copyWith(pictureSettings: event.settings));
-    final success = await _cameraService.setPictureSettings(event.settings);
+    emit(state.copyWith(pictureSettings: settings));
+    final success = await _cameraService.setPictureSettings(settings);
     if (!success) {
       Log.warning(
-        '⚠️ Failed to apply picture settings: ${event.settings}',
+        '⚠️ Failed to apply picture settings: $settings',
         name: 'VideoRecorderBloc',
         category: LogCategory.video,
       );
@@ -3495,11 +3688,11 @@ class VideoRecorderBloc
   /// Only the rebuild count, aspect ratio, recorder mode (with the mode Upload
   /// was entered from), overlay and grid toggles, the open or folded capture
   /// rail, the timer setting, the take in flight, the navigation lock and the
-  /// editor navigation in progress, the remote record pause, the stop-motion
-  /// session and interval loop, the chroma-key setup, the dual-camera choice
-  /// and window placement, (while initialized) the screen flash and (while
-  /// released) the picture settings carry over; flash resets to `off` and
-  /// every other field to its default.
+  /// editor navigation in progress, the remote record pause, the library
+  /// revision, the stop-motion session and interval loop, the chroma-key setup,
+  /// the dual-camera choice and window placement, (while initialized) the
+  /// screen flash and (while released) the picture settings carry over; flash
+  /// resets to `off` and every other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it
@@ -3561,9 +3754,14 @@ class VideoRecorderBloc
             ? _cameraService.pictureSettings
             : state.pictureSettings,
         pictureCapabilities: _cameraService.pictureCapabilities,
+        isLevelSupported: _isLevelSupported,
+        showLevel: state.showLevel,
+        isLowLightBoostEnabled: state.isLowLightBoostEnabled,
+        audioInputs: state.audioInputs,
+        selectedAudioInputId: state.selectedAudioInputId,
         isCameraSettingsOpen:
             state.isCameraSettingsOpen &&
-            _cameraService.pictureCapabilities.hasAny,
+            (_cameraService.pictureCapabilities.hasAny || _isLevelSupported),
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,
@@ -3583,6 +3781,7 @@ class VideoRecorderBloc
         // A sheet that paused remote control can be open across the re-sync
         // that initialize emits, and stays paused until it closes.
         remoteRecordPauseCount: state.remoteRecordPauseCount,
+        libraryRevision: state.libraryRevision,
         // Preserve the in-progress stop-motion capture session: a camera-field
         // re-sync must not wipe already-captured frames, or the session would
         // split into several one-frame recordings (and lose frames on
@@ -3693,6 +3892,22 @@ class VideoRecorderBloc
     final CameraMobileService camera when _reactionRecordingOwner != null =>
       camera,
     _ => null,
+  };
+
+  /// Whether the camera service can read the motion sensors the viewfinder
+  /// level needs.
+  bool get _isLevelSupported => switch (_cameraService) {
+    final CameraLevelSensor sensor => sensor.isLevelSupported,
+    _ => false,
+  };
+
+  /// The direction of gravity relative to the screen for the viewfinder
+  /// level, while listened to. Empty where [VideoRecorderBlocState
+  /// .isLevelSupported] is false.
+  Stream<DeviceGravity> get gravityUpdates => switch (_cameraService) {
+    final CameraLevelSensor sensor when sensor.isLevelSupported =>
+      sensor.gravityUpdates,
+    _ => const Stream.empty(),
   };
 
   /// The camera's dual-camera capture, or null when it has none.

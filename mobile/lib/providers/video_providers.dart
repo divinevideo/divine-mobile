@@ -358,6 +358,9 @@ VideoEventPublisher videoEventPublisher(Ref ref) {
     // hand over that instance. Reading `ref` here would throw for a publish
     // still in flight on the instance that rebuild replaced.
     videosRepositoryGetter: () => videosRepository,
+    // ref.read at call time, not watch, for the same reason as
+    // soundSyncRepositoryGetter: this keepAlive provider must not rebuild.
+    rsvpRepositoryGetter: () => ref.read(rsvpRepositoryProvider),
   );
 }
 

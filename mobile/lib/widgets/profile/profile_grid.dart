@@ -27,6 +27,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/profile_tab_index_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/active_tab_bar_view.dart';
 import 'package:openvine/widgets/profile/profile_banner_layer.dart';
 import 'package:openvine/widgets/profile/profile_collabs_grid.dart';
 import 'package:openvine/widgets/profile/profile_comments_grid.dart';
@@ -136,6 +137,8 @@ class ProfileGridView extends ConsumerStatefulWidget {
 
 class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     with TickerProviderStateMixin, ReducedMotionTabControllerMixin {
+  final _avatarLightbox = ValueNotifier<PageRoute<void>?>(null);
+
   void _runDetached(Future<void> operation, String description) {
     runDetached(
       operation,
@@ -617,6 +620,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
   @override
   void dispose() {
+    _avatarLightbox.dispose();
     widget.refreshNotifier?.removeListener(_onRefreshRequested);
     _observeCancellation(
       _likedRefreshSub?.cancel(),
@@ -956,7 +960,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
             : context.vineColors.surfaceContainerHigh,
         child: NotificationListener<Notification>(
           onNotification: _onTabScrollNotification,
-          child: TabBarView(
+          child: ActiveTabBarView(
             controller: tabController,
             children: [
               for (final kind in _tabKinds)
@@ -993,34 +997,37 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 // Profile Header (GlobalKey for measuring height)
                 SliverToBoxAdapter(
-                  child: Stack(
-                    key: _headerSliverKey,
-                    children: [
-                      ProfileBannerLayer(
-                        userIdHex: widget.userIdHex,
-                        isOwnProfile: widget.isOwnProfile,
-                        profile: widget.profile,
-                      ),
-                      ProfileHeaderWidget(
-                        key: _headerKey,
-                        userIdHex: widget.userIdHex,
-                        isOwnProfile: widget.isOwnProfile,
-                        videoCount: widget.videos.length,
-                        profile: widget.profile,
-                        profileStats: widget.profileStats,
-                        onEditProfile: widget.onEditProfile,
-                        onBack: widget.onBack,
-                        onMore: widget.onMore,
-                        displayNameHint: widget.displayNameHint,
-                        avatarUrlHint: widget.avatarUrlHint,
-                        displayName: widget.displayName,
-                        onOpenClips: widget.onOpenClips,
-                        onMessageUser: widget.onMessageUser,
-                        isMessageRestricted: widget.isMessageRestricted,
-                        onShareProfile: widget.onShareProfile,
-                        onBlockedTap: widget.onBlockedTap,
-                      ),
-                    ],
+                  child: ProfileAvatarLightboxScope(
+                    openRoute: _avatarLightbox,
+                    child: Stack(
+                      key: _headerSliverKey,
+                      children: [
+                        ProfileBannerLayer(
+                          userIdHex: widget.userIdHex,
+                          isOwnProfile: widget.isOwnProfile,
+                          profile: widget.profile,
+                        ),
+                        ProfileHeaderWidget(
+                          key: _headerKey,
+                          userIdHex: widget.userIdHex,
+                          isOwnProfile: widget.isOwnProfile,
+                          videoCount: widget.videos.length,
+                          profile: widget.profile,
+                          profileStats: widget.profileStats,
+                          onEditProfile: widget.onEditProfile,
+                          onBack: widget.onBack,
+                          onMore: widget.onMore,
+                          displayNameHint: widget.displayNameHint,
+                          avatarUrlHint: widget.avatarUrlHint,
+                          displayName: widget.displayName,
+                          onOpenClips: widget.onOpenClips,
+                          onMessageUser: widget.onMessageUser,
+                          isMessageRestricted: widget.isMessageRestricted,
+                          onShareProfile: widget.onShareProfile,
+                          onBlockedTap: widget.onBlockedTap,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
 

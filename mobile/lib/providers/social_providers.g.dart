@@ -608,7 +608,7 @@ final class HashtagServiceProvider
   }
 }
 
-String _$hashtagServiceHash() => r'415d7fb987653ec757d0aed2295e1820edb43008';
+String _$hashtagServiceHash() => r'9c8560568699ab0afb7b11bd38d76f7526f5c5be';
 
 /// Content reporting service for NIP-56 compliance
 

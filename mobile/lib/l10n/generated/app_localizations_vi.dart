@@ -1733,6 +1733,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Có thể nó đã bị xoá, ngoài tầm với, hoặc bị ẩn bởi cài đặt của bạn.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Dữ liệu cục bộ của bạn bị rối tung';
 
   @override
@@ -1997,6 +2007,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Nhãn dán danh sách phát, mở $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => 'Nhãn dán nhắc đến, mở hồ sơ';
 
   @override
@@ -2019,6 +2034,16 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Nhãn dán trả lời, mở nội dung video này trả lời';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Nhãn dán hội, cho biết những ai có trong video này';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Trong video này';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Không có ai để hiển thị ở đây.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2047,6 +2072,52 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Đến giờ rồi! Đếm ngược bạn đã lưu vừa kết thúc.';
+
+  @override
+  String get videoStickerRsvpButton => 'Mình tham gia';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Bạn sẽ tham gia';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count người tham gia',
+      one: '$count người tham gia',
+      zero: 'Chưa có ai',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count người tham gia';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Mình tham gia: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Đăng nhập để báo bạn tham gia.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Tài khoản của bạn không thể tham gia sự kiện.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Chưa gửi được. Hãy thử lại.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Bạn đã tham gia! Mình sẽ nhắc khi sự kiện bắt đầu.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Sắp bắt đầu rồi. Bạn đã báo tham gia.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Đáp án đúng';
@@ -3623,6 +3694,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Cách đăng nhập này không khả dụng trên thiết bị này.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Kiểm tra email của bạn';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Chúng tôi vừa gửi cho bạn một mã qua email để xác nhận địa chỉ này là của bạn. Nhập mã để hoàn tất đăng nhập. Mã có hiệu lực trong 5 phút.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Mã';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Tiếp tục';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Mã này không đúng hoặc đã hết hạn. Hãy kiểm tra lại, hoặc quay lại và bắt đầu lại.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8190,6 +8278,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tài khoản của bạn không thể đăng nhãn dán câu hỏi, vì câu trả lời đến dưới dạng tin nhắn riêng. Hãy gỡ nó ra rồi đăng lại.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Tài khoản của bạn không thể đăng nhãn dán sự kiện. Hãy gỡ nó ra rồi đăng lại.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Thiết bị của bạn không thể xuất cùng lúc nhiều clip đã tách rời như vậy. Đưa vài clip trở lại timeline rồi thử lại nhé.';
 
@@ -9326,6 +9418,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Cài đặt camera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Hiện một đường kẻ chuyển sang màu xanh lá khi camera thẳng';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Phơi sáng';
 
   @override
@@ -9337,6 +9439,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Giữ độ sáng như nhau giữa các clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Tăng sáng khi thiếu sáng';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
@@ -9382,11 +9492,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ khi ở Tự động';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera tự chọn micrô';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Micrô của điện thoại';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Có dây';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, ghi âm chất lượng thấp hơn';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Đặt lại tất cả';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Mọi thứ trở về tự động khi bạn lật camera hoặc đóng nó.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Phơi sáng, lấy nét và cân bằng trắng trở về tự động khi bạn lật camera hoặc đóng nó.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Chống rung';
@@ -9716,6 +9852,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Kính 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Máy quay video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Màn hình máy chơi game cầm tay';
 
   @override
   String get videoEditorEffectRiso => 'In Riso';
@@ -10166,6 +10308,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Bước sóng';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC nhấp nháy';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Dấu ngày';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Ngày';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Định dạng';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Tông sáng';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Tông tối';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';
@@ -11561,6 +11721,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đặt tăng dần và giảm dần cho âm thanh đã chọn';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Đặt hiện dần và mờ dần cho hiệu ứng đã chọn';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Tăng dần & giảm dần';
 
   @override
@@ -12107,6 +12271,55 @@ class AppLocalizationsVi extends AppLocalizations {
       'Người này được nhắc đến trong bài đăng của bạn và nhận thông báo.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Hội';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first và $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count người khác',
+      one: '+$count người khác',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Lan';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Minh';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Thêm người';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Xóa $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Kéo để sắp xếp lại $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Thêm ít nhất hai người.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Một nhãn dán không chứa thêm người được nữa.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Mọi người trong đó được nhắc đến trong bài đăng của bạn và nhận thông báo.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Nhập hashtag';
 
   @override
@@ -12136,6 +12349,27 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đây chưa phải là địa chỉ web.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Danh sách phát';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Mọi công thức của tôi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Tiêu đề';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Chọn một trong các danh sách công khai của bạn. Người xem chạm vào nhãn dán để mở danh sách.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Chưa có danh sách công khai nào. Các danh sách bạn đặt công khai trên hồ sơ sẽ hiện ở đây.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Người xem không thấy danh sách riêng tư. Hãy đặt một danh sách thành công khai trên hồ sơ để chọn ở đây.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Tương tác';
 
   @override
@@ -12155,6 +12389,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Thời điểm đó đã qua. Chọn thời điểm mới nhé.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Tham gia';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Buổi trượt ván';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Có sự kiện gì?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Người xem có thể báo tham gia và nhận lời nhắc khi sự kiện bắt đầu.';
 
   @override
   String get videoEditorSocialStickerReply => 'Trả lời';

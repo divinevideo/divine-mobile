@@ -1765,6 +1765,16 @@ class AppLocalizationsUr extends AppLocalizations {
       'ہو سکتا ہے یہ حذف ہو چکی ہو، ہماری پہنچ سے باہر ہو، یا آپ کی ترتیبات نے اسے چھپا دیا ہو۔';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'آپ کا مقامی ڈیٹا بگڑ گیا';
 
   @override
@@ -2028,6 +2038,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'پلے لسٹ اسٹیکر، $title کھولتا ہے';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ذکر اسٹیکر، پروفائل کھولتا ہے';
 
@@ -2051,6 +2066,16 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'جواب اسٹیکر، وہ کھولتا ہے جس کا یہ ویڈیو جواب ہے';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'ٹولہ اسٹیکر، دکھاتا ہے کہ اس ویڈیو میں کون ہے';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'اس ویڈیو میں';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'یہاں دکھانے کے لیے کوئی نہیں۔';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2080,6 +2105,52 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'وقت آ گیا! آپ کی محفوظ کی ہوئی الٹی گنتی ابھی ختم ہوئی۔';
+
+  @override
+  String get videoStickerRsvpButton => 'میں شامل ہوں';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'آپ شامل ہیں';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count افراد شامل ہیں',
+      one: '$count شخص شامل ہے',
+      zero: 'ابھی کوئی نہیں',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count افراد شامل ہیں';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'میں شامل ہوں: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'شرکت بتانے کے لیے سائن ان کریں۔';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'آپ کے اکاؤنٹ کے لیے ایونٹس میں شامل ہونا دستیاب نہیں ہے۔';
+
+  @override
+  String get videoStickerRsvpFailed => 'نہیں پہنچا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'آپ شامل ہیں! شروع ہونے پر ہم یاد دلائیں گے۔';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'ابھی شروع ہو رہا ہے۔ آپ نے شرکت بتائی تھی۔';
 
   @override
   String get videoStickerQuizRightAnswer => 'درست جواب';
@@ -3660,6 +3731,23 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'سائن ان کا یہ طریقہ اس ڈیوائس پر دستیاب نہیں ہے۔';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'اپنا ای میل دیکھیں';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'یہ تصدیق کرنے کے لیے کہ یہ پتہ آپ کا ہے، ہم نے ابھی آپ کو ایک کوڈ ای میل کیا ہے۔ سائن ان مکمل کرنے کے لیے اسے درج کریں۔ یہ 5 منٹ تک کارآمد ہے۔';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'کوڈ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'جاری رکھیں';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'یہ کوڈ کام نہیں کیا یا اس کی میعاد ختم ہو گئی ہے۔ اسے چیک کریں، یا واپس جا کر دوبارہ شروع کریں۔';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8235,6 +8323,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کا اکاؤنٹ سوال والا اسٹیکر پوسٹ نہیں کر سکتا، کیونکہ اس کے جواب نجی پیغامات کے طور پر آتے ہیں۔ اسے ہٹائیں، پھر دوبارہ پوسٹ کریں۔';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'آپ کا اکاؤنٹ ایونٹ والا اسٹیکر پوسٹ نہیں کر سکتا۔ اسے ہٹائیں، پھر دوبارہ پوسٹ کریں۔';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'آپ کی ڈیوائس ایک ساتھ اتنے زیادہ الگ کیے گئے کلپس ایکسپورٹ نہیں کر سکتی۔ کچھ کلپس واپس ٹائم لائن پر رکھیں اور دوبارہ کوشش کریں۔';
 
@@ -9375,6 +9467,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'کیمرہ کی ترتیبات';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ویو فائنڈر';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'لیول';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ایک لکیر دکھاتا ہے جو کیمرہ سیدھا ہونے پر سبز ہو جاتی ہے';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ایکسپوژر';
 
   @override
@@ -9387,6 +9489,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ہر کلپ میں چمک ایک جیسی رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'کم روشنی بوسٹ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'فوکس';
@@ -9432,11 +9541,37 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف خودکار کے ساتھ';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'خودکار';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'کیمرہ مائیک خود چنتا ہے';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'فون کا مائیکروفون';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'تار والا';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'بلوٹوتھ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'بلوٹوتھ، کم معیار میں ریکارڈ کرتا ہے';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'سب ری سیٹ کریں';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'جب آپ کیمرہ پلٹیں یا بند کریں تو سب کچھ خودکار پر واپس آ جاتا ہے۔';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'جب آپ کیمرہ پلٹیں یا بند کریں تو ایکسپوژر، فوکس اور وائٹ بیلنس خودکار پر واپس آ جاتے ہیں۔';
 
   @override
   String get videoRecorderStabilizationLabel => 'استحکام';
@@ -9764,6 +9899,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'تھری ڈی عینک';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ویڈیو کیمرا';
+
+  @override
+  String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
 
   @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
@@ -10216,6 +10357,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'لہر کی لمبائی';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'جھپکتا REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'تاریخ کی مہر';
+
+  @override
+  String get videoEditorEffectSettingDate => 'تاریخ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'گہرا رنگ';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';
@@ -11614,6 +11773,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'منتخب آواز کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'منتخب ایفیکٹ کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
+
+  @override
   String get videoEditorFadeSheetTitle => 'فیڈ اِن اور آؤٹ';
 
   @override
@@ -12162,6 +12325,56 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی پوسٹ میں ان کا ذکر ہوگا اور انہیں اطلاع ملے گی۔';
 
   @override
+  String get videoEditorSocialStickerCrew => 'ٹولہ';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first اور $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count اور',
+      one: '+$count اور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارہ';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'علی';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'کسی کو شامل کریں';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name کو ہٹائیں';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name کی ترتیب بدلنے کے لیے گھسیٹیں';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'کم از کم دو لوگ شامل کریں۔';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ایک اسٹیکر میں اس سے زیادہ لوگ نہیں آ سکتے۔';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'آپ کی پوسٹ میں ان سب کا ذکر ہوگا اور سب کو اطلاع ملے گی۔';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'ہیش ٹیگ لکھیں';
 
   @override
@@ -12190,6 +12403,27 @@ class AppLocalizationsUr extends AppLocalizations {
       'یہ ابھی ویب ایڈریس نہیں ہے۔';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'پلے لسٹ';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'میری ساری ترکیبیں';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'عنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'اپنی عوامی فہرستوں میں سے ایک منتخب کریں۔ دیکھنے والے اسٹیکر کو ٹیپ کر کے اسے کھولتے ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'ابھی کوئی عوامی فہرست نہیں۔ آپ کے پروفائل کی عوامی فہرستیں یہاں نظر آتی ہیں۔';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'دیکھنے والے نجی فہرستیں نہیں دیکھ سکتے۔ یہاں منتخب کرنے کے لیے اپنے پروفائل میں کسی فہرست کو عوامی کریں۔';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'انٹرایکٹو';
 
   @override
@@ -12209,6 +12443,19 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'وہ وقت گزر چکا ہے۔ نیا وقت منتخب کریں۔';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'شرکت';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'اسکیٹ سیشن';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'کیا ہو رہا ہے؟';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'دیکھنے والے اپنی شرکت بتا سکتے ہیں اور شروع ہونے پر یاد دہانی پا سکتے ہیں۔';
 
   @override
   String get videoEditorSocialStickerReply => 'جواب';

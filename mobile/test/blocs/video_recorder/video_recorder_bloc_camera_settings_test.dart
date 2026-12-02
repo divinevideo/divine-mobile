@@ -1,10 +1,15 @@
 // ABOUTME: Tests the recorder's camera settings page state: opening and
 // ABOUTME: closing it, applying picture settings and the locks a tap releases.
 
+import 'dart:async';
+
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraPictureCapabilities,
         CameraPictureSettings,
+        DeviceGravity,
+        DivineAudioInputType,
         DivineCameraLens,
         DivineVideoStabilizationMode,
         DivineWhiteBalanceMode;
@@ -19,6 +24,27 @@ import 'package:openvine/services/video_recorder/camera/camera_base_service.dart
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockCameraService extends Mock implements CameraService {}
+
+class _MockLevelCameraService extends Mock
+    implements CameraService, CameraLevelSensor {}
+
+class _MockLowLightCameraService extends Mock
+    implements CameraService, LowLightBoostControl {}
+
+class _MockMicrophoneCameraService extends Mock
+    implements CameraService, AudioInputSelection {}
+
+const _builtIn = CameraAudioInput(
+  id: 'builtIn',
+  name: '',
+  type: DivineAudioInputType.builtIn,
+);
+
+const _usb = CameraAudioInput(
+  id: 'usb',
+  name: 'Wireless GO',
+  type: DivineAudioInputType.usb,
+);
 
 class _MockClipManager extends Mock implements ClipManagerNotifier {}
 
@@ -55,20 +81,25 @@ void main() {
 
   group('VideoRecorderBloc camera settings', () {
     late _MockCameraService camera;
+    late _MockSharedPreferences prefs;
 
     setUp(() {
       camera = _MockCameraService();
+      prefs = _MockSharedPreferences();
       when(() => camera.dispose()).thenAnswer((_) async {});
+      when(() => prefs.setBool(any(), any())).thenAnswer((_) async => true);
     });
 
-    VideoRecorderBloc buildBloc(VideoRecorderBlocState state) =>
-        VideoRecorderBloc(
-          readClipManager: _MockClipManager.new,
-          readVideoEditor: _MockVideoEditor.new,
-          readVideoEditorState: VideoEditorProviderState.new,
-          readSharedPreferences: _MockSharedPreferences.new,
-          cameraService: camera,
-        )..emit(state);
+    VideoRecorderBloc buildBloc(
+      VideoRecorderBlocState state, {
+      CameraService? cameraService,
+    }) => VideoRecorderBloc(
+      readClipManager: _MockClipManager.new,
+      readVideoEditor: _MockVideoEditor.new,
+      readVideoEditorState: VideoEditorProviderState.new,
+      readSharedPreferences: () => prefs,
+      cameraService: cameraService ?? camera,
+    )..emit(state);
 
     group(VideoRecorderCameraSettingsOpened, () {
       void stubRefresh(CameraPictureCapabilities capabilities) {
@@ -111,6 +142,19 @@ void main() {
 
         verify(() => camera.refreshPictureSettings()).called(1);
         expect(bloc.state.pictureCapabilities, ultraWide);
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+      });
+
+      test('opens the page when only the level is supported', () async {
+        stubRefresh(const CameraPictureCapabilities());
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(isLevelSupported: true),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
         expect(bloc.state.isCameraSettingsOpen, isTrue);
       });
 
@@ -211,6 +255,339 @@ void main() {
         await pumpEventQueue();
 
         verifyNever(() => camera.setPictureSettings(any()));
+      });
+    });
+
+    group(VideoRecorderLevelChanged, () {
+      test('turns the level on and remembers it', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(isLevelSupported: true),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderLevelChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.showLevel, isTrue);
+        expect(bloc.state.isLevelVisible, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.levelEnabledPrefsKey, true),
+        ).called(1);
+      });
+    });
+
+    group(VideoRecorderCameraSettingsReset, () {
+      test('turns the level off and the picture back to auto', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            isLevelSupported: true,
+            showLevel: true,
+            isLowLightBoostEnabled: true,
+            pictureSettings: _locked,
+            pictureCapabilities: _capabilities,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.showLevel, isFalse);
+        expect(bloc.state.isLowLightBoostEnabled, isFalse);
+        expect(bloc.state.pictureSettings, const CameraPictureSettings());
+        expect(bloc.state.isCameraSettingsCustomized, isFalse);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.levelEnabledPrefsKey, false),
+        ).called(1);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, false),
+        ).called(1);
+      });
+    });
+
+    group(VideoRecorderLowLightBoostChanged, () {
+      test('remembers the boost and hands it to the camera', () async {
+        final lowLightCamera = _MockLowLightCameraService();
+        when(lowLightCamera.dispose).thenAnswer((_) async {});
+        when(
+          () => lowLightCamera.setLowLightBoostEnabled(enabled: true),
+        ).thenAnswer((_) async => true);
+        when(() => lowLightCamera.pictureCapabilities).thenReturn(
+          const CameraPictureCapabilities(isLowLightBoostSupported: true),
+        );
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(),
+          cameraService: lowLightCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderLowLightBoostChanged(enabled: true));
+        await pumpEventQueue();
+
+        expect(bloc.state.isLowLightBoostEnabled, isTrue);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(
+          () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, true),
+        ).called(1);
+        verify(
+          () => lowLightCamera.setLowLightBoostEnabled(enabled: true),
+        ).called(1);
+      });
+    });
+
+    group('microphone', () {
+      late _MockMicrophoneCameraService micCamera;
+
+      setUp(() {
+        micCamera = _MockMicrophoneCameraService();
+        when(micCamera.dispose).thenAnswer((_) async {});
+        when(micCamera.refreshPictureSettings).thenAnswer((_) async {});
+        when(() => micCamera.pictureSettings).thenReturn(_locked);
+        when(() => micCamera.pictureCapabilities).thenReturn(_capabilities);
+        when(
+          () => micCamera.setAudioInput(any()),
+        ).thenAnswer((_) async => true);
+      });
+
+      test('opening the page lists the connected microphones', () async {
+        when(
+          micCamera.getAudioInputs,
+        ).thenAnswer((_) async => const [_builtIn, _usb]);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(pictureCapabilities: _capabilities),
+          cameraService: micCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
+        expect(bloc.state.audioInputs, const [_builtIn, _usb]);
+      });
+
+      test(
+        'a chosen microphone that was unplugged goes back to automatic',
+        () async {
+          when(
+            micCamera.getAudioInputs,
+          ).thenAnswer((_) async => const [_builtIn]);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(
+              pictureCapabilities: _capabilities,
+              selectedAudioInputId: 'usb',
+            ),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderCameraSettingsOpened());
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, isNull);
+          verify(() => micCamera.setAudioInput(null)).called(1);
+        },
+      );
+
+      test('choosing a microphone hands it to the camera', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+          cameraService: micCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderAudioInputSelected('usb'));
+        await pumpEventQueue();
+
+        expect(bloc.state.selectedAudioInputId, 'usb');
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+        verify(() => micCamera.setAudioInput('usb')).called(1);
+      });
+
+      test(
+        'a microphone the camera rejects goes back to the previous choice',
+        () async {
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) async => false);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(
+              audioInputs: [_builtIn, _usb],
+              selectedAudioInputId: 'builtIn',
+            ),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+
+          bloc.add(const VideoRecorderAudioInputSelected('usb'));
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+
+          bloc.add(const VideoRecorderAudioInputSelected('usb'));
+          await pumpEventQueue();
+
+          verify(() => micCamera.setAudioInput('usb')).called(2);
+        },
+      );
+
+      test(
+        'a rejected choice does not undo the choice tapped after it',
+        () async {
+          final usbReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setAudioInput('builtIn'),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'));
+          await pumpEventQueue();
+          expect(bloc.state.selectedAudioInputId, 'usb');
+          verifyNever(() => micCamera.setAudioInput('builtIn'));
+
+          usbReply.complete(false);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+          verify(() => micCamera.setAudioInput('builtIn')).called(1);
+        },
+      );
+
+      test(
+        'two rejected choices leave the camera pick selected',
+        () async {
+          final usbReply = Completer<bool>();
+          final builtInReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setAudioInput('builtIn'),
+          ).thenAnswer((_) => builtInReply.future);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'));
+          await pumpEventQueue();
+          usbReply.complete(false);
+          await pumpEventQueue();
+          builtInReply.complete(false);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, isNull);
+
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) async => false);
+          bloc.add(const VideoRecorderAudioInputSelected('usb'));
+          await pumpEventQueue();
+
+          verify(() => micCamera.setAudioInput('usb')).called(2);
+        },
+      );
+
+      test(
+        'reset lands after microphone choices tapped before it',
+        () async {
+          final usbReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setPictureSettings(any()),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'))
+            ..add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          usbReply.complete(true);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, isNull);
+          verifyInOrder([
+            () => micCamera.setAudioInput('usb'),
+            () => micCamera.setAudioInput('builtIn'),
+            () => micCamera.setAudioInput(null),
+          ]);
+        },
+      );
+
+      test('reset lets the camera pick the microphone again', () async {
+        when(
+          () => micCamera.setPictureSettings(any()),
+        ).thenAnswer((_) async => true);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            audioInputs: [_builtIn, _usb],
+            selectedAudioInputId: 'usb',
+          ),
+          cameraService: micCamera,
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        expect(bloc.state.selectedAudioInputId, isNull);
+        verify(() => micCamera.setAudioInput(null)).called(1);
+      });
+    });
+
+    group('gravityUpdates', () {
+      test('forwards the readings of a camera that has a level', () async {
+        final levelCamera = _MockLevelCameraService();
+        final readings = StreamController<DeviceGravity>();
+        addTearDown(readings.close);
+        when(() => levelCamera.isLevelSupported).thenReturn(true);
+        when(() => levelCamera.gravityUpdates)
+            .thenAnswer((_) => readings.stream);
+        when(levelCamera.dispose).thenAnswer((_) async {});
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(),
+          cameraService: levelCamera,
+        );
+        addTearDown(bloc.close);
+
+        final first = bloc.gravityUpdates.first;
+        readings.add(const DeviceGravity(x: 0, y: -1, z: 0));
+
+        expect(await first, const DeviceGravity(x: 0, y: -1, z: 0));
+      });
+
+      test('is empty for a camera without a level', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState());
+        addTearDown(bloc.close);
+
+        expect(await bloc.gravityUpdates.isEmpty, isTrue);
       });
     });
 

@@ -20,17 +20,20 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into glass), `size` (0.5–2.5: how large the panes are, as a
  * share of the default) and `outline` (0.3–3: how wide the lead between them
  * is, as a share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class StainedGlassVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val pane = numberOf(params, "size", 1f, 0.5f, 2.5f)
 
     private val lead = numberOf(params, "outline", 1f, 0.3f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uPane", pane)
         shader.setFloat("uLead", lead)
     }

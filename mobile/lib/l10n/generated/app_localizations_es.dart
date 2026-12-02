@@ -1785,6 +1785,16 @@ class AppLocalizationsEs extends AppLocalizations {
       'Puede que se haya borrado, que esté fuera de nuestro alcance o que lo oculten tus ajustes.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Tus datos locales se estropearon';
 
   @override
@@ -2050,6 +2060,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker de playlist, abre $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker de mención, abre el perfil';
 
@@ -2074,6 +2089,16 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Sticker de respuesta, abre a qué responde este video';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker de grupo, muestra quiénes están en este video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'En este video';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'No hay nadie para mostrar acá.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2104,6 +2129,52 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       '¡Llegó el momento! La cuenta regresiva que guardaste acaba de terminar.';
+
+  @override
+  String get videoStickerRsvpButton => 'Voy';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Te sumaste';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count van',
+      many: '$count van',
+      one: '$count va',
+      zero: 'Todavía nadie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count van';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Voy: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Iniciá sesión para decir que vas.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Unirte a eventos no está disponible para tu cuenta.';
+
+  @override
+  String get videoStickerRsvpFailed => 'No se envió. Probá de nuevo.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      '¡Te sumaste! Te avisamos cuando empiece.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Ya empieza. Dijiste que ibas.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Respuesta correcta';
@@ -3702,6 +3773,23 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Esta forma de iniciar sesión no está disponible en este dispositivo.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Revisá tu correo';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Te acabamos de mandar un código por correo para confirmar que esta dirección es tuya. Ingresalo para terminar de iniciar sesión. Vale por 5 minutos.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Código';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuar';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Ese código no funcionó o ya venció. Revisalo, o volvé y empezá de nuevo.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8322,6 +8410,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu cuenta no puede publicar un sticker de pregunta, porque las respuestas llegan como mensajes privados. Quítalo y vuelve a publicar.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Tu cuenta no puede publicar un sticker de evento. Quítalo y vuelve a publicar.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Tu dispositivo no puede exportar tantos clips separados a la vez. Devolvé algunos a la línea de tiempo e intentá de nuevo.';
 
@@ -9477,6 +9569,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Ajustes de cámara';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Visor';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Nivel';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Muestra una línea que se pone verde cuando la cámara está recta';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exposición';
 
   @override
@@ -9489,6 +9591,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Mantiene el mismo brillo de un clip a otro';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Mejora con poca luz';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Ilumina las escenas oscuras, pero el video puede verse entrecortado';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Enfoque';
@@ -9535,11 +9644,37 @@ class AppLocalizationsEs extends AppLocalizations {
       'Solo con Automático';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Micrófono';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automático';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'La cámara elige el micrófono';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Micrófono del teléfono';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Con cable';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, graba con menos calidad';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Restablecer todo';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Todo vuelve a automático al girar la cámara o al cerrarla.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'La exposición, el enfoque y el balance de blancos vuelven a automático al girar la cámara o al cerrarla.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Estabilización';
@@ -9868,6 +10003,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Lentes 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Filmadora';
+
+  @override
+  String get videoEditorEffectHandheld => 'Pantalla de consola portátil';
 
   @override
   String get videoEditorEffectRiso => 'Risografía';
@@ -10320,6 +10461,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Longitud de onda';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC parpadeante';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Fecha impresa';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Fecha';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Formato';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Tono claro';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Tono oscuro';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensidad';
@@ -11729,6 +11888,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Establecer el fundido de entrada y salida del sonido seleccionado';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Establecer el fundido de entrada y salida del efecto seleccionado';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fundido de entrada y salida';
 
   @override
@@ -12283,6 +12446,57 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se le menciona en tu publicación y recibe una notificación.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Grupo';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first y $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count más',
+      many: '+$count más',
+      one: '+$count más',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Sofi';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Mateo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Agregá a alguien';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Quitar a $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Arrastrá para reordenar $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Agregá al menos dos personas.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'No entran más personas en un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Se menciona a todas las personas en tu publicación y reciben una notificación.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Escribí un hashtag';
 
   @override
@@ -12311,6 +12525,27 @@ class AppLocalizationsEs extends AppLocalizations {
       'Eso todavía no es una dirección web.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Todas mis recetas';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Título';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Elegí una de tus listas públicas. Al tocar el sticker, se abre.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Todavía no tenés listas públicas. Acá aparecen las listas que hacés públicas en tu perfil.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Nadie más ve tus listas privadas. Hacé pública una en tu perfil para elegirla acá.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interactivos';
 
   @override
@@ -12330,6 +12565,19 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Ese momento ya pasó. Elegí uno nuevo.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Voy';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesión de skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => '¿Qué se viene?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Quienes miran pueden decir que van y recibir un recordatorio cuando empiece.';
 
   @override
   String get videoEditorSocialStickerReply => 'Respuesta';

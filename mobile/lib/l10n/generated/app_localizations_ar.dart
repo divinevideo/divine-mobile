@@ -1752,6 +1752,16 @@ class AppLocalizationsAr extends AppLocalizations {
       'قد يكون محذوفًا، أو بعيدًا عن متناولنا، أو مخفيًا بواسطة إعداداتك.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'بياناتك المحلية تعرضت للتلف';
 
   @override
@@ -2019,6 +2029,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'ملصق قائمة تشغيل، يفتح $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'ملصق إشارة، يفتح الملف الشخصي';
 
@@ -2042,6 +2057,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'ملصق رد، يفتح ما يرد عليه هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'ملصق فريق، يعرض من في هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'في هذا الفيديو';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'لا يوجد أحد لعرضه هنا.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2075,6 +2100,54 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'حان الوقت! انتهى العدّ التنازلي المحفوظ للتو.';
+
+  @override
+  String get videoStickerRsvpButton => 'سأحضر';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'حضورك مؤكد';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تأكيد',
+      many: '$count تأكيدًا',
+      few: '$count تأكيدات',
+      two: 'تأكيدان',
+      one: 'تأكيد واحد',
+      zero: 'بانتظار أول تأكيد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count تأكيد';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'سأحضر: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'يلزم تسجيل الدخول لتأكيد الحضور.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'الانضمام إلى الفعاليات غير متاح لحسابك.';
+
+  @override
+  String get videoStickerRsvpFailed =>
+      'تعذّر الإرسال. يُرجى المحاولة مرة أخرى.';
+
+  @override
+  String get videoStickerRsvpJoined => 'تم تأكيد حضورك! سنذكّرك عند البدء.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'يبدأ الآن. لقد أكّدت حضورك.';
 
   @override
   String get videoStickerQuizRightAnswer => 'إجابة صحيحة';
@@ -3651,6 +3724,23 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'خيار تسجيل الدخول هذا غير متاح على هذا الجهاز.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'التحقق من البريد الإلكتروني';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'أرسلنا للتو رمزًا إلى بريدك الإلكتروني لتأكيد أن هذا العنوان يخصّك. يلزم إدخال الرمز لإكمال تسجيل الدخول. الرمز صالح لمدة 5 دقائق.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'الرمز';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'متابعة';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'هذا الرمز غير صحيح أو منتهي الصلاحية. يُرجى التحقق منه، أو الرجوع والبدء من جديد.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8234,6 +8324,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا يمكن لحسابك نشر ملصق سؤال، لأن إجاباته تصل كرسائل خاصة. أزله، ثم انشر مجددًا.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'لا يمكن لحسابك نشر ملصق فعالية. أزله، ثم انشر مجددًا.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'لا يستطيع جهازك تصدير هذا العدد من المقاطع المفصولة دفعة واحدة. يُرجى إرجاع بعضها إلى الجدول الزمني ثم المحاولة مرّة أخرى.';
 
@@ -9387,6 +9481,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'إعدادات الكاميرا';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'المعاينة';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ميزان الاستواء';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'يعرض خطًا يتحول إلى الأخضر عندما تكون الكاميرا مستقيمة';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'التعريض';
 
   @override
@@ -9398,6 +9502,14 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'يُبقي السطوع ثابتًا من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'تعزيز الإضاءة المنخفضة';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'يُضيء المشاهد المظلمة، لكن الفيديو قد يبدو متقطعًا فيها';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'التركيز';
@@ -9444,11 +9556,36 @@ class AppLocalizationsAr extends AppLocalizations {
       'يعمل مع الوضع التلقائي فقط';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'الميكروفون';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'تلقائي';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'تختار الكاميرا الميكروفون';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'ميكروفون الهاتف';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'سلكي';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'بلوتوث';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'بلوتوث، يسجّل بجودة أقل';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'إعادة تعيين الكل';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'تعود كل الإعدادات إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'يعود التعريض والتركيز وتوازن اللون الأبيض إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
 
   @override
   String get videoRecorderStabilizationLabel => 'تثبيت الفيديو';
@@ -9778,6 +9915,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'نظارات ثلاثية الأبعاد';
+
+  @override
+  String get videoEditorEffectCamcorder => 'كاميرا فيديو';
+
+  @override
+  String get videoEditorEffectHandheld => 'شاشة جهاز ألعاب محمول';
 
   @override
   String get videoEditorEffectRiso => 'طباعة ريسو';
@@ -10230,6 +10373,24 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'طول الموجة';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC الوامض';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'ختم التاريخ';
+
+  @override
+  String get videoEditorEffectSettingDate => 'التاريخ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'التنسيق';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'الدرجة الفاتحة';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'الدرجة الداكنة';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';
@@ -11616,6 +11777,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعيين الرفع والخفض التدريجي للصوت المحدد';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'تعيين الظهور والاختفاء التدريجي للتأثير المحدد';
+
+  @override
   String get videoEditorFadeSheetTitle => 'رفع وخفض تدريجي';
 
   @override
@@ -12159,6 +12324,59 @@ class AppLocalizationsAr extends AppLocalizations {
       'تتم الإشارة إلى هذا الشخص في منشورك ويصله إشعار.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'فريق';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first و$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count شخص آخر',
+      many: '+$count شخصًا آخر',
+      few: '+$count أشخاص آخرين',
+      two: '+شخصان آخران',
+      one: '+شخص آخر',
+      zero: '+$count',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارة';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'عمر';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'إضافة شخص';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'إزالة $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'السحب لإعادة ترتيب $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'يلزم شخصان على الأقل.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'لا يتسع الملصق الواحد لأكثر من هذا العدد.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'تتم الإشارة إلى كل من فيه في منشورك ويصل إليهم إشعار.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'كتابة وسم';
 
   @override
@@ -12185,6 +12403,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'هذا ليس عنوان ويب بعد.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'قائمة تشغيل';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'كل وصفاتي';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'العنوان';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'يمكن اختيار إحدى قوائمك العامة. عند لمس الملصق يفتح المشاهدون القائمة.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'لا توجد قوائم عامة بعد. تظهر هنا القوائم العامة في ملفك الشخصي.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'لا تظهر القوائم الخاصة للمشاهدين. يمكن جعل إحداها عامة في الملف الشخصي لاختيارها هنا.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'تفاعلية';
 
   @override
@@ -12204,6 +12443,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'مضى هذا الوقت. اختيار وقت جديد.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'سأحضر';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'جلسة سكيت';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ما المناسبة؟';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'يمكن للمشاهدين تأكيد حضورهم وتلقي تذكير عند البدء.';
 
   @override
   String get videoEditorSocialStickerReply => 'رد';

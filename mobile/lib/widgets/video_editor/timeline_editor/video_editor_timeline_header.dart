@@ -130,6 +130,7 @@ class _PlayPauseButton extends StatelessWidget {
 
     return DivineIconButton(
       icon: isPlaying ? .pauseFill : .playFill,
+      iconSwapTransition: DivineIconSwap.popTransition,
       size: .small,
       type: .ghost,
       semanticLabel: isPlaying

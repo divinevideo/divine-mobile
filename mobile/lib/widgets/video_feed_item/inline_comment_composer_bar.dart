@@ -28,9 +28,10 @@ class InlineCommentComposerBar extends StatefulWidget {
   const InlineCommentComposerBar({super.key, this.onFocusChanged});
 
   /// Notifies the parent screen when this composer gains/loses focus, so it
-  /// can drive `Scaffold.resizeToAvoidBottomInset` only while THIS field is
-  /// focused — the reel must not resize (and jank) for a keyboard owned by a
-  /// modal on top (e.g. the share sheet). See [PooledFullscreenVideoFeedScreen].
+  /// can pause the reel and drive `Scaffold.resizeToAvoidBottomInset` only
+  /// while THIS field is focused — the reel must not resize (and jank) for a
+  /// keyboard owned by a modal on top (e.g. the share sheet). See
+  /// [PooledFullscreenVideoFeedScreen].
   final ValueChanged<bool>? onFocusChanged;
 
   @override

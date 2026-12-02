@@ -473,9 +473,16 @@ class _FineTuneHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                DivineIcon(
-                  icon: isExpanded ? .caretUp : .caretDown,
-                  color: context.vineColors.onSurfaceVariant,
+                DivineIconSwap(
+                  swapKey: isExpanded,
+                  // One caret turning: down to up clockwise, and back.
+                  transitionBuilder: DivineIconSwap.turnTransition(
+                    turns: isExpanded ? 0.5 : -0.5,
+                  ),
+                  child: DivineIcon(
+                    icon: isExpanded ? .caretUp : .caretDown,
+                    color: context.vineColors.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

@@ -144,7 +144,8 @@ class _SeriesChipButton extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 6,
                 children: [
-                  const DivineIcon(
+                  const ShadowedDivineIcon(
+                    shadows: [],
                     icon: .listNumbers,
                     size: 16,
                     color: VineTheme.whiteText,
@@ -166,7 +167,8 @@ class _SeriesChipButton extends StatelessWidget {
                       color: VineTheme.onSurfaceVariant,
                     ),
                   ),
-                  DivineIcon(
+                  ShadowedDivineIcon(
+                    shadows: const [],
                     icon: isRtl ? .caretLeft : .caretRight,
                     size: 14,
                     color: VineTheme.onSurfaceVariant,

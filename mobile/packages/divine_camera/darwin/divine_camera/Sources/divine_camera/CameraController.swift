@@ -77,6 +77,129 @@ class CameraController: NSObject {
     }
     #endif
 
+    /// The id the microphone picker gives every Bluetooth headset: its
+    /// microphone has no port until the category allows Bluetooth input.
+    static let bluetoothAudioInputId = "bluetooth"
+
+    /// The microphone the user chose: an input port's `uid`, or
+    /// `bluetoothAudioInputId`. Nil lets iOS pick. `sessionQueue` only.
+    private var preferredAudioInputId: String?
+
+    /// Set when the chosen microphone changed, so the next attach
+    /// reconfigures the audio session even though its category and mode
+    /// still match. `sessionQueue` only.
+    private var audioRouteNeedsUpdate = false
+
+    #if os(iOS)
+    /// The category options for recording. A chosen Bluetooth headset adds
+    /// Bluetooth input (HFP), which records at phone-call quality; without
+    /// that choice the mic stays on the phone (see
+    /// `configureAudioSessionForRecording`).
+    private var audioSessionCategoryOptions: AVAudioSession.CategoryOptions {
+        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
+        if preferredAudioInputId == Self.bluetoothAudioInputId {
+            options.insert(.allowBluetoothHFP)
+        }
+        return options
+    }
+
+    /// The picker kind of an input port, or nil for one it does not offer.
+    private static func audioInputType(of port: AVAudioSession.Port) -> String? {
+        switch port {
+        case .builtInMic: return "builtIn"
+        case .headsetMic: return "wired"
+        case .usbAudio, .lineIn: return "usb"
+        case .bluetoothHFP: return "bluetooth"
+        default: return nil
+        }
+    }
+
+    /// The port the chosen microphone records through right now, or nil.
+    private func preferredInputPort(in session: AVAudioSession) -> AVAudioSessionPortDescription? {
+        guard let id = preferredAudioInputId else { return nil }
+        let inputs = session.availableInputs ?? []
+        if id == Self.bluetoothAudioInputId {
+            return inputs.first { $0.portType == .bluetoothHFP }
+        }
+        return inputs.first { $0.uid == id }
+    }
+
+    /// Points the session at the chosen microphone, or back at iOS's own pick
+    /// when none is chosen or the chosen one is gone.
+    private func applyPreferredInput(to session: AVAudioSession) {
+        let port = preferredInputPort(in: session)
+        do {
+            try session.setPreferredInput(port)
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Could not choose the microphone: \(error.localizedDescription)",
+                name: "DivineCamera.AudioSession"
+            )
+        }
+        let input = session.currentRoute.inputs.first
+        DivineCameraLog.shared.info(
+            "Microphone: chosen=\(preferredAudioInputId ?? "automatic"), "
+                + "recording from \(input?.portType.rawValue ?? "none")",
+            name: "DivineCamera.AudioSession"
+        )
+    }
+    #endif
+
+    /// The microphones the picker offers right now: maps with `id`, `type`
+    /// and `name`. A connected Bluetooth headset shows by its output while
+    /// the category does not allow its microphone yet.
+    func getAudioInputs() -> [[String: Any]] {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        var inputs: [[String: Any]] = []
+        var hasBluetooth = false
+        for port in session.availableInputs ?? [] {
+            guard let type = Self.audioInputType(of: port.portType) else { continue }
+            if type == "bluetooth" {
+                guard !hasBluetooth else { continue }
+                hasBluetooth = true
+                inputs.append(["id": Self.bluetoothAudioInputId, "type": type, "name": port.portName])
+                continue
+            }
+            inputs.append(["id": port.uid, "type": type, "name": type == "builtIn" ? "" : port.portName])
+        }
+        let bluetoothOutputs: Set<AVAudioSession.Port> = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE]
+        if !hasBluetooth,
+           let output = session.currentRoute.outputs.first(where: { bluetoothOutputs.contains($0.portType) }) {
+            inputs.append(["id": Self.bluetoothAudioInputId, "type": "bluetooth", "name": output.portName])
+        }
+        return inputs
+        #else
+        return []
+        #endif
+    }
+
+    /// Records from the microphone with `id` from `getAudioInputs()`, or lets
+    /// iOS pick with nil. Reconfigures the audio session now unless a take,
+    /// a pause or a countdown has the mic, so the record tap does not pay
+    /// for it. `completion` runs on the main queue.
+    func setAudioInput(_ id: String?, completion: @escaping (Bool) -> Void) {
+        #if os(iOS)
+        sessionQueue.async { [weak self] in
+            guard let self else {
+                DispatchQueue.main.async { completion(false) }
+                return
+            }
+            if id != self.preferredAudioInputId {
+                self.preferredAudioInputId = id
+                self.audioRouteNeedsUpdate = true
+                if !self.isRecording, !self.isPaused, !self.isAudioCaptureSuspended,
+                   self.audioCaptureSession != nil {
+                    _ = self.attachAudioToSessionIfNeeded()
+                }
+            }
+            DispatchQueue.main.async { completion(true) }
+        }
+        #else
+        completion(false)
+        #endif
+    }
+
     /// Set by the AVAudioSession interruption observer. While true the
     /// audio capture path is known to be silent and we skip appending
     /// audio buffers to the asset writer.
@@ -371,6 +494,15 @@ class CameraController: NSObject {
     private var pictureFocusLocked = false
     private var pictureWhiteBalanceLocked = false
     private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
+    /// The user's low-light boost choice. It follows every device change and
+    /// survives a flip; a device that cannot boost ignores it.
+    private var lowLightBoostRequested = false
+    #if os(iOS)
+    /// Logs when the boost engages, so a report of choppy clips can say
+    /// whether the camera was boosting.
+    private var lowLightBoostObservation: NSKeyValueObservation?
+    private weak var lowLightBoostObservedDevice: AVCaptureDevice?
+    #endif
     /// Whether the configured device has metered its scene. Until then the
     /// held locks stay off, and are set once it settles.
     private let meteringGate = MeteringSettleGate(
@@ -655,7 +787,7 @@ class CameraController: NSObject {
                 try audioSession.setCategory(
                     .playAndRecord,
                     mode: mode,
-                    options: [.defaultToSpeaker, .allowBluetoothA2DP]
+                    options: audioSessionCategoryOptions
                 )
             } catch {
                 // A device that refuses .measurement must still record: the
@@ -673,7 +805,7 @@ class CameraController: NSObject {
                 try audioSession.setCategory(
                     .playAndRecord,
                     mode: mode,
-                    options: [.defaultToSpeaker, .allowBluetoothA2DP]
+                    options: audioSessionCategoryOptions
                 )
                 // Stop asking for a mode this device refuses. Left set, the
                 // reuse path in attachAudioToSessionIfNeeded() would read a
@@ -685,9 +817,11 @@ class CameraController: NSObject {
                 prefersUnprocessedAudio = false
             }
             try audioSession.setActive(true)
+            applyPreferredInput(to: audioSession)
+            audioRouteNeedsUpdate = false
             DivineCameraLog.shared.info(
-                "Audio session configured: A2DP playback, built-in mic for "
-                    + "recording, mode=\(mode.rawValue)",
+                "Audio session configured: A2DP playback, "
+                    + "mic=\(preferredAudioInputId ?? "automatic"), mode=\(mode.rawValue)",
                 name: "DivineCamera.AudioSession"
             )
             return true
@@ -1572,6 +1706,7 @@ class CameraController: NSObject {
             // though the user asked for unprocessed capture (#7796).
             let needsReconfigure = session.category != .playAndRecord
                 || session.mode != desiredAudioSessionMode
+                || audioRouteNeedsUpdate
             self.lastAudioEntryRoute = "category=\(session.category.rawValue)"
                 + ",mode=\(session.mode.rawValue)"
                 + ",running=\(existing.isRunning)"
@@ -2134,6 +2269,23 @@ class CameraController: NSObject {
             }
             if dualError == nil {
                 isDualCameraEnabled = true
+                // The main camera's properties were written while the flag
+                // still said one camera, and the second camera keeps whatever
+                // an earlier single-camera session left on it.
+                for device in [videoDevice, secondaryDevice].compactMap({ $0 })
+                where device.isLowLightBoostSupported {
+                    do {
+                        try device.lockForConfiguration()
+                        device.automaticallyEnablesLowLightBoostWhenAvailable = false
+                        device.unlockForConfiguration()
+                    } catch {
+                        DivineCameraLog.shared.warning(
+                            "Failed to turn the low-light boost off for dual camera: "
+                                + error.localizedDescription,
+                            name: "DivineCamera.LowLight"
+                        )
+                    }
+                }
                 startRebuiltSession(session)
                 return nil
             }
@@ -2902,6 +3054,51 @@ class CameraController: NSObject {
         #endif
     }
 
+    /// Turns the low-light boost on or off and returns the camera state, or
+    /// nil when no camera is configured.
+    ///
+    /// The choice is kept for every later device. A device that cannot
+    /// boost ignores it, and so does a dual-camera pair.
+    func setLowLightBoostEnabled(_ enabled: Bool) -> [String: Any]? {
+        lowLightBoostRequested = enabled
+        #if os(iOS)
+        guard let device = videoDevice else { return nil }
+        do {
+            try device.lockForConfiguration()
+            applyLowLightBoost(to: device)
+            device.unlockForConfiguration()
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to set low-light boost: \(error.localizedDescription)",
+                name: "DivineCamera.LowLight"
+            )
+        }
+        DivineCameraLog.shared.debug("Low-light boost requested: \(enabled)", name: "DivineCamera.LowLight")
+        return getCameraState()
+        #else
+        return nil
+        #endif
+    }
+
+    #if os(iOS)
+    /// Writes the low-light boost to [device]. The caller holds the
+    /// configuration lock.
+    private func applyLowLightBoost(to device: AVCaptureDevice) {
+        guard device.isLowLightBoostSupported else { return }
+        device.automaticallyEnablesLowLightBoostWhenAvailable =
+            lowLightBoostRequested && !isDualCameraEnabled
+        guard lowLightBoostObservedDevice !== device else { return }
+        lowLightBoostObservedDevice = device
+        lowLightBoostObservation = device.observe(\.isLowLightBoostEnabled, options: [.new]) { device, _ in
+            // The boost lowers the frame rate in the dark.
+            DivineCameraLog.shared.info(
+                "Low-light boost \(device.isLowLightBoostEnabled ? "active" : "inactive")",
+                name: "DivineCamera.LowLight"
+            )
+        }
+    }
+    #endif
+
     /// Puts every picture setting back to the camera's automatic behavior.
     private func resetPictureSettings() {
         pictureExposureOffset = 0
@@ -2933,6 +3130,9 @@ class CameraController: NSObject {
             state["isFocusLockSupported"] = isFocusLockSupported(device)
             state["isWhiteBalanceLockSupported"] = device.isWhiteBalanceModeSupported(.locked)
             state["availableWhiteBalanceModes"] = availableWhiteBalanceModes(for: device)
+            // A dual-camera pair runs without the boost.
+            state["isLowLightBoostSupported"] =
+                device.isLowLightBoostSupported && !isDualCameraEnabled
         }
         #endif
         return state
@@ -2978,6 +3178,7 @@ class CameraController: NSObject {
                 device.focusMode = .continuousAutoFocus
             }
             applyWhiteBalance(to: device)
+            applyLowLightBoost(to: device)
         } catch {
             DivineCameraLog.shared.warning(
                 "Failed to apply picture settings: \(error.localizedDescription)",

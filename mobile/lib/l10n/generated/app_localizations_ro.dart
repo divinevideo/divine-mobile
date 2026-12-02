@@ -1813,6 +1813,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Poate a fost șters, e în afara razei noastre sau ascuns de setările tale.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Datele tale locale s-au deteriorat';
 
   @override
@@ -2081,6 +2091,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Sticker cu playlist, deschide $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Sticker cu menționare, deschide profilul';
 
@@ -2105,6 +2120,16 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Sticker cu răspuns, deschide la ce răspunde acest videoclip';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker cu gașca, arată cine apare în acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'În acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Nu e nimeni de afișat aici.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2135,6 +2160,51 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'A venit momentul! Numărătoarea inversă pe care ai salvat-o tocmai s-a încheiat.';
+
+  @override
+  String get videoStickerRsvpButton => 'Vin';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Vii';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de persoane vin',
+      few: '$count persoane vin',
+      one: '$count persoană vine',
+      zero: 'Încă nimeni',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count de persoane vin';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Vin: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Conectează-te ca să spui că vii.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Participarea la evenimente nu e disponibilă pentru contul tău.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Nu a ajuns. Încearcă din nou.';
+
+  @override
+  String get videoStickerRsvpJoined => 'Vii! Îți amintim când începe.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Începe acum. Ai spus că vii.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Răspuns corect';
@@ -3772,6 +3842,23 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Această opțiune de conectare nu e disponibilă pe acest dispozitiv.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Verifică-ți e-mailul';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Tocmai ți-am trimis un cod pe e-mail ca să confirmăm că adresa e a ta. Introdu-l ca să termini conectarea. E valabil 5 minute.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Cod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuă';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Codul nu a funcționat sau a expirat. Verifică-l sau întoarce-te și începe din nou.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8429,6 +8516,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Contul tău nu poate posta un sticker cu întrebare, pentru că răspunsurile vin ca mesaje private. Elimină-l, apoi postează din nou.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Contul tău nu poate posta un sticker de eveniment. Elimină-l, apoi postează din nou.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Dispozitivul tău nu poate exporta atâtea clipuri desprinse deodată. Pune câteva înapoi pe cronologie și încearcă din nou.';
 
@@ -9589,6 +9680,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Setările camerei';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Afișează o linie care devine verde când camera e dreaptă';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Expunere';
 
   @override
@@ -9601,6 +9702,14 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Păstrează aceeași luminozitate de la un clip la altul';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Amplificare în lumină slabă';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
@@ -9647,11 +9756,37 @@ class AppLocalizationsRo extends AppLocalizations {
       'Doar cu Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automat';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera alege microfonul';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Microfonul telefonului';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Cu fir';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, înregistrează la calitate mai slabă';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Resetează tot';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Totul revine la automat când întorci camera sau o închizi.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Expunerea, focalizarea și balansul de alb revin la automat când întorci camera sau o închizi.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilizare';
@@ -9983,6 +10118,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Ochelari 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Cameră video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Ecran de consolă portabilă';
 
   @override
   String get videoEditorEffectRiso => 'Risografie';
@@ -10435,6 +10576,24 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Lungime de undă';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC intermitent';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Data afișată';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Data';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Nuanță deschisă';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Nuanță închisă';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';
@@ -11849,6 +12008,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Setează intrarea și ieșirea treptată pentru sunetul selectat';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Setează intrarea și ieșirea treptată pentru efectul selectat';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intrare și ieșire treptată';
 
   @override
@@ -12404,6 +12567,57 @@ class AppLocalizationsRo extends AppLocalizations {
       'Persoana e menționată în postarea ta și primește o notificare.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Gașcă';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first și $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count de persoane',
+      few: '+$count persoane',
+      one: '+$count persoană',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ioana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Andrei';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Adaugă pe cineva';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Elimină $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Trage pentru a reordona $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Adaugă cel puțin două persoane.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Nu mai încap alte persoane pe un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Fiecare persoană e menționată în postarea ta și primește o notificare.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Scrie un hashtag';
 
   @override
@@ -12431,6 +12645,27 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => 'Încă nu e o adresă web.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Playlist';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Toate rețetele mele';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titlu';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Alege una dintre listele tale publice. Cei care se uită ating stickerul și o deschid.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Încă n-ai liste publice. Aici apar listele pe care le faci publice în profilul tău.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Cei care se uită nu văd listele private. Fă una publică în profilul tău ca s-o alegi aici.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';
 
   @override
@@ -12450,6 +12685,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Momentul a trecut. Alege unul nou.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Vin și eu';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesiune de skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Ce se întâmplă?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Cei care se uită pot spune că vin și primesc un memento când începe.';
 
   @override
   String get videoEditorSocialStickerReply => 'Răspuns';

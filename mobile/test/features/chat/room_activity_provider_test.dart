@@ -1,17 +1,22 @@
 import 'package:concord_repository/concord_repository.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
+
+import '../../helpers/test_pubkeys.dart';
 
 class _Auth extends Fake implements AuthService {
   _Auth(this.currentPublicKeyHex);
@@ -29,6 +34,15 @@ class _Auth extends Fake implements AuthService {
 }
 
 void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<void> setLifecycle(AppLifecycleState state) =>
+      binding.defaultBinaryMessenger.handlePlatformMessage(
+        SystemChannels.lifecycle.name,
+        SystemChannels.lifecycle.codec.encodeMessage(state.toString()),
+        (_) {},
+      );
+
   group('roomActivityRepositoryProvider', () {
     test(
       'shares room sessions and closes old sessions on account/access changes',
@@ -132,6 +146,53 @@ void main() {
           open.ensureStarted(open.summaries.keys.first),
           throwsStateError,
         );
+      },
+    );
+
+    test(
+      'pauses only while hidden, including when built in the background',
+      () async {
+        final database = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(database.close);
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              _Auth(testPubkeyFromSeed(1)),
+            ),
+            databaseProvider.overrideWithValue(database),
+            isFeatureEnabledProvider(
+              FeatureFlag.concordChat,
+            ).overrideWith((ref) => true),
+            isDmRestrictedProvider.overrideWithValue(false),
+          ],
+        );
+        addTearDown(container.dispose);
+        addTearDown(binding.resetInternalState);
+        await setLifecycle(AppLifecycleState.paused);
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        final subscription = container.listen<RoomActivityRepository?>(
+          roomActivityRepositoryProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        // The catalog settles one event later and rebuilds the activity once.
+        await pumpEventQueue();
+        await container.pump();
+        final activity = container.read(roomActivityRepositoryProvider)!;
+        expect(activity.foreground, isFalse);
+        await setLifecycle(AppLifecycleState.resumed);
+        container.read(appForegroundProvider.notifier).setForeground(true);
+        await container.pump();
+        expect(container.read(roomActivityRepositoryProvider), same(activity));
+        expect(activity.foreground, isTrue);
+        await setLifecycle(AppLifecycleState.inactive);
+        // The media gate is false under Control Center while chat is visible.
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        await container.pump();
+        expect(activity.foreground, isTrue);
+        await setLifecycle(AppLifecycleState.hidden);
+        await container.pump();
+        expect(activity.foreground, isFalse);
       },
     );
 

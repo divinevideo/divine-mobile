@@ -352,6 +352,11 @@ Future<void> offerAutosavedSession(
       secondaryButtonText: context.l10n.videoRecorderAutosaveDiscardButton,
       onSecondaryPressed: () => runOnce(() async {
         await ref.read(videoEditorProvider.notifier).removeAutosavedDraft();
+        // The library lists the autosaved session's clips, and the discard
+        // deleted the ones only it held, files included. The library button
+        // loaded its preview before the offer opened, possibly from one of
+        // them.
+        recorder.addIfOpen(const VideoRecorderLibraryChanged());
         closeOffer();
       }, 'discard autosaved recorder draft'),
     ),

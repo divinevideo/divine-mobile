@@ -17,6 +17,8 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
@@ -636,6 +638,85 @@ void main() {
           expect(kTag[1], equals('34236'));
         },
       );
+
+      group("an RSVP sticker's calendar event", () {
+        VideoStickerRegion rsvpTo(String host) => VideoStickerRegion(
+          kind: VideoStickerKind.rsvp,
+          target: '31923:$host:skate-1',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.8,
+          height: 0.5,
+          label: 'Skate session\n4084005600',
+        );
+
+        Future<List<List<String>>> deletionTags(VideoEvent video) async {
+          final deleteEvent = createTestEvent(
+            pubkey: testPublicKey,
+            kind: 5,
+            tags: [
+              ['e', video.id],
+            ],
+            content: 'CONTENT DELETION',
+          );
+          when(
+            () => mockAuthService.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((_) async => deleteEvent);
+          when(
+            () => mockNostrService.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) async => accepted(deleteEvent.id));
+
+          await service.deleteContent(video: video, reason: 'Personal choice');
+
+          return verify(
+                () => mockAuthService.createAndSignEvent(
+                  kind: any(named: 'kind'),
+                  content: any(named: 'content'),
+                  tags: captureAny(named: 'tags'),
+                ),
+              ).captured.single
+              as List<List<String>>;
+        }
+
+        test('is deleted with the video', () async {
+          final video = createTestVideoEvent(
+            testPublicKey,
+          ).copyWith(stickerRegions: [rsvpTo(testPublicKey)]);
+
+          final tags = await deletionTags(video);
+
+          expect(tags, contains(equals(['a', video.addressableId])));
+          expect(
+            tags,
+            contains(equals(['a', '31923:$testPublicKey:skate-1'])),
+          );
+          expect(tags, contains(equals(['k', '34236'])));
+          expect(tags, contains(equals(['k', '31923'])));
+        });
+
+        test('is left alone when someone else published it', () async {
+          final video = createTestVideoEvent(
+            testPublicKey,
+          ).copyWith(stickerRegions: [rsvpTo(testPubkeyFromSeed(7))]);
+
+          final tags = await deletionTags(video);
+
+          expect(tags, isNot(contains(equals(['k', '31923']))));
+          expect(
+            tags.where((tag) => tag.first == 'a'),
+            equals([
+              ['a', video.addressableId],
+            ]),
+          );
+        });
+      });
 
       test(
         'names the coordinate and kind of a Kind 34235 video per NIP-09',

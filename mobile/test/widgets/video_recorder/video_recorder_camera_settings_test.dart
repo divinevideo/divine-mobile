@@ -1,8 +1,10 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraPictureCapabilities,
         CameraPictureSettings,
+        DivineAudioInputType,
         DivineWhiteBalanceMode;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,6 +14,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
+
+import '../../helpers/scroll.dart';
 
 class _MockVideoRecorderBloc
     extends MockBloc<VideoRecorderEvent, VideoRecorderBlocState>
@@ -53,12 +57,20 @@ void main() {
       bool isOpen = true,
       CameraPictureSettings settings = const CameraPictureSettings(),
       CameraPictureCapabilities capabilities = _allCapabilities,
+      bool isLevelSupported = false,
+      bool showLevel = false,
+      List<CameraAudioInput> audioInputs = const [],
+      String? selectedAudioInputId,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
           isCameraSettingsOpen: isOpen,
           pictureSettings: settings,
           pictureCapabilities: capabilities,
+          isLevelSupported: isLevelSupported,
+          showLevel: showLevel,
+          audioInputs: audioInputs,
+          selectedAudioInputId: selectedAudioInputId,
         ),
       );
       return BlocProvider<VideoRecorderBloc>.value(
@@ -162,6 +174,86 @@ void main() {
         );
       });
 
+      testWidgets('offers the level where the device can show it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(isLevelSupported: true));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLevelLabel),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('leaves out the level without motion sensors', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLevelLabel),
+          findsNothing,
+        );
+      });
+
+      testWidgets('offers the low-light boost where the camera has it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            capabilities: const CameraPictureCapabilities(
+              isLowLightBoostSupported: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            l10n.videoRecorderCameraSettingsExposureSection.toUpperCase(),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLowLightLabel),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('lists the connected microphones by name and kind', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            audioInputs: const [
+              CameraAudioInput(
+                id: 'builtIn',
+                name: '',
+                type: DivineAudioInputType.builtIn,
+              ),
+              CameraAudioInput(
+                id: 'bluetooth',
+                name: 'Buds',
+                type: DivineAudioInputType.bluetooth,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(tester, find.text('Buds'), 100);
+
+        for (final text in [
+          l10n.videoRecorderCameraSettingsMicrophoneAutomatic,
+          l10n.videoRecorderMicrophoneBuiltIn,
+          'Buds',
+          l10n.videoRecorderMicrophoneBluetoothHint,
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+      });
+
       testWidgets('names the white balance preset in use', (tester) async {
         await tester.pumpWidget(
           buildWidget(
@@ -250,23 +342,83 @@ void main() {
         ]);
       });
 
-      testWidgets('reset puts every value back to auto', (tester) async {
+      testWidgets('the level switch turns the level on', (tester) async {
+        await tester.pumpWidget(buildWidget(isLevelSupported: true));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(l10n.videoRecorderCameraSettingsLevelLabel));
+        await tester.pump();
+
+        verify(
+          () =>
+              recorderBloc.add(const VideoRecorderLevelChanged(enabled: true)),
+        ).called(1);
+      });
+
+      testWidgets('the low-light switch turns the boost on', (tester) async {
         await tester.pumpWidget(
           buildWidget(
-            settings: const CameraPictureSettings(isFocusLocked: true),
+            capabilities: const CameraPictureCapabilities(
+              isLowLightBoostSupported: true,
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
-        await tester.scrollUntilVisible(
+        await tester.tap(
+          find.text(l10n.videoRecorderCameraSettingsLowLightLabel),
+        );
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderLowLightBoostChanged(enabled: true),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('tapping a microphone chooses it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            audioInputs: const [
+              CameraAudioInput(
+                id: 'usb',
+                name: 'Wireless GO',
+                type: DivineAudioInputType.usb,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(tester, find.text('Wireless GO'), 100);
+
+        await tester.tap(find.text('Wireless GO'));
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(const VideoRecorderAudioInputSelected('usb')),
+        ).called(1);
+      });
+
+      testWidgets('reset puts every value back to its default', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(isLevelSupported: true, showLevel: true),
+        );
+        await tester.pumpAndSettle();
+
+        await scrollUntilTappable(
+          tester,
           find.text(l10n.videoRecorderCameraSettingsResetLabel),
           100,
         );
-        await tester.pump();
         await tester.tap(find.text(l10n.videoRecorderCameraSettingsResetLabel));
         await tester.pump();
 
-        expect(appliedSettings(), [const CameraPictureSettings()]);
+        verify(
+          () => recorderBloc.add(const VideoRecorderCameraSettingsReset()),
+        ).called(1);
       });
 
       testWidgets('the close button closes the page', (tester) async {

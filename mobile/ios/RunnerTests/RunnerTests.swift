@@ -1598,12 +1598,27 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
 
   func testPauseDuringLoopingRebuildStaysPaused() throws {
     let player = try playLooping()
+    // Far enough in that the rebuild's seek back to here is told apart from
+    // the fresh queue's own start (1/30 s), and far enough from the end that
+    // the clip cannot loop before the rebuild reads where it is.
+    var playingAt = 0.0
+    try pollUntil("the looping clip plays past 0.2 s") {
+      playingAt = player.currentTime().seconds
+      return playingAt > 0.2 && playingAt < 0.7
+    }
 
     // Back to back, as the editor's detached clips send them: the rebuild's
     // seek is still on its way when the pause arrives (#9861).
     _ = try invoke("setLooping", ["looping": false])
     _ = try invoke("pause")
     let reportsAfterPause = registrar.fakeMessenger.sentMessages.count
+    // Until that seek lands the fresh queue reads its own start. The pause
+    // stops the resume, not the seek back to where the clip was, so the
+    // paused position is only known once it lands. The 10 ms margin only
+    // absorbs rounding of the landing time, far less than the gap to the start.
+    try pollUntil("the rebuild's seek lands where the clip was playing") {
+      player.currentTime().seconds >= playingAt - 0.01
+    }
     let pausedAt = player.currentTime().seconds
     RunLoop.main.run(until: Date().addingTimeInterval(0.5))
 
@@ -2983,6 +2998,78 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testCamcorderDrawsWhatTheAndroidShaderDraws() throws {
+    // The grain steps through 64 patterns, 24 a second, and the REC's dot is
+    // lit for half a second, then off for half a second.
+    XCTAssertEqual(CamcorderVideoEffect.noiseFrame(effectTimeUs: 41_666), 0)
+    XCTAssertEqual(CamcorderVideoEffect.noiseFrame(effectTimeUs: 41_667), 1)
+    XCTAssertTrue(CamcorderVideoEffect.isLit(effectTimeUs: 499_999))
+    XCTAssertFalse(CamcorderVideoEffect.isLit(effectTimeUs: 500_000))
+    XCTAssertTrue(CamcorderVideoEffect.isLit(effectTimeUs: 1_000_000))
+    // The atlas as the kernel reads it: the app's asset, rendered without a
+    // colour space, its first row the glyphs' top.
+    let atlas = try XCTUnwrap(CamcorderVideoEffect.glyphs())
+    XCTAssertEqual(atlas.extent, CGRect(x: 0, y: 0, width: 192, height: 16))
+    let atlasWidth = Int(atlas.extent.width)
+    let atlasHeight = Int(atlas.extent.height)
+    var pixels = [Float](repeating: 0, count: atlasWidth * atlasHeight * 4)
+    pixels.withUnsafeMutableBytes {
+      context.render(
+        atlas, toBitmap: $0.baseAddress!, rowBytes: atlasWidth * 16,
+        bounds: atlas.extent, format: .RGBAf, colorSpace: nil)
+    }
+    let glyphs: [[Double]] = (0..<atlasWidth * atlasHeight).map {
+      [Double(pixels[$0 * 4]), Double(pixels[$0 * 4 + 1])]
+    }
+    // 02.12.2026 and 2026-03-05, as the Dart editor writes them.
+    let dots: [Int] = [0, 2, 10, 1, 2, 10, 2, 0, 2, 6]
+    let dashes: [Int] = [2, 0, 2, 6, 12, 0, 3, 12, 0, 5]
+    let cases: [(intensity: Double, seconds: Double, settings: [String: Any])] = [
+      (1.0, 0, ["stamp": dots]),
+      (0.6, 2.6, ["stamp": dots, "grain": 2.5]),
+      (0.15, 0.3, ["stamp": dashes, "rec": false, "color": 0xFFFF_B020]),
+    ]
+    for (intensity, seconds, settings) in cases {
+      let effect = CamcorderVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let effectTimeUs = Int64(seconds * 1_000_000)
+      let noiseFrame = CamcorderVideoEffect.noiseFrame(effectTimeUs: effectTimeUs)
+      let lit = CamcorderVideoEffect.isLit(effectTimeUs: effectTimeUs)
+      let stamp = (settings["stamp"] as? [Int]) ?? []
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.camcorder(
+          px, py, intensity: intensity, noiseFrame: noiseFrame, lit: lit, stamp: stamp,
+          glyphs: glyphs, glyphsWidth: atlasWidth, settings: settings)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // The grain hashes each pixel, and a hash right on a whole number wraps
+      // to either end, on the GPU and here; a change to the softness, the
+      // colour, the grain, the REC or the stamp moves far more.
+      XCTAssertLessThan(difference.share, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+    // A stamp the atlas cannot draw whole is left out.
+    XCTAssertEqual(
+      CamcorderVideoEffect.readStamp(["stamp": [1, 16]]), [Double](repeating: -1, count: 12))
+  }
+
+  func testHandheldDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.45, [:]),
+      (0.8, ["size": 2.2, "pixelGrid": 1.8, "color": 0xFFE0_E0E0, "color2": 0xFF20_2040]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = HandheldVideoEffect(params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.handheld(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // A pixel whose brightness lies right on a dither threshold can take
+      // either shade, on the GPU and here; a change to the pixels, the
+      // dither, the shades or the gaps moves far more.
+      XCTAssertLessThan(
+        difference.share, 0.002, "intensity \(intensity), \(settings)")
+    }
+  }
+
   func testAnaglyphDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["offset": 2.2]),
@@ -3271,6 +3358,8 @@ final class ShaderVideoEffectTests: XCTestCase {
       ComicVideoEffect(params: ["intensity": 0]),
       EightBitVideoEffect(params: ["intensity": 0]),
       AnaglyphVideoEffect(params: ["intensity": 0]),
+      CamcorderVideoEffect(params: ["intensity": 0]),
+      HandheldVideoEffect(params: ["intensity": 0]),
       RisoVideoEffect(params: ["intensity": 0]),
       PaintVideoEffect(style: .watercolor, params: ["intensity": 0]),
       PaintVideoEffect(style: .oil, params: ["intensity": 0]),
@@ -4793,6 +4882,134 @@ final class ShaderVideoEffectTests: XCTestCase {
       shade[k] = min(max(level, 0), levels[k]) / levels[k]
     }
     return mix(color, shade, intensity)
+  }
+
+  /// The camcorder's atlas, red and green, read bilinearly at a point in
+  /// texels from its top left, clamped to its edge texels.
+  private func atlasTap(_ glyphs: [[Double]], width: Int, _ tx: Double, _ ty: Double) -> [Double] {
+    let height: Int = glyphs.count / width
+    let x: Double = min(max(tx, 0.5), Double(width) - 0.5) - 0.5
+    let y: Double = min(max(ty, 0.5), Double(height) - 0.5) - 0.5
+    let x0 = Int(x)
+    let y0 = Int(y)
+    let x1: Int = min(x0 + 1, width - 1)
+    let y1: Int = min(y0 + 1, height - 1)
+    let fx: Double = x - Double(x0)
+    let fy: Double = y - Double(y0)
+    return (0..<2).map { k -> Double in
+      let top: Double = glyphs[y0 * width + x0][k] * (1 - fx) + glyphs[y0 * width + x1][k] * fx
+      let bottom: Double = glyphs[y1 * width + x0][k] * (1 - fx) + glyphs[y1 * width + x1][k] * fx
+      return top + (bottom - top) * fy
+    }
+  }
+
+  /// One line of the camcorder's glyphs: the character and its outline at a
+  /// pixel, the REC's glyphs when `rec`, the stamp's otherwise.
+  private func camcorderLine(
+    _ px: Double, _ py: Double, ox: Double, oy: Double, u: Double, count: Double, rec: Bool,
+    stamp: [Int], glyphs: [[Double]], glyphsWidth: Int
+  ) -> [Double] {
+    let tx: Double = (px - ox) / u
+    let ty: Double = (py - oy) / u
+    let slot: Double = min(max((tx / 12).rounded(.down), 0), max(count - 1, 0))
+    let glyph: Double =
+      rec ? 13 + slot : (Int(slot) < stamp.count ? Double(stamp[Int(slot)]) : -1)
+    let cellX: Double = tx - slot * 12
+    let cellY: Double = 16 - ty
+    let texelX: Double = min(
+      max(cellX.rounded(.down) + 0.5 + min(max((fract(cellX) - 0.5) * u, -0.5), 0.5), 0.5), 11.5)
+    let texelY: Double = min(
+      max(cellY.rounded(.down) + 0.5 + min(max((fract(cellY) - 0.5) * u, -0.5), 0.5), 0.5), 15.5)
+    let inside: Bool =
+      tx >= 0 && tx <= count * 12 && ty >= 0 && ty <= 16 && glyph >= 0
+    guard inside else { return [0, 0] }
+    return atlasTap(glyphs, width: glyphsWidth, glyph * 12 + texelX, texelY)
+  }
+
+  private func camcorder(
+    _ px: Double, _ py: Double, intensity: Double, noiseFrame: Double, lit: Bool, stamp: [Int],
+    glyphs: [[Double]], glyphsWidth: Int, settings: [String: Any]
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s = Double(min(width, height))
+    let e: Double = max(1, s / 540)
+    let color: [Double] = tap(px, py)
+    let sides: [[Double]] = [
+      tap(px + 1.5 * e, py), tap(px - 1.5 * e, py), tap(px, py + 1.5 * e), tap(px, py - 1.5 * e),
+    ]
+    let far: [[Double]] = [tap(px + 5 * e, py), tap(px - 5 * e, py)]
+    var soft = [Double](repeating: 0, count: 3)
+    var bleed = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      soft[k] = 0.4 * color[k] + 0.15 * (sides[0][k] + sides[1][k] + sides[2][k] + sides[3][k])
+      bleed[k] = 0.5 * (soft[k] + 0.5 * (far[0][k] + far[1][k]))
+    }
+    let shift: Double = luma(soft) - luma(bleed)
+    var video: [Double] = bleed.map { $0 + shift }
+    let grey: Double = luma(video)
+    let warm: [Double] = [1.05, 1, 0.92]
+    let grainX: Double = (px / e).rounded(.down) + noiseFrame * 37
+    let grainY: Double = (py / e).rounded(.down) + noiseFrame * 17
+    let grain: Double = noise(grainX, grainY) - 0.5
+    let corner: Double = hypot(px / w - 0.5, py / h - 0.5)
+    let darker: Double = 1 - 0.3 * smoothstep(0.45, 0.85, corner)
+    let amount: Double = setting(settings, "grain", 1)
+    for k in 0..<3 {
+      let rich: Double = (grey + (video[k] - grey) * 1.25) * warm[k]
+      video[k] = clamp((0.03 + 0.94 * rich + 0.08 * amount * grain) * darker)
+    }
+    let look: [Double] = mix(color, video, intensity)
+    let u: Double = s / 400
+    let m: Double = 24 * u
+    let a: Double = min(1, 4 * intensity)
+    let showRec: Double = (settings["rec"] as? Bool) == false ? 0 : 1
+    let count = Double(stamp.count)
+    let rec: [Double] = camcorderLine(
+      px, py, ox: m + 16 * u, oy: h - m - 16 * u, u: u, count: 3, rec: true, stamp: stamp,
+      glyphs: glyphs, glyphsWidth: glyphsWidth
+    ).map { $0 * showRec }
+    let date: [Double] = camcorderLine(
+      px, py, ox: w - m - count * 12 * u, oy: m, u: u, count: count, rec: false, stamp: stamp,
+      glyphs: glyphs, glyphsWidth: glyphsWidth)
+    let d: Double = hypot(px - (m + 7 * u), py - (h - m - 8 * u))
+    let on: Double = showRec * (lit ? 1 : 0)
+    let spot: Double = on * clamp(6 * u - d + 0.5)
+    let ring: Double = on * clamp(7 * u - d + 0.5)
+    var drawn: [Double] = mix(look, [0, 0, 0], 0.75 * a * max(ring, max(rec[1], date[1])))
+    drawn = mix(drawn, [0.9, 0.1, 0.08], a * spot)
+    return mix(drawn, settingColor(settings, "color", 0xFFF2_F2F2), a * max(rec[0], date[0]))
+  }
+
+  private func handheld(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    let cell: Double = max(2, s / 144 * setting(settings, "size", 1))
+    let ix: Double = (px / cell).rounded(.down)
+    let iy: Double = (py / cell).rounded(.down)
+    let cx: Double = (ix + 0.5) * cell
+    let cy: Double = (iy + 0.5) * cell
+    let q: Double = 0.25 * cell
+    let color: [Double] = tap(px, py)
+    var block = [Double](repeating: 0, count: 3)
+    for (dx, dy) in [(-q, -q), (q, -q), (-q, q), (q, q)] {
+      let more: [Double] = tap(cx + dx, cy + dy)
+      for k in 0..<3 { block[k] += 0.25 * more[k] }
+    }
+    let level: Double = clamp(1.2 * (luma(block) - 0.5) + 0.5)
+    let threshold: Double = 0.25 * bayer(0.5 * ix, 0.5 * iy) + bayer(ix, iy)
+    let shade: Double = min(max((3 * level + threshold).rounded(.down), 0), 3)
+    let t: Double = [0, 0.3, 0.85, 1][Int(shade)]
+    let light: [Double] = settingColor(settings, "color", 0xFF9B_BC0F)
+    let dark: [Double] = settingColor(settings, "color2", 0xFF0F_380F)
+    var lcd: [Double] = mix(dark, light, t)
+    let inX: Double = px - ix * cell
+    let inY: Double = py - iy * cell
+    let w: Double = max(1, 0.12 * cell)
+    let gap: Double = inX >= cell - w || inY <= w ? 1 : 0
+    lcd = mix(lcd, light, min(1, 0.35 * setting(settings, "pixelGrid", 1)) * gap)
+    return mix(color, lcd, intensity)
   }
 
   private func anaglyph(
@@ -6390,5 +6607,54 @@ final class OpenDivineCameraIntentTests: XCTestCase {
 
     // The quick-actions plugin routes only this link to the camera.
     XCTAssertEqual(openedURLs, [URL(string: "divine://quick-action/camera")!])
+  }
+}
+
+final class EffectFadeTests: XCTestCase {
+  private func fade(_ fadeInUs: Int64, _ fadeOutUs: Int64, durationUs: Int64?) -> EffectFade {
+    var params: [String: Any] = ["fadeInUs": fadeInUs, "fadeOutUs": fadeOutUs]
+    if let durationUs { params["durationUs"] = durationUs }
+    return EffectFade.read(params)
+  }
+
+  func testAnEffectWithoutAFadeShowsInFullThroughoutItsWindow() {
+    let none = EffectFade.read(["intensity": 0.7])
+
+    XCTAssertTrue(none.isNone)
+    for t: Int64 in [0, 500_000, 3_000_000] { XCTAssertEqual(none.at(t), 1) }
+  }
+
+  func testGrowsFromNothingOverTheFadeInAlongAnEaseInOutCurve() {
+    let fadeIn = fade(1_000_000, 0, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeIn.at(0), 0)
+    XCTAssertEqual(fadeIn.at(250_000), 0.15625, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeIn.at(1_000_000), 1)
+    XCTAssertEqual(fadeIn.at(2_999_999), 1)
+  }
+
+  func testShrinksToNothingOverTheFadeOutAtTheEndOfItsWindow() {
+    let fadeOut = fade(0, 1_000_000, durationUs: 3_000_000)
+
+    XCTAssertEqual(fadeOut.at(2_000_000), 1)
+    XCTAssertEqual(fadeOut.at(2_500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fadeOut.at(3_000_000), 0)
+  }
+
+  func testShrinksFadesThatOutlastTheWindowUntilTheyMeet() {
+    // 3 s in and 1 s out over 2 s: 1.5 s in, 0.5 s out.
+    let fades = fade(3_000_000, 1_000_000, durationUs: 2_000_000)
+
+    XCTAssertEqual(fades.at(750_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_500_000), 1, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(1_750_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testCannotFadeOutWithoutKnowingWhereTheWindowEnds() {
+    let fades = fade(1_000_000, 1_000_000, durationUs: nil)
+
+    XCTAssertEqual(fades.at(500_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(fades.at(60_000_000), 1)
   }
 }

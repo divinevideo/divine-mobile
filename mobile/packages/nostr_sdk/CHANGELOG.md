@@ -1,6 +1,16 @@
 ## Unreleased
 
+### Fixed
+
+- **NIP-46 remote signer after a reconnect**: `NostrRemoteSigner` saves its kind-24133 subscription on each relay, so every new socket is subscribed again, including one the connection manager reopened while the signer was paused. A request whose answer was lost in the drop is sent again once the new socket's subscription is live, at most once per socket, and a request whose redial is refused is retried with the transport's backoff. Auth challenges are forgotten once their request settles (#8101).
+
+### Added
+
+- **`RelayBase.scheduleReconnect` and `WebSocketConnectionManager.scheduleReconnect`**: start the transport's reconnect backoff without a frame to send (#8101).
+
 ### Removed
+
+- **`NostrRemoteSigner.addPenddingQueryMsg`**: replaced by the saved subscription above; nothing outside the class called it (#8101).
 
 - **Relay-based Groups (NIP-29)**: the `NIP29` and `GroupIdentifier` helpers and the unexported group classes in `lib/nip29/`. Nothing in the app or its packages used them, and `NIP29.editStatus` sent kind 9006, which NIP-29 dropped in 2024 in favour of kind 9002 (`edit-metadata`) (#7772).
 

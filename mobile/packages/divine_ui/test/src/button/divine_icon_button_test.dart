@@ -31,6 +31,7 @@ void main() {
       String? semanticLongPressHint,
       bool? slashed,
       bool? spin,
+      DivineIconSwapTransitionBuilder? iconSwapTransition,
       ThemeData? theme,
     }) {
       return MaterialApp(
@@ -54,6 +55,7 @@ void main() {
               slashed: slashed,
               spin: spin,
               spinTurns: -0.5,
+              iconSwapTransition: iconSwapTransition,
             ),
           ),
         ),
@@ -110,6 +112,55 @@ void main() {
         );
         expect(spinner.spin, isFalse);
         expect(spinner.turns, -0.5);
+      });
+
+      testWidgets('animates an icon change through iconSwapTransition', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            icon: DivineIconName.playFill,
+            onPressed: () {},
+            iconSwapTransition: DivineIconSwap.popTransition,
+          ),
+        );
+        await tester.pumpWidget(
+          buildTestWidget(
+            icon: DivineIconName.pauseFill,
+            onPressed: () {},
+            iconSwapTransition: DivineIconSwap.popTransition,
+          ),
+        );
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        final icons = tester
+            .widgetList<DivineIcon>(find.byType(DivineIcon))
+            .map((icon) => icon.icon);
+        expect(icons, [DivineIconName.playFill, DivineIconName.pauseFill]);
+
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.pauseFill,
+        );
+      });
+
+      testWidgets('swaps the icon at once without iconSwapTransition', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(icon: DivineIconName.playFill, onPressed: () {}),
+        );
+        await tester.pumpWidget(
+          buildTestWidget(icon: DivineIconName.pauseFill, onPressed: () {}),
+        );
+
+        expect(find.byType(DivineIconSwap), findsNothing);
+        expect(
+          tester.widget<DivineIcon>(find.byType(DivineIcon)).icon,
+          DivineIconName.pauseFill,
+        );
       });
 
       testWidgets('applies semantic label', (tester) async {

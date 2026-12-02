@@ -20,7 +20,10 @@ import kotlin.math.sin
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * strongly the glass bends, lights and shades the picture) and the
  * [DropsSettings]. The drops move with the time since the effect started, so
- * they follow the same path in the preview and in the export.
+ * they follow the same path in the preview and in the export. `fadeInUs`,
+ * `fadeOutUs` and `durationUs` turn the glass from clear to its full strength
+ * at the start of the effect's window and back at its end, the drops drifting
+ * on as ever; see [EffectFade].
  */
 class DropsVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
 
@@ -28,6 +31,8 @@ class DropsVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(),
         ?: DEFAULT_INTENSITY
 
     private val settings = DropsSettings.fromParams(params)
+
+    private val fade = EffectFade.of(params)
 
     override val historyOffsetsUs = LongArray(0)
 
@@ -59,7 +64,7 @@ class DropsVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(),
         shader.use()
         shader.setTexture("uFrame", frameTexture, 0)
         shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uScale", DropsLayout.scale(settings).toFloat())
         shader.setFloat("uFrost", settings.frost.toFloat())
         shader.setFloat("uFringes", settings.fringes.toFloat())

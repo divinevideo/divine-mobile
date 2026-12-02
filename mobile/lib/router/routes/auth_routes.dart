@@ -165,7 +165,9 @@ class ResetPasswordDeepLinkRouteData extends GoRouteData
 /// Email verification, in two modes:
 /// - token mode, from a deep link: `/verify-email?token=xyz`
 /// - polling mode, after registration:
-///   `/verify-email?deviceCode=abc&verifier=def&email=user@example.com`
+///   `/verify-email?deviceCode=abc&verifier=def&email=user@example.com`,
+///   which the screen polls only when the codes are the ones this device
+///   saved when it registered
 @TypedGoRoute<EmailVerificationRouteData>(
   path: EmailVerificationScreen.path,
   name: EmailVerificationScreen.routeName,

@@ -1081,5 +1081,60 @@ void main() {
         ),
       );
     });
+
+    group('setReminder', () {
+      Future<ReminderToggle> set({required bool enabled}) =>
+          service.setReminder(
+            id: 7,
+            enabled: enabled,
+            title: 'Skate session',
+            body: 'It is starting',
+            at: end,
+            payload: '{}',
+          );
+
+      test('sets the reminder even when one is set already', () async {
+        when(plugin.pendingNotificationRequests).thenAnswer(
+          (_) async => [const PendingNotificationRequest(7, '', '', '{}')],
+        );
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: true), equals(ReminderToggle.scheduled));
+
+        verifyNever(() => plugin.cancel(id: any(named: 'id')));
+        final scheduled =
+            verify(
+                  () => plugin.zonedSchedule(
+                    id: 7,
+                    scheduledDate: captureAny(named: 'scheduledDate'),
+                    notificationDetails: any(named: 'notificationDetails'),
+                    androidScheduleMode:
+                        AndroidScheduleMode.inexactAllowWhileIdle,
+                    title: 'Skate session',
+                    body: 'It is starting',
+                    payload: '{}',
+                  ),
+                ).captured.single
+                as tz.TZDateTime;
+        expect(scheduled.isAtSameMomentAs(end), isTrue);
+      });
+
+      test('removes the reminder, set or not, when not enabled', () async {
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: false), equals(ReminderToggle.cancelled));
+
+        verify(() => plugin.cancel(id: 7)).called(1);
+      });
+
+      test('reports a reminder the platform could not set', () async {
+        when(
+          () => plugin.cancel(id: any(named: 'id')),
+        ).thenThrow(Exception('no plugin'));
+        service.debugConfigurePlugin(plugin);
+
+        expect(await set(enabled: false), equals(ReminderToggle.failed));
+      });
+    });
   });
 }

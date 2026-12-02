@@ -99,6 +99,13 @@ final class VideoRecorderRemoteStateRefreshRequested
   const VideoRecorderRemoteStateRefreshRequested();
 }
 
+/// The persisted clip library changed under the open recorder by something
+/// other than its own takes, such as discarding the autosaved session, which
+/// deletes the clips only that session held.
+final class VideoRecorderLibraryChanged extends VideoRecorderEvent {
+  const VideoRecorderLibraryChanged();
+}
+
 /// Cycles flash mode `off → torch → auto → off`.
 final class VideoRecorderFlashToggled extends VideoRecorderEvent {
   const VideoRecorderFlashToggled();
@@ -394,6 +401,44 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
 
   @override
   List<Object?> get props => [settings];
+}
+
+/// Puts every value on the camera settings page back to its default: the
+/// picture settings to auto, the level and the low-light boost off, and the
+/// microphone back to the camera's pick.
+final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
+  const VideoRecorderCameraSettingsReset();
+}
+
+/// Turns the viewfinder level on or off, from the camera settings page.
+final class VideoRecorderLevelChanged extends VideoRecorderEvent {
+  const VideoRecorderLevelChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
+}
+
+/// Records from the microphone with [id] from
+/// [VideoRecorderBlocState.audioInputs], or lets the camera pick with null.
+final class VideoRecorderAudioInputSelected extends VideoRecorderEvent {
+  const VideoRecorderAudioInputSelected(this.id);
+
+  final String? id;
+
+  @override
+  List<Object?> get props => [id];
+}
+
+/// Turns the low-light boost on or off, from the camera settings page.
+final class VideoRecorderLowLightBoostChanged extends VideoRecorderEvent {
+  const VideoRecorderLowLightBoostChanged({required this.enabled});
+
+  final bool enabled;
+
+  @override
+  List<Object?> get props => [enabled];
 }
 
 /// Turns dual-camera capture on or off: every take records the front and the

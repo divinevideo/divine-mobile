@@ -15,17 +15,20 @@ import pro_video_editor
 /// the picture turns into neon), `width` (0.5–3: how wide the glow reaches, as
 /// a share of the default), `single` (1 to glow in one colour rather than the
 /// picture's own) and `color` (that colour, as an ARGB integer).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class NeonEdgesVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.neonEdges"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let width: Double
   private let single: Double
   private let color: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     width = Self.readNumber(params, "width", fallback: 1, in: 0.5...3)
     single = (params["single"] as? NSNumber)?.intValue == 1 ? 1 : 0
     color = Self.readColor(params, "color", fallback: 0xFF00_E5FF)
@@ -41,7 +44,8 @@ final class NeonEdgesVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [width, single] + color : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [width, single] + color : nil
   }
 
   static let function = "divineNeonEdges"

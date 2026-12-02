@@ -26,12 +26,16 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_viewer_preference_hints.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/repositories/ranked_playback_feed_repository.dart';
+import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/comments/comments_screen.dart';
 import 'package:openvine/screens/feed/classics_playback_page.dart';
@@ -668,21 +672,19 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   late final ValueNotifier<double> _pagePosition;
   final _feedVideosKey = GlobalKey<FeedVideosState>();
 
-  /// Whether the in-player DM reply composer is focused. When true the reel
-  /// pauses so the user can type without the video playing under the keyboard.
+  /// Whether the in-player DM reply composer is focused.
   bool _replyComposerFocused = false;
 
   /// Whether the inline comment composer is focused.
   bool _inlineComposerFocused = false;
   bool _requestedPageForDrag = false;
 
-  /// Whether one of THIS screen's own bottom composers (inline comment or DM
-  /// reply) currently holds focus. Drives `resizeToAvoidBottomInset`: we only
-  /// want the reel to shrink for a keyboard we opened. A keyboard opened by a
-  /// modal on top — the share sheet's message field lives on the ROOT
-  /// navigator while this feed sits on a nested one, so `ModalRoute.isCurrent`
-  /// never flips — must NOT resize the reel, which re-lays-out the full-screen
-  /// video + overlay and janks badly on older devices (Galaxy S10, #5758).
+  /// Whether this screen's own inline comment or DM reply composer has focus.
+  ///
+  /// Pauses the reel, keeping its neighbours warm, and lets it resize for the
+  /// keyboard. A keyboard opened by a modal on top, such as the share sheet's
+  /// message field, must not resize the reel: re-laying out the full-screen
+  /// video and overlay janks badly on older devices (Galaxy S10, #5758).
   bool get _ownComposerFocused =>
       _replyComposerFocused || _inlineComposerFocused;
 
@@ -890,6 +892,30 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   @override
   Widget build(BuildContext context) {
+    final branchSelected = AppShellBranchActivity.selectionOf(context);
+    final overlay = ref.watch(overlayVisibilityProvider);
+    // A root route or sheet leaves a branch route current, so branch feeds
+    // also pause on the shell signals. Root feeds skip them: the pause-aware
+    // push that opened one can still hold its page token while it plays.
+    final branchCovered =
+        branchSelected != null &&
+        (ref.watch(shellObscuredProvider) || overlay.hasVisibleOverlay);
+    final routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    final feedExposed =
+        routeCurrent && branchSelected != false && !branchCovered;
+    // A sheet keeps the pool warm while it is on screen. An opaque route
+    // above that sheet also covers the feed and mutes its route's tickers.
+    // A root feed can sit under the page token of the push that opened it,
+    // so any open sheet keeps its neighbours.
+    final sheetRetainsPlayer = branchSelected == null
+        ? overlay.isBottomSheetOpen
+        : overlay.shouldRetainPlayer;
+    final keepNeighbours =
+        ref.watch(appForegroundProvider) &&
+        branchSelected != false &&
+        TickerMode.valuesOf(context).enabled &&
+        (sheetRetainsPlayer || (feedExposed && _ownComposerFocused));
+
     // Refilter the open feed when the blocklist changes broadly (block / mute
     // / account switch / identity adoption / external relay sync). This listen
     // lives in the fullscreen's OWN state — which is mounted whenever the feed
@@ -1168,7 +1194,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 // leading slot. The fullscreen feed sits over playing
                 // video so a small icon hit-target is easy to miss.
                 expandLeadingHitArea: true,
-                customActions: [FeedSettingsMenu(video: state.currentVideo)],
+                customActions: [
+                  FeedSettingsMenu(
+                    video: state.currentVideo,
+                    onInteraction: () => _feedVideosKey.currentState
+                        ?.recordPlaybackInteraction(),
+                  ),
+                ],
                 style: appBarStyle,
               );
 
@@ -1264,11 +1296,11 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               removeBottom: true,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
-                                                // Pause the reel while the DM reply composer
-                                                // is focused so it doesn't play under the
-                                                // keyboard.
                                                 isActive:
-                                                    !_replyComposerFocused,
+                                                    feedExposed &&
+                                                    !_ownComposerFocused,
+                                                releaseNeighboursWhenInactive:
+                                                    !keepNeighbours,
                                                 // The app bar sits over the video.
                                                 showTopScrim: true,
                                                 videos: state.videos,
@@ -1507,11 +1539,14 @@ class LoadingMorePill extends StatelessWidget {
                 spacing: 10,
                 children: [
                   // The label beside it already announces the wait.
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: ExcludeSemantics(
-                      child: BrandedLoadingIndicator(size: 16),
+                  TickerMode(
+                    enabled: isVisible,
+                    child: const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: ExcludeSemantics(
+                        child: BrandedLoadingIndicator(size: 16),
+                      ),
                     ),
                   ),
                   Text(

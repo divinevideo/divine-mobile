@@ -2,10 +2,13 @@
 // ABOUTME: Defines abstract methods for camera operations across platforms
 
 import 'package:divine_camera/divine_camera_method_channel.dart';
+import 'package:divine_camera/src/models/camera_audio_input.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_capabilities.dart';
 import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
+import 'package:divine_camera/src/models/device_gravity.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
 import 'package:divine_camera/src/models/remote_record_trigger.dart';
@@ -131,6 +134,35 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   /// [CameraState.pictureSettings], or `null` when nothing could be applied.
   Future<CameraState?> setPictureSettings(CameraPictureSettings settings) {
     throw UnimplementedError('setPictureSettings() has not been implemented.');
+  }
+
+  /// Turns the low-light boost on or off: where the active camera supports
+  /// it ([CameraPictureCapabilities.isLowLightBoostSupported]), it brightens
+  /// dark scenes on its own, at a lower frame rate.
+  ///
+  /// The platform keeps the choice for every later camera, and pauses the
+  /// boost while the torch is lit or two cameras run. Returns the camera
+  /// state, or `null` when no camera is running.
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) {
+    throw UnimplementedError(
+      'setLowLightBoostEnabled() has not been implemented.',
+    );
+  }
+
+  /// Lists the microphones connected right now that the camera can record
+  /// from. Empty where the platform cannot choose one (macOS).
+  Future<List<CameraAudioInput>> getAudioInputs() {
+    throw UnimplementedError('getAudioInputs() has not been implemented.');
+  }
+
+  /// Records from the microphone with [id] from [getAudioInputs], or lets
+  /// the platform pick one again with `null`.
+  ///
+  /// The platform keeps the choice until the next initialize, and goes
+  /// back to its own pick while the chosen microphone is not connected.
+  /// Returns true when the choice was taken.
+  Future<bool> setAudioInput(String? id) {
+    throw UnimplementedError('setAudioInput() has not been implemented.');
   }
 
   /// Turns dual-camera capture on or off.
@@ -302,5 +334,15 @@ abstract class DivineCameraPlatform extends PlatformInterface {
     throw UnimplementedError(
       'setVolumeKeysEnabled() has not been implemented.',
     );
+  }
+
+  /// The direction of gravity relative to the screen, for the viewfinder
+  /// level, about 30 times a second.
+  ///
+  /// The motion sensors run only while the stream has a listener, and the
+  /// platform pauses them while the app is in the background. Only iOS and
+  /// Android have them.
+  Stream<DeviceGravity> gravityUpdates() {
+    throw UnimplementedError('gravityUpdates() has not been implemented.');
   }
 }

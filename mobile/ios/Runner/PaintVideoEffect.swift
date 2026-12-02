@@ -15,6 +15,7 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
 /// the picture turns into paint), `size` (0.5–3: how large the brush strokes
 /// are, as a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class PaintVideoEffect: ShaderVideoEffect {
   /// How the picture is painted; the raw value is what the shader mixes by.
   enum Style: Double, CaseIterable {
@@ -32,11 +33,13 @@ final class PaintVideoEffect: ShaderVideoEffect {
 
   private let style: Style
   private let intensity: Double
+  private let fade: EffectFade
   private let brush: Double
 
   init(style: Style, params: [String: Any]) {
     self.style = style
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     brush = Self.readNumber(params, "size", fallback: 1, in: 0.5...3)
     super.init(function: Self.function, source: Self.source)
   }
@@ -56,7 +59,8 @@ final class PaintVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity, style.rawValue, brush] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity, style.rawValue, brush] : nil
   }
 
   static let function = "divinePaint"

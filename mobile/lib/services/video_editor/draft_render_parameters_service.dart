@@ -37,6 +37,8 @@ import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas_fit.dart';
 import 'package:openvine/widgets/video_editor/secondary_camera_layers.dart';
+import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart'
+    show maxStickerAvatars;
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -473,7 +475,7 @@ class DraftRenderParametersService {
   /// of it lands in the first build the rasterizer measures: the fonts the
   /// text layers name, images for stickers, the fonts and emoji info stickers
   /// draw with, and the fonts of social stickers, their emoji font included,
-  /// and the picture of a reply sticker.
+  /// and the pictures of reply and crew stickers.
   Future<void> _prepareLayerContent(
     List<Layer> layers,
     List<StickerData> stickers,
@@ -485,7 +487,7 @@ class DraftRenderParametersService {
           .nonNulls,
     ),
     _precacheStickers(stickers),
-    _precacheReplyPictures(layers),
+    _precacheStickerPictures(layers),
     preloadInfoStickerContent(layers.map(InfoStickerData.of).nonNulls),
     if (layers.any(SocialStickerData.isSocialStickerLayer))
       preloadInfoStickerFonts(),
@@ -496,12 +498,17 @@ class DraftRenderParametersService {
     ]),
   ]);
 
-  /// Loads the avatar or thumbnail of every reply sticker among [layers] into
-  /// the cache the sticker reads it from, so the capture does not take the
-  /// initial it shows meanwhile. One that cannot load keeps the initial.
-  Future<void> _precacheReplyPictures(List<Layer> layers) async {
+  /// Loads the avatar or thumbnail of every reply sticker among [layers], and
+  /// the avatars of every crew, into the cache the sticker reads them from,
+  /// so the capture does not take what it shows meanwhile. One that cannot
+  /// load keeps that.
+  Future<void> _precacheStickerPictures(List<Layer> layers) async {
     final urls = {
-      for (final layer in layers) ?SocialStickerData.of(layer)?.replyImageUrl,
+      for (final sticker in layers.map(SocialStickerData.of).nonNulls) ...[
+        ?sticker.replyImageUrl,
+        for (final person in sticker.people.take(maxStickerAvatars))
+          ?person.pictureUrl,
+      ],
     };
     await Future.wait(
       urls.map((url) async {
@@ -511,7 +518,7 @@ class DraftRenderParametersService {
           );
         } catch (error) {
           Log.warning(
-            'Could not preload a reply sticker picture for render: $error',
+            'Could not preload a sticker picture for render: $error',
             name: _logName,
             category: LogCategory.video,
           );

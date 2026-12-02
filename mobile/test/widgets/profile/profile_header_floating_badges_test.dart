@@ -11,6 +11,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 const _ownerHex =
     'a0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1';
@@ -143,11 +144,24 @@ void main() {
   });
 
   group(ProfileFloatingBadgesLayer, () {
+    late Duration visibilityInterval;
+
+    setUp(() {
+      final visibility = VisibilityDetectorController.instance;
+      visibilityInterval = visibility.updateInterval;
+      visibility.updateInterval = Duration.zero;
+    });
+
+    tearDown(() {
+      VisibilityDetectorController.instance.updateInterval = visibilityInterval;
+    });
+
     Widget buildLayer({
       bool disableAnimations = false,
       bool accessibleNavigation = false,
       double bannerWidth = 402,
       String badgeName = 'Glitter',
+      ScrollController? scrollController,
     }) {
       return ProviderScope(
         overrides: [
@@ -165,11 +179,28 @@ void main() {
                 accessibleNavigation: accessibleNavigation,
               ),
               child: Scaffold(
-                body: SizedBox(
-                  width: bannerWidth,
-                  height: 334,
-                  child: const ProfileFloatingBadgesLayer(userIdHex: _ownerHex),
-                ),
+                body: scrollController == null
+                    ? SizedBox(
+                        width: bannerWidth,
+                        height: 334,
+                        child: const ProfileFloatingBadgesLayer(
+                          userIdHex: _ownerHex,
+                        ),
+                      )
+                    : SingleChildScrollView(
+                        controller: scrollController,
+                        child: const Column(
+                          children: [
+                            SizedBox(
+                              height: 334,
+                              child: ProfileFloatingBadgesLayer(
+                                userIdHex: _ownerHex,
+                              ),
+                            ),
+                            SizedBox(height: 1000),
+                          ],
+                        ),
+                      ),
               ),
             ),
           ),
@@ -207,6 +238,24 @@ void main() {
 
       expect(find.text(name).hitTestable(), findsWidgets);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('stops scheduling frames while the banner is offscreen', (
+      tester,
+    ) async {
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      await tester.pumpWidget(buildLayer(scrollController: scrollController));
+      await drift(tester, 2);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      scrollController.jumpTo(400);
+      await drift(tester, 0.5);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      scrollController.jumpTo(0);
+      await drift(tester, 0.5);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
     });
 
     testWidgets('renders nothing under reduce motion', (tester) async {

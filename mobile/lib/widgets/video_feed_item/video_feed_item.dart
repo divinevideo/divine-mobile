@@ -1168,7 +1168,8 @@ class VideoRepostHeader extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.repeat,
             color: VineTheme.vineGreen,
             size: 16,
@@ -1212,7 +1213,8 @@ class _ContentWarningBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.warning,
             color: VineTheme.contentWarningAmber,
             size: 14,

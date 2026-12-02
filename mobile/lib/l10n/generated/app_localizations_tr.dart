@@ -1699,6 +1699,16 @@ class AppLocalizationsTr extends AppLocalizations {
       'Silinmiş, ulaşılamıyor ya da ayarların yüzünden gizlenmiş olabilir.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Yerel verilerin bozuldu';
 
   @override
@@ -1963,6 +1973,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Oynatma listesi çıkartması, $title listesini açar';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Bahsetme çıkartması, profili açar';
 
@@ -1986,6 +2001,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Yanıt çıkartması, bu videonun yanıt verdiği şeyi açar';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Ekip çıkartması, bu videoda kimlerin olduğunu gösterir';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Bu videoda';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Burada gösterilecek kimse yok.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2015,6 +2040,52 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Zamanı geldi! Kaydettiğin geri sayım az önce bitti.';
+
+  @override
+  String get videoStickerRsvpButton => 'Katılıyorum';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Katılıyorsun';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kişi katılıyor',
+      one: '$count kişi katılıyor',
+      zero: 'Henüz kimse yok',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count kişi katılıyor';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Katılıyorum: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Katıldığını söylemek için giriş yap.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Hesabın için etkinliklere katılma kullanılamıyor.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Gönderilemedi. Tekrar dene.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Katılıyorsun! Başladığında hatırlatırız.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Şimdi başlıyor. Katılacağını söylemiştin.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Doğru cevap';
@@ -3595,6 +3666,23 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Bu giriş seçeneği bu cihazda kullanılamıyor.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'E-postanı kontrol et';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Bu adresin sana ait olduğunu doğrulamak için az önce bir kod gönderdik. Girişi tamamlamak için kodu gir. Kod 5 dakika geçerli.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Devam';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Bu kod çalışmadı ya da süresi doldu. Kontrol et ya da geri dönüp baştan başla.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8156,6 +8244,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hesabın soru çıkartması paylaşamaz, çünkü yanıtlar özel mesaj olarak gelir. Çıkartmayı kaldır, sonra yeniden paylaş.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Hesabın etkinlik çıkartması paylaşamaz. Çıkartmayı kaldır, sonra yeniden paylaş.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Cihazın bu kadar çok ayrılmış klibi aynı anda dışa aktaramıyor. Birkaçını zaman çizelgesine geri koyup tekrar dene.';
 
@@ -9291,6 +9383,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamera ayarları';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Kamera düz olduğunda yeşile dönen bir çizgi gösterir';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Pozlama';
 
   @override
@@ -9303,6 +9405,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Parlaklığı klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Düşük ışık güçlendirme';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Odak';
@@ -9348,11 +9458,37 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca Otomatik ile';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Mikrofonu kamera seçer';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefon mikrofonu';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kablolu';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, daha düşük kalitede kaydeder';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Tümünü sıfırla';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Kamerayı çevirdiğinde ya da kapattığında her şey otomatiğe döner.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Kamerayı çevirdiğinde ya da kapattığında pozlama, odak ve beyaz dengesi otomatiğe döner.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Sabitleme';
@@ -9681,6 +9817,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D Gözlük';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Video Kamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
 
   @override
   String get videoEditorEffectRiso => 'Riso Baskı';
@@ -10131,6 +10273,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Dalga boyu';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Yanıp sönen REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tarih damgası';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarih';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Açık ton';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Koyu ton';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';
@@ -11526,6 +11686,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçili ses için yavaş giriş ve çıkışı ayarla';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Seçili efekt için yavaş giriş ve çıkışı ayarla';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Yavaş giriş ve çıkış';
 
   @override
@@ -12073,6 +12237,55 @@ class AppLocalizationsTr extends AppLocalizations {
       'Gönderinde bu kişiden bahsedilir ve bildirim alır.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Ekip';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first ve $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count kişi daha',
+      one: '+$count kişi daha',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Elif';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Can';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Birini ekle';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name adlı kişiyi çıkar';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Sırayı değiştirmek için $name adlı kişiyi sürükle';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'En az iki kişi ekle.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Bir çıkartmaya daha fazla kişi sığmaz.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Üzerindeki herkesten gönderinde bahsedilir ve herkes bildirim alır.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Hashtag yaz';
 
   @override
@@ -12100,6 +12313,27 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu henüz bir web adresi değil.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Oynatma listesi';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Tüm tariflerim';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Başlık';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Herkese açık listelerinden birini seç. İzleyenler çıkartmaya dokunup listeyi açar.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Henüz herkese açık liste yok. Profilinde herkese açık yaptığın listeler burada görünür.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'İzleyenler özel listeleri göremez. Burada seçmek için profilinde birini herkese açık yap.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Etkileşimli';
 
   @override
@@ -12119,6 +12353,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'O an geçti. Yenisini seç.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Katılıyorum';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Kaykay buluşması';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Etkinlik adı';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'İzleyenler katılacaklarını söyleyebilir ve başladığında hatırlatma alır.';
 
   @override
   String get videoEditorSocialStickerReply => 'Yanıt';

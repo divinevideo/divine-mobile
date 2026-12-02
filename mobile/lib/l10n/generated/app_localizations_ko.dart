@@ -1621,6 +1621,16 @@ class AppLocalizationsKo extends AppLocalizations {
       '삭제됐거나, 닿을 수 없는 곳에 있거나, 설정 때문에 숨겨진 걸 수도 있어요.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => '로컬 데이터가 손상됐어요';
 
   @override
@@ -1881,6 +1891,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return '플레이리스트 스티커, $title 열기';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel => '멘션 스티커, 프로필 열기';
 
   @override
@@ -1901,6 +1916,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoStickerReplySemanticLabel => '답글 스티커, 이 동영상이 답하는 대상 열기';
+
+  @override
+  String get videoStickerCrewSemanticLabel => '크루 스티커, 이 동영상에 나오는 사람 보기';
+
+  @override
+  String get videoStickerCrewSheetTitle => '이 동영상에 나오는 사람';
+
+  @override
+  String get videoStickerCrewSheetEmpty => '표시할 사람이 없어요.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -1928,6 +1952,49 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       '시간이 됐어요! 저장한 카운트다운이 방금 끝났어요.';
+
+  @override
+  String get videoStickerRsvpButton => '참석할게요';
+
+  @override
+  String get videoStickerRsvpGoingButton => '참석 예정';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count명 참석 예정',
+      one: '$count명 참석 예정',
+      zero: '아직 참석자가 없어요',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count명 참석 예정';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '참석할게요: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '참석하려면 로그인하세요.';
+
+  @override
+  String get videoStickerRsvpUnavailable => '이 계정에서는 이벤트에 참석할 수 없어요.';
+
+  @override
+  String get videoStickerRsvpFailed => '전송되지 않았어요. 다시 시도해 주세요.';
+
+  @override
+  String get videoStickerRsvpJoined => '참석 완료! 시작할 때 알려 드릴게요.';
+
+  @override
+  String get videoStickerRsvpReminderBody => '지금 시작해요. 참석하겠다고 하셨어요.';
 
   @override
   String get videoStickerQuizRightAnswer => '정답';
@@ -3442,6 +3509,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get authSocialSignInUnavailable => '이 기기에서는 이 로그인 방법을 쓸 수 없어요.';
+
+  @override
+  String get authSocialMailboxCodeTitle => '이메일을 확인해 주세요';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '이 주소가 본인 것인지 확인하려고 방금 코드를 보냈어요. 코드를 입력하면 로그인이 완료돼요. 코드는 5분 동안 유효해요.';
+
+  @override
+  String get authSocialMailboxCodeLabel => '코드';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '계속';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      '코드가 맞지 않거나 만료됐어요. 다시 확인하거나 돌아가서 처음부터 시작해 주세요.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -7836,6 +7920,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 계정은 질문 스티커를 올릴 수 없어요. 답변이 비공개 메시지로 오기 때문이에요. 스티커를 지운 뒤 다시 올려 주세요.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      '이 계정은 이벤트 스티커를 올릴 수 없어요. 스티커를 지운 뒤 다시 올려 주세요.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       '이 기기에서는 분리한 클립을 한 번에 이만큼 내보낼 수 없어요. 몇 개를 타임라인으로 되돌린 뒤 다시 시도해 주세요.';
 
@@ -8930,6 +9018,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '카메라 설정';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '뷰파인더';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '수평계';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      '카메라가 수평이 되면 초록색으로 바뀌는 선을 보여줘요';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '노출';
 
   @override
@@ -8940,6 +9038,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '클립마다 밝기를 똑같이 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '저조도 부스트';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
@@ -8983,11 +9088,36 @@ class AppLocalizationsKo extends AppLocalizations {
       '자동일 때만 사용할 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      '카메라가 마이크를 골라요';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '휴대폰 마이크';
+
+  @override
+  String get videoRecorderMicrophoneWired => '유선';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '블루투스';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '블루투스, 낮은 품질로 녹음돼요';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '모두 초기화';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      '카메라를 뒤집거나 닫으면 모두 자동으로 돌아가요.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '카메라를 뒤집거나 닫으면 노출, 초점, 화이트 밸런스가 자동으로 돌아가요.';
 
   @override
   String get videoRecorderStabilizationLabel => '흔들림 보정';
@@ -9312,6 +9442,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D 안경';
+
+  @override
+  String get videoEditorEffectCamcorder => '캠코더';
+
+  @override
+  String get videoEditorEffectHandheld => '휴대용 게임기 화면';
 
   @override
   String get videoEditorEffectRiso => '리소 인쇄';
@@ -9760,6 +9896,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '파장';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '깜박이는 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '날짜 표시';
+
+  @override
+  String get videoEditorEffectSettingDate => '날짜';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '밝은 색';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '어두운 색';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';
@@ -11094,6 +11248,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '선택한 사운드의 페이드 인/아웃 설정';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '선택한 효과의 페이드 인/아웃 설정';
+
+  @override
   String get videoEditorFadeSheetTitle => '페이드 인/아웃';
 
   @override
@@ -11619,6 +11776,53 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorSocialStickerMentionNote => '게시물에서 멘션되고 알림을 받아요.';
 
   @override
+  String get videoEditorSocialStickerCrew => '크루';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '외 $count명',
+      one: '외 $count명',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => '지민';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => '하늘';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => '사람 추가';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name 제거';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name 순서를 바꾸려면 드래그하세요';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '두 명 이상 추가해 주세요.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '스티커 하나에 더 이상 추가할 수 없어요.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '모두 게시물에서 멘션되고 알림을 받아요.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => '해시태그 입력';
 
   @override
@@ -11643,6 +11847,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorSocialStickerLinkInvalid => '아직 웹 주소가 아니에요.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => '플레이리스트';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => '내 레시피 모음';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => '제목';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      '공개 목록 중 하나를 골라 주세요. 시청자가 스티커를 탭하면 목록이 열려요.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      '아직 공개 목록이 없어요. 프로필에서 공개로 설정한 목록이 여기에 표시돼요.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      '비공개 목록은 시청자에게 보이지 않아요. 여기서 고르려면 프로필에서 목록을 공개로 바꿔 주세요.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => '인터랙티브';
 
   @override
@@ -11660,6 +11885,19 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerCountdownOver => '이미 지난 시간이에요. 새로 골라 주세요.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '참석';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => '스케이트 세션';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => '어떤 일정인가요?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      '시청자는 참석 의사를 표시하고 시작할 때 알림을 받을 수 있어요.';
 
   @override
   String get videoEditorSocialStickerReply => '답글';

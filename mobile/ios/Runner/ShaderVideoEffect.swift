@@ -1,8 +1,16 @@
+import CoreGraphics
 import CoreImage
 import Foundation
+import ImageIO
 import Metal
 import divine_video_player
 import pro_video_editor
+
+#if os(iOS)
+  import Flutter
+#else
+  import FlutterMacOS
+#endif
 
 /// An effect Divine draws with one Metal compute shader over the current
 /// frame, in the export (pro_video_editor) and in the editor preview
@@ -86,6 +94,45 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     ((params["direction"] as? NSNumber)?.doubleValue ?? 1) < 0 ? -1 : 1
   }
 
+  /// The Flutter asset `asset`, such as a glyph atlas, read into an image of
+  /// exactly the values its PNG holds, or `nil` when the app does not carry
+  /// it.
+  static func assetImage(_ asset: String) -> CIImage? {
+    let key = FlutterDartProject.lookupKey(forAsset: asset)
+    guard
+      let url = [Bundle.main, Bundle(identifier: "io.flutter.flutter.app")]
+        .lazy
+        .compactMap({ $0?.url(forResource: key, withExtension: nil) })
+        .first
+    else { return nil }
+    return exactImage(at: url)
+  }
+
+  /// Reads a PNG without a colour profile into an image of exactly the values
+  /// it holds.
+  ///
+  /// It is drawn into a bitmap of its own colour space, so Core Graphics
+  /// converts nothing, and the image is made without a colour space, so Core
+  /// Image converts nothing either.
+  static func exactImage(at url: URL) -> CIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+      let space = image.colorSpace,
+      let context = CGContext(
+        data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: image.width * 4, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+      let pixels = context.data
+    else { return nil }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return CIImage(
+      bitmapData: Data(bytes: pixels, count: image.width * image.height * 4),
+      bytesPerRow: image.width * 4,
+      size: CGSize(width: image.width, height: image.height),
+      format: .RGBA8,
+      colorSpace: nil)
+  }
+
   /// The values the kernel reads after the frame's layout, for a frame
   /// `effectTimeUs` after the effect started, or `nil` to leave the frame as
   /// it is.
@@ -139,6 +186,66 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
       let frame = (k < history.count ? history[k] : nil) ?? image
       return scale < 1 ? frame.transformed(by: CGAffineTransform(scaleX: scale, y: scale)) : frame
     }
+  }
+}
+
+/// How far an effect has faded in or out at a moment of its window, from 0
+/// (none of it) to 1 (all of it), read from the `fadeInUs`, `fadeOutUs` and
+/// `durationUs` params the Dart editor adds to an effect that fades (#11690).
+///
+/// The effect's strength rises along an ease-in-out curve over the first
+/// `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
+/// `durationUs`; fades that together outlast the window shrink in proportion
+/// until they meet. Without a window length a fade out is dropped, and
+/// without any fade it stays at 1. The Android `EffectFade` and
+/// pro_video_editor's built-in effects ramp along the same curve.
+struct EffectFade {
+  static let fadeInParam = "fadeInUs"
+  static let fadeOutParam = "fadeOutUs"
+  static let durationParam = "durationUs"
+
+  private let inUs: Double
+  private let outUs: Double
+  private let durationUs: Double
+
+  init(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
+    var fadeIn = fadeInUs.isFinite ? max(0, fadeInUs) : 0
+    var fadeOut = fadeOutUs.isFinite ? max(0, fadeOutUs) : 0
+    let duration = durationUs.isFinite ? max(0, durationUs) : 0
+    // A fade out needs to know where the window ends.
+    if duration <= 0 { fadeOut = 0 }
+    let total = fadeIn + fadeOut
+    if duration > 0, total > duration {
+      fadeIn *= duration / total
+      fadeOut *= duration / total
+    }
+    inUs = fadeIn
+    outUs = fadeOut
+    self.durationUs = duration
+  }
+
+  /// The fade in `params`; one that ``isNone`` when they hold none.
+  static func read(_ params: [String: Any]) -> EffectFade {
+    func number(_ key: String) -> Double { (params[key] as? NSNumber)?.doubleValue ?? 0 }
+    return EffectFade(
+      fadeInUs: number(fadeInParam),
+      fadeOutUs: number(fadeOutParam),
+      durationUs: number(durationParam))
+  }
+
+  /// Whether the effect always shows at full strength.
+  var isNone: Bool { inUs <= 0 && outUs <= 0 }
+
+  /// The share of the effect's strength `effectTimeUs` after its window
+  /// started.
+  func at(_ effectTimeUs: Int64) -> Double {
+    if isNone { return 1 }
+    let t = Double(effectTimeUs)
+    var x = 1.0
+    if inUs > 0 { x = min(x, t / inUs) }
+    if outUs > 0 { x = min(x, (durationUs - t) / outUs) }
+    x = min(1, max(0, x))
+    return x * x * (3 - 2 * x)
   }
 }
 

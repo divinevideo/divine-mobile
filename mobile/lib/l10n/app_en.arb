@@ -1127,6 +1127,18 @@
   "@videoDetailNotFoundBody": {
     "description": "Supporting copy under the 'Video not found' title on the shared-link video screen. The screen shows this for three different causes it cannot tell apart: the video was deleted, it cannot be fetched from any connected relay, or it is hidden by a filter (a blocked or muted author, or the default-on Divine-hosted-only setting). It must not promise the video is gone for good, and it must not be read as covering only the first two."
   },
+  "videoDetailBlockedAuthorTitle": "You've blocked this user",
+  "@videoDetailBlockedAuthorTitle": {
+    "description": "Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted."
+  },
+  "videoDetailBlockedAuthorBody": "Videos from accounts you've blocked are hidden. Unblock them from their profile to watch this.",
+  "@videoDetailBlockedAuthorBody": {
+    "description": "Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile."
+  },
+  "videoDetailBlockedAuthorViewProfile": "View profile",
+  "@videoDetailBlockedAuthorViewProfile": {
+    "description": "Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them."
+  },
   "databaseCorruptionTitle": "Your local data got scrambled",
   "@databaseCorruptionTitle": {
     "description": "Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause."
@@ -1403,6 +1415,15 @@
       }
     }
   },
+  "videoStickerPlaylistSemanticLabel": "Playlist sticker, opens {title}",
+  "@videoStickerPlaylistSemanticLabel": {
+    "description": "Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "videoStickerMentionSemanticLabel": "Mention sticker, opens the profile",
   "@videoStickerMentionSemanticLabel": {
     "description": "Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile."
@@ -1437,6 +1458,18 @@
   "@videoStickerReplySemanticLabel": {
     "description": "Screen reader label for the button over a reply sticker on a playing video; tapping it opens the comment or video this video replies to."
   },
+  "videoStickerCrewSemanticLabel": "Crew sticker, shows who's in this video",
+  "@videoStickerCrewSemanticLabel": {
+    "description": "Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names."
+  },
+  "videoStickerCrewSheetTitle": "In this video",
+  "@videoStickerCrewSheetTitle": {
+    "description": "Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons."
+  },
+  "videoStickerCrewSheetEmpty": "No one to show here.",
+  "@videoStickerCrewSheetEmpty": {
+    "description": "Shown in the sheet a crew sticker opens when the viewer may see none of the people on it, because they blocked or muted them or were blocked or muted by them. Keep it neutral: it must not say why."
+  },
   "videoStickerCountdownDays": "{count, plural, =1{{count} day} other{{count} days}}",
   "@videoStickerCountdownDays": {
     "description": "The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.",
@@ -1465,6 +1498,61 @@
   "videoStickerCountdownReminderBody": "It's time! The countdown you saved just ended.",
   "@videoStickerCountdownReminderBody": {
     "description": "Text of the notification a viewer gets when a countdown they set a reminder for ends; the countdown's title is the notification's title."
+  },
+  "videoStickerRsvpButton": "I'm in",
+  "@videoStickerRsvpButton": {
+    "description": "Button on an RSVP sticker in the player: the viewer says they come to the event."
+  },
+  "videoStickerRsvpGoingButton": "You're in",
+  "@videoStickerRsvpGoingButton": {
+    "description": "The RSVP sticker's button once the viewer said they come; tapping it again takes that back."
+  },
+  "videoStickerRsvpGoing": "{count, plural, =0{Be the first} =1{1 going} other{{count} going}}",
+  "@videoStickerRsvpGoing": {
+    "description": "On an RSVP sticker in the player: how many people said they come to the event.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoStickerRsvpGoingAtLeast": "{count} going",
+  "@videoStickerRsvpGoingAtLeast": {
+    "description": "On an RSVP sticker in the player: how many people said they come, when the count is only a floor. {count} is pre-formatted, such as 500+.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "videoStickerRsvpJoinSemanticLabel": "I'm in: {title}",
+  "@videoStickerRsvpJoinSemanticLabel": {
+    "description": "Screen-reader label of the button on an RSVP sticker, read with its on/off state; {title} is the event's title.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "videoStickerRsvpSignIn": "Sign in to say you're in.",
+  "@videoStickerRsvpSignIn": {
+    "description": "Snackbar when a signed-out viewer taps the button on an RSVP sticker."
+  },
+  "videoStickerRsvpUnavailable": "Joining events isn't available for your account.",
+  "@videoStickerRsvpUnavailable": {
+    "description": "Snackbar when a protected minor taps the button on an RSVP sticker: protected accounts are kept out of events, as out of private messages."
+  },
+  "videoStickerRsvpFailed": "That didn't go through. Try again.",
+  "@videoStickerRsvpFailed": {
+    "description": "Snackbar when a viewer's answer on an RSVP sticker could not be sent and was taken back."
+  },
+  "videoStickerRsvpJoined": "You're in! We'll remind you when it starts.",
+  "@videoStickerRsvpJoined": {
+    "description": "Snackbar after a viewer says they come to an event on an RSVP sticker and a reminder is set for when it starts."
+  },
+  "videoStickerRsvpReminderBody": "It's starting now. You said you're in.",
+  "@videoStickerRsvpReminderBody": {
+    "description": "Text of the notification a viewer gets when an event they said they come to starts; the event's title is the notification's title."
   },
   "videoStickerQuizRightAnswer": "Right answer",
   "@videoStickerQuizRightAnswer": {
@@ -2650,6 +2738,26 @@
   "authSocialSignInUnavailable": "This sign-in option isn't available on this device.",
   "@authSocialSignInUnavailable": {
     "description": "Shown when Google or Apple sign-in cannot run on this device or build."
+  },
+  "authSocialMailboxCodeTitle": "Check your email",
+  "@authSocialMailboxCodeTitle": {
+    "description": "Title of the screen where the person enters the code emailed during Google or Apple sign-in."
+  },
+  "authSocialMailboxCodeBody": "We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.",
+  "@authSocialMailboxCodeBody": {
+    "description": "Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes."
+  },
+  "authSocialMailboxCodeLabel": "Code",
+  "@authSocialMailboxCodeLabel": {
+    "description": "Label of the text field for the emailed sign-in code."
+  },
+  "authSocialMailboxCodeSubmit": "Continue",
+  "@authSocialMailboxCodeSubmit": {
+    "description": "Button that checks the emailed sign-in code."
+  },
+  "authSocialMailboxCodeInvalid": "That code didn't work or has expired. Check it, or go back and start over.",
+  "@authSocialMailboxCodeInvalid": {
+    "description": "Shown under the code field when the emailed sign-in code is wrong or expired."
   },
   "authSocialSignInAccountLinkRequired": "This email already has a Divine account. Sign in with your email and password.",
   "@authSocialSignInAccountLinkRequired": {
@@ -5965,6 +6073,10 @@
   "@publishErrorQuestionStickerRestricted": {
     "description": "Shown when a post was refused because it carries a question sticker and the account may message only Divine, a protected minor: answers to a question come as private messages, which the account cannot receive. Removing the sticker in the editor lets it post."
   },
+  "publishErrorRsvpStickerRestricted": "Your account can't post an event sticker. Remove it, then post again.",
+  "@publishErrorRsvpStickerRestricted": {
+    "description": "Shown when a post was refused because it carries an RSVP (event) sticker and the account is a protected minor, kept out of events as out of private messages. Removing the sticker in the editor lets it post."
+  },
   "publishErrorTooManyDetachedClips": "Your device can't export this many detached clips at once. Put a few back on the timeline and try again.",
   "@publishErrorTooManyDetachedClips": {
     "description": "Shown on the post screen when the export failed because the device could not decode every clip detached onto the editor canvas at the same time. Retrying fails the same way, so it tells the user to move some detached clips back onto the timeline (the action labelled videoEditorReattachLabel) and try again. Use the same noun for the clips as this locale's videoEditorDetachedClipLabel."
@@ -6940,6 +7052,18 @@
   "@videoRecorderCameraSettingsTitle": {
     "description": "Title of the camera settings page, which lies over the live camera in the recorder."
   },
+  "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
+  "@videoRecorderCameraSettingsViewfinderSection": {
+    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsLevelLabel": "Level",
+  "@videoRecorderCameraSettingsLevelLabel": {
+    "description": "Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app."
+  },
+  "videoRecorderCameraSettingsLevelHint": "Shows a line that turns green when the camera is straight",
+  "@videoRecorderCameraSettingsLevelHint": {
+    "description": "Supporting line under the level switch."
+  },
   "videoRecorderCameraSettingsExposureSection": "Exposure",
   "@videoRecorderCameraSettingsExposureSection": {
     "description": "Section header on the camera settings page above the brightness slider and the exposure lock."
@@ -6955,6 +7079,14 @@
   "videoRecorderCameraSettingsExposureLockHint": "Keeps the brightness the same from clip to clip",
   "@videoRecorderCameraSettingsExposureLockHint": {
     "description": "Supporting line under the exposure lock switch. A Divine video is made of several short clips."
+  },
+  "videoRecorderCameraSettingsLowLightLabel": "Low-light boost",
+  "@videoRecorderCameraSettingsLowLightLabel": {
+    "description": "Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it."
+  },
+  "videoRecorderCameraSettingsLowLightHint": "Brightens dark scenes, but video can look choppier there",
+  "@videoRecorderCameraSettingsLowLightHint": {
+    "description": "Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene."
   },
   "videoRecorderCameraSettingsFocusSection": "Focus",
   "@videoRecorderCameraSettingsFocusSection": {
@@ -7008,13 +7140,45 @@
   "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
     "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
   },
+  "videoRecorderCameraSettingsMicrophoneSection": "Microphone",
+  "@videoRecorderCameraSettingsMicrophoneSection": {
+    "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomatic": "Automatic",
+  "@videoRecorderCameraSettingsMicrophoneAutomatic": {
+    "description": "First choice in the microphone list on the camera settings page: the camera picks the microphone itself."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomaticHint": "The camera picks the mic",
+  "@videoRecorderCameraSettingsMicrophoneAutomaticHint": {
+    "description": "Supporting line under the Automatic choice in the microphone list."
+  },
+  "videoRecorderMicrophoneBuiltIn": "Phone microphone",
+  "@videoRecorderMicrophoneBuiltIn": {
+    "description": "Name of the phone's own microphone in the microphone list on the camera settings page."
+  },
+  "videoRecorderMicrophoneWired": "Wired",
+  "@videoRecorderMicrophoneWired": {
+    "description": "Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneUsb": "USB",
+  "@videoRecorderMicrophoneUsb": {
+    "description": "Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneBluetooth": "Bluetooth",
+  "@videoRecorderMicrophoneBluetooth": {
+    "description": "Name of a Bluetooth headset in the microphone list when it has no name of its own."
+  },
+  "videoRecorderMicrophoneBluetoothHint": "Bluetooth, records at lower quality",
+  "@videoRecorderMicrophoneBluetoothHint": {
+    "description": "Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality."
+  },
   "videoRecorderCameraSettingsResetLabel": "Reset all",
   "@videoRecorderCameraSettingsResetLabel": {
-    "description": "Button at the end of the camera settings page that puts every value back to automatic."
+    "description": "Button at the end of the camera settings page that puts every value on the page back to its default."
   },
-  "videoRecorderCameraSettingsFootnote": "Everything goes back to auto when you flip the camera or close the recorder.",
-  "@videoRecorderCameraSettingsFootnote": {
-    "description": "Note at the end of the camera settings page: the values are not kept."
+  "videoRecorderCameraSettingsPictureFootnote": "Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.",
+  "@videoRecorderCameraSettingsPictureFootnote": {
+    "description": "Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are."
   },
   "videoRecorderStabilizationLabel": "Stabilization",
   "videoRecorderStabilizationModeOff": "Off",
@@ -7389,6 +7553,14 @@
   "@videoEditorEffectAnaglyph": {
     "description": "Name of a video effect: the picture is split into a red and a cyan copy laid over each other, slightly apart, like an old 3D film or comic viewed through red-cyan cardboard 3D glasses."
   },
+  "videoEditorEffectCamcorder": "Camcorder",
+  "@videoEditorEffectCamcorder": {
+    "description": "Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera."
+  },
+  "videoEditorEffectHandheld": "Handheld Screen",
+  "@videoEditorEffectHandheld": {
+    "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
+  },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
     "description": "Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing."
@@ -7741,7 +7913,7 @@
   },
   "videoEditorEffectSeconds": "{seconds} s",
   "@videoEditorEffectSeconds": {
-    "description": "A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.",
+    "description": "A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.",
     "placeholders": {
       "seconds": {
         "type": "String",
@@ -7992,6 +8164,30 @@
   "videoEditorEffectSettingWavelength": "Wavelength",
   "@videoEditorEffectSettingWavelength": {
     "description": "Slider label in a video effect's settings: how tall the wave effect's waves are."
+  },
+  "videoEditorEffectSettingRecLight": "Blinking REC",
+  "@videoEditorEffectSettingRecLight": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is."
+  },
+  "videoEditorEffectSettingDateStamp": "Date stamp",
+  "@videoEditorEffectSettingDateStamp": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video."
+  },
+  "videoEditorEffectSettingDate": "Date",
+  "@videoEditorEffectSettingDate": {
+    "description": "Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows."
+  },
+  "videoEditorEffectSettingDateFormat": "Format",
+  "@videoEditorEffectSettingDateFormat": {
+    "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingLightShade": "Light shade",
+  "@videoEditorEffectSettingLightShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows."
+  },
+  "videoEditorEffectSettingDarkShade": "Dark shade",
+  "@videoEditorEffectSettingDarkShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {
@@ -9170,23 +9366,27 @@
   },
   "videoEditorFadeLabel": "Fade",
   "@videoEditorFadeLabel": {
-    "description": "Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet."
+    "description": "Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet."
   },
   "videoEditorFadeSoundSemanticLabel": "Fade the selected sound in and out",
   "@videoEditorFadeSoundSemanticLabel": {
     "description": "Accessibility label for the Fade button in the sound's timeline controls."
   },
+  "videoEditorFadeEffectSemanticLabel": "Fade the selected effect in and out",
+  "@videoEditorFadeEffectSemanticLabel": {
+    "description": "Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out."
+  },
   "videoEditorFadeSheetTitle": "Fade in & out",
   "@videoEditorFadeSheetTitle": {
-    "description": "Title of the bottom sheet for setting how long a sound fades in and out."
+    "description": "Title of the bottom sheet for setting how long a sound or an effect fades in and out."
   },
   "videoEditorFadeInLabel": "Fade in",
   "@videoEditorFadeInLabel": {
-    "description": "Label of the slider for how long a sound rises from silence to full volume when it starts."
+    "description": "Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts."
   },
   "videoEditorFadeOutLabel": "Fade out",
   "@videoEditorFadeOutLabel": {
-    "description": "Label of the slider for how long a sound falls from full volume to silence before it ends."
+    "description": "Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends."
   },
   "videoEditorDuckingLabel": "Ducking",
   "@videoEditorDuckingLabel": {
@@ -9828,6 +10028,78 @@
   "@videoEditorSocialStickerMentionNote": {
     "description": "Help line in the mention sticker sheet: placing the sticker mentions the person in the post, which notifies them."
   },
+  "videoEditorSocialStickerCrew": "Crew",
+  "@videoEditorSocialStickerCrew": {
+    "description": "Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it."
+  },
+  "videoEditorSocialStickerCrewNames": "{first} & {second}",
+  "@videoEditorSocialStickerCrewNames": {
+    "description": "First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "second": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewOthers": "{count, plural, =1{+{count} more} other{+{count} more}}",
+  "@videoEditorSocialStickerCrewOthers": {
+    "description": "Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as \"+2 more\". Languages that write the count out may inflect it per plural form.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewSampleFirst": "Anna",
+  "@videoEditorSocialStickerCrewSampleFirst": {
+    "description": "Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language."
+  },
+  "videoEditorSocialStickerCrewSampleSecond": "Tom",
+  "@videoEditorSocialStickerCrewSampleSecond": {
+    "description": "Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first."
+  },
+  "videoEditorSocialStickerCrewAdd": "Add someone",
+  "@videoEditorSocialStickerCrewAdd": {
+    "description": "Row in the crew sticker sheet that opens the people search to add one more person to the sticker."
+  },
+  "videoEditorSocialStickerCrewRemove": "Remove {name}",
+  "@videoEditorSocialStickerCrewRemove": {
+    "description": "Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewReorder": "Drag to reorder {name}",
+  "@videoEditorSocialStickerCrewReorder": {
+    "description": "Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewMinimum": "Add at least two people.",
+  "@videoEditorSocialStickerCrewMinimum": {
+    "description": "Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two."
+  },
+  "videoEditorSocialStickerCrewFull": "That's as many people as one sticker can hold.",
+  "@videoEditorSocialStickerCrewFull": {
+    "description": "Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled."
+  },
+  "videoEditorSocialStickerCrewNote": "Everyone on it is mentioned in your post and gets a notification.",
+  "@videoEditorSocialStickerCrewNote": {
+    "description": "Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them."
+  },
   "videoEditorSocialStickerHashtagHint": "Type a hashtag",
   "@videoEditorSocialStickerHashtagHint": {
     "description": "Label of the field where the creator types the hashtag a hashtag sticker shows."
@@ -9860,6 +10132,30 @@
   "@videoEditorSocialStickerLinkInvalid": {
     "description": "Warning in the link sticker sheet while the typed text is not a usable web address."
   },
+  "videoEditorSocialStickerPlaylist": "Playlist",
+  "@videoEditorSocialStickerPlaylist": {
+    "description": "Name of the playlist sticker in the video editor's sticker sheet: a sticker that points to one of the creator's own video lists, which viewers open with a tap."
+  },
+  "videoEditorSocialStickerPlaylistSample": "All my recipes",
+  "@videoEditorSocialStickerPlaylistSample": {
+    "description": "Sample title on the playlist sticker in the sticker sheet, as if it pointed to a creator's list of recipe videos."
+  },
+  "videoEditorSocialStickerPlaylistTitleHint": "Title",
+  "@videoEditorSocialStickerPlaylistTitleHint": {
+    "description": "Label of the field for the title a playlist sticker shows; it starts as the picked list's name."
+  },
+  "videoEditorSocialStickerPlaylistNote": "Pick one of your public lists. Viewers tap the sticker to open it.",
+  "@videoEditorSocialStickerPlaylistNote": {
+    "description": "Help line in the playlist sticker sheet, above the creator's public video lists: pick the one the sticker points to."
+  },
+  "videoEditorSocialStickerPlaylistEmpty": "No public lists yet. Lists you make public on your profile show up here.",
+  "@videoEditorSocialStickerPlaylistEmpty": {
+    "description": "Shown in the playlist sticker sheet when the creator has no video lists at all to point to."
+  },
+  "videoEditorSocialStickerPlaylistPrivateNote": "Viewers can't see private lists. Make one public on your profile to pick it here.",
+  "@videoEditorSocialStickerPlaylistPrivateNote": {
+    "description": "Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos."
+  },
   "videoEditorInteractiveStickersTitle": "Interactive",
   "@videoEditorInteractiveStickersTitle": {
     "description": "Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player."
@@ -9883,6 +10179,22 @@
   "videoEditorSocialStickerCountdownOver": "That moment has passed. Pick a new one.",
   "@videoEditorSocialStickerCountdownOver": {
     "description": "Warning in the countdown sticker sheet when the countdown's date and time are already over, for example in a draft reopened later."
+  },
+  "videoEditorSocialStickerRsvp": "I'm in",
+  "@videoEditorSocialStickerRsvp": {
+    "description": "Name of the RSVP sticker in the video editor's sticker picker and timeline: a card with an event's title and start time that viewers answer with an 'I'm in' button. Named after what viewers do with it, like 'Add yours'."
+  },
+  "videoEditorSocialStickerRsvpSample": "Skate session",
+  "@videoEditorSocialStickerRsvpSample": {
+    "description": "Sample title of an event on the RSVP sticker's preview in the sticker picker."
+  },
+  "videoEditorSocialStickerRsvpTitleHint": "What's happening?",
+  "@videoEditorSocialStickerRsvpTitleHint": {
+    "description": "Label of the field where the creator names the event on an RSVP sticker."
+  },
+  "videoEditorSocialStickerRsvpNote": "Viewers can say they're in and get a reminder when it starts.",
+  "@videoEditorSocialStickerRsvpNote": {
+    "description": "Note under an RSVP sticker's title field: what viewers can do with the sticker."
   },
   "videoEditorSocialStickerReply": "Reply",
   "@videoEditorSocialStickerReply": {

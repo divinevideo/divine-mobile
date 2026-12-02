@@ -46,8 +46,8 @@ final profileVanishedSnapshotProvider = FutureProvider.autoDispose
 
 // Riverpod's family builder preserves its generated generic type when inferred.
 // ignore: specify_nonobvious_property_types
-final userProfileStatsReactiveProvider =
-    StreamProvider.family<ProfileStats?, String>((ref, pubkey) {
+final userProfileStatsReactiveProvider = StreamProvider.autoDispose
+    .family<ProfileStats?, String>((ref, pubkey) {
       // Counts come from a public funnelcake REST call + Drift; they need only
       // an identity-known session, not the full nostrReady relay-connect settle.
       // Using the identity-known-gated read repo lets counts render as soon as
@@ -84,13 +84,10 @@ Stream<ProfileStats?> _watchProfileStats(
 ///
 /// The card prints one author's lifetime loop total beside their name, and a
 /// scroll through the feed mounts many distinct authors. The shared
-/// [userProfileStatsReactiveProvider] is a non-auto-disposing family whose
-/// stream fetches before it watches, so a card using it would both start a
-/// fresh profile fetch per distinct author and leave that author's Drift
-/// watcher alive for the rest of the session (#9431). This provider is scoped
-/// to the card: `@riverpod` makes it auto-dispose, so the watcher is released
-/// when the card leaves the tree, and a fresh cached row short-circuits the
-/// fetch so re-mounting a card does not re-fetch.
+/// [userProfileStatsReactiveProvider] starts a fresh profile fetch for each
+/// mounted author. This card-specific provider is also auto-disposing, and
+/// additionally skips that fetch when a fresh cached total is already known
+/// (#9431). Both providers release their watcher after the last listener leaves.
 @riverpod
 Stream<ProfileStats?> videoCardAuthorStats(Ref ref, String pubkey) {
   final repo = ref.watch(profileReadRepositoryProvider);

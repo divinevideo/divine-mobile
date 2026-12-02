@@ -41,6 +41,8 @@ import 'package:openvine/services/video_publish/published_room_notification.dart
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
+import 'package:rsvp_repository/rsvp_repository.dart'
+    show RsvpRestrictedException;
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/video_publish/publish_result.dart';
@@ -111,7 +113,7 @@ class VideoPublishService {
   final OnProgressChanged onProgressChanged;
 
   /// Whether the signed-in account may message only Divine's own accounts, a
-  /// protected minor. Such an account cannot post a question sticker.
+  /// protected minor; see [protectedAccountStickerError].
   final bool Function() isDmRestricted;
 
   /// Language preference for NIP-32 tagging.
@@ -267,19 +269,19 @@ class VideoPublishService {
         }
       }
 
-      // A protected minor may message only Divine's own accounts, so answers
-      // to a question could never reach them. The editor does not offer the
+      // The editor offers a protected minor neither a question nor an RSVP
       // sticker; a draft placed before the restriction is refused here.
-      if (isDmRestricted() &&
-          (draft.finalRenderedClip?.stickerRegions ?? const []).any(
-            (region) => region.kind == VideoStickerKind.question,
-          )) {
+      final refused = isDmRestricted()
+          ? protectedAccountStickerError(
+              draft.finalRenderedClip?.stickerRegions ?? const [],
+            )
+          : null;
+      if (refused != null) {
         Log.warning(
-          '🚫 Refusing to publish draft ${draft.id}: a question sticker on an '
-          'account that may message only Divine',
+          '🚫 Refusing to publish draft ${draft.id}: ${refused.name}',
           category: .video,
         );
-        return const PublishError(PublishErrorKind.questionStickerRestricted);
+        return PublishError(refused);
       }
 
       // Check if we have a background upload ID and its status.
@@ -426,6 +428,8 @@ class VideoPublishService {
           stickerRegions: _publishedStickerRegions(draft),
           // Published ahead of the video, whose poll sticker then points to it.
           poll: stickerCredits.poll,
+          // Likewise for the calendar event an RSVP sticker points to.
+          calendarEvent: stickerCredits.calendarEvent,
           inspiredByAddressableId: draft.inspiredByVideo?.addressableId,
           inspiredByRelayUrl: draft.inspiredByVideo?.relayUrl,
           inspiredByNpubs: draft.inspiredByNpubs,
@@ -1256,6 +1260,9 @@ class VideoPublishService {
     }
     if (e is AudioReuseNotPermittedException) {
       return PublishErrorKind.audioReuseNotPermitted;
+    }
+    if (e is RsvpRestrictedException) {
+      return PublishErrorKind.rsvpStickerRestricted;
     }
     if (e is DraftOverlayRestoreException) {
       // The draft has to be opened in the editor; a plain retry reads the

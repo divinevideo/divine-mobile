@@ -30,6 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockEmailVerificationCubit extends MockCubit<EmailVerificationState>
     implements EmailVerificationCubit {}
@@ -279,6 +280,210 @@ void main() {
         await tester.pump();
 
         expect(find.text('We sent a verification link to:'), findsOneWidget);
+      });
+    });
+
+    // A location can carry any codes; only the codes this device saved when
+    // it registered may be polled (#10936).
+    group("polling only for this device's registration", () {
+      PendingVerification saved({String? ownerPublicKeyHex}) =>
+          PendingVerification(
+            deviceCode: 'saved-device-code',
+            verifier: 'saved-verifier',
+            email: 'user@example.com',
+            createdAt: DateTime.now(),
+            ownerPublicKeyHex: ownerPublicKeyHex,
+          );
+
+      void verifyPolledSavedCodes() => verify(
+        () => mockCubit.startPolling(
+          deviceCode: 'saved-device-code',
+          verifier: 'saved-verifier',
+          email: 'user@example.com',
+        ),
+      ).called(1);
+
+      void verifyNeverPolled() => verifyNever(
+        () => mockCubit.startPolling(
+          deviceCode: any(named: 'deviceCode'),
+          verifier: any(named: 'verifier'),
+          email: any(named: 'email'),
+          newlyRegistered: any(named: 'newlyRegistered'),
+        ),
+      );
+
+      void verifyNeverPolledOther() => verifyNever(
+        () => mockCubit.startPolling(
+          deviceCode: 'other-device-code',
+          verifier: any(named: 'verifier'),
+          email: any(named: 'email'),
+          newlyRegistered: any(named: 'newlyRegistered'),
+        ),
+      );
+
+      void verifyShowedExpiredLink() => verify(
+        () => mockCubit.emitFailure(
+          EmailVerificationError.verificationLinkExpired,
+        ),
+      ).called(1);
+
+      testWidgets('polls when the codes match the saved registration', (
+        tester,
+      ) async {
+        when(
+          () => mockPendingVerification.load(),
+        ).thenAnswer((_) async => saved());
+
+        await pumpVerificationScreen(
+          tester,
+          deviceCode: 'saved-device-code',
+          verifier: 'saved-verifier',
+          email: 'user@example.com',
+        );
+        await tester.pump();
+
+        verifyPolledSavedCodes();
+      });
+
+      testWidgets('polls its own registration, never codes it did not save', (
+        tester,
+      ) async {
+        when(
+          () => mockPendingVerification.load(),
+        ).thenAnswer((_) async => saved());
+
+        await pumpVerificationScreen(
+          tester,
+          deviceCode: 'other-device-code',
+          verifier: 'other-verifier',
+          email: 'other@example.com',
+        );
+        await tester.pump();
+
+        verifyPolledSavedCodes();
+        verifyNeverPolledOther();
+      });
+
+      testWidgets('refuses a verifier it did not save', (tester) async {
+        when(() => mockPendingVerification.load()).thenAnswer(
+          (_) async => saved(ownerPublicKeyHex: testPubkeyFromSeed(1)),
+        );
+
+        await pumpVerificationScreen(
+          tester,
+          deviceCode: 'saved-device-code',
+          verifier: 'other-verifier',
+          email: 'user@example.com',
+        );
+        await tester.pump();
+
+        verifyNeverPolled();
+        verifyShowedExpiredLink();
+      });
+
+      testWidgets('shows the expired-link error with no saved registration', (
+        tester,
+      ) async {
+        await pumpVerificationScreen(
+          tester,
+          deviceCode: 'other-device-code',
+          verifier: 'other-verifier',
+          email: 'user@example.com',
+        );
+        await tester.pump();
+
+        verifyNeverPolled();
+        verifyShowedExpiredLink();
+      });
+
+      testWidgets(
+        'shows the expired-link error when its registration cannot resume',
+        (tester) async {
+          when(() => mockPendingVerification.load()).thenAnswer(
+            (_) async => saved(ownerPublicKeyHex: testPubkeyFromSeed(1)),
+          );
+
+          await pumpVerificationScreen(
+            tester,
+            deviceCode: 'other-device-code',
+            verifier: 'other-verifier',
+            email: 'user@example.com',
+          );
+          await tester.pump();
+
+          verifyNeverPolled();
+          verifyShowedExpiredLink();
+        },
+      );
+
+      testWidgets('verifies the token instead when the codes are not its own', (
+        tester,
+      ) async {
+        await pumpVerificationScreen(
+          tester,
+          token: 'link-token',
+          deviceCode: 'other-device-code',
+          verifier: 'other-verifier',
+        );
+        await tester.pump();
+
+        verifyNeverPolled();
+        verify(
+          () => mockCubit.verifyEmailToken(
+            token: 'link-token',
+            pendingEmail: any(named: 'pendingEmail'),
+            keepPollingOnTransient: any(named: 'keepPollingOnTransient'),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('verifies the token, then polls only its own codes', (
+        tester,
+      ) async {
+        when(
+          () => mockPendingVerification.load(),
+        ).thenAnswer((_) async => saved());
+
+        await pumpVerificationScreen(
+          tester,
+          token: 'link-token',
+          deviceCode: 'other-device-code',
+          verifier: 'other-verifier',
+        );
+        await tester.pump();
+        await tester.pump();
+
+        verify(
+          () => mockCubit.verifyEmailToken(
+            token: 'link-token',
+            pendingEmail: 'user@example.com',
+            keepPollingOnTransient: any(named: 'keepPollingOnTransient'),
+          ),
+        ).called(1);
+        verifyPolledSavedCodes();
+        verifyNeverPolledOther();
+      });
+
+      testWidgets('does not poll once the screen is left during the load', (
+        tester,
+      ) async {
+        final load = Completer<PendingVerification?>();
+        when(
+          () => mockPendingVerification.load(),
+        ).thenAnswer((_) => load.future);
+
+        await pumpVerificationScreen(
+          tester,
+          deviceCode: 'saved-device-code',
+          verifier: 'saved-verifier',
+          email: 'user@example.com',
+        );
+        await tester.pump();
+        await tester.tap(_divineIcon(DivineIconName.x));
+        load.complete(saved());
+        await tester.pump();
+
+        verifyNeverPolled();
       });
     });
 

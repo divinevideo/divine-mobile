@@ -158,4 +158,43 @@ void main() {
       );
     });
   });
+
+  group(reportReasonsForAccount, () {
+    test('returns all reasons unchanged for non-classic accounts', () {
+      expect(
+        reportReasonsForAccount(isClassicVineAccount: false),
+        equals(ContentFilterReason.values),
+      );
+    });
+
+    test(
+      'removes underageUser while keeping all other reasons for classic Vine '
+      'accounts',
+      () {
+        final reasons = reportReasonsForAccount(isClassicVineAccount: true);
+
+        expect(reasons, isNot(contains(ContentFilterReason.underageUser)));
+        expect(reasons, contains(ContentFilterReason.childSafety));
+        expect(reasons, contains(ContentFilterReason.csam));
+        expect(
+          reasons,
+          equals(
+            ContentFilterReason.values
+                .where((r) => r != ContentFilterReason.underageUser)
+                .toList(),
+          ),
+        );
+      },
+    );
+
+    test('preserves a custom list that already omits underageUser', () {
+      expect(
+        reportReasonsForAccount(
+          isClassicVineAccount: true,
+          reasons: listReportReasons,
+        ),
+        equals(listReportReasons),
+      );
+    });
+  });
 }

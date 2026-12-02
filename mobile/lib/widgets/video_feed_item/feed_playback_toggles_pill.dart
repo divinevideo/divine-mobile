@@ -24,7 +24,14 @@ import 'package:unified_logger/unified_logger.dart';
 /// All are feed-wide controls; captions and reactions persist a global
 /// preference.
 class FeedPlaybackTogglesPill extends StatelessWidget {
-  const FeedPlaybackTogglesPill({super.key, this.onAutoAdvanceToggled});
+  const FeedPlaybackTogglesPill({
+    super.key,
+    this.onAutoAdvanceToggled,
+    this.onInteraction,
+  });
+
+  /// Reports an explicit activation of any of the toggles.
+  final VoidCallback? onInteraction;
 
   /// Called after auto-advance is turned on so the host surface can dismiss.
   /// Turning it off leaves the top-bar popover open for other settings.
@@ -49,10 +56,20 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
             _PlaybackModeToggle(
               foregroundColor: chromeForeground,
               onAutoAdvanceToggled: onAutoAdvanceToggled,
+              onInteraction: onInteraction,
             ),
-            _AudioToggle(foregroundColor: chromeForeground),
-            _CaptionsToggle(foregroundColor: chromeForeground),
-            _ReactionsToggle(foregroundColor: chromeForeground),
+            _AudioToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
+            _CaptionsToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
+            _ReactionsToggle(
+              foregroundColor: chromeForeground,
+              onInteraction: onInteraction,
+            ),
           ],
         ),
       ),
@@ -70,10 +87,12 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
 class _PlaybackModeToggle extends StatelessWidget {
   const _PlaybackModeToggle({
     required this.foregroundColor,
+    required this.onInteraction,
     this.onAutoAdvanceToggled,
   });
 
   final Color foregroundColor;
+  final VoidCallback? onInteraction;
   final VoidCallback? onAutoAdvanceToggled;
 
   @override
@@ -94,6 +113,7 @@ class _PlaybackModeToggle extends StatelessWidget {
               ? context.l10n.videoActionDisableAutoAdvance
               : context.l10n.videoActionEnableAutoAdvance,
           onTap: () {
+            onInteraction?.call();
             cubit.toggle();
             if (!cubit.state.isEffectivelyActive) {
               cubit.clearPendingPaginationAdvance();
@@ -125,7 +145,12 @@ class _PlaybackModeToggle extends StatelessWidget {
 
 /// Audio mute toggle. Drives [VideoVolumeCubit] directly.
 class _AudioToggle extends StatelessWidget {
-  const _AudioToggle({required this.foregroundColor});
+  const _AudioToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+  });
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -138,6 +163,7 @@ class _AudioToggle extends StatelessWidget {
           ? context.l10n.videoPlayerUnmute
           : context.l10n.videoPlayerMute,
       onTap: () {
+        onInteraction?.call();
         context.read<VideoVolumeCubit>().onPlaybackVolumeChanged(
           isMuted ? 1 : 0,
         );
@@ -163,7 +189,12 @@ class _AudioToggle extends StatelessWidget {
 /// Closed-captions toggle. Active state means subtitles are visible.
 /// Confirms its new state in a snackbar.
 class _CaptionsToggle extends ConsumerWidget {
-  const _CaptionsToggle({required this.foregroundColor});
+  const _CaptionsToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+  });
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -176,6 +207,7 @@ class _CaptionsToggle extends ConsumerWidget {
           ? context.l10n.videoSettingsCaptionsDisable
           : context.l10n.videoSettingsCaptionsEnable,
       onTap: () {
+        onInteraction?.call();
         runDetached(
           ref.read(subtitleVisibilityProvider.notifier).setEnabled(!enabled),
           'persist global captions preference',
@@ -204,7 +236,12 @@ class _CaptionsToggle extends ConsumerWidget {
 /// Hidden when no [FeedReactionsCubit] is provided, like the auto-advance
 /// toggle without its cubit.
 class _ReactionsToggle extends StatelessWidget {
-  const _ReactionsToggle({required this.foregroundColor});
+  const _ReactionsToggle({
+    required this.foregroundColor,
+    required this.onInteraction,
+  });
+
+  final VoidCallback? onInteraction;
 
   final Color foregroundColor;
 
@@ -222,6 +259,7 @@ class _ReactionsToggle extends StatelessWidget {
               ? context.l10n.videoSettingsReactionsDisable
               : context.l10n.videoSettingsReactionsEnable,
           onTap: () {
+            onInteraction?.call();
             runDetached(
               cubit.toggle(),
               'persist feed reactions preference',

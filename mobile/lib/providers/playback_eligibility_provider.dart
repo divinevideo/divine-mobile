@@ -16,6 +16,16 @@ bool playbackFollowsWindowFocus() =>
 final playbackWindowFocusedProvider =
     NotifierProvider<PlaybackWindowFocused, bool>(PlaybackWindowFocused.new);
 
+/// Whether [state] allows focused playback on platforms where window focus
+/// gates playback.
+bool playbackWindowFocusedForLifecycleState(AppLifecycleState? state) {
+  if (!playbackFollowsWindowFocus()) return true;
+  return state != AppLifecycleState.inactive &&
+      state != AppLifecycleState.hidden &&
+      state != AppLifecycleState.paused &&
+      state != AppLifecycleState.detached;
+}
+
 class PlaybackWindowFocused extends Notifier<bool> {
   /// Starts from the state the app is already in: focus can leave during
   /// bootstrap, before the lifecycle handler listens, and a rebuilt account
@@ -23,9 +33,13 @@ class PlaybackWindowFocused extends Notifier<bool> {
   @override
   bool build() {
     if (!playbackFollowsWindowFocus()) return true;
-    final state = SchedulerBinding.instance.lifecycleState;
-    return state != AppLifecycleState.inactive &&
-        state != AppLifecycleState.hidden;
+    AppLifecycleState? state;
+    try {
+      state = SchedulerBinding.instance.lifecycleState;
+    } on Object {
+      state = null;
+    }
+    return playbackWindowFocusedForLifecycleState(state);
   }
 
   void setFocused(bool focused) => state = focused;

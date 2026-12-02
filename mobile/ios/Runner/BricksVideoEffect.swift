@@ -16,15 +16,18 @@ import pro_video_editor
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
 /// the picture turns into bricks), `size` (0.5–3: how large the bricks are, as
 /// a share of the default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class BricksVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.bricks"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let brick: Double
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     brick = Self.readNumber(params, "size", fallback: 1, in: 0.5...3)
     super.init(function: Self.function, source: Self.source)
   }
@@ -38,7 +41,8 @@ final class BricksVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [brick] : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [brick] : nil
   }
 
   static let function = "divineBricks"

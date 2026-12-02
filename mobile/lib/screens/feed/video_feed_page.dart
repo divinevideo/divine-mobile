@@ -20,6 +20,7 @@ import 'package:openvine/providers/feed_mode_persistence_provider.dart';
 import 'package:openvine/providers/foreground_idle_warmup_provider.dart';
 import 'package:openvine/providers/hashtag_subscription_repository_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/og_viner_cache_provider.dart';
 import 'package:openvine/providers/overlay_visibility_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -36,6 +37,7 @@ import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_error_widget.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -45,6 +47,7 @@ import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_feed_item/feed_comments_panel.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 class VideoFeedPage extends ConsumerWidget {
@@ -264,6 +267,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   late int _currentIndex;
 
   final _feedVideosKey = GlobalKey<FeedVideosState>();
+
+  // Automatic refreshes can unmount the player while the new page loads.
+  final _playbackBudget = FeedPlaybackBudget();
   int? _pendingTuningAutoAdvanceIndex;
 
   /// Feed-scoped Auto playback state. Owned by this state so tests can drive
@@ -286,7 +292,19 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
     // Seed playback from the current signals once mounted, in case this view is
     // first built on a non-home route (e.g. a deep link) where no later change
     // fires the [build] listeners. Deferred so the providers can resolve.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncFeedActive());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncFeedActive();
+      if (!mounted) return;
+      final initialVideos = context.read<VideoFeedBloc>().state.videos;
+      if (initialVideos.isNotEmpty) {
+        runDetached(
+          ref.read(ogVinerCacheServiceProvider).learnFromVideos(initialVideos),
+          'learn OG Viners from initial home feed',
+          logName: 'VideoFeedView',
+          category: LogCategory.ui,
+        );
+      }
+    });
   }
 
   int _clampIndexForItemCount(int index, int itemCount) {
@@ -506,9 +524,14 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                       content: Text(context.l10n.feedFailedToLoadVideos),
                       action: SnackBarAction(
                         label: context.l10n.commonRetry,
-                        onPressed: () => context.read<VideoFeedBloc>().add(
-                          const VideoFeedRefreshRequested(),
-                        ),
+                        onPressed: () {
+                          // The snackbar outlives this view in the app-level
+                          // ScaffoldMessenger, so Retry can fire after unmount.
+                          if (!context.mounted) return;
+                          context.read<VideoFeedBloc>().add(
+                            const VideoFeedRefreshRequested(),
+                          );
+                        },
                       ),
                     ),
                   );
@@ -519,6 +542,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 listenWhen: (previous, current) =>
                     previous.source != current.source,
                 listener: (_, state) {
+                  _playbackBudget.reset();
                   _isPeopleCardVisible = false;
                   if (state.source.type == VideoFeedSourceType.following &&
                       ref.read(
@@ -558,6 +582,18 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                     ref.read(startupPerformanceServiceProvider).markUIReady();
                   }
                 },
+              ),
+              BlocListener<VideoFeedBloc, VideoFeedBlocState>(
+                listenWhen: (previous, current) =>
+                    previous.videos != current.videos,
+                listener: (_, state) => runDetached(
+                  ref
+                      .read(ogVinerCacheServiceProvider)
+                      .learnFromVideos(state.videos),
+                  'learn OG Viners from home feed',
+                  logName: 'VideoFeedView',
+                  category: LogCategory.ui,
+                ),
               ),
               BlocListener<VideoFeedBloc, VideoFeedBlocState>(
                 listenWhen: (previous, current) =>
@@ -692,6 +728,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                               ),
                               builder: (context, peopleSlot) => FeedVideos(
                                 key: _feedVideosKey,
+                                playbackBudget: _playbackBudget,
                                 interstitialIndex: peopleSlot.index,
                                 interstitialBuilder: peopleSlot.builder,
                                 onInterstitialChanged: (visible) {
@@ -760,7 +797,9 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                               ),
                             ),
                           ),
-                          const FeedModeSwitch(),
+                          FeedModeSwitch(
+                            onInteraction: _playbackBudget.recordInteraction,
+                          ),
                         ],
                       ),
                     ),
@@ -827,6 +866,7 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
   /// closes without matching and [Stream.firstWhere] returns the bloc's
   /// last known state via `orElse`.
   Future<VideoFeedStatus> _refreshFeed(BuildContext context) async {
+    _playbackBudget.reset();
     final bloc = context.read<VideoFeedBloc>();
     _currentIndex = 0;
     _pagePosition.value = 0;

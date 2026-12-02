@@ -1160,6 +1160,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       return;
     }
     _isActive = isActive;
+    _rebuildPage(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
@@ -1284,6 +1285,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
+    _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
     final controller = _controllers[_currentIndex];
@@ -2531,6 +2533,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   void _seekKick(int index, int positionMs) {
     final controller = _controllers[index];
     if (controller == null) return;
+    _subscriptions.resetLoopDetection(index);
     unawaited(controller.seekTo(Duration(milliseconds: positionMs)));
   }
   // coverage:ignore-end
@@ -2688,7 +2691,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         controller,
         endThreshold: _loopEndThreshold,
         startThreshold: _loopStartThreshold,
-        isCurrent: () => index == _currentIndex,
+        isCurrent: () => _isActive && index == _currentIndex,
         onLoopCompleted: () => widget.onVideoLoopCompleted!.call(index),
       );
     }
@@ -2703,6 +2706,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // not pause/play against real initialized platform controllers.
   void _onPageChanged(int index) {
     final previousIndex = _currentIndex;
+    _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);
@@ -2817,7 +2821,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final hasVideoSize =
         controller != null && controller.state.videoHeight != 0;
-    return Stack(
+    final page = Stack(
       fit: StackFit.expand,
       children: [
         // Loading layer — shown while the video surface is not yet
@@ -2858,6 +2862,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ),
         // coverage:ignore-end
       ],
+    );
+    return TickerMode(
+      enabled: _isActive && index == _currentIndex,
+      child: page,
     );
   }
 }

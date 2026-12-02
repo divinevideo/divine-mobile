@@ -1,5 +1,5 @@
-// ABOUTME: Tests the interactive sticker row of the sticker sheet: it offers the
-// ABOUTME: question, Add yours and replies with sample answers, and one card.
+// ABOUTME: Tests the sticker sheet's rows: the social row's sample crew, and
+// ABOUTME: the interactive row's question, Add yours, replies and one card.
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +12,8 @@ import 'package:openvine/widgets/video_editor/info_sticker/sticker_sheet_control
 import 'package:openvine/widgets/video_editor/social_sticker/interactive_sticker_card.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_kind_row.dart';
 
+import '../../../helpers/scroll.dart';
+
 void main() {
   group(InteractiveStickerKindRow, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -23,6 +25,7 @@ void main() {
       WidgetTester tester, {
       bool hasInteractiveCard = false,
       bool canAskQuestion = true,
+      bool canPlanEvent = true,
     }) async {
       final popped = <Object?>[];
       final router = GoRouter(
@@ -45,6 +48,7 @@ void main() {
                   body: InteractiveStickerKindRow(
                     hasInteractiveCard: hasInteractiveCard,
                     canAskQuestion: canAskQuestion,
+                    canPlanEvent: canPlanEvent,
                   ),
                 ),
               ),
@@ -170,6 +174,22 @@ void main() {
         expect(labels, isNot(contains(l10n.videoEditorSocialStickerQuestion)));
       });
 
+      testWidgets('an RSVP only for an account that may plan an event', (
+        tester,
+      ) async {
+        List<String> labels() => tester
+            .widgetList<StickerKindTile>(find.byType(StickerKindTile))
+            .map((tile) => tile.label)
+            .toList();
+        await pump(tester);
+        expect(labels(), contains(l10n.videoEditorSocialStickerRsvp));
+
+        await pump(tester, canPlanEvent: false);
+
+        expect(labels(), contains(l10n.videoEditorSocialStickerAddYours));
+        expect(labels(), isNot(contains(l10n.videoEditorSocialStickerRsvp)));
+      });
+
       testWidgets('no interactive card once the video has one', (
         tester,
       ) async {
@@ -199,6 +219,96 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(popped, equals([SocialStickerKind.question]));
+      });
+    });
+  });
+
+  group(SocialStickerKindRow, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    Future<List<Object?>> pump(WidgetTester tester) async {
+      final popped = <Object?>[];
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () async =>
+                      popped.add(await context.push<Object>('/row')),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+            routes: [
+              GoRoute(
+                path: 'row',
+                builder: (_, _) => const Scaffold(body: SocialStickerKindRow()),
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return popped;
+    }
+
+    group('renders', () {
+      testWidgets('a sample crew at the end of the row', (tester) async {
+        await pump(tester);
+        final row = tester.state<ScrollableState>(find.byType(Scrollable));
+        row.position.jumpTo(row.position.maxScrollExtent);
+        await tester.pump();
+
+        final labels = tester
+            .widgetList<StickerKindTile>(find.byType(StickerKindTile))
+            .map((tile) => tile.label);
+        expect(labels.last, equals(l10n.videoEditorSocialStickerCrew));
+        expect(
+          labels.where((label) => label == l10n.videoEditorSocialStickerCrew),
+          hasLength(1),
+        );
+        expect(
+          find.text(
+            l10n.videoEditorSocialStickerCrewNames(
+              l10n.videoEditorSocialStickerCrewSampleFirst,
+              l10n.videoEditorSocialStickerCrewSampleSecond,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoEditorSocialStickerCrewOthers(2)),
+          findsOneWidget,
+        );
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('a tap on the crew pops its kind', (tester) async {
+        final popped = await pump(tester);
+        final crew = find.text(l10n.videoEditorSocialStickerCrew);
+        await scrollUntilTappable(
+          tester,
+          crew,
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+
+        await tester.tap(crew);
+        await tester.pumpAndSettle();
+
+        expect(popped, equals([SocialStickerKind.crew]));
       });
     });
   });

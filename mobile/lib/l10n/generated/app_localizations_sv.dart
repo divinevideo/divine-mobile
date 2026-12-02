@@ -1758,6 +1758,16 @@ class AppLocalizationsSv extends AppLocalizations {
       'Den kan vara borttagen, utom räckhåll eller dold av dina inställningar.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Dina lokala data har skadats';
 
   @override
@@ -2023,6 +2033,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String videoStickerPlaylistSemanticLabel(String title) {
+    return 'Spellisteklistermärke, öppnar $title';
+  }
+
+  @override
   String get videoStickerMentionSemanticLabel =>
       'Omnämnandeklistermärke, öppnar profilen';
 
@@ -2047,6 +2062,16 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Svarsklistermärke, öppnar det som videon svarar på';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crewklistermärke, visar vilka som är med i videon';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Med i videon';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Ingen att visa här.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -2076,6 +2101,52 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoStickerCountdownReminderBody =>
       'Nu är det dags! Nedräkningen du sparade har precis tagit slut.';
+
+  @override
+  String get videoStickerRsvpButton => 'Jag är med';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Du är med';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count är med',
+      one: '$count är med',
+      zero: 'Ingen än',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count är med';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Jag är med: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Logga in för att säga att du är med.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Att gå med i evenemang är inte tillgängligt för ditt konto.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Det gick inte fram. Försök igen.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Du är med! Vi påminner dig när det börjar.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Nu börjar det. Du sa att du är med.';
 
   @override
   String get videoStickerQuizRightAnswer => 'Rätt svar';
@@ -3653,6 +3724,23 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get authSocialSignInUnavailable =>
       'Det här inloggningsalternativet finns inte på den här enheten.';
+
+  @override
+  String get authSocialMailboxCodeTitle => 'Kolla din e-post';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Vi har precis mejlat dig en kod för att bekräfta att adressen är din. Ange den för att slutföra inloggningen. Den gäller i 5 minuter.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Fortsätt';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Koden fungerade inte eller har gått ut. Kontrollera den, eller gå tillbaka och börja om.';
 
   @override
   String get authSocialSignInAccountLinkRequired =>
@@ -8228,6 +8316,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ditt konto kan inte publicera ett frågeklistermärke, eftersom svaren kommer som privata meddelanden. Ta bort det och publicera sedan igen.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Ditt konto kan inte publicera ett evenemangsklistermärke. Ta bort det och publicera sedan igen.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Din enhet kan inte exportera så många lossade klipp på en gång. Lägg tillbaka några på tidslinjen och försök igen.';
 
@@ -9374,6 +9466,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamerainställningar';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Visar en linje som blir grön när kameran är rak';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exponering';
 
   @override
@@ -9385,6 +9487,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Håller ljusstyrkan lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Svagljusförstärkning';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Gör mörka scener ljusare, men videon kan hacka där';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9430,11 +9539,37 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bara med Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatiskt';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kameran väljer mikrofonen';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefonens mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Sladd';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, spelar in med lägre kvalitet';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Återställ allt';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Allt går tillbaka till auto när du vänder kameran eller stänger den.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Exponering, fokus och vitbalans går tillbaka till auto när du vänder kameran eller stänger den.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisering';
@@ -9763,6 +9898,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D-glasögon';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Videokamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handkonsolskärm';
 
   @override
   String get videoEditorEffectRiso => 'Risotryck';
@@ -10214,6 +10355,24 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Våglängd';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Blinkande REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Datumstämpel';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Datum';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Ljus nyans';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Mörk nyans';
 
   @override
   String get videoEditorEffectSettingStrength => 'Styrka';
@@ -11616,6 +11775,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ange intoning och uttoning för valt ljud';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Ange intoning och uttoning för vald effekt';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intoning och uttoning';
 
   @override
@@ -12168,6 +12331,56 @@ class AppLocalizationsSv extends AppLocalizations {
       'Personen nämns i ditt inlägg och får en avisering.';
 
   @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count till',
+      one: '+$count till',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Elsa';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Leo';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Lägg till någon';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Ta bort $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Dra för att flytta $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Lägg till minst två personer.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Fler personer får inte plats på ett klistermärke.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Alla på den nämns i ditt inlägg och får en avisering.';
+
+  @override
   String get videoEditorSocialStickerHashtagHint => 'Skriv en hashtagg';
 
   @override
@@ -12195,6 +12408,27 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det är inte en webbadress än.';
 
   @override
+  String get videoEditorSocialStickerPlaylist => 'Spellista';
+
+  @override
+  String get videoEditorSocialStickerPlaylistSample => 'Alla mina recept';
+
+  @override
+  String get videoEditorSocialStickerPlaylistTitleHint => 'Titel';
+
+  @override
+  String get videoEditorSocialStickerPlaylistNote =>
+      'Välj en av dina offentliga listor. Tittare trycker på klistermärket för att öppna den.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistEmpty =>
+      'Inga offentliga listor än. Listor du gör offentliga i din profil visas här.';
+
+  @override
+  String get videoEditorSocialStickerPlaylistPrivateNote =>
+      'Tittare ser inte privata listor. Gör en offentlig i din profil för att välja den här.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktiva';
 
   @override
@@ -12214,6 +12448,19 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Det ögonblicket har passerat. Välj ett nytt.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Jag är med';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skatesession';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Vad händer?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Tittare kan säga att de är med och får en påminnelse när det börjar.';
 
   @override
   String get videoEditorSocialStickerReply => 'Svar';

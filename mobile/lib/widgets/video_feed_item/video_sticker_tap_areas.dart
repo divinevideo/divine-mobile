@@ -1,5 +1,5 @@
-// ABOUTME: A playing video's tappable stickers (link, mention, sound, place,
-// ABOUTME: countdown, reply, poll, question and the like), drawn over its frames.
+// ABOUTME: A playing video's tappable stickers (link, mention, crew, playlist,
+// ABOUTME: sound, place, reply, poll, RSVP and the like), drawn over its frames.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -14,6 +14,7 @@ import 'package:models/models.dart'
 import 'package:openvine/blocs/countdown_reminder/countdown_reminder_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -24,9 +25,12 @@ import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_feed_item/countdown_sticker_reminder.dart';
+import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/poll_sticker_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/rsvp_sticker_overlay.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Opens what a tapped sticker on [video] points to; replaced in tests.
@@ -36,12 +40,14 @@ typedef VideoStickerOpener = void Function(
   VideoEvent video,
 );
 
-/// Opens what [region] on [video] points to: a profile, a hashtag's feed, a
-/// sound, a link through [openVideoLink], a place in a map app, or what the
-/// video replies to; a countdown sets or removes a reminder instead. A poll,
-/// quiz or slider takes votes on its answers instead; see
-/// [PollStickerOverlay]. A question, Add yours or replies sticker opens what
-/// its own buttons open; see [InteractiveStickerOverlay].
+/// Opens what [region] on [video] points to: a profile, the people a crew
+/// names, a hashtag's feed, a video list, a sound, a link through
+/// [openVideoLink], a place in a map app, or what the video replies to; a
+/// countdown sets or removes a reminder instead. A poll, quiz or slider takes
+/// votes on its answers instead; see [PollStickerOverlay]. A question, Add
+/// yours or replies sticker opens what its own buttons open; see
+/// [InteractiveStickerOverlay]. An RSVP takes the viewer's answer on its
+/// button; see [RsvpStickerOverlay].
 void openVideoSticker(
   BuildContext context,
   VideoStickerRegion region,
@@ -57,8 +63,29 @@ void openVideoSticker(
       );
     case VideoStickerKind.mention:
       LinkifiedTextNavigation.navigateToProfile(context, region.target);
+    case VideoStickerKind.crew:
+      runDetached(
+        showCrewStickerSheet(context, region.crewPubkeys),
+        'open the people of a crew sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.hashtag:
       LinkifiedTextNavigation.navigateToHashtagFeed(context, region.target);
+    case VideoStickerKind.playlist:
+      final list = region.listCoordinate;
+      if (list == null) return;
+      runDetached(
+        context.pushWithVideoPause(
+          CuratedListByAuthorRouteData(
+            pubkey: list.pubkey,
+            listId: list.listId,
+          ).location,
+        ),
+        'open the list of a playlist sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.sound:
       final soundId = region.target.isNotEmpty
           ? region.target
@@ -116,7 +143,8 @@ void openVideoSticker(
         VideoStickerKind.slider ||
         VideoStickerKind.question ||
         VideoStickerKind.prompt ||
-        VideoStickerKind.replies:
+        VideoStickerKind.replies ||
+        VideoStickerKind.rsvp:
       // Voted on or opened through its own buttons, never as a whole.
       break;
   }
@@ -291,8 +319,13 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
   /// Whether a tap on [region] has somewhere to go: a sound sticker that
   /// names no sound of its own needs the video's audio reference, which a
   /// video whose sound was not published for reuse goes without; a poll,
-  /// quiz or slider needs its poll's id, and a look its copy is drawn in.
+  /// quiz or slider needs its poll's id, and a look its copy is drawn in; an
+  /// RSVP needs its calendar event, published by whoever posted the video; a
+  /// playlist needs a list of the video author's own, since one of anyone
+  /// else's, under a title the author typed, could pass for theirs.
   bool _opensSomething(VideoStickerRegion region) => switch (region.kind) {
+    VideoStickerKind.playlist =>
+      region.listCoordinate?.pubkey == widget.video.pubkey.toLowerCase(),
     VideoStickerKind.sound =>
       region.target.isNotEmpty || widget.video.audioEventId != null,
     VideoStickerKind.poll || VideoStickerKind.quiz || VideoStickerKind.slider =>
@@ -303,6 +336,10 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
     VideoStickerKind.question ||
     VideoStickerKind.prompt ||
     VideoStickerKind.replies => SocialStickerData.ofRegion(region) != null,
+    VideoStickerKind.rsvp =>
+      CalendarEvent.pubkeyOfAddress(region.target) ==
+              widget.video.pubkey.toLowerCase() &&
+          SocialStickerData.ofRegion(region) != null,
     _ => true,
   };
 
@@ -348,10 +385,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
       },
     );
     // A tap on a countdown sets its reminder through the scope's cubit.
-    return widget.canSetReminders &&
-            _shown.any((region) => region.kind == VideoStickerKind.countdown)
-        ? CountdownReminderScope(child: areas)
-        : areas;
+    return TickerMode(
+      enabled: widget.isActive,
+      child:
+          widget.canSetReminders &&
+              _shown.any((region) => region.kind == VideoStickerKind.countdown)
+          ? CountdownReminderScope(child: areas)
+          : areas,
+    );
   }
 }
 
@@ -443,8 +484,12 @@ class _StickerTapArea extends StatelessWidget {
       region.target,
     ),
     VideoStickerKind.mention => context.l10n.videoStickerMentionSemanticLabel,
+    VideoStickerKind.crew => context.l10n.videoStickerCrewSemanticLabel,
     VideoStickerKind.hashtag => context.l10n.videoStickerHashtagSemanticLabel(
       region.target,
+    ),
+    VideoStickerKind.playlist => context.l10n.videoStickerPlaylistSemanticLabel(
+      region.label ?? '',
     ),
     VideoStickerKind.sound => context.l10n.videoStickerSoundSemanticLabel,
     VideoStickerKind.place => context.l10n.videoStickerPlaceSemanticLabel(
@@ -459,16 +504,18 @@ class _StickerTapArea extends StatelessWidget {
     VideoStickerKind.slider ||
     VideoStickerKind.question ||
     VideoStickerKind.prompt ||
-    VideoStickerKind.replies => region.labelLines.firstOrNull ?? '',
+    VideoStickerKind.replies ||
+    VideoStickerKind.rsvp => region.labelLines.firstOrNull ?? '',
   };
 }
 
 /// Whether a sticker of [kind] is a card with buttons of its own other than
-/// a vote: a question, Add yours or replies.
+/// a vote: a question, Add yours, replies or RSVP.
 bool _isCard(VideoStickerKind kind) =>
     kind == VideoStickerKind.question ||
     kind == VideoStickerKind.prompt ||
-    kind == VideoStickerKind.replies;
+    kind == VideoStickerKind.replies ||
+    kind == VideoStickerKind.rsvp;
 
 /// An interactive card drawn over its area, turned with it, at its exact
 /// size: a poll's answers or a question's field are its buttons, and they
@@ -510,6 +557,14 @@ class _CardStickerArea extends StatelessWidget {
                 data: data,
                 isActive: isActive,
                 isCurrent: isCurrent,
+                onInteraction: onVoteStarted,
+              )
+            : region.kind == VideoStickerKind.rsvp
+            ? RsvpStickerOverlay(
+                region: region,
+                video: video,
+                data: data,
+                isActive: isActive,
                 onInteraction: onVoteStarted,
               )
             : InteractiveStickerOverlay(
