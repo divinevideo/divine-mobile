@@ -1,6 +1,6 @@
 // ABOUTME: Tests AppCompositionRoot wiring, including background publish
-// ABOUTME: services, mounting AppLifecycleHandler behind the geo check, and
-// ABOUTME: keeping the geo check across saved-sound account switches.
+// ABOUTME: services and restoring playback gates after a resume missed while
+// ABOUTME: an account switch had AppLifecycleHandler unmounted.
 
 import 'dart:async';
 
@@ -206,8 +206,8 @@ void main() {
 
   group(AppCompositionRoot, () {
     testWidgets(
-      'mounts AppLifecycleHandler after the geo check, reconciles a missed '
-      'resume, and remounts only it on a saved-sounds account switch',
+      'restores the foreground gate when a resume lands while an account '
+      'switch has AppLifecycleHandler unmounted',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() {
@@ -285,9 +285,19 @@ void main() {
           () => outbox.outcomes,
         ).thenAnswer((_) => const Stream<VideoDmSendOutcome>.empty());
 
-        final geoCompleter = Completer<GeoBlockResponse>();
+        final geoChecks = <Completer<GeoBlockResponse>>[];
         final geoService = _MockGeoBlockingService();
-        when(geoService.checkGeoBlock).thenAnswer((_) => geoCompleter.future);
+        when(geoService.checkGeoBlock).thenAnswer((_) {
+          final check = Completer<GeoBlockResponse>();
+          geoChecks.add(check);
+          return check.future;
+        });
+        final allowed = GeoBlockResponse(
+          blocked: false,
+          country: 'US',
+          region: 'CA',
+          city: 'SF',
+        );
 
         final clipLibraryService = _MockClipLibraryService();
         when(clipLibraryService.migrateOldClips).thenAnswer((_) async {});
@@ -395,73 +405,58 @@ void main() {
         // is pending or on a geo-blocked launch.
         expect(find.byType(AppLifecycleHandler), findsNothing);
         expect(find.byKey(const ValueKey('app-child')), findsNothing);
-        final initialGeoState = tester.state(find.byType(GeoBlockingGate));
-
         final container = ProviderScope.containerOf(
           tester.element(find.byType(GeoBlockingGate)),
         );
 
-        // The window is hidden while the geo check is pending, leaving the
-        // foreground gate false as a hide observed earlier would.
+        geoChecks.single.complete(allowed);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(AppLifecycleHandler), findsOneWidget);
+        expect(_NoopVideoPublishNotifier.resumeCalls, equals(1));
+
+        // Hiding the window is observed and closes the foreground gate.
         tester.binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-        container.read(appForegroundProvider.notifier).setForeground(false);
+        await tester.pump();
+        expect(container.read(appForegroundProvider), isFalse);
         expect(container.read(playbackEligibleProvider), isFalse);
 
-        // The resume lands before AppLifecycleHandler has mounted.
-        tester.binding
-          ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
-          ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        // Auth restore switches the saved-sounds account bucket while hidden.
+        // Frames resume at inactive on the way back, so the account-keyed
+        // subtree remounts and GeoBlockingGate re-checks before resumed lands.
+        container.read(_savedSoundsSelector.notifier).state =
+            SavedSoundsService(prefs, pubkeyHex: _testPubkeyHex);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        expect(geoChecks, hasLength(2));
+        expect(find.byType(AppLifecycleHandler), findsNothing);
+
+        // The resume lands while no AppLifecycleHandler is mounted.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pump();
         expect(container.read(appForegroundProvider), isFalse);
 
-        // Complete geo check so AppLifecycleHandler, the app child and
-        // SavedSoundsScope mount; the handler reconciles the missed resume.
-        geoCompleter.complete(
-          GeoBlockResponse(
-            blocked: false,
-            country: 'US',
-            region: 'CA',
-            city: 'SF',
-          ),
-        );
+        // The remounted handler reconciles the missed resume, redials relays
+        // once, and reruns startup recovery for the new account bucket.
+        geoChecks.last.complete(allowed);
         await tester.pump();
         await tester.pump();
         expect(find.byKey(const ValueKey('app-child')), findsOneWidget);
         expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackWindowFocusedProvider), isTrue);
         expect(container.read(playbackEligibleProvider), isTrue);
         verify(nostrClient.forceReconnectAll).called(1);
         await tester.pump();
         await tester.pump();
-        expect(_NoopVideoPublishNotifier.resumeCalls, equals(1));
-        final initialHandlerState = tester.state(
-          find.byType(AppLifecycleHandler),
-        );
-
-        // An in-place sign-in switches the SavedSoundsService account bucket.
-        // GeoBlockingGate keeps its State and does not re-check, while
-        // AppLifecycleHandler remounts for the new owner and reruns its
-        // authenticated startup recovery without touching the restored gates.
-        container.read(_savedSoundsSelector.notifier).state =
-            SavedSoundsService(prefs, pubkeyHex: _testPubkeyHex);
-        await tester.pump();
-        await tester.pump();
-        await tester.pump();
-
-        expect(
-          tester.state(find.byType(AppLifecycleHandler)),
-          isNot(same(initialHandlerState)),
-        );
-        expect(
-          tester.state(find.byType(GeoBlockingGate)),
-          same(initialGeoState),
-        );
-        verify(geoService.checkGeoBlock).called(1);
         expect(_NoopVideoPublishNotifier.resumeCalls, equals(2));
-        expect(container.read(appForegroundProvider), isTrue);
-        expect(container.read(playbackEligibleProvider), isTrue);
-        verifyNever(nostrClient.forceReconnectAll);
 
         await tester.pump(const Duration(seconds: 31));
         debugDefaultTargetPlatformOverride = null;
