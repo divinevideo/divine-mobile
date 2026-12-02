@@ -86,8 +86,9 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// parameter asks; null opens the grid.
   ///
   /// It is a position in the list, not in the videos that resolved, so it
-  /// waits for that video. When that video, or that position, does not exist,
-  /// the screen stays on the grid rather than playing another one.
+  /// waits for that video. The screen stays on the grid rather than playing
+  /// another one when that video, or that position, does not exist, or when
+  /// the list is a series and that video is not one of its episodes.
   final int? initialListIndex;
 
   @override
@@ -110,6 +111,27 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
   CuratedListManagePostsCubit? _manageCubit;
 
   bool get _managing => _manageCubit != null;
+
+  /// The navigation-time ids to read: a series' episodes only, as
+  /// [curatedListVideoEventsProvider] reads for a stored list. Kept per
+  /// widget, because [videoEventsByIdsProvider] is keyed by the list instance.
+  late List<String>? _frozenIdsToLoad = _idsToLoad(widget);
+
+  static List<String>? _idsToLoad(CuratedListFeedScreen widget) {
+    final ids = widget.videoIds;
+    final list = widget.discoveredList;
+    if (ids == null || list == null || !list.isSeries) return ids;
+    return ListVideoOrder.episodeReferencesOf(list, ids);
+  }
+
+  @override
+  void didUpdateWidget(CuratedListFeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.videoIds != oldWidget.videoIds ||
+        widget.discoveredList != oldWidget.discoveredList) {
+      _frozenIdsToLoad = _idsToLoad(widget);
+    }
+  }
 
   @override
   void dispose() {
@@ -135,9 +157,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // source of truth — otherwise removal and refresh invalidate providers
     // this screen never watches, and tiles stick (#8453 review).
     final localList = _localList();
-    final useFrozenIds = widget.videoIds != null && localList == null;
+    final frozenIds = _frozenIdsToLoad;
+    final useFrozenIds = frozenIds != null && localList == null;
     final videosAsync = useFrozenIds
-        ? ref.watch(videoEventsByIdsProvider(widget.videoIds!))
+        ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
     final videos = videosAsync.hasError ? null : videosAsync.value;
     final activeVideoId = _activeVideoId;
@@ -170,6 +193,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ) ??
         false;
     final list = localList ?? widget.discoveredList;
+    final series = list != null && list.isSeries ? list : null;
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -262,11 +286,14 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           activeVideoIndex: activeVideoIndex,
           manageCubit: _manageCubit,
           listName: widget.listName,
-          series: list != null && list.isSeries ? list : null,
+          series: series,
           header: _ListHeroHeader(
             name: list?.name ?? widget.listName,
             videoCount:
-                list?.videoEventIds.length ?? widget.videoIds?.length ?? 0,
+                series?.seriesEpisodes.length ??
+                list?.videoEventIds.length ??
+                widget.videoIds?.length ??
+                0,
             description: list?.description,
             authorPubkey: isOwned ? null : widget.authorPubkey ?? list?.pubkey,
             isPublic: list?.isPublic,
@@ -427,7 +454,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ..invalidate(curatedListVideoEventsProvider(_cacheListId));
     // The discovered-list path watches the frozen-ids provider instead, and
     // Retry after a fetch error has to re-run that one.
-    if (widget.videoIds case final ids?) {
+    if (_frozenIdsToLoad case final ids?) {
       ref.invalidate(videoEventsByIdsProvider(ids));
     }
   }
@@ -878,11 +905,11 @@ class _ListBody extends ConsumerWidget {
     );
   }
 
-  /// Uses the same address as list resolution so a cached episode keeps its
-  /// number even when its d-tag was stored in an older field.
   int? _episodeNumberOf(VideoEvent video) {
-    final address = ListVideoOrder.addressOf(video)?.toAString();
-    return address == null ? null : series?.episodeNumberOf(address);
+    final series = this.series;
+    return series == null
+        ? null
+        : ListVideoOrder.episodeNumberOf(series, video);
   }
 }
 
