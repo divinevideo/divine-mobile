@@ -3749,6 +3749,136 @@ void main() {
       );
 
       testWidgets(
+        'dispatches FullscreenFeedVideoUnavailable for a preloaded upcoming '
+        'video that fails with notFound or generic',
+        (tester) async {
+          final videos = createTestVideos();
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: videos,
+              ),
+            ),
+          );
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          cubit.report(videos[1].id, PlaybackStatus.notFound);
+          await tester.pump();
+          cubit.report(videos[2].id, PlaybackStatus.generic);
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[1].id)),
+          ).called(1);
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[2].id)),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'dispatches FullscreenFeedVideoUnavailable when active video enters '
+        'generic error status and deduplicates within the same streak',
+        (tester) async {
+          final videos = createTestVideos(count: 2);
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: videos,
+              ),
+            ),
+          );
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          cubit.report(videos.first.id, PlaybackStatus.generic);
+          await tester.pump();
+          cubit.report(videos.first.id, PlaybackStatus.notFound);
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos.first.id)),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        're-dispatches FullscreenFeedVideoUnavailable when a previously failed '
+        'video heals outside the preload window and fails again',
+        (tester) async {
+          final videos = [
+            ...createTestVideos(),
+            createTestVideoEvent(
+              id:
+                  'd4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9'
+                  'b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5',
+              pubkey: testPubkey,
+              videoUrl: 'https://example.com/video4.mp4',
+            ),
+          ];
+          final controller = StreamController<FullscreenFeedState>.broadcast();
+          addTearDown(controller.close);
+          final stateAtIndex1 = FullscreenFeedState(
+            status: FullscreenFeedStatus.ready,
+            videos: videos,
+            currentIndex: 1,
+          );
+          final stateAtIndex0 = FullscreenFeedState(
+            status: FullscreenFeedStatus.ready,
+            videos: videos,
+          );
+          whenListen(mockBloc, controller.stream, initialState: stateAtIndex1);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              home: buildContent(),
+            ),
+          );
+          await tester.pump();
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          // video4 (index 3) is inside the preload window (1..3) and fails.
+          cubit.report(videos[3].id, PlaybackStatus.generic);
+          await tester.pump();
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[3].id)),
+          ).called(1);
+
+          // Move back to index 0 so video4 (index 3) sits outside 0..2,
+          // then let it heal and fail again while still out of window.
+          controller.add(stateAtIndex0);
+          await tester.pump();
+          cubit.report(videos[3].id, PlaybackStatus.ready);
+          await tester.pump();
+          cubit.report(videos[3].id, PlaybackStatus.notFound);
+          await tester.pump();
+
+          // Return to index 1 so video4 re-enters the window — must dispatch
+          // a second time instead of staying suppressed by the prior streak.
+          controller.add(stateAtIndex1);
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[3].id)),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
         'keeps third-party forbidden playback errors retryable in pooled feed',
         (tester) async {
           final nativePlayer = _NativePlayerHarness(tester)..install();
@@ -4447,6 +4577,203 @@ void main() {
           verify(
             () => videoEventService.removeVideoCompletely(video.id),
           ).called(1);
+        },
+      );
+
+      testWidgets(
+        'confirms failed fullscreen videos only through FullscreenFeedBloc '
+        'without duplicate FeedVideos guard probes',
+        (tester) async {
+          final videos = createTestVideos(count: 2);
+          final guard = _MockDeadMediaFeedGuard();
+          when(
+            () => guard.isConfirmedUnavailable(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          ).thenAnswer((_) async => FeedUnavailability.none);
+          when(
+            () => guard.confirmAndMarkMissing(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          ).thenAnswer((_) async => false);
+          final tracker = _MockBrokenVideoTracker();
+          when(() => tracker.isVideoBroken(any())).thenReturn(false);
+          when(
+            () => tracker.markedVideoIds,
+          ).thenAnswer((_) => const Stream<String>.empty());
+          when(() => tracker.brokenVideoIds).thenReturn(const []);
+          final videoEventService = createMockVideoEventService();
+          when(
+            () => videoEventService.shouldHideVideo(any()),
+          ).thenReturn(false);
+
+          await tester.pumpWidget(
+            BlocProvider<VideoVolumeCubit>.value(
+              value: videoVolumeCubit,
+              child: testMaterialApp(
+                mockProfileRepository: mockProfileRepository,
+                mockNip05VerificationService: mockNip05VerificationService,
+                mockVideoEventService: videoEventService,
+                additionalOverrides: [
+                  brokenVideoTrackerProvider.overrideWith(
+                    (ref) async => tracker,
+                  ),
+                  deadMediaFeedGuardProvider.overrideWith((ref) async => guard),
+                ],
+                home: PooledFullscreenVideoFeedScreen(
+                  source: VideoListViewSource(videos),
+                  feedRepository: StaticFeedRepository(),
+                  initialIndex: 0,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          cubit.report(videos[0].id, PlaybackStatus.notFound);
+          await tester.pump();
+          cubit.report(videos[1].id, PlaybackStatus.notFound);
+          await tester.pump();
+
+          verify(
+            () => guard.isConfirmedUnavailable(
+              videoId: videos[0].id,
+              videoUrl: videos[0].videoUrl,
+              explicitSha256: videos[0].sha256,
+            ),
+          ).called(1);
+          verify(
+            () => guard.isConfirmedUnavailable(
+              videoId: videos[1].id,
+              videoUrl: videos[1].videoUrl,
+              explicitSha256: videos[1].sha256,
+            ),
+          ).called(1);
+          verifyNever(
+            () => guard.confirmAndMarkMissing(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          );
+        },
+      );
+
+      testWidgets(
+        'confirms a preloaded video that failed before the dead-media guard '
+        'initialized once the guard resolves',
+        (tester) async {
+          final videos = createTestVideos(count: 2);
+          final guardCompleter = Completer<DeadMediaFeedGuard>();
+          final guard = _MockDeadMediaFeedGuard();
+          when(
+            () => guard.isConfirmedUnavailable(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          ).thenAnswer((_) async => FeedUnavailability.persistent);
+          when(
+            () => guard.confirmAndMarkMissing(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          ).thenAnswer((_) async => false);
+          final tracker = _MockBrokenVideoTracker();
+          when(() => tracker.isVideoBroken(any())).thenReturn(false);
+          when(
+            () => tracker.markedVideoIds,
+          ).thenAnswer((_) => const Stream<String>.empty());
+          when(() => tracker.brokenVideoIds).thenReturn(const []);
+          when(
+            () => tracker.markVideoBroken(any(), any()),
+          ).thenAnswer((_) async {});
+          final videoEventService = createMockVideoEventService();
+          when(
+            () => videoEventService.shouldHideVideo(any()),
+          ).thenReturn(false);
+
+          await tester.pumpWidget(
+            BlocProvider<VideoVolumeCubit>.value(
+              value: videoVolumeCubit,
+              child: testMaterialApp(
+                mockProfileRepository: mockProfileRepository,
+                mockNip05VerificationService: mockNip05VerificationService,
+                mockVideoEventService: videoEventService,
+                additionalOverrides: [
+                  brokenVideoTrackerProvider.overrideWith(
+                    (ref) async => tracker,
+                  ),
+                  deadMediaFeedGuardProvider.overrideWith(
+                    (ref) => guardCompleter.future,
+                  ),
+                ],
+                home: PooledFullscreenVideoFeedScreen(
+                  source: VideoListViewSource(videos),
+                  feedRepository: StaticFeedRepository(),
+                  initialIndex: 0,
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final element = tester.element(find.byType(FullscreenFeedContent));
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(element);
+          final bloc = BlocProvider.of<FullscreenFeedBloc>(element);
+
+          // Preloaded video fails while deadMediaFeedGuardProvider is still
+          // initializing; no real confirmation can run yet.
+          cubit.report(videos[1].id, PlaybackStatus.notFound);
+          await tester.pump();
+
+          verifyNever(
+            () => guard.isConfirmedUnavailable(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          );
+          expect(bloc.state.videos.map((v) => v.id), [
+            videos[0].id,
+            videos[1].id,
+          ]);
+
+          // Guard resolves without any new playback status or index change;
+          // the still-failed preload must get one follow-up confirmation and
+          // be pruned silently while active video0 stays undisturbed.
+          guardCompleter.complete(guard);
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => guard.isConfirmedUnavailable(
+              videoId: videos[1].id,
+              videoUrl: videos[1].videoUrl,
+              explicitSha256: videos[1].sha256,
+            ),
+          ).called(1);
+          verifyNever(
+            () => guard.confirmAndMarkMissing(
+              videoId: any(named: 'videoId'),
+              videoUrl: any(named: 'videoUrl'),
+              explicitSha256: any(named: 'explicitSha256'),
+            ),
+          );
+          expect(bloc.state.videos.map((v) => v.id), [videos[0].id]);
+          expect(bloc.state.currentIndex, 0);
+          expect(bloc.state.pendingSkipTarget, isNull);
         },
       );
     });

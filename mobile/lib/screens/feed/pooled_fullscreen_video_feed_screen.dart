@@ -750,17 +750,44 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     );
   }
 
-  /// Dispatch a [FullscreenFeedVideoUnavailable] event for the active video
-  /// when the cubit reports [PlaybackStatus.notFound]. Replaces the prior
-  /// per-item post-frame callback that violated the "no business logic in
-  /// widgets" rule.
-  void _dispatchVideoUnavailableIfActive(VideoPlaybackStatusState state) {
+  /// Video IDs for which [FullscreenFeedVideoUnavailable] has already been
+  /// dispatched during their current broken streak, so repeated status updates
+  /// or rejected confirmations do not issue redundant HEAD probes.
+  final Set<String> _dispatchedUnavailableIds = {};
+
+  bool _isUnavailableProbeCandidate(PlaybackStatus status) =>
+      status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
+
+  /// Dispatch [FullscreenFeedVideoUnavailable] for any video in the active +
+  /// preload window (`currentIndex .. currentIndex + 2`) whose playback status
+  /// became [PlaybackStatus.notFound] or [PlaybackStatus.generic].
+  ///
+  /// Inspecting preloaded upcoming items lets confirmed-unavailable videos be
+  /// spliced out before the viewer swipes onto them, using only the player
+  /// preload that already ran (no extra upfront requests). Including `generic`
+  /// catches platform-stripped 404s (e.g. Android `TYPE_SOURCE`) while
+  /// `DeadMediaFeedGuard` keeps transient failures untouched.
+  void _dispatchVideoUnavailableInWindow(VideoPlaybackStatusState state) {
+    // Clear any previously dispatched IDs that have since healed (or moved to
+    // a non-probe status) even when outside the current + 2 window so a later
+    // distinct failure is not suppressed by a stale rejected streak.
+    _dispatchedUnavailableIds.removeWhere(
+      (videoId) => !_isUnavailableProbeCandidate(state.statusFor(videoId)),
+    );
+
     final bloc = context.read<FullscreenFeedBloc>();
-    final activeVideo = bloc.state.currentVideo;
-    if (activeVideo == null) return;
-    if (state.statusFor(activeVideo.id) != PlaybackStatus.notFound) return;
-    if (bloc.state.removedVideoIds.contains(activeVideo.id)) return;
-    bloc.add(FullscreenFeedVideoUnavailable(activeVideo.id));
+    final videos = bloc.state.videos;
+    if (videos.isEmpty) return;
+
+    final start = bloc.state.currentIndex.clamp(0, videos.length - 1);
+    final end = (start + 2).clamp(0, videos.length - 1);
+    for (var i = start; i <= end; i++) {
+      final video = videos[i];
+      if (!_isUnavailableProbeCandidate(state.statusFor(video.id))) continue;
+      if (bloc.state.removedVideoIds.contains(video.id)) continue;
+      if (!_dispatchedUnavailableIds.add(video.id)) continue;
+      bloc.add(FullscreenFeedVideoUnavailable(video.id));
+    }
   }
 
   /// React to a pending skip target emitted by the BLoC after a confirmed
@@ -932,6 +959,24 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
       }
     });
 
+    // When the per-identity dead-media guard finishes initializing (or is
+    // replaced on account switch), any failure dispatched while the guard was
+    // still null returned FeedUnavailability.none without running a real check.
+    // Attach the resolved guard eagerly so listener ordering cannot race,
+    // clear the pre-guard dedupe set, and re-scan the active + preload window
+    // once so still-failed videos get their confirmation.
+    ref.listen(deadMediaFeedGuardProvider, (previous, next) {
+      final previousGuard = previous?.asData?.value;
+      final nextGuard = next.asData?.value;
+      if (nextGuard != null && !identical(previousGuard, nextGuard)) {
+        ref.read(feedUnavailabilityGateProvider).attachGuard(nextGuard);
+        _dispatchedUnavailableIds.clear();
+        _dispatchVideoUnavailableInWindow(
+          context.read<VideoPlaybackStatusCubit>().state,
+        );
+      }
+    });
+
     // Owned at the screen level so the inline comment composer bar at the
     // bottom of the Scaffold has a single cubit shared across page swipes —
     // re-creating it per-item would lose any in-flight publish during a
@@ -994,13 +1039,24 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                   );
                 },
               ),
-            // Dispatch FullscreenFeedVideoUnavailable when the active video's
-            // playback status becomes notFound. The BLoC owns the confirm,
-            // removal, and dedupe logic — this listener is the screen-level
-            // bridge that replaces the per-item post-frame callback.
+            // Dispatch FullscreenFeedVideoUnavailable when an active or
+            // preloaded video's playback status becomes notFound or generic.
+            // The BLoC owns the confirm, removal, and dedupe logic — this
+            // listener is the screen-level bridge that replaces the per-item
+            // post-frame callback.
             BlocListener<VideoPlaybackStatusCubit, VideoPlaybackStatusState>(
               listener: (context, state) =>
-                  _dispatchVideoUnavailableIfActive(state),
+                  _dispatchVideoUnavailableInWindow(state),
+            ),
+            // Re-scan the preload window when the active index moves so any
+            // video that failed just outside the prior window is checked as
+            // soon as it enters range.
+            BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
+              listenWhen: (prev, curr) =>
+                  prev.currentIndex != curr.currentIndex,
+              listener: (context, _) => _dispatchVideoUnavailableInWindow(
+                context.read<VideoPlaybackStatusCubit>().state,
+              ),
             ),
             // Animate the feed when the BLoC signals a pending skip after a
             // confirmed 404 removal.
@@ -1333,6 +1389,11 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                                     widget.sourceDetail,
                                                 isAddYoursSeries:
                                                     widget.isAddYoursSeries,
+                                                // FullscreenFeedBloc owns
+                                                // unavailability confirmation,
+                                                // pruning, and skip animation
+                                                // for this surface.
+                                                confirmUnavailableMedia: false,
                                                 onActiveVideoChanged: (video, index) {
                                                   ref
                                                       .read(

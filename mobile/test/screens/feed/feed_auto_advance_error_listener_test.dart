@@ -560,5 +560,64 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'preloaded inactive item confirms unavailability in the background '
+      'without skipping and reuses that check if swiped onto',
+      (tester) async {
+        var confirmCalls = 0;
+        final confirmCompleter = Completer<bool>();
+        final failed = VideoPlaybackStatusState().withStatus(
+          'video-1',
+          PlaybackStatus.notFound,
+        );
+        when(() => cubit.state).thenReturn(failed);
+        whenListen(
+          cubit,
+          const Stream<VideoPlaybackStatusState>.empty(),
+          initialState: failed,
+        );
+        Future<bool> confirm() {
+          confirmCalls++;
+          return confirmCompleter.future;
+        }
+
+        // Preloaded off-screen item fails: confirms in background, never skips.
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: false,
+            isAutoAdvanceActive: false,
+            onSkip: () => skipCount++,
+            confirmAndMarkMissing: confirm,
+          ),
+        );
+        await tester.pump();
+        expect(confirmCalls, equals(1));
+        expect(skipCount, equals(0));
+
+        // User swipes onto the item before confirmation resolves: reuses the
+        // in-flight confirmation instead of issuing a second HEAD probe.
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: false,
+            onSkip: () => skipCount++,
+            confirmAndMarkMissing: confirm,
+          ),
+        );
+        expect(confirmCalls, equals(1));
+
+        confirmCompleter.complete(true);
+        tester.binding.scheduleFrame();
+        await tester.pump();
+
+        expect(confirmCalls, equals(1));
+        expect(skipCount, equals(1));
+      },
+    );
   });
 }

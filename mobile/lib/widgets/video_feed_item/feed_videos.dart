@@ -167,6 +167,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.isAddYoursSeries = false,
     this.feedSessionRevision = 0,
     this.playbackBudget,
+    this.confirmUnavailableMedia = true,
     super.key,
   });
 
@@ -246,6 +247,16 @@ class FeedVideos extends ConsumerStatefulWidget {
   ///
   /// Other feeds keep a budget for the lifetime of their mounted widget.
   final FeedPlaybackBudget? playbackBudget;
+
+  /// Whether per-item overlays run [deadMediaFeedGuardProvider] confirmation
+  /// for broken videos.
+  ///
+  /// Defaults to `true` for surfaces without a screen-level unavailability
+  /// handler (such as `VideoFeedPage`). Surfaces whose BLoC already owns
+  /// unavailability confirmation, pruning, and skip animation (such as
+  /// `PooledFullscreenVideoFeedScreen`) pass `false` so a single playback
+  /// failure never issues duplicate HEAD / moderation-status traffic.
+  final bool confirmUnavailableMedia;
 
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
@@ -961,6 +972,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                             unawaited(_animateToPage(index + 1)),
                         shouldPortraitExpand: fillsViewport,
                         showTopScrim: widget.showTopScrim,
+                        confirmUnavailableMedia: widget.confirmUnavailableMedia,
                         playbackToggles: _playbackToggles,
                       ),
                     ),
@@ -1000,6 +1012,7 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.onAutomaticSkipToNextVideo,
     required this.shouldPortraitExpand,
     required this.showTopScrim,
+    required this.confirmUnavailableMedia,
     required this.loopCompletions,
     required this.playbackToggles,
     required this.onResumePlayback,
@@ -1019,6 +1032,9 @@ class _Overlay extends ConsumerStatefulWidget {
 
   /// See [FeedVideos.showTopScrim].
   final bool showTopScrim;
+
+  /// See [FeedVideos.confirmUnavailableMedia].
+  final bool confirmUnavailableMedia;
   final VideoEvent video;
   final int index;
 
@@ -1568,9 +1584,12 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
     // Guard that HEAD-confirms a 404 and requires a terminal moderation verdict
     // before marking the item broken so the home feed can skip past + prune
-    // dead imported-Vine media. Null until its one-time tracker init resolves.
-    // See #5953 / #6251.
-    final deadMediaGuard = ref.watch(deadMediaFeedGuardProvider).asData?.value;
+    // dead imported-Vine media. Null until its one-time tracker init resolves,
+    // or disabled when the enclosing surface (e.g. fullscreen) owns
+    // confirmation directly. See #5953 / #6251.
+    final deadMediaGuard = widget.confirmUnavailableMedia
+        ? ref.watch(deadMediaFeedGuardProvider).asData?.value
+        : null;
 
     final playbackStatus = context.select(
       (VideoPlaybackStatusCubit cubit) =>
