@@ -700,9 +700,9 @@ class FullscreenFeedBloc
     // Re-check dedupe and re-resolve the index after the await. A source
     // re-push or hide-filter can shift the list while confirmation runs.
     if (state.removedVideoIds.contains(videoId)) return;
-    var currentIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (currentIndex < 0) return;
-    final currentVideo = state.videos[currentIndex];
+    var removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+    if (removedIndex < 0) return;
+    final currentVideo = state.videos[removedIndex];
 
     // Persist only a terminal (HEAD 404 + blocked) verdict. An API 404 is
     // session-only because funnelcake also 404s reversible states.
@@ -713,11 +713,11 @@ class FullscreenFeedBloc
     _onRemoveVideo?.call(videoId);
 
     if (state.removedVideoIds.contains(videoId)) return;
-    currentIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (currentIndex < 0) return;
+    removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+    if (removedIndex < 0) return;
 
     final updatedRemoved = {...state.removedVideoIds, videoId};
-    final updatedVideos = [...state.videos]..removeAt(currentIndex);
+    final updatedVideos = [...state.videos]..removeAt(removedIndex);
 
     if (updatedVideos.isEmpty) {
       emit(
@@ -731,13 +731,31 @@ class FullscreenFeedBloc
       return;
     }
 
-    final nextIndex = currentIndex.clamp(0, updatedVideos.length - 1);
+    // Only trigger a skip animation when removing the currently active video.
+    // Preloaded off-screen videos confirmed unavailable in the background are
+    // spliced out silently so the active video keeps playing undisturbed.
+    if (removedIndex == state.currentIndex) {
+      final nextIndex = removedIndex.clamp(0, updatedVideos.length - 1);
+      emit(
+        state.copyWith(
+          videos: updatedVideos,
+          currentIndex: nextIndex,
+          removedVideoIds: updatedRemoved,
+          pendingSkipTarget: nextIndex,
+        ),
+      );
+      return;
+    }
+
+    final shifted = removedIndex < state.currentIndex
+        ? state.currentIndex - 1
+        : state.currentIndex;
+    final clampedIndex = shifted.clamp(0, updatedVideos.length - 1);
     emit(
       state.copyWith(
         videos: updatedVideos,
-        currentIndex: nextIndex,
+        currentIndex: clampedIndex,
         removedVideoIds: updatedRemoved,
-        pendingSkipTarget: nextIndex,
       ),
     );
   }

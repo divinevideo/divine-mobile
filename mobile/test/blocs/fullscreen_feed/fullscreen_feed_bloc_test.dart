@@ -2190,6 +2190,71 @@ void main() {
       );
 
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'silently removes a preloaded upcoming video without skipping active video',
+        build: () => createBloc(
+          onRemoveVideo: (_) {},
+          confirmVideoUnavailable: confirmerReturning(true),
+        ),
+        seed: () => FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: [
+            createTestVideo('video1'),
+            createTestVideo('video2'),
+            createTestVideo('video3'),
+          ],
+        ),
+        act: (bloc) => bloc.add(const FullscreenFeedVideoUnavailable('video2')),
+        wait: const Duration(milliseconds: 100),
+        expect: () => [
+          isA<FullscreenFeedState>()
+              .having(
+                (s) => s.videos.map((v) => v.id).toList(),
+                'video ids',
+                ['video1', 'video3'],
+              )
+              .having((s) => s.currentIndex, 'currentIndex', equals(0))
+              .having(
+                (s) => s.pendingSkipTarget,
+                'pendingSkipTarget',
+                isNull,
+              ),
+        ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
+        'shifts currentIndex down without skipping when an earlier video is removed',
+        build: () => createBloc(
+          onRemoveVideo: (_) {},
+          confirmVideoUnavailable: confirmerReturning(true),
+        ),
+        seed: () => FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: [
+            createTestVideo('video1'),
+            createTestVideo('video2'),
+            createTestVideo('video3'),
+          ],
+          currentIndex: 2,
+        ),
+        act: (bloc) => bloc.add(const FullscreenFeedVideoUnavailable('video1')),
+        wait: const Duration(milliseconds: 100),
+        expect: () => [
+          isA<FullscreenFeedState>()
+              .having(
+                (s) => s.videos.map((v) => v.id).toList(),
+                'video ids',
+                ['video2', 'video3'],
+              )
+              .having((s) => s.currentIndex, 'currentIndex', equals(1))
+              .having(
+                (s) => s.pendingSkipTarget,
+                'pendingSkipTarget',
+                isNull,
+              ),
+        ],
+      );
+
+      blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'session-only confirmation removes without persisting',
         build: () => createBloc(
           onRemoveVideo: expectAsync1<void, String>((id) {

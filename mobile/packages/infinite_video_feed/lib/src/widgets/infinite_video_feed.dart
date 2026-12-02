@@ -2645,7 +2645,19 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
               !isBunny &&
               (errorCode == NativePlayerErrorCode.mediaProcessing ||
                   isMediaProcessingError(errorMessage))) {
-            unawaited(_retryCurrentProcessingSource(index, errorMessage));
+            // Mirror source_loader: only wait-and-retry a processing (202/422)
+            // source when no fallback remains. While another source (e.g. raw
+            // blob) is queued, advance immediately instead of stalling ~19s.
+            if (_sources.hasSources(index) && _sources.canAdvance(index)) {
+              unawaited(
+                _retryWithNextSource(
+                  index,
+                  recordSourceFailure: true,
+                ),
+              );
+            } else {
+              unawaited(_retryCurrentProcessingSource(index, errorMessage));
+            }
             return;
           }
 

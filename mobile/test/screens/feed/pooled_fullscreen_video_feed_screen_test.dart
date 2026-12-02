@@ -3749,6 +3749,69 @@ void main() {
       );
 
       testWidgets(
+        'dispatches FullscreenFeedVideoUnavailable for a preloaded upcoming '
+        'video that fails with notFound or generic',
+        (tester) async {
+          final videos = createTestVideos();
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: videos,
+              ),
+            ),
+          );
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          cubit.report(videos[1].id, PlaybackStatus.notFound);
+          await tester.pump();
+          cubit.report(videos[2].id, PlaybackStatus.generic);
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[1].id)),
+          ).called(1);
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos[2].id)),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'dispatches FullscreenFeedVideoUnavailable when active video enters '
+        'generic error status and deduplicates within the same streak',
+        (tester) async {
+          final videos = createTestVideos(count: 2);
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: videos,
+              ),
+            ),
+          );
+
+          final cubit = BlocProvider.of<VideoPlaybackStatusCubit>(
+            tester.element(find.byType(FullscreenFeedContent)),
+          );
+
+          cubit.report(videos.first.id, PlaybackStatus.generic);
+          await tester.pump();
+          cubit.report(videos.first.id, PlaybackStatus.notFound);
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(FullscreenFeedVideoUnavailable(videos.first.id)),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
         'keeps third-party forbidden playback errors retryable in pooled feed',
         (tester) async {
           final nativePlayer = _NativePlayerHarness(tester)..install();

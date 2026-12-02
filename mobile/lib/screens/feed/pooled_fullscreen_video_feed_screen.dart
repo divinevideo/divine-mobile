@@ -750,17 +750,41 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     );
   }
 
-  /// Dispatch a [FullscreenFeedVideoUnavailable] event for the active video
-  /// when the cubit reports [PlaybackStatus.notFound]. Replaces the prior
-  /// per-item post-frame callback that violated the "no business logic in
-  /// widgets" rule.
-  void _dispatchVideoUnavailableIfActive(VideoPlaybackStatusState state) {
+  /// Video IDs for which [FullscreenFeedVideoUnavailable] has already been
+  /// dispatched during their current broken streak, so repeated status updates
+  /// or rejected confirmations do not issue redundant HEAD probes.
+  final Set<String> _dispatchedUnavailableIds = {};
+
+  /// Dispatch [FullscreenFeedVideoUnavailable] for any video in the active +
+  /// preload window (`currentIndex .. currentIndex + 2`) whose playback status
+  /// became [PlaybackStatus.notFound] or [PlaybackStatus.generic].
+  ///
+  /// Inspecting preloaded upcoming items lets confirmed-unavailable videos be
+  /// spliced out before the viewer swipes onto them, using only the player
+  /// preload that already ran (no extra upfront requests). Including `generic`
+  /// catches platform-stripped 404s (e.g. Android `TYPE_SOURCE`) while
+  /// `DeadMediaFeedGuard` keeps transient failures untouched.
+  void _dispatchVideoUnavailableInWindow(VideoPlaybackStatusState state) {
     final bloc = context.read<FullscreenFeedBloc>();
-    final activeVideo = bloc.state.currentVideo;
-    if (activeVideo == null) return;
-    if (state.statusFor(activeVideo.id) != PlaybackStatus.notFound) return;
-    if (bloc.state.removedVideoIds.contains(activeVideo.id)) return;
-    bloc.add(FullscreenFeedVideoUnavailable(activeVideo.id));
+    final videos = bloc.state.videos;
+    if (videos.isEmpty) return;
+
+    final start = bloc.state.currentIndex.clamp(0, videos.length - 1);
+    final end = (start + 2).clamp(0, videos.length - 1);
+    for (var i = start; i <= end; i++) {
+      final video = videos[i];
+      final status = state.statusFor(video.id);
+      if (status == PlaybackStatus.ready) {
+        _dispatchedUnavailableIds.remove(video.id);
+        continue;
+      }
+      final isProbeCandidate =
+          status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
+      if (!isProbeCandidate) continue;
+      if (bloc.state.removedVideoIds.contains(video.id)) continue;
+      if (!_dispatchedUnavailableIds.add(video.id)) continue;
+      bloc.add(FullscreenFeedVideoUnavailable(video.id));
+    }
   }
 
   /// React to a pending skip target emitted by the BLoC after a confirmed
@@ -994,13 +1018,24 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                   );
                 },
               ),
-            // Dispatch FullscreenFeedVideoUnavailable when the active video's
-            // playback status becomes notFound. The BLoC owns the confirm,
-            // removal, and dedupe logic — this listener is the screen-level
-            // bridge that replaces the per-item post-frame callback.
+            // Dispatch FullscreenFeedVideoUnavailable when an active or
+            // preloaded video's playback status becomes notFound or generic.
+            // The BLoC owns the confirm, removal, and dedupe logic — this
+            // listener is the screen-level bridge that replaces the per-item
+            // post-frame callback.
             BlocListener<VideoPlaybackStatusCubit, VideoPlaybackStatusState>(
               listener: (context, state) =>
-                  _dispatchVideoUnavailableIfActive(state),
+                  _dispatchVideoUnavailableInWindow(state),
+            ),
+            // Re-scan the preload window when the active index moves so any
+            // video that failed just outside the prior window is checked as
+            // soon as it enters range.
+            BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
+              listenWhen: (prev, curr) =>
+                  prev.currentIndex != curr.currentIndex,
+              listener: (context, _) => _dispatchVideoUnavailableInWindow(
+                context.read<VideoPlaybackStatusCubit>().state,
+              ),
             ),
             // Animate the feed when the BLoC signals a pending skip after a
             // confirmed 404 removal.

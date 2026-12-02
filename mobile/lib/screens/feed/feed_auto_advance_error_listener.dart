@@ -60,6 +60,11 @@ class _FeedAutoAdvancePastErrorListenerState
   /// when the id or status change.
   bool _firedForCurrentBreak = false;
 
+  /// In-flight or completed background confirmation for a preloaded
+  /// (`!isActive`) item that failed before reaching the viewport, reused if
+  /// the user swipes onto it so we never issue duplicate HEAD probes.
+  Future<bool>? _backgroundConfirm;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -75,6 +80,7 @@ class _FeedAutoAdvancePastErrorListenerState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.videoId != widget.videoId) {
       _firedForCurrentBreak = false;
+      _backgroundConfirm = null;
     }
 
     // Re-evaluate when any gate flips — e.g. user swiped onto an already-
@@ -99,17 +105,35 @@ class _FeedAutoAdvancePastErrorListenerState
 
   void _maybeFire(PlaybackStatus status) {
     if (_firedForCurrentBreak) return;
-    if (!widget.isActive) return;
     if (status == PlaybackStatus.ready) return;
 
     final confirm = widget.confirmAndMarkMissing;
+    if (!widget.isActive) {
+      // Preloaded off-screen item failed: confirm availability in the
+      // background so permanently unavailable items are marked and dropped
+      // from the upcoming feed before the viewer swipes to them, without
+      // ever yanking the active page forward.
+      final isProbeCandidate =
+          status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
+      if (isProbeCandidate && confirm != null && _backgroundConfirm == null) {
+        final future = confirm();
+        _backgroundConfirm = future;
+        unawaited(future);
+      }
+      return;
+    }
+
     if (widget.isAutoAdvanceActive) {
       // Auto already skips any non-ready item — preserve that immediately, and
       // mark a confirmed unavailable item broken (fire-and-forget) so it's
       // pruned on refetch.
       _firedForCurrentBreak = true;
       _deferSkip();
-      if (confirm != null) unawaited(confirm());
+      if (confirm != null && _backgroundConfirm == null) {
+        final future = confirm();
+        _backgroundConfirm = future;
+        unawaited(future);
+      }
       return;
     }
 
@@ -121,11 +145,13 @@ class _FeedAutoAdvancePastErrorListenerState
     // no confirmation attempt happened, so `didUpdateWidget` must be able to
     // retry once [confirmAndMarkMissing] becomes available for this same
     // failed item.
-    if (confirm == null) return;
+    final pendingConfirm = _backgroundConfirm ?? confirm?.call();
+    if (pendingConfirm == null) return;
+    _backgroundConfirm ??= pendingConfirm;
     _firedForCurrentBreak = true;
     final videoId = widget.videoId;
     unawaited(
-      confirm().then((isMissing) {
+      pendingConfirm.then((isMissing) {
         if (!mounted) return;
         if (!isMissing) return;
         // The result raced a page change, a deactivation, or a recovery —
@@ -157,6 +183,7 @@ class _FeedAutoAdvancePastErrorListenerState
         if (status == PlaybackStatus.ready) {
           // Reset the guard so a later, distinct failure can still fire.
           _firedForCurrentBreak = false;
+          _backgroundConfirm = null;
           return;
         }
         _maybeFire(status);
