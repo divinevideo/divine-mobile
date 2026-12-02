@@ -17,13 +17,13 @@ import 'package:openvine/l10n/l10n.dart';
 /// above it. While visible it is also interactive: a horizontal drag along
 /// the ruler scrubs the zoom — dragging toward the lower marks (left) zooms
 /// in, mirroring how the ticks scroll under a pinch. The value eases onto the
-/// major marks (whole factors and the 0.5× stop) with a soft detent and a
-/// haptic tick, matching the pinch's 1× snap. It only accepts pointer events
-/// while [VideoRecorderBlocState.showZoomIndicator] is set (during a pinch and
-/// for a short hold afterwards) and no preview scale gesture is in progress
-/// ([VideoRecorderBlocState.isPinchActive]); the rest of the time it ignores
-/// them so the preview keeps its own gestures and a pinch finger landing on
-/// the ruler still reaches the preview.
+/// major marks (whole factors and the 0.5× stop), locks onto one released
+/// close to it, and ticks haptically, matching the pinch's 1× snap. It only
+/// accepts pointer events while [VideoRecorderBlocState.showZoomIndicator] is
+/// set (during a pinch and for a short hold afterwards) and no preview scale
+/// gesture is in progress ([VideoRecorderBlocState.isPinchActive]); the rest
+/// of the time it ignores them so the preview keeps its own gestures and a
+/// pinch finger landing on the ruler still reaches the preview.
 ///
 /// Renders nothing when the active camera exposes no usable zoom range
 /// (single lens / before initialization).
@@ -143,9 +143,10 @@ class _InteractiveZoomRulerState extends State<_InteractiveZoomRuler> {
   bool _isMajorMark(double value) =>
       value == 0.5 || value == value.roundToDouble();
 
-  /// Eases [value] toward the nearest major mark within [_snapRadius], using
-  /// the same damped gravity-well curve as the pinch's 1× detent, so the
-  /// scrubbed value gently clicks onto whole factors and the 0.5× stop.
+  /// Locks [value] onto the nearest major mark within [_snapLockRadius] and
+  /// eases it toward the mark within [_snapRadius], using the same detent as
+  /// the pinch's 1× snap, so the scrubbed value clicks onto whole factors and
+  /// the 0.5× stop.
   double _snapToMajor(double value) {
     // The camera's zoom extremes are reachable stops in their own right. When
     // a bound sits within [_snapRadius] of a major (e.g. maxZoom 2.1 next to
@@ -155,6 +156,11 @@ class _InteractiveZoomRulerState extends State<_InteractiveZoomRuler> {
     final mark = _nearestMajorMark(value);
     final dist = (value - mark).abs();
     if (dist >= _snapRadius) return value;
+    // The well alone only reaches the mark when the finger stops exactly on
+    // it; a drag released a few pixels short would rest at 1.008×.
+    if (dist <= _snapLockRadius) {
+      return mark.clamp(widget.minZoom, widget.maxZoom);
+    }
     final t = dist / _snapRadius;
     final pulled = mark + (value >= mark ? 1.0 : -1.0) * _snapRadius * t * t;
     return pulled.clamp(widget.minZoom, widget.maxZoom);
@@ -345,6 +351,10 @@ const _semanticZoomStep = 0.1;
 /// dragging. Matches the pinch gesture's 1× gravity well; kept well below the
 /// 0.5× tick spacing so neighbouring wells never overlap.
 const _snapRadius = 0.15;
+
+/// Radius (in zoom units) around each major mark inside which a drag rests
+/// exactly on the mark. Matches the pinch gesture's 1× capture radius.
+const _snapLockRadius = 0.055;
 
 const _minorTickHeight = 9.0;
 const _majorTickHeight = 16.0;

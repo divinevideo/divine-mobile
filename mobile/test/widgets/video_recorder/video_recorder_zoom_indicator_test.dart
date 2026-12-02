@@ -226,6 +226,23 @@ void main() {
         expect(events.last.value, closeTo(2, 0.02));
       });
 
+      testWidgets('rests exactly on 1× when released just short of it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(zoomLevel: 1.5));
+        await tester.pumpAndSettle();
+
+        // 1.5× dragged right by 0.465 lands at a raw 1.035×, a few pixels
+        // short of the 1× mark.
+        await tester.drag(
+          find.byType(VideoRecorderZoomIndicator),
+          const Offset(51.15, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(capturedZoomEvents().last.value, equals(1.0));
+      });
+
       testWidgets('reaches a non-integer camera max next to a detent', (
         tester,
       ) async {
