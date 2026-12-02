@@ -2922,19 +2922,27 @@ class VideoRecorderBloc
   ) async {
     final selection = _audioInputSelection;
     if (selection == null) return;
+    final previous = state.selectedAudioInputId;
     emit(
       state.copyWith(
         selectedAudioInputId: id,
         clearSelectedAudioInputId: id == null,
       ),
     );
-    if (!await selection.setAudioInput(id)) {
-      Log.warning(
-        '⚠️ Failed to choose the microphone: ${id ?? 'automatic'}',
-        name: 'VideoRecorderBloc',
-        category: LogCategory.video,
-      );
-    }
+    if (await selection.setAudioInput(id)) return;
+    Log.warning(
+      '⚠️ Failed to choose the microphone: ${id ?? 'automatic'}',
+      name: 'VideoRecorderBloc',
+      category: LogCategory.video,
+    );
+    // The camera kept the previous microphone, so the page shows it again
+    // and a second tap on the same row can retry.
+    emit(
+      state.copyWith(
+        selectedAudioInputId: previous,
+        clearSelectedAudioInputId: previous == null,
+      ),
+    );
   }
 
   /// The camera's microphone choice, or null when it has none.
