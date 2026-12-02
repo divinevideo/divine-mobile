@@ -137,6 +137,43 @@ class CameraController: NSObject {
     /// cross-queue convention as `lastVideoFrameEndPTS`.
     private var appendedAudioBufferCount = 0
     private var maxAudioPeakDb: Float = -160
+    /// The same peak per capture channel, so a stereo file whose second
+    /// channel never carried sound shows up in the log.
+    private var maxAudioPeakDbByChannel: [Float] = []
+
+    /// Channels in the newest buffer the audio capture session delivered,
+    /// nil until one arrives after the microphone selection last changed.
+    /// The audio track is encoded with this count, so a recording is only
+    /// stereo when the capture really is. `videoOutputQueue` only.
+    private var deliveredAudioChannelCount: Int?
+    /// Channel counts of the current recording, for the finished-clip log:
+    /// the audio track's encoding and the first buffer captured for it.
+    /// `videoOutputQueue` only, read once after the writer finished.
+    private var recordingAudioChannelCount = 1
+    private var firstRecordedAudioChannelCount: Int?
+
+    #if os(iOS)
+    /// The built-in microphone selection last applied by
+    /// `applyStereoInputLayout(to:)`, for the per-recording log.
+    /// `sessionQueue` only.
+    private var appliedStereoInput = "untouched"
+    /// Set when the system threw on a stereo request. Left unset, every
+    /// attach would read the mono fallback as out of date and restart the
+    /// audio capture to ask again, the record tap included. A new controller
+    /// (the next camera open) asks again. `sessionQueue` only.
+    private var isStereoRefused = false
+
+    /// The built-in microphone capture whose left and right match the main
+    /// camera's recorded picture. See `StereoInputLayout`.
+    private var desiredStereoInputLayout: StereoInputLayout {
+        if isStereoRefused { return .mono(reason: "stereoRefused") }
+        return StereoInputLayout.forMainCamera(
+            position: currentLens,
+            mirrored: mirrorFrontCameraOutput,
+            dualCamera: isDualCameraEnabled
+        )
+    }
+    #endif
 
     /// Audio-alignment diagnostics (#7888). "Recording starts, but the first
     /// couple of seconds have no sound" is not reproducible in-house — five
@@ -690,6 +727,9 @@ class CameraController: NSObject {
                     + "recording, mode=\(mode.rawValue)",
                 name: "DivineCamera.AudioSession"
             )
+            // Both callers have the audio capture session stopped here, which
+            // a microphone change needs (see applyStereoInputLayout(to:)).
+            applyStereoInputLayout(to: audioSession)
             return true
         } catch {
             DivineCameraLog.shared.error(
@@ -698,6 +738,78 @@ class CameraController: NSObject {
             )
             return false
         }
+    }
+
+    /// Points the built-in microphones at the main camera: stereo with left
+    /// and right matching its picture, or mono (see `StereoInputLayout`).
+    ///
+    /// Callers stop the audio capture session first. Changing the routed
+    /// microphone's data source or polar pattern reconfigures the route, and
+    /// a capture session left running across a route change keeps
+    /// delivering buffers of digital silence (attachAudioToSessionIfNeeded()).
+    /// `sessionQueue` only.
+    private func applyStereoInputLayout(to session: AVAudioSession) {
+        let outcome = StereoAudioInput.apply(
+            desiredStereoInputLayout,
+            session: session
+        )
+        appliedStereoInput = outcome.description
+        if outcome.refused {
+            isStereoRefused = true
+        }
+        // The next buffers may carry a different channel count; until one
+        // arrives the recorder goes by the capture port's format instead.
+        videoOutputQueue.async { [weak self] in
+            self?.deliveredAudioChannelCount = nil
+        }
+        DivineCameraLog.shared.info(
+            "Microphone input: \(appliedStereoInput), "
+                + StereoAudioInput.routeDescription(session),
+            name: "DivineCamera.AudioSession"
+        )
+    }
+
+    /// Re-points the built-in microphones after the main camera changed
+    /// (flip, dual camera on or off), off the record tap, where the capture
+    /// restart would otherwise delay the whole recording.
+    ///
+    /// Leaves the microphone alone while the preview is paused or a countdown
+    /// holds it closed, and while a take is open or still being written; the
+    /// next attach re-points it then. `finalizing` is the main-queue
+    /// `isFinalizingRecording`, read by the caller. `sessionQueue` only.
+    private func refreshStereoInputAfterCameraChange(finalizing: Bool) {
+        guard audioCaptureSession != nil, audioInput != nil, audioOutput != nil,
+              !isPaused, !isAudioCaptureSuspended,
+              !isRecording, !finalizing, recordingWindow == nil,
+              StereoAudioInput.needsUpdate(
+                desiredStereoInputLayout,
+                session: AVAudioSession.sharedInstance()
+              ) else { return }
+        let attachStart = Date()
+        let attached = attachAudioToSessionIfNeeded()
+        // A successful attach proves the path is live, as in
+        // resumeAudioCapture().
+        if attached {
+            audioInterrupted = false
+        }
+        DivineCameraLog.shared.info(
+            "Re-pointed microphone after camera change: attached=\(attached), "
+                + "path=\(lastAudioAttachPath), "
+                + "attachMs=\(String(format: "%.0f", Date().timeIntervalSince(attachStart) * 1000))",
+            name: "DivineCamera.AudioSession"
+        )
+    }
+
+    /// Channels the audio capture port currently produces, for a recording
+    /// that starts before the first buffer since the microphone selection
+    /// last changed. `sessionQueue` only.
+    private func audioCapturePortChannelCount() -> Int? {
+        guard let port = audioInput?.ports.first(where: { $0.mediaType == .audio }),
+              let format = port.formatDescription,
+              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
+            return nil
+        }
+        return Int(stream.pointee.mChannelsPerFrame)
     }
 
     /// Observe AVAudioSession interruptions (Spotify, phone calls, Siri,
@@ -1617,6 +1729,22 @@ class CameraController: NSObject {
                     )
                     return false
                 }
+                // A camera flip or a dual-camera toggle since the last
+                // attach leaves the built-in microphones facing the old
+                // camera. Re-point them with the capture session stopped,
+                // the same order the reconfigure above keeps, and never
+                // under an open take, which would lose its sound mid-clip.
+                if !self.isRecording, self.recordingWindow == nil,
+                   StereoAudioInput.needsUpdate(
+                    desiredStereoInputLayout,
+                    session: session
+                   ) {
+                    self.lastAudioAttachPath = "repoint"
+                    if existing.isRunning {
+                        existing.stopRunning()
+                    }
+                    applyStereoInputLayout(to: session)
+                }
                 if !existing.isRunning {
                     existing.startRunning()
                 }
@@ -1869,6 +1997,10 @@ class CameraController: NSObject {
         }
         #endif
         
+        #if os(iOS)
+        // Read here on main, where a stop sets it.
+        let finalizing = isFinalizingRecording
+        #endif
         sessionQueue.async { [weak self] in
             guard let self = self, let session = self.captureSession else {
                 completion(nil, "Session not available")
@@ -1994,6 +2126,10 @@ class CameraController: NSObject {
                     DivineCameraLog.shared.warning("DivineCamera: Failed to set zoom after camera switch: \(error.localizedDescription)", name: "DivineCamera.Setup")
                 }
             }
+
+            // The other camera faces the other way, and so must the stereo
+            // image. A no-op when the lens kept its position.
+            self.refreshStereoInputAfterCameraChange(finalizing: finalizing)
             #endif
 
             // Store completion to be called when first frame arrives from new camera.
@@ -2086,6 +2222,9 @@ class CameraController: NSObject {
                     return
                 }
             }
+            // Dual capture records mono; back to one camera, stereo again.
+            // The guard above already ruled out an open or finishing take.
+            self.refreshStereoInputAfterCameraChange(finalizing: false)
             self.switchCameraCompletion = { [weak self] _, _ in
                 DispatchQueue.main.async {
                     guard let self else { return }
@@ -3581,20 +3720,34 @@ class CameraController: NSObject {
                 inputMuted = AVAudioApplication.shared.isInputMuted
                     ? "true" : "false"
             }
+            let audioChannelHint = self.audioCapturePortChannelCount()
             DivineCameraLog.shared.info(
                 "Recording audio state: ready=\(audioReady), "
                     + "category=\(session.category.rawValue), "
                     + "mode=\(session.mode.rawValue), "
                     + "inputs=[\(inputs)], outputs=[\(outputs)], "
-                    + "inputMuted=\(inputMuted)",
+                    + "inputMuted=\(inputMuted), "
+                    + "microphone=\(self.appliedStereoInput), "
+                    + StereoAudioInput.routeDescription(session) + ", "
+                    + "portChannels=\(audioChannelHint.map(String.init) ?? "n/a")",
                 name: "DivineCamera.Recording"
             )
             #endif
 
             self.videoOutputQueue.async { [weak self] in
                 guard let self = self else { return }
+                #if os(macOS)
+                // The Mac records mono as it always did.
+                let audioChannels = 1
+                #else
+                let audioChannels = RecordingAudioFormat.channelCount(
+                    delivered: self.deliveredAudioChannelCount,
+                    hint: audioChannelHint
+                )
+                #endif
                 self.startRecordingAfterAudioReady(
                     audioReady: audioReady,
+                    audioChannels: audioChannels,
                     useCache: useCache,
                     outputDirectory: outputDirectory,
                     completion: completion
@@ -3611,8 +3764,12 @@ class CameraController: NSObject {
     /// active interruption is in progress) we skip adding the audio writer
     /// input entirely so the resulting MP4 has no audio track at all rather
     /// than a valid AAC track containing only digital silence.
+    ///
+    /// `audioChannels` is the track's channel count: 2 only when the capture
+    /// delivers stereo (see `RecordingAudioFormat.channelCount`).
     private func startRecordingAfterAudioReady(
         audioReady: Bool,
+        audioChannels: Int,
         useCache: Bool,
         outputDirectory: String?,
         completion: @escaping (String?) -> Void
@@ -3699,12 +3856,7 @@ class CameraController: NSObject {
             // trying to prevent.
             var addedAudioInput: AVAssetWriterInput?
             if audioReady {
-                let audioSettings: [String: Any] = [
-                    AVFormatIDKey: kAudioFormatMPEG4AAC,
-                    AVSampleRateKey: 44100.0,
-                    AVNumberOfChannelsKey: 1,
-                    AVEncoderBitRateKey: 64000,
-                ]
+                let audioSettings = RecordingAudioFormat.settings(channels: audioChannels)
                 let audioInput = AVAssetWriterInput(mediaType: .audio, outputSettings: audioSettings)
                 audioInput.expectsMediaDataInRealTime = true
                 if writer.canAdd(audioInput) {
@@ -3768,12 +3920,17 @@ class CameraController: NSObject {
             self.recordingStartTime = Date()
             self.appendedAudioBufferCount = 0
             self.maxAudioPeakDb = -160
+            self.maxAudioPeakDbByChannel = []
+            self.recordingAudioChannelCount = audioChannels
+            self.firstRecordedAudioChannelCount = nil
 
             // Check and enable auto-flash if needed
             self.checkAndEnableAutoFlash()
 
             DivineCameraLog.shared.info(
-                "Recording started (audioTrack=\(addedAudioInput != nil))",
+                "Recording started (audioTrack=\(addedAudioInput != nil), "
+                    + "audioChannels=\(audioChannels), "
+                    + "deliveredChannels=\(self.deliveredAudioChannelCount.map(String.init) ?? "n/a"))",
                 name: "DivineCamera.Recording"
             )
 
@@ -4033,8 +4190,17 @@ class CameraController: NSObject {
                     // reports (#4779): inspect the finished file rather than
                     // trusting the in-flight audioReady flag.
                     let hasAudioTrack = !asset.tracks(withMediaType: .audio).isEmpty
+                    // A two-channel track whose capture delivered one channel
+                    // holds two copies of it; the encoded and the captured
+                    // count, and a peak per channel, tell the cases apart.
+                    let peaksByChannel = self.maxAudioPeakDbByChannel
+                        .map { String(format: "%.1f", $0) }
+                        .joined(separator: "/")
                     let audioStats = "audioBuffers=\(self.appendedAudioBufferCount), "
-                        + "maxPeakDb=\(String(format: "%.1f", self.maxAudioPeakDb))"
+                        + "maxPeakDb=\(String(format: "%.1f", self.maxAudioPeakDb)), "
+                        + "peakDbByChannel=[\(peaksByChannel)], "
+                        + "audioChannels=encoded:\(self.recordingAudioChannelCount)"
+                        + "/captured:\(self.firstRecordedAudioChannelCount.map(String.init) ?? "n/a")"
 
                     self.logAudioAlignmentDiagnostics(asset: asset)
                     if hasAudioTrack {
@@ -4485,6 +4651,22 @@ class CameraController: NSObject {
             self.captureSession = nil
             self.audioCaptureSession?.stopRunning()
             self.audioCaptureSession = nil
+            #if os(iOS)
+            // The microphone selection lives on the app-wide audio session,
+            // and the editor's voice-over recorder (mono, speaking into the
+            // phone) would otherwise inherit a stereo pattern aimed out of
+            // the back.
+            let audioSession = AVAudioSession.sharedInstance()
+            let handback = StereoAudioInput.apply(
+                .mono(reason: "released"),
+                session: audioSession
+            )
+            DivineCameraLog.shared.info(
+                "Microphone input on release: \(handback.description), "
+                    + StereoAudioInput.routeDescription(audioSession),
+                name: "DivineCamera.AudioSession"
+            )
+            #endif
             self.videoDevice = nil
             self.audioDevice = nil
             self.videoInput = nil
@@ -4699,6 +4881,10 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             // the one the writer was anchored with. Move them over first so
             // every comparison and append below shares the video timeline.
             let sampleBuffer = retimedToVideoClock(sampleBuffer)
+            // The next recording is encoded with this count; between
+            // recordings it is all these buffers are used for.
+            let channels = Self.channelCount(of: sampleBuffer)
+            deliveredAudioChannelCount = channels
             // Note the mic's first buffer ahead of every gate below. Inside
             // them a recording that never got an audio writer input, one
             // dropped by an interruption, and one whose mic delivered nothing
@@ -4706,6 +4892,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             // point of the field.
             if isRecording, firstSeenAudioPTS == nil {
                 firstSeenAudioPTS = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                firstRecordedAudioChannelCount = channels
             }
             // Skip appending while interrupted — iOS keeps delivering
             // (silent) buffers after the session is deactivated, which
@@ -4714,8 +4901,16 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
                 let timestamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
                 let beforeStop = window.stop.map { timestamp < $0 } ?? true
                 if beforeStop && writer.status == .writing {
-                    for channel in connection.audioChannels {
+                    for (index, channel) in connection.audioChannels.enumerated() {
                         maxAudioPeakDb = max(maxAudioPeakDb, channel.peakHoldLevel)
+                        if index < maxAudioPeakDbByChannel.count {
+                            maxAudioPeakDbByChannel[index] = max(
+                                maxAudioPeakDbByChannel[index],
+                                channel.peakHoldLevel
+                            )
+                        } else {
+                            maxAudioPeakDbByChannel.append(channel.peakHoldLevel)
+                        }
                     }
                     if !isWriterSessionStarted {
                         // The mic runs ahead of the picture; hold its sound
@@ -4742,6 +4937,16 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
         CMClockGetTime(
             synchronizationClock(of: captureSession) ?? CMClockGetHostTimeClock()
         )
+    }
+
+    /// Channels per frame of an audio buffer; nil when it carries no
+    /// readable audio format.
+    private static func channelCount(of sampleBuffer: CMSampleBuffer) -> Int? {
+        guard let format = CMSampleBufferGetFormatDescription(sampleBuffer),
+              let stream = CMAudioFormatDescriptionGetStreamBasicDescription(format) else {
+            return nil
+        }
+        return Int(stream.pointee.mChannelsPerFrame)
     }
 
     private static func endTime(of sampleBuffer: CMSampleBuffer) -> CMTime {
