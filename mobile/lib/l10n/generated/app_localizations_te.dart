@@ -10259,6 +10259,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSilver => 'వెండి';
 
   @override
+  String get videoEditorEffectColorSplash => 'కలర్ స్ప్లాష్';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'రెట్రో';
 
   @override
@@ -10659,6 +10662,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'ముదురు రంగు';
+
+  @override
+  String get videoEditorEffectSettingRange => 'పరిధి';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'మృదుత్వం';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';

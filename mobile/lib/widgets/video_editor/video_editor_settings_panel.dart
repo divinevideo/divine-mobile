@@ -117,6 +117,7 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
     required this.resetLabel,
     required this.onReset,
     this.onShuffle,
+    this.onPickingFromPicture,
     super.key,
   });
 
@@ -133,6 +134,11 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
 
   /// Gives the setting stored under the key a new random arrangement.
   final ValueChanged<String>? onShuffle;
+
+  /// Told `true` when the Pick color sheet of a colour the effect looks for
+  /// in the picture opens, and `false` when it closes; see
+  /// [EffectColorSetting.picksFromPicture].
+  final ValueChanged<bool>? onPickingFromPicture;
 
   final String resetLabel;
   final VoidCallback? onReset;
@@ -169,6 +175,7 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
                 onShuffle: onShuffle == null
                     ? null
                     : () => onShuffle!(setting.key),
+                onPickingFromPicture: onPickingFromPicture,
               ),
             Padding(
               padding: const .symmetric(horizontal: 16),
@@ -259,6 +266,8 @@ String effectSettingLabel(
   EffectSettingLabel.dateFormat => l10n.videoEditorEffectSettingDateFormat,
   EffectSettingLabel.lightShade => l10n.videoEditorEffectSettingLightShade,
   EffectSettingLabel.darkShade => l10n.videoEditorEffectSettingDarkShade,
+  EffectSettingLabel.range => l10n.videoEditorEffectSettingRange,
+  EffectSettingLabel.softness => l10n.videoEditorEffectSettingSoftness,
   EffectSettingLabel.brightness => l10n.videoEditorTuneBrightness,
   EffectSettingLabel.contrast => l10n.videoEditorTuneContrast,
   EffectSettingLabel.saturation => l10n.videoEditorTuneSaturation,
@@ -284,13 +293,16 @@ String effectSettingLabel(
 /// [onChanged] gets the new value as it is stored; [onShuffle] runs when a
 /// shuffle button is tapped. [values] holds the other settings of the same
 /// effect, by key: a row of ways to write a date shows each with the date
-/// stored under [EffectSettingKeys.date].
+/// stored under [EffectSettingKeys.date]. [onPickingFromPicture] hears when
+/// the Pick color sheet of a colour the effect looks for in the picture opens
+/// (`true`) and closes (`false`); see [EffectColorSetting.picksFromPicture].
 class VideoEditorSettingControl extends StatelessWidget {
   const VideoEditorSettingControl({
     required this.setting,
     required this.value,
     required this.onChanged,
     this.onShuffle,
+    this.onPickingFromPicture,
     this.values = const {},
     super.key,
   });
@@ -299,6 +311,7 @@ class VideoEditorSettingControl extends StatelessWidget {
   final Object value;
   final ValueChanged<Object> onChanged;
   final VoidCallback? onShuffle;
+  final ValueChanged<bool>? onPickingFromPicture;
   final EffectSettingValues values;
 
   /// The keys a date and the way it is written are stored under, which
@@ -333,10 +346,11 @@ class VideoEditorSettingControl extends StatelessWidget {
           onChanged: (value) => onChanged(slider.paramOf(value)),
         ),
       ),
-      EffectColorSetting() => _ColorControl(
+      EffectColorSetting(:final picksFromPicture) => _ColorControl(
         label: label,
         color: colorFromArgb32(value as int),
         onChanged: (color) => onChanged(color.toARGB32()),
+        onPicking: picksFromPicture ? onPickingFromPicture : null,
       ),
       final EffectToggleSetting toggle => DivineSwitchTile(
         title: label,
@@ -410,16 +424,27 @@ class _ColorControl extends StatelessWidget {
     required this.label,
     required this.color,
     required this.onChanged,
+    this.onPicking,
   });
 
   final String label;
   final Color color;
   final ValueChanged<Color> onChanged;
 
+  /// Told `true` while the Pick color sheet is open and `false` once it
+  /// closes, or `null` when nobody needs to know.
+  final ValueChanged<bool>? onPicking;
+
   @override
   Widget build(BuildContext context) {
     Future<void> pickColor() async {
-      final picked = await showFullColorPicker(context, initialColor: color);
+      onPicking?.call(true);
+      final Color? picked;
+      try {
+        picked = await showFullColorPicker(context, initialColor: color);
+      } finally {
+        onPicking?.call(false);
+      }
       if (picked != null) onChanged(picked);
     }
 

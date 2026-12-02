@@ -591,6 +591,7 @@ flutter:
     - shaders/bricks.frag
     - shaders/camcorder.frag
     - shaders/chroma_key.frag
+    - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
     - shaders/disco.frag

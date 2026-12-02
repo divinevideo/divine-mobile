@@ -9767,6 +9767,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectSilver => 'ብራማ';
 
   @override
+  String get videoEditorEffectColorSplash => 'የቀለም ፍንጣቂ';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ሬትሮ';
 
   @override
@@ -10165,6 +10168,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'ጥቁር ቀለም';
+
+  @override
+  String get videoEditorEffectSettingRange => 'ክልል';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'ልስላሴ';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

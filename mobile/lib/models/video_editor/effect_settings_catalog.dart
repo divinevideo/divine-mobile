@@ -126,6 +126,14 @@ abstract final class EffectSettingKeys {
   /// How strongly the gaps between the handheld screen's pixels show, as a
   /// share of the default.
   static const pixelGrid = 'pixelGrid';
+
+  /// How far around the colour wheel, in degrees to either side, a colour
+  /// still counts as the colour splash's own and keeps its colour.
+  static const range = 'range';
+
+  /// How many degrees beyond its range the colour splash's colour fades into
+  /// black and white.
+  static const softness = 'softness';
 }
 
 /// The settings of [type] beyond its intensity, in the order they show; empty
@@ -187,6 +195,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       handheldVideoEffectId => _handheldSettings,
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
+      colorSplashVideoEffectId => _colorSplashSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
       pencilSketchVideoEffectId => _pencilSketchSettings,
       neonEdgesVideoEffectId => _neonEdgesSettings,
@@ -1093,6 +1102,37 @@ const _risoSettings = <EffectSetting>[
     defaultColor: 0xFF0078BF,
   ),
   _offset,
+];
+
+/// The colour the colour splash keeps, red unless the user picks another,
+/// and how wide and how soft the range of colours around it is. By default it
+/// keeps the reds from crimson to scarlet, but not the oranges next to them.
+const _colorSplashSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFE0242C,
+    picksFromPicture: true,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.range,
+    label: EffectSettingLabel.range,
+    group: EffectSettingGroup.look,
+    defaultValue: 15,
+    max: 90,
+    divisions: 18,
+    unit: EffectSliderUnit.degrees,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.softness,
+    label: EffectSettingLabel.softness,
+    group: EffectSettingGroup.look,
+    defaultValue: 10,
+    max: 45,
+    divisions: 9,
+    unit: EffectSliderUnit.degrees,
+  ),
 ];
 
 const _paintSettings = <EffectSetting>[

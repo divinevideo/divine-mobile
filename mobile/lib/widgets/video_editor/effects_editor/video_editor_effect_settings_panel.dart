@@ -154,6 +154,8 @@ class _SettingsGroup extends StatelessWidget {
       values: values,
       onChanged: cubit.setSetting,
       onShuffle: cubit.shuffle,
+      onPickingFromPicture: (picking) =>
+          cubit.setPickingFromPicture(picking: picking),
       resetLabel: switch (group) {
         EffectSettingGroup.timing => l10n.videoEditorEffectTimingReset,
         EffectSettingGroup.look => l10n.videoEditorEffectLookReset,

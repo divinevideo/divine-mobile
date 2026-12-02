@@ -129,6 +129,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         settingValues: current == null ? const {} : _storedSettingsOf(current),
         onBeat: current?.onBeat ?? false,
         isSettingsOpen: false,
+        isPickingFromPicture: false,
         startedPlayback: startedPlayback,
       ),
     );
@@ -241,12 +242,24 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     emit(state.copyWith(isSettingsOpen: open));
   }
 
+  /// Leaves the picked effect out of the preview while the Pick color sheet
+  /// of a colour it looks for in the picture is open, so the sheet's
+  /// eyedropper picks off the picture, and shows it again once the sheet
+  /// [picking] no more; see [EffectColorSetting.picksFromPicture].
+  ///
+  /// The sheet can close after the editor did, so this is ignored once the
+  /// cubit is closed.
+  void setPickingFromPicture({required bool picking}) {
+    emitIfOpen(state.copyWith(isPickingFromPicture: picking));
+  }
+
   /// Closes the editor without changing the committed effects.
   void cancel() => emit(
     state.copyWith(
       isEditing: false,
       clearEditingId: true,
       isSettingsOpen: false,
+      isPickingFromPicture: false,
     ),
   );
 
@@ -323,6 +336,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         isEditing: false,
         clearEditingId: true,
         isSettingsOpen: false,
+        isPickingFromPicture: false,
         applied: List.unmodifiable(effects),
       ),
     );

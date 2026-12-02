@@ -332,6 +332,96 @@ void main() {
       );
     });
 
+    group('setPickingFromPicture', () {
+      final splash = EditorVideoEffect.of(
+        id: 'splash',
+        type: EditorEffectType.colorSplash,
+        intensity: 0.8,
+      );
+
+      test(
+        'leaves a picked colour splash out of the preview while its '
+        'colour is picked off the picture, and shows it again after',
+        () async {
+          final cubit = buildCubit()
+            ..syncApplied([echo])
+            ..startEditing()
+            ..selectType(EditorEffectType.colorSplash)
+            ..setPickingFromPicture(picking: true);
+          expect(cubit.state.previewCustomEffects, [echo.custom]);
+
+          cubit.setPickingFromPicture(picking: false);
+          expect(
+            [for (final e in cubit.state.previewCustomEffects) e.id],
+            [echoVideoEffectId, colorSplashVideoEffectId],
+          );
+          await cubit.close();
+        },
+      );
+
+      blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
+        'leaves an edited colour splash out of the preview, its committed '
+        'copy too, while its colour is picked',
+        build: buildCubit,
+        seed: () => VideoEditorEffectsState(applied: [splash, echo]),
+        act: (cubit) => cubit
+          ..startEditing(effectId: 'splash')
+          ..setPickingFromPicture(picking: true),
+        verify: (cubit) {
+          expect(cubit.state.previewCustomEffects, [echo.custom]);
+        },
+      );
+
+      test(
+        'leaves every other committed colour splash out too while a new '
+        "one's colour is picked, and shows them again after",
+        () async {
+          final cubit = buildCubit()
+            ..syncApplied([splash, echo])
+            ..startEditing()
+            ..selectType(EditorEffectType.colorSplash)
+            ..setPickingFromPicture(picking: true);
+          expect(cubit.state.previewCustomEffects, [echo.custom]);
+
+          cubit.setPickingFromPicture(picking: false);
+          expect(
+            [for (final e in cubit.state.previewCustomEffects) e.id],
+            [
+              colorSplashVideoEffectId,
+              echoVideoEffectId,
+              colorSplashVideoEffectId,
+            ],
+          );
+          await cubit.close();
+        },
+      );
+
+      blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
+        'shows the committed effects again once the editor closes',
+        build: buildCubit,
+        seed: () => VideoEditorEffectsState(applied: [splash]),
+        act: (cubit) => cubit
+          ..startEditing(effectId: 'splash')
+          ..setPickingFromPicture(picking: true)
+          ..cancel(),
+        verify: (cubit) {
+          expect(cubit.state.isPickingFromPicture, isFalse);
+          expect(cubit.state.previewCustomEffects, [splash.custom]);
+        },
+      );
+
+      test('is ignored once the cubit is closed, as the sheet can close '
+          'after the editor', () async {
+        final cubit = buildCubit()..startEditing();
+        await cubit.close();
+
+        expect(
+          () => cubit.setPickingFromPicture(picking: false),
+          returnsNormally,
+        );
+      });
+    });
+
     group('confirm', () {
       test('adds a new effect over the whole video after the others', () {
         final cubit = buildCubit()
