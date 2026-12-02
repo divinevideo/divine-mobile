@@ -384,12 +384,18 @@ void main() {
       });
 
       test(
-        'rejects updates exceeding the 64KB combined UTF-8 byte limit and '
-        'recovers once shortened',
+        'keeps over-64KB description synchronized across subsequent title/tag '
+        'edits and recovers once shortened',
         () {
           final notifier = container.read(videoEditorProvider.notifier);
           final atLimit = 'a' * VideoEditorConstants.maxMetadataBytes;
-          final overLimit = 'a' * (VideoEditorConstants.maxMetadataBytes + 1);
+          final overLimit = 'b' * (VideoEditorConstants.maxMetadataBytes + 100);
+
+          notifier.updateMetadata(description: 'old caption');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
 
           notifier.updateMetadata(description: atLimit);
           expect(
@@ -398,19 +404,68 @@ void main() {
           );
           expect(container.read(videoEditorProvider).description, atLimit);
 
+          // Over-limit caption stays in state so subsequent title or tag edits
+          // still evaluate the actual visible caption instead of reverting to
+          // an older accepted value and falsely clearing metadataLimitReached.
           notifier.updateMetadata(description: overLimit);
           expect(
             container.read(videoEditorProvider).metadataLimitReached,
             isTrue,
           );
-          expect(container.read(videoEditorProvider).description, atLimit);
+          expect(container.read(videoEditorProvider).description, overLimit);
+
+          notifier.updateMetadata(title: 'edited title');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(
+            container.read(videoEditorProvider).title,
+            'edited title',
+          );
+          expect(container.read(videoEditorProvider).description, overLimit);
+
+          notifier.updateMetadata(tags: const {'vine'});
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(container.read(videoEditorProvider).description, overLimit);
 
           notifier.updateMetadata(description: 'shorter');
           expect(
             container.read(videoEditorProvider).metadataLimitReached,
             isFalse,
           );
+          expect(container.read(videoEditorProvider).title, 'edited title');
           expect(container.read(videoEditorProvider).description, 'shorter');
+        },
+      );
+
+      test(
+        'fitsMetadataLimit accounts for hashtags extracted from description',
+        () {
+          final notifier = container.read(videoEditorProvider.notifier);
+          // 4 bytes remain before 64KB; " #abc" adds 5 bytes to description
+          // plus 3 bytes for the extracted tag "abc".
+          final base = 'a' * (VideoEditorConstants.maxMetadataBytes - 6);
+          notifier.updateMetadata(description: base);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+
+          // Plain 5-byte suffix fits within 64KB.
+          expect(
+            notifier.fitsMetadataLimit(description: '$base hello'),
+            isTrue,
+          );
+          // Same 5-byte text with a hashtag (" #abc" = 5 description bytes +
+          // 3 extracted tag bytes) exceeds 64KB.
+          expect(
+            notifier.fitsMetadataLimit(description: '$base #abc'),
+            isFalse,
+          );
         },
       );
     });

@@ -314,6 +314,46 @@ void main() {
         },
       );
 
+      testWidgets(
+        'disables a picked mention whose extracted hashtag pushes metadata '
+        'past 64KB',
+        (tester) async {
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) async => [_profile(_ogab, 'OG #tag')]);
+
+          final container = await pumpField(tester);
+          // Replacing "@OG" (3 bytes) with "@OG #tag" (8 bytes trimmed) adds
+          // 5 bytes to description — which alone fits in 6 bytes of headroom —
+          // plus 3 bytes for the extracted "tag" hashtag (8 total > 6).
+          final caption =
+              '${'a' * (VideoEditorConstants.maxMetadataBytes - 9)}@OG';
+
+          await tester.enterText(find.byType(TextField).first, caption);
+          await tester.pumpAndSettle();
+
+          final suggestion = find.ancestor(
+            of: find.text('OG #tag'),
+            matching: find.byType(InkWell),
+          );
+          expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+
+          await tester.tap(find.text('OG #tag'));
+          await tester.pumpAndSettle();
+
+          expect(controller.text, caption);
+          expect(container.read(videoEditorProvider).description, caption);
+          expect(container.read(videoEditorProvider).captionMentions, isEmpty);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          await flushAutosaveDebounce(tester);
+        },
+      );
+
       testWidgets('does not search when autocomplete is disabled', (
         tester,
       ) async {

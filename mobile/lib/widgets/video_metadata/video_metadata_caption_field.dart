@@ -5,7 +5,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/caption_mentions/caption_mentions_cubit.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/caption_mention.dart';
@@ -107,15 +106,9 @@ class _CaptionFieldView extends ConsumerWidget {
     );
   }
 
-  bool _withinMetadataByteLimit(WidgetRef ref, String nextDescription) {
-    final editorState = ref.read(videoEditorProvider);
-    return metadataUtf8ByteLength(
-          title: editorState.title,
-          description: nextDescription.trim(),
-          tags: editorState.tags,
-        ) <=
-        VideoEditorConstants.maxMetadataBytes;
-  }
+  bool _withinMetadataByteLimit(WidgetRef ref, String nextDescription) => ref
+      .read(videoEditorProvider.notifier)
+      .fitsMetadataLimit(description: nextDescription);
 
   void _onSuggestionSelected(
     BuildContext context,
@@ -129,15 +122,18 @@ class _CaptionFieldView extends ConsumerWidget {
       display: displayName,
     );
     if (insertion == null) return;
-    if (!_withinMetadataByteLimit(ref, insertion.text)) {
+    final notifier = ref.read(videoEditorProvider.notifier);
+    if (!notifier.fitsMetadataLimit(description: insertion.text)) {
+      return;
+    }
+
+    notifier.updateMetadata(description: insertion.text);
+    if (ref.read(videoEditorProvider).metadataLimitReached) {
       return;
     }
 
     controller.text = insertion.text;
     controller.selection = TextSelection.collapsed(offset: insertion.selection);
-
-    final notifier = ref.read(videoEditorProvider.notifier)
-      ..updateMetadata(description: insertion.text);
     notifier.recordCaptionMention(
       CaptionMention(
         display: displayName,

@@ -304,6 +304,121 @@ void main() {
       );
     });
 
+    testWidgets(
+      'keeps warning visible and description synced when title changes after '
+      'an over-64KB caption paste',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              _RealMetadataVideoEditorNotifier.new,
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(
+                    enableCaptionMentionAutocomplete: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleField = find.byType(TextField).at(0);
+        final descriptionField = find.byType(TextField).at(1);
+
+        await tester.enterText(descriptionField, 'old caption');
+        await tester.pump();
+        expect(
+          container.read(videoEditorProvider).description,
+          'old caption',
+        );
+
+        final overLimitCaption = 'x' * ((64 * 1024) + 50);
+        await tester.enterText(descriptionField, overLimitCaption);
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Editing the title must not falsely clear the 64KB warning or revert
+        // to the prior accepted caption.
+        await tester.enterText(titleField, 'updated title');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Shortening back within 64KB clears the banner and keeps both fields
+        // synchronized.
+        await tester.enterText(descriptionField, 'trimmed caption');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isFalse,
+        );
+        expect(
+          container.read(videoEditorProvider).title,
+          'updated title',
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          'trimmed caption',
+        );
+
+        // Flush autosave debounce timer.
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+
     testWidgets('reply visibility toggle updates shareReplyToFeed', (
       tester,
     ) async {
@@ -692,6 +807,14 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     lastAllowVideoReuse = allowVideoReuse;
     state = state.copyWith(allowVideoReuse: allowVideoReuse);
   }
+}
+
+class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
+  @override
+  VideoEditorProviderState build() => VideoEditorProviderState();
+
+  @override
+  void triggerAutosave() {}
 }
 
 class _TestCollabRoomPostNotifier extends CollabRoomPostNotifier {

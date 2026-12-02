@@ -496,21 +496,19 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
-  /// Update video metadata (title, description, tags).
+  /// Resolves normalized metadata fields, extracted hashtags, and combined
+  /// UTF-8 byte size without mutating state.
   ///
-  /// Validates and enforces the 64KB size limit. Rejects updates that exceed
-  /// the limit and sets metadataLimitReached flag.
-  ///
-  /// Automatically extracts hashtags from title and description.
-  /// A hashtag is detected when followed by a non-alphanumeric character
-  /// or at end of string (e.g., "#hot ", "#hot", "text #hot.").
-  void updateMetadata({String? title, String? description, Set<String>? tags}) {
-    Log.debug(
-      '📝 Updated video metadata',
-      name: 'VideoEditorNotifier',
-      category: .video,
-    );
-
+  /// Shared by [updateMetadata] and [fitsMetadataLimit] so pre-checks use the
+  /// exact same trimming, hashtag extraction, and tag-limit rules as writes.
+  ({
+    String title,
+    String description,
+    Set<String> tags,
+    Set<String> captionTags,
+    int totalBytes,
+  })
+  _resolveMetadata({String? title, String? description, Set<String>? tags}) {
     // Use raw values for hashtag extraction (before trim)
     final rawTitle = title ?? state.title;
     final rawDescription = description ?? state.description;
@@ -575,38 +573,85 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
-    // Calculate total size in bytes (UTF-8 encoded)
     final totalBytes = metadataUtf8ByteLength(
       title: cleanedTitle,
       description: cleanedDescription,
       tags: allTags,
     );
 
-    // Check if limit is exceeded
-    if (totalBytes > VideoEditorConstants.maxMetadataBytes) {
-      Log.warning(
-        '⚠️ Metadata exceeds 64KB limit ($totalBytes bytes) - update rejected',
-        name: 'VideoEditorNotifier',
-        category: .video,
-      );
-      state = state.copyWith(metadataLimitReached: true);
-      return;
-    }
-
-    // Update metadata if within limit
-    state = state.copyWith(
+    return (
       title: cleanedTitle,
       description: cleanedDescription,
       tags: allTags,
       captionTags: captionTags.intersection(allTags),
-      metadataLimitReached: false,
+      totalBytes: totalBytes,
+    );
+  }
+
+  /// Returns whether applying [title], [description], and/or [tags] stays
+  /// within [VideoEditorConstants.maxMetadataBytes], using the same trimming
+  /// and hashtag-extraction rules as [updateMetadata].
+  bool fitsMetadataLimit({
+    String? title,
+    String? description,
+    Set<String>? tags,
+  }) =>
+      _resolveMetadata(
+        title: title,
+        description: description,
+        tags: tags,
+      ).totalBytes <=
+      VideoEditorConstants.maxMetadataBytes;
+
+  /// Update video metadata (title, description, tags).
+  ///
+  /// Keeps state synchronized with the visible inputs while validating the
+  /// 64KB combined UTF-8 byte budget. When the budget is exceeded,
+  /// [VideoEditorProviderState.metadataLimitReached] is set to `true` (which
+  /// disables publishing/updating and shows the warning banner) and autosave
+  /// is paused until the user brings the combined metadata back within 64KB.
+  ///
+  /// Automatically extracts hashtags from title and description.
+  /// A hashtag is detected when followed by a non-alphanumeric character
+  /// or at end of string (e.g., "#hot ", "#hot", "text #hot.").
+  void updateMetadata({String? title, String? description, Set<String>? tags}) {
+    Log.debug(
+      '📝 Updated video metadata',
+      name: 'VideoEditorNotifier',
+      category: .video,
+    );
+
+    final resolved = _resolveMetadata(
+      title: title,
+      description: description,
+      tags: tags,
+    );
+    final limitReached =
+        resolved.totalBytes > VideoEditorConstants.maxMetadataBytes;
+
+    if (limitReached) {
+      Log.warning(
+        '⚠️ Metadata exceeds 64KB limit (${resolved.totalBytes} bytes)',
+        name: 'VideoEditorNotifier',
+        category: .video,
+      );
+    }
+
+    state = state.copyWith(
+      title: resolved.title,
+      description: resolved.description,
+      tags: resolved.tags,
+      captionTags: resolved.captionTags,
+      metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
-        cleanedDescription,
+        resolved.description,
       ),
     );
 
-    triggerAutosave();
+    if (!limitReached) {
+      triggerAutosave();
+    }
   }
 
   /// Set video expiration time option.
