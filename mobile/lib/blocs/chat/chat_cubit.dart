@@ -171,7 +171,11 @@ class ChatCubit extends Cubit<ChatState> with CloseGuardedEmit<ChatState> {
       },
       onError: (Object error, StackTrace stack) {
         addError(error, stack);
-        emitIfOpen(state.copyWith(loadFailure: _loadFailureFor(error)));
+        // Display expiry is independent of a successful store write.
+        refresh(
+          now: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          loadFailure: _loadFailureFor(error),
+        );
       },
     );
     final stream = pocStreamForChannel?.call(state.selectedChannelId);
@@ -231,12 +235,13 @@ class ChatCubit extends Cubit<ChatState> with CloseGuardedEmit<ChatState> {
   /// Resolves a channel's stream key: the deterministic POC key, or the
   /// current-epoch key from verified community membership.
   final GroupKey Function(String channelId)? pocStreamForChannel;
-  void refresh({required int now}) {
+  void refresh({required int now, ChatLoadFailure? loadFailure}) {
     final t = _repo.timeline(now: now);
     final pending = _repo.pendingIds;
     emitIfOpen(
       state.copyWith(
         messages: t.messages,
+        loadFailure: loadFailure,
         reactions: t.reactions,
         pendingIds: pending,
         retiredPendingIds: pending
