@@ -10005,6 +10005,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'Lentes 3D';
 
   @override
+  String get videoEditorEffectCamcorder => 'Filmadora';
+
+  @override
+  String get videoEditorEffectHandheld => 'Pantalla de consola portátil';
+
+  @override
   String get videoEditorEffectRiso => 'Risografía';
 
   @override
@@ -10455,6 +10461,24 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Longitud de onda';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC parpadeante';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Fecha impresa';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Fecha';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Formato';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Tono claro';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Tono oscuro';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensidad';

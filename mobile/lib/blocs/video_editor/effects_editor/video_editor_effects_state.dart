@@ -54,6 +54,7 @@ class VideoEditorEffectsState extends Equatable {
     this.beats = const [],
     this.beatStatus = VideoEditorBeatStatus.idle,
     this.timelineEnd,
+    this.dateStamp,
   });
 
   /// The effects committed to the editor history, in the order they combine,
@@ -182,12 +183,19 @@ class VideoEditorEffectsState extends Equatable {
     return leadIn.isNegative ? Duration.zero : leadIn;
   }
 
+  /// What a new date stamp shows: the day the video's first clip was
+  /// recorded on, written the way the creator's locale writes dates; `null`
+  /// before the editor said, when a new one has no day.
+  final DateStampDefaults? dateStamp;
+
   /// The settings a picked effect of [type] stores next to its intensity:
-  /// the user's for the picked type, and otherwise the defaults.
+  /// the user's for the picked type, and otherwise what a new one starts at
+  /// (see [effectSettingStartsOf]).
   EffectSettingValues settingsFor(EditorEffectType type) =>
       effectSettingValuesOf(
         type,
         type == selectedType ? settingValues : const {},
+        dateStamp: dateStamp,
       );
 
   /// Whether any effect, committed or picked, fires on the beat, so the beats
@@ -270,6 +278,7 @@ class VideoEditorEffectsState extends Equatable {
     List<Duration>? beats,
     VideoEditorBeatStatus? beatStatus,
     Duration? timelineEnd,
+    DateStampDefaults? dateStamp,
   }) {
     return VideoEditorEffectsState(
       applied: applied ?? this.applied,
@@ -288,6 +297,7 @@ class VideoEditorEffectsState extends Equatable {
       beats: beats ?? this.beats,
       beatStatus: beatStatus ?? this.beatStatus,
       timelineEnd: timelineEnd ?? this.timelineEnd,
+      dateStamp: dateStamp ?? this.dateStamp,
     );
   }
 
@@ -307,5 +317,6 @@ class VideoEditorEffectsState extends Equatable {
     beats,
     beatStatus,
     timelineEnd,
+    dateStamp,
   ];
 }

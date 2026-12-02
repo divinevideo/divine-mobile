@@ -9901,6 +9901,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'تھری ڈی عینک';
 
   @override
+  String get videoEditorEffectCamcorder => 'ویڈیو کیمرا';
+
+  @override
+  String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
+
+  @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
 
   @override
@@ -10351,6 +10357,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'لہر کی لمبائی';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'جھپکتا REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'تاریخ کی مہر';
+
+  @override
+  String get videoEditorEffectSettingDate => 'تاریخ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'گہرا رنگ';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';

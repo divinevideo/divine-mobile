@@ -9444,6 +9444,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D 안경';
 
   @override
+  String get videoEditorEffectCamcorder => '캠코더';
+
+  @override
+  String get videoEditorEffectHandheld => '휴대용 게임기 화면';
+
+  @override
   String get videoEditorEffectRiso => '리소 인쇄';
 
   @override
@@ -9890,6 +9896,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '파장';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '깜박이는 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '날짜 표시';
+
+  @override
+  String get videoEditorEffectSettingDate => '날짜';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '밝은 색';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '어두운 색';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';

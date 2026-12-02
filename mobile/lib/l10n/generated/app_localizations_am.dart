@@ -9674,6 +9674,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D መነጽር';
 
   @override
+  String get videoEditorEffectCamcorder => 'ካምኮርደር';
+
+  @override
+  String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
+
+  @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
 
   @override
@@ -10120,6 +10126,24 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'የሞገድ ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'ብልጭ ድርግም የሚል REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'የቀን ማህተም';
+
+  @override
+  String get videoEditorEffectSettingDate => 'ቀን';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ጥቁር ቀለም';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

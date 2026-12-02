@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
@@ -96,6 +97,10 @@ class _EffectItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = thumbnailPath;
+    // The camcorder's tile stamps the date a new one starts with.
+    final dateStamp = context.select(
+      (VideoEditorEffectsCubit cubit) => cubit.state.dateStamp,
+    );
     return VideoEditorCategoryPickerTile(
       label: videoEffectLabel(context, type),
       isSelected: isSelected,
@@ -108,7 +113,7 @@ class _EffectItem extends StatelessWidget {
           ? StutterTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
-          : switch (shaderTileOf(type)) {
+          : switch (shaderTileOf(type, dateStamp: dateStamp)) {
               final tile? => _ShaderThumbnail(
                 path: path,
                 tile: tile,
@@ -372,6 +377,30 @@ const _smokeBurstTileSeconds = 0.3;
 /// half lit by the flash, as just after a strike.
 final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
 
+/// The camcorder tile's values: at full strength, with its first grain
+/// pattern, its REC lit and the date stamp a new one starts with, from
+/// [dateStamp]; without a date while it is `null`.
+@visibleForTesting
+List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
+  const type = EditorEffectType.camcorder;
+  final glyphs = dateStamp == null
+      ? const <int>[]
+      : camcorderStampGlyphs(
+          effectSettingStartsOf(type, dateStamp: dateStamp),
+        );
+  return [
+    1.0,
+    0.0,
+    ..._settingDefaults(type, const [EffectSettingKeys.grain]),
+    1.0,
+    1.0,
+    glyphs.length.toDouble(),
+    ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ...glyphs.map((glyph) => glyph.toDouble()),
+    for (var slot = glyphs.length; slot < dateStampSlots; slot++) -1.0,
+  ];
+}
+
 /// The tile of [type], or `null` for an effect whose tile is drawn otherwise.
 ///
 /// Each shows the effect at full strength, with every setting its shader reads
@@ -394,9 +423,15 @@ final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
 /// another, told apart by their third (see [hitTileValues]). The looks share
 /// one shader, which reads the look's table from
 /// [lookTableAssets]; the ASCII shader reads its glyphs from [asciiGlyphsAsset]
-/// (see [shaderTileTextureOf]).
+/// and the camcorder's from [dateStampGlyphsAsset] (see
+/// [shaderTileTextureOf]). The camcorder shows its first grain pattern with
+/// its REC lit, and the date stamp a new one starts with, from [dateStamp]
+/// (see [camcorderTileValues]).
 @visibleForTesting
-ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
+ShaderTile? shaderTileOf(
+  EditorEffectType type, {
+  DateStampDefaults? dateStamp,
+}) => switch (type.customId) {
   timeSplitVideoEffectId => (
     asset: 'shaders/time_split.frag',
     values: [
@@ -702,6 +737,22 @@ ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
       ..._settingDefaults(type, const [EffectSettingKeys.offset]),
     ],
   ),
+  camcorderVideoEffectId => (
+    asset: 'shaders/camcorder.frag',
+    values: camcorderTileValues(dateStamp),
+  ),
+  handheldVideoEffectId => (
+    asset: 'shaders/handheld.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.pixelGrid,
+        EffectSettingKeys.color,
+        EffectSettingKeys.color2,
+      ]),
+    ],
+  ),
   risoVideoEffectId => (
     asset: 'shaders/riso.frag',
     values: [
@@ -955,10 +1006,12 @@ class _IntroOutroTileState extends State<IntroOutroTile>
 }
 
 /// The asset [type]'s tile shader reads as its second texture, after the
-/// thumbnail: a look's table or the ASCII glyphs. `null` for the others.
+/// thumbnail: a look's table, the ASCII glyphs or the camcorder's. `null` for
+/// the others.
 @visibleForTesting
 String? shaderTileTextureOf(EditorEffectType type) => switch (type.customId) {
   asciiVideoEffectId => asciiGlyphsAsset,
+  camcorderVideoEffectId => dateStampGlyphsAsset,
   final id? => lookTableAssets[id],
   null => null,
 };
@@ -996,8 +1049,8 @@ class _ShaderThumbnail extends StatefulWidget {
   final String path;
   final ShaderTile tile;
 
-  /// The asset bound as the shader's second texture: a look's lookup table
-  /// or the ASCII glyphs; `null` for the other effects.
+  /// The asset bound as the shader's second texture: a look's lookup table,
+  /// or the ASCII or camcorder glyphs; `null` for the other effects.
   final String? texture;
 
   @override
@@ -1064,9 +1117,9 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
     );
   }
 
-  /// Decodes a look's table or the ASCII glyphs, whose PNGs carry no colour
-  /// profile, so the shader reads exactly the values the native renderers
-  /// do.
+  /// Decodes a look's table or the ASCII or camcorder glyphs, whose PNGs carry
+  /// no colour profile, so the shader reads exactly the values the native
+  /// renderers do.
   static Future<ui.Image> _decodeTexture(String asset) async {
     final data = await rootBundle.load(asset);
     final codec = await ui.instantiateImageCodec(
@@ -1161,6 +1214,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     comicVideoEffectId => context.l10n.videoEditorEffectComic,
     eightBitVideoEffectId => context.l10n.videoEditorEffectEightBit,
     anaglyphVideoEffectId => context.l10n.videoEditorEffectAnaglyph,
+    camcorderVideoEffectId => context.l10n.videoEditorEffectCamcorder,
+    handheldVideoEffectId => context.l10n.videoEditorEffectHandheld,
     risoVideoEffectId => context.l10n.videoEditorEffectRiso,
     watercolorVideoEffectId => context.l10n.videoEditorEffectWatercolor,
     oilPaintVideoEffectId => context.l10n.videoEditorEffectOilPaint,

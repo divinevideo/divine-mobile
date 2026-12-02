@@ -9990,6 +9990,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D очила';
 
   @override
+  String get videoEditorEffectCamcorder => 'Видеокамера';
+
+  @override
+  String get videoEditorEffectHandheld => 'Екран на джобна конзола';
+
+  @override
   String get videoEditorEffectRiso => 'Ризограф';
 
   @override
@@ -10440,6 +10446,24 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Дължина на вълната';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Мигащ REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Печат с дата';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Дата';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Формат';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Светъл нюанс';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Тъмен нюанс';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';

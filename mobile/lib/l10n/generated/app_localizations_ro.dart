@@ -10120,6 +10120,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'Ochelari 3D';
 
   @override
+  String get videoEditorEffectCamcorder => 'Cameră video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Ecran de consolă portabilă';
+
+  @override
   String get videoEditorEffectRiso => 'Risografie';
 
   @override
@@ -10570,6 +10576,24 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Lungime de undă';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC intermitent';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Data afișată';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Data';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Nuanță deschisă';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Nuanță închisă';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';

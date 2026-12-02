@@ -7553,6 +7553,14 @@
   "@videoEditorEffectAnaglyph": {
     "description": "Name of a video effect: the picture is split into a red and a cyan copy laid over each other, slightly apart, like an old 3D film or comic viewed through red-cyan cardboard 3D glasses."
   },
+  "videoEditorEffectCamcorder": "Camcorder",
+  "@videoEditorEffectCamcorder": {
+    "description": "Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera."
+  },
+  "videoEditorEffectHandheld": "Handheld Screen",
+  "@videoEditorEffectHandheld": {
+    "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
+  },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
     "description": "Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing."
@@ -8156,6 +8164,30 @@
   "videoEditorEffectSettingWavelength": "Wavelength",
   "@videoEditorEffectSettingWavelength": {
     "description": "Slider label in a video effect's settings: how tall the wave effect's waves are."
+  },
+  "videoEditorEffectSettingRecLight": "Blinking REC",
+  "@videoEditorEffectSettingRecLight": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is."
+  },
+  "videoEditorEffectSettingDateStamp": "Date stamp",
+  "@videoEditorEffectSettingDateStamp": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video."
+  },
+  "videoEditorEffectSettingDate": "Date",
+  "@videoEditorEffectSettingDate": {
+    "description": "Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows."
+  },
+  "videoEditorEffectSettingDateFormat": "Format",
+  "@videoEditorEffectSettingDateFormat": {
+    "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingLightShade": "Light shade",
+  "@videoEditorEffectSettingLightShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows."
+  },
+  "videoEditorEffectSettingDarkShade": "Dark shade",
+  "@videoEditorEffectSettingDarkShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {

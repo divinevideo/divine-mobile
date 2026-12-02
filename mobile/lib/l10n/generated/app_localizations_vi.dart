@@ -9854,6 +9854,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'Kính 3D';
 
   @override
+  String get videoEditorEffectCamcorder => 'Máy quay video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Màn hình máy chơi game cầm tay';
+
+  @override
   String get videoEditorEffectRiso => 'In Riso';
 
   @override
@@ -10302,6 +10308,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Bước sóng';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC nhấp nháy';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Dấu ngày';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Ngày';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Định dạng';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Tông sáng';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Tông tối';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';
