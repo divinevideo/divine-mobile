@@ -88,6 +88,7 @@ class AppCompositionRoot extends ConsumerWidget {
     // Keep notification subscriptions aligned with confirmed follow changes
     // even when the profile that owns a bell is not mounted.
     ref.watch(notifySubscriptionsUnfollowCleanupProvider);
+    final savedSoundsService = ref.watch(savedSoundsServiceProvider);
 
     // The two app-shell badge cubits + their repository-sync listeners live
     // in AppShellBadgeScope so this tree and its test pump the exact same eager
@@ -98,7 +99,10 @@ class AppCompositionRoot extends ConsumerWidget {
     // the lifecycle observer. AppLifecycleHandler stays below GeoBlockingGate:
     // its startup recovery needs the app navigator and must not run on a
     // geo-blocked launch. It reconciles a resume missed during the check when
-    // it mounts.
+    // it mounts. It is keyed on the account's storage key so an in-place
+    // sign-in remounts it and reruns its authenticated startup recovery for
+    // the new owner; the remount happens within one build, so no lifecycle
+    // event is missed.
     return AppShellBadgeScope(
       child: MultiBlocProvider(
         providers: [
@@ -219,8 +223,9 @@ class AppCompositionRoot extends ConsumerWidget {
                 child: VideoDmSendOutcomeListener(
                   child: GeoBlockingGate(
                     child: AppLifecycleHandler(
+                      key: ValueKey(savedSoundsService.storageKey),
                       child: SavedSoundsScope(
-                        service: ref.watch(savedSoundsServiceProvider),
+                        service: savedSoundsService,
                         // A stream, not a watched value: SavedSoundsScope sits
                         // above MaterialApp.router, so keying its BlocProvider
                         // on the resolved repository would re-inflate the whole

@@ -1,6 +1,6 @@
 // ABOUTME: Tests AppCompositionRoot wiring, including background publish
 // ABOUTME: services, mounting AppLifecycleHandler behind the geo check, and
-// ABOUTME: keeping it mounted across saved-sound account switches.
+// ABOUTME: keeping the geo check across saved-sound account switches.
 
 import 'dart:async';
 
@@ -118,11 +118,15 @@ class _NoopAppBadgeClearer implements AppBadgeClearer {
 }
 
 class _NoopVideoPublishNotifier extends VideoPublishNotifier {
+  static int resumeCalls = 0;
+
   @override
   VideoPublishProviderState build() => const VideoPublishProviderState();
 
   @override
-  Future<void> resumePendingPublishes(BuildContext context) async {}
+  Future<void> resumePendingPublishes(BuildContext context) async {
+    resumeCalls++;
+  }
 }
 
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
@@ -203,7 +207,7 @@ void main() {
   group(AppCompositionRoot, () {
     testWidgets(
       'mounts AppLifecycleHandler after the geo check, reconciles a missed '
-      'resume, and keeps it mounted across a saved-sounds account switch',
+      'resume, and remounts only it on a saved-sounds account switch',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() {
@@ -225,6 +229,7 @@ void main() {
         when(
           () => authService.authStateStream,
         ).thenAnswer((_) => const Stream<AuthState>.empty());
+        _NoopVideoPublishNotifier.resumeCalls = 0;
 
         final dmRepository = _MockDmRepository();
         when(() => dmRepository.userPubkey).thenReturn(_testPubkeyHex);
@@ -427,26 +432,36 @@ void main() {
         expect(container.read(appForegroundProvider), isTrue);
         expect(container.read(playbackEligibleProvider), isTrue);
         verify(nostrClient.forceReconnectAll).called(1);
+        await tester.pump();
+        await tester.pump();
+        expect(_NoopVideoPublishNotifier.resumeCalls, equals(1));
         final initialHandlerState = tester.state(
           find.byType(AppLifecycleHandler),
         );
 
-        // Switching the SavedSoundsService account bucket rekeys only
-        // SavedSoundsScope, leaving GeoBlockingGate and AppLifecycleHandler
-        // mounted with the exact same State instances.
+        // An in-place sign-in switches the SavedSoundsService account bucket.
+        // GeoBlockingGate keeps its State and does not re-check, while
+        // AppLifecycleHandler remounts for the new owner and reruns its
+        // authenticated startup recovery without touching the restored gates.
         container.read(_savedSoundsSelector.notifier).state =
             SavedSoundsService(prefs, pubkeyHex: _testPubkeyHex);
+        await tester.pump();
+        await tester.pump();
         await tester.pump();
 
         expect(
           tester.state(find.byType(AppLifecycleHandler)),
-          same(initialHandlerState),
+          isNot(same(initialHandlerState)),
         );
         expect(
           tester.state(find.byType(GeoBlockingGate)),
           same(initialGeoState),
         );
         verify(geoService.checkGeoBlock).called(1);
+        expect(_NoopVideoPublishNotifier.resumeCalls, equals(2));
+        expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackEligibleProvider), isTrue);
+        verifyNever(nostrClient.forceReconnectAll);
 
         await tester.pump(const Duration(seconds: 31));
         debugDefaultTargetPlatformOverride = null;
