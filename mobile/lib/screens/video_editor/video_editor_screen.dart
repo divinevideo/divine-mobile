@@ -960,7 +960,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
           title: context.l10n.videoEditorSocialStickerCrew,
         );
-        if (person == null || !mounted) return;
+        if (person == null || !mounted) return null;
         initial = SocialStickerData.crewOf([person]);
       case SocialStickerKind.hashtag ||
           SocialStickerKind.link ||
