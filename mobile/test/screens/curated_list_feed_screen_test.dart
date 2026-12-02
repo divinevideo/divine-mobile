@@ -1864,6 +1864,8 @@ void main() {
       testWidgets('numbers nothing on a list that is not a series', (
         tester,
       ) async {
+        final readVideoIds = <List<String>>[];
+
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
@@ -1873,10 +1875,14 @@ void main() {
               part(3),
             ],
             discoveredList: roadTrip(isSeries: false),
+            readVideoIds: readVideoIds,
           ),
         );
         await tester.pump();
 
+        // Every entry is read, not only the author's own videos.
+        expect(readVideoIds, isNotEmpty);
+        expect(readVideoIds, everyElement(equals(references)));
         expect(episodeBadges(), findsNothing);
         expect(
           gridVideoIds(tester),
