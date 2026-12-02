@@ -64,7 +64,13 @@ class VideoEditorProviderState {
            exceedsMetadataByteLimit(
              title: title,
              description: description,
-             tags: tags,
+             tags: _metadataTagsForLimit(
+               tags: tags,
+               stickerCredits: _resolveStickerCredits(
+                 editorEditingParameters: editorEditingParameters,
+                 editorStateHistory: editorStateHistory,
+               ),
+             ),
            ),
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
 
@@ -214,9 +220,47 @@ class VideoEditorProviderState {
   }
 
   /// What the social stickers on the video add to the post, as of the last
-  /// time the editor handed over its layers.
-  SocialStickerCredits get stickerCredits =>
-      SocialStickerCredits.of(editorEditingParameters?.layers ?? const []);
+  /// time the editor handed over its layers (falling back to the persisted
+  /// [editorStateHistory] when a restored draft has layers there but no
+  /// completed [editorEditingParameters] yet).
+  SocialStickerCredits get stickerCredits => _resolveStickerCredits(
+    editorEditingParameters: editorEditingParameters,
+    editorStateHistory: editorStateHistory,
+  );
+
+  static SocialStickerCredits _resolveStickerCredits({
+    required CompleteParameters? editorEditingParameters,
+    required Map<String, dynamic> editorStateHistory,
+  }) {
+    final paramLayers = editorEditingParameters?.layers ?? const [];
+    if (paramLayers.isNotEmpty) {
+      return SocialStickerCredits.of(paramLayers);
+    }
+    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
+    try {
+      final history = ImportStateHistory.fromMap(
+        editorStateHistory,
+        configs: ImportEditorConfigs(
+          // The stickers are read from the layers' meta, never drawn.
+          widgetLoader: (id, {meta}) => const SizedBox(),
+        ),
+      );
+      final position = history.editorPosition;
+      if (position < 0 || position >= history.stateHistory.length) {
+        return const SocialStickerCredits();
+      }
+      return SocialStickerCredits.of(history.stateHistory[position].layers);
+    } catch (_) {
+      return const SocialStickerCredits();
+    }
+  }
+
+  static Iterable<String> _metadataTagsForLimit({
+    required Set<String> tags,
+    required SocialStickerCredits stickerCredits,
+  }) => stickerCredits.hashtags.isEmpty
+      ? tags
+      : stickerCredits.hashtagsWith(tags);
 
   /// Whether [selectedSound] was recorded against in the recorder and should
   /// be seeded into the editor timeline as a concrete audio track.
@@ -405,15 +449,31 @@ class VideoEditorProviderState {
     final nextTitle = title ?? this.title;
     final nextDescription = description ?? this.description;
     final nextTags = tags ?? this.tags;
+    final nextEditorStateHistory =
+        editorStateHistory ?? this.editorStateHistory;
+    final nextEditorEditingParameters = clearEditorEditingParameters
+        ? null
+        : editorEditingParameters ?? this.editorEditingParameters;
     final metadataChanged =
-        title != null || description != null || tags != null;
+        title != null ||
+        description != null ||
+        tags != null ||
+        editorStateHistory != null ||
+        editorEditingParameters != null ||
+        clearEditorEditingParameters;
     final nextMetadataLimitReached =
         metadataLimitReached ??
         (metadataChanged
             ? exceedsMetadataByteLimit(
                 title: nextTitle,
                 description: nextDescription,
-                tags: nextTags,
+                tags: _metadataTagsForLimit(
+                  tags: nextTags,
+                  stickerCredits: _resolveStickerCredits(
+                    editorEditingParameters: nextEditorEditingParameters,
+                    editorStateHistory: nextEditorStateHistory,
+                  ),
+                ),
               )
             : this.metadataLimitReached);
     return VideoEditorProviderState(
@@ -448,10 +508,8 @@ class VideoEditorProviderState {
       finalRenderedClip: clearFinalRenderedClip
           ? null
           : (finalRenderedClip ?? this.finalRenderedClip),
-      editorStateHistory: editorStateHistory ?? this.editorStateHistory,
-      editorEditingParameters: clearEditorEditingParameters
-          ? null
-          : editorEditingParameters ?? this.editorEditingParameters,
+      editorStateHistory: nextEditorStateHistory,
+      editorEditingParameters: nextEditorEditingParameters,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       inspiredByVideo: clearInspiredByVideo
           ? null

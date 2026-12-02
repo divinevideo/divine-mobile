@@ -4250,6 +4250,177 @@ void main() {
           );
         },
       );
+
+      test(
+        'returns metadataLimitReached before upload/publish when a distinct '
+        'Hashtag or Add Yours sticker pushes a 64KB caption past the limit',
+        () async {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          );
+
+          Map<String, dynamic> historyWith(SocialStickerData sticker) => {
+            'version': '6.5.0',
+            'position': 0,
+            'references': {
+              'sticker-1': {
+                'id': 'sticker-1',
+                'type': 'widget',
+                'exportConfigs': {'id': 'sticker-1', 'meta': sticker.toMeta()},
+              },
+            },
+            'history': [
+              {
+                'layers': [
+                  {'id': 'sticker-1'},
+                ],
+              },
+            ],
+          };
+
+          final exactLimitCaption = 'x' * VideoEditorConstants.maxMetadataBytes;
+          for (final sticker in const [
+            SocialStickerData(
+              kind: SocialStickerKind.hashtag,
+              hashtag: 'summer',
+            ),
+            SocialStickerData(
+              kind: SocialStickerKind.addYours,
+              prompt: 'Show your desk',
+              hashtag: 'desksetup',
+            ),
+          ]) {
+            final draft =
+                _createTestDraft(
+                  editorStateHistory: historyWith(sticker),
+                ).copyWith(
+                  title: '',
+                  description: exactLimitCaption,
+                  hashtags: const {},
+                  skipUpdateLastModified: true,
+                );
+
+            final result = await service.publishVideo(draft: draft);
+
+            expect(
+              result,
+              isA<PublishError>().having(
+                (e) => e.kind,
+                'kind',
+                PublishErrorKind.metadataLimitReached,
+              ),
+              reason:
+                  'distinct ${sticker.kind.name} sticker hashtag must be '
+                  'counted against 64KB before upload/publish',
+            );
+          }
+
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyNever(
+            () => mockUploadManager.startUpload(
+              videoFile: any(named: 'videoFile'),
+              nostrPubkey: any(named: 'nostrPubkey'),
+              title: any(named: 'title'),
+              description: any(named: 'description'),
+              hashtags: any(named: 'hashtags'),
+              videoWidth: any(named: 'videoWidth'),
+              videoHeight: any(named: 'videoHeight'),
+              videoDuration: any(named: 'videoDuration'),
+              proofManifestJson: any(named: 'proofManifestJson'),
+              thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+          verifyNever(
+            () => mockVideoEventPublisher.publishVideoEvent(
+              allowVideoReuse: any(named: 'allowVideoReuse'),
+              upload: any(named: 'upload'),
+              title: any(named: 'title'),
+              description: any(named: 'description'),
+              hashtags: any(named: 'hashtags'),
+              expirationTimestamp: any(named: 'expirationTimestamp'),
+              allowAudioReuse: any(named: 'allowAudioReuse'),
+              collaboratorPubkeys: any(named: 'collaboratorPubkeys'),
+              mentionedPubkeys: any(named: 'mentionedPubkeys'),
+              linkUrls: any(named: 'linkUrls'),
+              stickerRegions: any(named: 'stickerRegions'),
+              inspiredByAddressableId: any(named: 'inspiredByAddressableId'),
+              inspiredByRelayUrl: any(named: 'inspiredByRelayUrl'),
+              inspiredByNpubs: any(named: 'inspiredByNpubs'),
+              clipSourceCredits: any(named: 'clipSourceCredits'),
+              selectedAudio: any(named: 'selectedAudio'),
+              creditedSounds: any(named: 'creditedSounds'),
+              audioShareAttribution: any(named: 'audioShareAttribution'),
+              selectedAudioEventId: any(named: 'selectedAudioEventId'),
+              selectedAudioRelay: any(named: 'selectedAudioRelay'),
+              language: any(named: 'language'),
+              contentWarning: any(named: 'contentWarning'),
+              thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+              replyContext: any(named: 'replyContext'),
+              addReplyToFeed: any(named: 'addReplyToFeed'),
+              textTrackRefs: any(named: 'textTrackRefs'),
+              textTrackLang: any(named: 'textTrackLang'),
+              onEventSigned: any(named: 'onEventSigned'),
+              onPublishedEvent: any(named: 'onPublishedEvent'),
+              onAudioReuseDegraded: any(named: 'onAudioReuseDegraded'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'allows publishing when a sticker hashtag duplicates an existing draft '
+        'hashtag and the deduplicated total stays within 64KB',
+        () async {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          );
+          const sticker = SocialStickerData(
+            kind: SocialStickerKind.hashtag,
+            hashtag: 'summer',
+          );
+          // 65,530 caption bytes + 6 bytes for deduplicated "summer" == 64 KiB.
+          final draft =
+              _createTestDraft(
+                editorStateHistory: {
+                  'version': '6.5.0',
+                  'position': 0,
+                  'references': {
+                    'sticker-1': {
+                      'id': 'sticker-1',
+                      'type': 'widget',
+                      'exportConfigs': {
+                        'id': 'sticker-1',
+                        'meta': sticker.toMeta(),
+                      },
+                    },
+                  },
+                  'history': [
+                    {
+                      'layers': [
+                        {'id': 'sticker-1'},
+                      ],
+                    },
+                  ],
+                },
+              ).copyWith(
+                title: '',
+                description: 'x' * (VideoEditorConstants.maxMetadataBytes - 6),
+                hashtags: const {'summer'},
+                skipUpdateLastModified: true,
+              );
+
+          final result = await service.publishVideo(draft: draft);
+
+          expect(result, isA<PublishSuccess>());
+        },
+      );
     });
   });
 }

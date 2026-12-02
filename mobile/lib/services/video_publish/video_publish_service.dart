@@ -222,17 +222,6 @@ class VideoPublishService {
     if (draft.collabRoomId != null && draft.scheduledAt != null) {
       return const PublishError(PublishErrorKind.scheduleRejected);
     }
-    if (exceedsMetadataByteLimit(
-      title: draft.title,
-      description: draft.description,
-      tags: draft.hashtags,
-    )) {
-      Log.warning(
-        '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB limit',
-        category: .video,
-      );
-      return const PublishError(PublishErrorKind.metadataLimitReached);
-    }
     // An account switch while the upload was in flight leaves the previous
     // account's draft reachable from this session. Publishing it would sign the
     // video with the wrong identity, and the `publishing` save below would
@@ -248,6 +237,24 @@ class VideoPublishService {
     }
 
     try {
+      // Enforce the 64 KiB metadata budget against the final canonical hashtag
+      // set (including Hashtag and Add Yours sticker tags) before rendering,
+      // saving publishing status, uploading, signing, or publishing.
+      var stickerCredits = _stickerCreditsOf(draft);
+      var hashtags = stickerCredits.hashtagsWith(draft.hashtags);
+      if (exceedsMetadataByteLimit(
+        title: draft.title,
+        description: draft.description,
+        tags: hashtags,
+      )) {
+        Log.warning(
+          '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB '
+          'limit',
+          category: .video,
+        );
+        _backgroundUploadId = null;
+        return const PublishError(PublishErrorKind.metadataLimitReached);
+      }
       // Validated storage loads clear old renders but retain their version.
       // Startup retries enter here directly, bypassing the editor/provider's
       // render step. Rebuild before looking up an upload by its old file path.
@@ -328,8 +335,25 @@ class VideoPublishService {
         identifiers: draft.collaboratorPubkeys,
         creatorIdentifier: pubkey,
       );
-      final stickerCredits = _stickerCreditsOf(draft);
-      final hashtags = stickerCredits.hashtagsWith(draft.hashtags);
+      // Re-resolve after any legacy re-render so upload and publish always
+      // share the exact canonical hashtag set validated against 64 KiB.
+      if (!identical(draft, originalDraft)) {
+        stickerCredits = _stickerCreditsOf(draft);
+        hashtags = stickerCredits.hashtagsWith(draft.hashtags);
+        if (exceedsMetadataByteLimit(
+          title: draft.title,
+          description: draft.description,
+          tags: hashtags,
+        )) {
+          Log.warning(
+            '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB '
+            'limit',
+            category: .video,
+          );
+          _backgroundUploadId = null;
+          return const PublishError(PublishErrorKind.metadataLimitReached);
+        }
+      }
 
       // Use existing upload if available, otherwise start new upload
       final pendingUpload = await timeline.measure(

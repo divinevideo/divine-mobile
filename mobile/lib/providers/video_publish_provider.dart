@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
@@ -488,10 +489,20 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     // once an account switch has disposed this notifier.
     final sharedPreferences = ref.read(sharedPreferencesProvider);
 
+    Iterable<String> canonicalHashtags;
+    try {
+      canonicalHashtags = draft.stickerCredits.hashtagsWith(draft.hashtags);
+    } catch (_) {
+      // Corrupt overlay history is handled by the overlay-restore gate below
+      // and by VideoPublishService (_stickerCreditsOf -> overlaysUnavailable).
+      canonicalHashtags = HashtagExtractor.normalizeVideoHashtags(
+        draft.hashtags,
+      );
+    }
     if (exceedsMetadataByteLimit(
       title: draft.title,
       description: draft.description,
-      tags: draft.hashtags,
+      tags: canonicalHashtags,
     )) {
       final l10n = currentAppL10n(sharedPreferences);
       final message = l10n.publishErrorMessage(

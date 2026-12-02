@@ -564,10 +564,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
+    final effectiveTags = stickerTags.isEmpty
+        ? allTags
+        : state.stickerCredits.hashtagsWith(allTags);
     final totalBytes = metadataUtf8ByteLength(
       title: cleanedTitle,
       description: cleanedDescription,
-      tags: allTags,
+      tags: effectiveTags,
     );
 
     return (
@@ -1530,12 +1533,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final restoredTags = HashtagExtractor.normalizeVideoHashtags(
       draft.hashtags,
     ).toSet();
-    final restoredLimitReached = exceedsMetadataByteLimit(
-      title: draft.title,
-      description: draft.description,
-      tags: restoredTags,
-    );
 
+    // VideoEditorProviderState.copyWith recomputes metadataLimitReached from
+    // the restored title, description, tags, and sticker credits together.
     state = state.copyWith(
       title: draft.title,
       description: draft.description,
@@ -1545,7 +1545,6 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
-      metadataLimitReached: restoredLimitReached,
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,
