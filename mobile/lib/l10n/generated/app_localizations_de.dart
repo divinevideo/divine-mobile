@@ -2140,6 +2140,52 @@ class AppLocalizationsDe extends AppLocalizations {
       'Es ist so weit! Dein gespeicherter Countdown ist gerade abgelaufen.';
 
   @override
+  String get videoStickerRsvpButton => 'Bin dabei';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Du bist dabei';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sind dabei',
+      one: '$count ist dabei',
+      zero: 'Noch keine Zusagen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count sind dabei';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Bin dabei: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Melde dich an, um zuzusagen.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Bei Events mitmachen ist für dein Konto nicht verfügbar.';
+
+  @override
+  String get videoStickerRsvpFailed =>
+      'Das ist nicht angekommen. Versuch es noch mal.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Du bist dabei! Wir erinnern dich, wenn es losgeht.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Es geht los. Du hast zugesagt.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Richtige Antwort';
 
   @override
@@ -8367,6 +8413,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dein Konto kann keinen Frage-Sticker posten, weil die Antworten als private Nachrichten kommen. Entferne ihn und poste dann erneut.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Dein Konto kann keinen Event-Sticker posten. Entferne ihn und poste dann erneut.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Dein Gerät kann so viele abgelöste Clips nicht auf einmal exportieren. Leg ein paar zurück auf die Timeline und versuch es erneut.';
 
@@ -12453,6 +12503,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Dieser Moment ist vorbei. Wähl einen neuen.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Bin dabei';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skate-Session';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Was steht an?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Zuschauer können zusagen und werden zum Start erinnert.';
 
   @override
   String get videoEditorSocialStickerReply => 'Antwort';

@@ -1,6 +1,24 @@
 // ABOUTME: Stable, localizable classification of video-publish failures.
 // ABOUTME: State/persistence carry the kind; the UI maps it to context.l10n.
 
+import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
+
+/// The error a protected minor's post gets for carrying [regions], or `null`
+/// when it carries no sticker they cannot post: a question's answers come as
+/// private messages, and an RSVP ties them to an event's time and crowd.
+PublishErrorKind? protectedAccountStickerError(
+  Iterable<VideoStickerRegion> regions,
+) => regions
+    .map(
+      (region) => switch (region.kind) {
+        VideoStickerKind.question => PublishErrorKind.questionStickerRestricted,
+        VideoStickerKind.rsvp => PublishErrorKind.rsvpStickerRestricted,
+        _ => null,
+      },
+    )
+    .nonNulls
+    .firstOrNull;
+
 /// Stable categories of video-publish failure.
 ///
 /// A [PublishError] carries one of these instead of an English string, so the
@@ -104,6 +122,11 @@ enum PublishErrorKind {
   /// messages it cannot receive. Removing the sticker in the editor lets it
   /// post; retrying fails the same way.
   questionStickerRestricted,
+
+  /// The draft carries an RSVP sticker and the account is a protected minor,
+  /// kept out of events as it is out of messages. Removing the sticker in
+  /// the editor lets it post; retrying fails the same way.
+  rsvpStickerRestricted,
 
   /// Unclassified failure — generic "try again" copy.
   generic,

@@ -2103,6 +2103,52 @@ class AppLocalizationsSv extends AppLocalizations {
       'Nu är det dags! Nedräkningen du sparade har precis tagit slut.';
 
   @override
+  String get videoStickerRsvpButton => 'Jag är med';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Du är med';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count är med',
+      one: '$count är med',
+      zero: 'Ingen än',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count är med';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Jag är med: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Logga in för att säga att du är med.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Att gå med i evenemang är inte tillgängligt för ditt konto.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Det gick inte fram. Försök igen.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Du är med! Vi påminner dig när det börjar.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Nu börjar det. Du sa att du är med.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Rätt svar';
 
   @override
@@ -8253,6 +8299,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Ditt konto kan inte publicera ett frågeklistermärke, eftersom svaren kommer som privata meddelanden. Ta bort det och publicera sedan igen.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Ditt konto kan inte publicera ett evenemangsklistermärke. Ta bort det och publicera sedan igen.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Din enhet kan inte exportera så många lossade klipp på en gång. Lägg tillbaka några på tidslinjen och försök igen.';
 
@@ -12314,6 +12364,19 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Det ögonblicket har passerat. Välj ett nytt.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Jag är med';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Skatesession';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Vad händer?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Tittare kan säga att de är med och får en påminnelse när det börjar.';
 
   @override
   String get videoEditorSocialStickerReply => 'Svar';

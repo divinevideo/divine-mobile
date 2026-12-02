@@ -25,6 +25,7 @@ void main() {
       WidgetTester tester, {
       bool hasInteractiveCard = false,
       bool canAskQuestion = true,
+      bool canPlanEvent = true,
     }) async {
       final popped = <Object?>[];
       final router = GoRouter(
@@ -47,6 +48,7 @@ void main() {
                   body: InteractiveStickerKindRow(
                     hasInteractiveCard: hasInteractiveCard,
                     canAskQuestion: canAskQuestion,
+                    canPlanEvent: canPlanEvent,
                   ),
                 ),
               ),
@@ -170,6 +172,22 @@ void main() {
             .toList();
         expect(labels, contains(l10n.videoEditorSocialStickerSlider));
         expect(labels, isNot(contains(l10n.videoEditorSocialStickerQuestion)));
+      });
+
+      testWidgets('an RSVP only for an account that may plan an event', (
+        tester,
+      ) async {
+        List<String> labels() => tester
+            .widgetList<StickerKindTile>(find.byType(StickerKindTile))
+            .map((tile) => tile.label)
+            .toList();
+        await pump(tester);
+        expect(labels(), contains(l10n.videoEditorSocialStickerRsvp));
+
+        await pump(tester, canPlanEvent: false);
+
+        expect(labels(), contains(l10n.videoEditorSocialStickerAddYours));
+        expect(labels(), isNot(contains(l10n.videoEditorSocialStickerRsvp)));
       });
 
       testWidgets('no interactive card once the video has one', (

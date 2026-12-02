@@ -2142,6 +2142,53 @@ class AppLocalizationsIt extends AppLocalizations {
       'È il momento! Il conto alla rovescia che hai salvato è appena finito.';
 
   @override
+  String get videoStickerRsvpButton => 'Ci sono';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Ci sei';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ci saranno',
+      many: '$count ci saranno',
+      one: '$count ci sarà',
+      zero: 'Ancora nessuno',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count ci saranno';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Ci sono: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Accedi per dire che ci sei.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Partecipare agli eventi non è disponibile per il tuo account.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Non è arrivato. Riprova.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Ci sei! Te lo ricordiamo quando inizia.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Sta iniziando. Avevi detto di esserci.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Risposta giusta';
 
   @override
@@ -8358,6 +8405,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il tuo account non può pubblicare uno sticker con domanda, perché le risposte arrivano come messaggi privati. Rimuovilo e poi pubblica di nuovo.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Il tuo account non può pubblicare uno sticker evento. Rimuovilo e poi pubblica di nuovo.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Il tuo dispositivo non riesce a esportare così tante clip staccate insieme. Rimettine alcune nella timeline e riprova.';
 
@@ -12456,6 +12507,19 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Quel momento è passato. Scegline uno nuovo.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Ci sono';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sessione skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Cosa succede?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Chi guarda può dire che ci sarà e ricevere un promemoria all\'inizio.';
 
   @override
   String get videoEditorSocialStickerReply => 'Risposta';

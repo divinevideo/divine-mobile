@@ -399,8 +399,9 @@ class _SocialStickerLyricFieldState extends State<SocialStickerLyricField> {
   }
 }
 
-/// A countdown's title and the moment it counts down to, on a wheel whose
-/// earliest moment is now, or the countdown's own end when that has passed.
+/// A countdown's title and the moment it counts down to, or an RSVP's title
+/// and the moment its event starts, on a wheel whose earliest moment is now,
+/// or the sticker's own moment when that has passed.
 class SocialStickerCountdownFields extends StatefulWidget {
   const SocialStickerCountdownFields({this.autofocus = false, super.key});
 
@@ -434,6 +435,8 @@ class _SocialStickerCountdownFieldsState
       (SocialStickerCubit cubit) => cubit.state.isCountdownOver,
     );
     final cubit = context.read<SocialStickerCubit>();
+    final isRsvp = cubit.state.data.kind == SocialStickerKind.rsvp;
+    final l10n = context.l10n;
     final now = clock.now();
     return Column(
       crossAxisAlignment: .stretch,
@@ -445,7 +448,9 @@ class _SocialStickerCountdownFieldsState
             controller: _controller,
             filled: true,
             autofocus: widget.autofocus,
-            labelText: context.l10n.videoEditorSocialStickerCountdownTitleHint,
+            labelText: isRsvp
+                ? l10n.videoEditorSocialStickerRsvpTitleHint
+                : l10n.videoEditorSocialStickerCountdownTitleHint,
             maxLength: SocialStickerData.maxCountdownTitleLength,
             textCapitalization: .words,
             textInputAction: .done,
@@ -454,15 +459,17 @@ class _SocialStickerCountdownFieldsState
         ),
         StickerSheetNote(
           text: isOver
-              ? context.l10n.videoEditorSocialStickerCountdownOver
-              : context.l10n.videoEditorSocialStickerCountdownNote,
+              ? l10n.videoEditorSocialStickerCountdownOver
+              : isRsvp
+              ? l10n.videoEditorSocialStickerRsvpNote
+              : l10n.videoEditorSocialStickerCountdownNote,
           warning: isOver,
         ),
         SizedBox(
           height: 180,
           child: CupertinoDatePicker(
             initialDateTime: _initialEnd,
-            // A countdown in a draft reopened after its end still opens on it.
+            // A sticker in a draft reopened after its moment still opens on it.
             minimumDate: _initialEnd.isBefore(now) ? _initialEnd : now,
             use24hFormat: MediaQuery.alwaysUse24HourFormatOf(context),
             backgroundColor: context.vineColors.surface,
