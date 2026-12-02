@@ -237,21 +237,15 @@ class VideoPublishService {
     }
 
     try {
-      // Enforce the 64 KiB metadata budget against the final canonical hashtag
-      // set (including Hashtag and Add Yours sticker tags) before rendering,
-      // saving publishing status, uploading, signing, or publishing.
-      var stickerCredits = _stickerCreditsOf(draft);
-      var hashtags = stickerCredits.hashtagsWith(draft.hashtags);
+      // Enforce the 64 KiB budget against the canonical outbound hashtag set
+      // (including Hashtag and Add Yours stickers) before render/upload/sign.
+      final stickerCredits = _stickerCreditsOf(draft);
+      final hashtags = stickerCredits.hashtagsWith(draft.hashtags);
       if (exceedsMetadataByteLimit(
         title: draft.title,
         description: draft.description,
         tags: hashtags,
       )) {
-        Log.warning(
-          '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB '
-          'limit',
-          category: .video,
-        );
         _backgroundUploadId = null;
         return const PublishError(PublishErrorKind.metadataLimitReached);
       }
@@ -335,25 +329,6 @@ class VideoPublishService {
         identifiers: draft.collaboratorPubkeys,
         creatorIdentifier: pubkey,
       );
-      // Re-resolve after any legacy re-render so upload and publish always
-      // share the exact canonical hashtag set validated against 64 KiB.
-      if (!identical(draft, originalDraft)) {
-        stickerCredits = _stickerCreditsOf(draft);
-        hashtags = stickerCredits.hashtagsWith(draft.hashtags);
-        if (exceedsMetadataByteLimit(
-          title: draft.title,
-          description: draft.description,
-          tags: hashtags,
-        )) {
-          Log.warning(
-            '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB '
-            'limit',
-            category: .video,
-          );
-          _backgroundUploadId = null;
-          return const PublishError(PublishErrorKind.metadataLimitReached);
-        }
-      }
 
       // Use existing upload if available, otherwise start new upload
       final pendingUpload = await timeline.measure(
