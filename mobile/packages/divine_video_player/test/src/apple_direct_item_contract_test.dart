@@ -2,58 +2,55 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// A single unchanged clip is handed to `AVPlayerItem` directly instead of
-/// being copied into an `AVMutableComposition`, for two separate reasons. An
-/// HLS `AVURLAsset` exposes no tracks — `loadTracks(withMediaType:)` returns an
-/// empty array — so a composition built from one always ends in
-/// `CompositionError.noPlayableVideoTracks` and can never play. A local file
-/// has nothing to compose, and `AVPlayerLooper` closes the loop seam over an
-/// asset while it does not over a composition of the same file.
+/// A single unchanged HLS clip is handed to `AVPlayerItem` directly instead of
+/// being copied into an `AVMutableComposition`: an HLS `AVURLAsset` exposes no
+/// tracks — `loadTracks(withMediaType:)` returns an empty array — so a
+/// composition built from one always ends in
+/// `CompositionError.noPlayableVideoTracks` and can never play.
 ///
-/// None of this has a Dart runtime surface, and the package has no Swift test
-/// harness, so the invariants are pinned as a source contract the same way the
-/// composition guards are: a refactor that routes these sources back through
-/// `buildComposition` keeps every runtime test green while restoring
-/// "No playable video tracks found." for every HLS source and the loop seam
-/// for every local one.
+/// Local files used to take that path too. On an iPhone 12 Pro a cached feed
+/// clip played straight from its asset held its last frame a median 25 ms too
+/// long and skipped the next lap's first frame at 53 of 58 seams; the same
+/// files through the composition held 8 ms and skipped 2 of 38. So a local file
+/// takes the composition, and its sound loop is decoded from the file there.
+///
+/// None of this has a Dart runtime surface, and the package's Swift harness
+/// cannot run an `AVPlayer`, so the invariants are pinned as a source contract
+/// the same way the composition guards are.
 void main() {
   group('Apple native direct-item contract', () {
-    test('a single unchanged clip is diverted away from the composition', () {
+    test('only a single unchanged HLS clip skips the composition', () {
       final source = _appleSourceFile().readAsStringSync();
+      final eligibility = _functionBody(
+        source,
+        'private static func soleDirectItemClip(',
+      );
 
       expect(
-        source,
-        contains('soleDirectItemClip'),
-        reason:
-            'The eligibility helper is what keeps a divertable source out of '
-            'buildComposition.',
-      );
-      expect(
-        source,
-        contains('pathExtension.lowercased() == "m3u8"'),
+        eligibility,
+        contains('URL(string: uri)?.pathExtension.lowercased() == "m3u8"'),
         reason:
             'Every app-constructed HLS URL ends in .m3u8, so the path '
             'extension is the cheap deterministic signal that admits one - no '
             'extra load to discover the asset has no tracks.',
       );
       expect(
-        source,
-        contains('return !uri.hasPrefix("http")'),
+        eligibility,
+        isNot(anyOf(contains('hasPrefix("http")'), contains('isFileURL'))),
         reason:
-            'A remote non-HLS URL keeps taking the composition, which owns the '
-            'buffering and header handling for it. Played straight from a '
-            'remote asset, every copy AVPlayerLooper made of the item stalled '
-            'picture and sound at each restart on an iPad.',
+            'A local file must take the composition: played from its asset, '
+            'each loop seam held the last frame and skipped the next lap’s '
+            'first frame on an iPhone.',
       );
       expect(
-        source,
+        eligibility,
         contains('clipsRaw.count == 1'),
         reason:
             'Only a whole-timeline source may skip the composition — a '
             'multi-clip timeline still needs one to stitch.',
       );
       expect(
-        source,
+        eligibility,
         contains('(clip["startMs"] as? NSNumber)?.int64Value ?? 0 == 0'),
         reason:
             'An AVPlayerItem carries the whole asset from zero, so a non-zero '
@@ -62,7 +59,7 @@ void main() {
             'what plays.',
       );
       expect(
-        source,
+        eligibility,
         contains(
           '(clip["playbackSpeed"] as? NSNumber)?.doubleValue ?? 1.0 == 1.0',
         ),
@@ -71,7 +68,7 @@ void main() {
             'must keep taking that path.',
       );
       expect(
-        source,
+        eligibility,
         contains('(clip["volume"] as? NSNumber)?.doubleValue ?? 1.0 == 1.0'),
         reason:
             'Only the composition can apply per-clip volume with an audio mix, '
@@ -93,50 +90,51 @@ void main() {
       );
     });
 
-    test('the direct builder never demands tracks an HLS asset lacks', () {
-      final body = _functionBody(
-        _appleSourceFile().readAsStringSync(),
-        'private func makeDirectPlayerItem(',
-      );
+    test('a single whole local clip loops its sound from its own file', () {
+      final source = _appleSourceFile().readAsStringSync();
+      final build = _functionBody(
+        source,
+        'private func buildComposition(',
+      ).replaceAll(RegExp(r'\s+'), ' ');
 
-      // The path is not HLS-only: a single unchanged local file takes it too,
-      // and that one does need its tracks, both to decide rotation and to
-      // clamp the loop to the shorter track. HLS must survive that unchanged,
-      // and it can only do so if every track read is optional — loadTracks
-      // hands back an empty array for it.
       expect(
-        body,
-        contains('let videoTracks = try await asset.loadTracks'),
-        reason:
-            'The track read has to land in an array so that an HLS asset, '
-            'which exposes none, reads as empty rather than failing.',
-      );
-      expect(
-        body,
-        isNot(anyOf(contains('Tracks.first!'), contains('Tracks[0]'))),
-        reason:
-            'A forced unwrap or index into that array would crash for HLS, '
-            'which exposes none.',
-      );
-      expect(
-        body,
+        build,
         contains(
-          'if let videoTrack = videoTracks.first, '
-          'let audioTrack = audioTracks.first {',
+          'if clipsRaw.count == 1, startMs == 0, clipVol == 1.0, '
+          'clipSpeed == 1.0, url.isFileURL { loopFile = url }',
         ),
         reason:
-            'The clamp may only run when both tracks are really there, so an '
-            'HLS source falls through it untouched.',
+            'Only a clip the loop can stand in for — whole, at full volume and '
+            'normal speed — may have its sound replaced by the file decoded '
+            'as is.',
       );
       expect(
         _functionBody(
-          _appleSourceFile().readAsStringSync(),
-          'private static func directItemSuitsRotation(',
+          source,
+          'private func makeCompositionPlayerItem(from build:',
+        ).replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+          'if let loopFile = build.loopFile { '
+          'built.loopSource = ClipAudioLoop.Source( url: loopFile, '
+          'fileStart: build.firstClipFileStart,',
         ),
-        contains('if isHls { return true }'),
         reason:
-            'The rotation check must short-circuit before it asks an HLS '
-            'asset for tracks it does not have.',
+            'Without a loop source the composed local clip falls back to the '
+            "player's own sound, whose seam only fades instead of crossing "
+            'over.',
+      );
+    });
+
+    test('the direct builder bounds an HLS asset without its tracks', () {
+      final source = _appleSourceFile().readAsStringSync();
+      final body = _functionBody(source, 'private func makeDirectPlayerItem(');
+
+      expect(
+        body,
+        isNot(contains('loadTracks')),
+        reason:
+            'An HLS asset exposes no tracks, so nothing here may depend on '
+            'reading them.',
       );
       expect(
         body,
@@ -144,29 +142,16 @@ void main() {
         reason: 'The item must come straight from the AVURLAsset.',
       );
       expect(
-        body,
-        contains('loopTimeRange'),
-        reason:
-            'AVPlayerLooper ignores forwardPlaybackEndTime when it wraps, so '
-            'a clip whose container outlives its picture needs the trim as the '
-            'looper range instead.',
-      );
-      expect(
         body.replaceAll(RegExp(r'\s+'), ' '),
         contains(
-          'if CMTimeCompare(loopEnd, assetDuration) < 0 { '
-          'playerItem.forwardPlaybackEndTime = loopEnd }',
+          'if CMTimeCompare(endTime, assetDuration) < 0 { '
+          'playerItem.forwardPlaybackEndTime = endTime '
+          'built.loopTimeRange = CMTimeRange(start: .zero, end: endTime) }',
         ),
         reason:
-            'Trimming has no composition time range to live in, so the same '
-            'end is applied as a forward playback end time wherever the looper '
-            'range ends early. A player that is not looping, or stops looping '
-            'later, has only the former to end the item where Dart was told '
-            'it ends.',
-      );
-      expect(
-        body,
-        contains('loopTimeRange = CMTimeRange(start: loopStart, end: loopEnd)'),
+            'AVPlayerLooper honours only its own range when it wraps, and a '
+            'player that is not looping has only forwardPlaybackEndTime, so a '
+            'clip end shorter than the playlist needs both.',
       );
       expect(
         body,
@@ -177,33 +162,22 @@ void main() {
       );
       expect(
         body,
-        contains(
-          r'Self.edgeDeclickMix(track: $0, loopStart: loopStart, '
-          'loopEnd: loopEnd)',
-        ),
-        reason:
-            "A direct item carries its own edge fades on its own asset's audio "
-            'track. Without them the join is a click on every lap, and a mix '
-            'left behind by an earlier composition would be re-applied to '
-            'every item the looper builds - with input parameters addressing '
-            'another asset.',
-      );
-      expect(
-        body,
-        contains('playerItem.audioMix = mix'),
-        reason:
-            "A direct item carries its own edge fades on its own asset's audio "
-            'track. The item itself must hold them even if this load is never '
-            'installed.',
-      );
-      expect(
-        body,
         isNot(contains('loopAudioMix =')),
         reason:
             'Publishing the shared mix inside the builder lets a newer load '
             'write it before that load installs. prewarm would then stamp the '
             'newer fades onto the item still looping.',
       );
+      expect(
+        body,
+        isNot(contains('audioTapProcessor')),
+        reason:
+            'A processing tap on the looping items held playback ~360 ms at '
+            'every start and ~420 ms at every join under AVPlayerLooper.',
+      );
+    });
+
+    test('a superseded load installs nothing', () {
       final source = _appleSourceFile().readAsStringSync();
       expect(
         _functionBody(source, 'private func abandonsSetClips('),
@@ -245,14 +219,6 @@ void main() {
             'A superseded load that throws must not mark the player errored. '
             'The newer call may already be playing, and this catch would '
             'clear its timeout and broadcast a failure for that video.',
-      );
-      expect(
-        body,
-        isNot(contains('audioTapProcessor')),
-        reason:
-            'A processing tap on the looping items held playback ~360 ms at '
-            'every start and ~420 ms at every join under AVPlayerLooper; a '
-            'volume mix keeps the joins gapless.',
       );
     });
   });
