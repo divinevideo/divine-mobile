@@ -147,13 +147,11 @@ class FullscreenFeedBloc
     on<FullscreenFeedLoadMoreRequested>(_onLoadMoreRequested);
     on<FullscreenFeedIndexChanged>(_onIndexChanged);
     on<FullscreenFeedVideoCacheStarted>(_onVideoCacheStarted);
-    // Sequential: the HEAD check is async and the dedupe decision depends
-    // on previously-removed ids, so two concurrent unavailable events for
-    // different videos must not overlap.
-    on<FullscreenFeedVideoUnavailable>(
-      _onVideoUnavailable,
-      transformer: sequential(),
-    );
+    // Concurrent across distinct videos so a slow or stalled preload
+    // confirmation cannot head-of-line block removal of the active video;
+    // `_confirmingUnavailableIds` deduplicates concurrent events for the same
+    // id and all post-await state mutations run synchronously.
+    on<FullscreenFeedVideoUnavailable>(_onVideoUnavailable);
     // Sequential: removal mutates videos + currentIndex + removedVideoIds
     // together; concurrent emits for different ids must not interleave.
     on<FullscreenFeedVideoRemoved>(_onVideoRemoved, transformer: sequential());
@@ -658,106 +656,113 @@ class FullscreenFeedBloc
     }
   }
 
+  /// Video IDs with an unavailability confirmation currently in flight.
+  /// Prevents duplicate concurrent probes for the same video while allowing
+  /// distinct videos (e.g. active vs. preloaded) to confirm independently.
+  final Set<String> _confirmingUnavailableIds = {};
+
   /// Handle a player-reported unavailable video.
   ///
   /// Confirms the asset is safe to prune before permanently removing it.
   /// Transient player errors (network flake, slow TLS, etc.) and recoverable
   /// age-restricted media must not trigger removal.
-  ///
-  /// Uses `sequential()` to serialize concurrent unavailable events so the
-  /// dedupe set in [FullscreenFeedState.removedVideoIds] is authoritative
-  /// even when multiple error callbacks race.
   Future<void> _onVideoUnavailable(
     FullscreenFeedVideoUnavailable event,
     Emitter<FullscreenFeedState> emit,
   ) async {
     final videoId = event.videoId;
     if (state.removedVideoIds.contains(videoId)) return;
+    if (!_confirmingUnavailableIds.add(videoId)) return;
 
-    // Find the video in the current list (may have been pruned already).
-    final index = state.videos.indexWhere((v) => v.id == videoId);
-    if (index < 0) return;
+    try {
+      // Find the video in the current list (may have been pruned already).
+      final index = state.videos.indexWhere((v) => v.id == videoId);
+      if (index < 0) return;
 
-    final video = state.videos[index];
-    final videoUrl = video.videoUrl;
-    if (videoUrl == null || videoUrl.isEmpty) return;
+      final video = state.videos[index];
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return;
 
-    final unavailable = await _confirmVideoUnavailable(
-      videoId: videoId,
-      videoUrl: videoUrl,
-      explicitSha256: video.sha256,
-    );
-    if (!unavailable.shouldRemoveFromSession) {
-      Log.warning(
-        'FullscreenFeedBloc: Player reported notFound for $videoId but '
-        'confirmation did not allow prune — video stays.',
-        name: 'FullscreenFeedBloc',
-        category: LogCategory.video,
+      final unavailable = await _confirmVideoUnavailable(
+        videoId: videoId,
+        videoUrl: videoUrl,
+        explicitSha256: video.sha256,
       );
-      return;
-    }
+      if (!unavailable.shouldRemoveFromSession) {
+        Log.warning(
+          'FullscreenFeedBloc: Player reported notFound for $videoId but '
+          'confirmation did not allow prune — video stays.',
+          name: 'FullscreenFeedBloc',
+          category: LogCategory.video,
+        );
+        return;
+      }
 
-    // Re-check dedupe and re-resolve the index after the await. A source
-    // re-push or hide-filter can shift the list while confirmation runs.
-    if (state.removedVideoIds.contains(videoId)) return;
-    var removedIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (removedIndex < 0) return;
-    final currentVideo = state.videos[removedIndex];
+      // Re-check dedupe and re-resolve the index after the await. A source
+      // re-push, hide-filter, or concurrent removal can shift the list while
+      // confirmation runs.
+      if (state.removedVideoIds.contains(videoId)) return;
+      var removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+      if (removedIndex < 0) return;
+      final currentVideo = state.videos[removedIndex];
 
-    // Persist only a terminal (HEAD 404 + blocked) verdict. An API 404 is
-    // session-only because funnelcake also 404s reversible states.
-    if (unavailable.shouldPersist) {
-      _onVideoConfirmedUnavailable?.call(currentVideo);
-    }
+      // Persist only a terminal (HEAD 404 + blocked) verdict. An API 404 is
+      // session-only because funnelcake also 404s reversible states.
+      if (unavailable.shouldPersist) {
+        _onVideoConfirmedUnavailable?.call(currentVideo);
+      }
 
-    _onRemoveVideo?.call(videoId);
+      _onRemoveVideo?.call(videoId);
 
-    if (state.removedVideoIds.contains(videoId)) return;
-    removedIndex = state.videos.indexWhere((v) => v.id == videoId);
-    if (removedIndex < 0) return;
+      if (state.removedVideoIds.contains(videoId)) return;
+      removedIndex = state.videos.indexWhere((v) => v.id == videoId);
+      if (removedIndex < 0) return;
 
-    final updatedRemoved = {...state.removedVideoIds, videoId};
-    final updatedVideos = [...state.videos]..removeAt(removedIndex);
+      final updatedRemoved = {...state.removedVideoIds, videoId};
+      final updatedVideos = [...state.videos]..removeAt(removedIndex);
 
-    if (updatedVideos.isEmpty) {
-      emit(
-        state.copyWith(
-          status: FullscreenFeedStatus.emptyAfterRemoval,
-          videos: const [],
-          removedVideoIds: updatedRemoved,
-          clearPendingSkipTarget: true,
-        ),
-      );
-      return;
-    }
+      if (updatedVideos.isEmpty) {
+        emit(
+          state.copyWith(
+            status: FullscreenFeedStatus.emptyAfterRemoval,
+            videos: const [],
+            removedVideoIds: updatedRemoved,
+            clearPendingSkipTarget: true,
+          ),
+        );
+        return;
+      }
 
-    // Only trigger a skip animation when removing the currently active video.
-    // Preloaded off-screen videos confirmed unavailable in the background are
-    // spliced out silently so the active video keeps playing undisturbed.
-    if (removedIndex == state.currentIndex) {
-      final nextIndex = removedIndex.clamp(0, updatedVideos.length - 1);
+      // Only trigger a skip animation when removing the currently active video.
+      // Preloaded off-screen videos confirmed unavailable in the background are
+      // spliced out silently so the active video keeps playing undisturbed.
+      if (removedIndex == state.currentIndex) {
+        final nextIndex = removedIndex.clamp(0, updatedVideos.length - 1);
+        emit(
+          state.copyWith(
+            videos: updatedVideos,
+            currentIndex: nextIndex,
+            removedVideoIds: updatedRemoved,
+            pendingSkipTarget: nextIndex,
+          ),
+        );
+        return;
+      }
+
+      final shifted = removedIndex < state.currentIndex
+          ? state.currentIndex - 1
+          : state.currentIndex;
+      final clampedIndex = shifted.clamp(0, updatedVideos.length - 1);
       emit(
         state.copyWith(
           videos: updatedVideos,
-          currentIndex: nextIndex,
+          currentIndex: clampedIndex,
           removedVideoIds: updatedRemoved,
-          pendingSkipTarget: nextIndex,
         ),
       );
-      return;
+    } finally {
+      _confirmingUnavailableIds.remove(videoId);
     }
-
-    final shifted = removedIndex < state.currentIndex
-        ? state.currentIndex - 1
-        : state.currentIndex;
-    final clampedIndex = shifted.clamp(0, updatedVideos.length - 1);
-    emit(
-      state.copyWith(
-        videos: updatedVideos,
-        currentIndex: clampedIndex,
-        removedVideoIds: updatedRemoved,
-      ),
-    );
   }
 
   /// Fails closed: without an injected confirmer there is no moderation

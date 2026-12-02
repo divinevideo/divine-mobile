@@ -2254,6 +2254,61 @@ void main() {
         ],
       );
 
+      test(
+        'settles active unavailable confirmation while a preloaded check is '
+        'pending and deduplicates same-video checks',
+        () async {
+          final stalledPreload = Completer<FeedUnavailability>();
+          var video2Calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      if (videoId == 'video2') {
+                        video2Calls++;
+                        return stalledPreload.future;
+                      }
+                      return FeedUnavailability.persistent;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                    createTestVideo('video3'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          // Start a stalled preload confirmation (dispatched twice to verify
+          // same-video deduplication), then report the active video failed.
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video1'));
+
+          await pumpEventQueue();
+
+          expect(video2Calls, equals(1));
+          expect(
+            bloc.state.videos.map((v) => v.id).toList(),
+            equals(['video2', 'video3']),
+          );
+          expect(bloc.state.pendingSkipTarget, equals(0));
+
+          // Resolve the stalled preload confirmation cleanly.
+          stalledPreload.complete(FeedUnavailability.none);
+          await pumpEventQueue();
+        },
+      );
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'session-only confirmation removes without persisting',
         build: () => createBloc(
