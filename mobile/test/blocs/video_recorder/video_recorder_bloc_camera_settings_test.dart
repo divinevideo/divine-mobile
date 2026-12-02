@@ -508,6 +508,39 @@ void main() {
         },
       );
 
+      test(
+        'reset lands after microphone choices tapped before it',
+        () async {
+          final usbReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setPictureSettings(any()),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'))
+            ..add(const VideoRecorderCameraSettingsReset());
+          await pumpEventQueue();
+          usbReply.complete(true);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, isNull);
+          verifyInOrder([
+            () => micCamera.setAudioInput('usb'),
+            () => micCamera.setAudioInput('builtIn'),
+            () => micCamera.setAudioInput(null),
+          ]);
+        },
+      );
+
       test('reset lets the camera pick the microphone again', () async {
         when(
           () => micCamera.setPictureSettings(any()),

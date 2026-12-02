@@ -2940,7 +2940,7 @@ class VideoRecorderBloc
       name: 'VideoRecorderBloc',
       category: LogCategory.video,
     );
-    // A reset made while this choice was pending already shows.
+    // A settings refresh dropped this microphone while it was pending.
     if (state.selectedAudioInputId != id) return;
     // The camera kept the previous microphone, so the page shows it again
     // and a second tap on the same row can retry.
@@ -2974,15 +2974,15 @@ class VideoRecorderBloc
     VideoRecorderCameraSettingsReset event,
     Emitter<VideoRecorderBlocState> emit,
   ) async {
+    // Through the microphone queue, so a choice tapped before Reset cannot
+    // land after it.
+    add(const VideoRecorderAudioInputSelected(null));
     if (state.showLevel) {
       emit(state.copyWith(showLevel: false));
       await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
     }
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
-    }
-    if (state.selectedAudioInputId != null) {
-      await _selectAudioInput(emit, null);
     }
     await _applyPictureSettings(emit, const CameraPictureSettings());
   }
