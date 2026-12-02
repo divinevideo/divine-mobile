@@ -117,8 +117,10 @@ final class ColorSplashVideoEffect: ShaderVideoEffect {
       float2 w = wheel(color);
       float turn = abs(atan2(w.x * uKey.y - w.y * uKey.x, dot(w, uKey.xy) + 0.0001)) *
         57.29577951;
-      float keep = ease((uRange + uSoftness - turn) / max(uSoftness, 0.01)) *
-        colorful(w) * uKey.z;
+      // Softness 0 is a hard edge that still keeps the hues within Range,
+      // the picked hue itself at Range 0.
+      float soft = max(uSoftness, 0.01);
+      float keep = ease((uRange + soft - turn) / soft) * colorful(w) * uKey.z;
       float grey = dot(color, float3(0.299, 0.587, 0.114));
       float3 splash = mix(float3(grey), color, keep);
       target.write(float4(mix(color, splash, uIntensity), 1.0), gid);

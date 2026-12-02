@@ -3162,6 +3162,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       (1.0, [:]), (0.6, [:]),
       (1.0, ["color": 0xFFFF_0055, "range": 30, "softness": 15]),
       (0.8, ["color": 0xFF20_60FF, "range": 50, "softness": 0]),
+      (1.0, ["color": 0xFFFF_0000, "range": 0, "softness": 0]),
       (1.0, ["color": 0xFF80_8080]),
     ]
     for (intensity, settings) in cases {
@@ -5310,7 +5311,8 @@ final class ShaderVideoEffectTests: XCTestCase {
     let picked = splashHue(key)
     var turn: Double = abs(pixel.degrees - picked.degrees)
     if turn > 180 { turn = 360 - turn }
-    let edge: Double = clamp((range + softness - turn) / max(softness, 0.01))
+    let fadeWidth: Double = max(softness, 0.01)
+    let edge: Double = clamp((range + fadeWidth - turn) / fadeWidth)
     let soft: Double = edge * edge * (3 - 2 * edge)
     let keep: Double = soft * splashColorful(pixel.chroma) * splashColorful(picked.chroma)
     let grey: Double = luma(color)
