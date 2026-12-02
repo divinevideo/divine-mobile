@@ -1099,7 +1099,11 @@ DmReactionsRepository dmReactionsRepository(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
   final session = ref.watch(nostrSessionProvider);
   final publicKey = session.pubkey;
-  if (!session.isReadyForActiveClient || publicKey == null) {
+  // A dependency rebuild publishes a replacement client before it
+  // initializes, while the session still holds the previous ready client.
+  if (!session.isReadyForActiveClient ||
+      !identical(session.client, nostrService) ||
+      publicKey == null) {
     repository.clearCredentials();
     return repository;
   }
@@ -1292,7 +1296,11 @@ DmRepository dmRepository(Ref ref) {
   // scoped) so DMs are ingested even when the user never visits /inbox.
   // See docs/plans/2026-04-05-dm-scaling-fix-design.md and #2931.
   final publicKey = session.pubkey;
-  if (session.isReadyForActiveClient && publicKey != null) {
+  // The session can still name the previous ready client after a dependency
+  // rebuild has published an uninitialized replacement.
+  if (session.isReadyForActiveClient &&
+      identical(session.client, nostrService) &&
+      publicKey != null) {
     final signer = nostrService.signer;
     final messageService = NIP17MessageService(
       signer: signer,

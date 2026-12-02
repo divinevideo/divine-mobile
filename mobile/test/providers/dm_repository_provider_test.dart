@@ -270,6 +270,46 @@ void main() {
       );
     });
 
+    test(
+      'keeps credentials off a replacement client the session has not '
+      'marked ready',
+      () async {
+        // The session still holds the previous ready client while a
+        // dependency rebuild has published an uninitialized replacement.
+        final previousClient = _MockNostrClient();
+        when(() => previousClient.hasKeys).thenReturn(true);
+        when(() => previousClient.publicKey).thenReturn(testPubkey);
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: previousClient,
+          ),
+        );
+        addTearDown(container.dispose);
+        expect(
+          container.read(nostrSessionProvider).isReadyForActiveClient,
+          isTrue,
+        );
+
+        final repository = container.read(dmRepositoryProvider);
+        await pumpEventQueue();
+
+        expect(repository.isInitialized, isFalse);
+        expect(
+          container.read(dmReactionsRepositoryProvider).isInitialized,
+          isFalse,
+        );
+        verifyNever(
+          () => mockNostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        );
+      },
+    );
+
     // #8391: the removal policy is what stops ANY caller destroying a Divine
     // Moderation enforcement notice. The repository default is permissive, so
     // a forgotten injection here would silently reopen the hole this fixed —
