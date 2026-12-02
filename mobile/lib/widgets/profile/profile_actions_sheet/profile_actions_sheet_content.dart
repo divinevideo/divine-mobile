@@ -181,7 +181,7 @@ class _ProfileActionsSheetContentState
             subtitle: l10n.authRegisteredKeyRecoveryDescription,
             primaryLabel: l10n.authSignInButton,
             onPrimaryTap: () => _openDestination(
-              const LoginOptionsRouteData(recovery: true).location,
+              const LoginOptionsRouteData(recovery: 'true').location,
             ),
             onSecondaryTap: _onMaybeLater,
           ),

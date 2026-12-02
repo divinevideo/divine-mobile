@@ -79,8 +79,7 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   const LoginOptionsRouteData({
     @TypedQueryParameter(name: AuthQueryParameters.email) this.email,
     @TypedQueryParameter(name: AuthQueryParameters.error) this.error,
-    @TypedQueryParameter(name: AuthQueryParameters.recovery)
-    this.recovery = false,
+    @TypedQueryParameter(name: AuthQueryParameters.recovery) this.recovery,
   });
 
   /// An email to prefill, from create-account recovery.
@@ -94,7 +93,8 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   final String? error;
 
   /// Opens anonymous account recovery without carrying an email in the URL.
-  final bool recovery;
+  /// Only `true` signals recovery; other values leave normal sign-in intact.
+  final String? recovery;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>

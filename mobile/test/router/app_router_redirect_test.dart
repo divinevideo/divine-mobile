@@ -292,6 +292,35 @@ void main() {
     });
 
     test(
+      'unrecognized recovery marker does not prevent signed-out sign in',
+      () async {
+        when(() => authService.authState).thenReturn(AuthState.unauthenticated);
+        final container = await buildContainer();
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?recovery=1'),
+          ),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'unrecognized recovery marker grants no anonymous exception',
+      () async {
+        final container = await buildContainer();
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?recovery=1'),
+          ),
+          VideoFeedPage.pathForIndex(0),
+        );
+      },
+    );
+
+    test(
       'still bounces an anonymous authenticated user to the feed on plain '
       'login options with no recovery param',
       () async {

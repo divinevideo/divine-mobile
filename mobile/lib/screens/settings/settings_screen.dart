@@ -462,7 +462,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                          title: context.l10n.authSignInButton,
                            subtitle: context.l10n.authRegisteredKeyRecoveryDescription,
                          onTap: () => context.push(
-                           const LoginOptionsRouteData(recovery: true).location,
+                           const LoginOptionsRouteData(recovery: 'true').location,
                          ),
                        )
                      else if (authService.isAnonymous)

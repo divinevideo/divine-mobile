@@ -305,7 +305,7 @@ void main() {
       });
 
       test('recovery location carries intent without an email', () {
-        final location = const LoginOptionsRouteData(recovery: true).location;
+        final location = const LoginOptionsRouteData(recovery: 'true').location;
         expect(location, '/welcome/login-options?recovery=true');
         expect(Uri.parse(location).queryParameters, isNot(contains('email')));
       });
@@ -514,6 +514,20 @@ void main() {
           isA<LoginOptionsScreen>()
               .having((s) => s.initialEmail, 'initialEmail', isNull)
               .having((s) => s.initialError, 'initialError', isNull),
+        );
+      });
+
+      testWidgets('sign in tolerates an unrecognized recovery marker', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        expect(
+          build('login-options', '/welcome/login-options?recovery=1'),
+          isA<LoginOptionsScreen>().having(
+            (s) => s.initialEmail,
+            'initialEmail',
+            isNull,
+          ),
         );
       });
 
