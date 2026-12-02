@@ -1,5 +1,5 @@
-// ABOUTME: Keyboard commands on the feed: the arrows page, Space plays or
-// ABOUTME: pauses the video on screen the way a tap does, and M mutes
+// ABOUTME: Feed keyboard shortcuts and unattended playback limits
+// ABOUTME: Exercises native playback commands through a platform-channel fixture
 
 import 'dart:async';
 
@@ -7,6 +7,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_video_player/divine_video_player.dart'
     show DivineVideoPlayerController;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart' show CancellableCacheOperation;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
@@ -26,18 +28,25 @@ import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
+import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockVideoFeedBloc extends MockBloc<VideoFeedEvent, VideoFeedBlocState>
+    implements VideoFeedBloc {}
 
 class _MockVideoPlaybackStatusCubit extends MockCubit<VideoPlaybackStatusState>
     implements VideoPlaybackStatusCubit {}
@@ -45,8 +54,8 @@ class _MockVideoPlaybackStatusCubit extends MockCubit<VideoPlaybackStatusState>
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
-class _MockFeedAutoAdvanceCubit extends MockCubit<FeedAutoAdvanceState>
-    implements FeedAutoAdvanceCubit {}
+class _MockStartupPerformanceService extends Mock
+    implements StartupPerformanceService {}
 
 class _MockConnectionStatusService extends Mock
     implements ConnectionStatusService {}
@@ -134,18 +143,49 @@ class _NativePlayerHarness {
   }
 
   void _report(String eventChannelName, String status) {
-    scheduleMicrotask(() async {
-      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
-        eventChannelName,
-        _codec.encodeSuccessEnvelope(<Object?, Object?>{
-          'status': status,
-          'videoWidth': 1280,
-          'videoHeight': 720,
-          'isFirstFrameRendered': true,
-        }),
-        (_) {},
-      );
-    });
+    scheduleMicrotask(() => _sendState(eventChannelName, status));
+  }
+
+  Future<void> _sendState(
+    String eventChannelName,
+    String status, {
+    int? positionMs,
+    int? durationMs,
+    bool? didCompleteLoop,
+  }) async {
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      eventChannelName,
+      _codec.encodeSuccessEnvelope(<Object?, Object?>{
+        'status': status,
+        'videoWidth': 1280,
+        'videoHeight': 720,
+        'isFirstFrameRendered': true,
+        'positionMs': ?positionMs,
+        'durationMs': ?durationMs,
+        'didCompleteLoop': ?didCompleteLoop,
+      }),
+      (_) {},
+    );
+  }
+
+  Future<void> completePlay(int playerId) async {
+    final channel = 'divine_video_player/player_$playerId/events';
+    await _sendState(channel, 'playing', positionMs: 5850, durationMs: 6000);
+    await _sendState(channel, 'playing', positionMs: 100, durationMs: 6000);
+  }
+
+  Future<void> restartHlsLoop(int playerId) async {
+    final channel = 'divine_video_player/player_$playerId/events';
+    await _sendState(channel, 'playing', positionMs: 5850, durationMs: 6000);
+    await _sendState(
+      channel,
+      'buffering',
+      positionMs: 6000,
+      durationMs: 6000,
+      didCompleteLoop: true,
+    );
+    await _sendState(channel, 'buffering', positionMs: 0, durationMs: 6000);
+    await _sendState(channel, 'playing', positionMs: 100, durationMs: 6000);
   }
 
   int countCalls(String method) => callsByPlayer.values
@@ -196,12 +236,22 @@ void main() {
     InfiniteVideoFeed.debugIsSupportedOverride = null;
   });
 
-  group('FeedVideos keyboard', () {
+  group(FeedVideos, () {
     late _NativePlayerHarness harness;
     late _MockVideoVolumeCubit volumeCubit;
     late List<int> activeIndices;
+    late ProviderContainer container;
 
-    Future<void> pumpFeed(WidgetTester tester, List<VideoEvent> videos) async {
+    Future<void> pumpFeed(
+      WidgetTester tester,
+      List<VideoEvent> videos, {
+      bool autoAdvance = false,
+      bool homeFeed = false,
+      GlobalKey<FeedVideosState>? feedKey,
+      ValueNotifier<bool>? showPeopleCard,
+      Stream<VideoFeedBlocState>? feedUpdates,
+      VoidCallback? onAutoRefresh,
+    }) async {
       harness = _NativePlayerHarness(tester)..install();
       addTearDown(harness.dispose);
       activeIndices = <int>[];
@@ -243,11 +293,9 @@ void main() {
         playbackCubit,
         const Stream<VideoPlaybackStatusState>.empty(),
       );
-      final autoAdvanceCubit = _MockFeedAutoAdvanceCubit();
-      when(
-        () => autoAdvanceCubit.state,
-      ).thenReturn(const FeedAutoAdvanceState());
-      whenListen(autoAdvanceCubit, const Stream<FeedAutoAdvanceState>.empty());
+      final autoAdvanceCubit = FeedAutoAdvanceCubit()
+        ..setEnabled(enabled: autoAdvance);
+      addTearDown(autoAdvanceCubit.close);
       volumeCubit = _MockVideoVolumeCubit();
       when(() => volumeCubit.state).thenReturn(const VideoVolumeState());
       whenListen(volumeCubit, const Stream<VideoVolumeState>.empty());
@@ -264,7 +312,7 @@ void main() {
         (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
       );
 
-      final container = ProviderContainer(
+      container = ProviderContainer(
         overrides: [
           ...getStandardTestOverrides(
             mockAuthService: createMockAuthService(),
@@ -278,6 +326,10 @@ void main() {
           videoModerationStatusServiceProvider.overrideWithValue(
             _MockVideoModerationStatusService(),
           ),
+          if (onAutoRefresh != null)
+            startupPerformanceServiceProvider.overrideWithValue(
+              _MockStartupPerformanceService(),
+            ),
           subtitleVisibilityProvider.overrideWithValue(false),
           likesRepositoryProvider.overrideWithValue(likes),
           commentsRepositoryProvider.overrideWithValue(comments),
@@ -287,6 +339,31 @@ void main() {
       container.read(appForegroundProvider.notifier).setForeground(true);
       addTearDown(container.dispose);
 
+      final feedBloc = _MockVideoFeedBloc();
+      whenListen(
+        feedBloc,
+        feedUpdates ?? const Stream<VideoFeedBlocState>.empty(),
+        initialState: VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          videos: videos,
+        ),
+      );
+      if (onAutoRefresh != null) {
+        when(
+          () => feedBloc.add(const VideoFeedAutoRefreshRequested()),
+        ).thenAnswer((_) => onAutoRefresh());
+      }
+      Widget buildFeed({required bool peopleCardVisible}) => FeedVideos(
+        key: feedKey,
+        videos: videos,
+        interstitialIndex: peopleCardVisible ? 1 : null,
+        interstitialBuilder: peopleCardVisible
+            ? (_) => const Center(child: Text('People to follow'))
+            : null,
+        onNearEnd: () {},
+        onActiveVideoChanged: (_, index) => activeIndices.add(index),
+      );
+
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -295,6 +372,8 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: MultiBlocProvider(
               providers: [
+                if (homeFeed)
+                  BlocProvider<VideoFeedBloc>.value(value: feedBloc),
                 BlocProvider<FeedAutoAdvanceCubit>.value(
                   value: autoAdvanceCubit,
                 ),
@@ -304,11 +383,15 @@ void main() {
                 BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
               ],
               child: Scaffold(
-                body: FeedVideos(
-                  videos: videos,
-                  onNearEnd: () {},
-                  onActiveVideoChanged: (_, index) => activeIndices.add(index),
-                ),
+                body: homeFeed
+                    ? const VideoFeedView()
+                    : showPeopleCard == null
+                    ? buildFeed(peopleCardVisible: false)
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: showPeopleCard,
+                        builder: (_, visible, _) =>
+                            buildFeed(peopleCardVisible: visible),
+                      ),
               ),
             ),
           ),
@@ -330,6 +413,364 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
+
+    group('unattended playback', () {
+      Future<void> finishPlays(
+        WidgetTester tester,
+        int playerId,
+        int count,
+      ) async {
+        for (var i = 0; i < count; i++) {
+          await harness.completePlay(playerId);
+          await tester.pump();
+        }
+        await tester.pump();
+      }
+
+      testWidgets('pauses after ten, stays paused on foregrounding, and '
+          'resumes on one tap with a fresh budget', (tester) async {
+        await pumpFeed(tester, [_makeVideo(0)]);
+        final pauses = harness.countCalls('pause');
+        await finishPlays(tester, 0, 9);
+        expect(harness.countCalls('pause'), pauses);
+
+        await finishPlays(tester, 0, 1);
+        expect(harness.countCalls('pause'), pauses + 1);
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+
+        final plays = harness.countCalls('play');
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        await tester.pump();
+        container.read(appForegroundProvider.notifier).setForeground(true);
+        await tester.pump();
+        await tester.pump();
+        expect(harness.countCalls('play'), plays);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.byType(PlayerGestureSurface));
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump();
+        expect(harness.countCalls('play'), plays + 1);
+
+        final pausesAfterResume = harness.countCalls('pause');
+        await finishPlays(tester, 0, 9);
+        expect(harness.countCalls('pause'), pausesAfterResume);
+        await finishPlays(tester, 0, 1);
+        expect(harness.countCalls('pause'), pausesAfterResume + 1);
+        await unmount(tester);
+      });
+
+      for (final playsBeforeRefresh in [9, 10]) {
+        testWidgets(
+          'Home keeps $playsBeforeRefresh completed plays across a resume refresh',
+          (tester) async {
+            final updates = StreamController<VideoFeedBlocState>.broadcast();
+            addTearDown(updates.close);
+            await pumpFeed(
+              tester,
+              [_makeVideo(0)],
+              homeFeed: true,
+              feedUpdates: updates.stream,
+              onAutoRefresh: () => updates.add(const VideoFeedBlocState()),
+            );
+            await finishPlays(tester, 0, playsBeforeRefresh);
+            final playCalls = harness.countCalls('play');
+            expect(playCalls, greaterThan(0));
+            expect(
+              find.byKey(const ValueKey('paused-playback-controls')),
+              findsNWidgets(playsBeforeRefresh == 10 ? 1 : 0),
+            );
+
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.paused,
+            );
+            await tester.pump();
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+            await tester.pump();
+            expect(find.byType(FeedVideos), findsNothing);
+
+            updates.add(
+              VideoFeedBlocState(
+                status: VideoFeedStatus.success,
+                videos: [_makeVideo(1)],
+                feedSessionRevision: 1,
+              ),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 4));
+            expect(find.byType(FeedVideos), findsOneWidget);
+
+            if (playsBeforeRefresh == 10) {
+              expect(harness.countCalls('play'), playCalls);
+              await tester.tap(find.byType(PlayerGestureSurface));
+              await tester.pump(const Duration(milliseconds: 350));
+              await tester.pump();
+              expect(harness.countCalls('play'), playCalls + 1);
+            } else {
+              expect(harness.countCalls('play'), playCalls + 1);
+              final pauseCalls = harness.countCalls('pause');
+              await finishPlays(tester, 1, 1);
+              expect(harness.countCalls('pause'), pauseCalls + 1);
+            }
+            await unmount(tester);
+          },
+        );
+      }
+
+      testWidgets('counts a native HLS lap followed by rebuffering', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [_makeVideo(0)]);
+        final pauses = harness.countCalls('pause');
+
+        for (var lap = 1; lap <= 10; lap++) {
+          await harness.restartHlsLoop(0);
+          await tester.pump();
+          expect(harness.countCalls('pause'), pauses + (lap == 10 ? 1 : 0));
+        }
+        await unmount(tester);
+      });
+
+      for (final useKeyboard in [false, true]) {
+        testWidgets('opening Home More with ${useKeyboard ? 'Enter' : 'a tap'} '
+            'starts a fresh playback budget', (tester) async {
+          await pumpFeed(tester, [_makeVideo(0)], homeFeed: true);
+          expect(harness.countCalls('play'), greaterThan(0));
+          final pauses = harness.countCalls('pause');
+          await finishPlays(tester, 0, 9);
+          expect(harness.countCalls('pause'), pauses);
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final more = find.bySemanticsLabel(l10n.videoSettingsMenuOpen);
+          if (useKeyboard) {
+            final ink = tester.widget<InkWell>(
+              find.descendant(of: more, matching: find.byType(InkWell)),
+            );
+            Focus.of(tester.element(find.byWidget(ink.child!))).requestFocus();
+            await tester.pump();
+            await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          } else {
+            await tester.tap(more);
+          }
+          await tester.pump();
+          expect(
+            find.bySemanticsLabel(l10n.videoSettingsMenuClose),
+            findsOneWidget,
+          );
+
+          await finishPlays(tester, 0, 9);
+          expect(harness.countCalls('pause'), pauses);
+          await finishPlays(tester, 0, 1);
+          expect(harness.countCalls('pause'), pauses + 1);
+          await unmount(tester);
+        });
+      }
+
+      for (final useWheel in [false, true]) {
+        testWidgets('keeps package resume after a no-op '
+            '${useWheel ? 'wheel scroll' : 'Up shortcut'} at the first page', (
+          tester,
+        ) async {
+          await pumpFeed(tester, [_makeVideo(0)]);
+          await finishPlays(tester, 0, 10);
+          expect(
+            find.byKey(const ValueKey('paused-playback-controls')),
+            findsOneWidget,
+          );
+          final plays = harness.countCalls('play');
+          final volumeUpdates = harness.countCalls('setVolume');
+          if (useWheel) {
+            await tester.sendEventToBinding(
+              PointerScrollEvent(
+                position: tester.getCenter(find.byType(InfiniteVideoFeed)),
+                scrollDelta: const Offset(0, -50),
+              ),
+            );
+            await tester.pump();
+          } else {
+            await press(tester, LogicalKeyboardKey.arrowUp);
+          }
+          expect(harness.countCalls('play'), plays);
+
+          await tester.tap(find.byType(PlayerGestureSurface));
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(harness.countCalls('play'), plays + 1);
+          // Feed activation applies the effective volume before rearming its
+          // playback monitors. A direct controller play skips that path.
+          expect(harness.countCalls('setVolume'), volumeUpdates + 1);
+          await unmount(tester);
+        });
+      }
+
+      testWidgets('a manual page change resumes after the inactivity cap', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [_makeVideo(0), _makeVideo(1)]);
+        await finishPlays(tester, 0, 10);
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+        final plays = harness.countCalls('play');
+
+        await press(tester, LogicalKeyboardKey.arrowDown);
+        expect(activeIndices, [1]);
+        expect(harness.countCalls('play'), plays + 1);
+
+        final pauses = harness.countCalls('pause');
+        await finishPlays(tester, 1, 9);
+        expect(harness.countCalls('pause'), pauses);
+        await finishPlays(tester, 1, 1);
+        expect(harness.countCalls('pause'), pauses + 1);
+        await unmount(tester);
+      });
+
+      testWidgets(
+        'programmatic page changes leave the inactivity cap in place',
+        (
+          tester,
+        ) async {
+          final feedKey = GlobalKey<FeedVideosState>();
+          await pumpFeed(tester, [
+            _makeVideo(0),
+            _makeVideo(1),
+            _makeVideo(2),
+          ], feedKey: feedKey);
+          await finishPlays(tester, 0, 10);
+          expect(
+            find.byKey(const ValueKey('paused-playback-controls')),
+            findsOneWidget,
+          );
+          final plays = harness.countCalls('play');
+
+          final advance = feedKey.currentState!.animateToPage(2);
+          await tester.pump();
+          // Pump through the midpoint of the animation so the feed reports
+          // the intermediate page before the requested destination.
+          await tester.pump(const Duration(milliseconds: 150));
+          expect(activeIndices, [1]);
+          expect(harness.countCalls('play'), plays);
+          await tester.pump(const Duration(milliseconds: 350));
+          await advance;
+          expect(activeIndices, [1, 2]);
+          expect(harness.countCalls('play'), plays);
+          await unmount(tester);
+        },
+      );
+
+      testWidgets('touch and manual swipes reset the completed-play budget', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [_makeVideo(0), _makeVideo(1)]);
+        var pauses = harness.countCalls('pause');
+        await finishPlays(tester, 0, 9);
+        expect(harness.countCalls('pause'), pauses);
+
+        // A touch can interact with the feed without toggling playback.
+        final touch = await tester.startGesture(
+          tester.getCenter(find.byType(InfiniteVideoFeed)),
+        );
+        await touch.cancel();
+        await finishPlays(tester, 0, 9);
+        expect(harness.countCalls('pause'), pauses);
+
+        await tester.fling(
+          find.byType(InfiniteVideoFeed),
+          const Offset(0, -500),
+          2000,
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(activeIndices, [1]);
+        pauses = harness.countCalls('pause');
+        await finishPlays(tester, 1, 9);
+        expect(harness.countCalls('pause'), pauses);
+        await finishPlays(tester, 1, 1);
+        expect(harness.countCalls('pause'), pauses + 1);
+        await unmount(tester);
+      });
+
+      testWidgets('shares the ten-play budget across Auto-Advance pages', (
+        tester,
+      ) async {
+        await pumpFeed(tester, [
+          _makeVideo(0),
+          _makeVideo(1),
+        ], autoAdvance: true);
+
+        for (var play = 0; play < 9; play++) {
+          await finishPlays(tester, play.isEven ? 0 : 1, 1);
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(activeIndices, hasLength(play + 1));
+          expect(activeIndices.last, play.isEven ? 1 : 0);
+        }
+
+        final pauses = harness.countCalls('pause');
+        await finishPlays(tester, 1, 1);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(activeIndices, hasLength(9));
+        expect(harness.countCalls('pause'), pauses + 1);
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+        await unmount(tester);
+      });
+
+      testWidgets('Auto-Advance onto a people card keeps the playback budget', (
+        tester,
+      ) async {
+        final showPeopleCard = ValueNotifier(true);
+        addTearDown(showPeopleCard.dispose);
+        await pumpFeed(
+          tester,
+          [_makeVideo(0), _makeVideo(1)],
+          autoAdvance: true,
+          showPeopleCard: showPeopleCard,
+        );
+        final feed = tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+        await finishPlays(tester, 0, 1);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(feed.isShowingInterstitial, isTrue);
+
+        // The card can disappear after a feature flag changes, with no input.
+        showPeopleCard.value = false;
+        await tester.pump();
+        await tester.pump();
+        expect(feed.isShowingInterstitial, isFalse);
+        expect(feed.currentIndex, 0);
+
+        for (var play = 0; play < 8; play++) {
+          await finishPlays(tester, play.isEven ? 0 : 1, 1);
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(activeIndices, hasLength(play + 1));
+        }
+
+        // Nine plays after the initial completion must exhaust the budget.
+        await finishPlays(tester, 0, 1);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(activeIndices, hasLength(8));
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+        await unmount(tester);
+      });
+    });
 
     testWidgets('Down moves to the next video and Up back', (tester) async {
       await pumpFeed(tester, [_makeVideo(0), _makeVideo(1), _makeVideo(2)]);

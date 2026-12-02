@@ -1194,7 +1194,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 // leading slot. The fullscreen feed sits over playing
                 // video so a small icon hit-target is easy to miss.
                 expandLeadingHitArea: true,
-                customActions: [FeedSettingsMenu(video: state.currentVideo)],
+                customActions: [
+                  FeedSettingsMenu(
+                    video: state.currentVideo,
+                    onInteraction: () => _feedVideosKey.currentState
+                        ?.recordPlaybackInteraction(),
+                  ),
+                ],
                 style: appBarStyle,
               );
 

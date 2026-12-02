@@ -1707,16 +1707,47 @@ class DivineVideoPlayerInstanceTest {
         instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
         instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
         every { mockPlayer.playerError } returns null
+        every { mockPlayer.playWhenReady } returns true
         every { mockPlayer.playbackState } returns Player.STATE_ENDED
         states.clear()
 
         listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        every { mockPlayer.playbackState } returns Player.STATE_BUFFERING
+        listener.onPlaybackStateChanged(Player.STATE_BUFFERING)
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        listener.onPlaybackStateChanged(Player.STATE_READY)
 
         verify { mockPlayer.seekTo(0, 0L) }
-        // A repeating player never reports the clip complete; neither may this.
+        val updates = states.filterIsInstance<Map<*, *>>()
+        // Keep the normal buffering status and mark only the natural restart.
+        assertEquals(listOf("buffering", "buffering", "playing"), updates.map { it["status"] })
+        assertEquals(listOf(true, null, null), updates.map { it["didCompleteLoop"] })
+    }
+
+    @Test
+    fun `seeking to the end of an HLS clip does not report a completed lap`() {
+        val listener = capturePlayerListener()
+        val completions = mutableListOf<Any>()
+        val sink = mockk<EventChannel.EventSink>(relaxed = true)
+        every { sink.success(capture(completions)) } just runs
+        instance.onListen(null, sink)
+        instance.onMethodCall(hlsSetClipsCall(), mockk(relaxed = true))
+        instance.onMethodCall(loopingCall(looping = true), mockk(relaxed = true))
+        every { mockPlayer.playWhenReady } returns true
+        every { mockPlayer.playbackState } returns Player.STATE_READY
+        instance.onMethodCall(
+            MethodCall("seekTo", mapOf("positionMs" to 6000)),
+            mockk(relaxed = true),
+        )
+        every { mockPlayer.playbackState } returns Player.STATE_ENDED
+
+        listener.onPlaybackStateChanged(Player.STATE_ENDED)
+        every { mockPlayer.playbackState } returns Player.STATE_BUFFERING
+        listener.onPlaybackStateChanged(Player.STATE_BUFFERING)
+
         assertEquals(
-            emptyList<Any?>(),
-            states.map { (it as Map<*, *>)["status"] }.filter { it == "completed" },
+            emptyList<Map<*, *>>(),
+            completions.filterIsInstance<Map<*, *>>().filter { it["didCompleteLoop"] == true },
         )
     }
 
