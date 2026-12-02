@@ -9749,6 +9749,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectLightning => 'Kilat';
 
   @override
+  String get videoEditorEffectLensFlare => 'Silau kanta';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Lampu polis';
+
+  @override
   String get videoEditorEffectSnow => 'Salji';
 
   @override
@@ -10240,6 +10246,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Dakwat kedua';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Lampu kiri';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Lampu kanan';
 
   @override
   String get videoEditorEffectSettingColors => 'Warna';

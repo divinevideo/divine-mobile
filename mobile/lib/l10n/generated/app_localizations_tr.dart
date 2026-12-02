@@ -9665,6 +9665,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectLightning => 'Şimşek';
 
   @override
+  String get videoEditorEffectLensFlare => 'Lens parlaması';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Polis ışıkları';
+
+  @override
   String get videoEditorEffectSnow => 'Kar';
 
   @override
@@ -10155,6 +10161,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'İkinci mürekkep';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Sol ışık';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Sağ ışık';
 
   @override
   String get videoEditorEffectSettingColors => 'Renkler';

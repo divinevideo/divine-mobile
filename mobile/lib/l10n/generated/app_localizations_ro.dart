@@ -9966,6 +9966,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectLightning => 'Fulger';
 
   @override
+  String get videoEditorEffectLensFlare => 'Reflexie de obiectiv';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Girofaruri';
+
+  @override
   String get videoEditorEffectSnow => 'Zăpadă';
 
   @override
@@ -10458,6 +10464,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'A doua cerneală';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Lumina din stânga';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Lumina din dreapta';
 
   @override
   String get videoEditorEffectSettingColors => 'Culori';

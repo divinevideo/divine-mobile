@@ -9836,6 +9836,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectLightning => 'Мълния';
 
   @override
+  String get videoEditorEffectLensFlare => 'Отблясък от обектива';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Полицейски светлини';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
@@ -10328,6 +10334,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Второ мастило';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Лява светлина';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Дясна светлина';
 
   @override
   String get videoEditorEffectSettingColors => 'Цветове';

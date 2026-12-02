@@ -143,6 +143,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       discoVideoEffectId => _discoSettings,
       laserVideoEffectId => _laserSettings,
       lightningVideoEffectId => _lightningSettings,
+      lensFlareVideoEffectId => _lensFlareSettings,
+      policeLightsVideoEffectId => _policeLightsSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -747,6 +749,43 @@ const _lightningSettings = <EffectSetting>[
     group: EffectSettingGroup.look,
     defaultColor: 0xFFC7DBFF,
   ),
+];
+
+/// The glow's and the streak's colour (the rings and ghosts keep their
+/// rainbow tints), how large the flare is, and how dim the brightest spot may
+/// be and still flare.
+const _lensFlareSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFD49E,
+  ),
+  _lightSize,
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+];
+
+/// The colour of the light from the left edge and of the one from the right,
+/// red and blue unless the user picks others, and how far they reach in.
+const _policeLightsSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.leftLight,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF1F1F,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color2,
+    label: EffectSettingLabel.rightLight,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1F4FFF,
+  ),
+  _lightSize,
 ];
 
 /// Every kind of particle: how large, how fast they fall or rise, and how

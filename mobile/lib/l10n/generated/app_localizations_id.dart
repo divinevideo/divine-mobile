@@ -9653,6 +9653,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectLightning => 'Petir';
 
   @override
+  String get videoEditorEffectLensFlare => 'Kilau lensa';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Lampu polisi';
+
+  @override
   String get videoEditorEffectSnow => 'Salju';
 
   @override
@@ -10143,6 +10149,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Tinta kedua';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Lampu kiri';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Lampu kanan';
 
   @override
   String get videoEditorEffectSettingColors => 'Warna';

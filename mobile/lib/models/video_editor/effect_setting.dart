@@ -62,6 +62,8 @@ enum EffectSettingLabel {
   shadow,
   firstInk,
   secondInk,
+  leftLight,
+  rightLight,
   colors,
   delay,
   frequency,

@@ -229,6 +229,8 @@ String effectSettingLabel(
   EffectSettingLabel.shadow => l10n.videoEditorEffectSettingShadow,
   EffectSettingLabel.firstInk => l10n.videoEditorEffectSettingFirstInk,
   EffectSettingLabel.secondInk => l10n.videoEditorEffectSettingSecondInk,
+  EffectSettingLabel.leftLight => l10n.videoEditorEffectSettingLeftLight,
+  EffectSettingLabel.rightLight => l10n.videoEditorEffectSettingRightLight,
   EffectSettingLabel.colors => l10n.videoEditorEffectSettingColors,
   EffectSettingLabel.originalColors =>
     l10n.videoEditorEffectSettingOriginalColors,

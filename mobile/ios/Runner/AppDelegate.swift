@@ -32,6 +32,8 @@ extension FlutterError: @retroactive Error {}
     DiscoVideoEffect.register()
     LaserVideoEffect.register()
     LightningVideoEffect.register()
+    LensFlareVideoEffect.register()
+    PoliceLightsVideoEffect.register()
     ParticlesVideoEffect.register()
     TiltShiftVideoEffect.register()
     SwirlVideoEffect.register()

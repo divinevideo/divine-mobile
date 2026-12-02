@@ -9748,6 +9748,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectLightning => 'بجلی';
 
   @override
+  String get videoEditorEffectLensFlare => 'لینز فلیئر';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'پولیس لائٹس';
+
+  @override
   String get videoEditorEffectSnow => 'برف';
 
   @override
@@ -10240,6 +10246,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'دوسری سیاہی';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'بائیں روشنی';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'دائیں روشنی';
 
   @override
   String get videoEditorEffectSettingColors => 'رنگ';

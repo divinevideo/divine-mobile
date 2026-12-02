@@ -16329,6 +16329,18 @@ abstract class AppLocalizations {
   /// **'Lightning'**
   String get videoEditorEffectLightning;
 
+  /// Name of a video effect: a lens flare with a glow, rings and a streak sits on the brightest spot of the picture and follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Lens flare'**
+  String get videoEditorEffectLensFlare;
+
+  /// Name of a video effect: red and blue light, like the flashing lights on a police car, washes in from the left and the right edge of the picture in turn.
+  ///
+  /// In en, this message translates to:
+  /// **'Police lights'**
+  String get videoEditorEffectPoliceLights;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:
@@ -17288,6 +17300,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Second ink'**
   String get videoEditorEffectSettingSecondInk;
+
+  /// Label of a colour picker in the police lights effect's settings: the colour of the light that washes in from the left edge of the picture (red by default).
+  ///
+  /// In en, this message translates to:
+  /// **'Left light'**
+  String get videoEditorEffectSettingLeftLight;
+
+  /// Label of a colour picker in the police lights effect's settings: the colour of the light that washes in from the right edge of the picture (blue by default).
+  ///
+  /// In en, this message translates to:
+  /// **'Right light'**
+  String get videoEditorEffectSettingRightLight;
 
   /// Label over a row of options in a video effect's settings: whether the effect keeps the picture's own colours or draws in one colour.
   ///

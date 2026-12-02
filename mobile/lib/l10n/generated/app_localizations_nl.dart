@@ -9796,6 +9796,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectLightning => 'Bliksem';
 
   @override
+  String get videoEditorEffectLensFlare => 'Lensflare';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Zwaailichten';
+
+  @override
   String get videoEditorEffectSnow => 'Sneeuw';
 
   @override
@@ -10286,6 +10292,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Tweede inkt';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Linkerlicht';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Rechterlicht';
 
   @override
   String get videoEditorEffectSettingColors => 'Kleuren';

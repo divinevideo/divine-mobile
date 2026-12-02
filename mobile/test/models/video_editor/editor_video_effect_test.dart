@@ -404,6 +404,47 @@ void main() {
     });
   });
 
+  group('withoutExclusiveOverlaps with the police lights', () {
+    Duration s(num seconds) => Duration(milliseconds: (seconds * 1000).round());
+
+    test('cuts lightning out of the window of the police lights, and leaves '
+        'the lens flare alone', () {
+      final result = withoutExclusiveOverlaps(
+        [
+          EditorVideoEffect.of(
+            id: 'lightning',
+            type: EditorEffectType.lightning,
+            intensity: 0.4,
+          ),
+          EditorVideoEffect.of(
+            id: 'police',
+            type: EditorEffectType.policeLights,
+            intensity: 0.7,
+            startTime: s(1),
+            endTime: s(3),
+          ),
+          EditorVideoEffect.of(
+            id: 'flare',
+            type: EditorEffectType.lensFlare,
+            intensity: 0.7,
+          ),
+        ],
+        keepId: 'police',
+        createId: () => 'piece',
+      );
+
+      expect(
+        [for (final e in result!) (e.id, e.startTime, e.endTime)],
+        [
+          ('lightning', Duration.zero, s(1)),
+          ('piece', s(3), null),
+          ('police', s(1), s(3)),
+          ('flare', null, null),
+        ],
+      );
+    });
+  });
+
   group('requiredContentLabelsForEffects', () {
     test('requires the flashing lights warning for a flashing effect', () {
       expect(
@@ -455,6 +496,30 @@ void main() {
           ],
         ),
         {ContentLabel.flashingLights},
+      );
+    });
+
+    test('requires the flashing lights warning for the police lights, but not '
+        'for the lens flare', () {
+      CustomVideoEffect custom(EditorEffectType type) => EditorVideoEffect.of(
+        id: type.name,
+        type: type,
+        intensity: 0.5,
+      ).custom!;
+
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: [custom(EditorEffectType.policeLights)],
+        ),
+        {ContentLabel.flashingLights},
+      );
+      expect(
+        requiredContentLabelsForEffects(
+          const [],
+          customEffects: [custom(EditorEffectType.lensFlare)],
+        ),
+        isEmpty,
       );
     });
 
@@ -1659,6 +1724,87 @@ void main() {
         expect(params?[HitTimingSettings.hitParam], 2000000);
       });
 
+      group('police lights', () {
+        CustomVideoEffect police({
+          Duration? start,
+          Duration? end,
+          bool onBeat = false,
+        }) => EditorVideoEffect.of(
+          id: 'police',
+          type: EditorEffectType.policeLights,
+          intensity: 0.7,
+          startTime: start,
+          endTime: end,
+          onBeat: onBeat,
+        ).custom!;
+
+        test('strike at the start of their window and then every half '
+            'second', () {
+          final effect = police(start: ms(1000), end: ms(3200));
+
+          expect(flashStrikesOnOutput([effect], plain)[effect], [
+            ms(1000),
+            ms(1500),
+            ms(2000),
+            ms(2500),
+            ms(3000),
+          ]);
+        });
+
+        test('leave room for a flash transition within three flashes a '
+            'second', () {
+          // A 200 ms flash between the two 3 s clips starts at 2.87 s.
+          final map = TransitionTimelineMap.fromClips([
+            clip(
+              'a',
+              transition: const ClipTransition(
+                type: ClipTransitionType.flash,
+                duration: Duration(milliseconds: 200),
+              ),
+            ),
+            clip('b'),
+          ]);
+          final effect = police();
+
+          final alone = flashStrikesOnOutput([effect], plain)[effect]!;
+          final beside = flashStrikesOnOutput([effect], map)[effect]!;
+
+          expect(alone, hasLength(12));
+          expect(mostFlashesPerSecondWith(alone, plain), 2);
+          expect(beside, alone);
+          expect(mostFlashesPerSecondWith(beside, map), 3);
+        });
+
+        test('strike on the beats in their window, skipping those under a '
+            'third of a second after the one before', () {
+          final effect = police(onBeat: true);
+
+          expect(
+            flashStrikesOnOutput(
+              [effect],
+              plain,
+              beats: [ms(500), ms(700), ms(1000), ms(1400), ms(1600)],
+            )[effect],
+            [ms(500), ms(1000), ms(1400)],
+          );
+        });
+
+        test('hand the renderer their strikes, without bolts', () {
+          final params = customVideoEffectRenderParams(
+            police(start: ms(1000), end: ms(2200)),
+            plain,
+            const [],
+          );
+
+          expect(params?[EditorVideoEffect.strikesParam], [
+            0,
+            500000,
+            1000000,
+          ]);
+          expect(params, isNot(contains(EditorVideoEffect.boltsParam)));
+        });
+      });
+
       test('is left out without a strike in its window', () {
         expect(
           customVideoEffectsOnOutput(
@@ -2136,7 +2282,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(82));
+      expect(custom, hasLength(84));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2151,8 +2297,9 @@ void main() {
     });
 
     test('only the zoom blur, the spin blur, the shockwave, the subwoofer, the '
-        'blasts, the time split, the stutter, the tunnels, disco, laser and '
-        'lightning of the custom effects fire on the beat', () {
+        'blasts, the time split, the stutter, the tunnels, disco, laser, '
+        'lightning and the police lights of the custom effects fire on the '
+        'beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
         EditorEffectType.shockwave,
@@ -2167,6 +2314,7 @@ void main() {
         EditorEffectType.disco,
         EditorEffectType.laser,
         EditorEffectType.lightning,
+        EditorEffectType.policeLights,
       ]) {
         expect(type.supportsOnBeat, isTrue, reason: type.name);
       }
@@ -2185,6 +2333,7 @@ void main() {
         EditorEffectType.timeWarp,
         EditorEffectType.drops,
         EditorEffectType.lightLeak,
+        EditorEffectType.lensFlare,
         EditorEffectType.confetti,
         EditorEffectType.comic,
       ]) {
@@ -2237,6 +2386,17 @@ void main() {
       expect(EditorEffectType.lightning.isFlashing, isTrue);
       expect(EditorEffectType.disco.isFlashing, isFalse);
       expect(EditorEffectType.laser.isFlashing, isFalse);
+    });
+
+    test('counts the police lights as flashing, in the flashing group, but '
+        'not the lens flare', () {
+      expect(EditorEffectType.policeLights.isFlashing, isTrue);
+      expect(
+        EditorEffectType.policeLights.exclusiveGroup,
+        EditorEffectExclusiveGroup.flashing,
+      );
+      expect(EditorEffectType.lensFlare.isFlashing, isFalse);
+      expect(EditorEffectType.lensFlare.exclusiveGroup, isNull);
     });
 
     test('counts the blasts as flashing, but not the shockwave or the '
@@ -2339,7 +2499,8 @@ void main() {
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser and lightning under light, after the light leak', () {
+        'disco, laser, lightning, lens flare and police lights under light, '
+        'after the light leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
         const EditorEffectType.builtIn(VideoEffectType.negativeFlash),
@@ -2354,6 +2515,8 @@ void main() {
         EditorEffectType.disco,
         EditorEffectType.laser,
         EditorEffectType.lightning,
+        EditorEffectType.lensFlare,
+        EditorEffectType.policeLights,
       ]);
     });
 
