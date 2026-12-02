@@ -34,6 +34,10 @@ bool mayHaveLegacyStretchedRendition(VideoEvent video) {
 /// The pre-fix transcoder wrote exactly 1280x720 or 854x480 with square
 /// pixels. A rendition that carries a sample aspect ratio restoring the
 /// source shape is already shown correctly and does not match.
+///
+/// Nothing on the client tells a stretched rendition apart from a correctly
+/// encoded 1280x720 or 854x480 classic whose `dim` is stale and square, so
+/// that video matches too and is squeezed to square.
 bool isLegacyStretchedFrame(
   DivineVideoPlayerState decoded, {
   required bool mayHaveLegacyStretch,
@@ -47,7 +51,9 @@ bool isLegacyStretchedFrame(
 /// A legacy stretched rendition (see [isLegacyStretchedFrame]) is laid out
 /// square, which scales the stretch baked into its pixels back to the
 /// classic's original geometry. Every other video keeps its decoded ratio,
-/// so a stale `dim` on a correctly encoded file changes nothing.
+/// so a stale `dim` on a correctly encoded file changes nothing, except on
+/// the classic that [isLegacyStretchedFrame] cannot tell apart from a
+/// stretched rendition.
 double displayAspectRatio(
   DivineVideoPlayerState decoded, {
   required bool mayHaveLegacyStretch,
