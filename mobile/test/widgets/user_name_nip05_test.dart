@@ -14,7 +14,7 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/widgets/user_name.dart';
 
 Finder _specialCheckmark() => find.byWidgetPredicate(
-  (w) => w is DivineIcon && w.icon == DivineIconName.check,
+  (w) => w is ShadowedDivineIcon && w.icon == DivineIconName.check,
 );
 
 void main() {

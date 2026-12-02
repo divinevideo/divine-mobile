@@ -262,10 +262,10 @@ void main() {
         await tester.pumpWidget(buildTestWidget(video: video));
         await tester.pumpAndSettle();
 
-        final divineIcons = tester.widgetList<DivineIcon>(
+        final divineIcons = tester.widgetList<ShadowedDivineIcon>(
           find.descendant(
             of: find.byType(AudioAttributionRow),
-            matching: find.byType(DivineIcon),
+            matching: find.byType(ShadowedDivineIcon),
           ),
         );
         final musicNoteIcon = divineIcons.firstWhere(
@@ -368,10 +368,10 @@ void main() {
         await tester.pumpWidget(buildTestWidget(video: video));
         await tester.pumpAndSettle();
 
-        final divineIcons = tester.widgetList<DivineIcon>(
+        final divineIcons = tester.widgetList<ShadowedDivineIcon>(
           find.descendant(
             of: find.byType(AudioAttributionRow),
-            matching: find.byType(DivineIcon),
+            matching: find.byType(ShadowedDivineIcon),
           ),
         );
         expect(
@@ -553,10 +553,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final divineIcons = tester.widgetList<DivineIcon>(
+        final divineIcons = tester.widgetList<ShadowedDivineIcon>(
           find.descendant(
             of: find.byType(AudioAttributionRow),
-            matching: find.byType(DivineIcon),
+            matching: find.byType(ShadowedDivineIcon),
           ),
         );
         expect(
@@ -594,10 +594,10 @@ void main() {
 
         // After settling, should show music note icon (either skeleton or loaded)
         await tester.pumpAndSettle();
-        final divineIcons = tester.widgetList<DivineIcon>(
+        final divineIcons = tester.widgetList<ShadowedDivineIcon>(
           find.descendant(
             of: find.byType(AudioAttributionRow),
-            matching: find.byType(DivineIcon),
+            matching: find.byType(ShadowedDivineIcon),
           ),
         );
         expect(
