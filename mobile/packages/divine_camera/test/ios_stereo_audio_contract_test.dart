@@ -77,9 +77,18 @@ void main() {
 
       test('never overrides the routed input', () {
         // setPreferredInput would pull the recording off an external
-        // microphone the user plugged in on purpose.
-        expect(stereoSource, isNot(contains('setPreferredInput(')));
-        expect(controllerSource, isNot(contains('setPreferredInput(')));
+        // microphone the user plugged in on purpose. The microphone picker
+        // is the one caller: it routes to the mic the user chose, and with
+        // no choice it passes nil, which hands the pick back to iOS.
+        const call = 'setPreferredInput(';
+        const pickerSignature = 'private func applyPreferredInput(';
+        final picker = declarationAt(controllerSource, pickerSignature);
+        expect(stereoSource, isNot(contains(call)));
+        expect(picker, contains('try session.$call'));
+        expect(
+          controllerSource.replaceFirst(picker, ''),
+          isNot(contains(call)),
+        );
       });
 
       test('falls back to mono when the system refuses stereo', () {
