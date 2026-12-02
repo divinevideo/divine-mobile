@@ -1,5 +1,6 @@
 // ABOUTME: Tests putting a curated list's resolved videos back into the
-// ABOUTME: list's own order, by event id and by author and d-tag.
+// ABOUTME: list's own order, by event id and by author and d-tag, and
+// ABOUTME: picking out and numbering the episodes of a series.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';

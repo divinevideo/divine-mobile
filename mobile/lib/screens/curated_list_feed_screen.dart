@@ -86,8 +86,9 @@ class CuratedListFeedScreen extends ConsumerStatefulWidget {
   /// parameter asks; null opens the grid.
   ///
   /// It is a position in the list, not in the videos that resolved, so it
-  /// waits for that video. When that video, or that position, does not exist,
-  /// the screen stays on the grid rather than playing another one.
+  /// waits for that video. The screen stays on the grid rather than playing
+  /// another one when that video, or that position, does not exist, or when
+  /// the list is a series and that video is not one of its episodes.
   final int? initialListIndex;
 
   @override
@@ -156,10 +157,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
 
-    // Managing posts needs loaded, non-empty content: an empty list has
-    // nothing to remove and an error view has no posts to manage. [videos]
-    // is null on an error even when the AsyncValue kept a previous value,
-    // because the body routes it to the error view regardless.
+    // Managing posts needs posts on screen to remove. [videos] is empty for a
+    // series none of whose loaded videos is an episode, and null on an error,
+    // even when the AsyncValue kept earlier posts: that null empties the grid,
+    // so the body shows its error view instead of those posts.
     final canManagePosts = videos?.isNotEmpty ?? false;
 
     final serviceAsync = ref.watch(curatedListsStateProvider);

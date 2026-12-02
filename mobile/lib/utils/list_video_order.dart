@@ -1,5 +1,6 @@
 // ABOUTME: Puts the videos a curated list resolved back into the list's own
-// ABOUTME: order, whatever order the cache and relays returned them in.
+// ABOUTME: order, whatever order the cache and relays returned them in, and
+// ABOUTME: picks out and numbers the episodes of a series among them.
 
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
@@ -135,8 +136,10 @@ class ListVideoOrder {
 
   /// The episodes of [series] among [videos], in the order given.
   ///
-  /// Every video in a series is an episode, so anything else the list names,
-  /// such as another creator's video, is left out.
+  /// Expects a series. Keeps only the videos whose address is among
+  /// [CuratedList.seriesEpisodes], so anything else is left out: another
+  /// creator's video, the author's kind-34235 video, and a video the list
+  /// references only by event id.
   static List<VideoEvent> episodesOf(
     CuratedList series,
     List<VideoEvent> videos,
