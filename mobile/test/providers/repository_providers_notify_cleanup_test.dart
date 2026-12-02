@@ -87,6 +87,11 @@ void main() {
       // NostrService initializes the client it already published: the key
       // cache fills, then the session advances to nostrReady.
       cachedKey = owner;
+      expect(
+        container.read(notifySubscriptionsUnfollowCleanupProvider),
+        isNull,
+      );
+
       container
           .read(nostrSessionProvider.notifier)
           .update(
