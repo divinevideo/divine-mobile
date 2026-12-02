@@ -1813,6 +1813,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Poate a fost șters, e în afara razei noastre sau ascuns de setările tale.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Datele tale locale s-au deteriorat';
 
   @override

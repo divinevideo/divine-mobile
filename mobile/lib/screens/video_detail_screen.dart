@@ -25,8 +25,10 @@ import 'package:openvine/repositories/single_video_feed_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/takeover_close_button.dart';
 import 'package:openvine/widgets/tv_static_message_screen.dart';
@@ -239,6 +241,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     ref.watch(blocklistVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
     ref.watch(contentFilterVersionProvider);
+    final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     // Watched, not read: a read leaves the service without a listener once the
     // screen covers the feed, so Riverpod defers its post-sign-in rebuild to
     // the next read — this build — where it schedules a refresh mid-build.
@@ -278,8 +281,24 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             );
           case VideoDetailStatus.ready:
             final video = state.video!;
-            if (videoEventService.shouldHideVideo(video) ||
-                videoEventService.isVideoEventKnownDeleted(video)) {
+            if (videoEventService.isVideoEventKnownDeleted(video)) {
+              return _NotFoundScreen(onClose: () => _handleExit(context));
+            }
+            if (videoEventService.shouldHideVideo(video)) {
+              if (video.pubkey.isNotEmpty &&
+                  blocklistRepository.canUnblock(video.pubkey)) {
+                final profilePath = NostrKeyUtils.isValidKey(video.pubkey)
+                    ? OtherProfileScreen.pathForNpub(
+                        NostrKeyUtils.encodePubKey(video.pubkey),
+                      )
+                    : null;
+                return _BlockedAuthorScreen(
+                  onClose: () => _handleExit(context),
+                  onViewProfile: profilePath == null
+                      ? null
+                      : () => context.push(profilePath),
+                );
+              }
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
             final builder = screen.videoFeedBuilder;
@@ -354,6 +373,30 @@ class _NotFoundScreen extends StatelessWidget {
       sticker: .alert,
       title: context.l10n.videoErrorNotFound,
       description: context.l10n.videoDetailNotFoundBody,
+      onClose: onClose,
+      closeSemanticLabel: context.l10n.videoDetailCloseSemanticLabel,
+    );
+  }
+}
+
+/// Shown when the viewer opened a video from an account they have blocked or
+/// muted, instead of collapsing it into the generic "Video not found" screen.
+class _BlockedAuthorScreen extends StatelessWidget {
+  const _BlockedAuthorScreen({required this.onClose, this.onViewProfile});
+
+  final VoidCallback onClose;
+  final VoidCallback? onViewProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    return TvStaticMessageScreen(
+      sticker: .blocked,
+      title: context.l10n.videoDetailBlockedAuthorTitle,
+      description: context.l10n.videoDetailBlockedAuthorBody,
+      actionLabel: onViewProfile == null
+          ? null
+          : context.l10n.videoDetailBlockedAuthorViewProfile,
+      onAction: onViewProfile,
       onClose: onClose,
       closeSemanticLabel: context.l10n.videoDetailCloseSemanticLabel,
     );
