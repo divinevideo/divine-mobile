@@ -161,5 +161,42 @@ void main() {
       );
       expect(container.read(nostrServiceProvider).publicKey, isEmpty);
     });
+
+    test(
+      'withdraws the owner while a queued login is still dialling',
+      () async {
+        when(() => auth.currentIdentity).thenReturn(null);
+        when(() => auth.currentPublicKeyHex).thenReturn(null);
+        final container = createContainer()..read(nostrServiceProvider);
+        await pumpEventQueue();
+
+        final identityA = identity(pubkeyA);
+        when(() => auth.currentIdentity).thenReturn(identityA);
+        when(() => auth.currentPublicKeyHex).thenReturn(pubkeyA);
+        authStream.add(AuthState.authenticated);
+        await pumpEventQueue();
+        expect(
+          container.read(nostrSessionProvider).signedInPubkey,
+          equals(pubkeyA),
+        );
+
+        when(() => auth.currentIdentity).thenReturn(null);
+        when(() => auth.currentPublicKeyHex).thenReturn(null);
+        authStream.add(AuthState.unauthenticated);
+        await pumpEventQueue();
+
+        // The login handler is still awaiting relays, so the queued sign-out
+        // has not run yet; the session must not name the departing owner.
+        expect(dialling.isCompleted, isFalse);
+        expect(container.read(nostrSessionProvider).signedInPubkey, isNull);
+
+        dialling.complete();
+        await pumpEventQueue();
+        expect(
+          container.read(nostrSessionProvider).phase,
+          NostrSessionPhase.signedOut,
+        );
+      },
+    );
   });
 }

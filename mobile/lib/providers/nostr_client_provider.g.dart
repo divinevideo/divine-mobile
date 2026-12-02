@@ -109,7 +109,7 @@ final class NostrServiceProvider
   }
 }
 
-String _$nostrServiceHash() => r'dcffa6f03b3a4c14d2ce4f7f3006e9092633b3da';
+String _$nostrServiceHash() => r'9802ac3999e7efe72ab11dde9531c31370100f6c';
 
 /// Core Nostr service via NostrClient for relay communication
 /// Uses a Notifier to react to auth state changes and recreate the client

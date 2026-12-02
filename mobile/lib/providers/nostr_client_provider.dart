@@ -581,7 +581,23 @@ class NostrService extends _$NostrService {
   }
 
   void _enqueueAuthStateChanged(AuthState newState) {
+    _withdrawOwnerOnIdentityLoss();
     _enqueueClientLifecycleMutation(() => _onAuthStateChanged(newState));
+  }
+
+  /// Stops naming the departing owner as soon as auth drops the identity.
+  ///
+  /// The queued handler may sit behind a login still dialling relays, and
+  /// readers decide "is this mine" from [NostrSessionReadiness.signedInPubkey]
+  /// in the meantime. That login cannot mark the session ready afterwards:
+  /// [_isCurrentClientForPubkey] requires the identity to still match.
+  void _withdrawOwnerOnIdentityLoss() {
+    if (ref.read(authServiceProvider).currentIdentity != null) return;
+    final owner = ref.read(nostrSessionProvider).signedInPubkey;
+    if (owner == null) return;
+    ref
+        .read(nostrSessionProvider.notifier)
+        .update(NostrSessionReadiness.tearingDown(pubkey: owner));
   }
 
   void _enqueueClientLifecycleMutation(Future<void> Function() mutation) {
