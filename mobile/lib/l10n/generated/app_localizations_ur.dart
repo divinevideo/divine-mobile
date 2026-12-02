@@ -2228,6 +2228,60 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get videoMetadataSeriesLabel => 'سیریز';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'سیریز منتخب کریں';
+
+  @override
+  String get videoMetadataSeriesNone => 'کوئی نہیں';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · قسط $episode کے طور پر پوسٹ ہوگی';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'بلا عنوان سیریز';
+
+  @override
+  String get videoSeriesPickerTitle => 'سیریز میں شامل کریں';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اقساط',
+      one: '$count قسط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'یہ ویڈیو قسط $episode بنے گی';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'قسط $episode بنے گی';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'کوئی سیریز نہیں';
+
+  @override
+  String get videoSeriesNewSeries => 'نئی سیریز';
+
+  @override
+  String get videoSeriesNameLabel => 'سیریز کا نام';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

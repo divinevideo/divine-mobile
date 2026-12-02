@@ -37,7 +37,7 @@ import 'package:openvine/utils/inspired_by_tags.dart';
 import 'package:openvine/utils/newest_video_revision.dart';
 import 'package:openvine/utils/nostr_replacement_timestamp.dart';
 import 'package:openvine/utils/sound_reuse_source.dart';
-import 'package:poll_repository/poll_repository.dart' show Poll, PollKind;
+import 'package:poll_repository/poll_repository.dart' show Poll;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart'
     show CalendarEvent, RsvpException, RsvpRepository, RsvpRestrictedException;
@@ -238,6 +238,7 @@ class VideoEventPublisher {
     String? inspiredByRelayUrl,
     List<String> inspiredByNpubs = const [],
     List<ClipSourceCredit> clipSourceCredits = const [],
+    String? seriesCoordinate,
     AudioEvent? selectedAudio,
     List<AudioEvent> creditedSounds = const [],
     AudioShareAttribution? audioShareAttribution,
@@ -277,6 +278,7 @@ class VideoEventPublisher {
       inspiredByRelayUrl: inspiredByRelayUrl,
       inspiredByNpubs: inspiredByNpubs,
       clipSourceCredits: clipSourceCredits,
+      seriesCoordinate: seriesCoordinate,
       selectedAudio: selectedAudio,
       creditedSounds: creditedSounds,
       audioShareAttribution: audioShareAttribution,
@@ -350,6 +352,7 @@ class VideoEventPublisher {
     String? inspiredByRelayUrl,
     List<String> inspiredByNpubs = const [],
     List<ClipSourceCredit> clipSourceCredits = const [],
+    String? seriesCoordinate,
     AudioEvent? selectedAudio,
     List<AudioEvent> creditedSounds = const [],
     AudioShareAttribution? audioShareAttribution,
@@ -407,6 +410,7 @@ class VideoEventPublisher {
       inspiredByRelayUrl: inspiredByRelayUrl,
       inspiredByNpubs: inspiredByNpubs,
       clipSourceCredits: clipSourceCredits,
+      seriesCoordinate: seriesCoordinate,
       selectedAudio: selectedAudio,
       creditedSounds: creditedSounds,
       audioShareAttribution: audioShareAttribution,
@@ -456,6 +460,7 @@ class VideoEventPublisher {
     required String? inspiredByRelayUrl,
     required List<String> inspiredByNpubs,
     required List<ClipSourceCredit> clipSourceCredits,
+    required String? seriesCoordinate,
     required AudioEvent? selectedAudio,
     required List<AudioEvent> creditedSounds,
     required AudioShareAttribution? audioShareAttribution,
@@ -553,6 +558,7 @@ class VideoEventPublisher {
         clipSourceCredits: clipSourceCredits,
       );
       addVideoLinkTags(tags, linkUrls);
+      addVideoSeriesTag(tags, seriesCoordinate);
       // A poll or RSVP sticker's tag needs its poll's id or its calendar
       // event's address; it is added once that is out, just before the video
       // is signed.
@@ -951,7 +957,7 @@ class VideoEventPublisher {
         .where((region) => region.kind.isPoll)
         .firstOrNull;
     if (pollRegion == null) return const [];
-    if (poll == null || _stickerKindOf(poll.kind) != pollRegion.kind) {
+    if (poll == null || videoStickerKindOf(poll.kind) != pollRegion.kind) {
       Log.warning(
         'Dropping a ${pollRegion.kind.name} sticker with no poll to publish',
         name: _logName,
@@ -1004,12 +1010,6 @@ class VideoEventPublisher {
     );
     return [rsvpRegion.withTarget(address)];
   }
-
-  static VideoStickerKind _stickerKindOf(PollKind kind) => switch (kind) {
-    PollKind.poll => VideoStickerKind.poll,
-    PollKind.quiz => VideoStickerKind.quiz,
-    PollKind.slider => VideoStickerKind.slider,
-  };
 
   /// Signs [poll] through [authService] and publishes it, its votes expected
   /// on the trusted relay; the id of its event.

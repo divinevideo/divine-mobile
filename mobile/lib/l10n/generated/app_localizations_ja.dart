@@ -2058,6 +2058,58 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get videoMetadataSeriesLabel => 'シリーズ';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'シリーズを選択';
+
+  @override
+  String get videoMetadataSeriesNone => 'なし';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · 第$episode話として投稿';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => '無題のシリーズ';
+
+  @override
+  String get videoSeriesPickerTitle => 'シリーズに追加';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count話',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'この動画は第$episode話になります';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return '第$episode話になります';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'シリーズなし';
+
+  @override
+  String get videoSeriesNewSeries => '新しいシリーズ';
+
+  @override
+  String get videoSeriesNameLabel => 'シリーズ名';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

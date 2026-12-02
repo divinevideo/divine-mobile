@@ -19,6 +19,7 @@ import 'package:models/models.dart'
         VideoEvent;
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
@@ -35,6 +36,7 @@ import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -44,6 +46,7 @@ import 'package:openvine/providers/editor_background_work.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
@@ -164,6 +167,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   Timer? _autosaveTimer;
+
+  /// The creation of the new series a post asked for, while it runs, so a
+  /// second tap on Post waits for it instead of creating another.
+  Future<ExistingVideoSeries?>? _seriesCreation;
 
   /// Clip/thumbnail files an autosave stopped referencing this session.
   ///
@@ -668,6 +675,17 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
+  /// Set the series the post is published into; null publishes it on its
+  /// own (#8105).
+  void setSeriesSelection(VideoSeriesSelection? selection) {
+    if (state.seriesSelection == selection) return;
+    state = state.copyWith(
+      seriesSelection: selection,
+      clearSeriesSelection: selection == null,
+    );
+    triggerAutosave();
+  }
+
   /// Set NIP-32 content warning labels for the current video.
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set<ContentLabel>.of(labels));
@@ -918,6 +936,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       videoReplyContext: ref.read(videoReplyContextProvider),
       challengeContext: _challengeContext,
       shareReplyToFeed: state.shareReplyToFeed,
+      seriesSelection: state.seriesSelection,
     );
   }
 
@@ -1547,6 +1566,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       expiration: VideoMetadataExpiration.fromDuration(draft.expireTime),
       scheduledAt: restoredScheduledAt,
       clearScheduledAt: restoredScheduledAt == null,
+      seriesSelection: draft.seriesSelection,
+      clearSeriesSelection: draft.seriesSelection == null,
       editorStateHistory: draft.editorStateHistory,
       editorEditingParameters: completeParametersFromDraftMap(
         draft.editorEditingParameters,
@@ -2185,8 +2206,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Publish the video to the Nostr network.
   ///
   /// Requires [VideoEditorProviderState.finalRenderedClip] to be available.
-  /// Throws [StateError] if no rendered clip exists or the state is not
-  /// [VideoEditorProviderState.isValidToPost].
+  /// A new series the post asks for is created first, and the post then
+  /// points at it, so trying again never creates a second one (#8105).
+  ///
+  /// Throws:
+  ///
+  /// * [StateError] if no rendered clip exists or the state is not
+  ///   [VideoEditorProviderState.isValidToPost].
+  /// * [VideoSeriesNotCreatedException] if the new series could not be
+  ///   created. Nothing was published.
   Future<void> postVideo(BuildContext context) async {
     if (state.finalRenderedClip == null) {
       Log.error(
@@ -2219,6 +2247,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
+    await createRequestedSeries();
+    if (!context.mounted) return;
+
     Log.info(
       '📤 Starting video publish',
       name: 'VideoEditorNotifier',
@@ -2228,6 +2259,24 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     await ref
         .read(videoPublishProvider.notifier)
         .publishVideo(context, getActiveDraft());
+  }
+
+  /// Creates the new series the post asks for, if any, then points the post
+  /// and its autosave at it, so trying again never creates a second one
+  /// (#8105). A tap while it runs waits for the same creation.
+  ///
+  /// Throws [VideoSeriesNotCreatedException] if it was not created.
+  Future<void> createRequestedSeries() async {
+    final requested = state.seriesSelection;
+    if (requested is! NewVideoSeries) return;
+    final created = await (_seriesCreation ??= ref
+        .read(createSeriesForPublishProvider)(requested)
+        .whenComplete(() => _seriesCreation = null));
+    if (created == null || !ref.mounted) {
+      throw const VideoSeriesNotCreatedException();
+    }
+    setSeriesSelection(created);
+    await flushPendingAutosave();
   }
 
   // === PRIVATE HELPERS ===

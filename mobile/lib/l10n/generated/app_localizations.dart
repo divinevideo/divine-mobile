@@ -3749,6 +3749,84 @@ abstract class AppLocalizations {
   /// **'Episode {episode}'**
   String videoSeriesEpisodeBadgeSemanticLabel(String episode);
 
+  /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t create your series. Check your connection and try again.'**
+  String get videoSeriesNotCreated;
+
+  /// Label of the field on a new post's details screen that picks the series the video is posted into.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get videoMetadataSeriesLabel;
+
+  /// Screen reader label of the Series field on the post details screen; a tap opens the sheet that picks the series.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a series'**
+  String get videoMetadataSelectSeriesSemanticLabel;
+
+  /// Value of the Series field when the video is posted on its own, in no series.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get videoMetadataSeriesNone;
+
+  /// Value of the Series field: the series' name, then which episode the video becomes, such as 'Meet the neighbors · posts as Ep 13'. episode is an already formatted number; Ep abbreviates Episode.
+  ///
+  /// In en, this message translates to:
+  /// **'{seriesName} · posts as Ep {episode}'**
+  String videoMetadataSeriesValue(String seriesName, String episode);
+
+  /// Stands in for the name of a series whose name is not known yet, in the Series field.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled series'**
+  String get videoMetadataSeriesUnnamed;
+
+  /// Title of the sheet that picks the series a new video is posted into.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to series'**
+  String get videoSeriesPickerTitle;
+
+  /// How many episodes a series has, on its row in the sheet that picks the series a new video goes into.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} episode} other{{count} episodes}}'**
+  String videoSeriesPickerEpisodeCount(int count);
+
+  /// On the picked row of the series sheet, after the episode count: which episode the video being posted becomes, such as 'this video becomes Ep 13'. episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'this video becomes Ep {episode}'**
+  String videoSeriesPickerBecomesEpisode(String episode);
+
+  /// On a row of the series sheet that is not picked, after the episode count: which episode the video being posted would become there, such as 'would be Ep 32'. episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'would be Ep {episode}'**
+  String videoSeriesPickerWouldBeEpisode(String episode);
+
+  /// Row of the series sheet that posts the video on its own, in no series.
+  ///
+  /// In en, this message translates to:
+  /// **'No series'**
+  String get videoSeriesPickerNoSeries;
+
+  /// Button on the series sheet, and title of the form it opens, that start a new series for the video being posted.
+  ///
+  /// In en, this message translates to:
+  /// **'New series'**
+  String get videoSeriesNewSeries;
+
+  /// Label of the name field in the New series form.
+  ///
+  /// In en, this message translates to:
+  /// **'Series name'**
+  String get videoSeriesNameLabel;
+
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
   /// In en, this message translates to:

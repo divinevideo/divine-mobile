@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
+import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
 
 /// Bottom bar with "Save for Later" and "Post" buttons for video metadata.
 ///
@@ -16,10 +18,23 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
   const VideoMetadataClassicBottomBar({super.key});
 
   Future<void> _onPost(BuildContext context, WidgetRef ref) async {
-    await saveToGallery(context, ref);
-    if (!context.mounted) return;
+    final notifier = ref.read(videoEditorProvider.notifier);
+    try {
+      // A new series is created before the gallery copy, so a retry after
+      // it failed does not copy the video twice.
+      await notifier.createRequestedSeries();
+      if (!context.mounted) return;
+      await saveToGallery(context, ref);
+      if (!context.mounted) return;
 
-    await ref.read(videoEditorProvider.notifier).postVideo(context);
+      await notifier.postVideo(context);
+    } on VideoSeriesNotCreatedException {
+      if (!context.mounted) return;
+      showVideoSeriesNotCreatedSnackBar(
+        context,
+        onRetry: () => _onPost(context, ref),
+      );
+    }
   }
 
   @override

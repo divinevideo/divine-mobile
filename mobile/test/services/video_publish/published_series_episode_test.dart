@@ -1,0 +1,151 @@
+// ABOUTME: Tests the series part of a video publish: which series address is
+// ABOUTME: signed into the video, and the append that follows its publish.
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
+
+import '../../helpers/test_pubkeys.dart';
+
+void main() {
+  final creator = testPubkeyFromSeed(1);
+  final series = '30005:$creator:9c1d4e2a-series';
+
+  DivineVideoDraft draft([VideoSeriesSelection? selection]) =>
+      DivineVideoDraft.create(
+        clips: const [],
+        title: 'Episode',
+        description: '',
+        hashtags: const {},
+        selectedApproach: 'video',
+        seriesSelection: selection,
+      );
+
+  group(PublishedSeriesEpisode, () {
+    group('coordinateFor', () {
+      const episode = PublishedSeriesEpisode();
+
+      test('returns null for a video outside any series', () {
+        expect(episode.coordinateFor(draft(), creator), isNull);
+      });
+
+      test('returns the address of a series the publisher owns', () {
+        expect(
+          episode.coordinateFor(draft(ExistingVideoSeries(series)), creator),
+          series,
+        );
+      });
+
+      test('throws for a series another account owns', () {
+        expect(
+          () => episode.coordinateFor(
+            draft(ExistingVideoSeries(series)),
+            testPubkeyFromSeed(2),
+          ),
+          throwsStateError,
+        );
+      });
+
+      test('throws for a new series that was not created yet', () {
+        expect(
+          () => episode.coordinateFor(
+            draft(const NewVideoSeries(name: 'Shower thoughts')),
+            creator,
+          ),
+          throwsStateError,
+        );
+      });
+    });
+
+    group('append', () {
+      late List<(String, String)> appended;
+      late PublishedSeriesEpisode episode;
+
+      setUp(() {
+        appended = [];
+        episode = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async {
+            appended.add((seriesId, coordinate));
+          },
+        );
+      });
+
+      test('appends the published event by its full address', () async {
+        final event = Event(creator, 34236, [
+          ['d', 'episode-d-tag'],
+        ], 'Episode');
+
+        await episode.append(
+          draft(ExistingVideoSeries(series)),
+          event,
+          creator,
+          'upload-video-id',
+        );
+
+        expect(appended, [
+          ('$creator:9c1d4e2a-series', '34236:$creator:episode-d-tag'),
+        ]);
+      });
+
+      test('falls back to the upload when no event came back', () async {
+        await episode.append(
+          draft(ExistingVideoSeries(series)),
+          null,
+          creator,
+          'upload-video-id',
+        );
+
+        expect(appended, [
+          ('$creator:9c1d4e2a-series', '34236:$creator:upload-video-id'),
+        ]);
+      });
+
+      test('appends nothing for a video with no address', () async {
+        await episode.append(
+          draft(ExistingVideoSeries(series)),
+          null,
+          creator,
+          '',
+        );
+
+        expect(appended, isEmpty);
+      });
+
+      test('appends nothing for a video outside any series', () async {
+        await episode.append(draft(), null, creator, 'upload-video-id');
+
+        expect(appended, isEmpty);
+      });
+
+      test('swallows a failed append, since the video is out', () async {
+        final failing = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async => throw StateError('offline'),
+        );
+
+        await expectLater(
+          failing.append(
+            draft(ExistingVideoSeries(series)),
+            null,
+            creator,
+            'upload-video-id',
+          ),
+          completes,
+        );
+      });
+
+      test('does nothing without an append to call', () async {
+        await expectLater(
+          const PublishedSeriesEpisode().append(
+            draft(ExistingVideoSeries(series)),
+            null,
+            creator,
+            'upload-video-id',
+          ),
+          completes,
+        );
+      });
+    });
+  });
+}

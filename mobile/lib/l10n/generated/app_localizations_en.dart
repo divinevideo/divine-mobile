@@ -2231,6 +2231,60 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Couldn\'t create your series. Check your connection and try again.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Series';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Choose a series';
+
+  @override
+  String get videoMetadataSeriesNone => 'None';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · posts as Ep $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Untitled series';
+
+  @override
+  String get videoSeriesPickerTitle => 'Add to series';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episodes',
+      one: '$count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'this video becomes Ep $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'would be Ep $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'No series';
+
+  @override
+  String get videoSeriesNewSeries => 'New series';
+
+  @override
+  String get videoSeriesNameLabel => 'Series name';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

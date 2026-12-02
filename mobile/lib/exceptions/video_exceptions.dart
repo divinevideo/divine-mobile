@@ -110,3 +110,15 @@ class SoundReusePublicationException implements Exception {
   @override
   String toString() => 'SoundReusePublicationException: $message';
 }
+
+/// Exception thrown when the new series a post was to go out in could not be
+/// created (#8105).
+///
+/// Nothing was uploaded or published, so the post can be tried again as it
+/// is. A series no relay accepted is not kept on this device.
+class VideoSeriesNotCreatedException implements Exception {
+  const VideoSeriesNotCreatedException();
+
+  @override
+  String toString() => 'VideoSeriesNotCreatedException';
+}

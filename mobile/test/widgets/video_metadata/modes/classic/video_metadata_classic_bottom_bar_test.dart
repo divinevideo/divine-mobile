@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models;
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -142,6 +143,64 @@ void main() {
       expect(postVideoCalled, isTrue);
     });
 
+    testWidgets('offers a retry when the new series was not created', (
+      tester,
+    ) async {
+      final steps = <String>[];
+      when(() => mockGallerySaveService.saveVideoToGallery(any())).thenAnswer((
+        _,
+      ) async {
+        steps.add('gallery');
+        return const GallerySaveSuccess();
+      });
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => steps.add('post'),
+        onCreateRequestedSeries: () => steps.add('series'),
+        seriesFailures: 1,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      // Nothing is copied or posted while the series does not exist.
+      expect(steps, ['series']);
+      expect(find.text(l10n.videoSeriesNotCreated), findsOneWidget);
+
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pumpAndSettle();
+
+      expect(steps, ['series', 'series', 'gallery', 'post']);
+      expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
+    });
+
     testWidgets('Post button is activatable by a screen reader', (
       tester,
     ) async {
@@ -194,10 +253,28 @@ void main() {
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
-  _MockVideoEditorNotifier(this._state, {this.onPostVideo});
+  _MockVideoEditorNotifier(
+    this._state, {
+    this.onPostVideo,
+    this.onCreateRequestedSeries,
+    this.seriesFailures = 0,
+  });
 
   final VideoEditorProviderState _state;
   final VoidCallback? onPostVideo;
+
+  /// How many more times creating the requested series fails.
+  int seriesFailures;
+  final VoidCallback? onCreateRequestedSeries;
+
+  @override
+  Future<void> createRequestedSeries() async {
+    onCreateRequestedSeries?.call();
+    if (seriesFailures > 0) {
+      seriesFailures--;
+      throw const VideoSeriesNotCreatedException();
+    }
+  }
 
   @override
   VideoEditorProviderState build() => _state;

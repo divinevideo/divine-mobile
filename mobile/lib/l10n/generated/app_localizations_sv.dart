@@ -2224,6 +2224,60 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Serie';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Välj en serie';
+
+  @override
+  String get videoMetadataSeriesNone => 'Ingen';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · publiceras som avsn. $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Namnlös serie';
+
+  @override
+  String get videoSeriesPickerTitle => 'Lägg till i serie';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count avsnitt',
+      one: '$count avsnitt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'den här videon blir avsn. $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'skulle bli avsn. $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Ingen serie';
+
+  @override
+  String get videoSeriesNewSeries => 'Ny serie';
+
+  @override
+  String get videoSeriesNameLabel => 'Seriens namn';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

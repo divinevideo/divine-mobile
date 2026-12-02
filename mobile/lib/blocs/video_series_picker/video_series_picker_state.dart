@@ -1,0 +1,72 @@
+// ABOUTME: State for picking the series a new post goes out in: the creator's
+// ABOUTME: own series, and the pick made on the sheet before it is confirmed.
+
+import 'package:collection/collection.dart';
+import 'package:equatable/equatable.dart';
+import 'package:models/models.dart';
+import 'package:openvine/models/video_series_selection.dart';
+
+/// Whether the creator's series can be offered.
+enum VideoSeriesPickerStatus {
+  /// The creator's series are listed in [VideoSeriesPickerState.series].
+  ready,
+
+  /// The account's lists are not loaded, so no series can be offered.
+  unavailable,
+}
+
+/// The creator's series, and the pick the sheet holds until it is confirmed.
+class VideoSeriesPickerState extends Equatable {
+  const VideoSeriesPickerState({
+    required this.status,
+    this.series = const [],
+    this.pick,
+  });
+
+  final VideoSeriesPickerStatus status;
+
+  /// The creator's own public series, the most recently changed first.
+  final List<CuratedList> series;
+
+  /// What the sheet has picked; null picks no series.
+  final VideoSeriesSelection? pick;
+
+  /// The listed series at [coordinate] (`30005:<pubkey>:<d-tag>`), or null.
+  CuratedList? seriesAt(String coordinate) =>
+      series.firstWhereOrNull((list) => coordinateOf(list) == coordinate);
+
+  /// The name and episode number a post into [selection] would get, or null
+  /// for no series. The name is null for a series whose name is not known.
+  ({String? name, int episode})? postAs(VideoSeriesSelection? selection) =>
+      switch (selection) {
+        null => null,
+        NewVideoSeries(:final name) => (name: name, episode: 1),
+        ExistingVideoSeries(:final coordinate, :final name) => switch (seriesAt(
+          coordinate,
+        )) {
+          final list? => (name: list.name, episode: nextEpisodeIn(list)),
+          null => (name: name, episode: 1),
+        },
+      };
+
+  /// The address of [list], which is a series by its own author.
+  static String coordinateOf(CuratedList list) =>
+      '30005:${list.pubkey}:${list.id}';
+
+  /// The episode number the next video posted into [list] becomes.
+  static int nextEpisodeIn(CuratedList list) => list.seriesEpisodes.length + 1;
+
+  VideoSeriesPickerState copyWith({
+    VideoSeriesPickerStatus? status,
+    List<CuratedList>? series,
+    VideoSeriesSelection? pick,
+    bool clearPick = false,
+  }) => VideoSeriesPickerState(
+    status: status ?? this.status,
+    series: series ?? this.series,
+    pick: clearPick ? null : (pick ?? this.pick),
+  );
+
+  @override
+  List<Object?> get props => [status, series, pick];
+}

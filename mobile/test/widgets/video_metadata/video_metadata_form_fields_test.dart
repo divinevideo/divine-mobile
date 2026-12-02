@@ -8,6 +8,7 @@ import 'package:models/models.dart'
         AudioExternalSource,
         AudioLicenseMetadata,
         ClipSourceCredit,
+        CuratedList,
         VineSound;
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -19,8 +20,10 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_bottom_bar.dart';
@@ -31,6 +34,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_s
 import 'package:openvine/widgets/video_metadata/video_metadata_expiration_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_form_fields.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
 
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -50,8 +54,10 @@ void main() {
       bool enableCollaborators = true,
       bool enableInspiredBy = true,
       bool enableSchedule = true,
+      bool enableSeries = true,
       bool enableIdeas = false,
       bool publishingIdeasEnabled = false,
+      bool videoSeriesEnabled = false,
       VideoReplyContext? replyContext,
       String? collabRoomId,
       List<ClipSourceCredit> clipCredits = const [],
@@ -73,6 +79,10 @@ void main() {
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
           clipManagerProvider.overrideWith(_IdeasClipManager.new),
+          isFeatureEnabledProvider(
+            FeatureFlag.videoSeries,
+          ).overrideWithValue(videoSeriesEnabled),
+          curatedListsStateProvider.overrideWith(_NoListsState.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
           ),
@@ -92,6 +102,7 @@ void main() {
                 enableCollaborators: enableCollaborators,
                 enableInspiredBy: enableInspiredBy,
                 enableSchedule: enableSchedule,
+                enableSeries: enableSeries,
                 enableIdeas: enableIdeas,
               ),
             ),
@@ -141,6 +152,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -174,6 +188,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -249,6 +266,91 @@ void main() {
 
         expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
         expect(gapBetweenExpirationAndCollaborators(tester), equals(16));
+      });
+    });
+
+    group('series tile (#8105)', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const series = ExistingVideoSeries(
+        '30005:$_viewer:series-d-tag',
+        name: 'Road trip',
+      );
+      const replyContext = VideoReplyContext(
+        rootEventId: 'root-id',
+        rootEventKind: 34236,
+        rootAuthorPubkey: 'root-author',
+      );
+
+      testWidgets('stays hidden while the feature is off', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('renders with the feature on', (tester) async {
+        await tester.pumpWidget(buildWidget(videoSeriesEnabled: true));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataSeriesLabel), findsOneWidget);
+      });
+
+      testWidgets('hides when enableSeries is false', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, enableSeries: false),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides for a video reply and a Together post', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, replyContext: replyContext),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+
+        await tester.pumpWidget(
+          buildWidget(videoSeriesEnabled: true, collabRoomId: 'f' * 32),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides while the post has a post time', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            state: VideoEditorProviderState(
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+      });
+
+      testWidgets('hides the post time while the post is in a series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            state: VideoEditorProviderState(seriesSelection: series),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsNothing);
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
+          findsOneWidget,
+        );
       });
     });
 
@@ -368,6 +470,9 @@ void main() {
             ),
             isFeatureEnabledProvider(
               FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
             ).overrideWithValue(false),
             videoReplyContextProvider.overrideWith(
               () => _TestVideoReplyContextNotifier(null),
@@ -498,6 +603,9 @@ void main() {
             isFeatureEnabledProvider(
               FeatureFlag.publishingIdeas,
             ).overrideWithValue(false),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
             videoReplyContextProvider.overrideWith(
               () => _TestVideoReplyContextNotifier(null),
             ),
@@ -581,6 +689,9 @@ void main() {
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             videoEditorProvider.overrideWith(() => mockNotifier),
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
             videoReplyContextProvider.overrideWith(
               () => _TestVideoReplyContextNotifier(
                 const VideoReplyContext(
@@ -834,6 +945,9 @@ void main() {
             overrides: [
               authServiceProvider.overrideWithValue(createMockAuthService()),
               videoEditorProvider.overrideWith(() => mockNotifier),
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(false),
             ],
             child: const MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -977,6 +1091,12 @@ class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
 class _IdeasClipManager extends ClipManagerNotifier {
   @override
   ClipManagerState build() => ClipManagerState();
+}
+
+/// The account's lists, loaded without a list service: no series to offer.
+class _NoListsState extends CuratedListsState {
+  @override
+  Future<List<CuratedList>> build() async => const [];
 }
 
 class _TestCollabRoomPostNotifier extends CollabRoomPostNotifier {

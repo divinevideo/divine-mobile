@@ -2258,6 +2258,60 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Поредица';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Избери поредица';
+
+  @override
+  String get videoMetadataSeriesNone => 'Няма';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · публикува се като еп. $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Поредица без име';
+
+  @override
+  String get videoSeriesPickerTitle => 'Добави към поредица';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count епизода',
+      one: '$count епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'това видео става еп. $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'би станало еп. $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Без поредица';
+
+  @override
+  String get videoSeriesNewSeries => 'Нова поредица';
+
+  @override
+  String get videoSeriesNameLabel => 'Име на поредицата';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

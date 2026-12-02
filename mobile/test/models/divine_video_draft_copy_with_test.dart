@@ -6,6 +6,7 @@ import 'package:models/models.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 const _testPubkey =
@@ -260,6 +261,78 @@ void main() {
         expect(copy.scheduledAt, isNull);
         expect(copy.publishStatus, PublishStatus.draft);
         expect(copy.isScheduled, isFalse);
+      });
+    });
+
+    group('seriesSelection', () {
+      const series = ExistingVideoSeries('30005:$_testPubkey:series-dtag');
+      const newSeries = NewVideoSeries(
+        name: 'Meet the neighbors',
+        description: 'One neighbor a day.',
+      );
+
+      test('round-trips an existing series through JSON', () {
+        final draft = _createDraft().copyWith(
+          seriesSelection: series,
+          skipUpdateLastModified: true,
+        );
+
+        final restored = DivineVideoDraft.fromJson(draft.toJson(), '/tmp');
+
+        expect(restored.seriesSelection, equals(series));
+      });
+
+      test('round-trips a new series through JSON', () {
+        final draft = _createDraft().copyWith(
+          seriesSelection: newSeries,
+          skipUpdateLastModified: true,
+        );
+
+        final restored = DivineVideoDraft.fromJson(draft.toJson(), '/tmp');
+
+        expect(restored.seriesSelection, equals(newSeries));
+      });
+
+      test('is omitted from JSON and null when never set', () {
+        final draft = _createDraft();
+
+        expect(draft.seriesSelection, isNull);
+        expect(draft.toJson().containsKey('series'), isFalse);
+        expect(
+          DivineVideoDraft.fromJson(draft.toJson(), '/tmp').seriesSelection,
+          isNull,
+        );
+      });
+
+      test('reads a damaged series as none', () {
+        final json = _createDraft().toJson()
+          ..['series'] = {'coordinate': 'not-an-address'};
+
+        expect(DivineVideoDraft.fromJson(json, '/tmp').seriesSelection, isNull);
+      });
+
+      test('copyWith keeps, replaces and clears the series', () {
+        final draft = _createDraft().copyWith(
+          seriesSelection: newSeries,
+          skipUpdateLastModified: true,
+        );
+
+        expect(
+          draft.copyWith(skipUpdateLastModified: true).seriesSelection,
+          equals(newSeries),
+        );
+        expect(
+          draft
+              .copyWith(seriesSelection: series, skipUpdateLastModified: true)
+              .seriesSelection,
+          equals(series),
+        );
+        expect(
+          draft
+              .copyWith(seriesSelection: null, skipUpdateLastModified: true)
+              .seriesSelection,
+          isNull,
+        );
       });
     });
 

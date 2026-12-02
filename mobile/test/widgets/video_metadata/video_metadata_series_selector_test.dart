@@ -1,0 +1,334 @@
+// ABOUTME: Tests a new post's Series field and the sheets it opens: picking
+// ABOUTME: one of the creator's series, no series, or naming a new one.
+
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_selector.dart';
+
+import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
+
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+/// Hands out [service] as the account's loaded list service.
+class _ListsState extends CuratedListsState {
+  _ListsState(this.currentService);
+
+  final CuratedListService currentService;
+
+  @override
+  CuratedListService get service => currentService;
+
+  @override
+  Future<List<CuratedList>> build() async => const [];
+}
+
+/// Keeps the editor's series as the field sets it.
+class _EditorNotifier extends VideoEditorNotifier {
+  _EditorNotifier(this._initial);
+
+  final VideoSeriesSelection? _initial;
+
+  @override
+  VideoEditorProviderState build() =>
+      VideoEditorProviderState(seriesSelection: _initial);
+
+  @override
+  void setSeriesSelection(VideoSeriesSelection? selection) => state = state
+      .copyWith(seriesSelection: selection, clearSeriesSelection: true)
+      .copyWith(seriesSelection: selection);
+}
+
+void main() {
+  final l10n = lookupAppLocalizations(const Locale('en'));
+  final owner = testPubkeyFromSeed(1);
+
+  CuratedList series(String id, String name, {int episodes = 0}) => CuratedList(
+    id: id,
+    name: name,
+    pubkey: owner,
+    videoEventIds: [for (var i = 1; i <= episodes; i++) '34236:$owner:ep-$i'],
+    createdAt: DateTime(2026),
+    updatedAt: DateTime(2026),
+    playOrder: PlayOrder.manual,
+    preservedTags: const [
+      ['series', 'true'],
+    ],
+  );
+
+  late _MockCuratedListService service;
+  late List<CuratedList> lists;
+
+  setUp(() {
+    service = _MockCuratedListService();
+    lists = [
+      series('neighbors', 'Meet the neighbors', episodes: 12),
+      series('thoughts', 'Shower thoughts', episodes: 31),
+    ];
+    when(() => service.isCurrentSession).thenReturn(true);
+    when(() => service.myLists).thenAnswer((_) => lists);
+    when(() => service.addListener(any())).thenAnswer((_) {});
+    when(() => service.removeListener(any())).thenAnswer((_) {});
+  });
+
+  Future<ProviderContainer> pumpField(
+    WidgetTester tester, {
+    VideoSeriesSelection? current,
+    Size size = const Size(800, 1200),
+  }) async {
+    await tester.binding.setSurfaceSize(size);
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      testMaterialApp(
+        additionalOverrides: [
+          authServiceProvider.overrideWithValue(
+            createMockAuthService(currentPublicKeyHex: owner),
+          ),
+          curatedListsStateProvider.overrideWith(() => _ListsState(service)),
+          myListsWithThumbnailsProvider.overrideWith(
+            (ref) async => const <CuratedList>[],
+          ),
+          videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+        ],
+        home: const Scaffold(body: VideoMetadataSeriesSelector()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return ProviderScope.containerOf(
+      tester.element(find.byType(VideoMetadataSeriesSelector)),
+    );
+  }
+
+  VideoSeriesSelection? seriesOf(ProviderContainer container) =>
+      container.read(videoEditorProvider).seriesSelection;
+
+  Future<void> openSheet(WidgetTester tester) async {
+    await tester.tap(find.byType(VideoMetadataSeriesSelector));
+    await tester.pumpAndSettle();
+  }
+
+  group(VideoMetadataSeriesSelector, () {
+    group('renders', () {
+      testWidgets('says None for a post in no series', (tester) async {
+        await pumpField(tester);
+
+        expect(find.text(l10n.videoMetadataSeriesLabel), findsOneWidget);
+        expect(find.text(l10n.videoMetadataSeriesNone), findsOneWidget);
+      });
+
+      testWidgets('names the series and the episode the post becomes', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+        );
+
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Meet the neighbors', '13')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('starts a new series at its first episode', (tester) async {
+        await pumpField(
+          tester,
+          current: const NewVideoSeries(name: 'Road trip'),
+        );
+
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
+          findsOneWidget,
+        );
+      });
+    });
+
+    group('sheet', () {
+      testWidgets("lists the creator's series and what the post would be", (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+
+        expect(find.text(l10n.videoSeriesPickerTitle), findsOneWidget);
+        expect(find.text('Meet the neighbors'), findsOneWidget);
+        expect(
+          find.text(
+            '${l10n.videoSeriesPickerEpisodeCount(12)} · '
+            '${l10n.videoSeriesPickerWouldBeEpisode('13')}',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Shower thoughts'), findsOneWidget);
+        expect(find.text(l10n.videoSeriesPickerNoSeries), findsOneWidget);
+        expect(find.text(l10n.videoSeriesNewSeries), findsOneWidget);
+      });
+
+      testWidgets('shows the whole line of the picked series on a phone', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:thoughts'),
+          size: const Size(402, 874),
+        );
+        await openSheet(tester);
+
+        final line = find.text(
+          '${l10n.videoSeriesPickerEpisodeCount(31)} · '
+          '${l10n.videoSeriesPickerBecomesEpisode('32')}',
+        );
+        expect(line, findsOneWidget);
+        expect(
+          tester.renderObject<RenderParagraph>(line).didExceedMaxLines,
+          isFalse,
+          reason: 'the episode the post becomes must not be cut short',
+        );
+      });
+
+      testWidgets('posts into the series picked and confirmed', (
+        tester,
+      ) async {
+        final container = await pumpField(tester);
+        await openSheet(tester);
+
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '${l10n.videoSeriesPickerEpisodeCount(31)} · '
+            '${l10n.videoSeriesPickerBecomesEpisode('32')}',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          ExistingVideoSeries('30005:$owner:thoughts', name: 'Shower thoughts'),
+        );
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Shower thoughts', '32')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('takes the post out of its series with No series', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+        );
+        await openSheet(tester);
+
+        await tester.tap(find.text(l10n.videoSeriesPickerNoSeries));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(seriesOf(container), isNull);
+      });
+
+      testWidgets('leaves the post as it was when closed', (tester) async {
+        final current = ExistingVideoSeries('30005:$owner:neighbors');
+        final container = await pumpField(tester, current: current);
+        await openSheet(tester);
+
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+        expect(seriesOf(container), current);
+      });
+    });
+
+    group('new series', () {
+      Future<void> openForm(WidgetTester tester) async {
+        await openSheet(tester);
+        await tester.tap(find.text(l10n.videoSeriesNewSeries));
+        await tester.pumpAndSettle();
+      }
+
+      Finder field(String label) => find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+
+      testWidgets('needs a name before it can be confirmed', (tester) async {
+        final container = await pumpField(tester);
+        await openForm(tester);
+
+        expect(field(l10n.videoSeriesNameLabel), findsOneWidget);
+        expect(field(l10n.listDescriptionLabel), findsOneWidget);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), '   ');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.pumpAndSettle();
+
+        // A blank name keeps the form open and names no series.
+        expect(field(l10n.videoSeriesNameLabel), findsOneWidget);
+        expect(seriesOf(container), isNull);
+      });
+
+      testWidgets('posts into a new series named on the form', (tester) async {
+        final container = await pumpField(tester);
+        await openForm(tester);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), ' Road trip ');
+        await tester.enterText(
+          field(l10n.listDescriptionLabel),
+          'Six seconds a day across the country.',
+        );
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(
+            name: 'Road trip',
+            description: 'Six seconds a day across the country.',
+          ),
+        );
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('creates nothing until the post goes out', (tester) async {
+        await pumpField(tester);
+        await openForm(tester);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.pumpAndSettle();
+
+        verifyNever(
+          () => service.createSeries(
+            any(),
+            description: any(named: 'description'),
+          ),
+        );
+      });
+    });
+  });
+}

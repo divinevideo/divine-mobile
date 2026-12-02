@@ -7,6 +7,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 DivineVideoClip _createTestClip([String id = 'clip_1']) => DivineVideoClip(
@@ -57,6 +58,7 @@ DivineVideoDraft _createDraft() => DivineVideoDraft(
   shareReplyToFeed: true,
   thumbnailTimestamp: const Duration(milliseconds: 500),
   customThumbnailPath: '/tmp/cover.jpg',
+  seriesSelection: const NewVideoSeries(name: 'Meet the neighbors'),
 );
 
 void main() {
@@ -136,6 +138,7 @@ void main() {
       expect(copy.shareReplyToFeed, equals(draft.shareReplyToFeed));
       expect(copy.thumbnailTimestamp, equals(draft.thumbnailTimestamp));
       expect(copy.customThumbnailPath, equals(draft.customThumbnailPath));
+      expect(copy.seriesSelection, equals(draft.seriesSelection));
     });
 
     test('gives an RSVP sticker a calendar event of its own', () {

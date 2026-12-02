@@ -21,6 +21,7 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/editor_state_history_compaction.dart';
 import 'package:openvine/utils/path_resolver.dart';
@@ -77,6 +78,7 @@ class DivineVideoDraft {
     this.shareReplyToFeed = false,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesSelection,
   });
 
   factory DivineVideoDraft.create({
@@ -109,6 +111,7 @@ class DivineVideoDraft {
     Duration? thumbnailTimestamp,
     String? customThumbnailPath,
     ChallengeRecordingContext? challengeContext,
+    VideoSeriesSelection? seriesSelection,
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -145,6 +148,7 @@ class DivineVideoDraft {
       shareReplyToFeed: shareReplyToFeed,
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
+      seriesSelection: seriesSelection,
     );
   }
 
@@ -301,6 +305,7 @@ class DivineVideoDraft {
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
+      seriesSelection: VideoSeriesSelection.fromJson(json['series']),
     );
   }
 
@@ -463,6 +468,9 @@ class DivineVideoDraft {
   /// to an absolute path on load, matching the clip path handling (#5181).
   final String? customThumbnailPath;
 
+  /// The series the video is published into, or null for none (#8105).
+  final VideoSeriesSelection? seriesSelection;
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -530,6 +538,7 @@ class DivineVideoDraft {
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Object? seriesSelection = _sentinel,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -597,6 +606,9 @@ class DivineVideoDraft {
     customThumbnailPath: clearCustomThumbnailPath
         ? null
         : (customThumbnailPath ?? this.customThumbnailPath),
+    seriesSelection: seriesSelection == _sentinel
+        ? this.seriesSelection
+        : seriesSelection as VideoSeriesSelection?,
   );
 
   static const _sentinel = Object();
@@ -660,6 +672,7 @@ class DivineVideoDraft {
       shareReplyToFeed: shareReplyToFeed,
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
+      seriesSelection: seriesSelection,
     );
   }
 
@@ -735,6 +748,7 @@ class DivineVideoDraft {
       'thumbnailTimestamp': thumbnailTimestamp!.inMilliseconds,
     if (customThumbnailPath != null)
       'customThumbnailPath': p.basename(customThumbnailPath!),
+    if (seriesSelection != null) 'series': seriesSelection!.toJson(),
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);
@@ -819,5 +833,6 @@ class DivineVideoDraft {
           inspiredByVideo != null ||
           inspiredByNpubs.isNotEmpty ||
           clipSourceCredits.isNotEmpty ||
-          expireTime != null);
+          expireTime != null ||
+          seriesSelection != null);
 }

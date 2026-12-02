@@ -25,6 +25,8 @@ class ListNameField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     this.enabled = true,
+    this.labelText,
+    this.autofocus = false,
     super.key,
   });
 
@@ -37,11 +39,18 @@ class ListNameField extends StatelessWidget {
   /// Whether the field takes input.
   final bool enabled;
 
+  /// The field's label; a list's name by default.
+  final String? labelText;
+
+  /// Whether the field takes focus as soon as it shows.
+  final bool autofocus;
+
   @override
   Widget build(BuildContext context) {
     return DivineTextField(
       controller: controller,
-      labelText: context.l10n.listNameLabel,
+      labelText: labelText ?? context.l10n.listNameLabel,
+      autofocus: autofocus,
       filled: true,
       fillColor: context.vineColors.surfaceContainer,
       fillBorderRadius: _fieldRadius,

@@ -29,6 +29,7 @@ import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -39,6 +40,7 @@ import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -209,6 +211,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       onCollabVideoPublished: isCollabRoomPost
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
+      appendToSeries: ref.read(appendSeriesEpisodeProvider),
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
       onProgressChanged: ({required String draftId, required double progress}) {
@@ -473,8 +476,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
   /// reports through may need `ref`.
   Future<void> publishVideo(
     BuildContext context,
-    DivineVideoDraft draft,
+    DivineVideoDraft requestedDraft,
   ) async {
+    var draft = requestedDraft;
     final sourceDraftId = draft.sourceDraftId ?? draft.id;
     if (state.publishState == .preparing ||
         _inFlightSourceDraftIds.contains(sourceDraftId)) {
@@ -561,6 +565,30 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       final stopMotionFailedMessage = needsStopMotionRender
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
+
+      // A draft posted from the library can still ask for a new series. It
+      // is created before anything renders, and the draft is saved pointing
+      // at it, so trying again never creates a second one (#8105).
+      if (draft.seriesSelection case final NewVideoSeries series) {
+        final created = await ref.read(createSeriesForPublishProvider)(series);
+        if (created == null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesNotCreated;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_not_created',
+          );
+          return;
+        }
+        draft = draft.copyWith(
+          seriesSelection: created,
+          skipUpdateLastModified: true,
+        );
+        await _draftService.saveDraft(draft);
+      }
 
       if (finalRenderedClip != null && finalRenderedClip.isStopMotion) {
         DivineVideoClip? materialized;

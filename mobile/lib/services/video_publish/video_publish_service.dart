@@ -39,6 +39,7 @@ import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -72,6 +73,7 @@ class VideoPublishService {
     this.scheduledPostsRepository,
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
+    AppendSeriesEpisode? appendToSeries,
     PerformanceTraceMonitor? performanceMonitor,
     DraftUploadMaterializer draftMaterializer = const DraftUploadMaterializer(),
     Duration subtitlePublishTimeout = _defaultSubtitlePublishTimeout,
@@ -80,6 +82,7 @@ class VideoPublishService {
          currentPubkey: () => authService.currentPublicKeyHex,
          send: onCollabVideoPublished,
        ),
+       _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor(),
@@ -109,6 +112,7 @@ class VideoPublishService {
   final ScheduledPostsRepository? scheduledPostsRepository;
 
   final PublishedRoomNotification _roomNotification;
+  final PublishedSeriesEpisode _seriesEpisode;
 
   /// Callback when upload progress changes.
   final OnProgressChanged onProgressChanged;
@@ -321,6 +325,7 @@ class VideoPublishService {
         return const PublishError(PublishErrorKind.notSignedIn);
       }
       final pubkey = authService.currentPublicKeyHex!;
+      final seriesCoordinate = _seriesEpisode.coordinateFor(draft, pubkey);
       final collaboratorPubkeys = canonicalCollaboratorPubkeys(
         identifiers: draft.collaboratorPubkeys,
         creatorIdentifier: pubkey,
@@ -441,6 +446,7 @@ class VideoPublishService {
           inspiredByRelayUrl: draft.inspiredByVideo?.relayUrl,
           inspiredByNpubs: draft.inspiredByNpubs,
           clipSourceCredits: draft.clipSourceCredits,
+          seriesCoordinate: seriesCoordinate,
           selectedAudio: draft.selectedSound,
           creditedSounds: draft.editorAudioTracks,
           audioShareAttribution: draft.audioShareAttribution,
@@ -528,6 +534,7 @@ class VideoPublishService {
       // `divine.video/video/`. Same guard _sendCollaboratorInvites applies to
       // this field.
       final videoId = pendingUpload.videoId;
+      await _seriesEpisode.append(draft, publishedEvent, pubkey, videoId);
       final notified = await _roomNotification.notify(
         draft,
         pubkey: publishedEvent?.pubkey ?? pubkey,

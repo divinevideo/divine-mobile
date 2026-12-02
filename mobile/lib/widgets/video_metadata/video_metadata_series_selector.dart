@@ -1,0 +1,83 @@
+// ABOUTME: The Series field of a new post: which of the creator's series it
+// ABOUTME: goes out in, and the episode it becomes there (#8105).
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' show NumberFormat;
+import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/curated_list_editor_session_provider.dart';
+import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
+import 'package:openvine/widgets/video_metadata/series_picker/show_video_series_picker_sheet.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
+
+/// The Series field of a new post. Tapping it opens the sheet that picks one
+/// of the creator's series, "No series", or a new one.
+class VideoMetadataSeriesSelector extends ConsumerWidget {
+  /// Creates the Series field.
+  const VideoMetadataSeriesSelector({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Watching the lists also keeps them loaded while the post is written,
+    // so a series is ready to add the post to once it goes out.
+    final listsReady = ref.watch(
+      curatedListsStateProvider.select(
+        (lists) => lists.hasValue && !lists.isLoading && !lists.hasError,
+      ),
+    );
+    final session = ref.watch(curatedListEditorSessionProvider);
+    final service = listsReady ? session.service : null;
+    return BlocProvider<VideoSeriesPickerCubit>(
+      key: ValueKey(service),
+      create: (_) => VideoSeriesPickerCubit(
+        service: service,
+        ownerPubkey: session.currentOwnerPubkey,
+      ),
+      child: const _SeriesTile(),
+    );
+  }
+}
+
+class _SeriesTile extends ConsumerWidget {
+  const _SeriesTile();
+
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
+    // Dismiss keyboard before showing bottom sheet
+    FocusManager.instance.primaryFocus?.unfocus();
+    final notifier = ref.read(videoEditorProvider.notifier);
+    final picked = await showVideoSeriesPickerSheet(
+      context,
+      cubit: context.read<VideoSeriesPickerCubit>(),
+      current: ref.read(videoEditorProvider).seriesSelection,
+    );
+    if (picked == null || !context.mounted) return;
+    notifier.setSeriesSelection(picked.selection);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final selection = ref.watch(
+      videoEditorProvider.select((state) => state.seriesSelection),
+    );
+    final postAs = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.postAs(selection),
+    );
+    final value = switch (postAs) {
+      null => l10n.videoMetadataSeriesNone,
+      (:final name, :final episode) => l10n.videoMetadataSeriesValue(
+        name ?? l10n.videoMetadataSeriesUnnamed,
+        NumberFormat.decimalPattern(l10n.localeName).format(episode),
+      ),
+    };
+    return VideoMetadataSelectionTile(
+      onTap: () => _pick(context, ref),
+      semanticsLabel: l10n.videoMetadataSelectSeriesSemanticLabel,
+      labelText: l10n.videoMetadataSeriesLabel,
+      value: value,
+    );
+  }
+}

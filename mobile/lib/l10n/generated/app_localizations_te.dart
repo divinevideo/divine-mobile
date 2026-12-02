@@ -2273,6 +2273,60 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'సిరీస్';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'సిరీస్‌ను ఎంచుకోండి';
+
+  @override
+  String get videoMetadataSeriesNone => 'ఏదీ లేదు';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · ఎపిసోడ్ $episodeగా పోస్ట్ అవుతుంది';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'పేరులేని సిరీస్';
+
+  @override
+  String get videoSeriesPickerTitle => 'సిరీస్‌కు జోడించండి';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ఎపిసోడ్‌లు',
+      one: '$count ఎపిసోడ్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'ఈ వీడియో ఎపిసోడ్ $episode అవుతుంది';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'ఎపిసోడ్ $episode అవుతుంది';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'సిరీస్ లేదు';
+
+  @override
+  String get videoSeriesNewSeries => 'కొత్త సిరీస్';
+
+  @override
+  String get videoSeriesNameLabel => 'సిరీస్ పేరు';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -2069,6 +2069,58 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get videoMetadataSeriesLabel => '시리즈';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => '시리즈 선택';
+
+  @override
+  String get videoMetadataSeriesNone => '없음';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · $episode화로 게시';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => '제목 없는 시리즈';
+
+  @override
+  String get videoSeriesPickerTitle => '시리즈에 추가';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count화',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return '이 영상은 $episode화가 돼요';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return '$episode화가 될 거예요';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => '시리즈 없음';
+
+  @override
+  String get videoSeriesNewSeries => '새 시리즈';
+
+  @override
+  String get videoSeriesNameLabel => '시리즈 이름';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

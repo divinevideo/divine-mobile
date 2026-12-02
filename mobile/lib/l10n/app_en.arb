@@ -1662,6 +1662,81 @@
       }
     }
   },
+  "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
+  "@videoSeriesNotCreated": {
+    "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."
+  },
+  "videoMetadataSeriesLabel": "Series",
+  "@videoMetadataSeriesLabel": {
+    "description": "Label of the field on a new post's details screen that picks the series the video is posted into."
+  },
+  "videoMetadataSelectSeriesSemanticLabel": "Choose a series",
+  "@videoMetadataSelectSeriesSemanticLabel": {
+    "description": "Screen reader label of the Series field on the post details screen; a tap opens the sheet that picks the series."
+  },
+  "videoMetadataSeriesNone": "None",
+  "@videoMetadataSeriesNone": {
+    "description": "Value of the Series field when the video is posted on its own, in no series."
+  },
+  "videoMetadataSeriesValue": "{seriesName} · posts as Ep {episode}",
+  "@videoMetadataSeriesValue": {
+    "description": "Value of the Series field: the series' name, then which episode the video becomes, such as 'Meet the neighbors · posts as Ep 13'. episode is an already formatted number; Ep abbreviates Episode.",
+    "placeholders": {
+      "seriesName": {
+        "type": "String"
+      },
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "videoMetadataSeriesUnnamed": "Untitled series",
+  "@videoMetadataSeriesUnnamed": {
+    "description": "Stands in for the name of a series whose name is not known yet, in the Series field."
+  },
+  "videoSeriesPickerTitle": "Add to series",
+  "@videoSeriesPickerTitle": {
+    "description": "Title of the sheet that picks the series a new video is posted into."
+  },
+  "videoSeriesPickerEpisodeCount": "{count, plural, one{{count} episode} other{{count} episodes}}",
+  "@videoSeriesPickerEpisodeCount": {
+    "description": "How many episodes a series has, on its row in the sheet that picks the series a new video goes into.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoSeriesPickerBecomesEpisode": "this video becomes Ep {episode}",
+  "@videoSeriesPickerBecomesEpisode": {
+    "description": "On the picked row of the series sheet, after the episode count: which episode the video being posted becomes, such as 'this video becomes Ep 13'. episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "videoSeriesPickerWouldBeEpisode": "would be Ep {episode}",
+  "@videoSeriesPickerWouldBeEpisode": {
+    "description": "On a row of the series sheet that is not picked, after the episode count: which episode the video being posted would become there, such as 'would be Ep 32'. episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "videoSeriesPickerNoSeries": "No series",
+  "@videoSeriesPickerNoSeries": {
+    "description": "Row of the series sheet that posts the video on its own, in no series."
+  },
+  "videoSeriesNewSeries": "New series",
+  "@videoSeriesNewSeries": {
+    "description": "Button on the series sheet, and title of the form it opens, that start a new series for the video being posted."
+  },
+  "videoSeriesNameLabel": "Series name",
+  "@videoSeriesNameLabel": {
+    "description": "Label of the name field in the New series form."
+  },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
     "description": "On an Add yours sticker in the player: how many people answered its prompt with a video.",

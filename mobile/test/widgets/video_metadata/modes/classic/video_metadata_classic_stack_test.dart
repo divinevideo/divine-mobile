@@ -45,6 +45,8 @@ void main() {
           authServiceProvider.overrideWithValue(createMockAuthService()),
           isFeatureEnabledProvider(FeatureFlag.publishingIdeas)
               .overrideWithValue(false),
+          isFeatureEnabledProvider(FeatureFlag.videoSeries)
+              .overrideWithValue(false),
           clipManagerProvider.overrideWith(
             () => _MockClipManagerNotifier([testClip]),
           ),

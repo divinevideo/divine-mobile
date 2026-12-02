@@ -1,0 +1,71 @@
+// ABOUTME: Lists the creator's own series for the Series field of a new post,
+// ABOUTME: and holds the pick made on its sheet until it is confirmed.
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/blocs/video_series_picker/video_series_picker_state.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/curated_list_service.dart';
+
+export 'package:openvine/blocs/video_series_picker/video_series_picker_state.dart';
+
+/// Lists the series a creator can post into, from the account's lists (#8105).
+///
+/// Only the creator's own public series are offered: a video can only be an
+/// episode of its author's series. The list follows [CuratedListService], so
+/// a series created or changed elsewhere shows up.
+class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
+    with CloseGuardedEmit<VideoSeriesPickerState> {
+  /// Creates the cubit over [service], the lists of [ownerPubkey]. Without
+  /// either, no series is offered.
+  VideoSeriesPickerCubit({
+    required CuratedListService? service,
+    required String? ownerPubkey,
+  }) : _service = service,
+       _owner = ownerPubkey,
+       super(
+         VideoSeriesPickerState(
+           status: service == null || ownerPubkey == null
+               ? VideoSeriesPickerStatus.unavailable
+               : VideoSeriesPickerStatus.ready,
+           series: _ownedSeries(service, ownerPubkey),
+         ),
+       ) {
+    service?.addListener(_listsChanged);
+  }
+
+  final CuratedListService? _service;
+  final String? _owner;
+
+  static List<CuratedList> _ownedSeries(
+    CuratedListService? service,
+    String? owner,
+  ) {
+    if (service == null || owner == null || owner.isEmpty) return const [];
+    if (!service.isCurrentSession) return const [];
+    return service.myLists
+        .where(
+          (list) => list.isSeries && list.isPublic && list.pubkey == owner,
+        )
+        .toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  }
+
+  void _listsChanged() =>
+      emitIfOpen(state.copyWith(series: _ownedSeries(_service, _owner)));
+
+  /// Starts the sheet's pick at [current], what the post goes out in now.
+  void sheetOpened(VideoSeriesSelection? current) =>
+      emit(state.copyWith(pick: current, clearPick: current == null));
+
+  /// Picks [selection] on the sheet; null picks no series.
+  void picked(VideoSeriesSelection? selection) =>
+      emit(state.copyWith(pick: selection, clearPick: selection == null));
+
+  @override
+  Future<void> close() {
+    _service?.removeListener(_listsChanged);
+    return super.close();
+  }
+}

@@ -2071,6 +2071,58 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
+
+  @override
+  String get videoMetadataSeriesLabel => '系列';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => '选择系列';
+
+  @override
+  String get videoMetadataSeriesNone => '无';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · 作为第 $episode 集发布';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => '未命名系列';
+
+  @override
+  String get videoSeriesPickerTitle => '添加到系列';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return '此视频将成为第 $episode 集';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return '将是第 $episode 集';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => '不加入系列';
+
+  @override
+  String get videoSeriesNewSeries => '新系列';
+
+  @override
+  String get videoSeriesNameLabel => '系列名称';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

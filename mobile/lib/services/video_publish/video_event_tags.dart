@@ -1,15 +1,17 @@
 // ABOUTME: Pure tag builders for a NIP-71 video event: reply threading, text
-// ABOUTME: tracks, descriptive metadata, creator credits and linked pages.
+// ABOUTME: tracks, metadata, creator credits, linked pages and its series.
 
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
         ClipSourceCredit,
         InspiredByInfo,
+        VideoStickerKind,
         VideoStickerRegion,
         videoLinkTagMarker,
         videoReplyVisibilityFeedValue,
         videoReplyVisibilityTagName,
+        videoSeriesTagMarker,
         withSoundCreditLines;
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/constants/app_constants.dart';
@@ -17,6 +19,7 @@ import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/inspired_by_tags.dart';
+import 'package:poll_repository/poll_repository.dart' show PollKind;
 
 /// Appends the NIP-22 threading tags that mark a video as a reply.
 ///
@@ -248,6 +251,18 @@ void addVideoLinkTags(List<List<String>> tags, Iterable<String> urls) {
   }
 }
 
+/// Appends the `a` tag naming [seriesCoordinate], the full
+/// `30005:<pubkey>:<d-tag>` address of a series, as the series the video is
+/// an episode of (#8105). Adds nothing when [seriesCoordinate] is null.
+///
+/// The [videoSeriesTagMarker] marker keeps it apart from the video's other
+/// `a` tags, such as the video it was inspired by. The tag carries no episode
+/// number: that is the video's place in the series.
+void addVideoSeriesTag(List<List<String>> tags, String? seriesCoordinate) {
+  if (seriesCoordinate == null) return;
+  tags.add(['a', seriesCoordinate, '', videoSeriesTagMarker]);
+}
+
 /// Adds a `sticker` tag for each sticker a viewer can tap on the video,
 /// where it stands and when it shows (see [VideoStickerRegion]).
 void addVideoStickerTags(
@@ -258,3 +273,10 @@ void addVideoStickerTags(
     tags.add(region.toTag());
   }
 }
+
+/// The kind of sticker that shows a poll of [kind] on a video.
+VideoStickerKind videoStickerKindOf(PollKind kind) => switch (kind) {
+  PollKind.poll => VideoStickerKind.poll,
+  PollKind.quiz => VideoStickerKind.quiz,
+  PollKind.slider => VideoStickerKind.slider,
+};
