@@ -64,7 +64,14 @@ class NostrRemoteSigner extends NostrSigner {
 
   late LocalNostrSigner localNostrSigner;
 
-  NostrRemoteSigner(this.relayMode, this.info) {
+  final Relay Function(String address, RelayStatus status)? _relayFactory;
+
+  NostrRemoteSigner(
+    this.relayMode,
+    this.info, {
+    @visibleForTesting
+    Relay Function(String address, RelayStatus status)? relayFactory,
+  }) : _relayFactory = relayFactory {
     if (!keyIsValid(info.remoteSignerPubkey)) {
       throw ArgumentError.value(
         info.remoteSignerPubkey,
@@ -304,10 +311,10 @@ class NostrRemoteSigner extends NostrSigner {
         rethrow;
       }
     } else if (messageType == 'EOSE') {
-      // An answered inbox subscription proves this connection recovered;
-      // bound consecutive failures rather than all failures over its lifetime.
-      _isolateRetryCounts.remove(relay);
       if (json.length > 1 && json[1] == _subscriptionIds[relay]) {
+        // An answered inbox subscription proves this connection recovered;
+        // bound consecutive failures rather than all failures over its lifetime.
+        _isolateRetryCounts.remove(relay);
         await _onSubscriptionReady(relay);
       }
     } else if (messageType == "NOTICE") {
@@ -323,15 +330,17 @@ class NostrRemoteSigner extends NostrSigner {
 
   Relay _createRelay(String address, List<dynamic> query) {
     final status = RelayStatus(address);
-    final relay = relayMode == RelayMode.baseMode
-        ? RelayBase(
-            address,
-            status,
-            connectionConfig: const WebSocketConfig(
-              retryInitialConnection: true,
-            ),
-          )
-        : RelayIsolate(address, status);
+    final relay =
+        _relayFactory?.call(address, status) ??
+        (relayMode == RelayMode.baseMode
+            ? RelayBase(
+                address,
+                status,
+                connectionConfig: const WebSocketConfig(
+                  retryInitialConnection: true,
+                ),
+              )
+            : RelayIsolate(address, status));
     relay.onMessage = onMessage;
     final subscriptionId = query[1] as String;
     _subscriptionIds[relay] = subscriptionId;
@@ -342,14 +351,21 @@ class NostrRemoteSigner extends NostrSigner {
         id: subscriptionId,
       ),
     );
-    if (relay is RelayIsolate) {
-      relay.relayStatusCallback = () => _scheduleIsolateReconnect(relay);
-    }
+    relay.relayStatusCallback = () => _onRelayStatusChanged(relay);
     return relay;
   }
 
   /// Subscription events reach [onMessage] through [Relay.onMessage].
   static void _routedByOnMessage(Event event) {}
+
+  void _onRelayStatusChanged(Relay relay) {
+    if (relay.relayStatus.connected != ClientConnected.connected) {
+      _readyGenerations.remove(relay);
+    }
+    if (relay is RelayIsolate) {
+      _scheduleIsolateReconnect(relay);
+    }
+  }
 
   Future<void> _connectIfDisconnected(Relay relay) async {
     if (_isClosed ||
@@ -358,6 +374,17 @@ class NostrRemoteSigner extends NostrSigner {
         relay.relayStatus.connected != ClientConnected.disconnect) {
       return;
     }
+    await _dialRelay(relay);
+  }
+
+  /// Dials [relay] without gating on the trailing [RelayStatus.connected]
+  /// mirror. Used both for normal reconnects and when a direct write fails
+  /// during the window before `stateStream` delivers a disconnect.
+  Future<void> _dialRelay(Relay relay) async {
+    if (_isClosed || _relaysSuspended || relay.isSocketConnecting) {
+      return;
+    }
+    _readyGenerations.remove(relay);
     await relay.connect(
       onReplayFailure: (id) => log(
         '[NIP46] could not re-issue subscription $id on '
@@ -439,8 +466,24 @@ class NostrRemoteSigner extends NostrSigner {
       skipReconnect: true,
       deadline: request.deadline,
     );
-    if (!written && request.sentGenerations[relay] == generation) {
-      request.sentGenerations.remove(relay);
+    if (!written) {
+      if (request.sentGenerations[relay] == generation) {
+        request.sentGenerations.remove(relay);
+      }
+      if (_readyGenerations[relay] == generation) {
+        _readyGenerations.remove(relay);
+      }
+      // If the socket dropped right before its disconnect event reached
+      // relayStatus, redial directly so the pending request is not stranded.
+      if (!_isClosed &&
+          !_relaysSuspended &&
+          _pendingRequests.containsKey(requestId) &&
+          clock.now().isBefore(request.deadline)) {
+        if (!_isolateRetries.containsKey(relay)) {
+          _isolateRetryCounts.remove(relay);
+        }
+        unawaited(_dialRelay(relay));
+      }
     }
   }
 
@@ -537,6 +580,10 @@ class NostrRemoteSigner extends NostrSigner {
               generation == relay.connectionGeneration) {
             unawaited(_writeRequest(relay, request.id, generation));
           } else {
+            if (relay.relayStatus.connected == ClientConnected.disconnect &&
+                !_isolateRetries.containsKey(relay)) {
+              _isolateRetryCounts.remove(relay);
+            }
             unawaited(_connectIfDisconnected(relay));
           }
         }
@@ -678,6 +725,7 @@ class NostrRemoteSigner extends NostrSigner {
     if (_isClosed || !_isPaused) return;
     _isPaused = false;
     _relaysSuspended = false;
+    _isolateRetryCounts.clear();
     // Let a close or second pause on this turn take priority over redialing.
     scheduleMicrotask(() {
       for (final relay in relays) {
