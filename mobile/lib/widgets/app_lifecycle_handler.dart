@@ -58,10 +58,21 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     super.initState();
     _backgroundManager = ref.read(backgroundActivityManagerProvider);
     _logMessageBatcher = ref.read(logMessageBatcherProvider);
-    _backgroundedSinceResume = _startsOutsideForeground(
-      WidgetsBinding.instance.lifecycleState,
+    final initialLifecycleState = WidgetsBinding.instance.lifecycleState;
+    _backgroundedSinceResume = _startsOutsideForeground(initialLifecycleState);
+    _tickersEnabled = appLifecycleStateIsForeground(
+      initialLifecycleState,
+      defaultTargetPlatform,
     );
     WidgetsBinding.instance.addObserver(this);
+
+    // Reconcile provider and background-manager state after this frame commits
+    // in case a lifecycle transition (e.g. hidden -> resumed) arrived while no
+    // AppLifecycleHandler was mounted.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reconcileCurrentLifecycleState();
+    });
 
     // Resume any pending publish drafts after first frame,
     // but only once the user is authenticated.
@@ -139,6 +150,55 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
     logName: 'AppLifecycleHandler',
     category: LogCategory.video,
   );
+
+  void _reconcileCurrentLifecycleState() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state == null) return;
+
+    final shouldBeForeground = appLifecycleStateIsForeground(
+      state,
+      defaultTargetPlatform,
+    );
+    final shouldBeFocused = playbackWindowFocusedForLifecycleState(state);
+    final wasForeground = ref.read(appForegroundProvider);
+    final wasFocused = ref.read(playbackWindowFocusedProvider);
+
+    if (shouldBeForeground != wasForeground) {
+      Log.info(
+        '📱 Reconciling foreground gate ($wasForeground -> '
+        '$shouldBeForeground) with lifecycle state ${state.name}',
+        name: 'AppLifecycleHandler',
+        category: LogCategory.system,
+      );
+      ref
+          .read(appForegroundProvider.notifier)
+          .setForeground(shouldBeForeground);
+    }
+    if (shouldBeFocused != wasFocused) {
+      ref
+          .read(playbackWindowFocusedProvider.notifier)
+          .setFocused(
+            shouldBeFocused,
+          );
+    }
+    if (_tickersEnabled != shouldBeForeground) {
+      setState(() => _tickersEnabled = shouldBeForeground);
+    }
+    if (_backgroundManager.isAppInForeground != shouldBeForeground) {
+      _backgroundManager.onAppLifecycleStateChanged(state);
+    }
+    if (state == AppLifecycleState.resumed && !wasForeground) {
+      // A resume landed while no handler was mounted; restore post-resume
+      // relay connectivity that didChangeAppLifecycleState(resumed) missed.
+      _backgroundedSinceResume = false;
+      runDetached(
+        _reconnectRelays(),
+        'reconnect relays after reconciled app resume',
+        logName: 'AppLifecycleHandler',
+        category: LogCategory.system,
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -338,4 +398,4 @@ bool _startsOutsideForeground(AppLifecycleState? state) =>
     state != null && state != AppLifecycleState.resumed;
 
 bool _inactiveDisablesForegroundPlayback(TargetPlatform platform) =>
-    platform == TargetPlatform.android || platform == TargetPlatform.iOS;
+    !appLifecycleStateIsForeground(AppLifecycleState.inactive, platform);
