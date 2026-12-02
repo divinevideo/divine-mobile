@@ -7881,6 +7881,161 @@ void main() {
         },
       );
 
+      testWidgets(
+        'advances again when opening the fallback source answers processing '
+        'and another source is queued',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+          final hash = 'a' * 64;
+          final rawUrl = 'https://media.divine.video/$hash';
+          final hlsUrl = 'https://media.divine.video/$hash/hls/master.m3u8';
+          final mp4Url = 'https://media.divine.video/$hash/720p.mp4';
+          final video = VideoEvent(
+            id: 'classic_copy_only',
+            pubkey: 'b' * 64,
+            createdAt: 1700000000,
+            content: '',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
+            videoUrl: rawUrl,
+          );
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [video],
+                  cache: cache,
+                  urlResolver: (_) => mp4Url,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  errorBuilder: (_, _, _, error) =>
+                      Text('VIDEO_ERROR:${error.name}'),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            // Opening the fallback answers 202 as well.
+            harness.setClipsFailures[0] = <Exception>[
+              PlatformException(
+                code: 'media_processing',
+                message: 'HTTP 202',
+                details: const <Object?, Object?>{
+                  'errorCode': 'media_processing',
+                },
+              ),
+            ];
+            await harness.sendEvent(0, const <Object?, Object?>{
+              'status': 'error',
+              'errorCode': 'media_processing',
+              'errorMessage': 'HTTP 202',
+            });
+            await tester.pump();
+            await tester.pump();
+
+            final loadedUris = harness.clipsHandedToPlayer
+                .map((clip) => clip['uri'] as String?)
+                .toList();
+            expect(loadedUris, equals([mp4Url, hlsUrl, rawUrl]));
+
+            expect(find.textContaining('VIDEO_ERROR:'), findsNothing);
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 9));
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'retries the last source with processing backoff when opening it '
+        'answers processing',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: const [0]);
+          final hash = 'a' * 64;
+          final rawUrl = 'https://media.divine.video/$hash';
+          final hlsUrl = 'https://media.divine.video/$hash/hls/master.m3u8';
+          final mp4Url = 'https://media.divine.video/$hash/720p.mp4';
+          final video = VideoEvent(
+            id: 'classic_copy_only',
+            pubkey: 'b' * 64,
+            createdAt: 1700000000,
+            content: '',
+            timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
+            videoUrl: rawUrl,
+          );
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  videos: [video],
+                  cache: cache,
+                  urlResolver: (_) => mp4Url,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                  errorBuilder: (_, _, _, error) =>
+                      Text('VIDEO_ERROR:${error.name}'),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            // Opening the fallback answers 202 as well.
+            harness.setClipsFailures[0] = <Exception>[
+              PlatformException(
+                code: 'media_processing',
+                message: 'HTTP 202',
+                details: const <Object?, Object?>{
+                  'errorCode': 'media_processing',
+                },
+              ),
+              PlatformException(
+                code: 'media_processing',
+                message: 'HTTP 202',
+                details: const <Object?, Object?>{
+                  'errorCode': 'media_processing',
+                },
+              ),
+            ];
+            await harness.sendEvent(0, const <Object?, Object?>{
+              'status': 'error',
+              'errorCode': 'media_processing',
+              'errorMessage': 'HTTP 202',
+            });
+            await tester.pump();
+            await tester.pump();
+
+            // 720p -> HLS (202) -> raw (202): raw is the last source, so it
+            // waits for the first processing backoff and retries.
+            expect(
+              harness.clipsHandedToPlayer.map((clip) => clip['uri']),
+              equals([mp4Url, hlsUrl, rawUrl]),
+            );
+            await tester.pump(const Duration(seconds: 1));
+            await tester.pump();
+            await tester.pump();
+
+            final loadedUris = harness.clipsHandedToPlayer
+                .map((clip) => clip['uri'] as String?)
+                .toList();
+            expect(loadedUris, equals([mp4Url, hlsUrl, rawUrl, rawUrl]));
+
+            expect(find.textContaining('VIDEO_ERROR:'), findsNothing);
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 9));
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
       for (final processing in [false, true]) {
         final recovery = processing ? 'processing' : 'fallback';
         for (final repeated in [false, true]) {

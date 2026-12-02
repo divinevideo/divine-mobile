@@ -2238,6 +2238,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
 
     var retryUnavailableBunny = false;
+    // A processing (202/422) answer while opening the next source follows the
+    // same rule as the runtime path: advance while another source is queued,
+    // otherwise wait and retry the last one.
+    Object? processingFailure;
+    var processingCanAdvance = false;
     _failoverInFlight.add(index);
     try {
       await controller.stop();
@@ -2281,7 +2286,13 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           isBunnyPlaybackSource(nextSource) &&
           canFailOverBunny(errorCode: errorCode, errorMessage: e.toString()) &&
           _sources.canAdvance(index);
-      if (!retryUnavailableBunny) {
+      if (!changesBunny &&
+          isMediaProcessingError(e) &&
+          !_canaryStopsFallback(index, nextSource, errorCode, e.toString())) {
+        processingFailure = e;
+        processingCanAdvance = _sources.canAdvance(index);
+      }
+      if (!retryUnavailableBunny && processingFailure == null) {
         _onVideoStalled(
           index,
           isTerminal:
@@ -2302,6 +2313,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     }
     if (retryUnavailableBunny && ownsFailover()) {
       await _retryWithNextSource(index, bunnyTransientFailure: true);
+    } else if (processingFailure != null && ownsFailover()) {
+      if (processingCanAdvance) {
+        await _retryWithNextSource(index, recordSourceFailure: true);
+      } else {
+        await _retryCurrentProcessingSource(index, processingFailure);
+      }
     }
   }
 
