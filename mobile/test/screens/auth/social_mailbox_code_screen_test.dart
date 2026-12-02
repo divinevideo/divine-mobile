@@ -155,6 +155,20 @@ void main() {
         expect(find.byType(SocialMailboxCodeScreen), findsNothing);
         verify(() => cubit.cancelMailboxCode()).called(1);
       });
+      testWidgets('stays open when the person goes back while the code is '
+          'checked', (tester) async {
+        when(() => cubit.state).thenReturn(
+          codeState(status: SocialSignInStatus.confirmingMailboxCode),
+        );
+
+        await pumpCodeStep(tester);
+        await tester.tap(find.bySemanticsLabel(_l10n.commonBack));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.byType(SocialMailboxCodeScreen), findsOneWidget);
+        verifyNever(() => cubit.cancelMailboxCode());
+      });
     });
 
     group('navigation', () {

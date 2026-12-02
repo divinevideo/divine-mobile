@@ -59,6 +59,9 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
         if (route != null && route.isCurrent) Navigator.of(context).pop();
       },
       child: PopScope(
+        // A code being checked cannot be dropped: a rejection would bring
+        // the sign-in back to the code step with no page to show it.
+        canPop: !isConfirming,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) context.read<SocialSignInCubit>().cancelMailboxCode();
         },
