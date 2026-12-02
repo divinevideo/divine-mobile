@@ -598,6 +598,9 @@ void main() {
           // The fingers creep on past the hold time but stay in the detent.
           async.elapse(const Duration(milliseconds: 400));
           pinchTo(0.69); // 1.035×
+          // Released, the well would sit at about 1.008×, under the 0.01×
+          // the recorder sends, so zoomLevel alone cannot show the lock.
+          expect(bloc.state.snappedTo1x, isTrue);
           expect(bloc.state.zoomLevel, equals(1.0));
 
           pinchTo(0.6); // 0.9×: out of the detent.
