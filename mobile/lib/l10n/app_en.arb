@@ -7317,6 +7317,10 @@
   "@videoEditorEffectFisheye": {
     "description": "Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens."
   },
+  "videoEditorEffectPinch": "Pinch",
+  "@videoEditorEffectPinch": {
+    "description": "Name of a video effect: the middle of the picture is pulled inward, the opposite of the Fisheye effect, as if the picture were pinched."
+  },
   "videoEditorEffectDrops": "Drops",
   "@videoEditorEffectDrops": {
     "description": "Name of a video effect: clear glass drops drift over the picture, bend it at their edges and flow into each other when they meet."
@@ -7472,6 +7476,14 @@
   "videoEditorEffectSpiralTunnel": "Spiral Tunnel",
   "@videoEditorEffectSpiralTunnel": {
     "description": "Name of a video effect: like the Tunnel effect, the picture holds ever smaller copies of itself and zooms into them, but the copies are twisted into a spiral."
+  },
+  "videoEditorEffectHeatHaze": "Heat Haze",
+  "@videoEditorEffectHeatHaze": {
+    "description": "Name of a video effect: the picture shimmers and wobbles as air does over hot asphalt on a summer day, most at the bottom."
+  },
+  "videoEditorEffectShatteredGlass": "Shattered Glass",
+  "@videoEditorEffectShatteredGlass": {
+    "description": "Name of a video effect: the picture breaks into shards, as if seen through a shattered pane of glass, each shard slightly shifted and tilted, with bright cracks between them."
   },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {

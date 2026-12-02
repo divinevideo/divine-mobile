@@ -9623,6 +9623,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Mata Ikan';
 
   @override
+  String get videoEditorEffectPinch => 'Cubit';
+
+  @override
   String get videoEditorEffectDrops => 'Tetesan';
 
   @override
@@ -9738,6 +9741,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Terowongan Spiral';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Fatamorgana';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Kaca Pecah';
 
   @override
   String get videoEditorEffectEightBit => '8-Bit';

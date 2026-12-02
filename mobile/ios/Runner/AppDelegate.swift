@@ -38,6 +38,8 @@ extension FlutterError: @retroactive Error {}
     RippleVideoEffect.register()
     FlutedGlassVideoEffect.register()
     TunnelVideoEffect.register()
+    HeatHazeVideoEffect.register()
+    ShatteredGlassVideoEffect.register()
     ZoomBlurVideoEffect.register()
     SpinBlurVideoEffect.register()
     BassHitVideoEffect.register()

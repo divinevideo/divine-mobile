@@ -377,10 +377,13 @@ final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
 /// Each shows the effect at full strength, with every setting its shader reads
 /// at its default (see [effectSettingsOf]), except an intro or outro: its
 /// still is the one [IntroOutroTile] stands at with reduced motion, half
-/// covered at its look's starting structure. The fisheye's value is the
-/// `CIBumpDistortion` scale `FisheyeVideoEffect` uses at intensity 1; night
-/// vision shows its first noise pattern; the drops show the default settings at
-/// a moment where two of them flow into each other; disco and laser show their
+/// covered at its look's starting structure. The fisheye's and the pinch's
+/// values are the `CIBumpDistortion` scales `FisheyeVideoEffect` uses at
+/// intensity 1, the pinch's turned round; the heat haze shows its waves before
+/// they rise, and shattered glass its first break (see
+/// [shatteredGlassCells]); night vision shows its first noise pattern; the
+/// drops show the default settings at a moment where two of them flow into
+/// each other; disco and laser show their
 /// first colours with the ball or the fan where it starts; the Time effects
 /// stand the thumbnail in for their earlier frames, shifted as if the picture
 /// moved to the right by their last value, a share of its width each frame;
@@ -430,6 +433,10 @@ ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
   fisheyeVideoEffectId => (
     asset: 'shaders/fisheye.frag',
     values: [0.8, ..._settingDefaults(type, _centerAndSize)],
+  ),
+  pinchVideoEffectId => (
+    asset: 'shaders/fisheye.frag',
+    values: [-0.8, ..._settingDefaults(type, _centerAndSize)],
   ),
   dropsVideoEffectId => (asset: 'shaders/drops.frag', values: _dropsTileValues),
   lightLeakVideoEffectId => (
@@ -645,6 +652,30 @@ ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
   spiralTunnelVideoEffectId => (
     asset: 'shaders/tunnel.frag',
     values: const [1.0, 0.0, 1.0, 1.0],
+  ),
+  heatHazeVideoEffectId => (
+    asset: 'shaders/heat_haze.frag',
+    values: [
+      1.0,
+      0.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+    ],
+  ),
+  shatteredGlassVideoEffectId => (
+    asset: 'shaders/shattered_glass.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, _center),
+      shatteredGlassCells(
+        effectSettingDefaultOf<double>(
+          type,
+          EffectSettingKeys.size,
+          fallback: 1,
+        ),
+      ).toDouble(),
+      0.0,
+    ],
   ),
   zoomBlurVideoEffectId => (
     asset: 'shaders/zoom_blur.frag',
@@ -1120,6 +1151,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
     timeWarpVideoEffectId => context.l10n.videoEditorEffectTimeWarp,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
+    pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,
     lightLeakVideoEffectId => context.l10n.videoEditorEffectLightLeak,
     lightRaysVideoEffectId => context.l10n.videoEditorEffectLightRays,
@@ -1151,6 +1183,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     flutedGlassVideoEffectId => context.l10n.videoEditorEffectFlutedGlass,
     tunnelVideoEffectId => context.l10n.videoEditorEffectTunnel,
     spiralTunnelVideoEffectId => context.l10n.videoEditorEffectSpiralTunnel,
+    heatHazeVideoEffectId => context.l10n.videoEditorEffectHeatHaze,
+    shatteredGlassVideoEffectId => context.l10n.videoEditorEffectShatteredGlass,
     zoomBlurVideoEffectId => context.l10n.videoEditorEffectZoomBlur,
     spinBlurVideoEffectId => context.l10n.videoEditorEffectSpinBlur,
     shockwaveVideoEffectId => context.l10n.videoEditorEffectShockwave,

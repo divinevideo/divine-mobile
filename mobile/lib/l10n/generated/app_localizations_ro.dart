@@ -9936,6 +9936,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Ochi de pește';
 
   @override
+  String get videoEditorEffectPinch => 'Ciupire';
+
+  @override
   String get videoEditorEffectDrops => 'Picături';
 
   @override
@@ -10051,6 +10054,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Tunel în spirală';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Miraj de căldură';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Sticlă spartă';
 
   @override
   String get videoEditorEffectEightBit => '8 biți';

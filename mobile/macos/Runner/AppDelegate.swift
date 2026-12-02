@@ -28,6 +28,8 @@ class AppDelegate: FlutterAppDelegate {
     RippleVideoEffect.register()
     FlutedGlassVideoEffect.register()
     TunnelVideoEffect.register()
+    HeatHazeVideoEffect.register()
+    ShatteredGlassVideoEffect.register()
     ZoomBlurVideoEffect.register()
     SpinBlurVideoEffect.register()
     BassHitVideoEffect.register()

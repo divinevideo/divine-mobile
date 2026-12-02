@@ -9982,6 +9982,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectFisheye => 'ఫిష్‌ఐ';
 
   @override
+  String get videoEditorEffectPinch => 'పించ్';
+
+  @override
   String get videoEditorEffectDrops => 'బిందువులు';
 
   @override
@@ -10097,6 +10100,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'సర్పిలాకార సొరంగం';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'వేడి అలలు';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'పగిలిన గాజు';
 
   @override
   String get videoEditorEffectEightBit => '8-బిట్';
