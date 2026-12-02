@@ -59,10 +59,11 @@ class DivineVideoPlayer extends StatelessWidget {
   /// Whether the picture is scaled to the exact size of this widget's box,
   /// ignoring the media's own aspect ratio.
   ///
-  /// A texture always fills its box, so only the web backend reads this: its
-  /// `<video>` element otherwise keeps the media's ratio and covers the box,
-  /// cropping what overflows. Set it when the box is deliberately laid out
-  /// at a different ratio than the decoded frame.
+  /// A texture always fills its box, so only the web and Linux backends read
+  /// this. Otherwise the web `<video>` element keeps the media's ratio and
+  /// covers the box, cropping what overflows, and the Linux media_kit view
+  /// keeps it and letterboxes the picture. Set it when the box is deliberately
+  /// laid out at a different ratio than the decoded frame.
   final bool stretchToBox;
 
   @override
@@ -74,7 +75,10 @@ class DivineVideoPlayer extends StatelessWidget {
     if (ctrl.usesWebBackend) {
       surface = ctrl.buildWebView(stretchToBox: stretchToBox);
     } else if (ctrl.usesLinuxBackend) {
-      surface = _DesktopPlayerView(controller: ctrl);
+      surface = _DesktopPlayerView(
+        controller: ctrl,
+        stretchToBox: stretchToBox,
+      );
     } else if (ctrl.textureId != null) {
       // Set when the controller asked for a texture, and always on Windows,
       // which has no platform views. SurfaceProducer does not forward
@@ -121,16 +125,20 @@ class DivineVideoPlayer extends StatelessWidget {
 }
 
 class _DesktopPlayerView extends StatelessWidget {
-  const _DesktopPlayerView({required this.controller});
+  const _DesktopPlayerView({
+    required this.controller,
+    required this.stretchToBox,
+  });
 
   final DivineVideoPlayerController controller;
+  final bool stretchToBox;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<DivineVideoPlayerState>(
     stream: controller.stateStream,
     builder: (context, snapshot) {
       if (controller.isDisposed) return const SizedBox.shrink();
-      return controller.buildLinuxView();
+      return controller.buildLinuxView(stretchToBox: stretchToBox);
     },
   );
 }

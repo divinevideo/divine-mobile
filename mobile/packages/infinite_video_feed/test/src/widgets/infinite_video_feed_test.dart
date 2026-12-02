@@ -7500,7 +7500,7 @@ class _DesktopReadinessBackend extends Fake
   Future<void> pause() async {}
 
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) => const SizedBox.shrink();
 
   @override
   Future<void> dispose() async {}

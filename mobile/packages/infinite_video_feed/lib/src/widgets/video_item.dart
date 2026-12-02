@@ -109,8 +109,9 @@ class _VideoItemWidgetState extends State<VideoItemWidget> {
       _layout,
       mayHaveLegacyStretch: widget.mayHaveLegacyStretch,
     );
-    // The box below is laid out square for a legacy rendition; the web
-    // backend must squeeze the picture into it rather than crop it.
+    // The box below is laid out square for a legacy rendition; the web and
+    // Linux backends must squeeze the picture into it rather than crop or
+    // letterbox it.
     final player = DivineVideoPlayer(
       controller: widget.controller,
       stretchToBox: isLegacyStretchedFrame(

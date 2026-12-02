@@ -272,6 +272,43 @@ void main() {
       expect(find.text('Linux player view'), findsOneWidget);
     });
 
+    testWidgets('keeps the Linux video at its own aspect ratio by default', (
+      tester,
+    ) async {
+      final linuxController = await initLinuxController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(controller: linuxController),
+        ),
+      );
+
+      final requests = _FakeLinuxBackend.instance!.stretchToBoxRequests;
+      expect(requests, isNotEmpty);
+      expect(requests, everyElement(isFalse));
+    });
+
+    testWidgets('asks the Linux backend to stretch the video to its box', (
+      tester,
+    ) async {
+      final linuxController = await initLinuxController();
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: DivineVideoPlayer(
+            controller: linuxController,
+            stretchToBox: true,
+          ),
+        ),
+      );
+
+      final requests = _FakeLinuxBackend.instance!.stretchToBoxRequests;
+      expect(requests, isNotEmpty);
+      expect(requests, everyElement(isTrue));
+    });
+
     testWidgets('renders Web backend view on web', (tester) async {
       final webController = await initWebController();
 
@@ -863,8 +900,14 @@ class _FakeLinuxBackend
     _onStateChanged(state);
   }
 
+  /// The `stretchToBox` of every [buildView] call, in order.
+  final List<bool> stretchToBoxRequests = <bool>[];
+
   @override
-  Widget buildView() => Text(viewLabel);
+  Widget buildView({bool stretchToBox = false}) {
+    stretchToBoxRequests.add(stretchToBox);
+    return Text(viewLabel);
+  }
 
   @override
   Future<void> dispose() async {}
