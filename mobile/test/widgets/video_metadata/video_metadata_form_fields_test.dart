@@ -15,10 +15,12 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_bottom_bar.dart';
@@ -33,6 +35,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dar
 
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:publishing_suggestions/publishing_suggestions.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -40,6 +43,7 @@ void main() {
   group(VideoMetadataFormFields, () {
     Widget buildWidget({
       VideoEditorProviderState? state,
+      VideoEditorNotifier? editor,
       bool enableTags = true,
       bool enableExpiration = true,
       bool enableContentWarning = true,
@@ -58,14 +62,17 @@ void main() {
             createMockAuthService(currentPublicKeyHex: _viewer),
           ),
           videoEditorProvider.overrideWith(
-            () => _MockVideoEditorNotifier(
-              state ?? VideoEditorProviderState(),
-              clipCredits: clipCredits,
-            ),
+            () =>
+                editor ??
+                _MockVideoEditorNotifier(
+                  state ?? VideoEditorProviderState(),
+                  clipCredits: clipCredits,
+                ),
           ),
           isFeatureEnabledProvider(
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
+          clipManagerProvider.overrideWith(_IdeasClipManager.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
           ),
@@ -276,6 +283,46 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(PublishingIdeas), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'explains why an idea that exceeds the byte budget was rejected',
+      (tester) async {
+        final description = 'x' * (VideoEditorConstants.maxMetadataBytes - 1);
+        final editor = _RealMetadataVideoEditorNotifier(
+          VideoEditorProviderState(title: 'a', description: description),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            editor: editor,
+            enableIdeas: true,
+            publishingIdeasEnabled: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final idea = tester.widget<PublishingIdeas>(
+          find.byType(PublishingIdeas),
+        );
+        idea.onApply(
+          const PublishingIdea(title: 'too long', description: ''),
+          IdeaField.title,
+        );
+        await tester.pump();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.widgetWithText(SnackBar, l10n.videoMetadataLimitReachedWarning),
+          findsOneWidget,
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VideoMetadataFormFields)),
+        );
+        final state = container.read(videoEditorProvider);
+        expect(state.title, 'a');
+        expect(state.description, description);
+        expect(state.metadataLimitReached, isFalse);
       },
     );
 
@@ -925,6 +972,11 @@ class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
 
   @override
   void triggerAutosave() {}
+}
+
+class _IdeasClipManager extends ClipManagerNotifier {
+  @override
+  ClipManagerState build() => ClipManagerState();
 }
 
 class _TestCollabRoomPostNotifier extends CollabRoomPostNotifier {

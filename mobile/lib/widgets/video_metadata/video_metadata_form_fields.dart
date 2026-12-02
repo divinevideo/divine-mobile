@@ -94,6 +94,14 @@ class _VideoMetadataFormFieldsState
       description: nextDescription,
       tags: before.tags,
     )) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoMetadataLimitReachedWarning,
+            error: true,
+          ),
+        );
       return;
     }
     notifier.updateMetadata(
