@@ -9840,6 +9840,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D-glasögon';
 
   @override
+  String get videoEditorEffectCamcorder => 'Videokamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handkonsolskärm';
+
+  @override
   String get videoEditorEffectRiso => 'Risotryck';
 
   @override
@@ -10289,6 +10295,24 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Våglängd';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Blinkande REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Datumstämpel';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Datum';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Ljus nyans';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Mörk nyans';
 
   @override
   String get videoEditorEffectSettingStrength => 'Styrka';

@@ -16515,6 +16515,18 @@ abstract class AppLocalizations {
   /// **'3D Glasses'**
   String get videoEditorEffectAnaglyph;
 
+  /// Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camcorder'**
+  String get videoEditorEffectCamcorder;
+
+  /// Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names.
+  ///
+  /// In en, this message translates to:
+  /// **'Handheld Screen'**
+  String get videoEditorEffectHandheld;
+
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
   /// In en, this message translates to:
@@ -17390,6 +17402,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wavelength'**
   String get videoEditorEffectSettingWavelength;
+
+  /// Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinking REC'**
+  String get videoEditorEffectSettingRecLight;
+
+  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Date stamp'**
+  String get videoEditorEffectSettingDateStamp;
+
+  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get videoEditorEffectSettingDate;
+
+  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorEffectSettingDateFormat;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Light shade'**
+  String get videoEditorEffectSettingLightShade;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark shade'**
+  String get videoEditorEffectSettingDarkShade;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///

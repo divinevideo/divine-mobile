@@ -9277,6 +9277,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D 眼镜';
 
   @override
+  String get videoEditorEffectCamcorder => '摄像机';
+
+  @override
+  String get videoEditorEffectHandheld => '掌机屏幕';
+
+  @override
   String get videoEditorEffectRiso => '孔版印刷';
 
   @override
@@ -9723,6 +9729,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波长';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '闪烁的 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日期水印';
+
+  @override
+  String get videoEditorEffectSettingDate => '日期';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '格式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '浅色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '深色';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

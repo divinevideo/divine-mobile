@@ -1,9 +1,16 @@
+import 'dart:io';
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show CupertinoDatePicker, DatePickerDateOrder;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
@@ -11,7 +18,7 @@ import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffectParams, VideoEffectType;
+    show EditorVideo, VideoEffectParams, VideoEffectType;
 
 import '../../../helpers/scroll.dart';
 import '../../../helpers/text_lines.dart';
@@ -376,6 +383,163 @@ void main() {
         );
         expect(cubit.state.selectedSettings[EffectSettingKeys.angle], 180.0);
         semantics.dispose();
+      });
+    });
+
+    group('date stamp', () {
+      setUp(() async {
+        await cubit.close();
+        cubit =
+            VideoEditorEffectsCubit(
+                dateStampLayout: DateStampLayout.dayMonthYearDots,
+              )
+              ..syncBeatSource(
+                sounds: const [],
+                clips: [
+                  DivineVideoClip(
+                    id: 'clip',
+                    video: EditorVideo.file(
+                      '${Directory.systemTemp.path}/clip.mp4',
+                    ),
+                    duration: const Duration(seconds: 3),
+                    recordedAt: DateTime(1998, 12, 24),
+                    targetAspectRatio: model.AspectRatio.vertical,
+                    originalAspectRatio: 9 / 16,
+                  ),
+                ],
+              )
+              ..startEditing();
+      });
+
+      CupertinoDatePicker wheel(WidgetTester tester) =>
+          tester.widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker));
+
+      // The date wheel scrolls too; the panel is the outermost scrollable.
+      final panel = find.byType(Scrollable).first;
+
+      testWidgets('starts at the day the video was recorded, in the order '
+          'the stamp writes it', (tester) async {
+        await pumpPanel(tester, EditorEffectType.camcorder);
+
+        expect(
+          find.text(l10n.videoEditorEffectSettingRecLight),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoEditorEffectSettingDateStamp),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoEditorEffectSettingDate), findsOneWidget);
+        expect(wheel(tester).initialDateTime, DateTime(1998, 12, 24));
+        expect(wheel(tester).dateOrder, DatePickerDateOrder.dmy);
+      });
+
+      testWidgets('shows the day in every format, and stores the one '
+          'tapped', (tester) async {
+        await pumpPanel(tester, EditorEffectType.camcorder);
+        for (final sample in [
+          '24.12.1998',
+          '24/12/1998',
+          '24-12-1998',
+          '1998/12/24',
+          '1998.12.24',
+          '1998-12-24',
+        ]) {
+          expect(find.text(sample), findsOneWidget, reason: sample);
+        }
+        final us = find.text('12/24/1998');
+
+        await scrollUntilTappable(tester, us, 50, scrollable: panel);
+        await tester.tap(us);
+        await tester.pump();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.dateFormat],
+          DateStampLayout.monthDayYearSlashes.index,
+        );
+        expect(wheel(tester).dateOrder, DatePickerDateOrder.mdy);
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(
+              '${l10n.videoEditorEffectSettingDateFormat}: 12/24/1998',
+            ),
+          ),
+          isSemantics(isSelected: true, isButton: true),
+        );
+      });
+
+      testWidgets('stores the day turned to, and starts the wheel over at '
+          'the recording day on a reset', (tester) async {
+        await pumpPanel(tester, EditorEffectType.camcorder);
+        final turned = tester.state(find.byType(CupertinoDatePicker));
+
+        wheel(tester).onDateTimeChanged(DateTime(2001, 1, 2));
+        await tester.pumpAndSettle();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.date],
+          20010102,
+        );
+        expect(find.text('02.01.2001'), findsOneWidget);
+        // Turning the wheel does not start it over.
+        expect(
+          tester.state(find.byType(CupertinoDatePicker)),
+          same(turned),
+        );
+
+        final reset = find.text(l10n.videoEditorEffectLookReset);
+        await scrollUntilTappable(tester, reset, 50, scrollable: panel);
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.date],
+          19981224,
+        );
+        expect(
+          tester.state(find.byType(CupertinoDatePicker)),
+          isNot(same(turned)),
+        );
+        expect(wheel(tester).initialDateTime, DateTime(1998, 12, 24));
+      });
+
+      testWidgets('hides the day and its format while the stamp is off', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.camcorder);
+        final stamp = find.text(l10n.videoEditorEffectSettingDateStamp);
+
+        await scrollUntilTappable(tester, stamp, 50, scrollable: panel);
+        await tester.tap(stamp);
+        await tester.pump();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.stamp],
+          isFalse,
+        );
+        expect(find.byType(CupertinoDatePicker), findsNothing);
+        expect(find.text('24.12.1998'), findsNothing);
+      });
+
+      testWidgets('offers the handheld screen its pixels, its grid and its '
+          'two shades', (tester) async {
+        await pumpPanel(tester, EditorEffectType.handheld);
+
+        for (final label in [
+          l10n.videoEditorEffectSettingPixelSize,
+          l10n.videoEditorEffectSettingGrid,
+          l10n.videoEditorEffectSettingLightShade,
+          l10n.videoEditorEffectSettingDarkShade,
+        ]) {
+          await scrollUntilTappable(
+            tester,
+            find.text(label),
+            50,
+            scrollable: panel,
+          );
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.byType(VideoEditorColorRow), findsNWidgets(2));
       });
     });
 

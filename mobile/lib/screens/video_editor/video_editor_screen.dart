@@ -48,6 +48,7 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/interactive_card_placement.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
@@ -900,6 +901,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     }
   }
 
+  /// How the creator's locale writes a date: their language, in their
+  /// region's conventions where the date data knows that pair, as an info
+  /// sticker writes it.
+  static DateStampLayout _dateStampLayoutOf(BuildContext context) {
+    final language = Localizations.localeOf(context).languageCode;
+    final region = View.of(context).platformDispatcher.locale.countryCode;
+    return DateStampLayout.forLocale(
+      region == null ? language : '${language}_$region',
+    );
+  }
+
   /// Opens the info sticker sheet for a new sticker of [kind] and adds the
   /// sticker set up there, as large as a new image sticker.
   Future<void> _addInfoSticker(InfoStickerKind kind) async {
@@ -1588,13 +1600,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
 
   @override
   Widget build(BuildContext context) {
+    // Read here, not in the cubit's create, which may not depend on the
+    // locale's inherited widgets.
+    final dateStampLayout = _dateStampLayoutOf(context);
     return MultiBlocProvider(
       providers: [
         BlocProvider(create: (_) => VideoEditorMainBloc()),
         BlocProvider.value(value: _stickerBloc),
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),
-        BlocProvider(create: (_) => VideoEditorEffectsCubit()),
+        BlocProvider(
+          create: (_) =>
+              VideoEditorEffectsCubit(dateStampLayout: dateStampLayout),
+        ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
         BlocProvider(create: (_) => VideoEditorDrawBloc()),
         BlocProvider(create: (_) => VideoEditorTextBloc()),

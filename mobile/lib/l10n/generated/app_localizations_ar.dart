@@ -9857,6 +9857,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'نظارات ثلاثية الأبعاد';
 
   @override
+  String get videoEditorEffectCamcorder => 'كاميرا فيديو';
+
+  @override
+  String get videoEditorEffectHandheld => 'شاشة جهاز ألعاب محمول';
+
+  @override
   String get videoEditorEffectRiso => 'طباعة ريسو';
 
   @override
@@ -10307,6 +10313,24 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'طول الموجة';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC الوامض';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'ختم التاريخ';
+
+  @override
+  String get videoEditorEffectSettingDate => 'التاريخ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'التنسيق';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'الدرجة الفاتحة';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'الدرجة الداكنة';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';

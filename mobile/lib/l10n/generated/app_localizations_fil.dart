@@ -9910,6 +9910,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D Glasses';
 
   @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handheld Screen';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Print';
 
   @override
@@ -10360,6 +10366,24 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Haba ng alon';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Kumikislap na REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tatak ng petsa';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Petsa';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Madilim na kulay';
 
   @override
   String get videoEditorEffectSettingStrength => 'Lakas';

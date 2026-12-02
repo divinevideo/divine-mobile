@@ -9758,6 +9758,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D Gözlük';
 
   @override
+  String get videoEditorEffectCamcorder => 'Video Kamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
+
+  @override
   String get videoEditorEffectRiso => 'Riso Baskı';
 
   @override
@@ -10206,6 +10212,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Dalga boyu';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Yanıp sönen REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tarih damgası';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarih';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Açık ton';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Koyu ton';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';

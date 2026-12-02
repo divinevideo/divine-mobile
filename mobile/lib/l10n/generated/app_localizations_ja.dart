@@ -9365,6 +9365,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3Dメガネ';
 
   @override
+  String get videoEditorEffectCamcorder => 'ビデオカメラ';
+
+  @override
+  String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
+
+  @override
   String get videoEditorEffectRiso => 'リソグラフ';
 
   @override
@@ -9811,6 +9817,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波長';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '点滅するREC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日付表示';
+
+  @override
+  String get videoEditorEffectSettingDate => '日付';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '明るい色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '暗い色';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';

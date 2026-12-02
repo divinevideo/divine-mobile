@@ -10105,6 +10105,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectAnaglyph => '3D కళ్లద్దాలు';
 
   @override
+  String get videoEditorEffectCamcorder => 'క్యామ్‌కార్డర్';
+
+  @override
+  String get videoEditorEffectHandheld => 'హ్యాండ్‌హెల్డ్ గేమ్ స్క్రీన్';
+
+  @override
   String get videoEditorEffectRiso => 'రిసో ప్రింట్';
 
   @override
@@ -10553,6 +10559,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'తరంగదైర్ఘ్యం';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'మెరిసే REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'తేదీ ముద్ర';
+
+  @override
+  String get videoEditorEffectSettingDate => 'తేదీ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'లేత రంగు';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ముదురు రంగు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';

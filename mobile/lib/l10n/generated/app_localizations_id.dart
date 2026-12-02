@@ -9746,6 +9746,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectAnaglyph => 'Kacamata 3D';
 
   @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Layar Konsol Genggam';
+
+  @override
   String get videoEditorEffectRiso => 'Cetak Riso';
 
   @override
@@ -10194,6 +10200,24 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Panjang gelombang';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC berkedip';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Cap tanggal';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tanggal';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Warna terang';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Warna gelap';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';
