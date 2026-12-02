@@ -100,7 +100,15 @@ class _InteractiveZoomRulerState extends State<_InteractiveZoomRuler> {
   /// between rebuilds. Null while no drag is in progress.
   double? _dragZoom;
 
-  void _onDragStart(DragStartDetails details) => _dragZoom = widget.zoom;
+  /// Last value this drag sent. Two updates can land before the widget
+  /// rebuilds with the applied zoom, so [widget.zoom] may be stale; a return
+  /// to the mark it still shows must not be dropped as unchanged.
+  double? _sentZoom;
+
+  void _onDragStart(DragStartDetails details) {
+    _dragZoom = widget.zoom;
+    _sentZoom = null;
+  }
 
   void _onDragUpdate(DragUpdateDetails details) {
     final current = _dragZoom ?? widget.zoom;
@@ -121,7 +129,10 @@ class _InteractiveZoomRulerState extends State<_InteractiveZoomRuler> {
     _setZoom(_snapToMajor(next));
   }
 
-  void _onDragEnd(DragEndDetails details) => _dragZoom = null;
+  void _onDragEnd(DragEndDetails details) {
+    _dragZoom = null;
+    _sentZoom = null;
+  }
 
   /// Whether scrubbing from [from] to [to] reached a major ruler mark — every
   /// whole factor, plus the 0.5× ultra-wide stop — matching the ticks the
@@ -177,7 +188,8 @@ class _InteractiveZoomRulerState extends State<_InteractiveZoomRuler> {
   void _nudge(double delta) => _setZoom(_nudgedZoom(delta));
 
   void _setZoom(double value) {
-    if (value == widget.zoom) return;
+    if (value == (_sentZoom ?? widget.zoom)) return;
+    if (_dragZoom != null) _sentZoom = value;
     context.read<VideoRecorderBloc>().add(VideoRecorderZoomLevelSet(value));
   }
 

@@ -243,6 +243,29 @@ void main() {
         expect(capturedZoomEvents().last.value, equals(1.0));
       });
 
+      testWidgets('sends 1× when a drag returns to the mark before the '
+          'ruler rebuilds', (tester) async {
+        // The mocked state never applies the drag, so the ruler keeps showing
+        // 1× just as it does while a camera request is still in flight.
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(VideoRecorderZoomIndicator)),
+        );
+        // Out to a raw 1.2×, outside the 1× lock.
+        await gesture.moveBy(const Offset(-22, 0));
+        // Back to a raw ~1.02×, inside it, before any rebuild.
+        await gesture.moveBy(const Offset(20, 0));
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        final values = capturedZoomEvents().map((e) => e.value).toList();
+        expect(values, hasLength(2));
+        expect(values.first, closeTo(1.2, 0.001));
+        expect(values.last, equals(1.0));
+      });
+
       testWidgets('reaches a non-integer camera max next to a detent', (
         tester,
       ) async {
