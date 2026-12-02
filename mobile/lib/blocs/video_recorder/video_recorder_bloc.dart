@@ -472,8 +472,6 @@ class VideoRecorderBloc
   int _lifecycleRevision = 0;
   bool _isAppForeground = true;
 
-  /// How long the zoom ruler stays visible after the last pinch activity
-  /// before the auto-hide timer clears it.
   /// SharedPreferences key for the viewfinder level's on/off choice.
   static const levelEnabledPrefsKey = 'camera_level_enabled';
 
@@ -487,6 +485,8 @@ class VideoRecorderBloc
     lowLightBoostPrefsKey,
   ];
 
+  /// How long the zoom ruler stays visible after the last pinch activity
+  /// before the auto-hide timer clears it.
   static const _zoomIndicatorHideDelay = Duration(milliseconds: 1000);
 
   /// One step of the stop-motion interval countdown.
