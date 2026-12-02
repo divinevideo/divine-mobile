@@ -52,6 +52,14 @@ void main() {
         );
       });
 
+      test('follow the installed camera, not the requested one', () {
+        // A failed flip leaves currentLens on the camera that never opened.
+        expect(
+          controllerSource,
+          contains('position: videoDevice?.position ?? currentLens,'),
+        );
+      });
+
       test('stay mono with two cameras facing opposite ways', () {
         expect(
           forMainCamera,
@@ -134,6 +142,20 @@ void main() {
     });
 
     group('audio track', () {
+      test('forgets the cached channel count on a route change', () {
+        // A record tap after switching inputs must not encode with the
+        // channel count the previous route delivered.
+        expect(
+          controllerSource,
+          contains('AVAudioSession.routeChangeNotification'),
+        );
+        final handler = declarationAt(
+          controllerSource,
+          '@objc private func handleAudioRouteChange(',
+        );
+        expect(handler, contains('self?.deliveredAudioChannelCount = nil'));
+      });
+
       test('is encoded with the channel count the capture delivers', () {
         // A literal count either downmixes real stereo or writes a mono
         // capture as two copies of itself.

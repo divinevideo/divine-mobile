@@ -142,7 +142,8 @@ class CameraController: NSObject {
     private var maxAudioPeakDbByChannel: [Float] = []
 
     /// Channels in the newest buffer the audio capture session delivered,
-    /// nil until one arrives after the microphone selection last changed.
+    /// nil until one arrives after the microphone selection or the audio
+    /// route last changed.
     /// The audio track is encoded with this count, so a recording is only
     /// stereo when the capture really is. `videoOutputQueue` only.
     private var deliveredAudioChannelCount: Int?
@@ -167,8 +168,10 @@ class CameraController: NSObject {
     /// camera's recorded picture. See `StereoInputLayout`.
     private var desiredStereoInputLayout: StereoInputLayout {
         if isStereoRefused { return .mono(reason: "stereoRefused") }
+        // The installed camera, not `currentLens`: a failed flip leaves
+        // `currentLens` on the requested camera while the old one records.
         return StereoInputLayout.forMainCamera(
-            position: currentLens,
+            position: videoDevice?.position ?? currentLens,
             mirrored: mirrorFrontCameraOutput,
             dualCamera: isDualCameraEnabled
         )
@@ -830,6 +833,22 @@ class CameraController: NSObject {
             name: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance()
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleAudioRouteChange(_:)),
+            name: AVAudioSession.routeChangeNotification,
+            object: AVAudioSession.sharedInstance()
+        )
+    }
+
+    /// A new input route can deliver a different channel count, so the
+    /// count cached from the old route must not pick the next take's format.
+    /// Until a buffer from the new route arrives the recorder goes by the
+    /// capture port's format instead.
+    @objc private func handleAudioRouteChange(_ notification: Notification) {
+        videoOutputQueue.async { [weak self] in
+            self?.deliveredAudioChannelCount = nil
+        }
     }
 
     @objc private func handleAudioSessionInterruption(_ notification: Notification) {
