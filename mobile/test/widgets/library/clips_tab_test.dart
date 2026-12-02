@@ -367,7 +367,7 @@ void main() {
         await tester.pumpWidget(buildWidget(showCategoryManagement: true));
 
         expect(find.byType(TrashedClipsList), findsOneWidget);
-        expect(find.byType(MasonryGridView), findsNothing);
+        expect(find.bySubtype<MasonryGridView>(), findsNothing);
       });
 
       testWidgets('the chip row, with built-in filters only when managing', (
@@ -1044,7 +1044,7 @@ void main() {
 
         await tester.pumpWidget(buildWidget());
 
-        final grid = tester.getRect(find.byType(MasonryGridView));
+        final grid = tester.getRect(find.bySubtype<MasonryGridView>());
         final gesture = await tester.startGesture(
           tester.getCenter(find.byType(VideoClipThumbnailCard).at(1)),
         );

@@ -6,7 +6,6 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
@@ -18,6 +17,7 @@ import 'package:openvine/providers/creator_delete_enforcement_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_refresh_control.dart';
@@ -293,7 +293,7 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
         }
 
         final gridSliver = widget.useMasonryLayout
-            ? SliverMasonryGrid.count(
+            ? SafeSliverMasonryGrid.count(
                 crossAxisCount: responsiveCrossAxisCount,
                 mainAxisSpacing: 4,
                 crossAxisSpacing: 4,

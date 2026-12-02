@@ -4,7 +4,6 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
@@ -12,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
@@ -628,7 +628,7 @@ class _MasonryLayout extends StatelessWidget {
             onEnded: () => context.read<ClipsLibraryBloc>().add(
               const ClipsLibraryDragSelectionEnded(),
             ),
-            child: MasonryGridView.count(
+            child: SafeMasonryGridView.count(
               controller: controller,
               padding: .only(
                 top: topPadding,
