@@ -143,6 +143,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
         required String email,
       }) => registeredKeyConflictStore.record(
         expectedPubkeyHex: expectedPubkeyHex,
+        expectedActivation: ownerActivation,
         email: email,
       );
       final ownerPublicKeyHex = authService.currentPublicKeyHex;

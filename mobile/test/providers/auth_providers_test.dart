@@ -25,6 +25,8 @@ import 'package:openvine/services/nip07_types.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/committed_list_account.dart';
+
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockAppDatabase extends Mock implements AppDatabase {}
@@ -524,6 +526,15 @@ void main() {
     const pubkey =
         '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
+    Future<void> commitActivation(_MockAuthService authService) async {
+      when(() => authService.isAuthenticated).thenReturn(true);
+      SharedPreferences.setMockInitialValues({});
+      await stubCommittedListAccount(
+        auth: authService,
+        preferences: await SharedPreferences.getInstance(),
+      );
+    }
+
     test('publishes conflicts without rebuilding auth subscriptions', () async {
       final authStateController = StreamController<AuthState>.broadcast();
       addTearDown(authStateController.close);
@@ -533,6 +544,7 @@ void main() {
       when(
         () => authService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
+      await commitActivation(authService);
       final container = ProviderContainer(
         overrides: [authServiceProvider.overrideWithValue(authService)],
       );
@@ -545,11 +557,19 @@ void main() {
       addTearDown(subscription.close);
       final store = container.read(registeredKeyConflictStoreProvider);
 
-      store.record(expectedPubkeyHex: pubkey, email: 'first@example.com');
+      store.record(
+        expectedPubkeyHex: pubkey,
+        expectedActivation: authService.committedAccountActivationReceipt,
+        email: 'first@example.com',
+      );
       await pumpEventQueue();
       expect(subscription.read()?.email, 'first@example.com');
 
-      store.record(expectedPubkeyHex: pubkey, email: 'second@example.com');
+      store.record(
+        expectedPubkeyHex: pubkey,
+        expectedActivation: authService.committedAccountActivationReceipt,
+        email: 'second@example.com',
+      );
       await pumpEventQueue();
       expect(subscription.read()?.email, 'second@example.com');
       // The auth-state mirror and conflict notifier each subscribe once.
@@ -566,6 +586,7 @@ void main() {
       when(
         () => authService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
+      await commitActivation(authService);
       final container = ProviderContainer(
         overrides: [authServiceProvider.overrideWithValue(authService)],
       );
@@ -574,7 +595,11 @@ void main() {
       expect(container.read(registeredKeyConflictProvider), isNull);
       container
           .read(registeredKeyConflictStoreProvider)
-          .record(expectedPubkeyHex: pubkey, email: 'existing@example.com');
+          .record(
+            expectedPubkeyHex: pubkey,
+            expectedActivation: authService.committedAccountActivationReceipt,
+            email: 'existing@example.com',
+          );
       await pumpEventQueue();
       expect(
         container.read(registeredKeyConflictProvider)?.email,
@@ -598,6 +623,7 @@ void main() {
       when(
         () => authService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
+      await commitActivation(authService);
       final container = ProviderContainer(
         overrides: [authServiceProvider.overrideWithValue(authService)],
       );
@@ -605,7 +631,11 @@ void main() {
 
       container
           .read(registeredKeyConflictStoreProvider)
-          .record(expectedPubkeyHex: pubkey, email: 'existing@example.com');
+          .record(
+            expectedPubkeyHex: pubkey,
+            expectedActivation: authService.committedAccountActivationReceipt,
+            email: 'existing@example.com',
+          );
       await pumpEventQueue();
       expect(
         container.read(registeredKeyConflictProvider)?.email,

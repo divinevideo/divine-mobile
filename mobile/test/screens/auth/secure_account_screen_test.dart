@@ -690,6 +690,7 @@ void main() {
         when(
           () => mockRegisteredKeyConflictStore.record(
             expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+            expectedActivation: any(named: 'expectedActivation'),
             email: any(named: 'email'),
           ),
         ).thenReturn(null);
@@ -835,9 +836,12 @@ void main() {
           expect(emailField.enabled, isTrue);
           // The raw server sentence never reaches the user.
           expect(find.textContaining('Nostr key'), findsNothing);
+          final expectedActivation =
+              mockAuthService.committedAccountActivationReceipt;
           verify(
             () => mockRegisteredKeyConflictStore.record(
               expectedPubkeyHex: automaticOwnerPublicKeyHex,
+              expectedActivation: expectedActivation,
               email: 'existing@example.com',
             ),
           ).called(1);
@@ -861,6 +865,7 @@ void main() {
           verifyNever(
             () => mockRegisteredKeyConflictStore.record(
               expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+              expectedActivation: any(named: 'expectedActivation'),
               email: any(named: 'email'),
             ),
           );
