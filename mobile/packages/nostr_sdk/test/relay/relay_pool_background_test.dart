@@ -46,6 +46,61 @@ class _DelayedSigner extends LocalNostrSigner {
   }
 }
 
+class _ControlledProbeRelay extends RelayBase {
+  _ControlledProbeRelay(
+    String url,
+    FakeWebSocketChannelFactory factory, {
+    this.failFirstConnect = false,
+    this.failEventSends = false,
+    this.pauseFirstEventSend = false,
+  }) : super(url, RelayStatus(url), channelFactory: factory);
+
+  final bool failFirstConnect;
+  bool failEventSends;
+  final bool pauseFirstEventSend;
+  int connectAttempts = 0;
+  int eventSendAttempts = 0;
+  final firstEventSendStarted = Completer<void>();
+  final firstEventSendResult = Completer<bool>();
+
+  @override
+  Future<bool> doConnect() async {
+    connectAttempts++;
+    if (failFirstConnect && connectAttempts == 1) {
+      relayStatus.connected = ClientConnected.disconnect;
+      return false;
+    }
+    return super.doConnect();
+  }
+
+  @override
+  Future<bool> send(
+    List<dynamic> message, {
+    bool queueIfFailed = true,
+    bool skipReconnect = false,
+    DateTime? deadline,
+  }) async {
+    if (message.firstOrNull == 'EVENT') {
+      eventSendAttempts++;
+      if (eventSendAttempts == 1 && pauseFirstEventSend) {
+        if (!firstEventSendStarted.isCompleted) {
+          firstEventSendStarted.complete();
+        }
+        final ok = await firstEventSendResult.future;
+        if (!ok) return false;
+      } else if (failEventSends) {
+        return false;
+      }
+    }
+    return super.send(
+      message,
+      queueIfFailed: queueIfFailed,
+      skipReconnect: skipReconnect,
+      deadline: deadline,
+    );
+  }
+}
+
 void main() {
   group('RelayPool background suspension', () {
     test(
@@ -71,10 +126,6 @@ void main() {
           'EVENT',
           {'id': 'a' * 64},
         ];
-        final firstWrite = [
-          'EVENT',
-          {'id': 'd' * 64},
-        ];
         final gated = [
           'EVENT',
           {'id': 'b' * 64},
@@ -84,8 +135,7 @@ void main() {
           {'id': 'c' * 64},
         ];
         old.pendingMessages.addAll([ordinary, auth]);
-        old.recordSentFrame(firstWrite);
-        old.pendingAuthedMessages.add(gated);
+        old.pendingAuthedMessages.addAll([ordinary, gated]);
 
         for (final ineligible in [
           makeRelay('wss://other.example.com'),
@@ -94,7 +144,6 @@ void main() {
           pool.transferQueuedPublishesTo(ineligible);
           expect(ineligible.pendingMessages, isEmpty);
           expect(ineligible.pendingAuthedMessages, isEmpty);
-          expect(old.hasSentFramesForAuthRetry, isTrue);
           ineligible.dispose();
         }
 
@@ -102,10 +151,473 @@ void main() {
         addTearDown(replacement.dispose);
         pool.transferQueuedPublishesTo(replacement);
         expect(replacement.pendingMessages, [ordinary]);
-        expect(replacement.pendingAuthedMessages, [firstWrite, gated]);
+        expect(replacement.pendingAuthedMessages, [gated]);
         expect(old.pendingMessages, [auth]);
         expect(old.pendingAuthedMessages, isEmpty);
-        expect(old.hasSentFramesForAuthRetry, isFalse);
+      },
+    );
+
+    test('preserves FIFO order and deduplicates across all queues on '
+        'transferQueuedPublishesTo', () async {
+      const url = 'wss://spare.example.com';
+      RelayBase makeRelay(String url) => RelayBase(
+        url,
+        RelayStatus(url),
+        channelFactory: FakeWebSocketChannelFactory(),
+      );
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        makeRelay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      final old = makeRelay(url);
+      expect(await pool.add(old), isTrue);
+      await pumpEventQueue();
+
+      final firstWrite = [
+        'EVENT',
+        {'id': '1' * 64},
+      ];
+      final gated = [
+        'EVENT',
+        {'id': '2' * 64},
+      ];
+      final afterDrop = [
+        'EVENT',
+        {'id': '3' * 64},
+      ];
+      final auth = [
+        'AUTH',
+        {'id': '4' * 64},
+      ];
+      old.recordSentFrame(firstWrite);
+      old.pendingAuthedMessages.addAll([firstWrite, gated]);
+      old.pendingMessages.addAll([gated, afterDrop, auth]);
+
+      final readOnlyReplacement = makeRelay(url)
+        ..relayStatus.writeAccess = false;
+      addTearDown(readOnlyReplacement.dispose);
+      pool.transferQueuedPublishesTo(readOnlyReplacement);
+      expect(old.hasSentFramesForAuthRetry, isTrue);
+
+      final replacement = makeRelay(url);
+      addTearDown(replacement.dispose);
+      pool.transferQueuedPublishesTo(replacement);
+      expect(replacement.pendingMessages, isEmpty);
+      expect(replacement.pendingAuthedMessages, [firstWrite, gated, afterDrop]);
+      expect(old.pendingMessages, [auth]);
+      expect(old.pendingAuthedMessages, isEmpty);
+      expect(old.hasSentFramesForAuthRetry, isFalse);
+    });
+
+    test('keeps a draining replacement open until a single carried AUTH probe '
+        'settles', () async {
+      const url = 'wss://spare.example.com';
+      final ready = Completer<void>();
+      final factory = FakeWebSocketChannelFactory(
+        readyFutureFactory: () => ready.future,
+      );
+      final relay = _ControlledProbeRelay(
+        url,
+        factory,
+        pauseFirstEventSend: true,
+      );
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        (_) => relay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      final carriedId = 'a' * 64;
+      relay.pendingAuthedMessages.add([
+        'EVENT',
+        {'id': carriedId},
+      ]);
+
+      final adding = pool.add(relay, autoSubscribe: true);
+      await pumpEventQueue();
+      pool.suspendIdleConnections(retainUrls: {});
+      ready.complete();
+      expect(await adding, isTrue);
+      await relay.firstEventSendStarted.future;
+      await pumpEventQueue();
+
+      // Single carried event was popped for the probe; draining must NOT
+      // close the socket mid-send or before AUTH/OK settles.
+      expect(relay.pendingAuthedMessages, isEmpty);
+      expect(factory.lastChannel!.isClosed, isFalse);
+      expect(pool.isConnectionSuspended(url), isFalse);
+
+      relay.firstEventSendResult.complete(true);
+      await pumpEventQueue();
+      expect(factory.lastChannel!.isClosed, isFalse);
+      expect(pool.isConnectionSuspended(url), isFalse);
+
+      final channel = factory.lastChannel!;
+      channel
+        ..simulateMessage(jsonEncode(['AUTH', 'challenge-1']))
+        ..simulateMessage(
+          jsonEncode(['OK', carriedId, false, 'auth-required: sign in']),
+        );
+      await pumpEventQueue();
+      final authFrame =
+          channel.sentMessages
+                  .map((raw) => jsonDecode(raw) as List<dynamic>)
+                  .firstWhere((frame) => frame.first == 'AUTH')[1]
+              as Map<String, dynamic>;
+      channel.simulateMessage(jsonEncode(['OK', authFrame['id'], true, '']));
+      await pumpEventQueue();
+
+      final sentEvents = channel.sentMessages
+          .map((raw) => jsonDecode(raw) as List<dynamic>)
+          .where((frame) => frame.first == 'EVENT')
+          .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+          .toList();
+      expect(sentEvents, [carriedId, carriedId]);
+      expect(channel.isClosed, isTrue);
+      expect(pool.isConnectionSuspended(url), isTrue);
+    });
+
+    test('probes carried AUTH events after initial connect fails and socket '
+        'reconnects', () async {
+      const url = 'wss://spare.example.com';
+      final factory = FakeWebSocketChannelFactory();
+      final relay = _ControlledProbeRelay(url, factory, failFirstConnect: true);
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        (_) => relay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      final firstId = '1' * 64;
+      final secondId = '2' * 64;
+      relay.pendingAuthedMessages.addAll([
+        [
+          'EVENT',
+          {'id': firstId},
+        ],
+        [
+          'EVENT',
+          {'id': secondId},
+        ],
+      ]);
+
+      expect(await pool.add(relay, autoSubscribe: true), isFalse);
+      expect(relay.pendingAuthedMessages, hasLength(2));
+
+      // Later reconnect succeeds in-place without replacing the relay.
+      pool.reconnect();
+      await pumpEventQueue();
+
+      final channel = factory.lastChannel!;
+      List<String> sentEventIds() => channel.sentMessages
+          .map((raw) => jsonDecode(raw) as List<dynamic>)
+          .where((frame) => frame.first == 'EVENT')
+          .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+          .toList();
+
+      expect(sentEventIds(), [firstId]);
+      expect(relay.pendingAuthedMessages, hasLength(1));
+
+      channel
+        ..simulateMessage(jsonEncode(['AUTH', 'challenge-1']))
+        ..simulateMessage(
+          jsonEncode(['OK', firstId, false, 'auth-required: sign in']),
+        );
+      await pumpEventQueue();
+      final authFrame =
+          channel.sentMessages
+                  .map((raw) => jsonDecode(raw) as List<dynamic>)
+                  .firstWhere((frame) => frame.first == 'AUTH')[1]
+              as Map<String, dynamic>;
+      channel.simulateMessage(jsonEncode(['OK', authFrame['id'], true, '']));
+      await pumpEventQueue();
+
+      expect(sentEventIds(), [firstId, firstId, secondId]);
+      expect(relay.pendingAuthedMessages, isEmpty);
+    });
+
+    test('re-probes after a failed probe send instead of deadlocking later '
+        'publishes', () async {
+      const url = 'wss://spare.example.com';
+      final factory = FakeWebSocketChannelFactory();
+      final relay = _ControlledProbeRelay(url, factory, failEventSends: true);
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        (_) => relay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      final carriedId = '1' * 64;
+      final laterId = '2' * 64;
+      relay.pendingAuthedMessages.add([
+        'EVENT',
+        {'id': carriedId},
+      ]);
+
+      expect(await pool.add(relay, autoSubscribe: true), isTrue);
+      await pumpEventQueue();
+      expect(relay.eventSendAttempts, greaterThanOrEqualTo(1));
+      expect(relay.pendingAuthedMessages, hasLength(1));
+
+      // Once the socket can send again, a later fire-and-forget publish parks
+      // behind the restored frame and immediately kicks a fresh probe instead
+      // of deadlocking.
+      relay.failEventSends = false;
+      expect(
+        await pool.send([
+          'EVENT',
+          {'id': laterId},
+        ]),
+        isTrue,
+      );
+      await pumpEventQueue();
+
+      final channel = factory.lastChannel!;
+      List<String> sentEventIds() => channel.sentMessages
+          .map((raw) => jsonDecode(raw) as List<dynamic>)
+          .where((frame) => frame.first == 'EVENT')
+          .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+          .toList();
+
+      expect(sentEventIds(), [carriedId]);
+      channel.simulateMessage(jsonEncode(['OK', carriedId, true, '']));
+      await pumpEventQueue();
+      expect(sentEventIds(), [carriedId, laterId]);
+      expect(relay.pendingAuthedMessages, isEmpty);
+    });
+
+    test(
+      'does not restore a failed probe into pendingAuthedMessages after AUTH '
+      'already succeeded',
+      () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        final relay = _ControlledProbeRelay(
+          url,
+          factory,
+          pauseFirstEventSend: true,
+        );
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          (_) => relay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final carriedId = 'a' * 64;
+        relay.pendingAuthedMessages.add([
+          'EVENT',
+          {'id': carriedId},
+        ]);
+
+        expect(await pool.add(relay, autoSubscribe: true), isTrue);
+        await relay.firstEventSendStarted.future;
+
+        // Unsolicited AUTH succeeds while the probe send is still awaiting,
+        // draining and replaying carriedId via post-AUTH flush.
+        final channel = factory.lastChannel!;
+        channel.simulateMessage(jsonEncode(['AUTH', 'unsolicited']));
+        await pumpEventQueue();
+        final authFrame =
+            channel.sentMessages
+                    .map((raw) => jsonDecode(raw) as List<dynamic>)
+                    .firstWhere((frame) => frame.first == 'AUTH')[1]
+                as Map<String, dynamic>;
+        channel.simulateMessage(jsonEncode(['OK', authFrame['id'], true, '']));
+        await pumpEventQueue();
+        expect(relay.relayStatus.authed, isTrue);
+
+        // Now the original probe send returns false; it must NOT be restored
+        // into pendingAuthedMessages on an already-authenticated relay.
+        relay.firstEventSendResult.complete(false);
+        await pumpEventQueue();
+
+        expect(relay.pendingAuthedMessages, isEmpty);
+      },
+    );
+
+    test(
+      'parks concurrent no-deadline publish behind carried AUTH frames while '
+      'connecting',
+      () async {
+        const url = 'wss://spare.example.com';
+        final ready = Completer<void>();
+        final factory = FakeWebSocketChannelFactory(
+          readyFutureFactory: () => ready.future,
+        );
+        final relay = RelayBase(url, RelayStatus(url), channelFactory: factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          (_) => relay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final firstId = '1' * 64;
+        final secondId = '2' * 64;
+        final thirdId = '3' * 64;
+        relay.pendingAuthedMessages.addAll([
+          [
+            'EVENT',
+            {'id': firstId},
+          ],
+          [
+            'EVENT',
+            {'id': secondId},
+          ],
+        ]);
+
+        final adding = pool.add(relay, autoSubscribe: true);
+        await pumpEventQueue();
+        expect(relay.isSocketConnecting, isTrue);
+
+        // Concurrent fire-and-forget publish during handshake must queue behind
+        // carried frames rather than writing ahead of them.
+        expect(
+          await pool.send([
+            'EVENT',
+            {'id': thirdId},
+          ]),
+          isTrue,
+        );
+        expect(
+          relay.pendingAuthedMessages
+              .map((frame) => (frame[1] as Map<String, dynamic>)['id'])
+              .toList(),
+          [firstId, secondId, thirdId],
+        );
+
+        ready.complete();
+        expect(await adding, isTrue);
+        await pumpEventQueue();
+
+        final channel = factory.lastChannel!;
+        List<String> sentEventIds() => channel.sentMessages
+            .map((raw) => jsonDecode(raw) as List<dynamic>)
+            .where((frame) => frame.first == 'EVENT')
+            .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+            .toList();
+
+        expect(sentEventIds(), [firstId]);
+        channel
+          ..simulateMessage(jsonEncode(['AUTH', 'challenge-1']))
+          ..simulateMessage(
+            jsonEncode(['OK', firstId, false, 'auth-required: sign in']),
+          );
+        await pumpEventQueue();
+        final authFrame =
+            channel.sentMessages
+                    .map((raw) => jsonDecode(raw) as List<dynamic>)
+                    .firstWhere((frame) => frame.first == 'AUTH')[1]
+                as Map<String, dynamic>;
+        channel.simulateMessage(jsonEncode(['OK', authFrame['id'], true, '']));
+        await pumpEventQueue();
+
+        expect(sentEventIds(), [firstId, firstId, secondId, thirdId]);
+      },
+    );
+
+    test('drains a spare with parked AUTH events when the AUTH receipt window '
+        'expires', () async {
+      const url = 'wss://spare.example.com';
+      final factory = FakeWebSocketChannelFactory();
+      RelayBase makeRelay(String url) =>
+          RelayBase(url, RelayStatus(url), channelFactory: factory);
+      final nostr = Nostr(
+        LocalNostrSigner('01'.padLeft(64, '0')),
+        [],
+        makeRelay,
+      );
+      addTearDown(nostr.close);
+      final pool = nostr.relayPool;
+      final relay = makeRelay(url);
+      expect(await pool.add(relay), isTrue);
+      final channel = factory.lastChannel!;
+      channel.simulateMessage(jsonEncode(['AUTH', 'challenge']));
+      await pumpEventQueue();
+      expect(relay.relayStatus.alwaysAuth, isTrue);
+
+      final parkedId = 'f' * 64;
+      expect(
+        await pool.send([
+          'EVENT',
+          {'id': parkedId},
+        ]),
+        isTrue,
+      );
+      expect(relay.pendingAuthedMessages, hasLength(1));
+
+      final drained = pool.connectionStatusChanges.firstWhere(
+        pool.isConnectionSuspended,
+      );
+      pool.suspendIdleConnections(retainUrls: {});
+      expect(channel.isClosed, isFalse);
+      expect(await drained, url);
+      expect(channel.isClosed, isTrue);
+      // Parked frame remains on the relay so the next replacement carries it.
+      expect(relay.pendingAuthedMessages, hasLength(1));
+    });
+
+    test(
+      'flushes remaining carried events and drains a spare when a probe gets '
+      'no OK',
+      () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        RelayBase makeRelay(String url) =>
+            RelayBase(url, RelayStatus(url), channelFactory: factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          makeRelay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool
+          ..authProbeWindow = const Duration(milliseconds: 40);
+        final relay = makeRelay(url);
+        final ephemeralId = '1' * 64;
+        final followUpId = '2' * 64;
+        relay.pendingAuthedMessages.addAll([
+          [
+            'EVENT',
+            {'id': ephemeralId, 'kind': 20000},
+          ],
+          [
+            'EVENT',
+            {'id': followUpId, 'kind': 1984},
+          ],
+        ]);
+
+        expect(await pool.add(relay, autoSubscribe: true), isTrue);
+        await pumpEventQueue();
+        final channel = factory.lastChannel!;
+        List<String> sentEventIds() => channel.sentMessages
+            .map((raw) => jsonDecode(raw) as List<dynamic>)
+            .where((frame) => frame.first == 'EVENT')
+            .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+            .toList();
+
+        expect(sentEventIds(), [ephemeralId]);
+        expect(relay.pendingAuthedMessages, hasLength(1));
+
+        final drained = pool.connectionStatusChanges.firstWhere(
+          pool.isConnectionSuspended,
+        );
+        pool.suspendIdleConnections(retainUrls: {});
+        expect(channel.isClosed, isFalse);
+
+        // No OK or AUTH arrives for ephemeralId; after authProbeWindow,
+        // followUpId flushes and the silent spare drains cleanly.
+        expect(await drained, url);
+        expect(sentEventIds(), [ephemeralId, followUpId]);
+        expect(relay.pendingAuthedMessages, isEmpty);
+        expect(channel.isClosed, isTrue);
       },
     );
 
