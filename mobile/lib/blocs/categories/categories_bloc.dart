@@ -84,6 +84,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     final keepVideos =
         state.selectedCategory == event.category &&
         state.videosStatus == CategoriesVideosStatus.loaded;
+    if (!keepVideos) _recommendationCursor = null;
     emit(
       state.copyWith(
         selectedCategory: event.category,
@@ -169,6 +170,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     }
 
     final version = ++_selectionVersion;
+    _recommendationCursor = null;
     final category = state.selectedCategory!;
     emit(
       state.copyWith(
@@ -190,6 +192,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
 
   void _onDeselected(CategoryDeselected event, Emitter<CategoriesState> emit) {
     ++_selectionVersion;
+    _recommendationCursor = null;
     emit(
       state.copyWith(
         isLoadingMore: false,
@@ -222,12 +225,12 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
                 category: category.name,
               )).videos;
         if (version != _selectionVersion || emit.isDone) return;
-        _recommendationCursor = ranked ? page.nextCursor : null;
+        _recommendationCursor = page.nextCursor;
         emit(
           state.copyWith(
             videosStatus: CategoriesVideosStatus.loaded,
             videos: _filterCurrentBlocks(videos),
-            hasMoreVideos: ranked && page.hasMore,
+            hasMoreVideos: page.hasMore,
             isRefreshingVideos: false,
           ),
         );
@@ -318,7 +321,11 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
           .where((video) => !existingKeys.contains(video.feedDedupKey))
           .toList();
       nextCursor = page.nextCursor;
-      final hasMore = page.hasMore && !requestedCursors.contains(nextCursor);
+      final hasMore =
+          page.hasMore &&
+          nextCursor != null &&
+          nextCursor.isNotEmpty &&
+          !requestedCursors.contains(nextCursor);
       if (videos.isNotEmpty || !hasMore) {
         return CategoryVideosPage(
           videos: videos,
