@@ -115,6 +115,31 @@ class FeedSurfaceVisibility extends InheritedWidget {
       isVisible != oldWidget.isVisible;
 }
 
+/// Tracks unattended playback for one feed surface, including reloads.
+class FeedPlaybackBudget {
+  static const _unattendedPlayLimit = 10;
+
+  int _playsSinceInteraction = 0;
+  bool _isPaused = false;
+
+  bool get isPaused => _isPaused;
+
+  /// Starts a fresh count without resuming a paused video.
+  void recordInteraction() => _playsSinceInteraction = 0;
+
+  /// Clears both the count and pause for explicit playback or source changes.
+  void reset() {
+    recordInteraction();
+    _isPaused = false;
+  }
+
+  bool _completePlay() {
+    if (++_playsSinceInteraction < _unattendedPlayLimit) return false;
+    _isPaused = true;
+    return true;
+  }
+}
+
 class FeedVideos extends ConsumerStatefulWidget {
   const FeedVideos({
     required this.videos,
@@ -141,6 +166,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.sourceDetail,
     this.isAddYoursSeries = false,
     this.feedSessionRevision = 0,
+    this.playbackBudget,
     super.key,
   });
 
@@ -216,6 +242,11 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// keeps the same revision so unique-video depth continues across pages.
   final int feedSessionRevision;
 
+  /// Keeps playback state above this widget when the owner replaces it.
+  ///
+  /// Other feeds keep a budget for the lifetime of their mounted widget.
+  final FeedPlaybackBudget? playbackBudget;
+
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
 }
@@ -242,12 +273,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// reactions overlay that appears after a video's first loop.
   final _loopCompletions = StreamController<int>.broadcast();
 
-  static const _unattendedPlayLimit = 10;
-  int _playsSinceInteraction = 0;
-
-  /// Persists across route and app activity changes. Only an explicit play
-  /// or page action clears the pause, so reopening the feed cannot restart it.
-  bool _pausedForInactivity = false;
+  final _localPlaybackBudget = FeedPlaybackBudget();
+  FeedPlaybackBudget get _playbackBudget =>
+      widget.playbackBudget ?? _localPlaybackBudget;
 
   /// Last error type reported per video.id to
   /// [VideoPlaybackStatusCubit]. Used to dedupe at the call site so
@@ -329,7 +357,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Whether [video] may start after the inactivity and content-warning gates.
   bool _canAutoPlayVideo(VideoEvent video) =>
-      !_pausedForInactivity &&
+      !_playbackBudget.isPaused &&
       (!shouldShowContentWarningOverlay(
             contentWarningLabels: video.contentWarningLabels,
             warnLabels: _effectiveWarnLabels(video),
@@ -491,12 +519,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Starts a fresh playback budget after input, including actions in feed
   /// chrome rendered outside this widget. A paused video remains paused.
-  void recordPlaybackInteraction() => _playsSinceInteraction = 0;
+  void recordPlaybackInteraction() => _playbackBudget.recordInteraction();
 
-  void _allowPlaybackAfterInteraction() {
-    recordPlaybackInteraction();
-    _pausedForInactivity = false;
-  }
+  void _allowPlaybackAfterInteraction() => _playbackBudget.reset();
 
   void _suppressAutoAdvanceForInteraction() {
     recordPlaybackInteraction();
@@ -509,7 +534,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// restart with the current controller. Ordinary play taps use their
   /// existing path.
   bool _resumeFromPlaybackTap() {
-    final wasPausedForInactivity = _pausedForInactivity;
+    final wasPausedForInactivity = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
     if (wasPausedForInactivity) {
@@ -543,12 +568,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   }
 
   void _handleVideoLoopCompleted(int currentIndex) {
-    if (_pausedForInactivity) return;
+    if (_playbackBudget.isPaused) return;
     _loopCompletions.add(currentIndex);
     // Count before Auto can advance. The same budget spans automatic page
     // changes and looping on one clip, so neither can play indefinitely.
-    if (++_playsSinceInteraction >= _unattendedPlayLimit) {
-      _pausedForInactivity = true;
+    if (_playbackBudget._completePlay()) {
       _autoAdvanceCubit.clearPendingPaginationAdvance();
       context.read<FeedImmersiveCubit?>()?.unpin();
       _feedKey.currentState?.pauseCurrentPlayback();
@@ -741,7 +765,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
-            if (_pausedForInactivity &&
+            if (_playbackBudget.isPaused &&
                 !isProgrammaticActivation &&
                 _programmaticActivationIndex == null) {
               // The feed checked its gate before reporting the page change.

@@ -28,6 +28,7 @@ import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/startup_performance_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
@@ -35,6 +36,7 @@ import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/background_activity_manager.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
@@ -51,6 +53,9 @@ class _MockVideoPlaybackStatusCubit extends MockCubit<VideoPlaybackStatusState>
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+class _MockStartupPerformanceService extends Mock
+    implements StartupPerformanceService {}
 
 class _MockConnectionStatusService extends Mock
     implements ConnectionStatusService {}
@@ -244,6 +249,8 @@ void main() {
       bool homeFeed = false,
       GlobalKey<FeedVideosState>? feedKey,
       ValueNotifier<bool>? showPeopleCard,
+      Stream<VideoFeedBlocState>? feedUpdates,
+      VoidCallback? onAutoRefresh,
     }) async {
       harness = _NativePlayerHarness(tester)..install();
       addTearDown(harness.dispose);
@@ -319,6 +326,10 @@ void main() {
           videoModerationStatusServiceProvider.overrideWithValue(
             _MockVideoModerationStatusService(),
           ),
+          if (onAutoRefresh != null)
+            startupPerformanceServiceProvider.overrideWithValue(
+              _MockStartupPerformanceService(),
+            ),
           subtitleVisibilityProvider.overrideWithValue(false),
           likesRepositoryProvider.overrideWithValue(likes),
           commentsRepositoryProvider.overrideWithValue(comments),
@@ -331,12 +342,17 @@ void main() {
       final feedBloc = _MockVideoFeedBloc();
       whenListen(
         feedBloc,
-        const Stream<VideoFeedBlocState>.empty(),
+        feedUpdates ?? const Stream<VideoFeedBlocState>.empty(),
         initialState: VideoFeedBlocState(
           status: VideoFeedStatus.success,
           videos: videos,
         ),
       );
+      if (onAutoRefresh != null) {
+        when(
+          () => feedBloc.add(const VideoFeedAutoRefreshRequested()),
+        ).thenAnswer((_) => onAutoRefresh());
+      }
       Widget buildFeed({required bool peopleCardVisible}) => FeedVideos(
         key: feedKey,
         videos: videos,
@@ -450,6 +466,65 @@ void main() {
         expect(harness.countCalls('pause'), pausesAfterResume + 1);
         await unmount(tester);
       });
+
+      for (final playsBeforeRefresh in [9, 10]) {
+        testWidgets(
+          'Home keeps $playsBeforeRefresh completed plays across a resume refresh',
+          (tester) async {
+            final updates = StreamController<VideoFeedBlocState>.broadcast();
+            addTearDown(updates.close);
+            await pumpFeed(
+              tester,
+              [_makeVideo(0)],
+              homeFeed: true,
+              feedUpdates: updates.stream,
+              onAutoRefresh: () => updates.add(const VideoFeedBlocState()),
+            );
+            await finishPlays(tester, 0, playsBeforeRefresh);
+            final playCalls = harness.countCalls('play');
+            expect(playCalls, greaterThan(0));
+            expect(
+              find.byKey(const ValueKey('paused-playback-controls')),
+              findsNWidgets(playsBeforeRefresh == 10 ? 1 : 0),
+            );
+
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.paused,
+            );
+            await tester.pump();
+            tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            );
+            await tester.pump();
+            expect(find.byType(FeedVideos), findsNothing);
+
+            updates.add(
+              VideoFeedBlocState(
+                status: VideoFeedStatus.success,
+                videos: [_makeVideo(1)],
+                feedSessionRevision: 1,
+              ),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 4));
+            expect(find.byType(FeedVideos), findsOneWidget);
+
+            if (playsBeforeRefresh == 10) {
+              expect(harness.countCalls('play'), playCalls);
+              await tester.tap(find.byType(PlayerGestureSurface));
+              await tester.pump(const Duration(milliseconds: 350));
+              await tester.pump();
+              expect(harness.countCalls('play'), playCalls + 1);
+            } else {
+              expect(harness.countCalls('play'), playCalls + 1);
+              final pauseCalls = harness.countCalls('pause');
+              await finishPlays(tester, 1, 1);
+              expect(harness.countCalls('pause'), pauseCalls + 1);
+            }
+            await unmount(tester);
+          },
+        );
+      }
 
       testWidgets('counts a native HLS lap followed by rebuffering', (
         tester,
