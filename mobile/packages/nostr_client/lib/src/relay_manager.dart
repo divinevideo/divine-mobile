@@ -1006,13 +1006,14 @@ class RelayManager {
       if (_relayFactory != null) {
         relay = _relayFactory(url);
       } else {
+        // AUTH is learned per socket. The replacement may need a first
+        // EVENT to elicit its own challenge.
         relay = RelayBase(
           url,
           RelayStatus(
             url,
             readAccess: previous?.relayStatus.readAccess ?? true,
             writeAccess: previous?.relayStatus.writeAccess ?? true,
-            alwaysAuth: previous?.relayStatus.alwaysAuth ?? false,
           ),
           channelFactory: _config.webSocketChannelFactory,
           diagnosticsSink: _diagnosticsSink,

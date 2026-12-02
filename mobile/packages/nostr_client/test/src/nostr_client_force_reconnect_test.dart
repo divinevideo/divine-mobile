@@ -686,6 +686,97 @@ void main() {
   });
 
   group('$NostrClient forceReconnectAll (#11343, #11446)', () {
+    for (final explicitTarget in [false, true]) {
+      test(
+        'triggers first-write AUTH after reconnect (targeted: $explicitTarget)',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final url = 'ws://127.0.0.1:${server.port}';
+          final sockets = <WebSocket>[];
+          final accepted = [Completer<String>(), Completer<String>()];
+          server.listen((request) async {
+            if (!WebSocketTransformer.isUpgradeRequest(request)) {
+              request.response.statusCode = HttpStatus.notFound;
+              await request.response.close();
+              return;
+            }
+            final socket = await WebSocketTransformer.upgrade(request);
+            final connectionIndex = sockets.length;
+            sockets.add(socket);
+            var authed = false;
+            socket.listen((raw) {
+              final frame = jsonDecode(raw as String) as List<dynamic>;
+              if (frame.first != 'EVENT' && frame.first != 'AUTH') return;
+              final event = frame[1] as Map<String, dynamic>;
+              final id = event['id'] as String;
+              if (frame.first == 'AUTH') {
+                authed = true;
+                socket.add(jsonEncode(['OK', id, true, '']));
+              } else if (!authed) {
+                socket
+                  ..add(jsonEncode(['AUTH', 'challenge-$connectionIndex']))
+                  ..add(
+                    jsonEncode(['OK', id, false, 'auth-required: sign in']),
+                  );
+              } else {
+                socket.add(jsonEncode(['OK', id, true, '']));
+                if (!accepted[connectionIndex].isCompleted) {
+                  accepted[connectionIndex].complete(id);
+                }
+              }
+            });
+          });
+
+          final nostr = Nostr(
+            LocalNostrSigner(_key),
+            [],
+            (url) => RelayBase(url, RelayStatus(url)),
+          );
+          final manager = RelayManager(
+            config: RelayManagerConfig(defaultRelayUrl: url),
+            relayPool: nostr.relayPool,
+          );
+          final client = NostrClient.forTesting(
+            nostr: nostr,
+            relayManager: manager,
+          );
+          addTearDown(() async {
+            await client.dispose();
+            for (final socket in sockets) {
+              await socket.close();
+            }
+            await server.close(force: true);
+          });
+
+          await manager.initialize();
+          final original = _note('before reconnect');
+          expect(await client.publishEvent(original), isA<PublishSuccess>());
+          expect(
+            await accepted.first.future.timeout(_answerDelay),
+            original.id,
+          );
+          final old = nostr.relayPool.getRelay(url)!;
+          expect(old.relayStatus.alwaysAuth, isTrue);
+
+          expect(
+            await client.forceReconnectAll(),
+            ForceReconnectOutcome.completed,
+          );
+          expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+          final next = _note('after reconnect');
+          expect(
+            await client.publishEvent(
+              next,
+              targetRelays: explicitTarget ? [url] : null,
+            ),
+            isA<PublishSuccess>(),
+          );
+          expect(await accepted.last.future.timeout(_answerDelay), next.id);
+          expect(sockets, hasLength(2));
+        },
+      );
+    }
+
     test(
       'preserves write access when the default relay is recreated',
       () async {
