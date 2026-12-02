@@ -1964,6 +1964,64 @@ void main() {
         );
       });
 
+      testWidgets('stays on the grid when its list position is not an '
+          'episode', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [
+              _videoEvent(id: noteId),
+              part(1),
+              part(2),
+              part(3),
+            ],
+            discoveredList: roadTrip(isSeries: true),
+            // The first entry of the list is not an episode.
+            initialListIndex: 0,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(
+          gridVideoIds(tester),
+          equals([part(1).id, part(2).id, part(3).id]),
+        );
+      });
+
+      testWidgets('plays the tapped episode past an entry that is not one', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [
+              _videoEvent(id: noteId),
+              part(1),
+              part(2),
+              part(3),
+            ],
+            discoveredList: roadTrip(isSeries: true),
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        grid.onVideoTap(
+          grid.videos,
+          grid.videos.indexWhere((video) => video.id == part(2).id),
+          () => null,
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
+      });
+
       testWidgets('numbers an episode resolved from a cached d-tag', (
         tester,
       ) async {
@@ -1984,6 +2042,29 @@ void main() {
         await tester.pump();
 
         expect(find.text(l10n.videoSeriesEpisodeBadge('1')), findsOneWidget);
+      });
+
+      testWidgets('cannot manage posts when no loaded video is an episode', (
+        tester,
+      ) async {
+        final series = roadTrip(isSeries: true).copyWith(id: 'owned-list');
+        stubOwnedList();
+        when(() => mockService.getListById(series.id)).thenReturn(series);
+
+        await tester.pumpWidget(
+          buildSubject(
+            listId: series.id,
+            videoEvents: [_videoEvent(id: noteId)],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(gridVideoIds(tester), isEmpty);
+        expect(
+          tester.widget<DivineButton>(manageVideosButton()).onPressed,
+          isNull,
+        );
       });
 
       testWidgets('keeps episode numbers while managing posts', (
