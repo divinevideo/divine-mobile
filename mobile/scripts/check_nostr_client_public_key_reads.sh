@@ -9,10 +9,8 @@
 # nostrSessionProvider.select((s) => s.signedInPubkey) instead; a repository
 # resolves its owner with NostrClient.resolvePublicKey() at use.
 #
-# The baseline holds two files agents are kept out of: the collab-room call
-# file, under the LiveKit/live-room hold in AGENTS.md, and the video editor's
-# feed-preview overlay, whose owner converts it. It may only shrink; a new read
-# is fixed, never baselined.
+# The baseline holds the collab-room call file under the LiveKit/live-room
+# hold in AGENTS.md. It may only shrink; fix new reads at the call site.
 
 set -euo pipefail
 export LC_ALL=C
@@ -30,7 +28,7 @@ ALLOW_NO_BASE="${NOSTR_CLIENT_PUBLIC_KEY_READS_ALLOW_NO_BASE:-0}"
 ALLOW_NO_BASE_VAR="NOSTR_CLIENT_PUBLIC_KEY_READS_ALLOW_NO_BASE"
 NEW_HINT="Do not decide \"is this mine\" from nostrServiceProvider's NostrClient.publicKey: it is '' until the client's key refresh and filling it rebuilds nothing. Watch nostrSessionProvider.select((s) => s.signedInPubkey), or resolve with NostrClient.resolvePublicKey() at use in a repository. See #8321."
 STALE_HINT="Lock the removal in: UPDATE_BASELINE=1 bash scripts/check_nostr_client_public_key_reads.sh, and commit the smaller baseline."
-FOOTER="Reads of NostrClient.publicKey off nostrServiceProvider may only shrink; the baseline holds only the held collab-room call and video-editor preview files. Inspect sites with: dart run scripts/lib/nostr_client_public_key_read_detector.dart lib --path-prefix . --detail"
+FOOTER="Reads of NostrClient.publicKey off nostrServiceProvider may only shrink; the baseline holds only the collab-room call file. Inspect sites with: dart run scripts/lib/nostr_client_public_key_read_detector.dart lib --path-prefix . --detail"
 
 emit_current() {
   (
@@ -48,10 +46,8 @@ print_baseline_header() {
 # detector.
 #
 # Shrink-only (#8321). It holds only the collab-room call file, under the
-# LiveKit/live-room hold in AGENTS.md, and the video editor's feed-preview
-# overlay, whose owner converts it. A new read is fixed,
-# never baselined: decide ownership from nostrSessionProvider's signedInPubkey,
-# or call resolvePublicKey() at use.
+# LiveKit/live-room hold in AGENTS.md. Decide ownership from
+# nostrSessionProvider's signedInPubkey, or call resolvePublicKey() at use.
 HEADER
 }
 

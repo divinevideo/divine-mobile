@@ -4,9 +4,6 @@
 # detector.
 #
 # Shrink-only (#8321). It holds only the collab-room call file, under the
-# LiveKit/live-room hold in AGENTS.md, and the video editor's feed-preview
-# overlay, whose owner converts it. A new read is fixed,
-# never baselined: decide ownership from nostrSessionProvider's signedInPubkey,
-# or call resolvePublicKey() at use.
+# LiveKit/live-room hold in AGENTS.md. Decide ownership from
+# nostrSessionProvider's signedInPubkey, or call resolvePublicKey() at use.
 lib/collab_room/call/collab_room_call_providers.dart	1 # hold: LiveKit/live-room hold (AGENTS.md); behind canSign() -> isReadyForActiveClient, fails closed (#8321)
-lib/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart	1 # owner: video editor (hm21) converts it; feed-preview avatar, display only (#8321)

@@ -3,6 +3,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/caption_pill.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_feed_preview_overlay.dart';
@@ -19,6 +21,7 @@ import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/vine_bottom_nav.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockTimelineOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -54,6 +57,7 @@ void main() {
       WidgetTester tester, {
       Size screenSize = _screenSize,
       bool largeScreenLayout = false,
+      NostrSessionReadiness? nostrSession,
     }) async {
       tester.view
         ..devicePixelRatio = _devicePixelRatio
@@ -65,6 +69,8 @@ void main() {
 
       await tester.pumpWidget(
         testProviderScope(
+          nostrSession: nostrSession,
+          mockProfileRepository: createMockProfileRepository(),
           additionalOverrides: [
             isFeatureEnabledProvider(
               FeatureFlag.largeScreenLayout,
@@ -94,6 +100,28 @@ void main() {
       );
       await tester.pump();
     }
+
+    testWidgets('uses the session owner for the feed preview as soon as '
+        'the identity is known', (tester) async {
+      await pumpOverlay(
+        tester,
+        nostrSession: const NostrSessionReadiness.signedOut(),
+      );
+
+      final preview = find.byType(VideoOverlayActions);
+      expect(
+        tester.widget<VideoOverlayActions>(preview).video?.pubkey,
+        isEmpty,
+      );
+
+      final owner = testPubkeyFromSeed(1);
+      ProviderScope.containerOf(tester.element(preview))
+          .read(nostrSessionProvider.notifier)
+          .update(NostrSessionReadiness.identityKnown(pubkey: owner));
+      await tester.pump();
+
+      expect(tester.widget<VideoOverlayActions>(preview).video?.pubkey, owner);
+    });
 
     group('frame', () {
       testWidgets('is the size the feed gives the video', (tester) async {

@@ -57,7 +57,7 @@ class VideoEditorFeedPreviewOverlay extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final publicKey = ref.watch(
-      nostrServiceProvider.select((s) => s.publicKey),
+      nostrSessionProvider.select((session) => session.signedInPubkey),
     );
     final captionCue = context.select(
       (TimelineOverlayBloc bloc) => _longestCaptionCue(bloc.state),
@@ -103,7 +103,7 @@ class VideoEditorFeedPreviewOverlay extends ConsumerWidget {
                       VideoOverlayActions(
                         video: VideoEvent(
                           id: 'preview',
-                          pubkey: publicKey,
+                          pubkey: publicKey ?? '',
                           timestamp: DateTime.now(),
                           createdAt: DateTime.now().millisecondsSinceEpoch,
                           title: l10n.videoMetadataTitleLabel,

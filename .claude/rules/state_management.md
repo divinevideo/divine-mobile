@@ -78,10 +78,9 @@ log: the owner of a video silently lost its edit and delete actions (#8320,
 Guarded by `mobile/scripts/check_nostr_client_public_key_reads.sh` over
 `mobile/lib`; `lib/providers/nostr_client_provider.dart`, which owns both
 providers, is exempt. Its baseline,
-`mobile/scripts/baseline/nostr_client_public_key_reads.txt`, holds two files
-agents are kept out of, and may only shrink: the collab-room call file, under
-the LiveKit/live-room hold in `AGENTS.md`, and the video editor's feed-preview
-overlay, whose owner converts it. The detector
+`mobile/scripts/baseline/nostr_client_public_key_reads.txt`, may only shrink.
+It holds the collab-room call file under the LiveKit/live-room hold in
+`AGENTS.md`. The detector
 (`mobile/scripts/lib/nostr_client_public_key_read_detector.dart`, pinned by
 `mobile/test/tools/nostr_client_public_key_read_detector_test.dart`) is a
 Dart AST because the client usually reaches the read through a local, a field,
