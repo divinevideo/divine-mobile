@@ -3844,6 +3844,23 @@ class AppLocalizationsRo extends AppLocalizations {
       'Această opțiune de conectare nu e disponibilă pe acest dispozitiv.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Verifică-ți e-mailul';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Tocmai ți-am trimis un cod pe e-mail ca să confirmăm că adresa e a ta. Introdu-l ca să termini conectarea. E valabil 5 minute.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Cod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuă';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Codul nu a funcționat sau a expirat. Verifică-l sau întoarce-te și începe din nou.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Există deja un cont Divine cu acest e-mail. Conectează-te cu e-mailul și parola.';
 
@@ -9663,6 +9680,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Setările camerei';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Afișează o linie care devine verde când camera e dreaptă';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Expunere';
 
   @override
@@ -9675,6 +9702,14 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Păstrează aceeași luminozitate de la un clip la altul';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Amplificare în lumină slabă';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
@@ -9721,11 +9756,37 @@ class AppLocalizationsRo extends AppLocalizations {
       'Doar cu Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automat';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera alege microfonul';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Microfonul telefonului';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Cu fir';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, înregistrează la calitate mai slabă';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Resetează tot';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Totul revine la automat când întorci camera sau o închizi.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Expunerea, focalizarea și balansul de alb revin la automat când întorci camera sau o închizi.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilizare';
@@ -10063,6 +10124,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Ochelari 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Cameră video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Ecran de consolă portabilă';
 
   @override
   String get videoEditorEffectRiso => 'Risografie';
@@ -10521,6 +10588,24 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Lungime de undă';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC intermitent';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Data afișată';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Data';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Nuanță deschisă';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Nuanță închisă';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';

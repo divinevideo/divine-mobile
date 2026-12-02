@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
@@ -439,6 +440,8 @@ void main() {
           l10n.videoEditorEffectTimeWarp,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
+          l10n.videoEditorEffectCamcorder,
+          l10n.videoEditorEffectHandheld,
           l10n.videoEditorEffectRiso,
           l10n.videoEditorEffectWatercolor,
           l10n.videoEditorEffectOilPaint,
@@ -548,16 +551,50 @@ void main() {
           reason: type.name,
         );
       }
-      // The ASCII tile reads the glyphs the native effect draws from; no
-      // other effect reads a second texture.
+      // The ASCII and camcorder tiles read the glyphs their native effects
+      // draw from; no other effect reads a second texture.
       expect(shaderTileTextureOf(EditorEffectType.ascii), asciiGlyphsAsset);
+      expect(
+        shaderTileTextureOf(EditorEffectType.camcorder),
+        dateStampGlyphsAsset,
+      );
       for (final type in EditorEffectType.values) {
         if (type == EditorEffectType.ascii ||
+            type == EditorEffectType.camcorder ||
             EditorEffectCategory.looks.types.contains(type)) {
           continue;
         }
         expect(shaderTileTextureOf(type), isNull, reason: type.name);
       }
+      // The camcorder tile at full strength, with its first grain pattern,
+      // its default grain, its REC lit, the stamp's length, its colour and
+      // the stamp a new one starts with, -1 after its last glyph.
+      expect(
+        shaderTileOf(
+          EditorEffectType.camcorder,
+          dateStamp: const DateStampDefaults(
+            day: 19981224,
+            layout: DateStampLayout.monthDayYearSlashes,
+          ),
+        )!.values,
+        [
+          1.0, 0.0, 1.0, 1.0, 1.0, 10.0, //
+          242 / 255, 242 / 255, 242 / 255, //
+          1.0, 2.0, 11.0, 2.0, 4.0, 11.0, 1.0, 9.0, 9.0, 8.0, -1.0, -1.0, //
+        ],
+      );
+      // Before the editor knows the recording day, the tile has no stamp.
+      expect(
+        shaderTileOf(EditorEffectType.camcorder)!.values.skip(5),
+        [0.0, 242 / 255, 242 / 255, 242 / 255, ...List.filled(12, -1.0)],
+      );
+      // The handheld screen at full strength, with its default pixels, gaps
+      // and pea green shades.
+      expect(shaderTileOf(EditorEffectType.handheld)!.values, [
+        1.0, 1.0, 1.0, //
+        155 / 255, 188 / 255, 15 / 255, //
+        15 / 255, 56 / 255, 15 / 255, //
+      ]);
       // One shader draws both tunnels, the spiral one told apart by its last
       // value.
       final tunnels = [EditorEffectType.tunnel, EditorEffectType.spiralTunnel];

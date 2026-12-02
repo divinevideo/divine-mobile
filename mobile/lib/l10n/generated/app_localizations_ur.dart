@@ -3733,6 +3733,23 @@ class AppLocalizationsUr extends AppLocalizations {
       'سائن ان کا یہ طریقہ اس ڈیوائس پر دستیاب نہیں ہے۔';
 
   @override
+  String get authSocialMailboxCodeTitle => 'اپنا ای میل دیکھیں';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'یہ تصدیق کرنے کے لیے کہ یہ پتہ آپ کا ہے، ہم نے ابھی آپ کو ایک کوڈ ای میل کیا ہے۔ سائن ان مکمل کرنے کے لیے اسے درج کریں۔ یہ 5 منٹ تک کارآمد ہے۔';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'کوڈ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'جاری رکھیں';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'یہ کوڈ کام نہیں کیا یا اس کی میعاد ختم ہو گئی ہے۔ اسے چیک کریں، یا واپس جا کر دوبارہ شروع کریں۔';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'اس ای میل سے پہلے ہی ایک Divine اکاؤنٹ موجود ہے۔ اپنی ای میل اور پاس ورڈ سے سائن ان کریں۔';
 
@@ -9450,6 +9467,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'کیمرہ کی ترتیبات';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ویو فائنڈر';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'لیول';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ایک لکیر دکھاتا ہے جو کیمرہ سیدھا ہونے پر سبز ہو جاتی ہے';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ایکسپوژر';
 
   @override
@@ -9462,6 +9489,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ہر کلپ میں چمک ایک جیسی رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'کم روشنی بوسٹ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'فوکس';
@@ -9507,11 +9541,37 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف خودکار کے ساتھ';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'خودکار';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'کیمرہ مائیک خود چنتا ہے';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'فون کا مائیکروفون';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'تار والا';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'بلوٹوتھ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'بلوٹوتھ، کم معیار میں ریکارڈ کرتا ہے';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'سب ری سیٹ کریں';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'جب آپ کیمرہ پلٹیں یا بند کریں تو سب کچھ خودکار پر واپس آ جاتا ہے۔';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'جب آپ کیمرہ پلٹیں یا بند کریں تو ایکسپوژر، فوکس اور وائٹ بیلنس خودکار پر واپس آ جاتے ہیں۔';
 
   @override
   String get videoRecorderStabilizationLabel => 'استحکام';
@@ -9845,6 +9905,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'تھری ڈی عینک';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ویڈیو کیمرا';
+
+  @override
+  String get videoEditorEffectHandheld => 'ہینڈہیلڈ گیم اسکرین';
 
   @override
   String get videoEditorEffectRiso => 'ریسو پرنٹ';
@@ -10303,6 +10369,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'لہر کی لمبائی';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'جھپکتا REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'تاریخ کی مہر';
+
+  @override
+  String get videoEditorEffectSettingDate => 'تاریخ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'فارمیٹ';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ہلکا رنگ';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'گہرا رنگ';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';

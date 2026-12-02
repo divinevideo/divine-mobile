@@ -1,6 +1,7 @@
 // ABOUTME: Which settings each video effect has beyond its intensity, with
 // ABOUTME: their ranges and defaults, as the native renderers read them.
 
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
@@ -108,6 +109,23 @@ abstract final class EffectSettingKeys {
   /// How far back the earlier frames an effect shows lie, as a share of the
   /// default.
   static const delay = 'delay';
+
+  /// Whether the camcorder shows its blinking REC.
+  static const rec = 'rec';
+
+  /// Whether the camcorder shows its date stamp.
+  static const stamp = 'stamp';
+
+  /// The day the camcorder's date stamp shows, as `yyyymmdd`.
+  static const date = 'date';
+
+  /// How the camcorder's date stamp writes its day, as the index of a
+  /// [DateStampLayout].
+  static const dateFormat = 'dateFormat';
+
+  /// How strongly the gaps between the handheld screen's pixels show, as a
+  /// share of the default.
+  static const pixelGrid = 'pixelGrid';
 }
 
 /// The settings of [type] beyond its intensity, in the order they show; empty
@@ -162,6 +180,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       balloonsVideoEffectId => _particleSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
+      camcorderVideoEffectId => _camcorderSettings,
+      handheldVideoEffectId => _handheldSettings,
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
@@ -198,13 +218,39 @@ EffectSetting? effectSettingOf(EditorEffectType type, String key) {
 }
 
 /// Every setting of [type], read from [params]: what the user set where
-/// [params] holds it, and its default where not.
+/// [params] holds it, and where not what a new effect starts with (see
+/// [effectSettingStartsOf]).
 EffectSettingValues effectSettingValuesOf(
   EditorEffectType type,
-  Map<String, Object?> params,
-) => {
+  Map<String, Object?> params, {
+  DateStampDefaults? dateStamp,
+}) {
+  final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
+  return {
+    for (final setting in effectSettingsOf(type))
+      setting.key: params.containsKey(setting.key)
+          ? setting.read(params[setting.key])
+          : starts[setting.key]!,
+  };
+}
+
+/// What each setting of a new effect of [type] starts at: its default,
+/// except that a date and how it is written start at [dateStamp]'s day and
+/// layout, the day the video was recorded in the creator's locale, when the
+/// editor knows them.
+EffectSettingValues effectSettingStartsOf(
+  EditorEffectType type, {
+  DateStampDefaults? dateStamp,
+}) => {
   for (final setting in effectSettingsOf(type))
-    setting.key: setting.read(params[setting.key]),
+    setting.key: switch (setting) {
+      EffectDateSetting() when dateStamp != null => setting.read(
+        dateStamp.day,
+      ),
+      EffectDateFormatSetting() when dateStamp != null =>
+        dateStamp.layout.index,
+      _ => setting.defaultParam,
+    },
 };
 
 /// The default of the setting of [type] stored under [key], or [fallback]
@@ -880,6 +926,89 @@ const _eightBitSettings = <EffectSetting>[
     max: 15,
     divisions: 13,
     unit: EffectSliderUnit.count,
+  ),
+];
+
+bool _whenRecOrStamp(EffectSettingValues values, {required bool onBeat}) =>
+    values[EffectSettingKeys.rec] == true ||
+    values[EffectSettingKeys.stamp] == true;
+
+bool _whenStamp(EffectSettingValues values, {required bool onBeat}) =>
+    values[EffectSettingKeys.stamp] == true;
+
+/// The camcorder's REC and date stamp, and how much grain its tape adds. A
+/// new one's stamp shows the day the video was recorded, in the creator's
+/// locale (see [effectSettingStartsOf]).
+const _camcorderSettings = <EffectSetting>[
+  EffectToggleSetting(
+    key: EffectSettingKeys.rec,
+    label: EffectSettingLabel.recLight,
+    group: EffectSettingGroup.look,
+    defaultValue: true,
+  ),
+  EffectToggleSetting(
+    key: EffectSettingKeys.stamp,
+    label: EffectSettingLabel.dateStamp,
+    group: EffectSettingGroup.look,
+    defaultValue: true,
+  ),
+  EffectDateSetting(
+    key: EffectSettingKeys.date,
+    label: EffectSettingLabel.date,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectDateFormatSetting(
+    key: EffectSettingKeys.dateFormat,
+    label: EffectSettingLabel.dateFormat,
+    group: EffectSettingGroup.look,
+    shownWhen: _whenStamp,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFF2F2F2,
+    shownWhen: _whenRecOrStamp,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.grain,
+    label: EffectSettingLabel.grain,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 3,
+  ),
+];
+
+/// The handheld screen's pixels, the gaps between them and its lightest and
+/// darkest shades, pea green unless the user picks others.
+const _handheldSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.pixelSize,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 3,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.pixelGrid,
+    label: EffectSettingLabel.grid,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.lightShade,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF9BBC0F,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color2,
+    label: EffectSettingLabel.darkShade,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF0F380F,
   ),
 ];
 

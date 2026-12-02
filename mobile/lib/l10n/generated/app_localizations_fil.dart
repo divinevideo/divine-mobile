@@ -3746,6 +3746,23 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi available ang sign-in option na ito sa device na ito.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'I-check ang email mo';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Nag-email kami sa\'yo ng code para makumpirma na sa\'yo ang address na ito. Ilagay ito para matapos ang pag-sign in. Valid ito nang 5 minuto.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Magpatuloy';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Hindi gumana ang code o expired na ito. I-check ulit, o bumalik at magsimula ulit.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'May Divine account na ang email na ito. Mag-sign in gamit ang email at password mo.';
 
@@ -9519,6 +9536,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Camera settings';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Level';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Nagpapakita ng linyang nagiging berde kapag tuwid ang camera';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exposure';
 
   @override
@@ -9531,6 +9558,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Pare-pareho ang liwanag sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Low-light boost';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
@@ -9576,11 +9610,37 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gumagana lang sa Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Awtomatiko';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Ang camera ang pipili ng mic';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikropono ng telepono';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'May kable';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, mas mababa ang kalidad ng recording';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'I-reset lahat';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Babalik sa auto ang lahat kapag nag-flip ka ng camera o isinara mo ito.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Babalik sa auto ang exposure, focus at white balance kapag nag-flip ka ng camera o isinara mo ito.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Estabilisasyon';
@@ -9914,6 +9974,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D Glasses';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handheld Screen';
 
   @override
   String get videoEditorEffectRiso => 'Riso Print';
@@ -10372,6 +10438,24 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Haba ng alon';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Kumikislap na REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tatak ng petsa';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Petsa';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Mapusyaw na kulay';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Madilim na kulay';
 
   @override
   String get videoEditorEffectSettingStrength => 'Lakas';

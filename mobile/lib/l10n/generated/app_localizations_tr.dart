@@ -3668,6 +3668,23 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu giriş seçeneği bu cihazda kullanılamıyor.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'E-postanı kontrol et';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Bu adresin sana ait olduğunu doğrulamak için az önce bir kod gönderdik. Girişi tamamlamak için kodu gir. Kod 5 dakika geçerli.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Devam';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Bu kod çalışmadı ya da süresi doldu. Kontrol et ya da geri dönüp baştan başla.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Bu e-postayla zaten bir Divine hesabı var. E-posta ve parolanla giriş yap.';
 
@@ -9366,6 +9383,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamera ayarları';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Kamera düz olduğunda yeşile dönen bir çizgi gösterir';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Pozlama';
 
   @override
@@ -9378,6 +9405,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Parlaklığı klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Düşük ışık güçlendirme';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Odak';
@@ -9423,11 +9458,37 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca Otomatik ile';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Mikrofonu kamera seçer';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefon mikrofonu';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kablolu';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, daha düşük kalitede kaydeder';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Tümünü sıfırla';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Kamerayı çevirdiğinde ya da kapattığında her şey otomatiğe döner.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Kamerayı çevirdiğinde ya da kapattığında pozlama, odak ve beyaz dengesi otomatiğe döner.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Sabitleme';
@@ -9762,6 +9823,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D Gözlük';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Video Kamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'El Konsolu Ekranı';
 
   @override
   String get videoEditorEffectRiso => 'Riso Baskı';
@@ -10218,6 +10285,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Dalga boyu';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Yanıp sönen REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Tarih damgası';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarih';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Biçim';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Açık ton';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Koyu ton';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';

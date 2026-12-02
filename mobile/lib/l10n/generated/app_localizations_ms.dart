@@ -3717,6 +3717,23 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilihan log masuk ini tidak tersedia pada peranti ini.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Semak e-mel anda';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Kami baru sahaja menghantar kod ke e-mel anda untuk mengesahkan alamat ini milik anda. Masukkan kod itu untuk melengkapkan log masuk. Kod sah selama 5 minit.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Teruskan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Kod itu tidak berfungsi atau sudah tamat tempoh. Semak semula, atau kembali dan mula semula.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'E-mel ini sudah mempunyai akaun Divine. Log masuk dengan e-mel dan kata laluan anda.';
 
@@ -9451,6 +9468,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Tetapan kamera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Pemidang tilik';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Pengukur aras';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Menunjukkan garisan yang bertukar hijau apabila kamera lurus';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Pendedahan';
 
   @override
@@ -9462,6 +9489,14 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Kekalkan kecerahan yang sama dari klip ke klip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Penggalak cahaya malap';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9507,11 +9542,37 @@ class AppLocalizationsMs extends AppLocalizations {
       'Hanya dengan Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kamera memilih mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikrofon telefon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Berwayar';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, merakam pada kualiti lebih rendah';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Tetapkan semula semua';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Semuanya kembali kepada auto apabila anda menterbalikkan kamera atau menutupnya.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Pendedahan, fokus dan imbangan putih kembali kepada auto apabila anda menterbalikkan kamera atau menutupnya.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Penstabilan';
@@ -9846,6 +9907,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Cermin Mata 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Kamkoder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Skrin Konsol Genggam';
 
   @override
   String get videoEditorEffectRiso => 'Cetakan Riso';
@@ -10303,6 +10370,24 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Panjang gelombang';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC berkelip';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Cop tarikh';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Tarikh';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Warna cerah';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Warna gelap';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';

@@ -3645,6 +3645,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
 
   @override
+  String get authSocialMailboxCodeTitle => 'ኢሜይልዎን ይመልከቱ';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ አሁን ኮድ ልከንልዎታል። መግባትን ለመጨረስ ኮዱን ያስገቡ። ኮዱ ለ5 ደቂቃዎች ያገለግላል።';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'ኮድ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'ይቀጥሉ';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ኮዱ አልሰራም ወይም ጊዜው አልፎበታል። ያረጋግጡት፣ ወይም ተመልሰው እንደገና ይጀምሩ።';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'ይህ ኢሜይል አስቀድሞ የDivine መለያ አለው። በኢሜይልዎ እና በይለፍ ቃልዎ ይግቡ።';
 
@@ -9226,6 +9243,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ካሜራው ቀጥ ሲሆን አረንጓዴ የሚሆን መስመር ያሳያል';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
 
   @override
@@ -9237,6 +9264,13 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'የዝቅተኛ ብርሃን ማጎልበቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
@@ -9282,11 +9316,36 @@ class AppLocalizationsAm extends AppLocalizations {
       'በራስ-ሰር ብቻ ይሰራል';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'ካሜራው ማይኩን ይመርጣል';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'የስልክ ማይክሮፎን';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'ባለገመድ';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'ብሉቱዝ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'ብሉቱዝ፣ በዝቅተኛ ጥራት ይቀዳል';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ሁሉም ወደ ራስ-ሰር ይመለሳል።';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ተጋላጭነት፣ ትኩረት እና የነጭ ሚዛን ወደ ራስ-ሰር ይመለሳሉ።';
 
   @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';
@@ -9619,6 +9678,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D መነጽር';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ካምኮርደር';
+
+  @override
+  String get videoEditorEffectHandheld => 'የእጅ ጌም ስክሪን';
 
   @override
   String get videoEditorEffectRiso => 'ሪሶ ህትመት';
@@ -10073,6 +10138,24 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'የሞገድ ርዝመት';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'ብልጭ ድርግም የሚል REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'የቀን ማህተም';
+
+  @override
+  String get videoEditorEffectSettingDate => 'ቀን';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ቅርጸት';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'ፈዛዛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ጥቁር ቀለም';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

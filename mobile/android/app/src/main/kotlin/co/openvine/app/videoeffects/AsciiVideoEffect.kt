@@ -2,13 +2,9 @@ package co.openvine.app.videoeffects
 
 import android.content.res.AssetManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.opengl.GLES20
-import android.opengl.GLUtils
 import ch.waio.pro_video_editor.effects.CustomVideoEffectShader
 import ch.waio.pro_video_editor.effects.CustomVideoEffects
 import com.divinevideo.divine_video_player.VideoFrameEffects
-import io.flutter.FlutterInjector
 
 /**
  * ASCII: the picture redrawn in characters on black, in a grid of square
@@ -35,7 +31,7 @@ class AsciiVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVideoE
 
     private val fade = EffectFade.of(params)
 
-    private val glyphTexture = upload(glyphs)
+    private val glyphTexture = AssetTextures.upload(glyphs)
 
     private val char = numberOf(params, "size", 1f, 0.5f, 3f)
 
@@ -53,7 +49,7 @@ class AsciiVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVideoE
 
     override fun release() {
         super.release()
-        GLES20.glDeleteTextures(1, intArrayOf(glyphTexture), 0)
+        AssetTextures.delete(glyphTexture)
     }
 
     companion object {
@@ -78,33 +74,8 @@ class AsciiVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVideoE
          * profile, so it decodes to exactly the values it holds.
          */
         @Synchronized
-        private fun glyphsOf(assets: AssetManager): Bitmap = glyphs ?: run {
-            val key = FlutterInjector.instance().flutterLoader()
-                .getLookupKeyForAsset("assets/effects/ascii_glyphs.png")
-            val options = BitmapFactory.Options().apply {
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-                inScaled = false
-            }
-            assets.open(key).use { stream ->
-                checkNotNull(BitmapFactory.decodeStream(stream, null, options)) {
-                    "Could not decode the ASCII glyphs"
-                }
-            }.also { glyphs = it }
-        }
-
-        /** Uploads [atlas] as a texture, filtered bilinearly and clamped. */
-        private fun upload(atlas: Bitmap): Int {
-            val ids = IntArray(1)
-            GLES20.glGenTextures(1, ids, 0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ids[0])
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, atlas, 0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, 0)
-            return ids[0]
-        }
+        private fun glyphsOf(assets: AssetManager): Bitmap = glyphs
+            ?: AssetTextures.bitmapOf(assets, "assets/effects/ascii_glyphs.png").also { glyphs = it }
 
         // `s` is the frame's shorter side and `c` a cell's side, in pixels.
         // The atlas's first row, the glyphs' top, is at t = 0, as GLUtils

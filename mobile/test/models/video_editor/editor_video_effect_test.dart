@@ -6,6 +6,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
@@ -2282,7 +2283,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(84));
+      expect(custom, hasLength(86));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2559,8 +2560,8 @@ void main() {
       }
     });
 
-    test('lists the tape, film, screen, game and 3D looks under retro, the '
-        'ones Divine draws after the built-in ones', () {
+    test('lists the tape, film, screen, game, 3D and home video looks under '
+        'retro, the ones Divine draws after the built-in ones', () {
       expect(EditorEffectCategory.retro.types, [
         const EditorEffectType.builtIn(VideoEffectType.vhs),
         const EditorEffectType.builtIn(VideoEffectType.tvStatic),
@@ -2570,7 +2571,68 @@ void main() {
         const EditorEffectType.builtIn(VideoEffectType.crt),
         EditorEffectType.eightBit,
         EditorEffectType.anaglyph,
+        EditorEffectType.camcorder,
+        EditorEffectType.handheld,
       ]);
+    });
+
+    test('plays the camcorder and the handheld screen all through their '
+        'window, fading as the others do, without flashing', () {
+      for (final type in [
+        EditorEffectType.camcorder,
+        EditorEffectType.handheld,
+      ]) {
+        expect(type.supportsOnBeat, isFalse, reason: type.name);
+        expect(type.isFlashing, isFalse, reason: type.name);
+        expect(type.exclusiveGroup, isNull, reason: type.name);
+        expect(type.canFade, isTrue, reason: type.name);
+        expect(EditorEffectType.byName(type.name), type, reason: type.name);
+      }
+    });
+
+    test('ships the date stamp glyphs as the 192x16 strip the renderers read, '
+        'each character inside its outline and clear of its border', () {
+      final bytes = File(dateStampGlyphsAsset).readAsBytesSync();
+      // The PNG's IHDR: width and height, 8-bit RGB.
+      final header = ByteData.sublistView(bytes, 16, 26);
+      const width = dateStampGlyphCount * 12;
+      expect(dateStampGlyphCount, 16);
+      expect(header.getUint32(0), width);
+      expect(header.getUint32(4), 16);
+      expect(header.getUint8(8), 8);
+      expect(header.getUint8(9), 2);
+
+      final compressed = <int>[];
+      for (var at = 8; at < bytes.length;) {
+        final length = ByteData.sublistView(bytes, at, at + 4).getUint32(0);
+        final type = String.fromCharCodes(bytes, at + 4, at + 8);
+        if (type == 'IDAT') {
+          compressed.addAll(bytes.sublist(at + 8, at + 8 + length));
+        }
+        at += 12 + length;
+      }
+      final rows = ZLibDecoder().convert(compressed);
+      expect(rows, hasLength(16 * (1 + width * 3)));
+      final ink = List<int>.filled(dateStampGlyphCount, 0);
+      for (var y = 0; y < 16; y++) {
+        final row = y * (1 + width * 3);
+        for (var x = 0; x < width; x++) {
+          final red = rows[row + 1 + x * 3];
+          final green = rows[row + 1 + x * 3 + 1];
+          final column = x % 12;
+          final border = column == 0 || column == 11 || y == 0 || y == 15;
+          expect(green, greaterThanOrEqualTo(red), reason: '($x, $y)');
+          if (border) expect(red, 0, reason: '($x, $y)');
+          ink[x ~/ 12] += red;
+        }
+      }
+      for (var glyph = 0; glyph < dateStampGlyphCount; glyph++) {
+        expect(
+          ink[glyph],
+          greaterThan(0),
+          reason: dateStampGlyphCharacters[glyph],
+        );
+      }
     });
 
     test('lists the intros under intro and the outros under outro, last, '
@@ -2673,6 +2735,74 @@ void main() {
       for (var glyph = 1; glyph < 10; glyph++) {
         expect(ink[glyph], greaterThan(ink[glyph - 1]), reason: '$glyph');
       }
+    });
+  });
+
+  group('camcorderStampGlyphs', () {
+    test('writes the stored day the stored way, in glyphs of the atlas', () {
+      expect(
+        camcorderStampGlyphs({
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.dateFormat: DateStampLayout.dayMonthYearDots.index,
+        }),
+        [0, 2, 10, 1, 2, 10, 2, 0, 2, 6],
+      );
+      expect(
+        camcorderStampGlyphs({
+          EffectSettingKeys.date: 20260305,
+          EffectSettingKeys.dateFormat:
+              DateStampLayout.yearMonthDayDashes.index,
+        }),
+        [2, 0, 2, 6, 12, 0, 3, 12, 0, 5],
+      );
+    });
+
+    test('writes nothing while the stamp is off, or for a camcorder without '
+        'a day', () {
+      expect(
+        camcorderStampGlyphs({
+          EffectSettingKeys.date: 20261202,
+          EffectSettingKeys.stamp: false,
+        }),
+        isEmpty,
+      );
+      expect(camcorderStampGlyphs(const {}), isEmpty);
+      expect(
+        camcorderStampGlyphs({EffectSettingKeys.date: 20260230}),
+        isEmpty,
+      );
+    });
+
+    test('is what the camcorder is rendered with, next to its own '
+        'params', () {
+      final map = TransitionTimelineMap.fromClips([
+        DivineVideoClip(
+          id: 'a',
+          video: EditorVideo.file('${Directory.systemTemp.path}/a.mp4'),
+          duration: const Duration(seconds: 3),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        ),
+      ]);
+      final camcorder = EditorVideoEffect.of(
+        id: 'c',
+        type: EditorEffectType.camcorder,
+        intensity: 0.7,
+        settings: {
+          EffectSettingKeys.date: 19981224,
+          EffectSettingKeys.dateFormat:
+              DateStampLayout.monthDayYearSlashes.index,
+        },
+      ).custom!;
+
+      final rendered = customVideoEffectsOnOutput([camcorder], map).single;
+
+      expect(rendered.params[EditorVideoEffect.stampParam], [
+        1, 2, 11, 2, 4, 11, 1, 9, 9, 8, //
+      ]);
+      expect(rendered.params[EffectSettingKeys.date], 19981224);
+      expect(rendered.params[EditorVideoEffect.intensityParam], 0.7);
     });
   });
 

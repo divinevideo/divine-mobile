@@ -1,8 +1,16 @@
+import CoreGraphics
 import CoreImage
 import Foundation
+import ImageIO
 import Metal
 import divine_video_player
 import pro_video_editor
+
+#if os(iOS)
+  import Flutter
+#else
+  import FlutterMacOS
+#endif
 
 /// An effect Divine draws with one Metal compute shader over the current
 /// frame, in the export (pro_video_editor) and in the editor preview
@@ -84,6 +92,45 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// otherwise.
   static func readDirection(_ params: [String: Any]) -> Double {
     ((params["direction"] as? NSNumber)?.doubleValue ?? 1) < 0 ? -1 : 1
+  }
+
+  /// The Flutter asset `asset`, such as a glyph atlas, read into an image of
+  /// exactly the values its PNG holds, or `nil` when the app does not carry
+  /// it.
+  static func assetImage(_ asset: String) -> CIImage? {
+    let key = FlutterDartProject.lookupKey(forAsset: asset)
+    guard
+      let url = [Bundle.main, Bundle(identifier: "io.flutter.flutter.app")]
+        .lazy
+        .compactMap({ $0?.url(forResource: key, withExtension: nil) })
+        .first
+    else { return nil }
+    return exactImage(at: url)
+  }
+
+  /// Reads a PNG without a colour profile into an image of exactly the values
+  /// it holds.
+  ///
+  /// It is drawn into a bitmap of its own colour space, so Core Graphics
+  /// converts nothing, and the image is made without a colour space, so Core
+  /// Image converts nothing either.
+  static func exactImage(at url: URL) -> CIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+      let space = image.colorSpace,
+      let context = CGContext(
+        data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: image.width * 4, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+      let pixels = context.data
+    else { return nil }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return CIImage(
+      bitmapData: Data(bytes: pixels, count: image.width * image.height * 4),
+      bytesPerRow: image.width * 4,
+      size: CGSize(width: image.width, height: image.height),
+      format: .RGBA8,
+      colorSpace: nil)
   }
 
   /// The values the kernel reads after the frame's layout, for a frame

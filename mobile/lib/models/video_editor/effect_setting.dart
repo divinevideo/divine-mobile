@@ -2,6 +2,7 @@
 // ABOUTME: called, where it shows, its range and default, and its param.
 
 import 'package:flutter/foundation.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 
 /// The values of an effect's settings by param name, as stored in the params
 /// of its `CustomVideoEffect`.
@@ -75,6 +76,12 @@ enum EffectSettingLabel {
   vignette,
   tempo,
   wavelength,
+  recLight,
+  dateStamp,
+  date,
+  dateFormat,
+  lightShade,
+  darkShade,
 
   /// The adjustments of a colour filter.
   brightness,
@@ -320,4 +327,52 @@ final class EffectShuffleSetting extends EffectSetting {
 
   @override
   Object read(Object? param) => param is num ? param.round() : 0;
+}
+
+/// A setting the user picks a day for, stored as `yyyymmdd` (see
+/// [dateStampDayOf]); 0 for none.
+///
+/// A new effect starts at the day the video was recorded, which the editor
+/// knows (see [DateStampDefaults]), rather than at [defaultParam].
+final class EffectDateSetting extends EffectSetting {
+  const EffectDateSetting({
+    required super.key,
+    required super.label,
+    super.group,
+    super.shownWhen,
+  });
+
+  @override
+  Object get defaultParam => 0;
+
+  @override
+  Object read(Object? param) =>
+      param is num && dateStampDateOf(param.round()) != null
+      ? param.round()
+      : 0;
+}
+
+/// A setting the user picks how a date is written for, stored as the index
+/// of a [DateStampLayout].
+///
+/// A new effect starts at the layout of the creator's locale (see
+/// [DateStampDefaults]) rather than at [defaultParam].
+final class EffectDateFormatSetting extends EffectSetting {
+  const EffectDateFormatSetting({
+    required super.key,
+    required super.label,
+    super.group,
+    super.shownWhen,
+  });
+
+  @override
+  Object get defaultParam => 0;
+
+  @override
+  Object read(Object? param) {
+    final index = param is num ? param.round() : null;
+    return index != null && index >= 0 && index < DateStampLayout.values.length
+        ? index
+        : defaultParam;
+  }
 }

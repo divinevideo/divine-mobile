@@ -37,6 +37,8 @@ class AppDelegate: FlutterAppDelegate {
     ComicVideoEffect.register()
     EightBitVideoEffect.register()
     AnaglyphVideoEffect.register()
+    CamcorderVideoEffect.register()
+    HandheldVideoEffect.register()
     RisoVideoEffect.register()
     PaintVideoEffect.register()
     PencilSketchVideoEffect.register()

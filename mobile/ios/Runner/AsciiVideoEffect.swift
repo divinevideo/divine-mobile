@@ -1,15 +1,7 @@
-import CoreGraphics
 import CoreImage
 import Foundation
-import ImageIO
 import divine_video_player
 import pro_video_editor
-
-#if os(iOS)
-  import Flutter
-#else
-  import FlutterMacOS
-#endif
 
 /// ASCII: the picture redrawn in characters on black, in a grid of square
 /// cells.
@@ -77,40 +69,9 @@ final class AsciiVideoEffect: ShaderVideoEffect {
     lock.lock()
     defer { lock.unlock() }
     if let cached { return cached }
-    let key = FlutterDartProject.lookupKey(forAsset: asset)
-    guard
-      let url = [Bundle.main, Bundle(identifier: "io.flutter.flutter.app")]
-        .lazy
-        .compactMap({ $0?.url(forResource: key, withExtension: nil) })
-        .first,
-      let image = glyphs(fromAtlasAt: url)
-    else { return nil }
+    guard let image = assetImage(asset) else { return nil }
     cached = image
     return image
-  }
-
-  /// Reads an atlas PNG into an image of exactly the values it holds.
-  ///
-  /// The PNG carries no colour profile. It is drawn into a bitmap of its own
-  /// colour space, so Core Graphics converts nothing, and the image is made
-  /// without a colour space, so Core Image converts nothing either.
-  static func glyphs(fromAtlasAt url: URL) -> CIImage? {
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-      let space = image.colorSpace,
-      let context = CGContext(
-        data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
-        bytesPerRow: image.width * 4, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
-      let pixels = context.data
-    else { return nil }
-    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    return CIImage(
-      bitmapData: Data(bytes: pixels, count: image.width * image.height * 4),
-      bytesPerRow: image.width * 4,
-      size: CGSize(width: image.width, height: image.height),
-      format: .RGBA8,
-      colorSpace: nil)
   }
 
   static let function = "divineAscii"

@@ -143,8 +143,8 @@ class UserSearchBloc extends Bloc<UserSearchEvent, UserSearchState>
   /// recipient search (#9711).
   final bool Function(String pubkey)? excludeWhere;
 
-  /// The signed-in account, which global search still lists although
-  /// ranking never scores it. Pickers drop it through [excludedPubkey].
+  /// The signed-in account, which global search and opted-in pickers still
+  /// list although ranking never scores it. [excludedPubkey] wins over it.
   final String? viewerPubkey;
 
   bool _isListed(String pubkey) =>
