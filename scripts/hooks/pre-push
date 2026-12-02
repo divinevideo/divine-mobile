@@ -22,6 +22,13 @@ cd "$REPO_ROOT/mobile"
 # Unset git env vars that break Flutter/Dart in hooks (especially in worktrees)
 unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE
 
+# `flutter test` writes a kernel file of a few hundred MB per test file to the
+# temp directory, several at once. On a small or quota-limited /tmp (a tmpfs)
+# a failed write stalls the run forever with no error, so its temp files go to
+# a per-user directory on disk instead. Only the `flutter test` calls use it.
+FLUTTER_TEST_TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/divine-flutter-tmp"
+mkdir -p "$FLUTTER_TEST_TMPDIR"
+
 list_codegen_inputs() {
     while IFS= read -r file; do
         [ -z "$file" ] && continue
@@ -111,7 +118,7 @@ CHANGED_ARB_FILES=$(git -C "$REPO_ROOT" diff --name-only "$BASE_BRANCH"...HEAD 2
     | grep -E '^mobile/lib/l10n/app_.*\.arb$' || true)
 if [ -n "$CHANGED_ARB_FILES" ]; then
     echo "ARB locale files changed; checking locale consistency..."
-    if ! mise exec -- flutter test test/l10n/arb_consistency_test.dart 2>&1; then
+    if ! TMPDIR="$FLUTTER_TEST_TMPDIR" mise exec -- flutter test test/l10n/arb_consistency_test.dart 2>&1; then
         echo ""
         echo "ARB locale consistency check failed!"
         echo "Mirror the app_en.arb key into every other app_*.arb locale (or add"
@@ -393,7 +400,7 @@ echo ""
 
 echo "Executing tests..."
 # Integration-tagged tests include manual staging writes and need explicit runs.
-if mise exec -- flutter test --exclude-tags integration $TEST_FILES 2>&1; then
+if TMPDIR="$FLUTTER_TEST_TMPDIR" mise exec -- flutter test --exclude-tags integration $TEST_FILES 2>&1; then
     echo ""
     echo "All tests passed!"
 else
