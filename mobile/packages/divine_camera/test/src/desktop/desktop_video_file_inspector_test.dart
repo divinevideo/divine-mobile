@@ -7,6 +7,7 @@ import 'package:divine_camera/src/desktop/desktop_video_file_inspector.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   group('DesktopVideoFileInspector', () {
@@ -84,6 +85,49 @@ void main() {
         },
       );
     }
+
+    test(
+      'logs decoder error clue with file path stripped before throwing',
+      () async {
+        final logsBefore = LogCaptureService().getRecentLogs().length;
+        native.deferMetadata = true;
+        final reading = inspector.inspect(file.path);
+        final rejected = expectLater(
+          reading,
+          throwsA(
+            isA<CameraException>()
+                .having((error) => error.code, 'code', 'inspection_failed')
+                .having(
+                  (error) => error.description,
+                  'description',
+                  'The recording could not be decoded.',
+                ),
+          ),
+        );
+        await native.openEntered.future;
+        native.emitDecoderMessage(
+          'Failed to open ${file.uri} (${file.path}): '
+          'No decoder for codec h264',
+        );
+        await rejected;
+
+        final newLogs = LogCaptureService().getRecentLogs().sublist(logsBefore);
+        final matching = newLogs.where(
+          (entry) =>
+              entry.name == 'divine_camera' &&
+              entry.level == LogLevel.warning &&
+              entry.message.contains('No decoder for codec h264'),
+        );
+        expect(matching, isNotEmpty);
+        final logged = matching.last.message;
+        expect(logged, contains('No decoder for codec h264'));
+        expect(logged, isNot(contains(directory.path)));
+        expect(logged, isNot(contains(file.path)));
+        expect(logged, isNot(contains(file.uri.toString())));
+        expect(logged, isNot(contains('take.mp4')));
+        expect(native.disposedByOwner, isTrue);
+      },
+    );
 
     test('waits past placeholder and incomplete video tracks', () async {
       native.deferMetadata = true;
@@ -216,6 +260,8 @@ class _MetadataPlayer extends PlatformPlayer {
       errorController.add('Failed to open /private/secret/take.mp4');
     }
   }
+
+  void emitDecoderMessage(String message) => errorController.add(message);
 
   void emitDuration(Duration value) => durationController.add(value);
 

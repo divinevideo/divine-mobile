@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:camera_platform_interface/camera_platform_interface.dart'
     show CameraException;
 import 'package:media_kit/media_kit.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Media information read from the completed file, rather than its preview.
 class DesktopVideoMetadata {
@@ -119,13 +120,27 @@ class DesktopVideoFileInspector {
       collect();
     }, onError: fail);
     final errors = player.stream.error.listen(
-      (_) => fail(
-        CameraException(
-          'inspection_failed',
-          'The recording could not be decoded.',
-        ),
-        StackTrace.current,
-      ),
+      (message) {
+        final sanitized = _sanitizeErrorMessage(
+          message,
+          file: file,
+          rawPath: path,
+        );
+        Log.warning(
+          sanitized.isEmpty
+              ? 'Desktop video inspection decoder error.'
+              : 'Desktop video inspection decoder error: $sanitized',
+          name: 'divine_camera',
+          category: LogCategory.video,
+        );
+        fail(
+          CameraException(
+            'inspection_failed',
+            'The recording could not be decoded.',
+          ),
+          StackTrace.current,
+        );
+      },
       onError: fail,
     );
     final timer = _createTimer(const Duration(seconds: 10), () {
@@ -164,5 +179,51 @@ class DesktopVideoFileInspector {
         }
       }
     }
+  }
+
+  static final _fileUriPattern = RegExp(r'''file://[^\s'"`<>]+''');
+  static final _windowsPathPattern = RegExp(
+    r'''(?:[A-Za-z]:[\\/]|\\\\)[^\s'"`<>:;,)\]]+''',
+  );
+  static final _unixPathPattern = RegExp(
+    r'''/(?:[^\s'"`<>:;,)\]]+/)+[^\s'"`<>:;,)\]]*''',
+  );
+
+  static String _sanitizeErrorMessage(
+    String message, {
+    required File file,
+    required String rawPath,
+  }) {
+    final candidates = <String>{
+      file.uri.toString(),
+      Uri.decodeFull(file.uri.toString()),
+      file.path,
+      file.path.replaceAll(r'\', '/'),
+      file.parent.path,
+      file.parent.path.replaceAll(r'\', '/'),
+      rawPath,
+      rawPath.replaceAll(r'\', '/'),
+    };
+    try {
+      final resolved = file.resolveSymbolicLinksSync();
+      candidates
+        ..add(resolved)
+        ..add(resolved.replaceAll(r'\', '/'))
+        ..add(File(resolved).uri.toString())
+        ..add(Uri.decodeFull(File(resolved).uri.toString()));
+    } on FileSystemException {
+      // Fall back to the unresolved paths above.
+    }
+    final ordered = candidates.where((value) => value.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    var sanitized = message;
+    for (final candidate in ordered) {
+      sanitized = sanitized.replaceAll(candidate, '<path>');
+    }
+    return sanitized
+        .replaceAll(_fileUriPattern, '<path>')
+        .replaceAll(_windowsPathPattern, '<path>')
+        .replaceAll(_unixPathPattern, '<path>')
+        .trim();
   }
 }

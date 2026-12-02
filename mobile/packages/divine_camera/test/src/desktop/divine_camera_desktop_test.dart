@@ -1874,6 +1874,50 @@ void main() {
           }
         },
       );
+
+      test(
+        'returns null on Exception and propagates Error in capturePhoto',
+        () async {
+          await camera.initializeCamera(mirrorFrontCameraOutput: false);
+          backend.photoError = CameraException('capture_failed', 'busy');
+          expect(await camera.capturePhoto(), isNull);
+
+          backend.photoError = StateError('synthetic programming error');
+          await expectLater(camera.capturePhoto(), throwsStateError);
+          await camera.disposeCamera();
+        },
+      );
+
+      test(
+        'returns false on Exception and propagates Error in startRecording',
+        () async {
+          await camera.initializeCamera(mirrorFrontCameraOutput: false);
+          backend.recordingError = CameraException('recording_failed', 'busy');
+          expect(await camera.startRecording(), isFalse);
+
+          backend.recordingError = StateError('synthetic programming error');
+          await expectLater(camera.startRecording(), throwsStateError);
+          await camera.disposeCamera();
+        },
+      );
+
+      test(
+        'returns safe unsupported defaults for mobile-only platform controls',
+        () async {
+          expect(
+            await camera.setPictureSettings(const CameraPictureSettings()),
+            isNull,
+          );
+          expect(
+            await camera.setLowLightBoostEnabled(enabled: true),
+            isNull,
+          );
+          expect(await camera.getAudioInputs(), isEmpty);
+          expect(await camera.setAudioInput('mic-1'), isFalse);
+          await expectLater(camera.updateRemoteRecorderState(null), completes);
+          expect(await camera.gravityUpdates().isEmpty, isTrue);
+        },
+      );
     });
 
     group('public rejection state', () {
@@ -2181,7 +2225,8 @@ class _CameraBackend extends CameraPlatform
   int nextCameraId = 7;
   XFile? recordedFile;
   XFile? photoFile;
-  CameraException? recordingError;
+  Object? recordingError;
+  Object? photoError;
   CameraException? stopError;
   Completer<void>? stopGate;
   final stopEntered = Completer<void>();
@@ -2273,7 +2318,7 @@ class _CameraBackend extends CameraPlatform
     Duration? maxVideoDuration,
   }) async {
     startCalls++;
-    if (recordingError case final error?) throw error;
+    if (recordingError case final error?) return Future<void>.error(error);
     if (!startEntered.isCompleted) startEntered.complete();
     await startGate?.future;
     recordingCameraId = cameraId;
@@ -2298,6 +2343,7 @@ class _CameraBackend extends CameraPlatform
   @override
   Future<XFile> takePicture(int cameraId) async {
     photoCalls++;
+    if (photoError case final error?) return Future<XFile>.error(error);
     return photoFile!;
   }
 

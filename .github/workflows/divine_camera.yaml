@@ -9,11 +9,13 @@ on:
     paths:
       - "mobile/packages/divine_camera/**"
       - ".github/workflows/divine_camera.yaml"
+      - "mobile/pubspec.lock"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/divine_camera/**"
       - ".github/workflows/divine_camera.yaml"
+      - "mobile/pubspec.lock"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

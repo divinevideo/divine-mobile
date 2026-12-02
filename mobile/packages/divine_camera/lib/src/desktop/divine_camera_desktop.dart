@@ -7,12 +7,16 @@ import 'package:camera_platform_interface/camera_platform_interface.dart'
 import 'package:divine_camera/divine_camera_platform_interface.dart';
 import 'package:divine_camera/src/desktop/desktop_camera_backend.dart';
 import 'package:divine_camera/src/desktop/desktop_video_file_inspector.dart';
+import 'package:divine_camera/src/models/camera_audio_input.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
+import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
+import 'package:divine_camera/src/models/device_gravity.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
 import 'package:divine_camera/src/models/remote_record_trigger.dart';
+import 'package:divine_camera/src/models/remote_recorder_state.dart';
 import 'package:divine_camera/src/models/video_quality.dart';
 import 'package:divine_camera/src/models/video_recording_result.dart';
 import 'package:divine_camera/src/models/video_stabilization_mode.dart';
@@ -105,7 +109,28 @@ class DivineCameraDesktop extends DivineCameraPlatform
       !enabled;
 
   @override
+  Future<void> updateRemoteRecorderState(RemoteRecorderState? state) async {}
+
+  @override
   Future<bool> setVolumeKeysEnabled({required bool enabled}) async => !enabled;
+
+  @override
+  Future<CameraState?> setPictureSettings(
+    CameraPictureSettings settings,
+  ) async => null;
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async =>
+      null;
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async => const [];
+
+  @override
+  Future<bool> setAudioInput(String? id) async => false;
+
+  @override
+  Stream<DeviceGravity> gravityUpdates() => const Stream<DeviceGravity>.empty();
 
   @override
   Future<CameraState> switchCamera(DivineCameraLens lens) {
@@ -446,7 +471,7 @@ class DivineCameraDesktop extends DivineCameraPlatform
           });
         }
         return true;
-      } on Object catch (error, stackTrace) {
+      } on Exception catch (error, stackTrace) {
         Log.error(
           'Desktop startRecording failed.',
           name: 'divine_camera',
@@ -726,6 +751,7 @@ class DivineCameraDesktop extends DivineCameraPlatform
     return _serialize(() async {
       capture.XFile? file;
       String? retained;
+      var succeeded = false;
       try {
         _checkGeneration(generation);
         final cameraId = _cameraId;
@@ -744,16 +770,13 @@ class DivineCameraDesktop extends DivineCameraPlatform
           extension: 'jpg',
         );
         _checkGeneration(generation);
+        succeeded = true;
         return PhotoCaptureResult(
           filePath: path,
           width: dimensions.width,
           height: dimensions.height,
         );
-      } on Object catch (error, stackTrace) {
-        if (file != null) await _discardFile(file.path);
-        if (retained != null && retained != file?.path) {
-          await _discardFile(retained);
-        }
+      } on Exception catch (error, stackTrace) {
         Log.error(
           'Desktop capturePhoto failed.',
           name: 'divine_camera',
@@ -761,6 +784,13 @@ class DivineCameraDesktop extends DivineCameraPlatform
           stackTrace: stackTrace,
         );
         return null;
+      } finally {
+        if (!succeeded) {
+          if (file != null) await _discardFile(file.path);
+          if (retained != null && retained != file?.path) {
+            await _discardFile(retained);
+          }
+        }
       }
     });
   }
