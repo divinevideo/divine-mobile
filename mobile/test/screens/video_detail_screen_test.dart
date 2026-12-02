@@ -95,7 +95,6 @@ void main() {
       when(
         () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
-      when(() => mockBlocklistRepository.canUnblock(any())).thenReturn(false);
       when(() => mockBlocklistRepository.hasMutedUs(any())).thenReturn(false);
       when(() => mockBlocklistRepository.hasBlockedUs(any())).thenReturn(false);
       when(
@@ -1681,6 +1680,9 @@ void main() {
         when(
           () => mockVideoEventService.shouldHideVideo(video),
         ).thenReturn(true);
+        when(
+          () => mockBlocklistRepository.canUnblock('hidden_pubkey'),
+        ).thenReturn(false);
 
         await tester.pumpWidget(buildSubject(videoId: 'hidden_video_id'));
         await tester.pump();
@@ -1741,6 +1743,9 @@ void main() {
         when(
           () => mockVideoEventService.shouldHideVideo(video),
         ).thenReturn(true);
+        when(
+          () => mockBlocklistRepository.canUnblock('unblocked_pubkey'),
+        ).thenReturn(false);
 
         await tester.pumpWidget(buildSubject(videoId: 'unblocked_video_id'));
         await tester.pump();
@@ -1906,6 +1911,9 @@ void main() {
           when(
             () => mockVideoEventService.shouldHideVideo(video),
           ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(false);
           when(
             () => mockBlocklistRepository.hasBlockedUs(authorPubkey),
           ).thenReturn(true);
