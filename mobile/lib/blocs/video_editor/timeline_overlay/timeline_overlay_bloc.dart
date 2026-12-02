@@ -237,6 +237,8 @@ class TimelineOverlayBloc
           label: entry.type.name,
           effectType: entry.type,
           effectOnBeat: entry.onBeat,
+          fadeIn: entry.fadeIn,
+          fadeOut: entry.fadeOut,
         ),
     ];
 

@@ -27,10 +27,13 @@ import io.flutter.FlutterInjector
  * are, as a share of the default), `single` (1 to draw them in one colour
  * rather than the picture's own) and `color` (that colour, as an ARGB integer:
  * terminal green by default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class AsciiVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val glyphTexture = upload(glyphs)
 
@@ -42,7 +45,7 @@ class AsciiVideoEffect(glyphs: Bitmap, params: Map<String, Any?>) : ShaderVideoE
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         shader.setTexture("uGlyphs", glyphTexture, 1)
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uChar", char)
         shader.setFloat("uSingle", single)
         shader.setFloats("uColor", color)

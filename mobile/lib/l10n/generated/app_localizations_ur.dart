@@ -1765,6 +1765,16 @@ class AppLocalizationsUr extends AppLocalizations {
       'ہو سکتا ہے یہ حذف ہو چکی ہو، ہماری پہنچ سے باہر ہو، یا آپ کی ترتیبات نے اسے چھپا دیا ہو۔';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'آپ کا مقامی ڈیٹا بگڑ گیا';
 
   @override
@@ -2056,6 +2066,16 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'جواب اسٹیکر، وہ کھولتا ہے جس کا یہ ویڈیو جواب ہے';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'ٹولہ اسٹیکر، دکھاتا ہے کہ اس ویڈیو میں کون ہے';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'اس ویڈیو میں';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'یہاں دکھانے کے لیے کوئی نہیں۔';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11619,6 +11639,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'منتخب آواز کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'منتخب ایفیکٹ کے لیے فیڈ اِن اور فیڈ آؤٹ مقرر کریں';
+
+  @override
   String get videoEditorFadeSheetTitle => 'فیڈ اِن اور آؤٹ';
 
   @override
@@ -12165,6 +12189,56 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'آپ کی پوسٹ میں ان کا ذکر ہوگا اور انہیں اطلاع ملے گی۔';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'ٹولہ';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first اور $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count اور',
+      one: '+$count اور',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'سارہ';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'علی';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'کسی کو شامل کریں';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$name کو ہٹائیں';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name کی ترتیب بدلنے کے لیے گھسیٹیں';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'کم از کم دو لوگ شامل کریں۔';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ایک اسٹیکر میں اس سے زیادہ لوگ نہیں آ سکتے۔';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'آپ کی پوسٹ میں ان سب کا ذکر ہوگا اور سب کو اطلاع ملے گی۔';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'ہیش ٹیگ لکھیں';

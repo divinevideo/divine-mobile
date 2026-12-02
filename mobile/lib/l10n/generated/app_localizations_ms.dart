@@ -1740,6 +1740,16 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mungkin ia dipadam, di luar capaian, atau disembunyikan oleh tetapan anda.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Data setempat anda bercelaru';
 
   @override
@@ -2034,6 +2044,17 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Pelekat balasan, membuka apa yang dibalas oleh video ini';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Pelekat kumpulan, menunjukkan siapa yang ada dalam video ini';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Dalam video ini';
+
+  @override
+  String get videoStickerCrewSheetEmpty =>
+      'Tiada sesiapa untuk dipaparkan di sini.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11620,6 +11641,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tetapkan masuk dan keluar perlahan untuk bunyi dipilih';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Tetapkan masuk dan keluar perlahan untuk kesan dipilih';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Masuk & keluar perlahan';
 
   @override
@@ -12166,6 +12191,56 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Mereka disebut dalam siaran anda dan menerima pemberitahuan.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Kumpulan';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count lagi',
+      one: '+$count lagi',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Aisyah';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Hafiz';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Tambah seseorang';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Buang $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Seret untuk menyusun semula $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Tambah sekurang-kurangnya dua orang.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Satu pelekat tidak boleh memuatkan lebih ramai orang lagi.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Semua orang di dalamnya disebut dalam siaran anda dan menerima pemberitahuan.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Taip hashtag';

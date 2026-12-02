@@ -1056,6 +1056,7 @@ class _StopMotionClipControls extends StatelessWidget {
       extraControls: hasSelection
           ? [
               TimelineActionButton(
+                key: const ValueKey('framesPerImage'),
                 icon: .imagesSquare,
                 label:
                     context.l10n.videoEditorStopMotionFramesPerImageButtonLabel,

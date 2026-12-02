@@ -953,6 +953,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
         if (person == null || !mounted) return null;
         initial = SocialStickerData.mentionOf(person);
+      case SocialStickerKind.crew:
+        // The first person picked opens the sheet, where more are added.
+        final person = await pickMentionedPerson(
+          context,
+          viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
+          title: context.l10n.videoEditorSocialStickerCrew,
+        );
+        if (person == null || !mounted) return;
+        initial = SocialStickerData.crewOf([person]);
       case SocialStickerKind.hashtag ||
           SocialStickerKind.link ||
           SocialStickerKind.playlist:

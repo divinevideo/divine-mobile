@@ -21,17 +21,20 @@ import kotlin.math.roundToInt
  * the picture turns into paper), `layers` (2–8: how many sheets the picture is
  * cut into) and `shadow` (0.3–2.5: how far the sheets stand apart, which sets
  * how long their shadows are, as a share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class PaperCutVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val layers = numberOf(params, "layers", 4f, 2f, 8f).roundToInt().toFloat()
 
     private val depth = numberOf(params, "shadow", 1f, 0.3f, 2.5f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloat("uLayers", layers)
         shader.setFloat("uDepth", depth)
     }

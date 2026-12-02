@@ -19,6 +19,22 @@ import 'package:unified_logger/unified_logger.dart';
 /// is not possible.
 typedef TokenRefreshCallback = Future<String?> Function();
 
+/// Keycast's stored policy refused one of the four crypto operations.
+///
+/// It stays an [RpcException] for callers that already catch one, and is a
+/// [SignerRequestRefusedException] for callers of the signer contract.
+class _KeycastCryptoRefusal extends RpcException
+    implements SignerRequestRefusedException {
+  _KeycastCryptoRefusal(this.operation, String message)
+    : super(message, method: operation);
+
+  @override
+  final String operation;
+
+  @override
+  String get reason => KeycastRpc._policyDenial;
+}
+
 class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   KeycastRpc({
     required this.nostrApi,
@@ -57,6 +73,18 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
 
   /// HTTP 504. Keycast's answer when it ran out of time on `/api/nostr`.
   static const int _gatewayTimeoutStatus = 504;
+
+  static const int _forbiddenStatus = 403;
+
+  /// The error Keycast sends with HTTP 403 when its policy forbids a request.
+  static const String _policyDenial = 'Operation denied by policy';
+
+  static const Set<String> _cryptoMethods = {
+    'nip04_encrypt',
+    'nip04_decrypt',
+    'nip44_encrypt',
+    'nip44_decrypt',
+  };
 
   /// Default timeout applied to a single signing/encryption RPC
   /// (`sign_event`, `nip44_encrypt`, `nip44_decrypt`, `nip04_*`,
@@ -232,6 +260,11 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       );
       if (refusal != null) throw refusal;
       final message = 'HTTP ${response.statusCode}: ${response.body}';
+      if (response.statusCode == _forbiddenStatus &&
+          _cryptoMethods.contains(method) &&
+          _isPolicyDenial(response.body)) {
+        throw _KeycastCryptoRefusal(method, message);
+      }
       // 504 is Keycast reporting *its own* timeout, so it classifies like one
       // rather than like a refusal. See [RpcTimeoutException].
       throw response.statusCode == _gatewayTimeoutStatus
@@ -239,17 +272,38 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
           : RpcException(message, method: method);
     }
 
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw RpcException('Expected a JSON object response', method: method);
+    }
+    final json = decoded;
 
     if (json.containsKey('error') && json['error'] != null) {
       throw RpcException(json['error'].toString(), method: method);
     }
 
-    if (!json.containsKey('result')) {
+    final Object? result = json['result'];
+    if (result == null) {
       throw RpcException('Missing result in response', method: method);
     }
+    // A string-valued decoder would otherwise cast and throw a TypeError,
+    // which an `on Exception` handler around a signer call does not catch.
+    if (T == String && result is! String) {
+      throw RpcException('Expected a string result', method: method);
+    }
 
-    return fromResult(json['result']);
+    return fromResult(result);
+  }
+
+  static bool _isPolicyDenial(String body) {
+    try {
+      return switch (jsonDecode(body)) {
+        {'error': _policyDenial} => true,
+        _ => false,
+      };
+    } on FormatException {
+      return false;
+    }
   }
 
   /// Sends one RPC request and, for transport-level [http.ClientException],
@@ -425,7 +479,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> nip44Encrypt(String pubkey, String plaintext) async {
+  Future<String> nip44Encrypt(String pubkey, String plaintext) async {
     return _call('nip44_encrypt', [
       pubkey,
       plaintext,
@@ -433,7 +487,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> nip44Decrypt(String pubkey, String ciphertext) async {
+  Future<String> nip44Decrypt(String pubkey, String ciphertext) async {
     return _call('nip44_decrypt', [
       pubkey,
       ciphertext,
@@ -441,7 +495,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> encrypt(String pubkey, String plaintext) async {
+  Future<String> encrypt(String pubkey, String plaintext) async {
     return _call('nip04_encrypt', [
       pubkey,
       plaintext,
@@ -449,7 +503,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   }
 
   @override
-  Future<String?> decrypt(String pubkey, String ciphertext) async {
+  Future<String> decrypt(String pubkey, String ciphertext) async {
     return _call('nip04_decrypt', [
       pubkey,
       ciphertext,

@@ -22,6 +22,7 @@ import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/active_tab_bar_view.dart';
 
 /// Inbox notifications page — owns the BLoC and tab scaffold.
 ///
@@ -179,7 +180,7 @@ class _InboxNotificationsScaffoldState
               const SizedBox(height: 12),
               _InboxTabBar(controller: tabController),
               Expanded(
-                child: TabBarView(
+                child: ActiveTabBarView(
                   controller: tabController,
                   children: [
                     _NotificationTab(

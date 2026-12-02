@@ -1,4 +1,4 @@
-// ABOUTME: Draws a social sticker: an @mention, #hashtag, link or list pill,
+// ABOUTME: Draws a social sticker: a mention, crew, hashtag, link or list pill,
 // ABOUTME: a moving sound credit, a countdown, a reply, a poll or a question.
 
 import 'dart:async';
@@ -9,11 +9,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/sound_credit_paint.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_pill_palette.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/sticker_text_scope.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -71,9 +73,12 @@ class SocialStickerView extends StatelessWidget {
     return '${DateFormat.yMMMd(known).format(end)} · ${time.format(end)}';
   }
 
-  /// The sticker's text, as it reads on the video and to a screen reader.
+  /// The sticker's text, as it reads on the video and to a screen reader; a
+  /// crew's names, which it shows on two lines; see [crewNamesOf].
   static String textOf(SocialStickerData data) => switch (data.kind) {
     SocialStickerKind.mention => '@${data.name ?? ''}',
+    SocialStickerKind.crew =>
+      data.people.map((person) => person.name).join(', '),
     SocialStickerKind.hashtag => '#${data.hashtag ?? ''}',
     SocialStickerKind.link => data.linkTitle ?? data.linkDomain ?? '',
     SocialStickerKind.playlist => data.playlistTitle ?? '',
@@ -103,15 +108,46 @@ class SocialStickerView extends StatelessWidget {
     ].join(' · '),
   };
 
+  /// What a crew of [people] reads to a screen reader: both its lines.
+  static String crewTextOf(
+    AppLocalizations l10n,
+    List<SocialStickerPerson> people,
+  ) => [crewNamesOf(l10n, people), ?crewOthersOf(l10n, people)].join(', ');
+
+  /// The first line of a crew of [people]: its first two names, such as
+  /// "Anna & Tom".
+  static String crewNamesOf(
+    AppLocalizations l10n,
+    List<SocialStickerPerson> people,
+  ) => switch (people) {
+    [] => '',
+    [final only] => only.name,
+    [final first, final second, ...] => l10n.videoEditorSocialStickerCrewNames(
+      first.name,
+      second.name,
+    ),
+  };
+
+  /// The second line of a crew of [people]: how many it names beyond its
+  /// first two, such as "+2 more"; `null` when it names no more.
+  static String? crewOthersOf(
+    AppLocalizations l10n,
+    List<SocialStickerPerson> people,
+  ) => people.length > 2
+      ? l10n.videoEditorSocialStickerCrewOthers(people.length - 2)
+      : null;
+
   @override
   Widget build(BuildContext context) {
     final look = StickerPillPalette.of(data.style);
     final palette = overFrames ? look.covering : look;
     final countdownValue = this.countdownValue;
     return Semantics(
-      label: countdownValue == null
-          ? textOf(data)
-          : '${data.countdownTitle ?? ''} · $countdownValue',
+      label: countdownValue != null
+          ? '${data.countdownTitle ?? ''} · $countdownValue'
+          : data.kind == SocialStickerKind.crew
+          ? crewTextOf(context.l10n, data.people)
+          : textOf(data),
       excludeSemantics: true,
       child: StickerTextScope(
         // The headless draft rasterizer mounts the sticker without a Material
@@ -153,6 +189,7 @@ class SocialStickerView extends StatelessWidget {
                       value: countdownValue,
                     ),
             SocialStickerKind.reply => _ReplyCard(data: data, palette: palette),
+            SocialStickerKind.crew => _CrewPill(data: data, palette: palette),
             SocialStickerKind.poll ||
             SocialStickerKind.quiz ||
             SocialStickerKind.slider => PollStickerCard(
@@ -359,6 +396,129 @@ class _CountdownCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The side of an avatar on a crew, ring included.
+const double _crewAvatarSize = 72;
+
+/// A crew: the avatars of its first people, one over the next, beside its
+/// first two names and, beneath them in a quieter line, how many more it
+/// names.
+class _CrewPill extends StatelessWidget {
+  const _CrewPill({required this.data, required this.palette});
+
+  final SocialStickerData data;
+  final StickerPillPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final background = palette.background;
+    final others = SocialStickerView.crewOthersOf(l10n, data.people);
+    return StickerPill(
+      palette: palette,
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 10, 32, 10),
+      child: Row(
+        mainAxisSize: .min,
+        spacing: 16,
+        children: [
+          _CrewAvatars(
+            people: data.people,
+            // Each avatar's ring sets it apart from the one beneath: in the
+            // pill's own color where it is solid, in its ink elsewhere.
+            ring: background != null && background.a == 1
+                ? background
+                : palette.ink,
+          ),
+          Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              StickerTextLine(
+                text: SocialStickerView.crewNamesOf(l10n, data.people),
+                style: palette.textStyle(fontSize: 36),
+              ),
+              if (others != null)
+                StickerTextLine(
+                  text: others,
+                  style: palette
+                      .textStyle(fontSize: 27)
+                      .copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: palette.ink.withValues(alpha: 0.72),
+                      ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The avatars of the first [maxStickerAvatars] of [people], the first on
+/// top, each overlapping the next.
+class _CrewAvatars extends StatelessWidget {
+  const _CrewAvatars({required this.people, required this.ring});
+
+  final List<SocialStickerPerson> people;
+  final Color ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = people.take(maxStickerAvatars).toList();
+    const step = _crewAvatarSize * 2 / 3;
+    return SizedBox(
+      width: _crewAvatarSize + (shown.length - 1) * step,
+      height: _crewAvatarSize,
+      child: Stack(
+        children: [
+          for (final (index, person) in shown.indexed.toList().reversed)
+            PositionedDirectional(
+              start: index * step,
+              child: _CrewAvatar(person: person, ring: ring),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One round avatar in a [ring], in the color the person's avatar has
+/// everywhere in the app while it has no picture or it is not in yet.
+class _CrewAvatar extends StatelessWidget {
+  const _CrewAvatar({required this.person, required this.ring});
+
+  final SocialStickerPerson person;
+  final Color ring;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = person.pictureUrl;
+    final fallback = ColoredBox(
+      color: userAvatarPlaceholderColors(
+        userAvatarToneForSeed(person.pubkey),
+      ).base,
+      child: const SizedBox.expand(),
+    );
+    return Container(
+      width: _crewAvatarSize,
+      height: _crewAvatarSize,
+      padding: const .all(4),
+      decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
+      child: ClipOval(
+        child: url == null
+            ? fallback
+            : VineCachedImage(
+                imageUrl: url,
+                // The capture of the sticker takes it as it is at the time.
+                fadeInDuration: Duration.zero,
+                placeholder: (_, _) => fallback,
+                errorWidget: (_, _, _) => fallback,
+              ),
       ),
     );
   }

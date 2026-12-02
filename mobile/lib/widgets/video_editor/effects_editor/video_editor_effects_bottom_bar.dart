@@ -317,15 +317,15 @@ List<double> _rgbOf(int argb) => [
 ];
 
 /// The defaults of the particles' size, speed and wind, as their tile shader
-/// reads them after the style.
-List<double> _particleDefaults(EditorEffectType type) => _settingDefaults(
-  type,
-  const [
+/// reads them after the style, and no fade, so every particle shows in full.
+List<double> _particleDefaults(EditorEffectType type) => [
+  ..._settingDefaults(type, const [
     EffectSettingKeys.size,
     EffectSettingKeys.speed,
     EffectSettingKeys.wind,
-  ],
-);
+  ]),
+  1.0,
+];
 
 /// The cosine and sine of [degrees].
 List<double> _turnOf(double degrees) {
@@ -640,11 +640,11 @@ ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
   ),
   tunnelVideoEffectId => (
     asset: 'shaders/tunnel.frag',
-    values: const [1.0, 0.0, 0.0],
+    values: const [1.0, 0.0, 1.0, 0.0],
   ),
   spiralTunnelVideoEffectId => (
     asset: 'shaders/tunnel.frag',
-    values: const [1.0, 0.0, 1.0],
+    values: const [1.0, 0.0, 1.0, 1.0],
   ),
   zoomBlurVideoEffectId => (
     asset: 'shaders/zoom_blur.frag',
@@ -805,6 +805,8 @@ ShaderTile? shaderTileOf(EditorEffectType type) => switch (type.customId) {
     values: [
       1.0,
       ..._settingDefaults(type, const [EffectSettingKeys.grid]),
+      // No fade: the whole print shows.
+      1.0,
     ],
   ),
   paperCutVideoEffectId => (

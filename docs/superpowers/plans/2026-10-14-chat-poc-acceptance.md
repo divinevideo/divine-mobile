@@ -26,9 +26,10 @@ new account/relay/channel-scoped Drift store. Retrying republishes the original
 signed wrap. It does not invoke the legacy cipher or ask the signer to sign
 again. Verified relay echoes also reconcile delivery after a lost acknowledgement.
 
-Receiver expiry is enforced at ingest, display and periodic local purge. Outer
-wraps copy the signed expiration for NIP-40 relays. Delete tombstones do not
-expire. Timer controls and authoritative community timer state remain phase 2.
+Receiver expiry is enforced at ingest, display and a local purge at each expiry
+deadline. Outer wraps copy the signed expiration for NIP-40 relays. Delete
+tombstones do not expire. Timer controls and authoritative community timer
+state remain phase 2.
 
 Regression coverage includes rejected/lost acknowledgements, disconnects,
 restart replay, deduplication, expiry, interrupted startup, account isolation,

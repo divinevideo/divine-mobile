@@ -1,7 +1,7 @@
 // ABOUTME: Widget tests for FeedImmersiveChrome.
 // ABOUTME: Covers fading + pointer-blocking against the cubit, the
-// ABOUTME: no-provider fallback, the reduced-motion instant switch, and the
-// ABOUTME: copy that flies with a grid tile's picture.
+// ABOUTME: no-provider fallback, the reduced-motion and muted-page instant
+// ABOUTME: switches, and the copy that flies with a grid tile's picture.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -17,6 +17,7 @@ Future<void> _pumpChrome(
   WidgetTester tester, {
   FeedImmersiveCubit? cubit,
   bool disableAnimations = false,
+  bool tickersEnabled = true,
   ValueListenable<VideoTileFlightPhase>? phase,
   ValueListenable<VideoTileFlightFrame?>? flight,
   VoidCallback? onTap,
@@ -48,38 +49,40 @@ Future<void> _pumpChrome(
       supportedLocales: AppLocalizations.supportedLocales,
       home: MediaQuery(
         data: MediaQueryData(disableAnimations: disableAnimations),
-        child: cubit == null
-            ? chrome
-            : BlocProvider<FeedImmersiveCubit>.value(
-                value: cubit,
-                child: chrome,
-              ),
+        child: TickerMode(
+          enabled: tickersEnabled,
+          child: cubit == null
+              ? chrome
+              : BlocProvider<FeedImmersiveCubit>.value(
+                  value: cubit,
+                  child: chrome,
+                ),
+        ),
       ),
     ),
   );
 }
 
-double _opacityOf(WidgetTester tester) =>
-    tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+/// Pumps the frames that deliver a cubit change to the chrome, without
+/// letting any time pass for a fade to run in.
+Future<void> _pumpCubitChange(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump();
+}
+
+Finder get _chromeFade => find.descendant(
+  of: find.byType(FeedImmersiveChrome),
+  matching: find.byType(FadeTransition),
+);
 
 /// The opacity the chrome is drawn at now, mid-fade included.
-double _paintedOpacityOf(WidgetTester tester) => tester
-    .renderObject<RenderAnimatedOpacity>(
-      find.descendant(
-        of: find.byType(AnimatedOpacity),
-        matching: find.byType(FadeTransition),
-      ),
-    )
-    .opacity
-    .value;
+double _paintedOpacityOf(WidgetTester tester) =>
+    tester.renderObject<RenderAnimatedOpacity>(_chromeFade).opacity.value;
 
 bool _ignoringPointer(WidgetTester tester) => tester
     .widget<IgnorePointer>(
       find
-          .ancestor(
-            of: find.byType(AnimatedOpacity),
-            matching: find.byType(IgnorePointer),
-          )
+          .ancestor(of: _chromeFade, matching: find.byType(IgnorePointer))
           .first,
     )
     .ignoring;
@@ -125,7 +128,7 @@ void main() {
 
       await _pumpChrome(tester, cubit: cubit);
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -140,7 +143,7 @@ void main() {
       cubit.enter();
       await tester.pumpAndSettle();
 
-      expect(_opacityOf(tester), equals(0.0));
+      expect(_paintedOpacityOf(tester), equals(0.0));
       expect(_ignoringPointer(tester), isTrue);
 
       await tester.tap(find.text('chrome'), warnIfMissed: false);
@@ -163,7 +166,7 @@ void main() {
       cubit.exit();
       await tester.pumpAndSettle();
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -209,7 +212,7 @@ void main() {
     testWidgets('stays visible when no cubit is provided', (tester) async {
       await _pumpChrome(tester);
 
-      expect(_opacityOf(tester), equals(1.0));
+      expect(_paintedOpacityOf(tester), equals(1.0));
       expect(_ignoringPointer(tester), isFalse);
     });
 
@@ -219,10 +222,106 @@ void main() {
 
       await _pumpChrome(tester, cubit: cubit, disableAnimations: true);
 
-      expect(
-        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).duration,
-        equals(Duration.zero),
-      );
+      cubit.pin();
+      await _pumpCubitChange(tester);
+      expect(_paintedOpacityOf(tester), 0.0);
+      expect(_ignoringPointer(tester), isTrue);
+
+      cubit.unpin();
+      await _pumpCubitChange(tester);
+      expect(_paintedOpacityOf(tester), 1.0);
+      expect(_ignoringPointer(tester), isFalse);
+    });
+
+    group('on a feed page whose tickers are muted', () {
+      testWidgets('hides the chrome at once when it is pinned', (
+        tester,
+      ) async {
+        final cubit = FeedImmersiveCubit();
+        addTearDown(cubit.close);
+        var taps = 0;
+
+        await _pumpChrome(
+          tester,
+          cubit: cubit,
+          tickersEnabled: false,
+          onTap: () => taps++,
+        );
+        cubit.pin();
+        await _pumpCubitChange(tester);
+
+        expect(_paintedOpacityOf(tester), equals(0.0));
+        expect(_ignoringPointer(tester), isTrue);
+
+        await tester.tap(find.text('chrome'), warnIfMissed: false);
+        await tester.pump();
+        expect(taps, isZero);
+      });
+
+      testWidgets('shows a tappable chrome at once when it is unpinned', (
+        tester,
+      ) async {
+        final cubit = FeedImmersiveCubit()..pin();
+        addTearDown(cubit.close);
+        var taps = 0;
+
+        await _pumpChrome(
+          tester,
+          cubit: cubit,
+          tickersEnabled: false,
+          onTap: () => taps++,
+        );
+        expect(_paintedOpacityOf(tester), equals(0.0));
+        expect(_ignoringPointer(tester), isTrue);
+
+        cubit.unpin();
+        await _pumpCubitChange(tester);
+
+        expect(_paintedOpacityOf(tester), equals(1.0));
+        expect(_ignoringPointer(tester), isFalse);
+        await tester.tap(find.text('chrome'));
+        await tester.pump();
+        expect(taps, equals(1));
+      });
+
+      for (final pin in [true, false]) {
+        testWidgets('finishes an in-flight ${pin ? 'pin' : 'unpin'} fade '
+            'when the page is muted', (tester) async {
+          final cubit = FeedImmersiveCubit();
+          addTearDown(cubit.close);
+          if (!pin) cubit.pin();
+
+          await _pumpChrome(tester, cubit: cubit);
+          if (pin) {
+            cubit.pin();
+          } else {
+            cubit.unpin();
+          }
+          await _pumpCubitChange(tester);
+          await tester.pump(kFeedImmersiveFadeDuration ~/ 2);
+          expect(_paintedOpacityOf(tester), allOf(greaterThan(0), lessThan(1)));
+
+          await _pumpChrome(tester, cubit: cubit, tickersEnabled: false);
+          expect(_paintedOpacityOf(tester), pin ? 0.0 : 1.0);
+          expect(_ignoringPointer(tester), pin);
+        });
+      }
+
+      testWidgets('still fades once the page ticks again', (tester) async {
+        final cubit = FeedImmersiveCubit();
+        addTearDown(cubit.close);
+
+        await _pumpChrome(tester, cubit: cubit, tickersEnabled: false);
+        await _pumpChrome(tester, cubit: cubit);
+        cubit.pin();
+        await _pumpCubitChange(tester);
+        await tester.pump(kFeedImmersiveFadeDuration ~/ 2);
+
+        expect(_paintedOpacityOf(tester), allOf(greaterThan(0), lessThan(1)));
+
+        await tester.pumpAndSettle();
+        expect(_paintedOpacityOf(tester), equals(0.0));
+      });
     });
 
     group('while a grid tile picture flies over the player', () {
@@ -234,7 +333,7 @@ void main() {
         await _pumpChrome(tester, phase: phase, onTap: () => taps++);
         await tester.tap(find.text('chrome'), warnIfMissed: false);
 
-        expect(_opacityOf(tester), equals(0.0));
+        expect(_paintedOpacityOf(tester), equals(0.0));
         expect(_ignoringPointer(tester), isTrue);
         expect(taps, equals(0));
       });
@@ -247,7 +346,7 @@ void main() {
 
         await _pumpChrome(tester, phase: phase);
 
-        expect(_opacityOf(tester), equals(0.0));
+        expect(_paintedOpacityOf(tester), equals(0.0));
         expect(_ignoringPointer(tester), isTrue);
       });
 

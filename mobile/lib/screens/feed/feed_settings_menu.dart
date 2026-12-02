@@ -32,9 +32,12 @@ import 'package:openvine/widgets/video_feed_item/feed_playback_toggles_pill.dart
 /// The popover content is the shared [FeedPlaybackTogglesPill] widget.
 /// Pass [video] only on surfaces that should expose owner edit/delete actions.
 class FeedSettingsMenu extends ConsumerStatefulWidget {
-  const FeedSettingsMenu({super.key, this.video});
+  const FeedSettingsMenu({super.key, this.video, this.onInteraction});
 
   final VideoEvent? video;
+
+  /// Reports activation of the trigger or a control in its popover.
+  final VoidCallback? onInteraction;
 
   @override
   ConsumerState<FeedSettingsMenu> createState() => _FeedSettingsMenuState();
@@ -71,6 +74,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
   }
 
   void _toggle() {
+    widget.onInteraction?.call();
     if (_controller.isShowing) {
       _controller.hide();
       _isShowing.value = false;
@@ -168,6 +172,7 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
               return _FeedSettingsOverlay(
                 link: _link,
                 onClose: _close,
+                onInteraction: widget.onInteraction,
                 isOwnVideo: _isOwnVideo,
                 isDeleting:
                     operation.deleteStatus == OwnerVideoDeleteStatus.deleting ||
@@ -203,6 +208,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
   const _FeedSettingsOverlay({
     required this.link,
     required this.onClose,
+    required this.onInteraction,
     required this.isOwnVideo,
     required this.isDeleting,
     required this.onEditVideo,
@@ -211,6 +217,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
 
   final LayerLink link;
   final VoidCallback onClose;
+  final VoidCallback? onInteraction;
   final bool isOwnVideo;
   final bool isDeleting;
   final VoidCallback onEditVideo;
@@ -234,7 +241,10 @@ class _FeedSettingsOverlay extends StatelessWidget {
           Positioned.fill(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTap: onClose,
+              onTap: () {
+                onInteraction?.call();
+                onClose();
+              },
             ),
           ),
           CompositedTransformFollower(
@@ -250,13 +260,22 @@ class _FeedSettingsOverlay extends StatelessWidget {
                 children: [
                   if (isOwnVideo) ...[
                     _OwnerVideoActionsPill(
-                      onEditVideo: onEditVideo,
-                      onDeleteVideo: onDeleteVideo,
+                      onEditVideo: () {
+                        onInteraction?.call();
+                        onEditVideo();
+                      },
+                      onDeleteVideo: () {
+                        onInteraction?.call();
+                        onDeleteVideo();
+                      },
                       isDeleting: isDeleting,
                     ),
                     const SizedBox(height: 8),
                   ],
-                  FeedPlaybackTogglesPill(onAutoAdvanceToggled: onClose),
+                  FeedPlaybackTogglesPill(
+                    onAutoAdvanceToggled: onClose,
+                    onInteraction: onInteraction,
+                  ),
                 ],
               ),
             ),

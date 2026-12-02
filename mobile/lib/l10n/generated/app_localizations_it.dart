@@ -1795,6 +1795,16 @@ class AppLocalizationsIt extends AppLocalizations {
       'Forse è stato eliminato, non è raggiungibile o è nascosto dalle tue impostazioni.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'I tuoi dati locali si sono rovinati';
 
   @override
@@ -2089,6 +2099,16 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Sticker risposta, apre ciò a cui risponde questo video';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker crew, mostra chi c\'è in questo video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'In questo video';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Nessuno da mostrare qui.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11756,6 +11776,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Imposta la dissolvenza in entrata e in uscita del suono selezionato';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Imposta la dissolvenza in entrata e in uscita dell\'effetto selezionato';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Dissolvenza in entrata e in uscita';
 
   @override
@@ -12311,6 +12335,57 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Viene menzionato nel tuo post e riceve una notifica.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first e $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count in più',
+      many: '+$count in più',
+      one: '+$count in più',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Giulia';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Luca';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Aggiungi qualcuno';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Rimuovi $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Trascina per riordinare $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Aggiungi almeno due persone.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Uno sticker non può contenere più persone di così.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Ogni persona viene menzionata nel tuo post e riceve una notifica.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Scrivi un hashtag';

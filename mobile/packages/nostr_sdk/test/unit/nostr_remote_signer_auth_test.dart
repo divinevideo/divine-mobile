@@ -5,10 +5,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/nip19/nip19.dart';
+import 'package:nostr_sdk/nip46/nostr_remote_request.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer.dart';
 import 'package:nostr_sdk/nip46/nostr_remote_signer_info.dart';
 import 'package:nostr_sdk/relay/relay_base.dart';
@@ -320,6 +322,70 @@ void main() {
           expect(signer.info.userPubkey, bunkerPub);
         },
       );
+    });
+
+    group('auth challenge bookkeeping (#8101)', () {
+      Future<void> deliver(Map<String, dynamic> payload) async {
+        final event = await buildResponse(bunkerPriv, payload: payload);
+        await signer.onMessage(idleRelay(), ['EVENT', 'sub', event.toJson()]);
+      }
+
+      test('opens one auth URL per pending request, however often it is '
+          'replayed', () async {
+        final opened = <String>[];
+        signer.onAuthUrlReceived = opened.add;
+        registerPending('req-1');
+
+        await deliver(authUrlPayload('req-1', 'https://bunker/approve'));
+        await deliver(authUrlPayload('req-1', 'https://bunker/approve'));
+
+        expect(opened, ['https://bunker/approve']);
+        expect(signer.openedAuthChallengeCount, 1);
+      });
+
+      test('forgets a challenge once its request is answered', () async {
+        registerPending('req-1');
+        await deliver(authUrlPayload('req-1', 'https://bunker/approve'));
+        expect(signer.openedAuthChallengeCount, 1);
+
+        await deliver({'id': 'req-1', 'result': 'ack'});
+
+        expect(signer.callbacks, isNot(contains('req-1')));
+        expect(signer.openedAuthChallengeCount, 0);
+      });
+
+      test('forgets a challenge once its request times out', () {
+        fakeAsync((async) {
+          signer.relays = [];
+          Object? failure;
+          signer
+              .sendAndWaitForResult(
+                NostrRemoteRequest('sign_event', ['{}']),
+                timeout: 1,
+              )
+              .then<void>((_) {}, onError: (Object e) => failure = e);
+          async.flushMicrotasks();
+          final id = signer.callbacks.keys.single;
+          unawaited(deliver(authUrlPayload(id, 'https://bunker/approve')));
+          async.flushMicrotasks();
+          expect(signer.openedAuthChallengeCount, 1);
+
+          async.elapse(const Duration(seconds: 1));
+
+          expect(failure, isA<TimeoutException>());
+          expect(signer.openedAuthChallengeCount, 0);
+        });
+      });
+
+      test('forgets every challenge on close', () async {
+        registerPending('req-1');
+        await deliver(authUrlPayload('req-1', 'https://bunker/approve'));
+        expect(signer.openedAuthChallengeCount, 1);
+
+        signer.close();
+
+        expect(signer.openedAuthChallengeCount, 0);
+      });
     });
 
     group('response correlation (#7344)', () {

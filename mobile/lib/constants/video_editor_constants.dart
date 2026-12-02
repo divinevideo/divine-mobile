@@ -880,8 +880,9 @@ class VideoEditorConstants {
   /// each can be dragged between [clipSpeedMin] and [clipSpeedMax].
   static const int clipSpeedRampPointCount = 5;
 
-  /// Step size between discrete values on the sound fade sliders.
-  static const Duration audioFadeStep = Duration(milliseconds: 100);
+  /// Step size between discrete values on the fade slider of a sound or an
+  /// effect.
+  static const Duration fadeStep = Duration(milliseconds: 100);
 
   /// Background color for the text editor overlay.
   static const Color textEditorBackground = Color(0x9B000000);

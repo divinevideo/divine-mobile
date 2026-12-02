@@ -1733,6 +1733,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Có thể nó đã bị xoá, ngoài tầm với, hoặc bị ẩn bởi cài đặt của bạn.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Dữ liệu cục bộ của bạn bị rối tung';
 
   @override
@@ -2024,6 +2034,16 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Nhãn dán trả lời, mở nội dung video này trả lời';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Nhãn dán hội, cho biết những ai có trong video này';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Trong video này';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Không có ai để hiển thị ở đây.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11566,6 +11586,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đặt tăng dần và giảm dần cho âm thanh đã chọn';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Đặt hiện dần và mờ dần cho hiệu ứng đã chọn';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Tăng dần & giảm dần';
 
   @override
@@ -12110,6 +12134,55 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Người này được nhắc đến trong bài đăng của bạn và nhận thông báo.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Hội';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first và $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count người khác',
+      one: '+$count người khác',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Lan';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Minh';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Thêm người';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Xóa $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Kéo để sắp xếp lại $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Thêm ít nhất hai người.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Một nhãn dán không chứa thêm người được nữa.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Mọi người trong đó được nhắc đến trong bài đăng của bạn và nhận thông báo.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Nhập hashtag';

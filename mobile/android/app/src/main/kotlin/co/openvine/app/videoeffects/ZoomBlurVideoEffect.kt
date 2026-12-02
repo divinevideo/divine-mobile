@@ -19,7 +19,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * shares of the width from the left and of the height from the top; the middle
  * by default) and, for an effect on the beat, `beatsUs`: the beats, in
  * microseconds after the effect's start. On the beat the streaks only show on
- * each hit and fade out over half a second; see [BlurHits].
+ * each hit and fade out over half a second; see [BlurHits]. `fadeInUs`,
+ * `fadeOutUs` and `durationUs` lengthen the streaks from none at the start of
+ * the effect's window and shorten them back at its end; see [EffectFade].
  */
 class ZoomBlurVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
@@ -27,10 +29,15 @@ class ZoomBlurVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMEN
 
     private val beatsUs = BlurHits.beatsOf(params)
 
+    private val fade = EffectFade.of(params)
+
     private val center = centerOf(params)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uStrength", BlurHits.strength(intensity, beatsUs, effectTimeUs))
+        shader.setFloat(
+            "uStrength",
+            BlurHits.strength(intensity, beatsUs, effectTimeUs) * fade.at(effectTimeUs),
+        )
         shader.setFloats("uCenter", center)
     }
 

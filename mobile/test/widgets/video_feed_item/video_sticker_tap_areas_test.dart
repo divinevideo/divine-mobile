@@ -756,6 +756,28 @@ void main() {
         expect(tester.widget<Text>(timeLeft).data, isNot(equals(before)));
       });
 
+      testWidgets('pauses the countdown while the feed item is inactive', (
+        tester,
+      ) async {
+        final countdown = _countdown(
+          clock.now().add(const Duration(seconds: 10)),
+        );
+        await pump(tester, [countdown], isActive: false);
+        final timeLeft = find.textContaining(RegExp(r'^00:00:\d{2}$'));
+        int secondsLeft() =>
+            int.parse(tester.widget<Text>(timeLeft).data!.split(':').last);
+        final before = secondsLeft();
+        expect(before, greaterThan(3));
+
+        await tester.pump(const Duration(seconds: 3));
+        expect(secondsLeft(), before);
+
+        await pump(tester, [countdown]);
+        expect(secondsLeft(), before - 3);
+        await tester.pump(const Duration(seconds: 1));
+        expect(secondsLeft(), before - 4);
+      });
+
       testWidgets('draws a countdown without a button where no reminder '
           'can be set', (tester) async {
         final countdown = _countdown(
@@ -859,6 +881,38 @@ void main() {
         await tester.pump();
 
         expect(find.byType(SocialStickerView), findsOneWidget);
+      });
+
+      testWidgets('draws no crew again, and makes it a named button', (
+        tester,
+      ) async {
+        // Published with a look by another app: its avatars are still not
+        // in the tag, so the frames keep it as it is.
+        const crew = VideoStickerRegion(
+          kind: VideoStickerKind.crew,
+          target:
+              'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd '
+              'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+          centerX: 0.5,
+          centerY: 0.5,
+          width: 0.4,
+          height: 0.1,
+          style: 'light',
+          label: 'Anna\nTom',
+        );
+        await pump(tester, [crew]);
+
+        expect(find.byType(SocialStickerView), findsNothing);
+        expect(
+          find.bySemanticsLabel(
+            lookupAppLocalizations(
+              const Locale('en'),
+            ).videoStickerCrewSemanticLabel,
+          ),
+          findsOneWidget,
+        );
+        await tapAt(tester, const Offset(180, 320));
+        expect(opened, equals([crew]));
       });
 
       testWidgets('no button for a playlist of a list by someone else', (

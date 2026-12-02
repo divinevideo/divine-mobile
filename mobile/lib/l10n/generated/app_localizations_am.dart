@@ -1720,6 +1720,16 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተሰርዞ ሊሆን ይችላል፣ ከአቅም ውጭ ሊሆን ይችላል፣ ወይም በቅንብሮችህ ተደብቆ ሊሆን ይችላል።';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'የአካባቢዎ ውሂብ ተበላሽቷል';
 
   @override
@@ -2008,6 +2018,16 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'የምላሽ ተለጣፊ፣ ይህ ቪዲዮ የሚመልሰውን ይከፍታል';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'የቡድን ተለጣፊ፣ በዚህ ቪዲዮ ውስጥ ያሉትን ያሳያል';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'በዚህ ቪዲዮ ውስጥ';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'እዚህ የሚታይ ሰው የለም።';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11356,6 +11376,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ለተመረጠው ድምጽ ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ለተመረጠው ኢፌክት ቀስ ብሎ መግባትና መውጣት ያዘጋጁ';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ቀስ ብሎ መግባትና መውጣት';
 
   @override
@@ -11892,6 +11916,55 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'ቡድን';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first እና $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count ሌሎች',
+      one: '+$count ሌላ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'ሀና';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'ዳዊት';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ሰው ያክሉ';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameን ያስወግዱ';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$nameን ለማስተካከል ይጎትቱ';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'ቢያንስ ሁለት ሰዎችን ያክሉ።';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'አንድ ተለጣፊ ከዚህ በላይ ሰዎችን መያዝ አይችልም።';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'በላዩ ላይ ያሉት ሁሉ በልጥፍዎ ውስጥ ይጠቀሳሉ፣ ማሳወቂያም ይደርሳቸዋል።';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'ሃሽታግ ይጻፉ';

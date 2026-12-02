@@ -36,6 +36,9 @@ const int _videoKind = EventKind.videoVertical;
 
 /// Default number of videos to fetch per page.
 const int _defaultLimit = 25;
+
+/// Largest recommendations page Funnelcake serves; it clamps larger requests.
+const int _maxRecommendationPageLimit = 100;
 const _recentRelayCursorPrefix = 'relay:';
 
 class _FollowingFetchResult {
@@ -4908,17 +4911,30 @@ class VideosRepository {
     var hasMore = currentResponse.hasMore;
     var fetchedCursor = recommendationCursor;
     var pageCount = 1;
+    var candidatesRead = 0;
+    // Funnelcake leaves out only videos watched to 75%, so a page can come
+    // back mostly seen here. Stopping at the first unseen video left loads
+    // with one or two new videos, so read on until half a page is unseen.
+    // The walk reads at most the candidates it did when every page was one
+    // [limit] long, in fewer and larger requests.
+    final minUnseen = max(1, limit ~/ 2);
+    final candidateBudget = maxSeenOnlyFeedPages * limit;
 
     while (true) {
+      candidatesRead += currentResponse.videos.length;
       _appendUniqueVideos(
         videos,
         _transformVideoStats(currentResponse.videos),
         seenVideoKeys: seenVideoKeys,
       );
 
+      final unseenCount = videos.where((video) => !_wasSeen(video)).length;
       if (videos.isEmpty ||
           _seenVideoLookup == null ||
-          _hasNotRecentlySeenCandidate(videos) ||
+          unseenCount >= minUnseen ||
+          // Nothing was seen: a short page is all the server has right now.
+          unseenCount == videos.length ||
+          candidatesRead >= candidateBudget ||
           pageCount >= maxSeenOnlyFeedPages ||
           !hasMore ||
           nextCursor == null ||
@@ -4927,15 +4943,36 @@ class VideosRepository {
       }
 
       fetchedCursor = nextCursor;
-      currentResponse = await _fetchRecommendationsPage(
-        pubkey: pubkey,
-        limit: limit,
-        cursor: fetchedCursor,
-        seed: requestSeed,
-        seedVideoId: seedVideoId,
-        preferredLanguages: preferredLanguages,
-        viewerCountry: viewerCountry,
-      );
+      try {
+        currentResponse = await _fetchRecommendationsPage(
+          pubkey: pubkey,
+          limit: _nextRecommendationPageLimit(
+            limit: limit,
+            missingUnseen: minUnseen - unseenCount,
+            candidates: videos.length,
+            unseen: unseenCount,
+            remainingBudget: candidateBudget - candidatesRead,
+          ),
+          cursor: fetchedCursor,
+          seed: requestSeed,
+          seedVideoId: seedVideoId,
+          preferredLanguages: preferredLanguages,
+          viewerCountry: viewerCountry,
+        );
+      } on FunnelcakeException catch (e) {
+        // Without an unseen video there is nothing to show, so the caller
+        // handles the failure as before.
+        if (unseenCount == 0) rethrow;
+        // The page already has new videos: show them, and resume from the
+        // last cursor the server answered.
+        Log.warning(
+          'For You recommendations top-up failed, keeping '
+          '$unseenCount unseen videos: $e',
+          name: 'VideosRepository',
+          category: LogCategory.video,
+        );
+        break;
+      }
       pageCount++;
       nextCursor = currentResponse.nextCursor;
       hasMore = currentResponse.hasMore;
@@ -4949,8 +4986,20 @@ class VideosRepository {
     );
   }
 
-  bool _hasNotRecentlySeenCandidate(List<VideoEvent> videos) =>
-      videos.any((video) => !_wasSeen(video));
+  /// Sizes the next recommendations page so that, at the share of candidates
+  /// the seen filter has kept so far, it brings [missingUnseen] more unseen
+  /// videos, between [limit] and the largest page Funnelcake serves.
+  static int _nextRecommendationPageLimit({
+    required int limit,
+    required int missingUnseen,
+    required int candidates,
+    required int unseen,
+    required int remainingBudget,
+  }) {
+    final estimate = (missingUnseen * candidates / max(unseen, 1)).ceil();
+    final ceiling = max(limit, _maxRecommendationPageLimit);
+    return min(min(max(estimate, limit), ceiling), remainingBudget);
+  }
 
   /// Whether a video by someone else was seen within
   /// [seenVideoExclusionWindow].

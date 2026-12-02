@@ -1769,6 +1769,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'It could be gone, out of reach, or hidden by your settings.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Your local data got scrambled';
 
   @override
@@ -2059,6 +2069,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Reply sticker, opens what this video replies to';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Crew sticker, shows who\'s in this video';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'In this video';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'No one to show here.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11710,6 +11730,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fade the selected sound in and out';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Fade the selected effect in and out';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Fade in & out';
 
   @override
@@ -12252,6 +12276,55 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'They\'re mentioned in your post and get a notification.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Crew';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first & $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count more',
+      one: '+$count more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Anna';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Tom';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Add someone';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Drag to reorder $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Add at least two people.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'That\'s as many people as one sticker can hold.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Everyone on it is mentioned in your post and gets a notification.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Type a hashtag';

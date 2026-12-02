@@ -1,5 +1,5 @@
-// ABOUTME: A playing video's tappable stickers (link, mention, playlist, sound,
-// ABOUTME: place, countdown, reply, poll and the like), drawn over its frames.
+// ABOUTME: A playing video's tappable stickers (link, mention, crew, playlist,
+// ABOUTME: sound, place, reply, poll and the like), drawn over its frames.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -25,6 +25,7 @@ import 'package:openvine/widgets/linkified_text/linkified_text_navigation.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/live_countdown.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view.dart';
 import 'package:openvine/widgets/video_feed_item/countdown_sticker_reminder.dart';
+import 'package:openvine/widgets/video_feed_item/crew_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/interactive_sticker_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/link_sticker_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/poll_sticker_overlay.dart';
@@ -37,12 +38,13 @@ typedef VideoStickerOpener = void Function(
   VideoEvent video,
 );
 
-/// Opens what [region] on [video] points to: a profile, a hashtag's feed, a
-/// video list, a sound, a link through [openVideoLink], a place in a map app,
-/// or what the video replies to; a countdown sets or removes a reminder
-/// instead. A poll, quiz or slider takes votes on its answers instead; see
-/// [PollStickerOverlay]. A question, Add yours or replies sticker opens what
-/// its own buttons open; see [InteractiveStickerOverlay].
+/// Opens what [region] on [video] points to: a profile, the people a crew
+/// names, a hashtag's feed, a video list, a sound, a link through
+/// [openVideoLink], a place in a map app, or what the video replies to; a
+/// countdown sets or removes a reminder instead. A poll, quiz or slider takes
+/// votes on its answers instead; see [PollStickerOverlay]. A question, Add
+/// yours or replies sticker opens what its own buttons open; see
+/// [InteractiveStickerOverlay].
 void openVideoSticker(
   BuildContext context,
   VideoStickerRegion region,
@@ -58,6 +60,13 @@ void openVideoSticker(
       );
     case VideoStickerKind.mention:
       LinkifiedTextNavigation.navigateToProfile(context, region.target);
+    case VideoStickerKind.crew:
+      runDetached(
+        showCrewStickerSheet(context, region.crewPubkeys),
+        'open the people of a crew sticker',
+        logName: 'VideoStickerTapAreas',
+        category: LogCategory.ui,
+      );
     case VideoStickerKind.hashtag:
       LinkifiedTextNavigation.navigateToHashtagFeed(context, region.target);
     case VideoStickerKind.playlist:
@@ -367,10 +376,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
       },
     );
     // A tap on a countdown sets its reminder through the scope's cubit.
-    return widget.canSetReminders &&
-            _shown.any((region) => region.kind == VideoStickerKind.countdown)
-        ? CountdownReminderScope(child: areas)
-        : areas;
+    return TickerMode(
+      enabled: widget.isActive,
+      child:
+          widget.canSetReminders &&
+              _shown.any((region) => region.kind == VideoStickerKind.countdown)
+          ? CountdownReminderScope(child: areas)
+          : areas,
+    );
   }
 }
 
@@ -462,6 +475,7 @@ class _StickerTapArea extends StatelessWidget {
       region.target,
     ),
     VideoStickerKind.mention => context.l10n.videoStickerMentionSemanticLabel,
+    VideoStickerKind.crew => context.l10n.videoStickerCrewSemanticLabel,
     VideoStickerKind.hashtag => context.l10n.videoStickerHashtagSemanticLabel(
       region.target,
     ),

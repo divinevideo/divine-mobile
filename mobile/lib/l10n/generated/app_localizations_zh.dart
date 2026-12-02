@@ -1625,6 +1625,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoDetailNotFoundBody => '可能被删了，可能够不到，也可能被你的设置隐藏了。';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => '你的本地数据乱套了';
 
   @override
@@ -1911,6 +1921,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoStickerReplySemanticLabel => '回复贴纸，打开这个视频回复的内容';
+
+  @override
+  String get videoStickerCrewSemanticLabel => '伙伴贴纸，显示这个视频里有谁';
+
+  @override
+  String get videoStickerCrewSheetTitle => '视频里的人';
+
+  @override
+  String get videoStickerCrewSheetEmpty => '这里没有可显示的人。';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -10966,6 +10985,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFadeSoundSemanticLabel => '设置选中声音的淡入淡出';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel => '设置选中效果的淡入淡出';
+
+  @override
   String get videoEditorFadeSheetTitle => '淡入淡出';
 
   @override
@@ -11483,6 +11505,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorSocialStickerMentionNote => '对方会在你的帖子中被提及，并收到通知。';
+
+  @override
+  String get videoEditorSocialStickerCrew => '伙伴';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first和$second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '另外$count人',
+      one: '另外$count人',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => '小雨';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => '阿杰';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => '添加成员';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '移除$name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '拖动以调整 $name 的顺序';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => '至少添加两个人。';
+
+  @override
+  String get videoEditorSocialStickerCrewFull => '一个贴纸最多只能放这么多人。';
+
+  @override
+  String get videoEditorSocialStickerCrewNote => '上面的每个人都会在你的帖子中被提及，并收到通知。';
 
   @override
   String get videoEditorSocialStickerHashtagHint => '输入话题标签';

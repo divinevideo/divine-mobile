@@ -26,7 +26,9 @@ import pro_video_editor
 /// (see ``HitLook``): where it hits, how far the ring travels or how large the
 /// cone is, how hard the picture rattles and punches in, and how far the ring
 /// splits the colours. The Dart side times the hits, on the beat, once or again
-/// and again; see ``BassHits`` for how they play out.
+/// and again; see ``BassHits`` for how they play out. `fadeInUs`, `fadeOutUs`
+/// and `durationUs` soften the hits towards the ends of the effect's window, at
+/// each moment by as far as it has faded; see ``EffectFade``.
 final class BassHitVideoEffect: ShaderVideoEffect {
   /// How the hit lands; the raw value is what the shader mixes by.
   enum Style: Double, CaseIterable {
@@ -47,6 +49,7 @@ final class BassHitVideoEffect: ShaderVideoEffect {
   private let look: HitLook
   private let hitsUs: [Int64]
   private let hitUs: Int64
+  private let fade: EffectFade
 
   init(style: Style, params: [String: Any]) {
     self.style = style
@@ -54,6 +57,7 @@ final class BassHitVideoEffect: ShaderVideoEffect {
     look = HitLook(params, defaultColor: 0)
     hitsUs = LightningStrikes.strikes(params)
     hitUs = BassHits.hit(params, fallbackUs: BassHits.hitUs)
+    fade = EffectFade.read(params)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -72,12 +76,13 @@ final class BassHitVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    guard intensity > 0,
+    let strength = intensity * fade.at(effectTimeUs)
+    guard strength > 0,
       let age = BassHits.age(
         hitsUs: hitsUs, hitUs: hitUs, animationUs: BassHits.hitUs, effectTimeUs: effectTimeUs)
     else { return nil }
     return [
-      intensity, age, style.rawValue, look.reach, look.centerX, look.centerY, look.shake,
+      strength, age, style.rawValue, look.reach, look.centerX, look.centerY, look.shake,
       look.punch, look.fringe,
     ]
   }

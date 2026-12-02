@@ -26,6 +26,7 @@ import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
+import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pending_verification_restore_policy.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
@@ -193,15 +194,11 @@ class _EmailVerificationScreenState
   void _initializeVerification() {
     // Start the appropriate verification mode
     if (widget.isPollingMode) {
-      Log.info(
-        'Starting polling mode verification (cubit=${_cubit.hashCode})',
-        name: 'EmailVerificationScreen',
+      runDetached(
+        _pollSavedRegistration(),
+        'start polling verification',
+        logName: 'EmailVerificationScreen',
         category: LogCategory.auth,
-      );
-      _cubit.startPolling(
-        deviceCode: widget.deviceCode!,
-        verifier: widget.verifier!,
-        email: widget.email ?? '',
       );
     } else if (widget.restored) {
       // Cold-start restore: the URL deliberately carries no deviceCode /
@@ -219,14 +216,7 @@ class _EmailVerificationScreenState
         category: LogCategory.auth,
       );
     } else if (widget.isTokenMode) {
-      // Token mode - check for persisted verification data for auto-login
-      _isTokenMode = true;
-      runDetached(
-        _initTokenModeWithPersistenceCheck(),
-        'initialize token verification',
-        logName: 'EmailVerificationScreen',
-        category: LogCategory.auth,
-      );
+      _startTokenMode();
     } else {
       Log.warning(
         'EmailVerificationScreen opened without token or deviceCode',
@@ -234,6 +224,71 @@ class _EmailVerificationScreenState
         category: LogCategory.auth,
       );
     }
+  }
+
+  /// Token mode - check for persisted verification data for auto-login.
+  void _startTokenMode() {
+    _isTokenMode = true;
+    runDetached(
+      _initTokenModeWithPersistenceCheck(),
+      'initialize token verification',
+      logName: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+  }
+
+  /// Polls only for the codes this device saved when it registered, since a
+  /// location can carry any codes (#10936). Every in-app entry saves the
+  /// record before it navigates here. Codes that do not match fall back to
+  /// the location's token, then to this device's own registration, and
+  /// otherwise to the expired-link error.
+  Future<void> _pollSavedRegistration() async {
+    final deviceCode = widget.deviceCode;
+    final verifier = widget.verifier;
+    final hasToken = widget.isTokenMode;
+    final pending = await ref.read(pendingVerificationServiceProvider).load();
+    if (!mounted || _hasLeftVerification) return;
+    if (pending != null &&
+        pending.deviceCode == deviceCode &&
+        pending.verifier == verifier) {
+      _startPollingSaved(pending);
+      return;
+    }
+    Log.warning(
+      'Polling codes do not match the saved registration',
+      name: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+    if (hasToken) {
+      _startTokenMode();
+      return;
+    }
+    final authService = ref.read(authServiceProvider);
+    if (pending != null &&
+        canRestorePendingEmailVerification(
+          pending: pending,
+          authState: authService.authState,
+          isAnonymous: authService.isAnonymous,
+          currentPublicKeyHex: authService.currentPublicKeyHex,
+        )) {
+      _startPollingSaved(pending);
+      return;
+    }
+    _cubit.emitFailure(EmailVerificationError.verificationLinkExpired);
+  }
+
+  void _startPollingSaved(PendingVerification pending) {
+    Log.info(
+      'Starting polling mode verification (cubit=${_cubit.hashCode})',
+      name: 'EmailVerificationScreen',
+      category: LogCategory.auth,
+    );
+    _cubit.startPolling(
+      deviceCode: pending.deviceCode,
+      verifier: pending.verifier,
+      email: pending.email,
+      newlyRegistered: pending.ownerPublicKeyHex == null,
+    );
   }
 
   /// Rehydrates the full verification context from the persisted record and
@@ -265,12 +320,7 @@ class _EmailVerificationScreenState
       );
       return;
     }
-    _cubit.startPolling(
-      deviceCode: pending.deviceCode,
-      verifier: pending.verifier,
-      email: pending.email,
-      newlyRegistered: pending.ownerPublicKeyHex == null,
-    );
+    _startPollingSaved(pending);
   }
 
   /// Initialize token mode, checking for persisted data for auto-login.
@@ -305,12 +355,7 @@ class _EmailVerificationScreenState
 
       // This route now completes via the auth listener, like restored polling.
       _isTokenMode = false;
-      _cubit.startPolling(
-        deviceCode: pending.deviceCode,
-        verifier: pending.verifier,
-        email: pending.email,
-        newlyRegistered: pending.ownerPublicKeyHex == null,
-      );
+      _startPollingSaved(pending);
     } else {
       Log.info(
         'No persisted verification data, using standard token mode',

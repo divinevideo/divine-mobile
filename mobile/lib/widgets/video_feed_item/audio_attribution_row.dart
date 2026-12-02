@@ -320,7 +320,8 @@ class _AudioAttributionPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: 4,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.musicNote,
             size: 14,
             color: VineTheme.vineGreen,
@@ -336,7 +337,8 @@ class _AudioAttributionPill extends StatelessWidget {
             ),
           ),
           if (onTap != null)
-            const DivineIcon(
+            const ShadowedDivineIcon(
+              shadows: [],
               icon: DivineIconName.caretRight,
               size: 14,
               color: VineTheme.onSurfaceVariant,
@@ -369,7 +371,8 @@ class _AudioAttributionSkeleton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const DivineIcon(
+          const ShadowedDivineIcon(
+            shadows: [],
             icon: DivineIconName.musicNote,
             size: 14,
             color: VineTheme.lightText,

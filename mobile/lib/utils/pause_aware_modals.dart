@@ -40,8 +40,8 @@ extension PauseAwareModals on BuildContext {
   /// drops the pending completer. `AppShell` therefore also clears the flag
   /// whenever the shell is uncovered — without that safety net a `go()`-style
   /// back (the Android back handler, a deep link, a refresh redirect) strands
-  /// the flag `true` and the home feed never autoplays again (#6239). Do not
-  /// make this future the only clear path.
+  /// the flag `true`, and the home feed and tab-hosted fullscreen feeds never
+  /// autoplay again (#6239). Do not make this future the only clear path.
   Future<T?> pushWithVideoPause<T extends Object?>(
     String location, {
     Object? extra,

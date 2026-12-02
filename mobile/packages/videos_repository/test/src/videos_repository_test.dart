@@ -17235,10 +17235,11 @@ void main() {
             ),
           );
 
+          // One unseen video is half of this page, so it is not read past.
           final result = await repo.getRecommendedVideos(
             userPubkey: 'user-pubkey',
             cursor: 'cursor-1',
-            limit: 10,
+            limit: 2,
           );
 
           expect(requestedCursors, ['cursor-1']);

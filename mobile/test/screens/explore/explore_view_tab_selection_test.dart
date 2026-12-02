@@ -34,6 +34,7 @@ import 'package:openvine/router/router.dart';
 import 'package:openvine/router/routes/shell.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/explore/explore_view.dart';
+import 'package:openvine/screens/explore/tabs/explore_lists_tab.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/notification_helpers.dart';
 import 'package:openvine/services/video_event_service.dart';
@@ -379,6 +380,29 @@ void main() {
   });
 
   group('ExploreView tab selection', () {
+    testWidgets('mutes the kept-alive Lists tab after switching away', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        initialTabName: exploreListsTabName,
+      );
+      final lists = tester.element(find.byType(ExploreListsTab));
+      expect(TickerMode.valuesOf(lists).enabled, isTrue);
+      final controller = controllerOf(tester);
+      final previousIndex = controller.index;
+
+      controller.animateTo(0);
+      await tester.pumpAndSettle();
+      expect(lists.mounted, isTrue);
+      expect(TickerMode.valuesOf(lists).enabled, isFalse);
+
+      controller.animateTo(previousIndex);
+      await tester.pumpAndSettle();
+      expect(TickerMode.valuesOf(lists).enabled, isTrue);
+    });
+
     testWidgets('keeps Explore mounted for a missing campaign and retries on '
         'foreground', (tester) async {
       final repository = _StagedFeaturedTabsRepository();

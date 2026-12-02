@@ -19,10 +19,13 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * the picture turns into the print), `color` and `color2` (the two inks, as
  * ARGB integers: pink and blue by default) and `offset` (0–3: how far the
  * second ink slips from the first, as a share of the default).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
  */
 class RisoVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 
     private val intensity = intensityOf(params)
+
+    private val fade = EffectFade.of(params)
 
     private val inkA = colorOf(params, "color", 0xFFFF47B0)
 
@@ -31,7 +34,7 @@ class RisoVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SH
     private val slip = numberOf(params, "offset", 1f, 0f, 3f)
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
-        shader.setFloat("uIntensity", intensity)
+        shader.setFloat("uIntensity", intensity * fade.at(effectTimeUs))
         shader.setFloats("uInkA", inkA)
         shader.setFloats("uInkB", inkB)
         shader.setFloat("uSlip", slip)

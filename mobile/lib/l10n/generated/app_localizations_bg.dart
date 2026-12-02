@@ -1789,6 +1789,16 @@ class AppLocalizationsBg extends AppLocalizations {
       'Може да е изтрито, да е извън обсега ни или да е скрито от твоите настройки.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Локалните ти данни се повредиха';
 
   @override
@@ -2085,6 +2095,16 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Стикер с отговор, отваря това, на което отговаря видеото';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Стикер с компания, показва кой е във видеото';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'Във видеото';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Тук няма кого да покажем.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11717,6 +11737,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Задаване на плавно усилване и заглушаване за избрания звук';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Задаване на плавно появяване и изчезване за избрания ефект';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Плавно усилване и заглушаване';
 
   @override
@@ -12275,6 +12299,55 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Споменат е в публикацията ти и получава известие.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Компания';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first и $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count души',
+      one: '+$count човек',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Мария';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Иван';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Добави човек';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Премахни $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Плъзни, за да пренаредиш $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'Добави поне двама души.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Повече хора не се събират в един стикер.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Всички на него са споменати в публикацията ти и получават известие.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Въведи хаштаг';

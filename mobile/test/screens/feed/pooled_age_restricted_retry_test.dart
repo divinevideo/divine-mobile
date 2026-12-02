@@ -1153,6 +1153,61 @@ void main() {
       expect(find.text(_failureText), findsNothing);
     });
 
+    testWidgets('does not sign or retry again once the retry is exhausted', (
+      tester,
+    ) async {
+      final mediaAuthInterceptor = _MockMediaAuthInterceptor();
+      final playbackStatusCubit = VideoPlaybackStatusCubit();
+      var retryCount = 0;
+      addTearDown(playbackStatusCubit.close);
+
+      when(
+        mediaAuthInterceptor.canAutoAuthorizeAdultMedia,
+      ).thenAnswer((_) async => true);
+      when(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ViewerAuthAuthorized({'Authorization': 'Nostr token'}),
+      );
+
+      await tester.pumpWidget(
+        _AutoRetryHarness(
+          mediaAuthInterceptor: mediaAuthInterceptor,
+          playbackStatusCubit: playbackStatusCubit,
+          retryPlayback: (_) {
+            retryCount++;
+            return _retryStillUnauthorized;
+          },
+        ),
+      );
+
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+      await tester.pump();
+      expect(playbackStatusCubit.state.hasAuthRetryExhausted(_videoId), isTrue);
+
+      // The feed reports the gate again when the slot reloads.
+      playbackStatusCubit.report(_videoId, PlaybackStatus.ageRestricted);
+      await tester.tap(find.text('Auto retry'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(retryCount, 1);
+      verify(
+        () => mediaAuthInterceptor.createAutoAuthHeadersForAdultMedia(
+          sha256Hash: _sha256,
+          url: _videoUrl,
+          serverUrl: 'https://media.divine.video',
+        ),
+      ).called(1);
+    });
+
     testWidgets('leaves the age-gated status alone when the retry fails for '
         'an unrelated reason', (tester) async {
       final mediaAuthInterceptor = _MockMediaAuthInterceptor();

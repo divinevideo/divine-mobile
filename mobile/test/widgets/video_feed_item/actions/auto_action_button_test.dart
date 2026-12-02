@@ -32,7 +32,7 @@ void main() {
       await tester.pumpWidget(buildSubject(isEnabled: false));
 
       final icons = tester
-          .widgetList<DivineIcon>(find.byType(DivineIcon))
+          .widgetList<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon))
           .toList();
 
       expect(icons, hasLength(2));
@@ -72,7 +72,7 @@ void main() {
       await tester.pumpWidget(buildSubject(isEnabled: true));
 
       final icons = tester
-          .widgetList<DivineIcon>(find.byType(DivineIcon))
+          .widgetList<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon))
           .toList();
 
       expect(icons, hasLength(2));

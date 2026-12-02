@@ -1127,6 +1127,18 @@
   "@videoDetailNotFoundBody": {
     "description": "Supporting copy under the 'Video not found' title on the shared-link video screen. The screen shows this for three different causes it cannot tell apart: the video was deleted, it cannot be fetched from any connected relay, or it is hidden by a filter (a blocked or muted author, or the default-on Divine-hosted-only setting). It must not promise the video is gone for good, and it must not be read as covering only the first two."
   },
+  "videoDetailBlockedAuthorTitle": "You've blocked this user",
+  "@videoDetailBlockedAuthorTitle": {
+    "description": "Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted."
+  },
+  "videoDetailBlockedAuthorBody": "Videos from accounts you've blocked are hidden. Unblock them from their profile to watch this.",
+  "@videoDetailBlockedAuthorBody": {
+    "description": "Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile."
+  },
+  "videoDetailBlockedAuthorViewProfile": "View profile",
+  "@videoDetailBlockedAuthorViewProfile": {
+    "description": "Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them."
+  },
   "databaseCorruptionTitle": "Your local data got scrambled",
   "@databaseCorruptionTitle": {
     "description": "Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause."
@@ -1445,6 +1457,18 @@
   "videoStickerReplySemanticLabel": "Reply sticker, opens what this video replies to",
   "@videoStickerReplySemanticLabel": {
     "description": "Screen reader label for the button over a reply sticker on a playing video; tapping it opens the comment or video this video replies to."
+  },
+  "videoStickerCrewSemanticLabel": "Crew sticker, shows who's in this video",
+  "@videoStickerCrewSemanticLabel": {
+    "description": "Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names."
+  },
+  "videoStickerCrewSheetTitle": "In this video",
+  "@videoStickerCrewSheetTitle": {
+    "description": "Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons."
+  },
+  "videoStickerCrewSheetEmpty": "No one to show here.",
+  "@videoStickerCrewSheetEmpty": {
+    "description": "Shown in the sheet a crew sticker opens when the viewer may see none of the people on it, because they blocked or muted them or were blocked or muted by them. Keep it neutral: it must not say why."
   },
   "videoStickerCountdownDays": "{count, plural, =1{{count} day} other{{count} days}}",
   "@videoStickerCountdownDays": {
@@ -7750,7 +7774,7 @@
   },
   "videoEditorEffectSeconds": "{seconds} s",
   "@videoEditorEffectSeconds": {
-    "description": "A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.",
+    "description": "A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.",
     "placeholders": {
       "seconds": {
         "type": "String",
@@ -9179,23 +9203,27 @@
   },
   "videoEditorFadeLabel": "Fade",
   "@videoEditorFadeLabel": {
-    "description": "Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet."
+    "description": "Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet."
   },
   "videoEditorFadeSoundSemanticLabel": "Fade the selected sound in and out",
   "@videoEditorFadeSoundSemanticLabel": {
     "description": "Accessibility label for the Fade button in the sound's timeline controls."
   },
+  "videoEditorFadeEffectSemanticLabel": "Fade the selected effect in and out",
+  "@videoEditorFadeEffectSemanticLabel": {
+    "description": "Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out."
+  },
   "videoEditorFadeSheetTitle": "Fade in & out",
   "@videoEditorFadeSheetTitle": {
-    "description": "Title of the bottom sheet for setting how long a sound fades in and out."
+    "description": "Title of the bottom sheet for setting how long a sound or an effect fades in and out."
   },
   "videoEditorFadeInLabel": "Fade in",
   "@videoEditorFadeInLabel": {
-    "description": "Label of the slider for how long a sound rises from silence to full volume when it starts."
+    "description": "Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts."
   },
   "videoEditorFadeOutLabel": "Fade out",
   "@videoEditorFadeOutLabel": {
-    "description": "Label of the slider for how long a sound falls from full volume to silence before it ends."
+    "description": "Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends."
   },
   "videoEditorDuckingLabel": "Ducking",
   "@videoEditorDuckingLabel": {
@@ -9836,6 +9864,78 @@
   "videoEditorSocialStickerMentionNote": "They're mentioned in your post and get a notification.",
   "@videoEditorSocialStickerMentionNote": {
     "description": "Help line in the mention sticker sheet: placing the sticker mentions the person in the post, which notifies them."
+  },
+  "videoEditorSocialStickerCrew": "Crew",
+  "@videoEditorSocialStickerCrew": {
+    "description": "Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it."
+  },
+  "videoEditorSocialStickerCrewNames": "{first} & {second}",
+  "@videoEditorSocialStickerCrewNames": {
+    "description": "First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "second": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewOthers": "{count, plural, =1{+{count} more} other{+{count} more}}",
+  "@videoEditorSocialStickerCrewOthers": {
+    "description": "Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as \"+2 more\". Languages that write the count out may inflect it per plural form.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewSampleFirst": "Anna",
+  "@videoEditorSocialStickerCrewSampleFirst": {
+    "description": "Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language."
+  },
+  "videoEditorSocialStickerCrewSampleSecond": "Tom",
+  "@videoEditorSocialStickerCrewSampleSecond": {
+    "description": "Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first."
+  },
+  "videoEditorSocialStickerCrewAdd": "Add someone",
+  "@videoEditorSocialStickerCrewAdd": {
+    "description": "Row in the crew sticker sheet that opens the people search to add one more person to the sticker."
+  },
+  "videoEditorSocialStickerCrewRemove": "Remove {name}",
+  "@videoEditorSocialStickerCrewRemove": {
+    "description": "Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewReorder": "Drag to reorder {name}",
+  "@videoEditorSocialStickerCrewReorder": {
+    "description": "Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "videoEditorSocialStickerCrewMinimum": "Add at least two people.",
+  "@videoEditorSocialStickerCrewMinimum": {
+    "description": "Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two."
+  },
+  "videoEditorSocialStickerCrewFull": "That's as many people as one sticker can hold.",
+  "@videoEditorSocialStickerCrewFull": {
+    "description": "Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled."
+  },
+  "videoEditorSocialStickerCrewNote": "Everyone on it is mentioned in your post and gets a notification.",
+  "@videoEditorSocialStickerCrewNote": {
+    "description": "Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them."
   },
   "videoEditorSocialStickerHashtagHint": "Type a hashtag",
   "@videoEditorSocialStickerHashtagHint": {

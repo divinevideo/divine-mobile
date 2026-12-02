@@ -9,7 +9,9 @@ import 'package:openvine/services/nip07_service.dart';
 ///
 /// All methods delegate to the underlying service. Encryption returns null
 /// when the extension does not implement nip04 / nip44, signalling the
-/// caller to surface a meaningful error rather than silently degrade.
+/// caller to surface a meaningful error rather than silently degrade. A
+/// request the user rejects throws [SignerRequestRefusedException], and one
+/// the extension fails throws, as [NostrSigner] requires.
 class Nip07SignerAdapter implements NostrSigner {
   Nip07SignerAdapter(this._service);
 

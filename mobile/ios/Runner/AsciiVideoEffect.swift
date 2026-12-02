@@ -27,6 +27,7 @@ import pro_video_editor
 /// are, as a share of the default), `single` (1 to draw them in one colour
 /// rather than the picture's own) and `color` (that colour, as an ARGB integer:
 /// terminal green by default).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class AsciiVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.ascii"
@@ -35,12 +36,14 @@ final class AsciiVideoEffect: ShaderVideoEffect {
   static let asset = "assets/effects/ascii_glyphs.png"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let char: Double
   private let single: Double
   private let color: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     char = Self.readNumber(params, "size", fallback: 1, in: 0.5...3)
     single = (params["single"] as? NSNumber)?.intValue == 1 ? 1 : 0
     color = Self.readColor(params, "color", fallback: 0xFF33_FF66)
@@ -57,7 +60,8 @@ final class AsciiVideoEffect: ShaderVideoEffect {
 
   /// Leaves the frame as it is when the app does not carry the atlas.
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 && Self.glyphs() != nil ? [intensity, char, single] + color : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 && Self.glyphs() != nil ? [intensity, char, single] + color : nil
   }
 
   override func textures() -> [CIImage] {

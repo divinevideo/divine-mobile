@@ -63,6 +63,7 @@ class DivineVideoPlayerState {
     this.currentClipIndex = 0,
     this.clipCount = 0,
     this.isLooping = false,
+    this.didCompleteLoop = false,
     this.volume = 1.0,
     this.playbackSpeed = 1.0,
     this.isFirstFrameRendered = false,
@@ -118,6 +119,12 @@ class DivineVideoPlayerState {
 
   /// Whether the player loops back to the start after completion.
   final bool isLooping;
+
+  /// Whether this stream update signals the native player completed a lap.
+  ///
+  /// Set only on the update for the completion. The latest controller
+  /// snapshot and copies omit the pulse.
+  final bool didCompleteLoop;
 
   /// Current volume (0.0 to 1.0).
   final double volume;
@@ -208,6 +215,8 @@ class DivineVideoPlayerState {
 
   /// Creates a copy with the given fields replaced.
   ///
+  /// [didCompleteLoop] describes the original update and is cleared.
+  ///
   /// Pass `clearError: true` to reset [errorMessage] and [errorCode] to
   /// `null` (e.g. when transitioning out of [PlaybackStatus.error] back
   /// to [PlaybackStatus.idle] or [PlaybackStatus.ready]). Without it,
@@ -282,6 +291,7 @@ class DivineVideoPlayerState {
       currentClipIndex: (map['currentClipIndex'] as int?) ?? 0,
       clipCount: (map['clipCount'] as int?) ?? 0,
       isLooping: (map['isLooping'] as bool?) ?? false,
+      didCompleteLoop: map['didCompleteLoop'] == true,
       volume: (map['volume'] as double?) ?? 1.0,
       playbackSpeed: (map['playbackSpeed'] as double?) ?? 1.0,
       isFirstFrameRendered: (map['isFirstFrameRendered'] as bool?) ?? false,
@@ -337,6 +347,7 @@ class DivineVideoPlayerState {
           currentClipIndex == other.currentClipIndex &&
           clipCount == other.clipCount &&
           isLooping == other.isLooping &&
+          didCompleteLoop == other.didCompleteLoop &&
           volume == other.volume &&
           playbackSpeed == other.playbackSpeed &&
           isFirstFrameRendered == other.isFirstFrameRendered &&
@@ -359,7 +370,7 @@ class DivineVideoPlayerState {
     bufferedPosition,
     currentClipIndex,
     clipCount,
-    isLooping,
+    Object.hash(isLooping, didCompleteLoop),
     volume,
     playbackSpeed,
     isFirstFrameRendered,

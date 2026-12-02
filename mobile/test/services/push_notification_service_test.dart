@@ -12,6 +12,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
@@ -462,6 +463,30 @@ void main() {
           PushRegistrationResult.terminalFailure,
         );
 
+        verifyNever(
+          () => mockAuthService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+          ),
+        );
+        service.dispose();
+      });
+
+      // NostrSigner throws a refusal where an external signer once returned
+      // null (#8713); registration must reach the same result either way.
+      test('does nothing when the signer refuses NIP-44 encryption', () async {
+        when(() => mockNostrSigner.nip44Encrypt(any(), any())).thenAnswer(
+          (_) async =>
+              throw const SignerRequestRefusedException('nip44_encrypt'),
+        );
+
+        final service = buildService();
+        expect(
+          await service.register(testPubkey),
+          PushRegistrationResult.terminalFailure,
+        );
+
+        verify(() => mockNostrSigner.nip44Encrypt(any(), any())).called(1);
         verifyNever(
           () => mockAuthService.createAndSignEvent(
             kind: any(named: 'kind'),

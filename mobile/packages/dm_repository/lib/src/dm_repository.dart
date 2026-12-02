@@ -12835,9 +12835,10 @@ class DmRepository {
 
     final ciphertext = await signer.encrypt(recipientPubkey, content);
     if (ciphertext == null) {
-      // A signer can do NIP-44 (used by the NIP-17 leg) and still refuse or
-      // lack NIP-04: it is a separate capability, and a null here is the
-      // signer's silent refusal rather than an exception.
+      // A signer can do NIP-44 (used by the NIP-17 leg) and still lack
+      // NIP-04: it is a separate capability, and a null here means the
+      // signer cannot do NIP-04 at all. A refusal throws instead (#8713) and
+      // is logged by [_fireNip04Copy].
       Log.warning(
         'NIP-04 fallback: encrypt returned null for '
         '${pubkeyForLogs(recipientPubkey)} — the legacy kind-4 copy was not '

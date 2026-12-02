@@ -1804,6 +1804,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇది మీ సెట్టింగ్‌ల ద్వారా పోయి ఉండవచ్చు, అందుబాటులో లేకుండా ఉండవచ్చు లేదా దాచబడవచ్చు.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'మీ స్థానిక డేటా స్క్రాంబుల్ చేయబడింది';
 
   @override
@@ -2099,6 +2109,16 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'ప్రత్యుత్తర స్టిక్కర్, ఈ వీడియో దేనికి ప్రత్యుత్తరమో దాన్ని తెరుస్తుంది';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'బృందం స్టిక్కర్, ఈ వీడియోలో ఎవరున్నారో చూపిస్తుంది';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'ఈ వీడియోలో';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'ఇక్కడ చూపించడానికి ఎవరూ లేరు.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11909,6 +11929,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎంచుకున్న ధ్వని కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'ఎంచుకున్న ఎఫెక్ట్ కోసం ఫేడ్ ఇన్, ఫేడ్ అవుట్ సెట్ చేయండి';
+
+  @override
   String get videoEditorFadeSheetTitle => 'ఫేడ్ ఇన్ & అవుట్';
 
   @override
@@ -12464,6 +12488,55 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'మీ పోస్ట్‌లో వారి ప్రస్తావన ఉంటుంది, వారికి నోటిఫికేషన్ వస్తుంది.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'బృందం';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first, $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'మరో $count మంది',
+      one: 'మరో $count వ్యక్తి',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'లక్ష్మి';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'రవి';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'ఎవరినైనా జోడించండి';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return '$nameను తీసివేయండి';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return '$name క్రమాన్ని మార్చడానికి లాగండి';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum => 'కనీసం ఇద్దరిని జోడించండి.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'ఒక స్టిక్కర్‌లో ఇంతకంటే ఎక్కువ మందిని జోడించలేరు.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'దీనిలోని అందరి ప్రస్తావన మీ పోస్ట్‌లో ఉంటుంది, అందరికీ నోటిఫికేషన్ వస్తుంది.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'హ్యాష్‌ట్యాగ్ టైప్ చేయండి';

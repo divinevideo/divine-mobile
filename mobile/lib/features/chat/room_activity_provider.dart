@@ -3,6 +3,7 @@
 
 import 'package:concord_repository/concord_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/features/chat/chat_foreground_provider.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
@@ -75,6 +76,19 @@ final Provider<RoomActivityRepository?> roomActivityRepositoryProvider =
       final authorityChanges = catalog.session?.changes.listen(
         (_) => activity.refreshModeration(),
       );
+      void synchronizeForeground(bool foreground) {
+        runDetached(
+          activity.setForeground(foreground: foreground),
+          'update room activity foreground state',
+          logName: 'RoomActivityRepository',
+          category: LogCategory.system,
+        );
+      }
+
+      synchronizeForeground(ref.read(chatForegroundProvider));
+      ref.listen<bool>(chatForegroundProvider, (_, foreground) {
+        synchronizeForeground(foreground);
+      });
       final close = ref.read(accountStateWriteBarrierProvider).register(
         account,
         () async {

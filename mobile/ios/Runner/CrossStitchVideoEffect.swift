@@ -16,16 +16,19 @@ import pro_video_editor
 /// the picture turns into embroidery), `size` (0.5–3: how large the stitches
 /// are, as a share of the default) and `color` (the cloth's colour, as an ARGB
 /// integer).
+/// `fadeInUs`, `fadeOutUs` and `durationUs` fade its strength in and out.
 final class CrossStitchVideoEffect: ShaderVideoEffect {
   /// The id the Dart `CustomVideoEffect` names.
   static let id = "divine.crossStitch"
 
   private let intensity: Double
+  private let fade: EffectFade
   private let stitch: Double
   private let cloth: [Double]
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
+    fade = EffectFade.read(params)
     stitch = Self.readNumber(params, "size", fallback: 1, in: 0.5...3)
     cloth = Self.readColor(params, "color", fallback: 0xFFF0_EBDB)
     super.init(function: Self.function, source: Self.source)
@@ -40,7 +43,8 @@ final class CrossStitchVideoEffect: ShaderVideoEffect {
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {
-    intensity > 0 ? [intensity] + [stitch] + cloth : nil
+    let intensity = self.intensity * fade.at(effectTimeUs)
+    return intensity > 0 ? [intensity] + [stitch] + cloth : nil
   }
 
   static let function = "divineCrossStitch"

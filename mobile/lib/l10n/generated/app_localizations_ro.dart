@@ -1813,6 +1813,16 @@ class AppLocalizationsRo extends AppLocalizations {
       'Poate a fost șters, e în afara razei noastre sau ascuns de setările tale.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Datele tale locale s-au deteriorat';
 
   @override
@@ -2110,6 +2120,16 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoStickerReplySemanticLabel =>
       'Sticker cu răspuns, deschide la ce răspunde acest videoclip';
+
+  @override
+  String get videoStickerCrewSemanticLabel =>
+      'Sticker cu gașca, arată cine apare în acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetTitle => 'În acest videoclip';
+
+  @override
+  String get videoStickerCrewSheetEmpty => 'Nu e nimeni de afișat aici.';
 
   @override
   String videoStickerCountdownDays(int count) {
@@ -11854,6 +11874,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Setează intrarea și ieșirea treptată pentru sunetul selectat';
 
   @override
+  String get videoEditorFadeEffectSemanticLabel =>
+      'Setează intrarea și ieșirea treptată pentru efectul selectat';
+
+  @override
   String get videoEditorFadeSheetTitle => 'Intrare și ieșire treptată';
 
   @override
@@ -12407,6 +12431,57 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorSocialStickerMentionNote =>
       'Persoana e menționată în postarea ta și primește o notificare.';
+
+  @override
+  String get videoEditorSocialStickerCrew => 'Gașcă';
+
+  @override
+  String videoEditorSocialStickerCrewNames(String first, String second) {
+    return '$first și $second';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '+$count de persoane',
+      few: '+$count persoane',
+      one: '+$count persoană',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewSampleFirst => 'Ioana';
+
+  @override
+  String get videoEditorSocialStickerCrewSampleSecond => 'Andrei';
+
+  @override
+  String get videoEditorSocialStickerCrewAdd => 'Adaugă pe cineva';
+
+  @override
+  String videoEditorSocialStickerCrewRemove(String name) {
+    return 'Elimină $name';
+  }
+
+  @override
+  String videoEditorSocialStickerCrewReorder(String name) {
+    return 'Trage pentru a reordona $name';
+  }
+
+  @override
+  String get videoEditorSocialStickerCrewMinimum =>
+      'Adaugă cel puțin două persoane.';
+
+  @override
+  String get videoEditorSocialStickerCrewFull =>
+      'Nu mai încap alte persoane pe un sticker.';
+
+  @override
+  String get videoEditorSocialStickerCrewNote =>
+      'Fiecare persoană e menționată în postarea ta și primește o notificare.';
 
   @override
   String get videoEditorSocialStickerHashtagHint => 'Scrie un hashtag';

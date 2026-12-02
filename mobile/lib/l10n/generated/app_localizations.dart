@@ -3031,6 +3031,24 @@ abstract class AppLocalizations {
   /// **'It could be gone, out of reach, or hidden by your settings.'**
   String get videoDetailNotFoundBody;
 
+  /// Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve blocked this user'**
+  String get videoDetailBlockedAuthorTitle;
+
+  /// Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.'**
+  String get videoDetailBlockedAuthorBody;
+
+  /// Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get videoDetailBlockedAuthorViewProfile;
+
   /// Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause.
   ///
   /// In en, this message translates to:
@@ -3516,6 +3534,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reply sticker, opens what this video replies to'**
   String get videoStickerReplySemanticLabel;
+
+  /// Screen reader label for the button over a crew sticker on a playing video; tapping it lists the people the sticker names.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew sticker, shows who\'s in this video'**
+  String get videoStickerCrewSemanticLabel;
+
+  /// Title of the sheet a crew sticker on a playing video opens, listing the people it names with follow buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'In this video'**
+  String get videoStickerCrewSheetTitle;
+
+  /// Shown in the sheet a crew sticker opens when the viewer may see none of the people on it, because they blocked or muted them or were blocked or muted by them. Keep it neutral: it must not say why.
+  ///
+  /// In en, this message translates to:
+  /// **'No one to show here.'**
+  String get videoStickerCrewSheetEmpty;
 
   /// The whole days left on a countdown sticker in the player, shown before the hours, minutes and seconds, as in '12 days 04:33:10'.
   ///
@@ -16917,7 +16953,7 @@ abstract class AppLocalizations {
   /// **'{effect} settings'**
   String videoEditorEffectSettingsTitle(String effect);
 
-  /// A length of time in seconds next to a slider in a video effect's settings, for example 0.8 s. {seconds} is already formatted for the locale.
+  /// A length of time in seconds next to a slider in a video effect's settings or the fade sheet, for example 0.8 s. {seconds} is already formatted for the locale.
   ///
   /// In en, this message translates to:
   /// **'{seconds} s'**
@@ -19773,7 +19809,7 @@ abstract class AppLocalizations {
   /// **'Plays for {seconds}s'**
   String videoEditorSpeedResultingLength(String seconds);
 
-  /// Caption of the button in the sound's timeline controls that opens the fade in / fade out sheet.
+  /// Caption of the button in the timeline controls of a sound or an effect that opens the fade in / fade out sheet.
   ///
   /// In en, this message translates to:
   /// **'Fade'**
@@ -19785,19 +19821,25 @@ abstract class AppLocalizations {
   /// **'Fade the selected sound in and out'**
   String get videoEditorFadeSoundSemanticLabel;
 
-  /// Title of the bottom sheet for setting how long a sound fades in and out.
+  /// Accessibility label for the Fade button in the timeline controls of an effect, which opens the sheet for how long it fades in and out.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade the selected effect in and out'**
+  String get videoEditorFadeEffectSemanticLabel;
+
+  /// Title of the bottom sheet for setting how long a sound or an effect fades in and out.
   ///
   /// In en, this message translates to:
   /// **'Fade in & out'**
   String get videoEditorFadeSheetTitle;
 
-  /// Label of the slider for how long a sound rises from silence to full volume when it starts.
+  /// Name of the fade in, shown above the fade slider: how long a sound rises from silence, or an effect from nothing, when it starts.
   ///
   /// In en, this message translates to:
   /// **'Fade in'**
   String get videoEditorFadeInLabel;
 
-  /// Label of the slider for how long a sound falls from full volume to silence before it ends.
+  /// Name of the fade out, shown above the fade slider: how long a sound falls to silence, or an effect to nothing, before it ends.
   ///
   /// In en, this message translates to:
   /// **'Fade out'**
@@ -20780,6 +20822,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They\'re mentioned in your post and get a notification.'**
   String get videoEditorSocialStickerMentionNote;
+
+  /// Name of the sticker that names several people in the video at once on one pill; the sheet title and timeline label for it.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew'**
+  String get videoEditorSocialStickerCrew;
+
+  /// First line of a crew sticker, beside its stacked avatars: the display names of its first two people. Keep it short; use the language's usual short joiner.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} & {second}'**
+  String videoEditorSocialStickerCrewNames(String first, String second);
+
+  /// Second, smaller line of a crew sticker naming three or more people: how many more people are on it beyond the two named above, such as "+2 more". Languages that write the count out may inflect it per plural form.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{+{count} more} other{+{count} more}}'**
+  String videoEditorSocialStickerCrewOthers(int count);
+
+  /// Made-up first name of the first person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language.
+  ///
+  /// In en, this message translates to:
+  /// **'Anna'**
+  String get videoEditorSocialStickerCrewSampleFirst;
+
+  /// Made-up first name of the second person on the sample crew sticker in the sticker sheet. Use a short, common first name for the language, different from the first.
+  ///
+  /// In en, this message translates to:
+  /// **'Tom'**
+  String get videoEditorSocialStickerCrewSampleSecond;
+
+  /// Row in the crew sticker sheet that opens the people search to add one more person to the sticker.
+  ///
+  /// In en, this message translates to:
+  /// **'Add someone'**
+  String get videoEditorSocialStickerCrewAdd;
+
+  /// Screen reader label and tooltip of the button that takes one person off the crew sticker in its sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String videoEditorSocialStickerCrewRemove(String name);
+
+  /// Accessibility label for the drag handle on a person's row in the crew sticker sheet; dragging it changes who comes first on the sticker. {name} is the person's display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to reorder {name}'**
+  String videoEditorSocialStickerCrewReorder(String name);
+
+  /// Help line under the add row of the crew sticker sheet while it names fewer than two people; it can't be placed until it names two.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least two people.'**
+  String get videoEditorSocialStickerCrewMinimum;
+
+  /// Note in the crew sticker sheet once it names the most people a crew sticker can; the add row is disabled.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s as many people as one sticker can hold.'**
+  String get videoEditorSocialStickerCrewFull;
+
+  /// Help line in the crew sticker sheet: placing the sticker mentions each person on it in the post, which notifies them.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on it is mentioned in your post and gets a notification.'**
+  String get videoEditorSocialStickerCrewNote;
 
   /// Label of the field where the creator types the hashtag a hashtag sticker shows.
   ///
