@@ -1581,10 +1581,8 @@ void main() {
         );
       });
 
-      // The editor stores the title and caption trimmed, and the caption cut
-      // to its limit, once any metadata field changes. Text that differs from
-      // the opened copy only by that was not edited, so a newer value from
-      // another device must win.
+      // The editor trims title and caption when a metadata field changes.
+      // Trimming alone must leave the other device's newer text intact.
       test('keeps a newer title and caption when this edit only trimmed '
           'them', () async {
         relaysHold(
@@ -1619,6 +1617,27 @@ void main() {
         );
         expect(capturedTags, contains(equals(['t', 'fromthisedit'])));
       });
+
+      test(
+        'allows a rebased edit that fits after trimming the newer title',
+        () async {
+          final opened = _testVideo(title: 'a');
+          relaysHold(newerRevision(title: 'b  '));
+          final caption = 'x' * (maxVideoMetadataBytes - 1);
+
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(['title', 'b'])));
+          expect(capturedTags, contains(equals(['summary', caption])));
+        },
+      );
 
       test(
         'preserves a caption longer than 1,000 characters without truncating '

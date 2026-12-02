@@ -337,12 +337,7 @@ class VideoMetadataUpdateService {
           'User not authenticated',
         );
       }
-      if (editorState.metadataLimitReached ||
-          exceedsMetadataByteLimit(
-            title: editorState.title,
-            description: editorState.description,
-            tags: editorState.tags,
-          )) {
+      if (editorState.metadataLimitReached) {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.metadataLimitReached,
           'Metadata exceeds 64KB limit',
@@ -446,9 +441,11 @@ class VideoMetadataUpdateService {
           'Concurrent edits exceed the hashtag limit',
         );
       }
+      final title = edits.title.trim();
+      final description = edits.description.trim();
       if (exceedsMetadataByteLimit(
-        title: edits.title,
-        description: edits.description,
+        title: title,
+        description: description,
         tags: mergedHashtags,
       )) {
         if (ownsEdit()) _showNewestRevision(latest, video);
@@ -495,21 +492,20 @@ class VideoMetadataUpdateService {
       // Always written, even empty: the relay rejects a video event with no
       // `title` tag, and first publish writes `["title", ""]` for untitled
       // videos.
-      tags.add(['title', edits.title.trim()]);
+      tags.add(['title', title]);
 
       // Other clients can publish a summary distinct from the caption.
       final signedSummaries = originalTags
           .where((tag) => tag.firstOrNull == 'summary')
           .toList();
-      final summary = edits.description.trim();
       if (edits.description == latestEditorState.description &&
           signedSummaries.isNotEmpty) {
         tags.addAll(signedSummaries);
-      } else if (summary.isNotEmpty) {
+      } else if (description.isNotEmpty) {
         tags.add([
           'summary',
           withSoundCreditLines(
-            summary,
+            description,
             video.soundCredits.map((credit) => credit.line),
           ),
         ]);
@@ -613,7 +609,7 @@ class VideoMetadataUpdateService {
       // published; the editor never showed them.
       final content = withInspiredByContentReference(
         withSoundCreditLines(
-          edits.description.trim(),
+          description,
           video.soundCredits.map((credit) => credit.line),
         ),
         edits.inspiredByNpubs,
