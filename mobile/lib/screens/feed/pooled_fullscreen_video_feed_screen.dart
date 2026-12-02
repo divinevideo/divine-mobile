@@ -959,6 +959,24 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
       }
     });
 
+    // When the per-identity dead-media guard finishes initializing (or is
+    // replaced on account switch), any failure dispatched while the guard was
+    // still null returned FeedUnavailability.none without running a real check.
+    // Attach the resolved guard eagerly so listener ordering cannot race,
+    // clear the pre-guard dedupe set, and re-scan the active + preload window
+    // once so still-failed videos get their confirmation.
+    ref.listen(deadMediaFeedGuardProvider, (previous, next) {
+      final previousGuard = previous?.asData?.value;
+      final nextGuard = next.asData?.value;
+      if (nextGuard != null && !identical(previousGuard, nextGuard)) {
+        ref.read(feedUnavailabilityGateProvider).attachGuard(nextGuard);
+        _dispatchedUnavailableIds.clear();
+        _dispatchVideoUnavailableInWindow(
+          context.read<VideoPlaybackStatusCubit>().state,
+        );
+      }
+    });
+
     // Owned at the screen level so the inline comment composer bar at the
     // bottom of the Scaffold has a single cubit shared across page swipes —
     // re-creating it per-item would lose any in-flight publish during a
