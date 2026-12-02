@@ -1781,6 +1781,16 @@ class AppLocalizationsPt extends AppLocalizations {
       'Pode ter sido apagado, estar fora de alcance ou escondido pelas tuas definições.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Seus dados locais foram corrompidos';
 
   @override

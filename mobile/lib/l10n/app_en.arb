@@ -1127,6 +1127,18 @@
   "@videoDetailNotFoundBody": {
     "description": "Supporting copy under the 'Video not found' title on the shared-link video screen. The screen shows this for three different causes it cannot tell apart: the video was deleted, it cannot be fetched from any connected relay, or it is hidden by a filter (a blocked or muted author, or the default-on Divine-hosted-only setting). It must not promise the video is gone for good, and it must not be read as covering only the first two."
   },
+  "videoDetailBlockedAuthorTitle": "You've blocked this user",
+  "@videoDetailBlockedAuthorTitle": {
+    "description": "Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted."
+  },
+  "videoDetailBlockedAuthorBody": "Videos from accounts you've blocked are hidden. Unblock them from their profile to watch this.",
+  "@videoDetailBlockedAuthorBody": {
+    "description": "Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile."
+  },
+  "videoDetailBlockedAuthorViewProfile": "View profile",
+  "@videoDetailBlockedAuthorViewProfile": {
+    "description": "Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them."
+  },
   "databaseCorruptionTitle": "Your local data got scrambled",
   "@databaseCorruptionTitle": {
     "description": "Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause."

@@ -1003,6 +1003,11 @@ const _knownUntranslatedDebt = <String>{
   // Warning when search text looks like a private key (#10260); translations
   // in the next human pass.
   'searchPrivateKeyWarning',
+  // Blocked-author message on shared-link video detail screen; translations
+  // in the next human pass.
+  'videoDetailBlockedAuthorTitle',
+  'videoDetailBlockedAuthorBody',
+  'videoDetailBlockedAuthorViewProfile',
 };
 
 const _profileBadgeSheetKeys = <String>{

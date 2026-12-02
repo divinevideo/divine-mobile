@@ -1804,6 +1804,16 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇది మీ సెట్టింగ్‌ల ద్వారా పోయి ఉండవచ్చు, అందుబాటులో లేకుండా ఉండవచ్చు లేదా దాచబడవచ్చు.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'మీ స్థానిక డేటా స్క్రాంబుల్ చేయబడింది';
 
   @override

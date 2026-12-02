@@ -19,15 +19,18 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
+import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
@@ -1678,6 +1681,9 @@ void main() {
         when(
           () => mockVideoEventService.shouldHideVideo(video),
         ).thenReturn(true);
+        when(
+          () => mockBlocklistRepository.canUnblock('hidden_pubkey'),
+        ).thenReturn(false);
 
         await tester.pumpWidget(buildSubject(videoId: 'hidden_video_id'));
         await tester.pump();
@@ -1738,6 +1744,9 @@ void main() {
         when(
           () => mockVideoEventService.shouldHideVideo(video),
         ).thenReturn(true);
+        when(
+          () => mockBlocklistRepository.canUnblock('unblocked_pubkey'),
+        ).thenReturn(false);
 
         await tester.pumpWidget(buildSubject(videoId: 'unblocked_video_id'));
         await tester.pump();
@@ -1756,6 +1765,252 @@ void main() {
         expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
         expect(find.text(l10n.videoErrorNotFound), findsNothing);
       });
+
+      testWidgets(
+        'shows blocked-author message instead of not-found when viewer '
+        'blocked the author',
+        (tester) async {
+          final authorPubkey = testPubkeyFromSeed(1);
+          final video = createTestVideoEvent(
+            id: 'viewer_blocked_video_id',
+            pubkey: authorPubkey,
+            title: 'Blocked Author Video',
+          );
+
+          when(
+            () => mockVideosRepository.lookupVideoForRouteId(
+              'viewer_blocked_video_id',
+            ),
+          ).thenAnswer((_) async => VideoRouteFound(video));
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(videoId: 'viewer_blocked_video_id'),
+          );
+          await tester.pump();
+
+          expect(_divineSticker(DivineStickerName.blocked), findsOneWidget);
+          expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsOneWidget);
+          expect(find.text(l10n.videoDetailBlockedAuthorBody), findsOneWidget);
+          expect(
+            find.text(l10n.videoDetailBlockedAuthorViewProfile),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.videoErrorNotFound), findsNothing);
+          expect(
+            find.bySemanticsLabel(l10n.videoDetailCloseSemanticLabel),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'opens the author profile when View profile is tapped on the '
+        'blocked-author screen',
+        (tester) async {
+          final authorPubkey = testPubkeyFromSeed(2);
+          final expectedNpub = NostrKeyUtils.encodePubKey(authorPubkey);
+          final video = createTestVideoEvent(
+            id: 'viewer_blocked_profile_video_id',
+            pubkey: authorPubkey,
+            title: 'Blocked Author Video',
+          );
+
+          when(
+            () => mockVideosRepository.lookupVideoForRouteId(
+              'viewer_blocked_profile_video_id',
+            ),
+          ).thenAnswer((_) async => VideoRouteFound(video));
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(true);
+
+          String? openedNpub;
+          final router = GoRouter(
+            initialLocation: VideoDetailScreen.pathForId(
+              'viewer_blocked_profile_video_id',
+            ),
+            routes: [
+              GoRoute(
+                path: VideoDetailScreen.path,
+                builder: (_, state) => VideoDetailScreen(
+                  videoId: state.pathParameters['id']!,
+                  videoFeedBuilder: (_) =>
+                      const SizedBox(key: Key('video-feed-placeholder')),
+                ),
+              ),
+              GoRoute(
+                path: OtherProfileScreen.pathWithNpub,
+                builder: (_, state) {
+                  openedNpub = state.pathParameters['npub'];
+                  return const Scaffold(body: Text('author profile'));
+                },
+              ),
+            ],
+          );
+          addTearDown(router.dispose);
+
+          await tester.pumpWidget(
+            testProviderScope(
+              mockNostrService: mockNostrClient,
+              mockFollowRepository: mockFollowRepository,
+              additionalOverrides: [
+                videoEventServiceProvider.overrideWithValue(
+                  mockVideoEventService,
+                ),
+                contentBlocklistRepositoryProvider.overrideWithValue(
+                  mockBlocklistRepository,
+                ),
+                videosRepositoryProvider.overrideWithValue(
+                  mockVideosRepository,
+                ),
+              ],
+              child: MaterialApp.router(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                routerConfig: router,
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          await tester.tap(
+            find.text(l10n.videoDetailBlockedAuthorViewProfile),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('author profile'), findsOneWidget);
+          expect(openedNpub, equals(expectedNpub));
+        },
+      );
+
+      testWidgets(
+        'keeps generic video not found message when the author blocked the '
+        'viewer',
+        (tester) async {
+          final authorPubkey = testPubkeyFromSeed(3);
+          final video = createTestVideoEvent(
+            id: 'blocked_us_video_id',
+            pubkey: authorPubkey,
+            title: 'Blocked Us Video',
+          );
+
+          when(
+            () => mockVideosRepository.lookupVideoForRouteId(
+              'blocked_us_video_id',
+            ),
+          ).thenAnswer((_) async => VideoRouteFound(video));
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(false);
+          when(
+            () => mockBlocklistRepository.hasBlockedUs(authorPubkey),
+          ).thenReturn(true);
+
+          await tester.pumpWidget(buildSubject(videoId: 'blocked_us_video_id'));
+          await tester.pump();
+
+          expect(find.text(l10n.videoErrorNotFound), findsOneWidget);
+          expect(find.text(l10n.videoDetailNotFoundBody), findsOneWidget);
+          expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'keeps generic video not found message when a blocked author video '
+        'was locally deleted',
+        (tester) async {
+          final authorPubkey = testPubkeyFromSeed(4);
+          final video = createTestVideoEvent(
+            id: 'deleted_blocked_video_id',
+            pubkey: authorPubkey,
+            title: 'Deleted Blocked Video',
+          );
+
+          when(
+            () => mockVideosRepository.lookupVideoForRouteId(
+              'deleted_blocked_video_id',
+            ),
+          ).thenAnswer((_) async => VideoRouteFound(video));
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(true);
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(video),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(videoId: 'deleted_blocked_video_id'),
+          );
+          await tester.pump();
+
+          expect(find.text(l10n.videoErrorNotFound), findsOneWidget);
+          expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'switches from blocked-author screen to player after unblocking',
+        (tester) async {
+          final authorPubkey = testPubkeyFromSeed(5);
+          final video = createTestVideoEvent(
+            id: 'unblock_author_video_id',
+            pubkey: authorPubkey,
+            title: 'Unblock Author Video',
+          );
+
+          when(
+            () => mockVideosRepository.lookupVideoForRouteId(
+              'unblock_author_video_id',
+            ),
+          ).thenAnswer((_) async => VideoRouteFound(video));
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(true);
+
+          await tester.pumpWidget(
+            buildSubject(videoId: 'unblock_author_video_id'),
+          );
+          await tester.pump();
+
+          expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsOneWidget);
+
+          when(
+            () => mockVideoEventService.shouldHideVideo(video),
+          ).thenReturn(false);
+          when(
+            () => mockBlocklistRepository.canUnblock(authorPubkey),
+          ).thenReturn(false);
+          ProviderScope.containerOf(
+            tester.element(find.byType(VideoDetailScreen)),
+          ).read(blocklistVersionProvider.notifier).increment();
+          await tester.pump();
+
+          expect(
+            find.byKey(const Key('video-feed-placeholder')),
+            findsOneWidget,
+          );
+          expect(find.text(l10n.videoDetailBlockedAuthorTitle), findsNothing);
+        },
+      );
     });
 
     group('session-scoped dependency refresh', () {

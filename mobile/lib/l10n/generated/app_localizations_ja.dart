@@ -1611,6 +1611,16 @@ class AppLocalizationsJa extends AppLocalizations {
       '削除されたか、こちらから届かないか、設定で非表示になっているのかもしれません。';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'ローカルデータが壊れちゃった';
 
   @override

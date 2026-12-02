@@ -1759,6 +1759,16 @@ class AppLocalizationsFil extends AppLocalizations {
       'Baka nabura na, wala sa abot, o nakatago dahil sa mga setting mo.';
 
   @override
+  String get videoDetailBlockedAuthorTitle => 'You\'ve blocked this user';
+
+  @override
+  String get videoDetailBlockedAuthorBody =>
+      'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.';
+
+  @override
+  String get videoDetailBlockedAuthorViewProfile => 'View profile';
+
+  @override
   String get databaseCorruptionTitle => 'Nasira ang local data mo';
 
   @override

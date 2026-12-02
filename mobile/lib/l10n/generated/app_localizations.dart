@@ -3031,6 +3031,24 @@ abstract class AppLocalizations {
   /// **'It could be gone, out of reach, or hidden by your settings.'**
   String get videoDetailNotFoundBody;
 
+  /// Title shown on the shared-link video screen when the viewer opened a video from an account they have blocked or muted.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve blocked this user'**
+  String get videoDetailBlockedAuthorTitle;
+
+  /// Supporting copy under 'You've blocked this user' on the shared-link video screen. Explains why the video is hidden and that unblocking happens on the author's profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos from accounts you\'ve blocked are hidden. Unblock them from their profile to watch this.'**
+  String get videoDetailBlockedAuthorBody;
+
+  /// Button label on the blocked-author shared-link video screen that opens the author's profile so the viewer can inspect or unblock them.
+  ///
+  /// In en, this message translates to:
+  /// **'View profile'**
+  String get videoDetailBlockedAuthorViewProfile;
+
   /// Title of the full-screen takeover shown when the local database reports on-disk corruption at runtime. 'Scrambled' is deliberately non-technical: the user did nothing wrong and cannot act on the real cause.
   ///
   /// In en, this message translates to:
