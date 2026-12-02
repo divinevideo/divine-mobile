@@ -124,9 +124,8 @@
 # filling it notifies nobody, so a build, initState, provider body or bloc key
 # that reads it through nostrServiceProvider keeps the empty value. Decide
 # "is this mine" from nostrSessionProvider's signedInPubkey; repositories call
-# resolvePublicKey() at use. Shrink-only: the baseline holds only the
-# collab-room call file under the AGENTS.md LiveKit/live-room hold and the
-# video editor's feed-preview overlay, left to its owner.
+# resolvePublicKey() at use. Shrink-only: the baseline holds the collab-room
+# call file under the AGENTS.md LiveKit/live-room hold.
 🪪 Verify nothing reads NostrClient.publicKey off nostrServiceProvider (#8321)	-	bash scripts/check_nostr_client_public_key_reads.sh
 
 # Issue #8457, epic #4339. A `Timer(...)` nobody holds whose callback
