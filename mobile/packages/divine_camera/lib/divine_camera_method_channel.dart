@@ -518,10 +518,16 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
     return result ?? false;
   }
 
+  /// One stream for every listener. An event channel carries one native
+  /// subscription: each `receiveBroadcastStream` call replaces the channel's
+  /// handler, and cancelling any of them stops the sensors for all. The
+  /// recorder's level listens anew before its previous one is disposed
+  /// (a camera rebuild rebuilds the preview), so separate streams would
+  /// leave the new level without readings.
+  late final Stream<DeviceGravity> _gravityUpdates = gravityChannel
+      .receiveBroadcastStream()
+      .map((event) => DeviceGravity.fromList(event as List<dynamic>));
+
   @override
-  Stream<DeviceGravity> gravityUpdates() {
-    return gravityChannel.receiveBroadcastStream().map(
-      (event) => DeviceGravity.fromList(event as List<dynamic>),
-    );
-  }
+  Stream<DeviceGravity> gravityUpdates() => _gravityUpdates;
 }

@@ -1198,6 +1198,37 @@ void main() {
       ]);
     });
 
+    test(
+      'keeps a new listener fed when an old one stops after it starts',
+      () async {
+        // The recorder rebuilds its preview on every camera rebuild: the new
+        // level listens before the old one is disposed.
+        late MockStreamHandlerEventSink sink;
+        var cancels = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockStreamHandler(
+              gravityChannel,
+              MockStreamHandler.inline(
+                onListen: (_, events) => sink = events,
+                onCancel: (_) => cancels++,
+              ),
+            );
+        final platform = MethodChannelDivineCamera();
+        final old = platform.gravityUpdates().listen((_) {});
+        final received = <DeviceGravity>[];
+        final current = platform.gravityUpdates().listen(received.add);
+        await pumpEventQueue();
+
+        await old.cancel();
+        sink.success([0.0, -1.0, 0.0]);
+        await pumpEventQueue();
+
+        expect(cancels, 0);
+        expect(received, [const DeviceGravity(x: 0, y: -1, z: 0)]);
+        await current.cancel();
+      },
+    );
+
     test('reports a missing sensor as an error', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockStreamHandler(
