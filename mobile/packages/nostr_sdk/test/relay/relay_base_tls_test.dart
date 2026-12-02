@@ -58,18 +58,9 @@ void main() {
         );
         addTearDown(() => server.close(force: true));
         final upgraded = Completer<Socket>();
-        final requests = server.listen((request) async {
-          final key = request.headers.value('sec-websocket-key');
-          final accept = sha1.convert(
-            ascii.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11'),
-          );
-          request.response
-            ..statusCode = HttpStatus.switchingProtocols
-            ..headers.set('connection', 'Upgrade')
-            ..headers.set('upgrade', 'websocket')
-            ..headers.set('sec-websocket-accept', base64.encode(accept.bytes));
-          upgraded.complete(await request.response.detachSocket());
-        });
+        final requests = server.listen(
+          (request) => upgraded.complete(_upgradeSocket(request)),
+        );
         addTearDown(requests.cancel);
         final channel = const PlatformWebSocketChannelFactory(
           pingInterval: Duration(milliseconds: 50),
@@ -78,10 +69,13 @@ void main() {
         await channel.ready;
         final socket = await upgraded.future;
         addTearDown(socket.destroy);
-        final closed = channel.stream.drain<void>();
+        final response = expectLater(
+          channel.stream.first.timeout(const Duration(seconds: 2)),
+          throwsStateError,
+        );
         final frame = await socket.first.timeout(const Duration(seconds: 2));
         expect(frame.first, 0x89);
-        await closed.timeout(const Duration(seconds: 2));
+        await response;
         expect(channel.closeCode, status.goingAway);
       }),
     );
@@ -95,29 +89,32 @@ void main() {
           context,
         );
         addTearDown(() => server.close(force: true));
-        final accepted = Completer<WebSocket>();
-        final requests = server.listen((request) async {
-          accepted.complete(await WebSocketTransformer.upgrade(request));
-        });
+        final upgraded = Completer<Socket>();
+        final requests = server.listen(
+          (request) => upgraded.complete(_upgradeSocket(request)),
+        );
         addTearDown(requests.cancel);
+        // Allow the native client and loopback peer to process PONG even
+        // while other package tests are using the runner.
         final channel = const PlatformWebSocketChannelFactory(
-          pingInterval: Duration(milliseconds: 30),
+          pingInterval: Duration(seconds: 1),
         ).create(Uri.parse('wss://127.0.0.1:${server.port}'));
         addTearDown(channel.sink.close);
         await channel.ready;
-        final socket = await accepted.future;
-        addTearDown(socket.close);
-        final frames = socket.listen((_) {});
-        addTearDown(frames.cancel);
-        final afterPings = Completer<void>();
-        final timer = Timer(
-          const Duration(milliseconds: 200),
-          afterPings.complete,
+        final socket = await upgraded.future;
+        addTearDown(socket.destroy);
+        final bytes = StreamIterator(socket.expand((chunk) => chunk));
+        addTearDown(bytes.cancel);
+        for (var round = 0; round < 2; round++) {
+          final payload = await _readPing(bytes);
+          socket.add([0x8a, payload.length, ...payload]);
+          await socket.flush();
+        }
+        final response = channel.stream.first.timeout(
+          const Duration(seconds: 3),
         );
-        addTearDown(timer.cancel);
-        await afterPings.future;
-        final response = channel.stream.first;
-        socket.add('still connected');
+        final message = utf8.encode('still connected');
+        socket.add([0x81, message.length, ...message]);
         expect(await response, 'still connected');
         expect(channel.closeCode, isNull);
       }),
@@ -178,6 +175,34 @@ void main() {
       timeout: const Timeout(Duration(seconds: 25)),
     );
   });
+}
+
+Future<Socket> _upgradeSocket(HttpRequest request) async {
+  final key = request.headers.value('sec-websocket-key');
+  final accept = sha1.convert(
+    ascii.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11'),
+  );
+  request.response
+    ..statusCode = HttpStatus.switchingProtocols
+    ..headers.set('connection', 'Upgrade')
+    ..headers.set('upgrade', 'websocket')
+    ..headers.set('sec-websocket-accept', base64.encode(accept.bytes));
+  return request.response.detachSocket();
+}
+
+/// Reads one masked client PING, including its payload for the matching PONG.
+Future<List<int>> _readPing(StreamIterator<int> bytes) async {
+  Future<int> nextByte() async {
+    expect(await bytes.moveNext().timeout(const Duration(seconds: 4)), isTrue);
+    return bytes.current;
+  }
+
+  expect(await nextByte(), 0x89);
+  final maskedLength = await nextByte();
+  expect(maskedLength, inInclusiveRange(0x80, 0xfd));
+  final mask = [for (var i = 0; i < 4; i++) await nextByte()];
+  final length = maskedLength & 0x7f;
+  return [for (var i = 0; i < length; i++) (await nextByte()) ^ mask[i % 4]];
 }
 
 // A merged Flutter test runner may already have installed its HTTP-400 mock.
