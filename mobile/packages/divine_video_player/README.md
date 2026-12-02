@@ -369,7 +369,11 @@ The harness builds a separate Release consumer with the application's locked
 dependencies and launches it (under Xvfb on Linux). It checks actual Flutter
 pixels for a
 green local clip, a paused red HTTP replacement at position zero, and blue after
-explicit playback advances. A synthetic invalid source must still report an
+explicit playback advances. A 1280×720 clip in a square box with
+`stretchToBox` must reach all four corners of the box: it is green with a red
+band on its left edge and a blue band on its right, so a letterboxed picture
+fails on the black bars above and below it, and a covering one on the cropped
+bands. A synthetic invalid source must still report an
 error and must never report a rendered frame. The HTTP server is loopback-only;
 the probe uses no account or remote media. Desktop CI runs the same checks.
 
@@ -381,6 +385,17 @@ ffmpeg -f lavfi -i color=c=red:s=128x240:r=12:d=2 \
   -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[v]' -map '[v]' \
   -c:v libx264 -pix_fmt yuv420p -movflags +faststart -map_metadata -1 \
   test/fixtures/desktop_changing_portrait.mp4
+```
+
+The landscape fixture for the `stretchToBox` check, with the frame size of a
+legacy classic rendition, is generated with:
+
+```sh
+ffmpeg -f lavfi -i 'color=c=green:s=1280x720:r=12:d=1' \
+  -vf 'drawbox=x=0:y=0:w=192:h=720:color=red:t=fill,drawbox=x=1088:y=0:w=192:h=720:color=blue:t=fill' \
+  -an -c:v libx264 -threads 1 -preset veryslow -crf 30 -pix_fmt yuv420p \
+  -map_metadata -1 -movflags +faststart \
+  test/fixtures/desktop_legacy_landscape.mp4
 ```
 
 ## Web Backend Notes
