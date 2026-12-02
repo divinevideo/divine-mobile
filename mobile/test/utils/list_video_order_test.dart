@@ -1,6 +1,6 @@
 // ABOUTME: Tests putting a curated list's resolved videos back into the
 // ABOUTME: list's own order, by event id and by author and d-tag, and
-// ABOUTME: picking out and numbering the episodes of a series.
+// ABOUTME: picking out and numbering a series' episodes.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -248,21 +248,28 @@ void main() {
         });
       });
 
-      group('episodesOf', () {
+      group('episodeReferencesOf', () {
         test('keeps only the episodes, in the order given', () {
-          final episodes = ListVideoOrder.episodesOf(series, [
-            part2,
-            guest,
-            byEventId,
-            part1,
+          final references = ListVideoOrder.episodeReferencesOf(series, [
+            '34236:$_author:part-2',
+            '34236:$_other:guest',
+            _eventId,
+            '34235:$_author:part-1',
+            '34236:$_author:part-1',
           ]);
 
-          expect(_ids(episodes), equals([part2.id, part1.id]));
+          expect(
+            references,
+            equals(['34236:$_author:part-2', '34236:$_author:part-1']),
+          );
         });
 
-        test('keeps nothing when no video is an episode', () {
+        test('keeps nothing when no reference is an episode', () {
           expect(
-            ListVideoOrder.episodesOf(series, [guest, byEventId]),
+            ListVideoOrder.episodeReferencesOf(series, [
+              '34236:$_other:guest',
+              _eventId,
+            ]),
             isEmpty,
           );
         });

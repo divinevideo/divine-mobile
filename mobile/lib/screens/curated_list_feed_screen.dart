@@ -112,6 +112,27 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool get _managing => _manageCubit != null;
 
+  /// The navigation-time ids to read: a series' episodes only, as
+  /// [curatedListVideoEventsProvider] reads for a stored list. Kept per
+  /// widget, because [videoEventsByIdsProvider] is keyed by the list instance.
+  late List<String>? _frozenIdsToLoad = _idsToLoad(widget);
+
+  static List<String>? _idsToLoad(CuratedListFeedScreen widget) {
+    final ids = widget.videoIds;
+    final list = widget.discoveredList;
+    if (ids == null || list == null || !list.isSeries) return ids;
+    return ListVideoOrder.episodeReferencesOf(list, ids);
+  }
+
+  @override
+  void didUpdateWidget(CuratedListFeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.videoIds != oldWidget.videoIds ||
+        widget.discoveredList != oldWidget.discoveredList) {
+      _frozenIdsToLoad = _idsToLoad(widget);
+    }
+  }
+
   @override
   void dispose() {
     if (_manageCubit case final cubit?) {
@@ -136,17 +157,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // source of truth — otherwise removal and refresh invalidate providers
     // this screen never watches, and tiles stick (#8453 review).
     final localList = _localList();
-    final useFrozenIds = widget.videoIds != null && localList == null;
+    final frozenIds = _frozenIdsToLoad;
+    final useFrozenIds = frozenIds != null && localList == null;
     final videosAsync = useFrozenIds
-        ? ref.watch(videoEventsByIdsProvider(widget.videoIds!))
+        ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final list = localList ?? widget.discoveredList;
-    final series = list != null && list.isSeries ? list : null;
-    final loadedVideos = videosAsync.hasError ? null : videosAsync.value;
-    // The grid, the player and the count show a series' episodes only.
-    final videos = series == null || loadedVideos == null
-        ? loadedVideos
-        : ListVideoOrder.episodesOf(series, loadedVideos);
+    final videos = videosAsync.hasError ? null : videosAsync.value;
     final activeVideoId = _activeVideoId;
     final pendingIndex =
         activeVideoId == null && videos != null && !videosAsync.isLoading
@@ -157,11 +173,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
 
-    // Managing posts needs posts on screen to remove. [videos] is empty for a
-    // series none of whose loaded videos is an episode, and null on an error,
-    // even when the AsyncValue kept earlier posts: that null empties the grid,
-    // so the body shows its error view instead of those posts.
-    final canManagePosts = videos?.isNotEmpty ?? false;
+    // Managing posts needs loaded, non-empty content: an empty list has
+    // nothing to remove and an error view has no posts to manage.
+    // hasError, not just a value check: an error kept a previous value in
+    // the AsyncValue, but the body routes it to the error view regardless.
+    final canManagePosts =
+        !videosAsync.hasError && (videosAsync.value?.isNotEmpty ?? false);
 
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
@@ -175,6 +192,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           data: (_) => service?.isSubscribedToList(_cacheListId),
         ) ??
         false;
+    final list = localList ?? widget.discoveredList;
+    final series = list != null && list.isSeries ? list : null;
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -263,8 +282,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         authorPubkey: list?.pubkey ?? widget.authorPubkey,
         listId: widget.listId,
         child: _ListBody(
-          videos: videos,
-          error: videosAsync.error,
+          videosAsync: videosAsync,
           activeVideoIndex: activeVideoIndex,
           manageCubit: _manageCubit,
           listName: widget.listName,
@@ -436,7 +454,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       ..invalidate(curatedListVideoEventsProvider(_cacheListId));
     // The discovered-list path watches the frozen-ids provider instead, and
     // Retry after a fetch error has to re-run that one.
-    if (widget.videoIds case final ids?) {
+    if (_frozenIdsToLoad case final ids?) {
       ref.invalidate(videoEventsByIdsProvider(ids));
     }
   }
@@ -771,8 +789,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 /// under the header switches between the grid, a spinner and the error.
 class _ListBody extends ConsumerWidget {
   const _ListBody({
-    required this.videos,
-    required this.error,
+    required this.videosAsync,
     required this.activeVideoIndex,
     required this.manageCubit,
     required this.listName,
@@ -783,16 +800,7 @@ class _ListBody extends ConsumerWidget {
     required this.onRefresh,
   });
 
-  /// The videos to show, or null while they load or after a failure.
-  ///
-  /// A reload keeps the previous videos, so the grid stays on screen instead
-  /// of flashing the spinner and resetting scroll (#5104).
-  final List<VideoEvent>? videos;
-
-  /// Why the videos failed to load, or null. While the provider retries, the
-  /// failure rides on a loading value, so this is set then too.
-  final Object? error;
-
+  final AsyncValue<List<VideoEvent>> videosAsync;
   final int? activeVideoIndex;
   final CuratedListManagePostsCubit? manageCubit;
   final String listName;
@@ -808,7 +816,10 @@ class _ListBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final videos = this.videos;
+    // An error routes to the error view even when a previous value is kept,
+    // while a reload keeps the current grid on screen instead of flashing
+    // the spinner and resetting scroll (#5104).
+    final videos = videosAsync.hasError ? null : videosAsync.value;
     if (videos != null) {
       ref
           .read(screenAnalyticsServiceProvider)
@@ -879,9 +890,13 @@ class _ListBody extends ConsumerWidget {
         onVideoTap: (videoList, index, _) => onVideoTap(videoList, index),
         onRefresh: () async => onRefresh(),
         emptyBuilder: () {
-          final error = this.error;
-          if (error != null) {
-            return _ListErrorView(error: error, onRetry: onRefresh);
+          // hasError rather than an AsyncError match: while the provider
+          // retries, the failure rides on a loading value.
+          if (videosAsync.hasError) {
+            return _ListErrorView(
+              error: videosAsync.error!,
+              onRetry: onRefresh,
+            );
           }
           if (videos == null) return const _ListLoadingView();
           return const _EmptyListMessage();

@@ -1,6 +1,6 @@
 // ABOUTME: Puts the videos a curated list resolved back into the list's own
-// ABOUTME: order, whatever order the cache and relays returned them in, and
-// ABOUTME: picks out and numbers the episodes of a series among them.
+// ABOUTME: order, whatever order the cache and relays returned them in, picks
+// ABOUTME: out a series' episode references and numbers its episodes.
 
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
@@ -134,20 +134,22 @@ class ListVideoOrder {
     return address == null ? null : series.episodeNumberOf(address);
   }
 
-  /// The episodes of [series] among [videos], in the order given.
+  /// The references among [references] that name an episode of [series], in
+  /// the order given.
   ///
-  /// Expects a series. Keeps only the videos whose address is among
+  /// Expects a series. Keeps only the references among
   /// [CuratedList.seriesEpisodes], so anything else is left out: another
   /// creator's video, the author's kind-34235 video, and a video the list
-  /// references only by event id.
-  static List<VideoEvent> episodesOf(
+  /// references only by event id. Reading only these keeps such an entry out
+  /// of the screen even when it would resolve before any episode.
+  static List<String> episodeReferencesOf(
     CuratedList series,
-    List<VideoEvent> videos,
+    List<String> references,
   ) {
     final episodes = series.seriesEpisodes.toSet();
     return [
-      for (final video in videos)
-        if (episodes.contains(addressOf(video)?.toAString())) video,
+      for (final reference in references)
+        if (episodes.contains(reference)) reference,
     ];
   }
 

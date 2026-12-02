@@ -124,6 +124,7 @@ void main() {
       CuratedList? discoveredList,
       CuratedListsState Function()? curatedListsState,
       int? initialListIndex,
+      List<List<String>>? readVideoIds,
     }) {
       final list = CuratedList(
         id: listId,
@@ -159,10 +160,12 @@ void main() {
           // grid area on the loading spinner. Callers that override the same
           // providers themselves win via extraOverrides (last one applies).
           if (overrideVideoEvents) ...[
-            if (videoIds != null)
-              videoEventsByIdsProvider(
-                videoIds,
-              ).overrideWith((ref) => Stream.value(videoEvents)),
+            // Any ids: for a series the screen reads its episodes only, a
+            // list it builds itself. [readVideoIds] records what it read.
+            videoEventsByIdsProvider.overrideWith((ref, ids) {
+              readVideoIds?.add(ids);
+              return Stream.value(videoEvents);
+            }),
             curatedListVideoEventsProvider(
               listId,
             ).overrideWith((ref) => Stream.value(videoEvents)),
@@ -1882,58 +1885,59 @@ void main() {
         expect(find.text(l10n.listVideoCount(4)), findsOneWidget);
       });
 
-      testWidgets('shows and counts only its episodes', (tester) async {
+      testWidgets('reads and counts only its episodes', (tester) async {
+        final guestAuthor = testPubkeyFromSeed(5);
+        final withGuest = [...references, '34236:$guestAuthor:guest'];
+        final readVideoIds = <List<String>>[];
+
         await tester.pumpWidget(
           buildSubject(
-            videoIds: references,
-            videoEvents: [
-              _videoEvent(id: noteId),
-              part(1),
-              part(3),
-            ],
-            discoveredList: roadTrip(isSeries: true),
+            videoIds: withGuest,
+            videoEvents: [part(1), part(3)],
+            discoveredList: roadTrip(
+              isSeries: true,
+            ).copyWith(videoEventIds: withGuest),
+            readVideoIds: readVideoIds,
           ),
         );
         await tester.pump();
 
+        // Neither the entry named by event id nor another creator's video.
+        expect(readVideoIds, isNotEmpty);
+        expect(readVideoIds, everyElement(equals(references.sublist(1))));
         expect(gridVideoIds(tester), equals([part(1).id, part(3).id]));
         // Part 2 did not load but is still an episode of the series.
         expect(find.text(l10n.listVideoCount(3)), findsOneWidget);
       });
 
-      testWidgets("leaves out another creator's video", (tester) async {
-        final guestAuthor = testPubkeyFromSeed(5);
-        final withGuest = [...references, '34236:$guestAuthor:guest'];
-        final guest = VideoEvent(
-          id: 'guest-event',
-          pubkey: guestAuthor,
-          content: '',
-          title: 'Guest',
-          videoUrl: 'https://example.com/guest.mp4',
-          thumbnailUrl: 'https://example.com/guest.jpg',
-          duration: 5,
-          createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
-          timestamp: DateTime(2026),
-          rawTags: const {'d': 'guest'},
-          addressableDTag: 'guest',
-        );
+      testWidgets('reads its episodes again on Retry after a failure', (
+        tester,
+      ) async {
+        final readVideoIds = <List<String>>[];
 
         await tester.pumpWidget(
           buildSubject(
-            videoIds: withGuest,
-            videoEvents: [part(1), part(2), part(3), guest],
-            discoveredList: roadTrip(
-              isSeries: true,
-            ).copyWith(videoEventIds: withGuest),
+            videoIds: references,
+            discoveredList: roadTrip(isSeries: true),
+            overrideVideoEvents: false,
+            extraOverrides: [
+              videoEventsByIdsProvider.overrideWith((ref, ids) {
+                readVideoIds.add(ids);
+                return Stream.error(Exception('relay unavailable'));
+              }),
+            ],
           ),
         );
         await tester.pump();
+        await tester.pump();
+        expect(readVideoIds, hasLength(1));
 
-        expect(
-          gridVideoIds(tester),
-          equals([part(1).id, part(2).id, part(3).id]),
-        );
-        expect(find.text(l10n.listVideoCount(3)), findsOneWidget);
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pump();
+        await tester.pump();
+
+        expect(readVideoIds, hasLength(2));
+        expect(readVideoIds.last, equals(references.sublist(1)));
       });
 
       testWidgets('plays an episode from its list position, past an entry '
@@ -1941,12 +1945,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
-            videoEvents: [
-              _videoEvent(id: noteId),
-              part(1),
-              part(2),
-              part(3),
-            ],
+            videoEvents: [part(1), part(2), part(3)],
             discoveredList: roadTrip(isSeries: true),
             // Part 2 is the third entry of the list.
             initialListIndex: 2,
@@ -1969,12 +1968,7 @@ void main() {
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
-            videoEvents: [
-              _videoEvent(id: noteId),
-              part(1),
-              part(2),
-              part(3),
-            ],
+            videoEvents: [part(1), part(2), part(3)],
             discoveredList: roadTrip(isSeries: true),
             // The first entry of the list is not an episode.
             initialListIndex: 0,
@@ -1987,39 +1981,6 @@ void main() {
           gridVideoIds(tester),
           equals([part(1).id, part(2).id, part(3).id]),
         );
-      });
-
-      testWidgets('plays the tapped episode past an entry that is not one', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          buildSubject(
-            videoIds: references,
-            videoEvents: [
-              _videoEvent(id: noteId),
-              part(1),
-              part(2),
-              part(3),
-            ],
-            discoveredList: roadTrip(isSeries: true),
-          ),
-        );
-        await tester.pump();
-
-        final grid = tester.widget<ComposableVideoGrid>(
-          find.byType(ComposableVideoGrid),
-        );
-        grid.onVideoTap(
-          grid.videos,
-          grid.videos.indexWhere((video) => video.id == part(2).id),
-          () => null,
-        );
-        await tester.pump();
-
-        final mode = tester.widget<ListVideoPlayerMode>(
-          find.byType(ListVideoPlayerMode),
-        );
-        expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
       });
 
       testWidgets('numbers an episode resolved from a cached d-tag', (
@@ -2042,29 +2003,6 @@ void main() {
         await tester.pump();
 
         expect(find.text(l10n.videoSeriesEpisodeBadge('1')), findsOneWidget);
-      });
-
-      testWidgets('cannot manage posts when no loaded video is an episode', (
-        tester,
-      ) async {
-        final series = roadTrip(isSeries: true).copyWith(id: 'owned-list');
-        stubOwnedList();
-        when(() => mockService.getListById(series.id)).thenReturn(series);
-
-        await tester.pumpWidget(
-          buildSubject(
-            listId: series.id,
-            videoEvents: [_videoEvent(id: noteId)],
-          ),
-        );
-        await tester.pump();
-        await tester.pump();
-
-        expect(gridVideoIds(tester), isEmpty);
-        expect(
-          tester.widget<DivineButton>(manageVideosButton()).onPressed,
-          isNull,
-        );
       });
 
       testWidgets('keeps episode numbers while managing posts', (

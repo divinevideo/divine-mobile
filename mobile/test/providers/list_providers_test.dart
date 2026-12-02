@@ -1238,6 +1238,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           videoEventServiceProvider.overrideWithValue(videoEventService),
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(null),
+          ),
           videosRepositoryProvider.overrideWithValue(videosRepository),
           curatedListVideosProvider(
             listId,
@@ -1251,6 +1254,71 @@ void main() {
 
       expect(emitted.first, equals([_allowedVideoId]));
       expect(emitted.last, equals([fromRead.id, _allowedVideoId]));
+    });
+
+    test('reads only the episodes of a series, so another entry never '
+        'shows before them', () async {
+      const listId = 'road-trip';
+      registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
+      final series = CuratedList(
+        id: listId,
+        name: 'Road trip',
+        pubkey: _ownerA,
+        videoEventIds: const [
+          _allowedVideoId,
+          '34236:$_ownerB:guest',
+          '34236:$_ownerA:part-1',
+        ],
+        createdAt: _frozenNow,
+        updatedAt: _frozenNow,
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      final episode = _video(
+        id: 'part-1-video',
+        pubkey: _ownerA,
+        dTag: 'part-1',
+      ).copyWith(eventKind: 34236);
+      final service = _MockCuratedListService();
+      when(() => service.getListById(listId)).thenReturn(series);
+      final videoEventService = _MockVideoEventService();
+      final videosRepository = _MockVideosRepository();
+      when(() => videoEventService.discoveryVideos).thenReturn(const []);
+      when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(() => videoEventService.profileVideos).thenReturn(const []);
+      // The pool already holds the entry that is not an episode.
+      when(
+        () => videoEventService.getVideoById(_allowedVideoId),
+      ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
+      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      when(
+        () => videosRepository.watchVideosForList(
+          ['34236:$_ownerA:part-1'],
+          includeFeedShape: false,
+          relayOnly: true,
+        ),
+      ).thenAnswer((_) => Stream.value([episode]));
+      final container = ProviderContainer(
+        overrides: [
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(service),
+          ),
+          curatedListVideosProvider(
+            listId,
+          ).overrideWith((ref) => series.videoEventIds),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final provider = curatedListVideoEventsProvider(listId);
+      final emitted = await _emittedIds(container, provider, provider.future);
+
+      // Nothing shows before the episode: no value holds the pooled entry.
+      expect(emitted, isNotEmpty);
+      expect(emitted, everyElement(equals([episode.id])));
     });
 
     test('reads the videos the pool lacks from the relays alone', () async {
@@ -1277,6 +1345,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           videoEventServiceProvider.overrideWithValue(videoEventService),
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(null),
+          ),
           videosRepositoryProvider.overrideWithValue(videosRepository),
           curatedListVideosProvider(
             listId,
@@ -1322,6 +1393,9 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            curatedListsStateProvider.overrideWith(
+              () => _StubCuratedListsState(null),
+            ),
             curatedListVideosProvider(
               listId,
             ).overrideWith((ref) => [_blockedVideoId, _allowedVideoId]),
@@ -1353,6 +1427,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           videoEventServiceProvider.overrideWithValue(videoEventService),
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(null),
+          ),
           curatedListVideosProvider(
             listId,
           ).overrideWith((ref) => [_allowedVideoId]),
@@ -1429,6 +1506,9 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             videoEventServiceProvider.overrideWithValue(videoEventService),
+            curatedListsStateProvider.overrideWith(
+              () => _StubCuratedListsState(null),
+            ),
             curatedListVideosProvider(
               listId,
             ).overrideWith((ref) => [_allowedVideoId]),
