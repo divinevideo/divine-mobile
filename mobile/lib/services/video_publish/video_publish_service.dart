@@ -12,7 +12,6 @@ import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
@@ -34,6 +33,7 @@ import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_event_publisher.dart';
+import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
@@ -392,7 +392,7 @@ class VideoPublishService {
         ],
       );
 
-      final captionTrack = _captionTrackForPublish(draft);
+      final captionTrack = draftCaptionTrack(draft);
       final textTrackRefs = captionTrack != null
           ? await timeline.measure(
               PublishPhases.subtitles,
@@ -627,29 +627,6 @@ class VideoPublishService {
         );
         await repository.delete(event.id);
         return const PublishError(PublishErrorKind.scheduleRejected);
-    }
-  }
-
-  /// The draft's caption track for CC publishing, or `null` when the session
-  /// has no captions or the stored value is malformed. Captions are always
-  /// published as CC — whether or not they are also burned in.
-  CaptionTrack? _captionTrackForPublish(DivineVideoDraft draft) {
-    try {
-      final meta = draft.editorEditingParameters['meta'];
-      if (meta is! Map) return null;
-      final raw = meta[VideoEditorConstants.captionsStateHistoryKey];
-      if (raw is! Map<Object?, Object?>) return null;
-      final track = CaptionTrack.fromJson(raw);
-      if (track.cues.isEmpty) return null;
-      return track;
-    } catch (e, stackTrace) {
-      Log.error(
-        'Failed to parse caption track from draft',
-        category: LogCategory.video,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return null;
     }
   }
 
