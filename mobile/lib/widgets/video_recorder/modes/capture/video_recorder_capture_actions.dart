@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
 
 import 'package:divine_camera/divine_camera.dart'
     show DivineCameraLens, DivineVideoStabilizationMode;
@@ -15,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/widgets/aspect_ratio_icon_stretch.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_chroma_key_settings.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
 
@@ -264,7 +264,7 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
                           icon: state.aspectRatio == .square
                               ? .cropSquare
                               : .cropPortrait,
-                          iconSwapTransition: _aspectRatioStretch(
+                          iconSwapTransition: aspectRatioIconStretch(
                             toSquare: state.aspectRatio == .square,
                           ),
                           label: l10n.videoRecorderToggleAspectRatioLabel,
@@ -520,35 +520,6 @@ typedef _IconWiggle = ({
   DivineIconWiggleStyle style,
   bool enabled,
 });
-
-/// Height of the frame in the square and portrait crop glyphs, on their
-/// 32-unit grid; both are as wide as each other.
-const double _squareFrameHeight = 19;
-const double _portraitFrameHeight = 28;
-
-/// Stretches the crop frame between square and portrait: the outgoing frame
-/// grows or shrinks to the incoming one's height while the two cross-fade.
-DivineIconSwapTransitionBuilder _aspectRatioStretch({required bool toSquare}) {
-  final heightRatio = toSquare
-      ? _portraitFrameHeight / _squareFrameHeight
-      : _squareFrameHeight / _portraitFrameHeight;
-  return (child, progress, {required incoming}) {
-    final eased = Curves.easeOutCubic.transform(progress);
-    // The incoming frame starts at the outgoing one's height and the
-    // outgoing frame ends at the incoming one's.
-    final scaleY = incoming
-        ? lerpDouble(heightRatio, 1, eased)!
-        : lerpDouble(1, 1 / heightRatio, eased)!;
-    return Opacity(
-      opacity: incoming ? eased : 1 - eased,
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1, scaleY, 1),
-        child: child,
-      ),
-    );
-  };
-}
 
 /// Cross-fades to the new tint while the icon pops: up as it turns on, down
 /// as it turns off.

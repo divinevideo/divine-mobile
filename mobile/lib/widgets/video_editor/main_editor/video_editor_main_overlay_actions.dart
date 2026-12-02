@@ -318,6 +318,10 @@ class _BottomActions extends StatelessWidget {
       padding: const .only(bottom: 8),
       child: DivineIconButton(
         icon: isTimelineHiddenByUser ? .caretUp : .caretDown,
+        // One caret turning: down to up clockwise, and back.
+        iconSwapTransition: DivineIconSwap.turnTransition(
+          turns: isTimelineHiddenByUser ? 0.5 : -0.5,
+        ),
         onPressed: () => context.read<VideoEditorMainBloc>().add(
           const VideoEditorTimelineVisibilityToggled(),
         ),

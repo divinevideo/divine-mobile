@@ -704,6 +704,7 @@ class _PlayPauseButton extends StatelessWidget {
     );
     return DivineIconButton(
       icon: isPlaying ? .pauseFill : .playFill,
+      iconSwapTransition: DivineIconSwap.popTransition,
       semanticLabel: isPlaying
           ? l10n.videoEditorPauseSemanticLabel
           : l10n.videoEditorPlaySemanticLabel,

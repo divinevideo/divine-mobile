@@ -1,6 +1,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/aspect_ratio_icon_stretch.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_action_bar.dart';
 
 class VideoEditorTimelineControls extends StatelessWidget {
@@ -325,6 +326,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
     final equalizer = onEqualizer == null
         ? null
         : TimelineActionButton(
+            key: const ValueKey('equalizer'),
             icon: .faders,
             label: context.l10n.videoEditorEqualizerLabel,
             semanticLabel:
@@ -334,10 +336,13 @@ class VideoEditorTimelineControls extends StatelessWidget {
             type: hasEqualizer ? .primary : .secondary,
           );
     final equalizerWithClipAudio = onExtractAudio != null;
+    // Each tile is keyed, so it keeps its own fill fade and icon swap when
+    // another selection adds or drops a tile before it.
     return TimelineActionBar(
       actions: [
         if (onDelete != null)
           TimelineActionButton(
+            key: const ValueKey('delete'),
             icon: .trash,
             label: context.l10n.videoEditorDeleteLabel,
             semanticLabel:
@@ -347,6 +352,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onEdit != null)
           TimelineActionButton(
+            key: const ValueKey('edit'),
             icon: .pencilSimple,
             label: context.l10n.videoEditorEditLabel,
             semanticLabel:
@@ -355,6 +361,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onFade != null)
           TimelineActionButton(
+            key: const ValueKey('fade'),
             icon: fadeIcon,
             label: context.l10n.videoEditorFadeLabel,
             semanticLabel:
@@ -365,6 +372,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onDucking != null)
           TimelineActionButton(
+            key: const ValueKey('ducking'),
             icon: .chatCircle,
             label: context.l10n.videoEditorDuckingLabel,
             semanticLabel: context.l10n.videoEditorDuckingSemanticLabel,
@@ -373,6 +381,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onVoiceEffect != null)
           TimelineActionButton(
+            key: const ValueKey('voiceEffect'),
             icon: .microphone,
             label: context.l10n.videoEditorVoiceEffectLabel,
             semanticLabel: context.l10n.videoEditorVoiceEffectSemanticLabel,
@@ -382,6 +391,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (equalizer != null && !equalizerWithClipAudio) equalizer,
         if (onDuplicated != null)
           TimelineActionButton(
+            key: const ValueKey('duplicated'),
             icon: .copy,
             label: context.l10n.videoEditorDuplicateLabel,
             semanticLabel:
@@ -390,6 +400,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onSplit != null)
           TimelineActionButton(
+            key: const ValueKey('split'),
             icon: .scissors,
             label: context.l10n.videoEditorSplitLabel,
             semanticLabel:
@@ -398,6 +409,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onSeparate != null)
           TimelineActionButton(
+            key: const ValueKey('separate'),
             icon: .separate,
             label: context.l10n.videoEditorSeparateLabel,
             semanticLabel: context.l10n.videoEditorSeparateDrawingSemanticLabel,
@@ -405,6 +417,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onDetach != null)
           TimelineActionButton(
+            key: const ValueKey('detach'),
             icon: .stackSimple,
             label: context.l10n.videoEditorDetachLabel,
             semanticLabel: context.l10n.videoEditorDetachSemanticLabel,
@@ -413,6 +426,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onReattach != null)
           TimelineActionButton(
+            key: const ValueKey('reattach'),
             icon: .arrowBendDownLeft,
             label: context.l10n.videoEditorReattachLabel,
             semanticLabel: context.l10n.videoEditorReattachSemanticLabel,
@@ -420,6 +434,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onBackdrop != null)
           TimelineActionButton(
+            key: const ValueKey('backdrop'),
             icon: .image,
             label: context.l10n.videoEditorBackdropLabel,
             semanticLabel: context.l10n.videoEditorBackdropSemanticLabel,
@@ -428,6 +443,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onAnimate != null)
           TimelineActionButton(
+            key: const ValueKey('animate'),
             icon: .animation,
             label: context.l10n.videoEditorLayerAnimationLabel,
             semanticLabel:
@@ -436,7 +452,9 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onKeyframes != null)
           TimelineActionButton(
+            key: const ValueKey('keyframes'),
             icon: isOnKeyframe ? .diamondFill : .diamond,
+            iconSwapTransition: _keyframeFill(filling: isOnKeyframe),
             label: context.l10n.videoEditorKeyframesLabel,
             semanticLabel:
                 keyframesSemanticLabel ??
@@ -446,6 +464,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onTrack != null)
           TimelineActionButton(
+            key: const ValueKey('track'),
             icon: .crosshair,
             label: context.l10n.videoEditorTrackLabel,
             semanticLabel: context.l10n.videoEditorTrackButtonSemanticLabel,
@@ -453,6 +472,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onStyles != null)
           TimelineActionButton(
+            key: const ValueKey('styles'),
             icon: .bookmarkSimple,
             label: context.l10n.videoEditorTitleStylesLabel,
             semanticLabel:
@@ -461,6 +481,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onSpeed != null)
           TimelineActionButton(
+            key: const ValueKey('speed'),
             icon: .lightning,
             label: context.l10n.videoEditorSpeedLabel,
             semanticLabel:
@@ -471,6 +492,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onTransform != null)
           TimelineActionButton(
+            key: const ValueKey('transform'),
             icon: .cropRotate,
             label: context.l10n.videoEditorTransformLabel,
             semanticLabel:
@@ -480,6 +502,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onChromaKey != null)
           TimelineActionButton(
+            key: const ValueKey('chromaKey'),
             icon: .colorMask,
             label: context.l10n.videoEditorChromaKeyLabel,
             semanticLabel: context.l10n.videoEditorChromaKeySemanticLabel,
@@ -489,6 +512,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onShapeMask != null)
           TimelineActionButton(
+            key: const ValueKey('shapeMask'),
             icon: .heart,
             label: context.l10n.videoEditorShapeMaskLabel,
             semanticLabel: context.l10n.videoEditorShapeMaskSemanticLabel,
@@ -497,6 +521,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onOpacity != null)
           TimelineActionButton(
+            key: const ValueKey('opacity'),
             icon: .dropHalf,
             label: context.l10n.videoEditorOpacityLabel,
             semanticLabel: context.l10n.videoEditorOpacitySemanticLabel,
@@ -505,6 +530,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onBlendMode != null)
           TimelineActionButton(
+            key: const ValueKey('blendMode'),
             icon: .intersect,
             label: context.l10n.videoEditorBlendLabel,
             semanticLabel: context.l10n.videoEditorBlendSemanticLabel,
@@ -513,6 +539,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onReversed != null)
           TimelineActionButton(
+            key: const ValueKey('reversed'),
             icon: .arrowCounterClockwise,
             label: context.l10n.videoEditorReverseLabel,
             semanticLabel: context.l10n.videoEditorReverseClipSemanticLabel,
@@ -521,6 +548,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onBoomerang != null)
           TimelineActionButton(
+            key: const ValueKey('boomerang'),
             icon: .infinity,
             label: context.l10n.videoEditorBoomerangLabel,
             semanticLabel: context.l10n.videoEditorBoomerangClipSemanticLabel,
@@ -530,6 +558,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onStabilize != null)
           TimelineActionButton(
+            key: const ValueKey('stabilize'),
             icon: .stabilization,
             label: context.l10n.videoEditorStabilizeLabel,
             semanticLabel: context.l10n.videoEditorStabilizeSemanticLabel,
@@ -539,6 +568,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onExtractAudio != null)
           TimelineActionButton(
+            key: const ValueKey('extractAudio'),
             icon: .waveform,
             label: context.l10n.videoEditorExtractAudioLabel,
             semanticLabel:
@@ -549,6 +579,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
         if (equalizer != null && equalizerWithClipAudio) equalizer,
         if (onFreezeFrame != null)
           TimelineActionButton(
+            key: const ValueKey('freezeFrame'),
             icon: .pauseCircle,
             label: context.l10n.videoEditorFreezeFrameLabel,
             semanticLabel: context.l10n.videoEditorFreezeFrameSemanticLabel,
@@ -557,6 +588,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onSaveToLibrary != null)
           TimelineActionButton(
+            key: const ValueKey('saveToLibrary'),
             icon: .save,
             label: context.l10n.videoEditorSaveClip,
             semanticLabel: context.l10n.videoEditorSaveSelectedClip,
@@ -567,6 +599,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onCopyStyle != null)
           TimelineActionButton(
+            key: const ValueKey('copyStyle'),
             icon: .paintBrush,
             label: context.l10n.videoEditorCopyStyleLabel,
             semanticLabel:
@@ -576,6 +609,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onPasteStyle != null)
           TimelineActionButton(
+            key: const ValueKey('pasteStyle'),
             icon: .paintBucket,
             label: context.l10n.videoEditorPasteStyleLabel,
             semanticLabel:
@@ -585,6 +619,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onMultiSelect != null)
           TimelineActionButton(
+            key: const ValueKey('multiSelect'),
             icon: .checks,
             label: context.l10n.videoEditorMultiSelectLabel,
             semanticLabel:
@@ -594,7 +629,12 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         if (onSwitchAspectRatio != null)
           TimelineActionButton(
+            key: const ValueKey('switchAspectRatio'),
             icon: isSquareVideo ? .cropPortrait : .cropSquare,
+            // The icon shows the format a tap switches to.
+            iconSwapTransition: aspectRatioIconStretch(
+              toSquare: !isSquareVideo,
+            ),
             label: isSquareVideo
                 ? context.l10n.videoEditorMakeVerticalLabel
                 : context.l10n.videoEditorMakeSquareLabel,
@@ -605,6 +645,7 @@ class VideoEditorTimelineControls extends StatelessWidget {
           ),
         ...extraControls,
         TimelineActionButton(
+          key: const ValueKey('done'),
           icon: .check,
           label: context.l10n.videoEditorDoneLabel,
           semanticLabel:
@@ -614,4 +655,21 @@ class VideoEditorTimelineControls extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Fills the keyframe diamond from its centre as the playhead lands on a
+/// keyframe, and empties it back into the centre as it leaves: the outline
+/// stays put while the filled diamond grows or shrinks inside it.
+DivineIconSwapTransitionBuilder _keyframeFill({required bool filling}) {
+  return (child, progress, {required incoming}) {
+    // The filled diamond comes in while filling and goes out while emptying;
+    // the outline is drawn as is.
+    if (incoming != filling) return child;
+    return Transform.scale(
+      scale: filling
+          ? Curves.easeOutBack.transform(progress)
+          : 1 - Curves.easeIn.transform(progress),
+      child: child,
+    );
+  };
 }

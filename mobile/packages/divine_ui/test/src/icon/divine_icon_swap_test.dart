@@ -113,6 +113,67 @@ void main() {
       expectDrawnAsIs(const Key('new'));
     });
 
+    group('turnTransition', () {
+      Finder rotationOf(Key key) =>
+          find.ancestor(of: find.byKey(key), matching: find.byType(Transform));
+
+      /// The sine of the angle the icon under [key] is turned by: negative
+      /// while it turns clockwise into place, positive counter-clockwise.
+      double sineOf(WidgetTester tester, Key key) =>
+          tester.widget<Transform>(rotationOf(key)).transform.storage[1];
+
+      testWidgets('turns the new icon into place and hides the old one', (
+        tester,
+      ) async {
+        final transition = DivineIconSwap.turnTransition(turns: 0.5);
+        await tester.pumpWidget(
+          buildSubject(
+            swapKey: 'a',
+            child: oldIcon,
+            transitionBuilder: transition,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            swapKey: 'b',
+            child: newIcon,
+            transitionBuilder: transition,
+          ),
+        );
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(find.byKey(const Key('old')), findsNothing);
+        expect(sineOf(tester, const Key('new')), lessThan(0));
+
+        await tester.pumpAndSettle();
+
+        expect(rotationOf(const Key('new')), findsNothing);
+      });
+
+      testWidgets('turns counter-clockwise for negative turns', (
+        tester,
+      ) async {
+        final transition = DivineIconSwap.turnTransition(turns: -0.5);
+        await tester.pumpWidget(
+          buildSubject(
+            swapKey: 'a',
+            child: oldIcon,
+            transitionBuilder: transition,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            swapKey: 'b',
+            child: newIcon,
+            transitionBuilder: transition,
+          ),
+        );
+        await tester.pump(DivineIconSwap.duration * 0.25);
+
+        expect(sineOf(tester, const Key('new')), greaterThan(0));
+      });
+    });
+
     testWidgets('draws both sides through a custom transition', (
       tester,
     ) async {

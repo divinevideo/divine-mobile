@@ -88,6 +88,7 @@ class TimelineActionButton extends StatelessWidget {
     required this.onPressed,
     this.type = .secondary,
     this.isLoading = false,
+    this.iconSwapTransition,
     super.key,
   });
 
@@ -110,36 +111,92 @@ class TimelineActionButton extends StatelessWidget {
   /// the tile from being tapped again.
   final bool isLoading;
 
+  /// How the icon animates when [icon] changes; `null` swaps it at once.
+  final DivineIconSwapTransitionBuilder? iconSwapTransition;
+
   static const _borderRadius = BorderRadius.all(Radius.circular(12));
   static const _iconSize = 20.0;
+
+  /// How long the tile takes to fade to the colours of a new [type], such as
+  /// an effect being turned on.
+  static const fillFadeDuration = Duration(milliseconds: 200);
 
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
-    final (background, iconColor, labelColor) = switch (type) {
+    final _TileColors target = switch (type) {
       .secondary => (
-        colors.surfaceContainer,
-        colors.accentBrand,
-        colors.primaryText,
+        background: colors.surfaceContainer,
+        icon: colors.accentBrand,
+        label: colors.primaryText,
       ),
-      .primary => (VineTheme.primary, VineTheme.onPrimary, VineTheme.onPrimary),
+      .primary => (
+        background: VineTheme.primary,
+        icon: VineTheme.onPrimary,
+        label: VineTheme.onPrimary,
+      ),
       .error => (
-        VineTheme.error,
-        VineTheme.onErrorContainer,
-        VineTheme.onErrorContainer,
+        background: VineTheme.error,
+        icon: VineTheme.onErrorContainer,
+        label: VineTheme.onErrorContainer,
       ),
     };
+
+    return TweenAnimationBuilder<_TileColors>(
+      tween: _TileColorsTween(end: target),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : fillFadeDuration,
+      curve: Curves.easeOut,
+      builder: (context, tileColors, _) =>
+          _TimelineActionTile(button: this, colors: tileColors),
+    );
+  }
+}
+
+/// A [TimelineActionButton]'s tile, drawn in [colors] while they fade to the
+/// ones its type asks for.
+class _TimelineActionTile extends StatelessWidget {
+  const _TimelineActionTile({required this.button, required this.colors});
+
+  final TimelineActionButton button;
+  final _TileColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final TimelineActionButton(
+      :icon,
+      :label,
+      :semanticLabel,
+      :onPressed,
+      :isLoading,
+      :iconSwapTransition,
+    ) = button;
+    final (:background, icon: iconColor, label: labelColor) = colors;
     final isEnabled = onPressed != null && !isLoading;
+
+    Widget iconWidget = DivineIcon(
+      icon: icon,
+      size: TimelineActionButton._iconSize,
+      color: iconColor,
+    );
+    if (iconSwapTransition case final transition?) {
+      iconWidget = DivineIconSwap(
+        swapKey: icon,
+        transitionBuilder: transition,
+        child: iconWidget,
+      );
+    }
 
     final tile = AnimatedOpacity(
       duration: const Duration(milliseconds: 150),
       opacity: isEnabled || isLoading ? 1 : _disabledOpacity,
       child: Material(
         color: background,
-        borderRadius: _borderRadius,
+        borderRadius: TimelineActionButton._borderRadius,
         child: InkWell(
           onTap: isEnabled ? onPressed : null,
-          borderRadius: _borderRadius,
+          borderRadius: TimelineActionButton._borderRadius,
           splashColor: iconColor.withValues(alpha: 0.1),
           highlightColor: iconColor.withValues(alpha: 0.05),
           child: ConstrainedBox(
@@ -152,14 +209,13 @@ class TimelineActionButton extends StatelessWidget {
                 children: [
                   if (isLoading)
                     BrandedLoadingIndicator(
-                      size: DivineIcon.scaleSize(context, _iconSize),
+                      size: DivineIcon.scaleSize(
+                        context,
+                        TimelineActionButton._iconSize,
+                      ),
                     )
                   else
-                    DivineIcon(
-                      icon: icon,
-                      size: _iconSize,
-                      color: iconColor,
-                    ),
+                    iconWidget,
                   // The label repeats the button's own semantic label, so it
                   // is excluded only while that button is there to carry it.
                   // While loading there is no button, and the label is what
@@ -192,8 +248,22 @@ class TimelineActionButton extends StatelessWidget {
     );
   }
 
-  double get _disabledOpacity => switch (type) {
+  double get _disabledOpacity => switch (button.type) {
     .error => 0.5,
     _ => 0.32,
   };
+}
+
+/// The colours a [TimelineActionButton] is drawn in.
+typedef _TileColors = ({Color background, Color icon, Color label});
+
+class _TileColorsTween extends Tween<_TileColors> {
+  _TileColorsTween({super.end});
+
+  @override
+  _TileColors lerp(double t) => (
+    background: Color.lerp(begin!.background, end!.background, t)!,
+    icon: Color.lerp(begin!.icon, end!.icon, t)!,
+    label: Color.lerp(begin!.label, end!.label, t)!,
+  );
 }
