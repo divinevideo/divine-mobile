@@ -1315,8 +1315,7 @@ void main() {
           await tester.pumpAndSettle();
         }
 
-        // A ':'-prefixed key belongs to no account, so no sign-out sweep
-        // ever clears it.
+        // A ':'-prefixed key would share a cache entry across sessions.
         expect(
           cacheDao.touchedKeys.where((key) => key.startsWith(':')),
           isEmpty,
