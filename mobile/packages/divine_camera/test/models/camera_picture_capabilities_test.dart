@@ -14,6 +14,7 @@ void main() {
         DivineWhiteBalanceMode.auto,
         DivineWhiteBalanceMode.daylight,
       ],
+      isLowLightBoostSupported: true,
     );
 
     group('fromMap', () {
@@ -69,6 +70,17 @@ void main() {
       });
     });
 
+    group('hasAny with the low-light boost', () {
+      test('is true when only the boost is supported', () {
+        expect(
+          const CameraPictureCapabilities(
+            isLowLightBoostSupported: true,
+          ).hasAny,
+          isTrue,
+        );
+      });
+    });
+
     group('toString', () {
       test('names every value', () {
         expect(
@@ -77,6 +89,7 @@ void main() {
             contains('minExposureOffset: -3'),
             contains('isFocusLockSupported: true'),
             contains('daylight'),
+            contains('isLowLightBoostSupported: true'),
           ),
         );
       });

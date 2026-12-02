@@ -9243,6 +9243,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'የካሜራ ቅንብሮች';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'መመልከቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ውሃ ልክ';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ካሜራው ቀጥ ሲሆን አረንጓዴ የሚሆን መስመር ያሳያል';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ተጋላጭነት';
 
   @override
@@ -9254,6 +9264,13 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ብሩህነትን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'የዝቅተኛ ብርሃን ማጎልበቻ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
@@ -9299,11 +9316,36 @@ class AppLocalizationsAm extends AppLocalizations {
       'በራስ-ሰር ብቻ ይሰራል';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ራስ-ሰር';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'ካሜራው ማይኩን ይመርጣል';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'የስልክ ማይክሮፎን';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'ባለገመድ';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'ብሉቱዝ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'ብሉቱዝ፣ በዝቅተኛ ጥራት ይቀዳል';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'ሁሉንም ዳግም ማስጀመር';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ሁሉም ወደ ራስ-ሰር ይመለሳል።';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'ካሜራውን ሲቀይሩ ወይም ሲዘጉት ተጋላጭነት፣ ትኩረት እና የነጭ ሚዛን ወደ ራስ-ሰር ይመለሳሉ።';
 
   @override
   String get videoRecorderStabilizationLabel => 'ማረጋጊያ';

@@ -9514,6 +9514,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Camera-instellingen';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Zoeker';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Toont een lijn die groen wordt als de camera recht staat';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Belichting';
 
   @override
@@ -9526,6 +9536,14 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Houdt de helderheid gelijk van clip tot clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Boost bij weinig licht';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Maakt donkere scènes lichter, maar de video kan daar haperen';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
@@ -9571,11 +9589,37 @@ class AppLocalizationsNl extends AppLocalizations {
       'Alleen met Automatisch';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Microfoon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatisch';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'De camera kiest de microfoon';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefoonmicrofoon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Bedraad';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, neemt op in lagere kwaliteit';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Alles resetten';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Alles gaat terug naar automatisch als je de camera omdraait of sluit.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Belichting, focus en witbalans gaan terug naar automatisch als je de camera omdraait of sluit.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisatie';

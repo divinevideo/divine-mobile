@@ -9372,6 +9372,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Pengaturan kamera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Jendela bidik';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Waterpas';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Menampilkan garis yang berubah hijau saat kamera lurus';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Eksposur';
 
   @override
@@ -9383,6 +9393,14 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Menjaga kecerahan tetap sama di setiap klip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Peningkat cahaya rendah';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Mencerahkan adegan gelap, tapi video bisa tampak patah-patah';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9428,11 +9446,37 @@ class AppLocalizationsId extends AppLocalizations {
       'Hanya dengan Otomatis';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatis';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kamera memilih mikrofonnya';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikrofon ponsel';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kabel';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, merekam dengan kualitas lebih rendah';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Atur ulang semua';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Semuanya kembali ke otomatis saat kamu membalik kamera atau menutupnya.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Eksposur, fokus, dan white balance kembali ke otomatis saat kamu membalik kamera atau menutupnya.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisasi';

@@ -9383,6 +9383,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamera ayarları';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizör';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Su terazisi';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Kamera düz olduğunda yeşile dönen bir çizgi gösterir';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Pozlama';
 
   @override
@@ -9395,6 +9405,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Parlaklığı klipten klibe aynı tutar';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Düşük ışık güçlendirme';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Odak';
@@ -9440,11 +9458,37 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca Otomatik ile';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Otomatik';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Mikrofonu kamera seçer';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefon mikrofonu';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kablolu';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, daha düşük kalitede kaydeder';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Tümünü sıfırla';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Kamerayı çevirdiğinde ya da kapattığında her şey otomatiğe döner.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Kamerayı çevirdiğinde ya da kapattığında pozlama, odak ve beyaz dengesi otomatiğe döner.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Sabitleme';

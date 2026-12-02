@@ -3,9 +3,11 @@
 
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraLensMetadata,
         CameraPictureCapabilities,
         CameraPictureSettings,
+        DeviceGravity,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -281,4 +283,42 @@ abstract interface class DualCameraCapture {
   /// Hands over the second camera's file of the take the last stop or
   /// auto-stop returned, once. Null for a single-camera take.
   VideoRecordingResult? takeSecondaryRecording();
+}
+
+/// A camera service that reads the device's motion sensors for the
+/// viewfinder level.
+///
+/// Optional, like [DualCameraCapture]: a service without it shows no level.
+abstract interface class CameraLevelSensor {
+  /// Whether the device has the motion sensors [gravityUpdates] reads.
+  bool get isLevelSupported;
+
+  /// The direction of gravity relative to the screen, about 30 times a
+  /// second while listened to.
+  Stream<DeviceGravity> get gravityUpdates;
+}
+
+/// A camera service whose cameras can brighten dark scenes on their own.
+///
+/// Optional, like [DualCameraCapture]. Which camera can boost shows in
+/// [CameraPictureCapabilities.isLowLightBoostSupported].
+abstract interface class LowLightBoostControl {
+  /// Turns the low-light boost on or off. The camera keeps the choice for
+  /// every later lens, and a lens that cannot boost ignores it. Returns
+  /// true when the camera took the choice.
+  Future<bool> setLowLightBoostEnabled({required bool enabled});
+}
+
+/// A camera service that can record from a microphone the user chose.
+///
+/// Optional, like [DualCameraCapture]: a service without it records from
+/// the microphone the platform picks.
+abstract interface class AudioInputSelection {
+  /// The microphones connected right now that the camera can record from.
+  Future<List<CameraAudioInput>> getAudioInputs();
+
+  /// Records from the microphone with [id] from [getAudioInputs], or lets
+  /// the platform pick again with `null`. The camera keeps the choice until
+  /// it is initialized again. Returns true when the camera took it.
+  Future<bool> setAudioInput(String? id);
 }

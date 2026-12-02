@@ -2,10 +2,12 @@
 // ABOUTME: Handles native platform communication via Flutter method channels
 
 import 'package:divine_camera/divine_camera_platform_interface.dart';
+import 'package:divine_camera/src/models/camera_audio_input.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
 import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
 import 'package:divine_camera/src/models/camera_zoom_state.dart';
+import 'package:divine_camera/src/models/device_gravity.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
 import 'package:divine_camera/src/models/remote_record_trigger.dart';
@@ -27,6 +29,10 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   /// The method channel used to interact with the native platform.
   @visibleForTesting
   final methodChannel = const MethodChannel('divine_camera');
+
+  /// The event channel the motion sensors report gravity on.
+  @visibleForTesting
+  final gravityChannel = const EventChannel('divine_camera/gravity');
 
   /// Callback for when the native layer stops a recording on its own.
   void Function(VideoRecordingResult? result)? _onRecordingAutoStopped;
@@ -325,6 +331,36 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
   }
 
   @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async {
+    final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
+      'setLowLightBoostEnabled',
+      {'enabled': enabled},
+    );
+    if (result == null) return null;
+    return CameraState.fromMap(result);
+  }
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async {
+    final result = await methodChannel.invokeListMethod<dynamic>(
+      'getAudioInputs',
+    );
+    return [
+      for (final entry in result ?? const <dynamic>[])
+        ?CameraAudioInput.fromMap(entry as Map<dynamic, dynamic>),
+    ];
+  }
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    final result = await methodChannel.invokeMethod<bool>(
+      'setAudioInput',
+      {'id': id},
+    );
+    return result ?? false;
+  }
+
+  @override
   Future<CameraState> switchCamera(DivineCameraLens lens) async {
     final result = await methodChannel.invokeMapMethod<dynamic, dynamic>(
       'switchCamera',
@@ -480,5 +516,12 @@ class MethodChannelDivineCamera extends DivineCameraPlatform {
       {'enabled': enabled},
     );
     return result ?? false;
+  }
+
+  @override
+  Stream<DeviceGravity> gravityUpdates() {
+    return gravityChannel.receiveBroadcastStream().map(
+      (event) => DeviceGravity.fromList(event as List<dynamic>),
+    );
   }
 }

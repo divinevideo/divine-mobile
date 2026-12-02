@@ -281,6 +281,92 @@ void main() {
       ]);
     });
 
+    test(
+      'setLowLightBoostEnabled sends the choice and reads the state',
+      () async {
+        Map<dynamic, dynamic>? sentArgs;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (methodCall) async {
+              if (methodCall.method == 'setLowLightBoostEnabled') {
+                sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+                return {
+                  'isInitialized': true,
+                  'isLowLightBoostSupported': true,
+                };
+              }
+              return null;
+            });
+
+        final state = await platform.setLowLightBoostEnabled(enabled: true);
+
+        expect(sentArgs, {'enabled': true});
+        expect(state?.pictureCapabilities.isLowLightBoostSupported, isTrue);
+      },
+    );
+
+    test('getAudioInputs reads the microphones it knows', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'getAudioInputs') {
+              return [
+                {'id': 'builtIn', 'name': '', 'type': 'builtIn'},
+                {'id': 'car', 'name': 'Car', 'type': 'carAudio'},
+                {'id': 'bluetooth', 'name': 'Buds', 'type': 'bluetooth'},
+              ];
+            }
+            return null;
+          });
+
+      expect(await platform.getAudioInputs(), const [
+        CameraAudioInput(
+          id: 'builtIn',
+          name: '',
+          type: DivineAudioInputType.builtIn,
+        ),
+        CameraAudioInput(
+          id: 'bluetooth',
+          name: 'Buds',
+          type: DivineAudioInputType.bluetooth,
+        ),
+      ]);
+    });
+
+    test('getAudioInputs is empty when the platform lists none', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.getAudioInputs(), isEmpty);
+    });
+
+    test('setAudioInput sends the chosen id', () async {
+      Map<dynamic, dynamic>? sentArgs;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async {
+            if (methodCall.method == 'setAudioInput') {
+              sentArgs = methodCall.arguments as Map<dynamic, dynamic>?;
+              return true;
+            }
+            return null;
+          });
+
+      expect(await platform.setAudioInput('usb'), isTrue);
+      expect(sentArgs, {'id': 'usb'});
+    });
+
+    test('setAudioInput reads no answer as not applied', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.setAudioInput(null), isFalse);
+    });
+
+    test('setLowLightBoostEnabled returns null without a camera', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      expect(await platform.setLowLightBoostEnabled(enabled: false), isNull);
+    });
+
     test('setPictureSettings returns null when nothing applied', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (methodCall) async => null);
@@ -1077,6 +1163,54 @@ void main() {
 
     test('ignores a call with null arguments without throwing', () async {
       await expectLater(dispatchNativeLog(null), completes);
+    });
+  });
+
+  group('MethodChannelDivineCamera gravityUpdates', () {
+    const gravityChannel = EventChannel('divine_camera/gravity');
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(gravityChannel, null);
+    });
+
+    test('maps each [x, y, z] event to a $DeviceGravity', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            gravityChannel,
+            MockStreamHandler.inline(
+              onListen: (_, events) {
+                events
+                  ..success([0.0, -1.0, 0.0])
+                  ..success([0.5, -0.5, 0.7])
+                  ..endOfStream();
+              },
+            ),
+          );
+
+      final readings = await MethodChannelDivineCamera()
+          .gravityUpdates()
+          .toList();
+
+      expect(readings, [
+        const DeviceGravity(x: 0, y: -1, z: 0),
+        const DeviceGravity(x: 0.5, y: -0.5, z: 0.7),
+      ]);
+    });
+
+    test('reports a missing sensor as an error', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockStreamHandler(
+            gravityChannel,
+            MockStreamHandler.inline(
+              onListen: (_, events) => events.error(code: 'unavailable'),
+            ),
+          );
+
+      await expectLater(
+        MethodChannelDivineCamera().gravityUpdates(),
+        emitsError(isA<PlatformException>()),
+      );
     });
   });
 }

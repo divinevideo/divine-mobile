@@ -118,8 +118,17 @@ private val LISTENING_ONLY_TYPES = setOf(
 internal fun audioSourceForInputDeviceTypes(
     types: IntArray,
     preferUnprocessedAudio: Boolean = false,
-    unprocessedSourceSupported: Boolean = false
+    unprocessedSourceSupported: Boolean = false,
+    preferredInput: String? = null
 ): Int {
+    if (preferredInput != null && preferredInput in audioInputKinds(types)) {
+        return audioSourceForPreferredInput(
+            preferredInput,
+            types,
+            preferUnprocessedAudio,
+            unprocessedSourceSupported
+        )
+    }
     val captured = MIC_FAMILY_DEVICE_PRIORITY.firstOrNull { it in types }
     if (captured != null && captured in LISTENING_ONLY_TYPES) {
         return AudioSpec.SOURCE_AUTO
@@ -167,4 +176,96 @@ internal fun audioSourceName(source: Int): String = when (source) {
     MediaRecorder.AudioSource.VOICE_RECOGNITION -> "VOICE_RECOGNITION"
     MediaRecorder.AudioSource.UNPROCESSED -> "UNPROCESSED"
     else -> "SOURCE_$source"
+}
+
+/** The phone's own microphone, in the microphone picker. */
+internal const val AUDIO_INPUT_BUILT_IN = "builtIn"
+
+/** A microphone on the headphone jack, in the microphone picker. */
+internal const val AUDIO_INPUT_WIRED = "wired"
+
+/** A USB microphone or receiver, in the microphone picker. */
+internal const val AUDIO_INPUT_USB = "usb"
+
+/** A Bluetooth headset, classic (SCO) or LE Audio, in the microphone picker. */
+internal const val AUDIO_INPUT_BLUETOOTH = "bluetooth"
+
+/**
+ * The picker kind of an input device [type], or null for one it does not
+ * offer (telephony, remote submix, FM tuner...).
+ *
+ * The picker offers kinds rather than devices because a source is all
+ * CameraX lets us choose (see [audioSourceForPreferredInput]): there is no
+ * way to tell two USB microphones apart through it.
+ */
+internal fun audioInputKind(type: Int): String? = when (type) {
+    AudioDeviceInfo.TYPE_BUILTIN_MIC -> AUDIO_INPUT_BUILT_IN
+    AudioDeviceInfo.TYPE_WIRED_HEADSET -> AUDIO_INPUT_WIRED
+    AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> AUDIO_INPUT_USB
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_BLE_HEADSET -> AUDIO_INPUT_BLUETOOTH
+    else -> null
+}
+
+/**
+ * The kinds of microphone connected, in the order the picker lists them: the
+ * phone's own first, then what was plugged or paired.
+ */
+internal fun audioInputKinds(types: IntArray): List<String> {
+    val present = types.asList().mapNotNull(::audioInputKind).toSet()
+    return listOf(
+        AUDIO_INPUT_BUILT_IN,
+        AUDIO_INPUT_WIRED,
+        AUDIO_INPUT_USB,
+        AUDIO_INPUT_BLUETOOTH
+    ).filter { it in present }
+}
+
+/**
+ * Whether choosing Bluetooth needs a SCO link: a classic headset is
+ * connected and no LE Audio one, which the MIC family reaches by itself.
+ */
+internal fun needsBluetoothScoLink(types: IntArray): Boolean =
+    AudioDeviceInfo.TYPE_BLUETOOTH_SCO in types &&
+        AudioDeviceInfo.TYPE_BLE_HEADSET !in types
+
+/**
+ * The source that records from the [preferred] kind of microphone, which is
+ * connected.
+ *
+ * - **Built-in**: `CAMCORDER` is the only source that never routes to a
+ *   headset, so it is the one way to keep a connected external microphone
+ *   out. With nothing external connected, Music mode keeps its source,
+ *   since every source then records from the built-in microphone.
+ * - **Wired, USB, Bluetooth**: the MIC family, ranked wired headset, USB
+ *   headset, USB device, LE Audio headset, built-in. A classic Bluetooth
+ *   headset is reached through the SCO link the controller opens, which
+ *   the audio policy puts ahead of that list. With two external kinds
+ *   connected, the one ranked higher is recorded: a source cannot pick
+ *   between them.
+ */
+internal fun audioSourceForPreferredInput(
+    preferred: String,
+    types: IntArray,
+    preferUnprocessedAudio: Boolean,
+    unprocessedSourceSupported: Boolean
+): Int {
+    val processedOrNot = when {
+        preferUnprocessedAudio && unprocessedSourceSupported ->
+            MediaRecorder.AudioSource.UNPROCESSED
+        preferUnprocessedAudio -> MediaRecorder.AudioSource.VOICE_RECOGNITION
+        else -> null
+    }
+    if (preferred == AUDIO_INPUT_BUILT_IN) {
+        // A classic Bluetooth headset is not in the MIC family's list, so
+        // only these would pull a Music mode source off the built-in mic.
+        val reachedByMicFamily = types.any {
+            it != AudioDeviceInfo.TYPE_BUILTIN_MIC && it in MIC_FAMILY_DEVICE_PRIORITY
+        }
+        return if (reachedByMicFamily) {
+            AudioSpec.SOURCE_AUTO
+        } else {
+            processedOrNot ?: AudioSpec.SOURCE_AUTO
+        }
+    }
+    return processedOrNot ?: MediaRecorder.AudioSource.MIC
 }

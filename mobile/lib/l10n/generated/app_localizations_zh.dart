@@ -8909,6 +8909,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '相机设置';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水平仪';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint => '显示一条线，相机摆正时会变成绿色';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '曝光';
 
   @override
@@ -8919,6 +8928,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '让每段片段的亮度保持一致';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '弱光增强';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '对焦';
@@ -8961,10 +8976,35 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅在自动模式下可用';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自动';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint => '由相机选择麦克风';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '手机麦克风';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有线';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '蓝牙';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '蓝牙，录音质量较低';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '全部重置';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => '翻转或关闭相机后，所有设置都会恢复为自动。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '翻转或关闭相机后，曝光、对焦和白平衡会恢复为自动。';
 
   @override
   String get videoRecorderStabilizationLabel => '防抖';

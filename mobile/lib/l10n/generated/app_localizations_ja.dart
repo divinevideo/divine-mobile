@@ -8999,6 +8999,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'カメラ設定';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水準器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'カメラがまっすぐになると緑色に変わる線を表示します';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '露出';
 
   @override
@@ -9009,6 +9019,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => 'クリップ間で明るさを一定に保ちます';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '低照度ブースト';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
@@ -9052,10 +9069,36 @@ class AppLocalizationsJa extends AppLocalizations {
       '自動のときのみ使えます';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自動';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'カメラがマイクを選びます';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'スマホのマイク';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有線';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'Bluetooth（録音品質が下がります）';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'すべてリセット';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => 'カメラを反転するか閉じると、すべて自動に戻ります。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'カメラを反転するか閉じると、露出・フォーカス・ホワイトバランスは自動に戻ります。';
 
   @override
   String get videoRecorderStabilizationLabel => '手ぶれ補正';

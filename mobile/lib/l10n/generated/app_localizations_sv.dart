@@ -9466,6 +9466,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamerainställningar';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Visar en linje som blir grön när kameran är rak';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exponering';
 
   @override
@@ -9477,6 +9487,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Håller ljusstyrkan lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Svagljusförstärkning';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Gör mörka scener ljusare, men videon kan hacka där';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9522,11 +9539,37 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bara med Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatiskt';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kameran väljer mikrofonen';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefonens mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Sladd';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, spelar in med lägre kvalitet';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Återställ allt';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Allt går tillbaka till auto när du vänder kameran eller stänger den.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Exponering, fokus och vitbalans går tillbaka till auto när du vänder kameran eller stänger den.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisering';

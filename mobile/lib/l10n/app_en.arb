@@ -7052,6 +7052,18 @@
   "@videoRecorderCameraSettingsTitle": {
     "description": "Title of the camera settings page, which lies over the live camera in the recorder."
   },
+  "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
+  "@videoRecorderCameraSettingsViewfinderSection": {
+    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsLevelLabel": "Level",
+  "@videoRecorderCameraSettingsLevelLabel": {
+    "description": "Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app."
+  },
+  "videoRecorderCameraSettingsLevelHint": "Shows a line that turns green when the camera is straight",
+  "@videoRecorderCameraSettingsLevelHint": {
+    "description": "Supporting line under the level switch."
+  },
   "videoRecorderCameraSettingsExposureSection": "Exposure",
   "@videoRecorderCameraSettingsExposureSection": {
     "description": "Section header on the camera settings page above the brightness slider and the exposure lock."
@@ -7067,6 +7079,14 @@
   "videoRecorderCameraSettingsExposureLockHint": "Keeps the brightness the same from clip to clip",
   "@videoRecorderCameraSettingsExposureLockHint": {
     "description": "Supporting line under the exposure lock switch. A Divine video is made of several short clips."
+  },
+  "videoRecorderCameraSettingsLowLightLabel": "Low-light boost",
+  "@videoRecorderCameraSettingsLowLightLabel": {
+    "description": "Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it."
+  },
+  "videoRecorderCameraSettingsLowLightHint": "Brightens dark scenes, but video can look choppier there",
+  "@videoRecorderCameraSettingsLowLightHint": {
+    "description": "Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene."
   },
   "videoRecorderCameraSettingsFocusSection": "Focus",
   "@videoRecorderCameraSettingsFocusSection": {
@@ -7120,13 +7140,45 @@
   "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
     "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
   },
+  "videoRecorderCameraSettingsMicrophoneSection": "Microphone",
+  "@videoRecorderCameraSettingsMicrophoneSection": {
+    "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomatic": "Automatic",
+  "@videoRecorderCameraSettingsMicrophoneAutomatic": {
+    "description": "First choice in the microphone list on the camera settings page: the camera picks the microphone itself."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomaticHint": "The camera picks the mic",
+  "@videoRecorderCameraSettingsMicrophoneAutomaticHint": {
+    "description": "Supporting line under the Automatic choice in the microphone list."
+  },
+  "videoRecorderMicrophoneBuiltIn": "Phone microphone",
+  "@videoRecorderMicrophoneBuiltIn": {
+    "description": "Name of the phone's own microphone in the microphone list on the camera settings page."
+  },
+  "videoRecorderMicrophoneWired": "Wired",
+  "@videoRecorderMicrophoneWired": {
+    "description": "Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneUsb": "USB",
+  "@videoRecorderMicrophoneUsb": {
+    "description": "Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneBluetooth": "Bluetooth",
+  "@videoRecorderMicrophoneBluetooth": {
+    "description": "Name of a Bluetooth headset in the microphone list when it has no name of its own."
+  },
+  "videoRecorderMicrophoneBluetoothHint": "Bluetooth, records at lower quality",
+  "@videoRecorderMicrophoneBluetoothHint": {
+    "description": "Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality."
+  },
   "videoRecorderCameraSettingsResetLabel": "Reset all",
   "@videoRecorderCameraSettingsResetLabel": {
-    "description": "Button at the end of the camera settings page that puts every value back to automatic."
+    "description": "Button at the end of the camera settings page that puts every value on the page back to its default."
   },
-  "videoRecorderCameraSettingsFootnote": "Everything goes back to auto when you flip the camera or close the recorder.",
-  "@videoRecorderCameraSettingsFootnote": {
-    "description": "Note at the end of the camera settings page: the values are not kept."
+  "videoRecorderCameraSettingsPictureFootnote": "Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.",
+  "@videoRecorderCameraSettingsPictureFootnote": {
+    "description": "Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are."
   },
   "videoRecorderStabilizationLabel": "Stabilization",
   "videoRecorderStabilizationModeOff": "Off",

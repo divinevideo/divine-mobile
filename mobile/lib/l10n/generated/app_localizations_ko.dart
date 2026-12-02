@@ -9018,6 +9018,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '카메라 설정';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '뷰파인더';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '수평계';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      '카메라가 수평이 되면 초록색으로 바뀌는 선을 보여줘요';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '노출';
 
   @override
@@ -9028,6 +9038,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '클립마다 밝기를 똑같이 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '저조도 부스트';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
@@ -9071,11 +9088,36 @@ class AppLocalizationsKo extends AppLocalizations {
       '자동일 때만 사용할 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      '카메라가 마이크를 골라요';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '휴대폰 마이크';
+
+  @override
+  String get videoRecorderMicrophoneWired => '유선';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '블루투스';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '블루투스, 낮은 품질로 녹음돼요';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '모두 초기화';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      '카메라를 뒤집거나 닫으면 모두 자동으로 돌아가요.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '카메라를 뒤집거나 닫으면 노출, 초점, 화이트 밸런스가 자동으로 돌아가요.';
 
   @override
   String get videoRecorderStabilizationLabel => '흔들림 보정';
