@@ -198,5 +198,42 @@ void main() {
         );
       },
     );
+
+    test(
+      'does not revive the retired login when the same account signs back in',
+      () async {
+        when(() => auth.currentIdentity).thenReturn(null);
+        when(() => auth.currentPublicKeyHex).thenReturn(null);
+        final container = createContainer()..read(nostrServiceProvider);
+        await pumpEventQueue();
+
+        final firstIdentity = identity(pubkeyA);
+        when(() => auth.currentIdentity).thenReturn(firstIdentity);
+        when(() => auth.currentPublicKeyHex).thenReturn(pubkeyA);
+        authStream.add(AuthState.authenticated);
+        await pumpEventQueue();
+        final retiredLogin = container.read(nostrServiceProvider);
+
+        when(() => auth.currentIdentity).thenReturn(null);
+        when(() => auth.currentPublicKeyHex).thenReturn(null);
+        authStream.add(AuthState.unauthenticated);
+        await pumpEventQueue();
+
+        // Sign-out disposed the first identity's keys; this one is fresh.
+        final freshIdentity = identity(pubkeyA);
+        when(() => auth.currentIdentity).thenReturn(freshIdentity);
+        when(() => auth.currentPublicKeyHex).thenReturn(pubkeyA);
+        authStream.add(AuthState.authenticated);
+        await pumpEventQueue();
+
+        dialling.complete();
+        await pumpEventQueue();
+
+        final session = container.read(nostrSessionProvider);
+        expect(session.isReadyForActiveClient, isTrue);
+        expect(session.client, same(container.read(nostrServiceProvider)));
+        expect(session.client, isNot(same(retiredLogin)));
+      },
+    );
   });
 }

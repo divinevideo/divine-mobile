@@ -589,8 +589,9 @@ class NostrService extends _$NostrService {
   ///
   /// The queued handler may sit behind a login still dialling relays, and
   /// readers decide "is this mine" from [NostrSessionReadiness.signedInPubkey]
-  /// in the meantime. That login cannot mark the session ready afterwards:
-  /// [_isCurrentClientForPubkey] requires the identity to still match.
+  /// in the meantime. Bumping the generation stops that login marking the
+  /// session ready, and clearing the coalescing pubkeys makes the queued
+  /// handler build a new client even if the same account signs back in.
   void _withdrawOwnerOnIdentityLoss() {
     if (ref.read(authServiceProvider).currentIdentity != null) return;
     final owner = ref.read(nostrSessionProvider).signedInPubkey;
@@ -598,6 +599,11 @@ class NostrService extends _$NostrService {
     ref
         .read(nostrSessionProvider.notifier)
         .update(NostrSessionReadiness.tearingDown(pubkey: owner));
+    _invalidateClientGeneration();
+    _initializationRetryTimer?.cancel();
+    _initializationRetryTimer = null;
+    _lastPubkey = null;
+    _pendingPubkey = null;
   }
 
   void _enqueueClientLifecycleMutation(Future<void> Function() mutation) {
