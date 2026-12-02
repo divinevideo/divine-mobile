@@ -2309,6 +2309,98 @@ void main() {
         },
       );
 
+      test(
+        'replays a report that arrived during an in-flight confirmation once '
+        'that confirmation keeps the video',
+        () async {
+          final firstCheck = Completer<FeedUnavailability>();
+          var calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      calls++;
+                      return calls == 1
+                          ? firstCheck.future
+                          : FeedUnavailability.persistent;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          // A new failure streak is reported while the first check runs.
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'));
+          await pumpEventQueue();
+          expect(calls, equals(1));
+
+          firstCheck.complete(FeedUnavailability.none);
+          await pumpEventQueue();
+
+          expect(calls, equals(2));
+          expect(
+            bloc.state.videos.map((v) => v.id).toList(),
+            equals(['video1']),
+          );
+          expect(bloc.state.removedVideoIds, equals({'video2'}));
+        },
+      );
+
+      test(
+        'does not replay a report once the in-flight confirmation removes '
+        'the video',
+        () async {
+          final firstCheck = Completer<FeedUnavailability>();
+          var calls = 0;
+          final bloc =
+              createBloc(
+                onRemoveVideo: (_) {},
+                confirmVideoUnavailable:
+                    ({
+                      required videoId,
+                      required videoUrl,
+                      explicitSha256,
+                    }) async {
+                      calls++;
+                      return firstCheck.future;
+                    },
+              )..emit(
+                FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: [
+                    createTestVideo('video1'),
+                    createTestVideo('video2'),
+                  ],
+                ),
+              );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const FullscreenFeedVideoUnavailable('video2'))
+            ..add(const FullscreenFeedVideoUnavailable('video2'));
+          await pumpEventQueue();
+
+          firstCheck.complete(FeedUnavailability.persistent);
+          await pumpEventQueue();
+
+          expect(calls, equals(1));
+          expect(bloc.state.removedVideoIds, equals({'video2'}));
+        },
+      );
+
       blocTest<FullscreenFeedBloc, FullscreenFeedState>(
         'session-only confirmation removes without persisting',
         build: () => createBloc(

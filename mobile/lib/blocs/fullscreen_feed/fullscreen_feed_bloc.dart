@@ -13,6 +13,7 @@ import 'package:feed_tuning_repository/feed_tuning_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/utils/video_identity.dart';
@@ -661,6 +662,12 @@ class FullscreenFeedBloc
   /// distinct videos (e.g. active vs. preloaded) to confirm independently.
   final Set<String> _confirmingUnavailableIds = {};
 
+  /// Video IDs reported unavailable again while a confirmation for them was
+  /// already in flight. The newer report may follow a recovery or a guard
+  /// change, so it is replayed once the in-flight check settles without
+  /// removing the video.
+  final Set<String> _unavailableRecheckIds = {};
+
   /// Handle a player-reported unavailable video.
   ///
   /// Confirms the asset is safe to prune before permanently removing it.
@@ -672,7 +679,10 @@ class FullscreenFeedBloc
   ) async {
     final videoId = event.videoId;
     if (state.removedVideoIds.contains(videoId)) return;
-    if (!_confirmingUnavailableIds.add(videoId)) return;
+    if (!_confirmingUnavailableIds.add(videoId)) {
+      _unavailableRecheckIds.add(videoId);
+      return;
+    }
 
     try {
       // Find the video in the current list (may have been pruned already).
@@ -762,6 +772,10 @@ class FullscreenFeedBloc
       );
     } finally {
       _confirmingUnavailableIds.remove(videoId);
+      if (_unavailableRecheckIds.remove(videoId) &&
+          !state.removedVideoIds.contains(videoId)) {
+        addIfOpen(FullscreenFeedVideoUnavailable(videoId));
+      }
     }
   }
 
