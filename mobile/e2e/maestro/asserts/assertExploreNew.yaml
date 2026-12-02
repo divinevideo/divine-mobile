@@ -1,6 +1,6 @@
 appId: co.openvine.app.staging
 ---
-# Assert we have landed on Explore with the New tab available.
+# Assert we have landed on Explore with the Latest tab available.
 
 # Wait on the search field, not on the bottom-nav explore_tab: that button
 # is present on every screen, so waiting for it proves nothing and lets the
@@ -17,22 +17,8 @@ appId: co.openvine.app.staging
 - assertVisible:
     id: "explore_tab"
 
-# The New tab, by label only.
-#
-# This deliberately does NOT assert "Tab 2 of 5". The explore tab set is
-# built at runtime from ExploreTabsState and renders 4, 6 or 7 tabs
-# depending on funnelcakeAvailableProvider, so any "Tab N of M" selector
-# encodes a configuration rather than a behaviour and breaks on the ones it
-# does not describe.
-#
-# The trailing .* is load-bearing: TabBar exposes each tab as the compound
-# accessibility label "New\nTab 2 of 6", and Maestro matches the whole
-# label, so a bare "New" does not match. The original file encoded the
-# count ("Tab 2 of 5") for this reason -- the prefix keeps the match without
-# pinning a configuration.
-#
-# Known limitation: this proves the tab is present, not that it is
-# selected. Maestro cannot read the semantics `selected` flag, and the tab
-# bar exposes no per-tab identifier to key on.
+# Match the tab's stable identifier across locales and tab configurations.
+# This checks that Latest is available. Maestro cannot read the selected
+# semantics flag to check which tab is active.
 - assertVisible:
-    text: "New.*"
+    id: "explore_latest_tab"

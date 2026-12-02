@@ -10,6 +10,9 @@ class BuildConfiguration {
       'PARENT_CONSENT_DELIVERY_VERIFIED',
     ),
     this.songCatalogConfigured = SongCatalogConfig.isConfigured,
+    this.newDivinersBackendVerified = const bool.fromEnvironment(
+      'NEW_DIVINERS_BACKEND_VERIFIED',
+    ),
   });
 
   /// Enabled only in builds targeting a verified consent deployment.
@@ -17,6 +20,9 @@ class BuildConfiguration {
 
   /// Whether this build carries the developer token the song catalog needs.
   final bool songCatalogConfigured;
+
+  /// This build targets Funnelcake endpoints verified to apply `creators=new`.
+  final bool newDivinersBackendVerified;
 
   /// Get the default value for a feature flag from environment variables
   bool getDefault(FeatureFlag flag) {

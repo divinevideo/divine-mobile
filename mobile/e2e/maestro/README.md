@@ -608,10 +608,9 @@ Four traps worth knowing:
   next/delete assertions rely on. A control that is only wrapped in
   `IgnorePointer` stays in the tree and will happily satisfy `assertVisible`
   while being untappable.
-- **`TabBar` composes a compound label.** A tab reads as `"New\nTab 2 of 6"`,
-  and Maestro matches the whole label, so a bare `New` does not match. Use a
-  prefix (`New.*`) or the tab's identifier — never the `Tab N of M` count,
-  which varies with feature flags and with whose profile you are on.
+- **`TabBar` adds the tab position to the label.** Target a stable identifier
+  such as `explore_latest_tab`. The spoken tab count varies with feature
+  flags and whose profile you are on.
 - **`env` is read-only inside `evalScript`.** Write to `output.*` and read it
   back as `${output.NAME}`; `${NAME}` still resolves to the `env` default.
   An empty default is worse than a wrong one: an empty pattern matches an

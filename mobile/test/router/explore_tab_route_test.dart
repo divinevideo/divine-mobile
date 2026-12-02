@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -404,13 +405,12 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // With Classics, ForYou, and Apps disabled, the tab order is:
-        // latest(0), new(1), popular(2), categories(3), lists(4), badges(5).
+        // A default build has no New Diviners tab before Popular.
         final tabBar = tester.widget<TabBar>(find.byType(TabBar));
         expect(
           tabBar.controller?.index,
-          equals(2),
-          reason: 'Popular tab should be selected at index 2',
+          equals(1),
+          reason: 'Popular follows Latest on a default build',
         );
       },
     );
@@ -427,6 +427,9 @@ void main() {
               (ref) => Stream.value(ExploreScreen.pathForTab('new')),
             ),
             exploreTabVideosProvider.overrideWith((ref) => null),
+            buildConfigurationProvider.overrideWithValue(
+              const BuildConfiguration(newDivinersBackendVerified: true),
+            ),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),
             curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
@@ -465,6 +468,9 @@ void main() {
                 (ref) => Stream.value(ExploreScreen.pathForTab('new')),
               ),
               exploreTabVideosProvider.overrideWith((ref) => null),
+              buildConfigurationProvider.overrideWithValue(
+                const BuildConfiguration(newDivinersBackendVerified: true),
+              ),
               funnelcakeAvailableProvider.overrideWith(
                 () => _ReloadingFunnelcakeAvailable(availabilityRecheck.future),
               ),

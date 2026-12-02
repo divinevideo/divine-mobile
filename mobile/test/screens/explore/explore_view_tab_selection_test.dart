@@ -15,8 +15,10 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/blocs/featured_tabs/featured_tabs_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/routing/notification_tap_target.dart';
@@ -49,8 +51,12 @@ class _FakeAppForeground extends AppForeground {
 }
 
 class _FakeFunnelcakeAvailable extends FunnelcakeAvailable {
+  _FakeFunnelcakeAvailable(this.available);
+
+  final bool available;
+
   @override
-  Future<bool> build() async => false;
+  Future<bool> build() async => available;
 }
 
 class _MockCuratedListService extends Mock implements CuratedListService {}
@@ -230,6 +236,8 @@ void main() {
     String? requiredFeaturedFeedId,
     GoRouter? router,
     bool classicsAvailable = false,
+    bool funnelcakeAvailable = false,
+    BuildConfiguration? buildConfiguration,
     bool settle = true,
     FeaturedTabAudience audience = FeaturedTabAudience.unverified,
   }) async {
@@ -253,8 +261,10 @@ void main() {
             (ref) => _stubbedPeopleRepository(),
           ),
           funnelcakeAvailableProvider.overrideWith(
-            _FakeFunnelcakeAvailable.new,
+            () => _FakeFunnelcakeAvailable(funnelcakeAvailable),
           ),
+          if (buildConfiguration != null)
+            buildConfigurationProvider.overrideWithValue(buildConfiguration),
           isFeatureEnabledProvider(
             FeatureFlag.integratedApps,
           ).overrideWithValue(false),
@@ -599,6 +609,65 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(selectedTabName(tester), equals(chosen));
+    });
+  });
+
+  group('Explore New Diviners rollout', () {
+    testWidgets('opens Latest from a New Diviners link on a default build', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        await pumpExplore(
+          tester,
+          repository: _StagedFeaturedTabsRepository(),
+          funnelcakeAvailable: true,
+          initialTabName: exploreNewTabName,
+          initialTabSlug: exploreNewTabName,
+        );
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.exploreLatestTab),
+          findsOneWidget,
+        );
+        expect(find.text(_l10n.exploreTabNewDiviners), findsNothing);
+        expect(selectedTabName(tester), exploreLatestTabName);
+      } finally {
+        semantics.dispose();
+      }
+    });
+
+    testWidgets('opens New Diviners from its link on a verified build', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        funnelcakeAvailable: true,
+        buildConfiguration: const BuildConfiguration(
+          newDivinersBackendVerified: true,
+        ),
+        initialTabName: exploreNewTabName,
+        initialTabSlug: exploreNewTabName,
+      );
+
+      expect(find.text(_l10n.exploreTabNewDiviners), findsOneWidget);
+      expect(selectedTabName(tester), exploreNewTabName);
+    });
+
+    testWidgets('keeps New Diviners hidden when Funnelcake is unavailable', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        buildConfiguration: const BuildConfiguration(
+          newDivinersBackendVerified: true,
+        ),
+      );
+
+      expect(find.text(_l10n.exploreTabNewDiviners), findsNothing);
+      expect(selectedTabName(tester), exploreLatestTabName);
     });
   });
 

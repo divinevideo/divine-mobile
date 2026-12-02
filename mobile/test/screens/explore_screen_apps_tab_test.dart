@@ -1,3 +1,4 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -162,9 +163,13 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      // Popular follows Latest and New.
-      final tabBar = tester.widget<TabBar>(find.byType(TabBar));
-      expect(tabBar.controller?.index, 2);
+      final tabBarFinder = find.byType(TabBar);
+      final selectedIndex = tester
+          .widget<TabBar>(tabBarFinder)
+          .controller!
+          .index;
+      final tabs = tester.element(tabBarFinder).read<ExploreTabsCubit>().state;
+      expect(tabs.nameForIndex(selectedIndex), explorePopularTabName);
     });
   });
 

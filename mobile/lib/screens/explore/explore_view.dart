@@ -290,12 +290,15 @@ class _ExploreViewState extends ConsumerState<ExploreView>
   Widget build(BuildContext context) {
     ref.watch(exploreTabVideoUpdateListenerProvider);
 
-    // Keep Classics and New Diviners in the tab list while their last
-    // availability is rechecked.
+    // Keep optional tabs in the list while their last availability is
+    // rechecked.
     final classicsAvailable =
         ref.watch(classicVinesAvailableProvider).value ?? false;
+    // Older Funnelcake deployments serve the regular recent feed for
+    // creators=new. Only builds targeting a verified deployment can show it.
     final newCreatorsAvailable =
-        ref.watch(funnelcakeAvailableProvider).value ?? false;
+        ref.watch(buildConfigurationProvider).newDivinersBackendVerified &&
+        (ref.watch(funnelcakeAvailableProvider).value ?? false);
     final forYouAvailable = ref.watch(forYouAvailableProvider);
     final appsAvailable =
         nostrAppsSandboxSupported &&
