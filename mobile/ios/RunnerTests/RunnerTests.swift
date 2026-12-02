@@ -3013,11 +3013,11 @@ final class ShaderVideoEffectTests: XCTestCase {
   func testShatteredGlassDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, center: [Double], size: Double, beat: Int)] = [
       (1.0, [0.5, 0.5], 1, 0), (0.45, [0.5, 0.5], 1, 0), (0.8, [0.3, 0.7], 1.6, 0),
-      (1.0, [0.6, 0.4], 0.5, 2),
+      (1.0, [0.6, 0.4], 0.5, 2), (1.0, [0.5, 0.5], 2, 3),
     ]
     for (intensity, center, size, beat) in cases {
       // On the beat, right as the beat'th beat hits.
-      let beats: [Int64] = [0, 1_000_000, 2_000_000]
+      let beats: [Int64] = [0, 1_000_000, 2_000_000, 3_000_000]
       var params: [String: Any] = [
         "intensity": intensity, "centerX": center[0], "centerY": center[1], "size": size,
       ]
@@ -4938,19 +4938,25 @@ final class ShaderVideoEffectTests: XCTestCase {
         let cut: Double = hash2(wrap(j) + seed, i + 31 + seed).0
         let id: Point = (wrap(j) + seed, i + seed)
         let half: Point = (id.x + 0.5, id.y + 0.5)
-        if cut < 0.4 {
-          if inside(qa, qb, qc) {
-            (found, k, shard) = (true, [qa, qb, qc, qc], id)
-          } else if inside(qa, qc, qd) {
-            (found, k, shard) = (true, [qa, qc, qd, qd], half)
+        let acOk = i < 0.5 || side(qa, qb, qc) * side(qa, qc, qd) > 0
+        let bdOk = i < 0.5 || side(qa, qb, qd) * side(qb, qc, qd) > 0
+        if cut < 0.8 {
+          if (cut < 0.4 && acOk) || (cut >= 0.4 && !bdOk) {
+            if inside(qa, qb, qc) {
+              (found, k, shard) = (true, [qa, qb, qc, qc], id)
+            } else if inside(qa, qc, qd) {
+              (found, k, shard) = (true, [qa, qc, qd, qd], half)
+            }
+          } else {
+            if inside(qa, qb, qd) {
+              (found, k, shard) = (true, [qa, qb, qd, qd], id)
+            } else if inside(qb, qc, qd) {
+              (found, k, shard) = (true, [qb, qc, qd, qd], half)
+            }
           }
-        } else if cut < 0.8 {
-          if inside(qa, qb, qd) {
-            (found, k, shard) = (true, [qa, qb, qd, qd], id)
-          } else if inside(qb, qc, qd) {
-            (found, k, shard) = (true, [qb, qc, qd, qd], half)
-          }
-        } else if inside(qa, qb, qc) || inside(qa, qc, qd) {
+        } else if acOk ? (inside(qa, qb, qc) || inside(qa, qc, qd))
+          : (inside(qa, qb, qd) || inside(qb, qc, qd))
+        {
           (found, k, shard) = (true, [qa, qb, qc, qd], id)
         }
       }

@@ -166,39 +166,47 @@ final class ShatteredGlassVideoEffect: ShaderVideoEffect {
             float w = j - uCells * floor(j / uCells);
             float cut = hash2(float2(w, i + 31.0) + seed).x;
             float2 id = float2(w, i) + seed;
-            if (cut < 0.4) {
-              if (inside(qa, qb, qc, p)) {
-                found = true;
-                k0 = qa;
-                k1 = qb;
-                k2 = qc;
-                k3 = qc;
-                shard = id;
-              } else if (inside(qa, qc, qd, p)) {
-                found = true;
-                k0 = qa;
-                k1 = qc;
-                k2 = qd;
-                k3 = qd;
-                shard = id + 0.5;
+            bool acOk = i < 0.5 ||
+                sign(side(qa, qb, qc)) * sign(side(qa, qc, qd)) > 0.0;
+            bool bdOk = i < 0.5 ||
+                sign(side(qa, qb, qd)) * sign(side(qb, qc, qd)) > 0.0;
+            if (cut < 0.8) {
+              if ((cut < 0.4 && acOk) || (cut >= 0.4 && !bdOk)) {
+                if (inside(qa, qb, qc, p)) {
+                  found = true;
+                  k0 = qa;
+                  k1 = qb;
+                  k2 = qc;
+                  k3 = qc;
+                  shard = id;
+                } else if (inside(qa, qc, qd, p)) {
+                  found = true;
+                  k0 = qa;
+                  k1 = qc;
+                  k2 = qd;
+                  k3 = qd;
+                  shard = id + 0.5;
+                }
+              } else {
+                if (inside(qa, qb, qd, p)) {
+                  found = true;
+                  k0 = qa;
+                  k1 = qb;
+                  k2 = qd;
+                  k3 = qd;
+                  shard = id;
+                } else if (inside(qb, qc, qd, p)) {
+                  found = true;
+                  k0 = qb;
+                  k1 = qc;
+                  k2 = qd;
+                  k3 = qd;
+                  shard = id + 0.5;
+                }
               }
-            } else if (cut < 0.8) {
-              if (inside(qa, qb, qd, p)) {
-                found = true;
-                k0 = qa;
-                k1 = qb;
-                k2 = qd;
-                k3 = qd;
-                shard = id;
-              } else if (inside(qb, qc, qd, p)) {
-                found = true;
-                k0 = qb;
-                k1 = qc;
-                k2 = qd;
-                k3 = qd;
-                shard = id + 0.5;
-              }
-            } else if (inside(qa, qb, qc, p) || inside(qa, qc, qd, p)) {
+            } else if (acOk
+                ? (inside(qa, qb, qc, p) || inside(qa, qc, qd, p))
+                : (inside(qa, qb, qd, p) || inside(qb, qc, qd, p))) {
               found = true;
               k0 = qa;
               k1 = qb;
