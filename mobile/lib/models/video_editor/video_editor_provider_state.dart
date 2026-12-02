@@ -59,19 +59,7 @@ class VideoEditorProviderState {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     GlobalKey? deleteButtonKey,
-  }) : metadataLimitReached =
-           metadataLimitReached ||
-           exceedsMetadataByteLimit(
-             title: title,
-             description: description,
-             tags: _metadataTagsForLimit(
-               tags: tags,
-               stickerCredits: _resolveStickerCredits(
-                 editorEditingParameters: editorEditingParameters,
-                 editorStateHistory: editorStateHistory,
-               ),
-             ),
-           ),
+  }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
 
   /// Whether a long-running operation (e.g., export, processing) is in
@@ -175,8 +163,16 @@ class VideoEditorProviderState {
   /// When the post should go live (UTC), or null to post right away.
   final DateTime? scheduledAt;
 
-  /// Whether the 64KB metadata limit was reached during the last update.
-  final bool metadataLimitReached;
+  final bool _reportedMetadataLimitReached;
+
+  /// Whether the title, caption, and hashtags exceed the combined byte budget.
+  late final bool metadataLimitReached =
+      _reportedMetadataLimitReached ||
+      exceedsMetadataByteLimit(
+        title: title,
+        description: description,
+        tags: _metadataTagsForLimit(tags: tags, stickerCredits: stickerCredits),
+      );
 
   /// The final rendered clip after all editing and processing operations are
   /// complete.
@@ -223,7 +219,7 @@ class VideoEditorProviderState {
   /// time the editor handed over its layers (falling back to the persisted
   /// [editorStateHistory] when a restored draft has layers there but no
   /// completed [editorEditingParameters] yet).
-  SocialStickerCredits get stickerCredits => _resolveStickerCredits(
+  late final SocialStickerCredits stickerCredits = _resolveStickerCredits(
     editorEditingParameters: editorEditingParameters,
     editorStateHistory: editorStateHistory,
   );
@@ -449,21 +445,6 @@ class VideoEditorProviderState {
         editorStateHistory != null ||
         editorEditingParameters != null ||
         clearEditorEditingParameters;
-    final nextMetadataLimitReached =
-        metadataLimitReached ??
-        (metadataChanged
-            ? exceedsMetadataByteLimit(
-                title: nextTitle,
-                description: nextDescription,
-                tags: _metadataTagsForLimit(
-                  tags: nextTags,
-                  stickerCredits: _resolveStickerCredits(
-                    editorEditingParameters: nextEditorEditingParameters,
-                    editorStateHistory: nextEditorStateHistory,
-                  ),
-                ),
-              )
-            : this.metadataLimitReached);
     return VideoEditorProviderState(
       isProcessing: isProcessing ?? this.isProcessing,
       renderFailed: nextRenderFailed,
@@ -492,7 +473,9 @@ class VideoEditorProviderState {
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
-      metadataLimitReached: nextMetadataLimitReached,
+      metadataLimitReached:
+          metadataLimitReached ??
+          (!metadataChanged && _reportedMetadataLimitReached),
       finalRenderedClip: clearFinalRenderedClip
           ? null
           : (finalRenderedClip ?? this.finalRenderedClip),
