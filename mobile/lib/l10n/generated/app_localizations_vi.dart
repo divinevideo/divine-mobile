@@ -9761,6 +9761,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectLightning => 'Tia chớp';
 
   @override
+  String get videoEditorEffectLensFlare => 'Lóe sáng ống kính';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Đèn cảnh sát';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
@@ -10257,6 +10263,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Mực thứ hai';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Đèn bên trái';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Đèn bên phải';
 
   @override
   String get videoEditorEffectSettingColors => 'Màu sắc';

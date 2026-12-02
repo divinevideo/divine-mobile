@@ -35,6 +35,15 @@ abstract class ShaderVideoEffect(fragmentShader: String) :
      */
     protected abstract fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long)
 
+    /**
+     * Draws what the shader reads besides the frame, such as a search of the
+     * whole frame, before the shader runs on a frame [effectTimeUs] after the
+     * effect started; nothing by default. It may draw into framebuffers of its
+     * own, and binds the one it found, with its viewport, again before it
+     * returns.
+     */
+    protected open fun prepare(frameTexture: Int, width: Int, height: Int, effectTimeUs: Long) {}
+
     override fun render(frame: CustomVideoEffectFrame) {
         draw(frame.textureId, frame.width, frame.height, frame.effectTimeUs)
     }
@@ -56,6 +65,7 @@ abstract class ShaderVideoEffect(fragmentShader: String) :
     }
 
     private fun draw(frameTexture: Int, width: Int, height: Int, effectTimeUs: Long) {
+        prepare(frameTexture, width, height, effectTimeUs)
         shader.use()
         shader.setTexture("uFrame", frameTexture, 0)
         shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))

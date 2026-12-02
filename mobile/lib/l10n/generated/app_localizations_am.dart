@@ -9581,6 +9581,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectLightning => 'መብረቅ';
 
   @override
+  String get videoEditorEffectLensFlare => 'የሌንስ ነጸብራቅ';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'የፖሊስ መብራቶች';
+
+  @override
   String get videoEditorEffectSnow => 'በረዶ';
 
   @override
@@ -10075,6 +10081,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'ሁለተኛ ቀለም';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'የግራ መብራት';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'የቀኝ መብራት';
 
   @override
   String get videoEditorEffectSettingColors => 'ቀለሞች';

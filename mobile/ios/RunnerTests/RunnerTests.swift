@@ -2510,6 +2510,126 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertEqual(LightningStrikes.bolt(intensity: 0, sinceUs: 0), 0)
   }
 
+  func testLensFlareDrawsWhatTheAndroidShaderDraws() {
+    let warm = LensFlareVideoEffect.defaultColor
+    let cases: [(intensity: Double, color: Int64, size: Double, sensitivity: Double)] = [
+      (1.0, warm, 1, 0.5), (0.6, 0xFF80_C0FF, 1.6, 0.9), (0.9, warm, 0.6, 0.2),
+    ]
+    let light = lensFlareLight()
+    // The test frame is brightest in its top right corner, where its red and
+    // green both rise towards 1.
+    XCTAssertGreaterThan(light.x, 0.6 * Double(width))
+    XCTAssertGreaterThan(light.y, 0.6 * Double(height))
+    for (intensity, color, size, sensitivity) in cases {
+      let effect = LensFlareVideoEffect(params: [
+        "intensity": intensity, "color": color, "size": size, "sensitivity": sensitivity,
+      ])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.lensFlare(
+          px, py, intensity: intensity, color: self.rgb(color), size: size,
+          sensitivity: sensitivity, light: light)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // Half-float filtering and fast-math exponentials move the light by a
+      // fraction of a pixel, which only the one-pixel streak and the star's
+      // spokes show. Moving the light by a pixel, or a change to the flare's
+      // parts, moves far more.
+      XCTAssertLessThan(difference.share, 0.004, "intensity \(intensity)")
+      XCTAssertLessThan(difference.worst, 0.05, "intensity \(intensity)")
+    }
+  }
+
+  func testLensFlareFindsALightOfAFewPixels() {
+    // A dark frame with one light of 3 by 3 pixels, its centre that of the
+    // pixel (102, 38) counted from the bottom left: far from any regular
+    // grid of sample points the frame could be searched at instead.
+    var pixels = [Float](repeating: 1, count: width * height * 4)
+    for y in 0..<height {
+      for x in 0..<width {
+        let lit = (101...103).contains(x) && (37...39).contains(y)
+        let i: Int = ((height - 1 - y) * width + x) * 4
+        for k in 0..<3 { pixels[i + k] = lit ? 1 : 0.05 }
+      }
+    }
+    let dark = CIImage(
+      bitmapData: Data(bytes: pixels, count: pixels.count * 4), bytesPerRow: width * 16,
+      size: CGSize(width: width, height: height), format: .RGBAf, colorSpace: nil)
+    let effect = LensFlareVideoEffect(params: ["intensity": 1.0])
+
+    let output = effect.render(dark, history: [], timeUs: 0, effectTimeUs: 0)
+
+    var drawn = [Float](repeating: 0, count: width * height * 4)
+    drawn.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
+        bounds: dark.extent, format: .RGBAf, colorSpace: nil)
+    }
+    func lit(_ x: Int, _ y: Int) -> Double {
+      let i: Int = ((height - 1 - y) * width + x) * 4
+      return luma([Double(drawn[i]), Double(drawn[i + 1]), Double(drawn[i + 2])])
+    }
+    // The flare's glow and streak spread evenly around the light, eight
+    // pixels out to each side.
+    XCTAssertGreaterThan(lit(94, 38), 0.3)
+    XCTAssertGreaterThan(lit(102, 46), 0.3)
+    XCTAssertEqual(lit(94, 38), lit(110, 38), accuracy: 0.01)
+    XCTAssertEqual(lit(102, 30), lit(102, 46), accuracy: 0.01)
+  }
+
+  func testLensFlareSkipsAFrameItHasFadedOutOf() {
+    let effect = LensFlareVideoEffect(params: [
+      "intensity": 1.0, "fadeInUs": 1_000_000, "durationUs": 3_000_000,
+    ])
+
+    XCTAssertTrue(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 0) === frame)
+    XCTAssertFalse(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 500_000) === frame)
+  }
+
+  func testPoliceLightsDrawWhatTheAndroidShaderDraws() {
+    let red = PoliceLightsVideoEffect.defaultLeft
+    let blue = PoliceLightsVideoEffect.defaultRight
+    let strikes: [Int64] = [0, 500_000, 1_000_000]
+    let cases: [(intensity: Double, seconds: Double, left: Int64, right: Int64, spread: Double)] = [
+      (1.0, 0.1, red, blue, 1), (0.7, 0.62, red, blue, 1), (0.9, 0.47, red, blue, 1),
+      (0.8, 1.2, 0xFFFF_A000, 0xFFFF_A000, 1.7),
+    ]
+    for (intensity, seconds, left, right, spread) in cases {
+      let effect = PoliceLightsVideoEffect(params: [
+        "intensity": intensity, "strikesUs": strikes, "color": left, "color2": right,
+        "size": spread,
+      ])
+      let pulse = PoliceLightsPulses.at(
+        strikesUs: strikes, effectTimeUs: Int64(seconds * 1_000_000))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.policeLights(
+          px, py, intensity: intensity, pulse: pulse, left: self.rgb(left),
+          right: self.rgb(right), spread: spread)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      XCTAssertLessThan(difference.worst, 0.003, "intensity \(intensity), \(seconds) s")
+    }
+  }
+
+  func testPoliceLightsTakeTurnsAndFlashOncePerStrike() {
+    XCTAssertEqual(PoliceLightsPulses.lit(sinceUs: -1), 0)
+    XCTAssertEqual(PoliceLightsPulses.lit(sinceUs: 25_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(PoliceLightsPulses.lit(sinceUs: 100_000), 1)
+    XCTAssertEqual(PoliceLightsPulses.lit(sinceUs: 275_000), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(PoliceLightsPulses.lit(sinceUs: 400_000), 0)
+    let strikes: [Int64] = [0, 500_000, 1_000_000]
+    let cases: [(Int64, [Double])] = [
+      (100_000, [1, 0]), (600_000, [0, 1]), (1_100_000, [1, 0]), (1_500_000, [0, 0]),
+    ]
+    for (us, expected) in cases {
+      XCTAssertEqual(PoliceLightsPulses.at(strikesUs: strikes, effectTimeUs: us), expected, "\(us) us")
+    }
+    XCTAssertEqual(PoliceLightsPulses.at(strikesUs: [400_000], effectTimeUs: 300_000), [0, 0])
+    // A light keeps going dark while the other side comes on.
+    let overlap = PoliceLightsPulses.at(strikesUs: [0, 333_334], effectTimeUs: 358_334)
+    XCTAssertGreaterThan(overlap[0], 0)
+    XCTAssertEqual(overlap[1], 0.5, accuracy: 1e-9)
+  }
+
   func testIntroOutroDrawsWhatTheAndroidShaderDraws() {
     let cases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.3), (true, 0.45, 0.6), (true, 1.0, 1.15), (false, 0.8, 0.05),
@@ -3882,6 +4002,165 @@ final class ShaderVideoEffectTests: XCTestCase {
       let lit: Double = base[k] * (1 + 0.9 * flash * tint[k]) + 0.22 * flash * tint[k]
       let light: Double = bolt * (core * coreColor[k] + 0.6 * glow * glowColor[k])
       out[k] = clamp(lit + light)
+    }
+    return out
+  }
+
+  /// Where the lens flare's passes find the brightest spot of the test
+  /// frame, and how bright it is, kept as their 8-bit textures keep it.
+  private func lensFlareLight() -> (x: Double, y: Double, bright: Double) {
+    let w = Double(width)
+    let h = Double(height)
+    let grid = LensFlareVideoEffect.grid(width: width, height: height)
+    let cellWidth: Double = w / Double(grid.across)
+    let cellHeight: Double = h / Double(grid.up)
+    var peaks: [Double] = []
+    var cellX: [Double] = []
+    var cellY: [Double] = []
+    for j in 0..<grid.up {
+      for i in 0..<grid.across {
+        var top: Double = -1
+        var sum: Double = 0
+        var atX: Double = 0
+        var atY: Double = 0
+        for b in 0..<32 {
+          for a in 0..<32 {
+            let ox: Double = (Double(a) + 0.5) / 32
+            let oy: Double = (Double(b) + 0.5) / 32
+            let v: Double = luma(tap((Double(i) + ox) * cellWidth, (Double(j) + oy) * cellHeight))
+            let next: Double = max(top, v)
+            let keep: Double = exp(400 * (top - next))
+            let weight: Double = exp(400 * (v - next))
+            sum = sum * keep + weight
+            atX = atX * keep + ox * weight
+            atY = atY * keep + oy * weight
+            top = next
+          }
+        }
+        peaks.append(kept16(top + log(sum / 1024) / 400))
+        cellX.append((Double(i) + kept8(atX / sum)) * cellWidth)
+        cellY.append((Double(j) + kept8(atY / sum)) * cellHeight)
+      }
+    }
+    var best: Double = 0
+    var top: Double = -1
+    var picked: Double = 0
+    var seedX: Double = 0
+    var seedY: Double = 0
+    for k in peaks.indices {
+      let score: Double = peaks[k] + 0.005 * cellY[k] / h
+      let next: Double = max(top, score)
+      let keep: Double = exp(400 * (top - next))
+      let weight: Double = exp(400 * (score - next))
+      picked = picked * keep + weight
+      seedX = seedX * keep + cellX[k] * weight
+      seedY = seedY * keep + cellY[k] * weight
+      top = next
+      best = max(best, peaks[k])
+    }
+    let reach: Double = max(w, h) / 16
+    var lightX: Double = seedX / picked
+    var lightY: Double = seedY / picked
+    var bright: Double = best
+    for _ in 0..<4 {
+      var near: Double = 0
+      var shiftX: Double = 0
+      var shiftY: Double = 0
+      var shine: Double = 0
+      for k in peaks.indices {
+        let dx: Double = cellX[k] - lightX
+        let dy: Double = cellY[k] - lightY
+        let apart: Double = (dx * dx + dy * dy) / (reach * reach)
+        let weight: Double = exp(400 * (peaks[k] - best) - 0.5 * apart)
+        near += weight
+        shiftX += dx * weight
+        shiftY += dy * weight
+        shine += peaks[k] * weight
+      }
+      lightX += shiftX / (near + 1e-20)
+      lightY += shiftY / (near + 1e-20)
+      bright = (shine + bright * 1e-20) / (near + 1e-20)
+    }
+    return (kept16(lightX / w) * w, kept16(lightY / h) * h, kept16(bright))
+  }
+
+  /// `x`, from 0 to 1, as two 8-bit channels keep it.
+  private func kept16(_ x: Double) -> Double { (min(max(x, 0), 1) * 65535).rounded() / 65535 }
+
+  /// `x`, from 0 to 1, as one 8-bit channel keeps it.
+  private func kept8(_ x: Double) -> Double { (min(max(x, 0), 1) * 255).rounded() / 255 }
+
+  /// Red at 0, through yellow, green and cyan, to blue at 2/3.
+  private func spectrum(_ x: Double) -> [Double] {
+    [0, 2.0 / 3, 1.0 / 3].map { clamp(abs(fract(x + $0) * 6 - 3) - 1) }
+  }
+
+  private func lensFlare(
+    _ px: Double, _ py: Double, intensity: Double, color: [Double], size flareSize: Double,
+    sensitivity: Double, light: (x: Double, y: Double, bright: Double)
+  ) -> [Double] {
+    let base: [Double] = tap(px, py)
+    let threshold: Double = 1 - 0.4 * sensitivity
+    let shown: Double = intensity * smoothstep(threshold - 0.25, threshold, light.bright)
+    if shown <= 0 { return base }
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = max(w, h) * flareSize
+    let dx: Double = px - light.x
+    let dy: Double = py - light.y
+    let r: Double = (dx * dx + dy * dy).squareRoot()
+    let glow: Double = exp(-r * r / (0.0009 * s * s)) + 0.35 * exp(-r / (0.07 * s))
+    let c: Double = abs(cos(3 * atan2(dy, abs(dx) + 0.001)))
+    let c4: Double = c * c * c * c
+    let star: Double = 0.45 * c4 * c4 * c4 * exp(-r / (0.06 * s))
+    let streak: Double = 0.8 * exp(-abs(dy) / (0.004 * s)) * exp(-abs(dx) / (0.28 * s))
+    let edge: Double = (r - 0.16 * s) / (0.018 * s)
+    let ring: Double = 0.22 * exp(-edge * edge)
+    let rainbow: [Double] = spectrum(0.33 - 0.33 * min(max(edge, -1), 1))
+    let axisX: Double = 0.5 * w - light.x
+    let axisY: Double = 0.5 * h - light.y
+    func ghost(_ along: Double, _ radius: Double) -> Double {
+      let gx: Double = px - (light.x + along * axisX)
+      let gy: Double = py - (light.y + along * axisY)
+      let x: Double = (gx * gx + gy * gy).squareRoot() / (radius * s)
+      return (0.55 + 0.45 * smoothstep(0.3, 0.95, x)) * (1 - smoothstep(0.85, 1, x))
+    }
+    let ghosts: [(tint: [Double], strength: Double, along: Double, radius: Double)] = [
+      ([0.35, 1, 0.55], 0.12, 0.45, 0.035), ([1, 0.75, 0.4], 0.22, 0.8, 0.012),
+      ([0.7, 0.45, 1], 0.08, 1.3, 0.08), ([0.4, 0.65, 1], 0.06, 1.7, 0.13),
+      ([1, 0.5, 0.3], 0.12, 2.0, 0.045),
+    ]
+    let shine: Double = glow + star + streak
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      var flare: Double = color[k] * shine + ring * rainbow[k]
+      for g in ghosts { flare += g.tint[k] * g.strength * ghost(g.along, g.radius) }
+      let lit: Double = clamp(flare * shown)
+      out[k] = 1 - (1 - base[k]) * (1 - lit)
+    }
+    return out
+  }
+
+  private func policeLights(
+    _ px: Double, _ py: Double, intensity: Double, pulse: [Double], left: [Double],
+    right: [Double], spread: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let base: [Double] = tap(px, py)
+    let reachX: Double = 0.5 * w * spread
+    let reachY: Double = 0.55 * h * spread
+    let y: Double = (py - 0.62 * h) / reachY
+    let leftX: Double = (px + 0.1 * w) / reachX
+    let rightX: Double = (1.1 * w - px) / reachX
+    let fromLeft: Double = leftX * leftX + y * y
+    let fromRight: Double = rightX * rightX + y * y
+    let leftLight: Double = pulse[0] * (0.8 * exp(-fromLeft) + 0.7 * exp(-5 * fromLeft))
+    let rightLight: Double = pulse[1] * (0.8 * exp(-fromRight) + 0.7 * exp(-5 * fromRight))
+    var out = [Double](repeating: 0, count: 3)
+    for k in 0..<3 {
+      let light: Double = leftLight * left[k] + rightLight * right[k]
+      out[k] = clamp(base[k] * (1 - 0.3 * intensity) + intensity * light * (0.4 + 0.8 * base[k]))
     }
     return out
   }

@@ -9877,6 +9877,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectLightning => 'Kidlat';
 
   @override
+  String get videoEditorEffectLensFlare => 'Lens flare';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Ilaw ng pulis';
+
+  @override
   String get videoEditorEffectSnow => 'Niyebe';
 
   @override
@@ -10375,6 +10381,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Ikalawang tinta';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Kaliwang ilaw';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Kanang ilaw';
 
   @override
   String get videoEditorEffectSettingColors => 'Mga kulay';
