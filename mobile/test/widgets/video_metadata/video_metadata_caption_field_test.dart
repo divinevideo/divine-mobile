@@ -354,6 +354,35 @@ void main() {
         },
       );
 
+      testWidgets(
+        'reenables a suggestion when shortening text outside the same query',
+        (tester) async {
+          final container = await pumpField(tester);
+          final field = find.byType(TextField).first;
+          final suggestion = find.ancestor(
+            of: find.text('OG-AB'),
+            matching: find.byType(InkWell),
+          );
+          final prefix = 'a' * (VideoEditorConstants.maxMetadataBytes - 3);
+
+          await tester.enterText(field, '$prefix@OG');
+          await tester.pumpAndSettle();
+          expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+
+          final shortened = prefix.substring(3);
+          await tester.enterText(field, '$shortened@OG');
+          await tester.pumpAndSettle();
+          expect(tester.widget<InkWell>(suggestion).onTap, isNotNull);
+          await tester.tap(suggestion);
+          await tester.pumpAndSettle();
+
+          final state = container.read(videoEditorProvider);
+          expect(state.description, '$shortened@OG-AB');
+          expect(state.captionMentions.single.pubkey, _ogab);
+          await flushAutosaveDebounce(tester);
+        },
+      );
+
       testWidgets('does not search when autocomplete is disabled', (
         tester,
       ) async {

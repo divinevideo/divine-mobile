@@ -106,9 +106,18 @@ class _CaptionFieldView extends ConsumerWidget {
     );
   }
 
-  bool _withinMetadataByteLimit(WidgetRef ref, String nextDescription) => ref
-      .read(videoEditorProvider.notifier)
-      .fitsMetadataLimit(description: nextDescription);
+  MentionInsertion? _allowedInsertion(WidgetRef ref, String displayName) {
+    final insertion = applyMentionSelection(
+      text: controller.text,
+      cursor: controller.selection.baseOffset,
+      display: displayName,
+    );
+    if (insertion == null) return null;
+    final fits = ref
+        .read(videoEditorProvider.notifier)
+        .fitsMetadataLimit(description: insertion.text);
+    return fits ? insertion : null;
+  }
 
   void _onSuggestionSelected(
     BuildContext context,
@@ -116,17 +125,10 @@ class _CaptionFieldView extends ConsumerWidget {
     String pubkey,
     String displayName,
   ) {
-    final insertion = applyMentionSelection(
-      text: controller.text,
-      cursor: controller.selection.baseOffset,
-      display: displayName,
-    );
+    final insertion = _allowedInsertion(ref, displayName);
     if (insertion == null) return;
-    final notifier = ref.read(videoEditorProvider.notifier);
-    if (!notifier.fitsMetadataLimit(description: insertion.text)) {
-      return;
-    }
 
+    final notifier = ref.read(videoEditorProvider.notifier);
     notifier.updateMetadata(description: insertion.text);
     if (ref.read(videoEditorProvider).metadataLimitReached) {
       return;
@@ -144,15 +146,6 @@ class _CaptionFieldView extends ConsumerWidget {
     );
 
     context.read<CaptionMentionsCubit>().clear();
-  }
-
-  bool _canSelectSuggestion(WidgetRef ref, String displayName) {
-    final insertion = applyMentionSelection(
-      text: controller.text,
-      cursor: controller.selection.baseOffset,
-      display: displayName,
-    );
-    return insertion != null && _withinMetadataByteLimit(ref, insertion.text);
   }
 
   @override
@@ -174,7 +167,9 @@ class _CaptionFieldView extends ConsumerWidget {
         ),
         if (enableMentionAutocomplete)
           _CaptionMentionSuggestions(
-            canSelect: (displayName) => _canSelectSuggestion(ref, displayName),
+            controller: controller,
+            canSelect: (displayName) =>
+                _allowedInsertion(ref, displayName) != null,
             onSelect: (pubkey, displayName) =>
                 _onSuggestionSelected(context, ref, pubkey, displayName),
           ),
@@ -189,10 +184,12 @@ class _CaptionFieldView extends ConsumerWidget {
 /// away from it; an inline list stays put and pushes the fields below down.
 class _CaptionMentionSuggestions extends StatelessWidget {
   const _CaptionMentionSuggestions({
+    required this.controller,
     required this.canSelect,
     required this.onSelect,
   });
 
+  final TextEditingController controller;
   final bool Function(String displayName) canSelect;
   final void Function(String pubkey, String displayName) onSelect;
 
@@ -205,10 +202,15 @@ class _CaptionMentionSuggestions extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: MentionOverlay(
-        suggestions: suggestions,
-        canSelect: canSelect,
-        onSelect: onSelect,
+      // Text outside the query can change the byte budget while the
+      // suggestions stay the same.
+      child: ValueListenableBuilder(
+        valueListenable: controller,
+        builder: (context, value, child) => MentionOverlay(
+          suggestions: suggestions,
+          canSelect: canSelect,
+          onSelect: onSelect,
+        ),
       ),
     );
   }
