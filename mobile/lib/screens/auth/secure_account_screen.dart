@@ -128,6 +128,13 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       // Use authService.exportNsec() which accesses keys from secure storage
       // This works for both auto-generated and imported keys
       final authService = ref.read(authServiceProvider);
+      final ownerActivation = authService.committedAccountActivationReceipt;
+      bool isCurrentActivation() =>
+          ownerActivation?.isCurrent == true &&
+          identical(
+            ownerActivation,
+            authService.committedAccountActivationReceipt,
+          );
       final registeredKeyConflictStore = ref.read(
         registeredKeyConflictStoreProvider,
       );
@@ -141,6 +148,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       final ownerPublicKeyHex = authService.currentPublicKeyHex;
       final nsec = await authService.exportNsec();
 
+      if (!isCurrentActivation()) return;
       if (nsec == null) {
         _setGeneralError(l10n.authUnableToAccessKeys);
         return;
@@ -152,6 +160,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
         password: password,
         nsec: nsec,
         ownerPublicKeyHex: ownerPublicKeyHex,
+        isCurrentActivation: isCurrentActivation,
         recordRegisteredKeyConflict: recordRegisteredKeyConflict,
       );
     } catch (e) {
@@ -174,6 +183,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
     required String password,
     required String nsec,
     required String? ownerPublicKeyHex,
+    required bool Function() isCurrentActivation,
     required void Function({
       required String expectedPubkeyHex,
       required String email,
@@ -186,6 +196,10 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       password: password,
       scope: 'policy:full',
     );
+
+    // The same key can be reactivated after logout. Only the activation that
+    // started this request may consume its response.
+    if (!isCurrentActivation()) return;
 
     if (!result.success) {
       // Keycast distinguishes a BYOK key collision from an email collision.
