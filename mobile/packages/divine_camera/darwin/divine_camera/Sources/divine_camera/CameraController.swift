@@ -485,7 +485,8 @@ class CameraController: NSObject {
 
     // Auto lens switching via zoom
     // When true, uses a virtual multi-camera device (builtInTripleCamera,
-    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses.
+    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses as
+    // the zoom changes (see `restrictLensSwitchingToZoom`).
     private var autoLensSwitchRequested: Bool = true
     
     // Auto flash mode - checks brightness once when recording starts
@@ -542,6 +543,9 @@ class CameraController: NSObject {
     /// whether the camera was boosting.
     private var lowLightBoostObservation: NSKeyValueObservation?
     private weak var lowLightBoostObservedDevice: AVCaptureDevice?
+    /// Logs lens changes of a multi-lens camera (see `observeActiveLens`).
+    private var activeLensObservation: NSKeyValueObservation?
+    private weak var activeLensObservedDevice: AVCaptureDevice?
     #endif
     /// Whether the device has metered its scene since it was configured. A
     /// lock set before then would hold the values it started with, so until
@@ -1786,6 +1790,49 @@ class CameraController: NSObject {
             DivineCameraLog.shared.warning("DivineCamera: Failed to set initial zoom to 1.0x: \(error.localizedDescription)", name: "DivineCamera.Setup")
         }
     }
+
+    /// Lets a multi-lens camera change lenses only when the zoom changes.
+    ///
+    /// By default iOS also changes lenses on its own: when the subject comes
+    /// closer than the main lens can focus, it moves to the ultra-wide and
+    /// crops it to the same framing, and back when the subject moves away.
+    /// The picture jumps each time, also in the middle of a take. Close-ups
+    /// use the macro lens or 0.5x instead.
+    private func restrictLensSwitchingToZoom(device: AVCaptureDevice) {
+        // A single-lens camera reports `.unsupported`, and setting a
+        // behavior on it raises an Objective-C exception.
+        guard device.primaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
+        do {
+            try device.lockForConfiguration()
+            device.setPrimaryConstituentDeviceSwitchingBehavior(
+                .restricted,
+                restrictedSwitchingBehaviorConditions: .videoZoomChanged
+            )
+            device.unlockForConfiguration()
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to restrict lens switching to zoom changes: \(error.localizedDescription)",
+                name: "DivineCamera.Lens"
+            )
+            return
+        }
+        DivineCameraLog.shared.debug("Lens switching restricted to zoom changes", name: "DivineCamera.Lens")
+        observeActiveLens(of: device)
+    }
+
+    /// Logs every lens change of a multi-lens camera, so a report of the
+    /// picture jumping can say whether the camera changed lenses.
+    private func observeActiveLens(of device: AVCaptureDevice) {
+        guard activeLensObservedDevice !== device else { return }
+        activeLensObservedDevice = device
+        activeLensObservation = device.observe(\.activePrimaryConstituent, options: [.new]) { device, _ in
+            let lens = device.activePrimaryConstituent?.deviceType.rawValue ?? "none"
+            DivineCameraLog.shared.info(
+                "Active lens: \(lens), native zoom \(device.videoZoomFactor)",
+                name: "DivineCamera.Lens"
+            )
+        }
+    }
     #endif
 
     /// Lazily sets up a SEPARATE AVCaptureSession for audio capture and starts
@@ -2081,6 +2128,9 @@ class CameraController: NSObject {
         DivineCameraLog.shared.debug("Camera aspect ratio (landscape): \(aspectRatio) from dimensions: \(dimensions.width)x\(dimensions.height)")
         #else
         if autoLensSwitchRequested {
+            // Set before the zoom range is read: a switching behavior can
+            // narrow it.
+            restrictLensSwitchingToZoom(device: device)
             // Determine scale factor for virtual multi-camera devices.
             // builtInTripleCamera and builtInDualWideCamera include ultra-wide
             // where native videoZoomFactor 1.0 = ultra-wide (0.5x in iOS Camera app)
