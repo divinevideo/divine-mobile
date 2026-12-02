@@ -236,20 +236,8 @@ class VideoEditorProviderState {
     if (paramLayers.isNotEmpty) {
       return SocialStickerCredits.of(paramLayers);
     }
-    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
     try {
-      final history = ImportStateHistory.fromMap(
-        editorStateHistory,
-        configs: ImportEditorConfigs(
-          // The stickers are read from the layers' meta, never drawn.
-          widgetLoader: (id, {meta}) => const SizedBox(),
-        ),
-      );
-      final position = history.editorPosition;
-      if (position < 0 || position >= history.stateHistory.length) {
-        return const SocialStickerCredits();
-      }
-      return SocialStickerCredits.of(history.stateHistory[position].layers);
+      return SocialStickerCredits.fromEditorHistory(editorStateHistory);
     } catch (_) {
       return const SocialStickerCredits();
     }

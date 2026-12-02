@@ -448,7 +448,7 @@ void main() {
         'fitsMetadataLimit accounts for hashtags extracted from description',
         () {
           final notifier = container.read(videoEditorProvider.notifier);
-          // 4 bytes remain before 64KB; " #abc" adds 5 bytes to description
+          // 6 bytes remain before 64KB; " #abc" adds 5 bytes to description
           // plus 3 bytes for the extracted tag "abc".
           final base = 'a' * (VideoEditorConstants.maxMetadataBytes - 6);
           notifier.updateMetadata(description: base);

@@ -3,6 +3,7 @@
 
 import 'package:characters/characters.dart';
 import 'package:equatable/equatable.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
@@ -1293,6 +1294,26 @@ class SocialStickerCredits extends Equatable {
     this.poll,
     this.calendarEvent,
   });
+
+  /// The credits of the stickers at the current step of the saved history.
+  /// An unreadable history throws instead of silently omitting its stickers.
+  factory SocialStickerCredits.fromEditorHistory(
+    Map<String, dynamic> editorStateHistory,
+  ) {
+    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
+    final history = ImportStateHistory.fromMap(
+      editorStateHistory,
+      configs: ImportEditorConfigs(
+        // The stickers are read from the layers' meta, never drawn.
+        widgetLoader: (id, {meta}) => const SizedBox(),
+      ),
+    );
+    final position = history.editorPosition;
+    if (position < 0 || position >= history.stateHistory.length) {
+      return const SocialStickerCredits();
+    }
+    return SocialStickerCredits.of(history.stateHistory[position].layers);
+  }
 
   /// The credits of the social stickers among [layers].
   factory SocialStickerCredits.of(Iterable<Layer> layers) {

@@ -61,12 +61,6 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-export 'package:openvine/models/video_editor/metadata_size_limit.dart'
-    show
-        exceedsMetadataByteLimit,
-        maxVideoMetadataBytes,
-        metadataUtf8ByteLength;
-
 /// Debug-only escape hatch to exercise the "regenerate or post without
 /// provenance" prompt without a configured signing server or token. Enable with
 /// `--dart-define=DIVINE_FORCE_C2PA_PROMPT=true`.
@@ -548,7 +542,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // so a new tag never takes the place of one the video had.
     final existingTags = HashtagExtractor.normalizeHashtags(state.tags).toSet();
     final allTags = requestedTags.intersection(existingTags);
-    final stickerTags = state.stickerCredits.hashtags;
+    final stickerCredits = state.stickerCredits;
+    final stickerTags = stickerCredits.hashtags;
     final publishedTags = state.publishedTags;
     final addedTags = requestedTags.difference(existingTags);
     for (final tag in [
@@ -566,7 +561,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
     final effectiveTags = stickerTags.isEmpty
         ? allTags
-        : state.stickerCredits.hashtagsWith(allTags);
+        : stickerCredits.hashtagsWith(allTags);
     final totalBytes = metadataUtf8ByteLength(
       title: cleanedTitle,
       description: cleanedDescription,
