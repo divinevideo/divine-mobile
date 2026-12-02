@@ -75,11 +75,27 @@ void main() {
         expect(applyLayout, contains('guard routed.portType == .builtInMic'));
       });
 
-      test('never overrides the routed input', () {
+      test('lets only the microphone picker override the routed input', () {
         // setPreferredInput would pull the recording off an external
-        // microphone the user plugged in on purpose.
-        expect(stereoSource, isNot(contains('setPreferredInput(')));
-        expect(controllerSource, isNot(contains('setPreferredInput(')));
+        // microphone the user plugged in on purpose. The microphone picker
+        // is the one caller: it passes the port the user chose, and with no
+        // choice nil, which hands the pick back to iOS.
+        const call = 'setPreferredInput(';
+        final picker = declarationAt(
+          controllerSource,
+          'private func applyPreferredInput(',
+        );
+        final chosenPort = declarationAt(
+          controllerSource,
+          'private func preferredInputPort(',
+        );
+        expect(stereoSource, isNot(contains(call)));
+        expect(call.allMatches(controllerSource), hasLength(1));
+        expect(picker, contains('try session.${call}port)'));
+        expect(
+          chosenPort,
+          contains('guard let id = preferredAudioInputId else { return nil }'),
+        );
       });
 
       test('falls back to mono when the system refuses stereo', () {
