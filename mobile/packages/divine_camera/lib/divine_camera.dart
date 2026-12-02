@@ -2,9 +2,11 @@
 // ABOUTME: Provides unified API for camera control, recording, and preview
 
 import 'package:divine_camera/divine_camera_platform_interface.dart';
+import 'package:divine_camera/src/models/camera_audio_input.dart';
 import 'package:divine_camera/src/models/camera_lens.dart';
 import 'package:divine_camera/src/models/camera_picture_settings.dart';
 import 'package:divine_camera/src/models/camera_state.dart';
+import 'package:divine_camera/src/models/device_gravity.dart';
 import 'package:divine_camera/src/models/flash_mode.dart';
 import 'package:divine_camera/src/models/photo_capture_result.dart';
 import 'package:divine_camera/src/models/remote_record_trigger.dart';
@@ -13,15 +15,18 @@ import 'package:divine_camera/src/models/secondary_camera_state.dart';
 import 'package:divine_camera/src/models/video_quality.dart';
 import 'package:divine_camera/src/models/video_recording_result.dart';
 import 'package:divine_camera/src/models/video_stabilization_mode.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 // Export models for external use
+export 'src/models/camera_audio_input.dart';
 export 'src/models/camera_lens.dart';
 export 'src/models/camera_lens_metadata.dart';
 export 'src/models/camera_picture_capabilities.dart';
 export 'src/models/camera_picture_settings.dart';
 export 'src/models/camera_state.dart';
 export 'src/models/camera_zoom_state.dart';
+export 'src/models/device_gravity.dart';
 export 'src/models/flash_mode.dart';
 export 'src/models/photo_capture_result.dart';
 export 'src/models/remote_record_trigger.dart';
@@ -387,6 +392,39 @@ class DivineCamera {
     return true;
   }
 
+  /// Turns the low-light boost on or off. See
+  /// `CameraPictureCapabilities.isLowLightBoostSupported` for which cameras
+  /// have one; the choice is kept for every later camera until the next
+  /// [initialize].
+  ///
+  /// Returns true when the camera took the choice.
+  Future<bool> setLowLightBoostEnabled({required bool enabled}) async {
+    final applied = await _platform.setLowLightBoostEnabled(enabled: enabled);
+    if (applied == null) return false;
+    _state = _state.copyWith(pictureCapabilities: applied.pictureCapabilities);
+    _notifyStateChanged();
+    return true;
+  }
+
+  /// Lists the microphones connected right now that the camera can record
+  /// from. Empty where the platform cannot choose one (macOS), and before
+  /// [initialize].
+  Future<List<CameraAudioInput>> getAudioInputs() async {
+    if (!_state.isInitialized) return const [];
+    return _platform.getAudioInputs();
+  }
+
+  /// Records from the microphone with [id] from [getAudioInputs], or lets
+  /// the platform pick one again with `null`. The choice lasts until the
+  /// next [initialize]; while the chosen microphone is not connected, the
+  /// platform picks one itself.
+  ///
+  /// Returns true when the camera took the choice.
+  Future<bool> setAudioInput(String? id) async {
+    if (!_state.isInitialized) return false;
+    return _platform.setAudioInput(id);
+  }
+
   /// Reads the picture settings and capabilities of the camera in use again.
   ///
   /// A zoom that changes lens on Android binds another camera without
@@ -685,6 +723,23 @@ class DivineCamera {
   /// Whether the active camera supports video stabilization beyond off.
   bool get isVideoStabilizationSupported =>
       _state.isVideoStabilizationSupported;
+
+  /// Whether this device reports [gravityUpdates]: phones and tablets on iOS
+  /// and Android, whose platform rules require the motion sensors.
+  bool get isGravitySupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  /// The direction of gravity relative to the screen, for the viewfinder
+  /// level, about 30 times a second.
+  ///
+  /// Independent of the camera: the motion sensors start with the first
+  /// listener, stop with the last, and pause while the app is in the
+  /// background. Empty where [isGravitySupported] is false.
+  Stream<DeviceGravity> get gravityUpdates => isGravitySupported
+      ? _platform.gravityUpdates()
+      : const Stream<DeviceGravity>.empty();
 
   /// Notifies listeners of state changes.
   void _notifyStateChanged() {

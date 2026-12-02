@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:divine_camera/divine_camera.dart';
 import 'package:divine_camera/divine_camera_method_channel.dart';
 import 'package:divine_camera/divine_camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,49 @@ class MockDivineCameraPlatform
   Future<bool> setVolumeKeysEnabled({required bool enabled}) async {
     return true;
   }
+
+  /// The microphones [getAudioInputs] lists.
+  List<CameraAudioInput> audioInputs = const [
+    CameraAudioInput(
+      id: 'builtIn',
+      name: '',
+      type: DivineAudioInputType.builtIn,
+    ),
+  ];
+
+  /// The last microphone handed to [setAudioInput], or 'none' before one.
+  String? chosenAudioInput = 'none';
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async => audioInputs;
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    chosenAudioInput = id;
+    return true;
+  }
+
+  /// The last low-light boost choice handed to the platform.
+  bool? lowLightBoostEnabled;
+
+  /// What [setLowLightBoostEnabled] answers; null for no running camera.
+  CameraState? lowLightBoostState = const CameraState(
+    pictureCapabilities: CameraPictureCapabilities(
+      isLowLightBoostSupported: true,
+    ),
+  );
+
+  @override
+  Future<CameraState?> setLowLightBoostEnabled({required bool enabled}) async {
+    lowLightBoostEnabled = enabled;
+    return lowLightBoostState;
+  }
+
+  /// What [gravityUpdates] hands out.
+  final gravityController = StreamController<DeviceGravity>.broadcast();
+
+  @override
+  Stream<DeviceGravity> gravityUpdates() => gravityController.stream;
 
   final remoteRecorderStates = <RemoteRecorderState?>[];
 
@@ -370,6 +414,28 @@ void main() {
           () => basePlatform.setVolumeKeysEnabled(enabled: true),
           throwsUnimplementedError,
         );
+      });
+
+      test('getAudioInputs throws', () {
+        expect(basePlatform.getAudioInputs, throwsUnimplementedError);
+      });
+
+      test('setAudioInput throws', () {
+        expect(
+          () => basePlatform.setAudioInput(null),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('setLowLightBoostEnabled throws', () {
+        expect(
+          () => basePlatform.setLowLightBoostEnabled(enabled: true),
+          throwsUnimplementedError,
+        );
+      });
+
+      test('gravityUpdates throws', () {
+        expect(basePlatform.gravityUpdates, throwsUnimplementedError);
       });
 
       test('updateRemoteRecorderState throws', () {
@@ -1261,6 +1327,82 @@ void main() {
         await DivineCamera.instance.resumeAudioCapture();
 
         expect(mockPlatform.resumeAudioCaptureCalls, 0);
+      });
+    });
+
+    group('audio inputs', () {
+      test('lists the microphones of a running camera', () async {
+        await DivineCamera.instance.initialize();
+
+        expect(
+          await DivineCamera.instance.getAudioInputs(),
+          mockPlatform.audioInputs,
+        );
+      });
+
+      test('hands the chosen microphone to a running camera', () async {
+        await DivineCamera.instance.initialize();
+
+        expect(await DivineCamera.instance.setAudioInput('builtIn'), isTrue);
+        expect(mockPlatform.chosenAudioInput, 'builtIn');
+      });
+
+      test('does nothing before the camera runs', () async {
+        expect(await DivineCamera.instance.getAudioInputs(), isEmpty);
+        expect(await DivineCamera.instance.setAudioInput(null), isFalse);
+        expect(mockPlatform.chosenAudioInput, 'none');
+      });
+    });
+
+    group('setLowLightBoostEnabled', () {
+      test('hands the choice to the platform and reads what the camera '
+          'supports', () async {
+        await DivineCamera.instance.initialize();
+
+        final applied = await DivineCamera.instance.setLowLightBoostEnabled(
+          enabled: true,
+        );
+
+        expect(applied, isTrue);
+        expect(mockPlatform.lowLightBoostEnabled, isTrue);
+        expect(
+          DivineCamera
+              .instance
+              .state
+              .pictureCapabilities
+              .isLowLightBoostSupported,
+          isTrue,
+        );
+      });
+
+      test('reports false without a running camera', () async {
+        mockPlatform.lowLightBoostState = null;
+
+        expect(
+          await DivineCamera.instance.setLowLightBoostEnabled(enabled: true),
+          isFalse,
+        );
+      });
+    });
+
+    group('gravityUpdates', () {
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      test('forwards the platform readings on a phone', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        const reading = DeviceGravity(x: 0, y: -1, z: 0);
+        final first = DivineCamera.instance.gravityUpdates.first;
+        mockPlatform.gravityController.add(reading);
+
+        expect(DivineCamera.instance.isGravitySupported, isTrue);
+        expect(await first, equals(reading));
+      });
+
+      test('is empty where there are no motion sensors', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+
+        expect(DivineCamera.instance.isGravitySupported, isFalse);
+        expect(await DivineCamera.instance.gravityUpdates.isEmpty, isTrue);
       });
     });
 

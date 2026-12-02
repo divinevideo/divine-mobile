@@ -9481,6 +9481,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'إعدادات الكاميرا';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'المعاينة';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'ميزان الاستواء';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'يعرض خطًا يتحول إلى الأخضر عندما تكون الكاميرا مستقيمة';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'التعريض';
 
   @override
@@ -9492,6 +9502,14 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'يُبقي السطوع ثابتًا من مقطع إلى آخر';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'تعزيز الإضاءة المنخفضة';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'يُضيء المشاهد المظلمة، لكن الفيديو قد يبدو متقطعًا فيها';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'التركيز';
@@ -9538,11 +9556,36 @@ class AppLocalizationsAr extends AppLocalizations {
       'يعمل مع الوضع التلقائي فقط';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'الميكروفون';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'تلقائي';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'تختار الكاميرا الميكروفون';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'ميكروفون الهاتف';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'سلكي';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'بلوتوث';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'بلوتوث، يسجّل بجودة أقل';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'إعادة تعيين الكل';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'تعود كل الإعدادات إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'يعود التعريض والتركيز وتوازن اللون الأبيض إلى الوضع التلقائي عند قلب الكاميرا أو إغلاقها.';
 
   @override
   String get videoRecorderStabilizationLabel => 'تثبيت الفيديو';

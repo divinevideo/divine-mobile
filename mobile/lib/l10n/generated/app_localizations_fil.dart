@@ -9536,6 +9536,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Camera settings';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Viewfinder';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Level';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Nagpapakita ng linyang nagiging berde kapag tuwid ang camera';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exposure';
 
   @override
@@ -9548,6 +9558,13 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Pare-pareho ang liwanag sa bawat clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Low-light boost';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
@@ -9593,11 +9610,37 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gumagana lang sa Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Awtomatiko';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Ang camera ang pipili ng mic';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikropono ng telepono';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'May kable';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, mas mababa ang kalidad ng recording';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'I-reset lahat';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Babalik sa auto ang lahat kapag nag-flip ka ng camera o isinara mo ito.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Babalik sa auto ang exposure, focus at white balance kapag nag-flip ka ng camera o isinara mo ito.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Estabilisasyon';

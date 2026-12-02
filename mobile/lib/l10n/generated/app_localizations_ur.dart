@@ -9467,6 +9467,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'کیمرہ کی ترتیبات';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ویو فائنڈر';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'لیول';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'ایک لکیر دکھاتا ہے جو کیمرہ سیدھا ہونے پر سبز ہو جاتی ہے';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ایکسپوژر';
 
   @override
@@ -9479,6 +9489,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'ہر کلپ میں چمک ایک جیسی رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'کم روشنی بوسٹ';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'فوکس';
@@ -9524,11 +9541,37 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف خودکار کے ساتھ';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'خودکار';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'کیمرہ مائیک خود چنتا ہے';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'فون کا مائیکروفون';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'تار والا';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'بلوٹوتھ';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'بلوٹوتھ، کم معیار میں ریکارڈ کرتا ہے';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'سب ری سیٹ کریں';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'جب آپ کیمرہ پلٹیں یا بند کریں تو سب کچھ خودکار پر واپس آ جاتا ہے۔';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'جب آپ کیمرہ پلٹیں یا بند کریں تو ایکسپوژر، فوکس اور وائٹ بیلنس خودکار پر واپس آ جاتے ہیں۔';
 
   @override
   String get videoRecorderStabilizationLabel => 'استحکام';

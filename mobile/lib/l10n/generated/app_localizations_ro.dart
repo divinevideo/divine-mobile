@@ -9680,6 +9680,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Setările camerei';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Vizor';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Nivelă';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Afișează o linie care devine verde când camera e dreaptă';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Expunere';
 
   @override
@@ -9692,6 +9702,14 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Păstrează aceeași luminozitate de la un clip la altul';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Amplificare în lumină slabă';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
@@ -9738,11 +9756,37 @@ class AppLocalizationsRo extends AppLocalizations {
       'Doar cu Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automat';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera alege microfonul';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Microfonul telefonului';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Cu fir';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, înregistrează la calitate mai slabă';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Resetează tot';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Totul revine la automat când întorci camera sau o închizi.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Expunerea, focalizarea și balansul de alb revin la automat când întorci camera sau o închizi.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilizare';

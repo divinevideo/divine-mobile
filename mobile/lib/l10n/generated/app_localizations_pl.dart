@@ -9688,6 +9688,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Ustawienia aparatu';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Wizjer';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Poziomica';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Pokazuje linię, która zmienia kolor na zielony, gdy aparat jest prosto';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Ekspozycja';
 
   @override
@@ -9700,6 +9710,14 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Utrzymuje tę samą jasność w każdym klipie';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Wzmocnienie przy słabym świetle';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Rozjaśnia ciemne sceny, ale wideo może się w nich przycinać';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Ostrość';
@@ -9745,11 +9763,37 @@ class AppLocalizationsPl extends AppLocalizations {
       'Tylko w trybie Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatycznie';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Aparat sam wybiera mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Mikrofon telefonu';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Przewodowy';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, nagrywa w niższej jakości';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Resetuj wszystko';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Wszystko wraca do auto, gdy odwrócisz aparat lub go zamkniesz.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Ekspozycja, ostrość i balans bieli wracają do auto, gdy odwrócisz aparat lub go zamkniesz.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilizacja';

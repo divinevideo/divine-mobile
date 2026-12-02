@@ -15813,6 +15813,24 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
+  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewfinder'**
+  String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get videoRecorderCameraSettingsLevelLabel;
+
+  /// Supporting line under the level switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a line that turns green when the camera is straight'**
+  String get videoRecorderCameraSettingsLevelHint;
+
   /// Section header on the camera settings page above the brightness slider and the exposure lock.
   ///
   /// In en, this message translates to:
@@ -15836,6 +15854,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the brightness the same from clip to clip'**
   String get videoRecorderCameraSettingsExposureLockHint;
+
+  /// Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-light boost'**
+  String get videoRecorderCameraSettingsLowLightLabel;
+
+  /// Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightens dark scenes, but video can look choppier there'**
+  String get videoRecorderCameraSettingsLowLightHint;
 
   /// Section header on the camera settings page above the focus lock.
   ///
@@ -15915,17 +15945,65 @@ abstract class AppLocalizations {
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
 
-  /// Button at the end of the camera settings page that puts every value back to automatic.
+  /// Section header on the camera settings page above the list of microphones the video can be recorded with.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get videoRecorderCameraSettingsMicrophoneSection;
+
+  /// First choice in the microphone list on the camera settings page: the camera picks the microphone itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomatic;
+
+  /// Supporting line under the Automatic choice in the microphone list.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera picks the mic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint;
+
+  /// Name of the phone's own microphone in the microphone list on the camera settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone microphone'**
+  String get videoRecorderMicrophoneBuiltIn;
+
+  /// Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Wired'**
+  String get videoRecorderMicrophoneWired;
+
+  /// Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'USB'**
+  String get videoRecorderMicrophoneUsb;
+
+  /// Name of a Bluetooth headset in the microphone list when it has no name of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth'**
+  String get videoRecorderMicrophoneBluetooth;
+
+  /// Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth, records at lower quality'**
+  String get videoRecorderMicrophoneBluetoothHint;
+
+  /// Button at the end of the camera settings page that puts every value on the page back to its default.
   ///
   /// In en, this message translates to:
   /// **'Reset all'**
   String get videoRecorderCameraSettingsResetLabel;
 
-  /// Note at the end of the camera settings page: the values are not kept.
+  /// Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are.
   ///
   /// In en, this message translates to:
-  /// **'Everything goes back to auto when you flip the camera or close the recorder.'**
-  String get videoRecorderCameraSettingsFootnote;
+  /// **'Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.'**
+  String get videoRecorderCameraSettingsPictureFootnote;
 
   /// No description provided for @videoRecorderStabilizationLabel.
   ///

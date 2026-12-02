@@ -9551,6 +9551,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Настройки на камерата';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Визьор';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Нивелир';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Показва линия, която става зелена, когато камерата е изправена';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Експозиция';
 
   @override
@@ -9563,6 +9573,14 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Запазва яркостта еднаква от клип на клип';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Усилване при слаба светлина';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Изсветлява тъмни сцени, но там видеото може да накъсва';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Фокус';
@@ -9609,11 +9627,37 @@ class AppLocalizationsBg extends AppLocalizations {
       'Само с Авто';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Микрофон';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Автоматично';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Камерата избира микрофона';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Микрофон на телефона';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Кабелен';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, записва с по-ниско качество';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Нулирай всичко';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Всичко се връща на Авто, когато обърнеш камерата или я затвориш.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Експозицията, фокусът и балансът на бялото се връщат на Авто, когато обърнеш камерата или я затвориш.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Стабилизация';

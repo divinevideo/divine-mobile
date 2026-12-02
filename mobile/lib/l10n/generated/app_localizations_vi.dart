@@ -9418,6 +9418,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Cài đặt camera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Hiện một đường kẻ chuyển sang màu xanh lá khi camera thẳng';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Phơi sáng';
 
   @override
@@ -9429,6 +9439,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Giữ độ sáng như nhau giữa các clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Tăng sáng khi thiếu sáng';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
@@ -9474,11 +9492,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ khi ở Tự động';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera tự chọn micrô';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Micrô của điện thoại';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Có dây';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, ghi âm chất lượng thấp hơn';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Đặt lại tất cả';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Mọi thứ trở về tự động khi bạn lật camera hoặc đóng nó.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Phơi sáng, lấy nét và cân bằng trắng trở về tự động khi bạn lật camera hoặc đóng nó.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Chống rung';

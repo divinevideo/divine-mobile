@@ -9727,6 +9727,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'కెమెరా సెట్టింగ్‌లు';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'కెమెరా నిటారుగా ఉన్నప్పుడు ఆకుపచ్చగా మారే గీతను చూపిస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ఎక్స్పోజర్';
 
   @override
@@ -9739,6 +9749,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'క్లిప్ నుండి క్లిప్‌కు ప్రకాశాన్ని ఒకేలా ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'తక్కువ వెలుతురు బూస్ట్';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
@@ -9786,11 +9804,37 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ఆటోమేటిక్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'కెమెరా మైక్‌ను ఎంచుకుంటుంది';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'ఫోన్ మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'వైర్డ్';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'బ్లూటూత్';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'బ్లూటూత్, తక్కువ నాణ్యతతో రికార్డ్ చేస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'అన్నీ రీసెట్ చేయండి';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు అన్నీ ఆటోకు తిరిగి వస్తాయి.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు ఎక్స్పోజర్, ఫోకస్ మరియు వైట్ బ్యాలెన్స్ ఆటోకు తిరిగి వస్తాయి.';
 
   @override
   String get videoRecorderStabilizationLabel => 'స్థిరీకరణ';
