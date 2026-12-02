@@ -954,6 +954,58 @@ void main() {
         },
       );
 
+      test('connect() while self-heal is waiting in backoff does not start a '
+          'second retry loop', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+              retryInitialConnection: true,
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(1));
+
+            // Remote drop parks self-heal in its 100 ms backoff.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 50));
+
+            // Explicit connect() mid-backoff must defer instead of spawning
+            // a competing retryInitialConnection loop.
+            bool? second;
+            unawaited(m.connect().then((value) => second = value));
+            async.flushMicrotasks();
+            expect(second, isFalse);
+
+            // Let attempt 1 fail, then allow attempt 2 to succeed.
+            async.elapse(const Duration(milliseconds: 70));
+            expect(
+              logMessages.where((l) => l.contains('attempt 1/2')),
+              hasLength(1),
+            );
+            factory.shouldFail = false;
+            async.elapse(const Duration(milliseconds: 150));
+
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(2));
+            expect(
+              logMessages.where((l) => l.contains('attempt 2/2')),
+              hasLength(1),
+            );
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
       test('idle drops spend the self-heal budget even after inbound '
           'traffic', () {
         fakeAsync((async) {

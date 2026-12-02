@@ -193,9 +193,10 @@ class WebSocketConnectionManager {
   // even when a later connect() has already allowed reconnects again.
   int _disconnectGeneration = 0;
 
-  // The disconnect generation a retryInitialConnection loop is running for;
-  // connect() defers to that loop instead of dialing a competing socket.
-  int? _initialRetryGeneration;
+  // The disconnect generation a background reconnect loop (self-heal or
+  // retryInitialConnection) is running for; connect() and _handleDisconnect()
+  // defer to that loop instead of starting a competing backoff loop.
+  int? _activeRetryGeneration;
 
   /// Self-heal reconnects attempted back-to-back after short-lived
   /// connections. Reset by a stable connection or an explicit connect, so
@@ -271,7 +272,7 @@ class WebSocketConnectionManager {
   /// Connect to the WebSocket server.
   ///
   /// Returns false without dialing while already connecting or while a
-  /// [WebSocketConfig.retryInitialConnection] retry is running.
+  /// background reconnect loop is running.
   Future<bool> connect() async {
     if (_disposed) {
       log('Connect refused: $url - manager is disposed');
@@ -289,7 +290,7 @@ class WebSocketConnectionManager {
     }
 
     final generation = _disconnectGeneration;
-    if (_initialRetryGeneration == generation) return false;
+    if (_activeRetryGeneration == generation) return false;
 
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
@@ -299,16 +300,21 @@ class WebSocketConnectionManager {
         generation == _disconnectGeneration &&
         _shouldReconnect &&
         _state == ConnectionState.disconnected) {
-      _initialRetryGeneration = generation;
-      unawaited(
-        _tryReconnect().whenComplete(() {
-          if (_initialRetryGeneration == generation) {
-            _initialRetryGeneration = null;
-          }
-        }),
-      );
+      _startBackgroundRetry(generation);
     }
     return connected;
+  }
+
+  void _startBackgroundRetry(int generation) {
+    if (_activeRetryGeneration == generation) return;
+    _activeRetryGeneration = generation;
+    unawaited(
+      _tryReconnect().whenComplete(() {
+        if (_activeRetryGeneration == generation) {
+          _activeRetryGeneration = null;
+        }
+      }),
+    );
   }
 
   Future<bool> _doConnect({_ConnectionLimit? limit}) async {
@@ -369,6 +375,7 @@ class WebSocketConnectionManager {
         cancelOnError: false,
       );
 
+      _activeRetryGeneration = null;
       _setState(ConnectionState.connected);
       _reconnectAttempts = 0;
       _receivedMessageOnThisConnection = false;
@@ -514,7 +521,7 @@ class WebSocketConnectionManager {
 
     // A receive-only socket (a live REQ with nothing left to send) never
     // reaches the on-demand reconnect in send(), so repair it here (#8992).
-    unawaited(_tryReconnect());
+    _startBackgroundRetry(_disconnectGeneration);
   }
 
   /// Whether the connection that just closed proved stable enough to clear
@@ -811,6 +818,7 @@ class WebSocketConnectionManager {
     }
 
     resetReconnection();
+    _disconnectGeneration++;
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
     // Neither resetReconnection nor _closeChannel touches the heartbeat, so
