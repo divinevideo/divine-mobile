@@ -65,9 +65,7 @@ class CameraController(
             // here, so the user's picture settings follow the new camera. The
             // new camera meters first: held locks wait until it has settled.
             if (value != null) {
-                meteringBindGeneration++
-                meteringFramesSinceBind = 0
-                isMeteringSettled = false
+                meteringGate.bind(cameraIdOf(value))
                 applyPictureSettings(value, refocus = pictureFocusLocked)
             }
         }
@@ -202,7 +200,7 @@ class CameraController(
             result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { exposureTime ->
                 currentExposureTime = exposureTime
             }
-            if (!isMeteringSettled) checkMeteringSettled(result)
+            if (!meteringGate.isSettled) checkMeteringSettled(session, result)
 
             // Frames after a lens switch: let a few settle so the incoming
             // camera's pixels are actually on its fresh texture before resolving
@@ -285,21 +283,10 @@ class CameraController(
     // focuses before it holds. Null means the center.
     private var lastFocusPoint: Pair<Float, Float>? = null
 
-    // Whether the bound camera's auto exposure and white balance have settled
-    // since it was bound. A lock written before then would hold the values
-    // the session started with, not the scene's; until then the locks stay
-    // off and [applyPictureSettings] runs again once it settles. Written on
-    // the main thread, read on the Camera2 capture thread.
-    @Volatile
-    private var isMeteringSettled: Boolean = true
-    @Volatile
-    private var meteringFramesSinceBind: Int = 0
-    // Counts binds, so a settle decided for one camera is never applied to
-    // the next; and the bind a settle is already on its way for.
-    @Volatile
-    private var meteringBindGeneration: Int = 0
-    @Volatile
-    private var meteringSettlePostedFor: Int = -1
+    // Whether the bound camera has metered its scene. Until then the held
+    // locks stay off, and [applyPictureSettings] runs again once it settles.
+    private val meteringGate =
+        MeteringSettleGate(SWITCH_SETTLE_FRAMES, METERING_SETTLE_MAX_FRAMES)
 
     private var recordingStartTime: Long = 0
     private var currentRecordingFile: File? = null
@@ -2651,7 +2638,7 @@ class CameraController(
      * What [cam] lacks is skipped and the setting kept, so it comes back with
      * a lens that has it (an automatic lens change while zooming). The
      * exposure and white balance locks wait until [cam] has metered its scene
-     * (see [isMeteringSettled]).
+     * (see [meteringGate]).
      */
     @SuppressLint("UnsafeOptInUsageError")
     private fun applyPictureSettings(cam: Camera, refocus: Boolean) {
@@ -2666,7 +2653,7 @@ class CameraController(
                 )
             }
             val info = Camera2CameraInfo.from(cam.cameraInfo)
-            val holdsLocks = isMeteringSettled
+            val holdsLocks = meteringGate.isSettled
             val options = CaptureRequestOptions.Builder()
                 .setCaptureRequestOption(
                     CaptureRequest.CONTROL_AWB_MODE,
@@ -2701,17 +2688,11 @@ class CameraController(
     }
 
     /**
-     * Counts a preview frame of a freshly bound camera and, once its auto
-     * exposure and white balance report converged (or after
-     * [METERING_SETTLE_MAX_FRAMES]), hands its bind to [markMeteringSettled]
-     * once. The first few frames are skipped: results of the previous session
-     * can still arrive. Camera2 capture thread.
+     * Hands a preview result of a freshly bound camera to [meteringGate] and,
+     * once it reports the camera metered, writes the held locks on the main
+     * thread. Camera2 capture thread.
      */
-    private fun checkMeteringSettled(result: TotalCaptureResult) {
-        val generation = meteringBindGeneration
-        if (meteringSettlePostedFor == generation) return
-        val frames = ++meteringFramesSinceBind
-        if (frames < SWITCH_SETTLE_FRAMES) return
+    private fun checkMeteringSettled(session: CameraCaptureSession, result: TotalCaptureResult) {
         val aeState = result.get(CaptureResult.CONTROL_AE_STATE)
         val awbState = result.get(CaptureResult.CONTROL_AWB_STATE)
         val aeSettled = aeState == null ||
@@ -2723,24 +2704,20 @@ class CameraController(
             awbState == CaptureResult.CONTROL_AWB_STATE_CONVERGED ||
             awbState == CaptureResult.CONTROL_AWB_STATE_LOCKED ||
             result.get(CaptureResult.CONTROL_AWB_MODE) != CaptureResult.CONTROL_AWB_MODE_AUTO
-        if (!(aeSettled && awbSettled) && frames < METERING_SETTLE_MAX_FRAMES) return
-        meteringSettlePostedFor = generation
-        mainHandler.post { markMeteringSettled(generation) }
-    }
-
-    /**
-     * Marks the camera of bind [generation] as metered and writes the held
-     * locks. Binds also run on the main thread, so a camera bound after the
-     * decision was made is never marked by it.
-     */
-    private fun markMeteringSettled(generation: Int) {
-        if (generation != meteringBindGeneration || isMeteringSettled) return
-        isMeteringSettled = true
-        val cam = camera ?: return
-        if (pictureExposureLocked || pictureWhiteBalanceLocked) {
-            applyPictureSettings(cam, refocus = false)
+        val frameCameraId = runCatching { session.device.id }.getOrNull()
+        val ticket = meteringGate.onFrame(frameCameraId, aeSettled && awbSettled) ?: return
+        mainHandler.post {
+            if (!meteringGate.settle(ticket)) return@post
+            val cam = camera ?: return@post
+            if (pictureExposureLocked || pictureWhiteBalanceLocked) {
+                applyPictureSettings(cam, refocus = false)
+            }
         }
     }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun cameraIdOf(cam: Camera): String? =
+        runCatching { Camera2CameraInfo.from(cam.cameraInfo).cameraId }.getOrNull()
 
     /**
      * Puts the second camera of a dual pair back on auto. It keeps the
