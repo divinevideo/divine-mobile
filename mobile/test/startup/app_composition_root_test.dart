@@ -1,6 +1,6 @@
 // ABOUTME: Tests AppCompositionRoot wiring, including background publish
-// ABOUTME: services and keeping AppLifecycleHandler mounted across geo checks
-// ABOUTME: and saved-sound account switches.
+// ABOUTME: services, mounting AppLifecycleHandler behind the geo check, and
+// ABOUTME: keeping it mounted across saved-sound account switches.
 
 import 'dart:async';
 
@@ -202,8 +202,8 @@ void main() {
 
   group(AppCompositionRoot, () {
     testWidgets(
-      'keeps AppLifecycleHandler mounted across geo check and saved-sounds '
-      'account switch',
+      'mounts AppLifecycleHandler after the geo check, reconciles a missed '
+      'resume, and keeps it mounted across a saved-sounds account switch',
       (tester) async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         addTearDown(() {
@@ -385,34 +385,34 @@ void main() {
           ),
         );
 
-        // AppLifecycleHandler is already mounted even while GeoBlockingGate is
-        // still awaiting its check.
-        expect(find.byType(AppLifecycleHandler), findsOneWidget);
+        // AppLifecycleHandler stays behind GeoBlockingGate: its startup
+        // recovery needs the app navigator and must not run while the check
+        // is pending or on a geo-blocked launch.
+        expect(find.byType(AppLifecycleHandler), findsNothing);
         expect(find.byKey(const ValueKey('app-child')), findsNothing);
-        final initialHandlerState = tester.state(
-          find.byType(AppLifecycleHandler),
-        );
         final initialGeoState = tester.state(find.byType(GeoBlockingGate));
 
         final container = ProviderScope.containerOf(
-          tester.element(find.byType(AppLifecycleHandler)),
+          tester.element(find.byType(GeoBlockingGate)),
         );
 
-        // Lifecycle transitions while geo check is pending are observed live.
+        // The window is hidden while the geo check is pending, leaving the
+        // foreground gate false as a hide observed earlier would.
         tester.binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-        expect(container.read(appForegroundProvider), isFalse);
+        container.read(appForegroundProvider.notifier).setForeground(false);
         expect(container.read(playbackEligibleProvider), isFalse);
 
+        // The resume lands before AppLifecycleHandler has mounted.
         tester.binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
         await tester.pump();
-        expect(container.read(appForegroundProvider), isTrue);
-        expect(container.read(playbackEligibleProvider), isTrue);
+        expect(container.read(appForegroundProvider), isFalse);
 
-        // Complete geo check so the app child and SavedSoundsScope mount.
+        // Complete geo check so AppLifecycleHandler, the app child and
+        // SavedSoundsScope mount; the handler reconciles the missed resume.
         geoCompleter.complete(
           GeoBlockResponse(
             blocked: false,
@@ -424,9 +424,15 @@ void main() {
         await tester.pump();
         await tester.pump();
         expect(find.byKey(const ValueKey('app-child')), findsOneWidget);
+        expect(container.read(appForegroundProvider), isTrue);
+        expect(container.read(playbackEligibleProvider), isTrue);
+        verify(nostrClient.forceReconnectAll).called(1);
+        final initialHandlerState = tester.state(
+          find.byType(AppLifecycleHandler),
+        );
 
         // Switching the SavedSoundsService account bucket rekeys only
-        // SavedSoundsScope, leaving AppLifecycleHandler and GeoBlockingGate
+        // SavedSoundsScope, leaving GeoBlockingGate and AppLifecycleHandler
         // mounted with the exact same State instances.
         container.read(_savedSoundsSelector.notifier).state =
             SavedSoundsService(prefs, pubkeyHex: _testPubkeyHex);

@@ -93,9 +93,12 @@ class AppCompositionRoot extends ConsumerWidget {
     // in AppShellBadgeScope so this tree and its test pump the exact same eager
     // (`lazy: false`) wiring that stops the #6115 re-entrant create.
     //
-    // AppLifecycleHandler sits above GeoBlockingGate and SavedSoundsScope so
-    // geo checks and account storage-key rekeying never unmount the lifecycle
-    // observer and strand appForegroundProvider in false after a missed resume.
+    // SavedSoundsScope sits below GeoBlockingGate and AppLifecycleHandler so
+    // an account storage-key rekey neither resets the geo check nor unmounts
+    // the lifecycle observer. AppLifecycleHandler stays below GeoBlockingGate:
+    // its startup recovery needs the app navigator and must not run on a
+    // geo-blocked launch. It reconciles a resume missed during the check when
+    // it mounts.
     return AppShellBadgeScope(
       child: MultiBlocProvider(
         providers: [
@@ -214,8 +217,8 @@ class AppCompositionRoot extends ConsumerWidget {
             child: UpdateDialogListener(
               child: UploadFailureListener(
                 child: VideoDmSendOutcomeListener(
-                  child: AppLifecycleHandler(
-                    child: GeoBlockingGate(
+                  child: GeoBlockingGate(
+                    child: AppLifecycleHandler(
                       child: SavedSoundsScope(
                         service: ref.watch(savedSoundsServiceProvider),
                         // A stream, not a watched value: SavedSoundsScope sits
