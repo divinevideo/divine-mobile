@@ -602,6 +602,7 @@ flutter:
     - shaders/handheld.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
+    - shaders/lens_flare.frag
     - shaders/light_leak.frag
     - shaders/light_leak_transition.frag
     - shaders/light_rays.frag
@@ -615,6 +616,7 @@ flutter:
     - shaders/paper_cut.frag
     - shaders/particles.frag
     - shaders/pencil_sketch.frag
+    - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag
     - shaders/ripple.frag

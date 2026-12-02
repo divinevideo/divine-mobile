@@ -8,6 +8,7 @@ import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 
@@ -463,6 +464,8 @@ void main() {
           l10n.videoEditorEffectDisco,
           l10n.videoEditorEffectLaser,
           l10n.videoEditorEffectLightning,
+          l10n.videoEditorEffectLensFlare,
+          l10n.videoEditorEffectPoliceLights,
           l10n.videoEditorEffectShockwave,
           l10n.videoEditorEffectSubwoofer,
           l10n.videoEditorEffectPlasma,
@@ -700,6 +703,26 @@ void main() {
         0.65,
         1.0,
       ]);
+      // The lens flare tile flares at full sensitivity, above the default,
+      // so a dim thumbnail shows it too.
+      final lensFlare = shaderTileOf(EditorEffectType.lensFlare)!;
+      expect(lensFlare.values, hasLength(6));
+      expect(lensFlare.values.last, 1.0);
+      expect(
+        effectSettingDefaultOf<double>(
+          EditorEffectType.lensFlare,
+          EffectSettingKeys.sensitivity,
+          fallback: 0,
+        ),
+        lessThan(lensFlare.values.last),
+      );
+      // The police lights tile shows the left light lit and the right one
+      // going dark, red on the left and blue on the right.
+      final police = shaderTileOf(EditorEffectType.policeLights)!.values;
+      expect(police, hasLength(10));
+      expect(police[1], greaterThan(police[2]));
+      expect(police[3], greaterThan(police[5]));
+      expect(police[8], greaterThan(police[6]));
     });
 
     group('colorSplashKeyOf', () {

@@ -7429,6 +7429,14 @@
   "@videoEditorEffectLightning": {
     "description": "Name of a video effect: the picture flashes blue-white with a lightning bolt, then fades back."
   },
+  "videoEditorEffectLensFlare": "Lens flare",
+  "@videoEditorEffectLensFlare": {
+    "description": "Name of a video effect: a lens flare with a glow, rings and a streak sits on the brightest spot of the picture and follows it."
+  },
+  "videoEditorEffectPoliceLights": "Police lights",
+  "@videoEditorEffectPoliceLights": {
+    "description": "Name of a video effect: red and blue light, like the flashing lights on a police car, washes in from the left and the right edge of the picture in turn."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."
@@ -8100,6 +8108,14 @@
   "videoEditorEffectSettingSecondInk": "Second ink",
   "@videoEditorEffectSettingSecondInk": {
     "description": "Label of a colour picker in the riso print effect's settings: the colour of the second of its two inks."
+  },
+  "videoEditorEffectSettingLeftLight": "Left light",
+  "@videoEditorEffectSettingLeftLight": {
+    "description": "Label of a colour picker in the police lights effect's settings: the colour of the light that washes in from the left edge of the picture (red by default)."
+  },
+  "videoEditorEffectSettingRightLight": "Right light",
+  "@videoEditorEffectSettingRightLight": {
+    "description": "Label of a colour picker in the police lights effect's settings: the colour of the light that washes in from the right edge of the picture (blue by default)."
   },
   "videoEditorEffectSettingColors": "Colors",
   "@videoEditorEffectSettingColors": {

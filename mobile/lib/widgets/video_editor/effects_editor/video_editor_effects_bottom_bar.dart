@@ -392,6 +392,10 @@ const _smokeBurstTileSeconds = 0.3;
 /// half lit by the flash, as just after a strike.
 final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
 
+/// How far the police lights tile shows its left light and its right one lit:
+/// the left fully, just after it strikes, the right going dark.
+const _policeLightsTilePulse = [1.0, 0.25];
+
 /// The camcorder tile's values: at full strength, with its first grain
 /// pattern, its REC lit and the date stamp a new one starts with, from
 /// [dateStamp]; without a date while it is `null`.
@@ -429,6 +433,9 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// stand the thumbnail in for their earlier frames, shifted as if the picture
 /// moved to the right by their last value, a share of its width each frame;
 /// lightning shows its first bolt (see [lightningBolt]) just after it strikes;
+/// the lens flare flares on the brightest spot of the thumbnail at full
+/// sensitivity, so a dim one shows it too; the police lights show the
+/// left light lit and the right one going dark;
 /// the shockwave shows its ring halfway out and the subwoofer its cone bulged
 /// out, right as they hit, the plasma and energy wave their core opened into
 /// a ring and the smoke burst its smoke halfway out; the particles' third value
@@ -583,6 +590,30 @@ ShaderTile? shaderTileOf(
       0.55,
       0.65,
       1.0,
+    ],
+  ),
+  // At full sensitivity, so a dim thumbnail flares too.
+  lensFlareVideoEffectId => (
+    asset: 'shaders/lens_flare.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        EffectSettingKeys.size,
+      ]),
+      1.0,
+    ],
+  ),
+  policeLightsVideoEffectId => (
+    asset: 'shaders/police_lights.frag',
+    values: [
+      1.0,
+      ..._policeLightsTilePulse,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+        EffectSettingKeys.color2,
+        EffectSettingKeys.size,
+      ]),
     ],
   ),
   snowVideoEffectId => (
@@ -1215,6 +1246,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     discoVideoEffectId => context.l10n.videoEditorEffectDisco,
     laserVideoEffectId => context.l10n.videoEditorEffectLaser,
     lightningVideoEffectId => context.l10n.videoEditorEffectLightning,
+    lensFlareVideoEffectId => context.l10n.videoEditorEffectLensFlare,
+    policeLightsVideoEffectId => context.l10n.videoEditorEffectPoliceLights,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,

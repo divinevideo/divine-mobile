@@ -142,6 +142,11 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// textures 2 and up; none by default.
   func textures() -> [CIImage] { [] }
 
+  /// Passes the kernel runs before its own, each into a texture of its own,
+  /// for a frame of `width` by `height` pixels; none by default. See
+  /// ``ShaderVideoEffectKernel/Pass``.
+  func passes(width: Int, height: Int) -> [ShaderVideoEffectKernel.Pass] { [] }
+
   func render(_ frame: CustomVideoEffectFrame) -> CIImage {
     draw(frame.image, history: frame.history, effectTimeUs: frame.effectTimeUs)
   }
@@ -157,6 +162,7 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     guard !extent.isEmpty, !extent.isInfinite, let values = values(effectTimeUs: effectTimeUs)
     else { return image }
     let textures = textures() + earlier(image, history)
+    let passes = passes(width: Int(extent.width), height: Int(extent.height))
     do {
       return try ShaderVideoEffectKernel.apply(
         withExtent: extent,
@@ -167,6 +173,10 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
           ShaderVideoEffectKernel.sourceKey: source,
           ShaderVideoEffectKernel.valuesKey: values,
           ShaderVideoEffectKernel.texturesKey: textures.map { CIVector(cgRect: $0.extent) },
+          ShaderVideoEffectKernel.passesKey: passes.map(\.function),
+          ShaderVideoEffectKernel.passSizesKey: passes.map {
+            CIVector(x: CGFloat($0.width), y: CGFloat($0.height))
+          },
         ])
     } catch {
       // Only malformed arguments throw here, and these are always complete.
@@ -256,8 +266,23 @@ struct EffectFade {
 /// which ``prelude``'s `frameOf` and `pixelOf` read, and the effect's own
 /// values from the fourth on. The frame is texture 0 and the output texture
 /// 1; any further inputs, such as a glyph atlas or earlier frames, follow
-/// from texture 2, each whole and with its first row at the top.
+/// from texture 2, each whole and with its first row at the top, and after
+/// them the textures of the effect's passes.
 final class ShaderVideoEffectKernel: CIImageProcessorKernel {
+  /// A kernel function run before the effect's own, over a texture of its
+  /// own of `width` by `height` pixels with 8-bit channels, which the passes
+  /// after it and the effect's kernel then read.
+  ///
+  /// It reads the frame as texture 0, as the effect's kernel does, writes
+  /// its texture as texture 1, and reads the earlier passes' textures from
+  /// texture 2 on, with the same buffer of values. Every run of the effect's
+  /// kernel runs its passes first, in the same command buffer.
+  struct Pass {
+    let function: String
+    let width: Int
+    let height: Int
+  }
+
   static let extentKey = "extent"
   /// The name of the kernel function to run.
   static let functionKey = "function"
@@ -267,11 +292,18 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   static let valuesKey = "values"
   /// The extents of the inputs after the frame, as `CIVector`s.
   static let texturesKey = "textures"
+  /// The functions of the effect's passes, in order; see ``Pass``.
+  static let passesKey = "passes"
+  /// The sizes of the passes' textures, as `CIVector`s of a width and a
+  /// height.
+  static let passSizesKey = "passSizes"
 
   enum Failure: Error {
     /// The context rendering the frame does not run on Metal.
     case noMetal
     case missingFunction
+    /// A pass's texture could not be created.
+    case noTexture
   }
 
   private struct PipelineKey: Hashable {
@@ -329,8 +361,6 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       return texture
     }
 
-    let pipeline = try pipeline(for: commandBuffer.device, function: function, source: code)
-    guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
     var values: [Float] = [
       Float(extent.minX), Float(extent.minY), Float(extent.width), Float(extent.height),
       Float(output.region.minX), Float(output.region.minY),
@@ -339,13 +369,43 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     ]
     values += settings.map(Float.init)
     values += [Float](repeating: 0, count: (4 - values.count % 4) % 4)
+
+    let device = commandBuffer.device
+    let functions = arguments?[passesKey] as? [String] ?? []
+    let sizes = arguments?[passSizesKey] as? [CIVector] ?? []
+    var passes: [MTLTexture] = []
+    for (passFunction, size) in zip(functions, sizes) {
+      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        pixelFormat: .rgba8Unorm, width: Int(size.x), height: Int(size.y), mipmapped: false)
+      descriptor.usage = [.shaderRead, .shaderWrite]
+      descriptor.storageMode = .private
+      guard let texture = device.makeTexture(descriptor: descriptor) else {
+        throw Failure.noTexture
+      }
+      try dispatch(
+        pipeline(for: device, function: passFunction, source: code), on: commandBuffer,
+        textures: [source, texture] + passes, values: &values)
+      passes.append(texture)
+    }
+
+    try dispatch(
+      pipeline(for: device, function: function, source: code), on: commandBuffer,
+      textures: [source, target] + extras + passes, values: &values)
+  }
+
+  /// Runs `pipeline` once for each pixel of `textures[1]`, its output, with
+  /// `textures` bound in order and `values` as buffer 0.
+  private static func dispatch(
+    _ pipeline: MTLComputePipelineState, on commandBuffer: MTLCommandBuffer,
+    textures: [MTLTexture], values: inout [Float]
+  ) {
+    guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
     encoder.setComputePipelineState(pipeline)
-    encoder.setTexture(source, index: 0)
-    encoder.setTexture(target, index: 1)
-    for (index, texture) in extras.enumerated() {
-      encoder.setTexture(texture, index: 2 + index)
+    for (index, texture) in textures.enumerated() {
+      encoder.setTexture(texture, index: index)
     }
     encoder.setBytes(&values, length: values.count * MemoryLayout<Float>.size, index: 0)
+    let target = textures[1]
     let width = pipeline.threadExecutionWidth
     let height = max(1, pipeline.maxTotalThreadsPerThreadgroup / width)
     encoder.dispatchThreadgroups(

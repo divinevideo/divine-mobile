@@ -9332,6 +9332,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectLightning => '稲妻';
 
   @override
+  String get videoEditorEffectLensFlare => 'レンズフレア';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'パトランプ';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override
@@ -9829,6 +9835,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => '2色目';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => '左のライト';
+
+  @override
+  String get videoEditorEffectSettingRightLight => '右のライト';
 
   @override
   String get videoEditorEffectSettingColors => '色';

@@ -9240,6 +9240,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectLightning => '闪电';
 
   @override
+  String get videoEditorEffectLensFlare => '镜头光晕';
+
+  @override
+  String get videoEditorEffectPoliceLights => '警灯';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -9737,6 +9743,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => '第二种油墨';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => '左侧灯光';
+
+  @override
+  String get videoEditorEffectSettingRightLight => '右侧灯光';
 
   @override
   String get videoEditorEffectSettingColors => '颜色';

@@ -72,6 +72,14 @@ const laserVideoEffectId = 'divine.laser';
 /// the native `LightningVideoEffect` on Android, iOS and macOS.
 const lightningVideoEffectId = 'divine.lightning';
 
+/// The id Divine's lens flare is registered under with pro_video_editor, by
+/// the native `LensFlareVideoEffect` on Android, iOS and macOS.
+const lensFlareVideoEffectId = 'divine.lensFlare';
+
+/// The id Divine's police lights are registered under with pro_video_editor,
+/// by the native `PoliceLightsVideoEffect` on Android, iOS and macOS.
+const policeLightsVideoEffectId = 'divine.policeLights';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -505,6 +513,17 @@ class EditorEffectType {
   /// [flashStrikesOnOutput]. It flashes.
   static const lightning = EditorEffectType.custom(lightningVideoEffectId);
 
+  /// Lens flare: a glow with rings, ghosts and a streak sits on the brightest
+  /// spot of the picture and follows it, found anew in every frame.
+  static const lensFlare = EditorEffectType.custom(lensFlareVideoEffectId);
+
+  /// Police lights: red and blue light washes in from the left and the right
+  /// edge in turn, all the time or on the beat; see [flashStrikesOnOutput].
+  /// It flashes.
+  static const policeLights = EditorEffectType.custom(
+    policeLightsVideoEffectId,
+  );
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -771,6 +790,8 @@ class EditorEffectType {
     disco,
     laser,
     lightning,
+    lensFlare,
+    policeLights,
     snow,
     rain,
     leaves,
@@ -859,10 +880,11 @@ class EditorEffectType {
 
   /// Whether this type can fire on the beat; see [canFireOnBeat]. Of the
   /// custom effects the zoom blur, the spin blur, the shockwave, the
-  /// subwoofer, the blasts, the time split and lightning have a hit, the stutter holds
-  /// frames for a moment after each beat, the tunnels take one step deeper on
-  /// each beat, and disco and laser change colour and direction on each beat;
-  /// the others play all through their window.
+  /// subwoofer, the blasts, the time split, lightning and the police lights
+  /// have a hit, the stutter holds frames for a moment after each beat, the
+  /// tunnels take one step deeper on each beat, and disco and laser change
+  /// colour and direction on each beat; the others play all through their
+  /// window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
       : customId == zoomBlurVideoEffectId ||
@@ -876,7 +898,8 @@ class EditorEffectType {
             customId == spiralTunnelVideoEffectId ||
             customId == discoVideoEffectId ||
             customId == laserVideoEffectId ||
-            customId == lightningVideoEffectId;
+            customId == lightningVideoEffectId ||
+            customId == policeLightsVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
   /// [EditorEffectCategory.time] effects. See
@@ -934,7 +957,9 @@ class EditorEffectType {
       spotlightVideoEffectId ||
       discoVideoEffectId ||
       laserVideoEffectId ||
-      lightningVideoEffectId => EditorEffectCategory.light,
+      lightningVideoEffectId ||
+      lensFlareVideoEffectId ||
+      policeLightsVideoEffectId => EditorEffectCategory.light,
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
       shockwaveVideoEffectId ||
@@ -1184,9 +1209,9 @@ class EditorVideoEffect extends Equatable {
   /// See [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
-  /// The param a flashing custom effect, lightning or a blast, reads when it
-  /// strikes from, when it is rendered: microseconds after the start of
-  /// its window, in order. See [flashStrikesOnOutput] and
+  /// The param a flashing custom effect, lightning, a blast or the police
+  /// lights, reads when it strikes from, when it is rendered: microseconds
+  /// after the start of its window, in order. See [flashStrikesOnOutput] and
   /// [customVideoEffectRenderParams].
   static const strikesParam = 'strikesUs';
 
@@ -1449,9 +1474,9 @@ List<CustomVideoEffect> customVideoEffectsInRenderOrder(
 ///
 /// An effect on the beat fires on the [beats], on the exported video, that
 /// fall in its window, and is left out when none does; see
-/// [customVideoEffectRenderParams]. Lightning and the blasts strike where
-/// [flashStrikesOnOutput] says, keeping clear of the flashes of the
-/// built-in [flashingEffects], on the exported video as
+/// [customVideoEffectRenderParams]. Lightning, the blasts and the police
+/// lights strike where [flashStrikesOnOutput] says, keeping clear of the
+/// flashes of the built-in [flashingEffects], on the exported video as
 /// [videoEffectsOnOutput] times them.
 List<CustomVideoEffect> customVideoEffectsOnOutput(
   List<CustomVideoEffect> effects,
@@ -1501,9 +1526,10 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
 /// timeline onto the player's, and the beats are counted on it.
 ///
-/// A flashing one, lightning or a blast, on the beat or not, gets the times
-/// it strikes at instead, under [EditorVideoEffect.strikesParam], counted the
-/// same way, and lightning the shape of each bolt, under
+/// A flashing one, lightning, a blast or the police lights, on the beat or
+/// not, gets the times it strikes at instead, under
+/// [EditorVideoEffect.strikesParam], counted the same way, and lightning the
+/// shape of each bolt, under
 /// [EditorVideoEffect.boltsParam]. They are [strikes], on the exported video,
 /// which [flashStrikesOnOutput] times against the other flashes of the video;
 /// without them it is timed as if it were the only one. A bass hit gets the
@@ -1762,17 +1788,25 @@ const lightningStrikeGaps = [
   Duration(milliseconds: 1700),
 ];
 
-/// Where each flashing custom effect of [effects], lightning or a blast,
-/// strikes on the exported video, by effect (compared by identity); other
-/// effects are left out.
+/// The gap between two strikes of the police lights that do not follow the
+/// beat, the left light and the right one taking turns. Each strike lights
+/// one side up and lets it fade, one flash, so on their own they flash twice
+/// a second, which leaves room for a flash transition within the three a
+/// second WCAG 2.3.1 allows; see [minimumFlashTransitionGap].
+const policeLightsStrikeGap = Duration(milliseconds: 500);
+
+/// Where each flashing custom effect of [effects], lightning, a blast or the
+/// police lights, strikes on the exported video, by effect (compared by
+/// identity); other effects are left out.
 ///
 /// On the beat it strikes on the [beats], on the exported video, in its
 /// window, skipping those closer than [minimumFlashGap] to the one before, as
 /// a built-in flashing effect does. Otherwise lightning first strikes
 /// [lightningFirstStrike] after its start and then after each of
-/// [lightningStrikeGaps] in turn, and a blast where its
-/// [HitTimingSettings] say (see [_hitCandidates]). Its window ends where the
-/// video loops at the latest.
+/// [lightningStrikeGaps] in turn, a blast where its [HitTimingSettings] say
+/// (see [_hitCandidates]), and the police lights at the start of their window
+/// and then every [policeLightsStrikeGap]. Its window ends where the video
+/// loops at the latest.
 ///
 /// A strike that would put more than three flashes into one second of the
 /// looping video, across its loop point too, is dropped. The flash
@@ -1855,6 +1889,11 @@ List<Duration> _strikeCandidates(
   }
   if (_hitTimingOf(effect) case final timing?) {
     return _hitCandidates(effect, timelineMap, beats, timing);
+  }
+  if (effect.id == policeLightsVideoEffectId) {
+    return [
+      for (var at = start; at < end; at += policeLightsStrikeGap) at,
+    ];
   }
   final strikes = <Duration>[];
   var at = start + lightningFirstStrike;
@@ -2618,16 +2657,20 @@ Duration _roundDown(Duration value, Duration step) {
 bool isFlashingVideoEffect(VideoEffectType type) =>
     type == VideoEffectType.strobe || type == VideoEffectType.negativeFlash;
 
-/// Whether the effect Divine registered under [id] flashes: lightning, and
-/// the blasts, whose white-hot or red-hot core or burst of smoke changes much
-/// of the picture at once.
+/// Whether the effect Divine registered under [id] flashes: lightning, the
+/// blasts, whose white-hot or red-hot core or burst of smoke changes much of
+/// the picture at once, and the police lights, whose saturated red and blue
+/// wash over large parts of the picture in turn, a red flash in the sense of
+/// WCAG 2.3.1 each time the red comes on.
 ///
 /// Like a built-in flashing effect (see [isFlashingVideoEffect]), only one
 /// flashing effect may run at a time, and [flashStrikesOnOutput] keeps its
 /// strikes within three flashes a second together with the video's other
 /// flashes.
 bool isFlashingCustomVideoEffect(String id) =>
-    id == lightningVideoEffectId || blastVideoEffectIds.contains(id);
+    id == lightningVideoEffectId ||
+    id == policeLightsVideoEffectId ||
+    blastVideoEffectIds.contains(id);
 
 /// How strong the custom [effect] is, from 0 to 1: its intensity param, or 1
 /// without one.
