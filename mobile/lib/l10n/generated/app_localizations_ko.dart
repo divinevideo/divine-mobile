@@ -9522,6 +9522,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSilver => '실버';
 
   @override
+  String get videoEditorEffectColorSplash => '컬러 포인트';
+
+  @override
   String get videoEditorEffectCategoryRetro => '레트로';
 
   @override
@@ -9914,6 +9917,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => '어두운 색';
+
+  @override
+  String get videoEditorEffectSettingRange => '범위';
+
+  @override
+  String get videoEditorEffectSettingSoftness => '부드러움';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';

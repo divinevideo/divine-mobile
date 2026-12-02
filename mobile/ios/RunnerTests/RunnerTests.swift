@@ -2211,14 +2211,14 @@ final class DropsVideoEffectTests: XCTestCase {
 /// Light leak, light rays, anamorphic, prism, window light, spotlight, disco,
 /// laser, lightning, particles, the intros and outros, tilt-shift, swirl,
 /// ripple, fluted glass, the tunnels, zoom blur, spin blur, comic, 8-bit, 3D
-/// glasses, riso print, watercolour, oil paint, pencil sketch, neon edges,
-/// stained glass, ASCII, thermal camera, night vision, X-ray, pop art, bricks,
-/// cross-stitch and paper cut are drawn with Metal kernels on iOS and macOS
-/// (`ShaderVideoEffect`), and with the same shaders in GLSL on Android and in
-/// the effects picker (`shaders/*.frag`). These tests check every pixel each
-/// kernel draws against its shader's formulas computed here on the CPU, so a
-/// change to one copy that is not made to the others fails, and so does a
-/// kernel that reads its textures upside down.
+/// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
+/// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
+/// art, bricks, cross-stitch and paper cut are drawn with Metal kernels on iOS
+/// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
+/// Android and in the effects picker (`shaders/*.frag`). These tests check
+/// every pixel each kernel draws against its shader's formulas computed here on
+/// the CPU, so a change to one copy that is not made to the others fails, and
+/// so does a kernel that reads its textures upside down.
 ///
 /// The CPU copies spell out every type and keep each statement short: Swift
 /// type-checks a long arithmetic expression over overloaded functions such as
@@ -3032,6 +3032,36 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testColorSplashDrawsWhatTheAndroidShaderDraws() {
+    // The frame's hues run from red through yellow to green where its blue is
+    // off, and from cyan through blue to magenta where it is on. A pinkish
+    // red at -19° keeps the reds above 0° and the magentas near -60°, so a
+    // turn measured without wrapping round 0° shows; a blue with no softness
+    // has a hard edge; a grey keeps no colour at all.
+    let cases: [(intensity: Double, settings: [String: Any])] = [
+      (1.0, [:]), (0.6, [:]),
+      (1.0, ["color": 0xFFFF_0055, "range": 30, "softness": 15]),
+      (0.8, ["color": 0xFF20_60FF, "range": 50, "softness": 0]),
+      (1.0, ["color": 0xFF80_8080]),
+    ]
+    for (intensity, settings) in cases {
+      let effect = ColorSplashVideoEffect(
+        params: settings.merging(["intensity": intensity]) { $1 })
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.colorSplash(px, py, intensity: intensity, settings: settings)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // A hard edge flips the few pixels right on it; anywhere else only
+      // half-float rounding and the kernels' guard against a grey's angle
+      // differ.
+      if (settings["softness"] as? Int) == 0 {
+        XCTAssertLessThan(difference.share, 0.002, "intensity \(intensity), \(settings)")
+      } else {
+        XCTAssertLessThan(difference.worst, 0.006, "intensity \(intensity), \(settings)")
+      }
+    }
+  }
+
   func testPaintDrawsWhatTheAndroidShaderDraws() {
     // Each of the 49 taps is slow on the CPU, so each style runs once.
     let cases: [(PaintVideoEffect.Style, Double, [String: Any])] = [
@@ -3288,6 +3318,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       CamcorderVideoEffect(params: ["intensity": 0]),
       HandheldVideoEffect(params: ["intensity": 0]),
       RisoVideoEffect(params: ["intensity": 0]),
+      ColorSplashVideoEffect(params: ["intensity": 0]),
       PaintVideoEffect(style: .watercolor, params: ["intensity": 0]),
       PaintVideoEffect(style: .oil, params: ["intensity": 0]),
       PencilSketchVideoEffect(params: ["intensity": 0]),
@@ -4984,6 +5015,40 @@ final class ShaderVideoEffectTests: XCTestCase {
       riso[k] = paper[k] * throughPink * throughBlue
     }
     return mix(color, riso, intensity)
+  }
+
+  /// The colour splash, its turn measured as the difference of the two hue
+  /// angles wrapped to the short way round, rather than as the kernels
+  /// measure it, so a mistake in their wrap-around shows.
+  private func colorSplash(
+    _ px: Double, _ py: Double, intensity: Double, settings: [String: Any]
+  ) -> [Double] {
+    let range: Double = setting(settings, "range", 15)
+    let softness: Double = setting(settings, "softness", 10)
+    let color: [Double] = tap(px, py)
+    let key: [Double] = settingColor(settings, "color", 0xFFE0_242C)
+    let pixel = splashHue(color)
+    let picked = splashHue(key)
+    var turn: Double = abs(pixel.degrees - picked.degrees)
+    if turn > 180 { turn = 360 - turn }
+    let edge: Double = clamp((range + softness - turn) / max(softness, 0.01))
+    let soft: Double = edge * edge * (3 - 2 * edge)
+    let keep: Double = soft * splashColorful(pixel.chroma) * splashColorful(picked.chroma)
+    let grey: Double = luma(color)
+    let splash: [Double] = mix([grey, grey, grey], color, keep)
+    return mix(color, splash, intensity)
+  }
+
+  /// A colour's hue, in degrees from red, and how far it is from grey.
+  private func splashHue(_ c: [Double]) -> (degrees: Double, chroma: Double) {
+    let a: Double = c[0] - 0.5 * (c[1] + c[2])
+    let b: Double = 0.8660254 * (c[1] - c[2])
+    let chroma: Double = (a * a + b * b).squareRoot()
+    return (atan2(b, a) * 180 / Double.pi, chroma)
+  }
+
+  private func splashColorful(_ chroma: Double) -> Double {
+    smoothstep(0.04, 0.12, chroma)
   }
 
   /// Dave Hoskins' "hash without sine", one value from a 2D point, with 3.33

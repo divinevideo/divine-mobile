@@ -16779,6 +16779,12 @@ abstract class AppLocalizations {
   /// **'Silver'**
   String get videoEditorEffectSilver;
 
+  /// Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Splash'**
+  String get videoEditorEffectColorSplash;
+
   /// Name of a group in the video effects picker: effects that look like old media, such as VHS tape, old film or an old TV.
   ///
   /// In en, this message translates to:
@@ -17546,6 +17552,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dark shade'**
   String get videoEditorEffectSettingDarkShade;
+
+  /// Slider label in the Color Splash video effect's settings: how wide the range of colours around the picked colour is that keeps its colour, in degrees around the colour wheel. The rest turns black and white.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get videoEditorEffectSettingRange;
+
+  /// Slider label in the Color Splash video effect's settings: how gently the colours at the edge of the kept range fade into black and white, rather than stopping sharply.
+  ///
+  /// In en, this message translates to:
+  /// **'Softness'**
+  String get videoEditorEffectSettingSoftness;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///

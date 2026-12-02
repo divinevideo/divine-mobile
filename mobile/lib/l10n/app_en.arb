@@ -7657,6 +7657,10 @@
   "@videoEditorEffectSilver": {
     "description": "Name of a colour-graded look in the video effects picker: black-and-white photo film with deep blacks and darker skies. Silver refers to silver-based black-and-white film, not to the colour."
   },
+  "videoEditorEffectColorSplash": "Color Splash",
+  "@videoEditorEffectColorSplash": {
+    "description": "Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'."
+  },
   "videoEditorEffectCategoryRetro": "Retro",
   "@videoEditorEffectCategoryRetro": {
     "description": "Name of a group in the video effects picker: effects that look like old media, such as VHS tape, old film or an old TV."
@@ -8188,6 +8192,14 @@
   "videoEditorEffectSettingDarkShade": "Dark shade",
   "@videoEditorEffectSettingDarkShade": {
     "description": "Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows."
+  },
+  "videoEditorEffectSettingRange": "Range",
+  "@videoEditorEffectSettingRange": {
+    "description": "Slider label in the Color Splash video effect's settings: how wide the range of colours around the picked colour is that keeps its colour, in degrees around the colour wheel. The rest turns black and white."
+  },
+  "videoEditorEffectSettingSoftness": "Softness",
+  "@videoEditorEffectSettingSoftness": {
+    "description": "Slider label in the Color Splash video effect's settings: how gently the colours at the edge of the kept range fade into black and white, rather than stopping sharply."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {

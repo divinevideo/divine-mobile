@@ -76,6 +76,7 @@
 		9CD0B76212942CD1EB9CCCD0 /* CrossStitchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */; };
 		BD8DF3F91EA6464D6ECA9047 /* BricksVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5913F717B88E254523BC097 /* BricksVideoEffect.swift */; };
 		B917EE59D6D3D0A762EBE056 /* LookVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */; };
+		2E80D12CB987DC4D522214C0 /* ColorSplashVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */; };
 		AD1A57E1C8E35A4FAB9D3D23 /* AdjustVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1A57E1C8E35A4FAB9D3D22 /* AdjustVideoEffect.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		85EE05D0EF4411ECE02D06C9 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 53BB07D4E155845E5F56D875 /* Pods_Runner.framework */; };
@@ -179,6 +180,7 @@
 		C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CrossStitchVideoEffect.swift; path = ../ios/Runner/CrossStitchVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		E5913F717B88E254523BC097 /* BricksVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BricksVideoEffect.swift; path = ../ios/Runner/BricksVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LookVideoEffect.swift; path = ../ios/Runner/LookVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSplashVideoEffect.swift; path = ../ios/Runner/ColorSplashVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		AD1A57E1C8E35A4FAB9D3D22 /* AdjustVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AdjustVideoEffect.swift; path = ../ios/Runner/AdjustVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
@@ -330,6 +332,7 @@
 				C4B83C45671C1EE600F77F86 /* CrossStitchVideoEffect.swift */,
 				E5913F717B88E254523BC097 /* BricksVideoEffect.swift */,
 				97BD6E9E1AB367CC54A6D082 /* LookVideoEffect.swift */,
+				7A53F6EBADBE0086BCAB5A8C /* ColorSplashVideoEffect.swift */,
 				AD1A57E1C8E35A4FAB9D3D22 /* AdjustVideoEffect.swift */,
 				33E51913231747F40026EE4D /* DebugProfile.entitlements */,
 				33E51914231749380026EE4D /* Release.entitlements */,
@@ -665,6 +668,7 @@
 				9CD0B76212942CD1EB9CCCD0 /* CrossStitchVideoEffect.swift in Sources */,
 				BD8DF3F91EA6464D6ECA9047 /* BricksVideoEffect.swift in Sources */,
 				B917EE59D6D3D0A762EBE056 /* LookVideoEffect.swift in Sources */,
+				2E80D12CB987DC4D522214C0 /* ColorSplashVideoEffect.swift in Sources */,
 				AD1A57E1C8E35A4FAB9D3D23 /* AdjustVideoEffect.swift in Sources */,
 				2DD63C4A2E00A62100B40DED /* NativeCameraPlugin.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,

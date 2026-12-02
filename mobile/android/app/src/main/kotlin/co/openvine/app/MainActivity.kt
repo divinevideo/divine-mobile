@@ -24,6 +24,7 @@ import co.openvine.app.videoeffects.BassHitVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
+import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
@@ -228,6 +229,7 @@ class MainActivity : FlutterFragmentActivity() {
         BricksVideoEffect.register()
         IntroOutroVideoEffect.register()
         LookVideoEffect.register(applicationContext.assets)
+        ColorSplashVideoEffect.register()
         AdjustVideoEffect.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after

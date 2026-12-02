@@ -10107,6 +10107,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectSilver => 'Silber';
 
   @override
+  String get videoEditorEffectColorSplash => 'Farbakzent';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -10502,6 +10505,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'Dunkler Ton';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Bereich';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Weichheit';
 
   @override
   String get videoEditorEffectSettingStrength => 'Stärke';

@@ -321,6 +321,21 @@ List<double> _rgbOf(int argb) => [
   for (final shift in const [16, 8, 0]) ((argb >> shift) & 0xFF) / 255,
 ];
 
+/// The colour splash's picked colour [argb] as its shader's `uKey`, as the
+/// native `ColorSplashVideoEffect` hands it over: the direction of its hue on
+/// the colour wheel (red along x, yellow at 60°, green at 120°), and how much
+/// of it has a hue, none for a grey, which keeps no colour anywhere.
+@visibleForTesting
+List<double> colorSplashKeyOf(int argb) {
+  final [red, green, blue] = _rgbOf(argb);
+  final x = red - 0.5 * (green + blue);
+  final y = 0.8660254 * (green - blue);
+  final distance = math.sqrt(x * x + y * y);
+  if (distance <= 0) return const [1, 0, 0];
+  final share = ((distance - 0.04) / 0.08).clamp(0.0, 1.0);
+  return [x / distance, y / distance, share * share * (3 - 2 * share)];
+}
+
 /// The defaults of the particles' size, speed and wind, as their tile shader
 /// reads them after the style, and no fade, so every particle shows in full.
 List<double> _particleDefaults(EditorEffectType type) => [
@@ -891,6 +906,23 @@ ShaderTile? shaderTileOf(
     asset: 'shaders/look.frag',
     values: const [1.0],
   ),
+  colorSplashVideoEffectId => (
+    asset: 'shaders/color_splash.frag',
+    values: [
+      1.0,
+      ...colorSplashKeyOf(
+        effectSettingDefaultOf<int>(
+          type,
+          EffectSettingKeys.color,
+          fallback: 0,
+        ),
+      ),
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.range,
+        EffectSettingKeys.softness,
+      ]),
+    ],
+  ),
   _ when type.introOutroLook != null => (
     asset: _introOutroShader,
     values: introOutroTileValues(type, amount: _introOutroStillAmount),
@@ -1240,6 +1272,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     goldenHourLookId => context.l10n.videoEditorEffectGoldenHour,
     moonlightLookId => context.l10n.videoEditorEffectMoonlight,
     silverLookId => context.l10n.videoEditorEffectSilver,
+    colorSplashVideoEffectId => context.l10n.videoEditorEffectColorSplash,
     introFadeVideoEffectId => context.l10n.videoEditorEffectFadeIn,
     outroFadeVideoEffectId => context.l10n.videoEditorEffectFadeOut,
     introCircleVideoEffectId => context.l10n.videoEditorEffectCircleOpen,

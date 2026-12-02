@@ -1960,6 +1960,24 @@ void main() {
         );
       });
 
+      test('runs the colour splash with the looks, after the other '
+          'effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(colorSplashVideoEffectId),
+            effect(confettiVideoEffectId),
+            effect(silverLookId),
+            effect(echoVideoEffectId),
+          ]).map((effect) => effect.id),
+          [
+            echoVideoEffectId,
+            confettiVideoEffectId,
+            colorSplashVideoEffectId,
+            silverLookId,
+          ],
+        );
+      });
+
       test('leaves a list already in that order as it is', () {
         final effects = [
           effect(timeWarpVideoEffectId),
@@ -2137,7 +2155,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(84));
+      expect(custom, hasLength(85));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2359,7 +2377,7 @@ void main() {
     });
 
     test('lists every colour-graded look under looks, each with its own '
-        'table', () {
+        'table, and the colour splash after them', () {
       final looks = EditorEffectCategory.looks.types;
       expect(looks, [
         EditorEffectType.tealOrange,
@@ -2372,12 +2390,17 @@ void main() {
         EditorEffectType.goldenHour,
         EditorEffectType.moonlight,
         EditorEffectType.silver,
+        EditorEffectType.colorSplash,
       ]);
+      final graded = looks.where(
+        (type) => type != EditorEffectType.colorSplash,
+      );
       expect(
         lookTableAssets.keys,
-        unorderedEquals(looks.map((type) => type.customId)),
+        unorderedEquals(graded.map((type) => type.customId)),
       );
-      expect(lookTableAssets.values.toSet(), hasLength(looks.length));
+      expect(lookTableAssets.values.toSet(), hasLength(graded.length));
+      expect(EditorEffectType.colorSplash.canFade, isTrue);
       for (final type in looks) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
         expect(type.isFlashing, isFalse, reason: type.name);

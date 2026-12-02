@@ -9411,6 +9411,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSilver => '银盐黑白';
 
   @override
+  String get videoEditorEffectColorSplash => '局部留色';
+
+  @override
   String get videoEditorEffectCategoryRetro => '复古';
 
   @override
@@ -9803,6 +9806,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => '深色';
+
+  @override
+  String get videoEditorEffectSettingRange => '范围';
+
+  @override
+  String get videoEditorEffectSettingSoftness => '柔和度';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

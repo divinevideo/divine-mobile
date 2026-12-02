@@ -49,6 +49,7 @@ class VideoEditorEffectsState extends Equatable {
     this.settingValues = const {},
     this.onBeat = false,
     this.isSettingsOpen = false,
+    this.isPickingFromPicture = false,
     this.startedPlayback = false,
     this.beatInput,
     this.beats = const [],
@@ -92,6 +93,12 @@ class VideoEditorEffectsState extends Equatable {
   /// Whether the settings of the picked effect show in place of the effects
   /// picker.
   final bool isSettingsOpen;
+
+  /// Whether the Pick color sheet of a colour the picked effect looks for in
+  /// the picture is open, so the preview leaves the picked effect out and the
+  /// sheet's eyedropper takes the colour off the picture; see
+  /// [EffectColorSetting.picksFromPicture].
+  final bool isPickingFromPicture;
 
   /// Whether opening the editor started the video, which closing it should
   /// then pause again.
@@ -211,13 +218,16 @@ class VideoEditorEffectsState extends Equatable {
   /// flashing effects, which would otherwise flash along with it while the
   /// video plays, and a pick that reads earlier frames the other effects that
   /// do; confirming replaces them where they overlap anyway (see
-  /// [EditorEffectType.exclusiveGroup]).
+  /// [EditorEffectType.exclusiveGroup]). While [isPickingFromPicture], the
+  /// selection shows nowhere.
   ///
   /// Only built-in effects: `VideoEffectPreview` cannot show a custom one,
   /// which [previewCustomEffects] hands to the native player instead.
   List<EditorVideoEffect> get previewEffects {
     final selection = isEditing ? this.selection : null;
-    final picked = selection?.effect == null ? null : selection;
+    final picked = selection?.effect == null || isPickingFromPicture
+        ? null
+        : selection;
     final hidden = selection?.type.exclusiveGroup;
     final effects = <EditorVideoEffect>[];
     var edited = false;
@@ -238,10 +248,11 @@ class VideoEditorEffectsState extends Equatable {
   /// [previewEffects], except a picked intro or outro, which shows over its
   /// own window (see [selection]): the native player draws these. A flashing
   /// pick hides the flashing ones among them, and a pick that reads earlier
-  /// frames the others that do, as in [previewEffects].
+  /// frames the others that do, and the selection shows nowhere while
+  /// [isPickingFromPicture], as in [previewEffects].
   List<CustomVideoEffect> get previewCustomEffects {
     final selection = isEditing ? this.selection : null;
-    final picked = selection?.custom;
+    final picked = isPickingFromPicture ? null : selection?.custom;
     final hidden = selection?.type.exclusiveGroup;
     final effects = <CustomVideoEffect>[];
     var edited = false;
@@ -273,6 +284,7 @@ class VideoEditorEffectsState extends Equatable {
     EffectSettingValues? settingValues,
     bool? onBeat,
     bool? isSettingsOpen,
+    bool? isPickingFromPicture,
     bool? startedPlayback,
     VideoEditorBeatInput? beatInput,
     List<Duration>? beats,
@@ -292,6 +304,7 @@ class VideoEditorEffectsState extends Equatable {
       settingValues: settingValues ?? this.settingValues,
       onBeat: onBeat ?? this.onBeat,
       isSettingsOpen: isSettingsOpen ?? this.isSettingsOpen,
+      isPickingFromPicture: isPickingFromPicture ?? this.isPickingFromPicture,
       startedPlayback: startedPlayback ?? this.startedPlayback,
       beatInput: beatInput ?? this.beatInput,
       beats: beats ?? this.beats,
@@ -312,6 +325,7 @@ class VideoEditorEffectsState extends Equatable {
     settingValues,
     onBeat,
     isSettingsOpen,
+    isPickingFromPicture,
     startedPlayback,
     beatInput,
     beats,

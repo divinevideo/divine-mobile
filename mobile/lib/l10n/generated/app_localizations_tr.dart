@@ -9897,6 +9897,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectSilver => 'Gümüş';
 
   @override
+  String get videoEditorEffectColorSplash => 'Renk Vurgusu';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -10291,6 +10294,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'Koyu ton';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Aralık';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Yumuşaklık';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';

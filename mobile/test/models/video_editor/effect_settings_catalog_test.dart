@@ -282,6 +282,47 @@ void main() {
     });
   });
 
+  group('colour splash settings', () {
+    test('start on red, with a range that keeps the reds but not the '
+        'oranges', () {
+      final starts = effectSettingStartsOf(EditorEffectType.colorSplash);
+
+      expect(starts, {
+        EffectSettingKeys.color: 0xFFE0242C,
+        EffectSettingKeys.range: 15.0,
+        EffectSettingKeys.softness: 10.0,
+      });
+    });
+
+    test('pick their colour off the picture, and only theirs', () {
+      final color = effectSettingOf(
+        EditorEffectType.colorSplash,
+        EffectSettingKeys.color,
+      );
+      expect(color, isA<EffectColorSetting>());
+      expect((color! as EffectColorSetting).picksFromPicture, isTrue);
+      for (final type in EditorEffectType.values) {
+        if (type == EditorEffectType.colorSplash) continue;
+        for (final setting in effectSettingsOf(type)) {
+          if (setting is EffectColorSetting) {
+            expect(setting.picksFromPicture, isFalse, reason: type.name);
+          }
+        }
+      }
+    });
+
+    test('keep the range to a quarter of the wheel either side and the '
+        'softness to an eighth', () {
+      final values = effectSettingValuesOf(EditorEffectType.colorSplash, {
+        EffectSettingKeys.range: 400,
+        EffectSettingKeys.softness: -5,
+      });
+
+      expect(values[EffectSettingKeys.range], 90.0);
+      expect(values[EffectSettingKeys.softness], 0.0);
+    });
+  });
+
   group('effectSettingDefaultOf', () {
     test('falls back for an effect without the setting', () {
       expect(

@@ -543,6 +543,87 @@ void main() {
       });
     });
 
+    group('colour splash', () {
+      Future<void> openCustomColor(WidgetTester tester) async {
+        final custom = find
+            .descendant(
+              of: find.byType(VideoEditorColorRow),
+              matching: find.byType(VideoEditorColorTile),
+            )
+            .first;
+        await scrollUntilTappable(
+          tester,
+          custom,
+          50,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(custom);
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> closeSheet(WidgetTester tester) async {
+        Navigator.of(
+          tester.element(find.byType(VideoEditorEffectSettingsPanel)),
+        ).pop();
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('offers its colour, range and softness', (tester) async {
+        await pumpPanel(tester, EditorEffectType.colorSplash);
+
+        expect(find.byType(VideoEditorColorRow), findsOneWidget);
+        for (final label in [
+          l10n.videoEditorTuneColor,
+          l10n.videoEditorEffectSettingRange,
+          l10n.videoEditorEffectSettingSoftness,
+        ]) {
+          await scrollUntilTappable(
+            tester,
+            find.text(label),
+            50,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.text('15°'), findsOneWidget);
+        expect(find.text('10°'), findsOneWidget);
+      });
+
+      testWidgets('leaves the effect out of the preview while its Pick '
+          'color sheet is open, so the eyedropper picks off the '
+          'picture', (tester) async {
+        await pumpPanel(tester, EditorEffectType.colorSplash);
+        expect(
+          [for (final e in cubit.state.previewCustomEffects) e.id],
+          [colorSplashVideoEffectId],
+        );
+
+        await openCustomColor(tester);
+        expect(cubit.state.isPickingFromPicture, isTrue);
+        expect(cubit.state.previewCustomEffects, isEmpty);
+
+        await closeSheet(tester);
+        expect(cubit.state.isPickingFromPicture, isFalse);
+        expect(
+          [for (final e in cubit.state.previewCustomEffects) e.id],
+          [colorSplashVideoEffectId],
+        );
+      });
+
+      testWidgets("keeps another effect's colour in the preview while it is "
+          'picked', (tester) async {
+        await pumpPanel(tester, EditorEffectType.riso);
+
+        await openCustomColor(tester);
+        expect(cubit.state.isPickingFromPicture, isFalse);
+        expect(
+          [for (final e in cubit.state.previewCustomEffects) e.id],
+          [risoVideoEffectId],
+        );
+        await closeSheet(tester);
+      });
+    });
+
     group('drops', () {
       testWidgets('sliders change the drops', (tester) async {
         final semantics = tester.ensureSemantics();
