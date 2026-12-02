@@ -110,6 +110,49 @@ void main() {
     );
 
     for (final requiresAuth in [false, true]) {
+      test('skips a suspended socket on no-deadline fan-out '
+          '(alwaysAuth: $requiresAuth)', () async {
+        const url = 'wss://dormant.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        RelayBase makeRelay(String address) =>
+            RelayBase(address, RelayStatus(address), channelFactory: factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          makeRelay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final relay = makeRelay(url);
+        expect(await pool.add(relay), isTrue);
+        await pumpEventQueue();
+        if (requiresAuth) {
+          relay.relayStatus.alwaysAuth = true;
+        }
+
+        pool.suspendIdleConnections(retainUrls: {});
+        await pumpEventQueue();
+        expect(pool.isConnectionSuspended(url), isTrue);
+        expect(relay.relayStatus.authed, isFalse);
+
+        final sent = await pool.send([
+          'EVENT',
+          {'id': 'e' * 64},
+        ]);
+
+        expect(
+          sent,
+          isFalse,
+          reason:
+              'a dormant socket cannot complete AUTH or deliver a frame, '
+              'so fan-out must not count it as sent',
+        );
+        expect(relay.pendingAuthedMessages, isEmpty);
+        expect(relay.pendingMessages, isEmpty);
+      });
+    }
+
+    for (final requiresAuth in [false, true]) {
       test(
         'retains a spare with one queued frame (AUTH: $requiresAuth)',
         () async {
