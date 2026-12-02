@@ -16,6 +16,10 @@ Future<void> main() async {
     method = 'native-error';
     args['fixtureError'] = 'unsupported';
   }
+  if (args['id'] == 'fixture-timeout') {
+    method = 'native-error';
+    args['fixtureError'] = 'timeout';
+  }
   void send(String event, Object? value) {
     stdout.writeln(jsonEncode({'protocol': 1, 'event': event, 'value': value}));
   }

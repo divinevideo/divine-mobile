@@ -625,6 +625,22 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(events[-1]['value'], 'request')
             self.assertEqual(list(Path(self.directory.name).iterdir()), [])
 
+    def test_unlisted_codec_decoder_is_demoted(self):
+        directory = tempfile.TemporaryDirectory(prefix='disallowed codec ')
+        self.addCleanup(directory.cleanup)
+        source = Path(directory.name) / 'mpeg2.mkv'
+        subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi',
+            '-i', 'color=red:s=128x128:r=10:d=0.5', '-c:v', 'mpeg2video',
+            '-an', str(source)], check=True)
+        code, events = self.invoke('getThumbnails', {
+            'inputPath': str(source), 'timestamps': [100000],
+            'outputWidth': 64, 'outputHeight': 64, 'outputFormat': 'png',
+            'boxFit': 'contain',
+        })
+        self.assertNotEqual(code, 0)
+        self.assertEqual(events[-1]['value'], 'decoder')
+        self.assertEqual(list(Path(self.directory.name).iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

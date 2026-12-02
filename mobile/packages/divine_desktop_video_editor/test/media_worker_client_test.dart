@@ -707,6 +707,30 @@ void main() {
       },
     );
 
+    test(
+      'preserves native timeout failure instead of classifying it as protocol',
+      () async {
+        await expectLater(
+          client.execute(
+            'native-error',
+            {'fixtureError': 'timeout'},
+            taskId: 'timed-out',
+            consume: (_) {
+              fail('Timed-out output reached the artifact consumer.');
+            },
+          ),
+          throwsA(
+            isA<MediaWorkerFailure>().having(
+              (failure) => failure.code,
+              'code',
+              'timeout',
+            ),
+          ),
+        );
+        expect(jobDirectories.single.existsSync(), isFalse);
+      },
+    );
+
     test('terminates a child whose output stream cannot be read', () async {
       await client.dispose();
       client = MediaWorkerClient(

@@ -36,6 +36,7 @@ bool boolean(JsonNode* node, bool fallback);
 void validate_fields(JsonObject* value, const char* const* supported,
                      const char* const* empty_arrays,
                      const char* const* null_fields);
+void restrict_decoders();
 std::string file_uri(const fs::path& path);
 int display_rotation(GstDiscovererVideoInfo* video);
 struct DisplayGeometry { guint width; guint height; int rotation; };

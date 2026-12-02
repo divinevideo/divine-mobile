@@ -151,6 +151,32 @@ void main() {
     );
 
     test(
+      'maps native render timeout to DESKTOP_MEDIA_TIMEOUT instead of protocol',
+      () async {
+        final destination = File('${root.path}/keep-timeout.mp4');
+        await destination.writeAsBytes([42]);
+        await expectLater(
+          editor.renderVideoToFile(
+            destination.path,
+            VideoRenderData(
+              id: 'fixture-timeout',
+              videoSegments: [VideoSegment(video: video)],
+            ),
+          ),
+          throwsA(
+            isA<PlatformException>().having(
+              (error) => error.code,
+              'code',
+              'DESKTOP_MEDIA_TIMEOUT',
+            ),
+          ),
+        );
+        expect(await destination.readAsBytes(), [42]);
+        expect(root.listSync().map((file) => file.path), [destination.path]);
+      },
+    );
+
+    test(
       'maps native cancellation to the SDK cancellation exception',
       () async {
         final started = editor.progressStreamById('fixture-block').first;

@@ -165,6 +165,7 @@ int main() {
       throw Failure{"unsupported"};
     }
     gst_init(nullptr, nullptr);
+    restrict_decoders();
     if (is_render && !ges_init()) throw Failure{"encoder"};
     // Marking completion precedes the terminal event: the caller may acknowledge
     // that event with EOF immediately, while this thread is flushing stdout.

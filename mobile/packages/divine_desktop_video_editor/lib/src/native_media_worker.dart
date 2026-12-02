@@ -46,9 +46,13 @@ class NativeMediaWorker {
   /// Creates a client whose native children are bound to this app instance.
   MediaWorkerClient createClient({
     required Future<Directory> Function() temporaryDirectory,
+    String? registryPath,
+    void Function(FileSystemException error)? onCleanupError,
   }) => MediaWorkerClient(
     locate: locate,
     temporaryDirectory: temporaryDirectory,
     claimProcess: claimProcess,
+    registryPath: registryPath,
+    onCleanupError: onCleanupError,
   );
 }

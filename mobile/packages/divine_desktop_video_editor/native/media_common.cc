@@ -1,6 +1,7 @@
 #include "media_common.h"
 #include <gst/tag/tag.h>
 #include <cmath>
+#include <cstring>
 #include <limits>
 
 namespace divine_media {
@@ -59,6 +60,89 @@ void validate_fields(JsonObject* value, const char* const* supported,
     }
   }
   g_list_free(names);
+}
+
+namespace {
+bool is_decoder_bin_name(const char* name) {
+  static constexpr const char* kAllowedBins[] = {
+      "decodebin",
+      "decodebin3",
+      "uridecodebin",
+      "uridecodebin3",
+  };
+  for (const char* allowed : kAllowedBins) {
+    if (std::strcmp(name, allowed) == 0) return true;
+  }
+  return false;
+}
+
+bool is_allowed_decoder_media_type(const char* media_type) {
+  static constexpr const char* kAllowedMediaTypes[] = {
+      "video/x-h264",
+      "video/x-h265",
+      "video/x-vp8",
+      "video/x-vp9",
+      "video/x-av1",
+      "image/jpeg",
+      "image/png",
+      "audio/mpeg",
+      "audio/x-opus",
+      "audio/x-vorbis",
+      "audio/x-flac",
+      "audio/x-alac",
+      "audio/x-alaw",
+      "audio/x-mulaw",
+  };
+  for (const char* allowed : kAllowedMediaTypes) {
+    if (std::strcmp(media_type, allowed) == 0) return true;
+  }
+  return false;
+}
+
+bool decoder_factory_allowed(GstElementFactory* factory) {
+  const char* name = gst_plugin_feature_get_name(GST_PLUGIN_FEATURE(factory));
+  if (!name) return false;
+  if (is_decoder_bin_name(name)) return true;
+
+  const GList* templates = gst_element_factory_get_static_pad_templates(factory);
+  bool has_sink = false;
+  for (const GList* entry = templates; entry; entry = entry->next) {
+    auto* tpl = static_cast<GstStaticPadTemplate*>(entry->data);
+    if (!tpl || tpl->direction != GST_PAD_SINK) continue;
+    has_sink = true;
+    Caps sink_caps(gst_static_pad_template_get_caps(tpl));
+    if (!sink_caps || gst_caps_is_any(sink_caps.get()) ||
+        gst_caps_is_empty(sink_caps.get())) {
+      return false;
+    }
+    const guint count = gst_caps_get_size(sink_caps.get());
+    for (guint index = 0; index < count; ++index) {
+      const GstStructure* structure =
+          gst_caps_get_structure(sink_caps.get(), index);
+      const char* media_type =
+          structure ? gst_structure_get_name(structure) : nullptr;
+      if (!media_type || !is_allowed_decoder_media_type(media_type)) {
+        return false;
+      }
+    }
+  }
+  return has_sink;
+}
+}  // namespace
+
+void restrict_decoders() {
+  // Mirror select_encoders: this helper's registry is isolated from the
+  // Flutter process, so demote exotic or unneeded codec decoders to
+  // GST_RANK_NONE before discovery, frame extraction, or rendering.
+  GList* factories = gst_element_factory_list_get_elements(
+      GST_ELEMENT_FACTORY_TYPE_DECODER, GST_RANK_NONE);
+  for (GList* item = factories; item; item = item->next) {
+    auto* factory = GST_ELEMENT_FACTORY(item->data);
+    if (!decoder_factory_allowed(factory)) {
+      gst_plugin_feature_set_rank(GST_PLUGIN_FEATURE(factory), GST_RANK_NONE);
+    }
+  }
+  gst_plugin_feature_list_free(factories);
 }
 
 std::string file_uri(const fs::path& path) {

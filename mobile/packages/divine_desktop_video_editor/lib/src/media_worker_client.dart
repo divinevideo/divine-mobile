@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 /// An installed media helper and its fixed launch configuration.
@@ -286,8 +287,16 @@ class MediaWorkerClient {
       try {
         await directory.delete(recursive: true);
         return;
-      } on FileSystemException catch (error) {
+      } on FileSystemException catch (error, stackTrace) {
         if (attempt == 2) {
+          developer.log(
+            'Desktop media temporary directory cleanup failed after 3 '
+            'attempts: ${error.message}',
+            name: 'divine_desktop_video_editor',
+            level: 900,
+            error: error.osError,
+            stackTrace: stackTrace,
+          );
           onCleanupError?.call(error);
           return;
         }
@@ -509,6 +518,7 @@ class _ResponseReader {
           'encoder',
           'storage',
           'cancelled',
+          'timeout',
           'internal',
         };
         final code = message['value'];

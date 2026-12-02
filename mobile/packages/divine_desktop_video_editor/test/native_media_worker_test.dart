@@ -182,5 +182,24 @@ void main() {
         await client.dispose();
       },
     );
+
+    test(
+      'forwards optional registryPath and onCleanupError through createClient',
+      () async {
+        final cleanupErrors = <FileSystemException>[];
+        final registryPath = '${directory.path}/custom-registry.bin';
+        final client = worker.createClient(
+          temporaryDirectory: () async => directory,
+          registryPath: registryPath,
+          onCleanupError: cleanupErrors.add,
+        );
+        expect(client.registryPath, registryPath);
+        expect(client.onCleanupError, isNotNull);
+        const error = FileSystemException('synthetic cleanup failure');
+        client.onCleanupError!(error);
+        expect(cleanupErrors, [error]);
+        await client.dispose();
+      },
+    );
   });
 }
