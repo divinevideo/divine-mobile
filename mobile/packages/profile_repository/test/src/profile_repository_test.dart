@@ -421,6 +421,42 @@ void main() {
         );
       });
 
+      test(
+        'suppresses repeated rows but retains changed and missing stats',
+        () async {
+          final first = ProfileStatRow(
+            pubkey: testPubkey,
+            totalViews: 1000,
+            cachedAt: DateTime(2026),
+          );
+          final changed = ProfileStatRow(
+            pubkey: testPubkey,
+            totalViews: 2000,
+            cachedAt: DateTime(2026),
+          );
+          when(() => mockProfileStatsDao.watchStats(testPubkey)).thenAnswer(
+            (_) => Stream.fromIterable([first, first, changed, null, null]),
+          );
+          await expectLater(
+            profileRepository.watchProfileStats(pubkey: testPubkey),
+            emitsInOrder([
+              isA<ProfileStats>().having(
+                (stats) => stats.totalViews,
+                'views',
+                1000,
+              ),
+              isA<ProfileStats>().having(
+                (stats) => stats.totalViews,
+                'views',
+                2000,
+              ),
+              isNull,
+              emitsDone,
+            ]),
+          );
+        },
+      );
+
       test('emits null when no stats exist', () async {
         when(
           () => mockProfileStatsDao.watchStats(any()),
