@@ -12,9 +12,11 @@ import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraLensMetadata,
         CameraPictureCapabilities,
         CameraPictureSettings,
+        DeviceGravity,
         DivineCameraLens,
         DivineVideoQuality,
         DivineVideoStabilizationMode,
@@ -341,6 +343,15 @@ class VideoRecorderBloc
     on<VideoRecorderResetRequested>(_onResetRequested);
     on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
+    on<VideoRecorderLevelChanged>(_onLevelChanged);
+    on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
+    on<VideoRecorderLowLightBoostChanged>(_onLowLightBoostChanged);
+    // One microphone request at a time: a refused choice rolls back to the
+    // one before it, which must be what the camera actually holds.
+    on<VideoRecorderAudioInputSelected>(
+      _onAudioInputSelected,
+      transformer: sequential(),
+    );
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
@@ -465,6 +476,19 @@ class VideoRecorderBloc
   bool _remotePreviewReady = true;
   int _lifecycleRevision = 0;
   bool _isAppForeground = true;
+
+  /// SharedPreferences key for the viewfinder level's on/off choice.
+  static const levelEnabledPrefsKey = 'camera_level_enabled';
+
+  /// SharedPreferences key for the low-light boost's on/off choice.
+  static const lowLightBoostPrefsKey = 'camera_low_light_boost_enabled';
+
+  /// The keys above that belong to this device, not to an account: an
+  /// account switch leaves the camera as it was.
+  static const List<String> deviceScopedPrefsKeys = [
+    levelEnabledPrefsKey,
+    lowLightBoostPrefsKey,
+  ];
 
   /// How long the zoom ruler stays visible after the last pinch activity
   /// before the auto-hide timer clears it.
@@ -713,6 +737,13 @@ class VideoRecorderBloc
       );
     }
 
+    emit(
+      state.copyWith(
+        showLevel: prefs.getBool(levelEnabledPrefsKey) ?? false,
+        isLowLightBoostEnabled: prefs.getBool(lowLightBoostPrefsKey) ?? false,
+      ),
+    );
+
     // A completed assemble leaves status at `ready` until it navigates to the
     // editor; backing out re-inits without a mode change, so nothing above
     // clears it and `_emitCameraSync` preserves it — the capture guard would
@@ -814,6 +845,16 @@ class VideoRecorderBloc
           pictureCapabilities: _cameraService.pictureCapabilities,
         ),
       );
+    }
+    // A new camera starts without the boost; it keeps the choice for every
+    // lens from here on, including one that cannot boost yet.
+    if (state.isLowLightBoostEnabled) {
+      await _applyLowLightBoost(emit);
+    }
+    // The editor and library round trip release the camera, and the new one
+    // starts on the camera's own pick.
+    if (state.selectedAudioInputId case final id?) {
+      await _audioInputSelection?.setAudioInput(id);
     }
 
     // A mode switched to while the camera was starting could not reach it,
@@ -2814,6 +2855,15 @@ class VideoRecorderBloc
     await _readSharedPreferences().setBool(_kGridLinesEnabledKey, enabled);
   }
 
+  Future<void> _onLevelChanged(
+    VideoRecorderLevelChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.enabled == state.showLevel) return;
+    emit(state.copyWith(showLevel: event.enabled));
+    await _readSharedPreferences().setBool(levelEnabledPrefsKey, event.enabled);
+  }
+
   void _onActionRailToggled(
     VideoRecorderActionRailToggled event,
     Emitter<VideoRecorderBlocState> emit,
@@ -2841,7 +2891,72 @@ class VideoRecorderBloc
         pictureCapabilities: _cameraService.pictureCapabilities,
       ),
     );
+    await _refreshAudioInputs(emit);
   }
+
+  /// Lists the microphones connected now. A chosen one that was unplugged
+  /// goes back to the camera's pick, which the camera already fell back to.
+  Future<void> _refreshAudioInputs(Emitter<VideoRecorderBlocState> emit) async {
+    final selection = _audioInputSelection;
+    if (selection == null) return;
+    final inputs = await selection.getAudioInputs();
+    final selected = state.selectedAudioInputId;
+    final isGone = selected != null && !inputs.any((i) => i.id == selected);
+    if (isGone) {
+      await selection.setAudioInput(null);
+    }
+    emit(
+      state.copyWith(
+        audioInputs: inputs,
+        clearSelectedAudioInputId: isGone,
+      ),
+    );
+  }
+
+  Future<void> _onAudioInputSelected(
+    VideoRecorderAudioInputSelected event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.id == state.selectedAudioInputId) return;
+    await _selectAudioInput(emit, event.id);
+  }
+
+  Future<void> _selectAudioInput(
+    Emitter<VideoRecorderBlocState> emit,
+    String? id,
+  ) async {
+    final selection = _audioInputSelection;
+    if (selection == null) return;
+    final previous = state.selectedAudioInputId;
+    emit(
+      state.copyWith(
+        selectedAudioInputId: id,
+        clearSelectedAudioInputId: id == null,
+      ),
+    );
+    if (await selection.setAudioInput(id)) return;
+    Log.warning(
+      '⚠️ Failed to choose the microphone: ${id ?? 'automatic'}',
+      name: 'VideoRecorderBloc',
+      category: LogCategory.video,
+    );
+    // A settings refresh dropped this microphone while it was pending.
+    if (state.selectedAudioInputId != id) return;
+    // The camera kept the previous microphone, so the page shows it again
+    // and a second tap on the same row can retry.
+    emit(
+      state.copyWith(
+        selectedAudioInputId: previous,
+        clearSelectedAudioInputId: previous == null,
+      ),
+    );
+  }
+
+  /// The camera's microphone choice, or null when it has none.
+  AudioInputSelection? get _audioInputSelection => switch (_cameraService) {
+    final AudioInputSelection selection => selection,
+    _ => null,
+  };
 
   void _onCameraSettingsClosed(
     VideoRecorderCameraSettingsClosed event,
@@ -2853,15 +2968,76 @@ class VideoRecorderBloc
   Future<void> _onPictureSettingsChanged(
     VideoRecorderPictureSettingsChanged event,
     Emitter<VideoRecorderBlocState> emit,
+  ) => _applyPictureSettings(emit, event.settings);
+
+  Future<void> _onCameraSettingsReset(
+    VideoRecorderCameraSettingsReset event,
+    Emitter<VideoRecorderBlocState> emit,
   ) async {
-    if (event.settings == state.pictureSettings) return;
+    // Through the microphone queue, so a choice tapped before Reset cannot
+    // land after it.
+    add(const VideoRecorderAudioInputSelected(null));
+    if (state.showLevel) {
+      emit(state.copyWith(showLevel: false));
+      await _readSharedPreferences().setBool(levelEnabledPrefsKey, false);
+    }
+    if (state.isLowLightBoostEnabled) {
+      await _setLowLightBoost(emit, enabled: false);
+    }
+    await _applyPictureSettings(emit, const CameraPictureSettings());
+  }
+
+  Future<void> _onLowLightBoostChanged(
+    VideoRecorderLowLightBoostChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.enabled == state.isLowLightBoostEnabled) return;
+    await _setLowLightBoost(emit, enabled: event.enabled);
+  }
+
+  /// Remembers the low-light boost choice and hands it to the camera.
+  Future<void> _setLowLightBoost(
+    Emitter<VideoRecorderBlocState> emit, {
+    required bool enabled,
+  }) async {
+    emit(state.copyWith(isLowLightBoostEnabled: enabled));
+    await _readSharedPreferences().setBool(lowLightBoostPrefsKey, enabled);
+    await _applyLowLightBoost(emit);
+  }
+
+  /// Hands the low-light boost choice to the camera and shows what the camera
+  /// in use supports afterwards.
+  Future<void> _applyLowLightBoost(Emitter<VideoRecorderBlocState> emit) async {
+    final control = switch (_cameraService) {
+      final LowLightBoostControl control => control,
+      _ => null,
+    };
+    if (control == null) return;
+    final enabled = state.isLowLightBoostEnabled;
+    if (!await control.setLowLightBoostEnabled(enabled: enabled)) {
+      Log.warning(
+        '⚠️ Failed to set the low-light boost: $enabled',
+        name: 'VideoRecorderBloc',
+        category: LogCategory.video,
+      );
+    }
+    emit(
+      state.copyWith(pictureCapabilities: _cameraService.pictureCapabilities),
+    );
+  }
+
+  Future<void> _applyPictureSettings(
+    Emitter<VideoRecorderBlocState> emit,
+    CameraPictureSettings settings,
+  ) async {
+    if (settings == state.pictureSettings) return;
     // Show the value right away so the slider follows the finger; the
     // camera's applied value replaces it below.
-    emit(state.copyWith(pictureSettings: event.settings));
-    final success = await _cameraService.setPictureSettings(event.settings);
+    emit(state.copyWith(pictureSettings: settings));
+    final success = await _cameraService.setPictureSettings(settings);
     if (!success) {
       Log.warning(
-        '⚠️ Failed to apply picture settings: ${event.settings}',
+        '⚠️ Failed to apply picture settings: $settings',
         name: 'VideoRecorderBloc',
         category: LogCategory.video,
       );
@@ -3578,9 +3754,14 @@ class VideoRecorderBloc
             ? _cameraService.pictureSettings
             : state.pictureSettings,
         pictureCapabilities: _cameraService.pictureCapabilities,
+        isLevelSupported: _isLevelSupported,
+        showLevel: state.showLevel,
+        isLowLightBoostEnabled: state.isLowLightBoostEnabled,
+        audioInputs: state.audioInputs,
+        selectedAudioInputId: state.selectedAudioInputId,
         isCameraSettingsOpen:
             state.isCameraSettingsOpen &&
-            _cameraService.pictureCapabilities.hasAny,
+            (_cameraService.pictureCapabilities.hasAny || _isLevelSupported),
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,
@@ -3711,6 +3892,22 @@ class VideoRecorderBloc
     final CameraMobileService camera when _reactionRecordingOwner != null =>
       camera,
     _ => null,
+  };
+
+  /// Whether the camera service can read the motion sensors the viewfinder
+  /// level needs.
+  bool get _isLevelSupported => switch (_cameraService) {
+    final CameraLevelSensor sensor => sensor.isLevelSupported,
+    _ => false,
+  };
+
+  /// The direction of gravity relative to the screen for the viewfinder
+  /// level, while listened to. Empty where [VideoRecorderBlocState
+  /// .isLevelSupported] is false.
+  Stream<DeviceGravity> get gravityUpdates => switch (_cameraService) {
+    final CameraLevelSensor sensor when sensor.isLevelSupported =>
+      sensor.gravityUpdates,
+    _ => const Stream.empty(),
   };
 
   /// The camera's dual-camera capture, or null when it has none.

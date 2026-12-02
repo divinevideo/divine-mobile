@@ -43,6 +43,8 @@
 		10C59DB5BE473BAEFF595D4F /* IntroOutroVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */; };
 		B9B5C812774B10BFFDB3B6B4 /* EightBitVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */; };
 		A02F891F3B3263D54D54ADED /* AnaglyphVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */; };
+		86AEDCBE2E213658C258D8BA /* CamcorderVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */; };
+		69796312128204EA5708D841 /* HandheldVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */; };
 		2E4C63F3BB9F74C5994D2BC2 /* RisoVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */; };
 		B799A8AE650DA77B87E3D418 /* PaintVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CDB533594846410303D25D /* PaintVideoEffect.swift */; };
 		51E88872CA11283E7BF2CABD /* PencilSketchVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */; };
@@ -205,6 +207,8 @@
 		FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IntroOutroVideoEffect.swift; sourceTree = "<group>"; };
 		B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EightBitVideoEffect.swift; sourceTree = "<group>"; };
 		6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AnaglyphVideoEffect.swift; sourceTree = "<group>"; };
+		3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CamcorderVideoEffect.swift; sourceTree = "<group>"; };
+		E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HandheldVideoEffect.swift; sourceTree = "<group>"; };
 		6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RisoVideoEffect.swift; sourceTree = "<group>"; };
 		00CDB533594846410303D25D /* PaintVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PaintVideoEffect.swift; sourceTree = "<group>"; };
 		E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PencilSketchVideoEffect.swift; sourceTree = "<group>"; };
@@ -511,6 +515,8 @@
 				FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */,
 				B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */,
 				6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */,
+				3727BAD796DE9115267CD825 /* CamcorderVideoEffect.swift */,
+				E4B2D47926F19D8FF247E98B /* HandheldVideoEffect.swift */,
 				6B0E391A2AD90BB4C5B817CC /* RisoVideoEffect.swift */,
 				00CDB533594846410303D25D /* PaintVideoEffect.swift */,
 				E5EBFD9902AB59EB26C494F8 /* PencilSketchVideoEffect.swift */,
@@ -1049,6 +1055,8 @@
 				10C59DB5BE473BAEFF595D4F /* IntroOutroVideoEffect.swift in Sources */,
 				B9B5C812774B10BFFDB3B6B4 /* EightBitVideoEffect.swift in Sources */,
 				A02F891F3B3263D54D54ADED /* AnaglyphVideoEffect.swift in Sources */,
+				86AEDCBE2E213658C258D8BA /* CamcorderVideoEffect.swift in Sources */,
+				69796312128204EA5708D841 /* HandheldVideoEffect.swift in Sources */,
 				2E4C63F3BB9F74C5994D2BC2 /* RisoVideoEffect.swift in Sources */,
 				B799A8AE650DA77B87E3D418 /* PaintVideoEffect.swift in Sources */,
 				51E88872CA11283E7BF2CABD /* PencilSketchVideoEffect.swift in Sources */,

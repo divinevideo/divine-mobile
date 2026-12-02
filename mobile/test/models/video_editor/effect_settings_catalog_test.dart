@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
@@ -208,6 +209,106 @@ void main() {
       expect(values[EffectSettingKeys.shake], 2.0);
       expect(values[EffectSettingKeys.centerY], 0.5);
       expect(values, isNot(contains('unrelated')));
+    });
+  });
+
+  group('effectSettingStartsOf', () {
+    const dateStamp = DateStampDefaults(
+      day: 19981224,
+      layout: DateStampLayout.monthDayYearSlashes,
+    );
+
+    test("starts a camcorder's date stamp at the day the video was recorded, "
+        "written the creator's way", () {
+      final starts = effectSettingStartsOf(
+        EditorEffectType.camcorder,
+        dateStamp: dateStamp,
+      );
+
+      expect(starts[EffectSettingKeys.date], 19981224);
+      expect(
+        starts[EffectSettingKeys.dateFormat],
+        DateStampLayout.monthDayYearSlashes.index,
+      );
+      expect(starts[EffectSettingKeys.rec], isTrue);
+      expect(starts[EffectSettingKeys.stamp], isTrue);
+      expect(starts[EffectSettingKeys.grain], 1.0);
+    });
+
+    test('starts every other setting at its default', () {
+      for (final type in EditorEffectType.values) {
+        final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
+        for (final setting in effectSettingsOf(type)) {
+          if (setting is EffectDateSetting ||
+              setting is EffectDateFormatSetting) {
+            continue;
+          }
+          expect(
+            starts[setting.key],
+            setting.defaultParam,
+            reason: '$type ${setting.key}',
+          );
+        }
+      }
+    });
+
+    test('starts at the defaults while the editor has not said', () {
+      final starts = effectSettingStartsOf(EditorEffectType.camcorder);
+
+      expect(starts[EffectSettingKeys.date], 0);
+      expect(starts[EffectSettingKeys.dateFormat], 0);
+    });
+
+    test('is what the values read where the params hold nothing', () {
+      final values = effectSettingValuesOf(
+        EditorEffectType.camcorder,
+        const {EffectSettingKeys.date: 20261202},
+        dateStamp: dateStamp,
+      );
+
+      expect(values[EffectSettingKeys.date], 20261202);
+      expect(
+        values[EffectSettingKeys.dateFormat],
+        DateStampLayout.monthDayYearSlashes.index,
+      );
+    });
+  });
+
+  group('camcorder and handheld screen settings', () {
+    test("show the camcorder's date only while its stamp shows, and its "
+        'colour while the REC or the stamp does', () {
+      final settings = {
+        for (final setting in effectSettingsOf(EditorEffectType.camcorder))
+          setting.key: setting,
+      };
+      final shown = effectSettingValuesOf(EditorEffectType.camcorder, const {});
+      final noStamp = effectSettingValuesOf(EditorEffectType.camcorder, const {
+        EffectSettingKeys.stamp: false,
+      });
+      final nothing = effectSettingValuesOf(EditorEffectType.camcorder, const {
+        EffectSettingKeys.stamp: false,
+        EffectSettingKeys.rec: false,
+      });
+
+      for (final key in [
+        EffectSettingKeys.date,
+        EffectSettingKeys.dateFormat,
+      ]) {
+        expect(settings[key]!.isShown(shown, onBeat: false), isTrue);
+        expect(settings[key]!.isShown(noStamp, onBeat: false), isFalse);
+      }
+      final color = settings[EffectSettingKeys.color]!;
+      expect(color.isShown(noStamp, onBeat: false), isTrue);
+      expect(color.isShown(nothing, onBeat: false), isFalse);
+    });
+
+    test('start the handheld screen in pea green', () {
+      final starts = effectSettingStartsOf(EditorEffectType.handheld);
+
+      expect(starts[EffectSettingKeys.color], 0xFF9BBC0F);
+      expect(starts[EffectSettingKeys.color2], 0xFF0F380F);
+      expect(starts[EffectSettingKeys.size], 1.0);
+      expect(starts[EffectSettingKeys.pixelGrid], 1.0);
     });
   });
 

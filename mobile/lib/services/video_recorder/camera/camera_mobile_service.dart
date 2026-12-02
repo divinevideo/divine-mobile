@@ -16,7 +16,12 @@ import 'package:unified_logger/unified_logger.dart';
 /// Mobile implementation of [CameraService] using the `divine_camera` package.
 ///
 /// Manages camera initialization, recording, and switching between front/back cameras.
-class CameraMobileService extends CameraService implements DualCameraCapture {
+class CameraMobileService extends CameraService
+    implements
+        DualCameraCapture,
+        CameraLevelSensor,
+        LowLightBoostControl,
+        AudioInputSelection {
   /// Creates a mobile camera service instance.
   CameraMobileService({
     required super.onUpdateState,
@@ -499,6 +504,60 @@ class CameraMobileService extends CameraService implements DualCameraCapture {
 
   @override
   bool get isDualCameraSupported => _camera.isDualCameraSupported;
+
+  @override
+  Future<List<CameraAudioInput>> getAudioInputs() async {
+    try {
+      return await _camera.getAudioInputs();
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to list the microphones: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return const [];
+    }
+  }
+
+  @override
+  Future<bool> setAudioInput(String? id) async {
+    try {
+      return await _camera.setAudioInput(id);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to choose the microphone: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> setLowLightBoostEnabled({required bool enabled}) async {
+    try {
+      return await _camera.setLowLightBoostEnabled(enabled: enabled);
+    } catch (e, stackTrace) {
+      Log.error(
+        'Failed to set the low-light boost: $e',
+        name: 'CameraMobileService',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
+  }
+
+  @override
+  bool get isLevelSupported => _camera.isGravitySupported;
+
+  @override
+  Stream<DeviceGravity> get gravityUpdates => _camera.gravityUpdates;
 
   @override
   bool get isDualCameraEnabled => _camera.isDualCameraEnabled;

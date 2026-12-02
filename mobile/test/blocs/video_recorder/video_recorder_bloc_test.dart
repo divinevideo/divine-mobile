@@ -40,7 +40,8 @@ import '../../helpers/test_helpers.dart' show TestHelpers;
 import '../../mocks/mock_path_provider_platform.dart';
 import 'helpers/start_observing_recorder.dart';
 
-class _MockCameraService extends Mock implements CameraService {}
+class _MockCameraService extends Mock
+    implements CameraService, LowLightBoostControl, AudioInputSelection {}
 
 /// An operation-scoped trace handle that records its attributes and stop count.
 class _RecordingTrace implements PerformanceTrace {
@@ -4866,6 +4867,59 @@ void main() {
           await pumpEventQueue();
 
           expect(bloc.state.showGridLines, isFalse);
+        });
+      });
+
+      group('level', () {
+        test('shows the level the user turned on before', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.levelEnabledPrefsKey),
+          ).thenReturn(true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          expect(bloc.state.showLevel, isFalse);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.showLevel, isTrue);
+        });
+      });
+
+      group('microphone', () {
+        test('hands the chosen microphone to the new camera', () async {
+          when(
+            () => cameraService.setAudioInput('usb'),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc()
+            ..emit(const VideoRecorderBlocState(selectedAudioInputId: 'usb'));
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(() => cameraService.setAudioInput('usb')).called(1);
+        });
+      });
+
+      group('low-light boost', () {
+        test('hands the boost the user turned on to the new camera', () async {
+          when(
+            () => prefs.getBool(VideoRecorderBloc.lowLightBoostPrefsKey),
+          ).thenReturn(true);
+          when(
+            () => cameraService.setLowLightBoostEnabled(enabled: true),
+          ).thenAnswer((_) async => true);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.isLowLightBoostEnabled, isTrue);
+          verify(
+            () => cameraService.setLowLightBoostEnabled(enabled: true),
+          ).called(1);
         });
       });
 

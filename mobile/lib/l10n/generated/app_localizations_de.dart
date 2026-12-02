@@ -3774,6 +3774,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Anmeldung ist auf diesem Gerät nicht verfügbar.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Schau in dein Postfach';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Wir haben dir gerade einen Code geschickt, damit klar ist, dass die Adresse dir gehört. Gib ihn ein, um die Anmeldung abzuschließen. Er gilt 5 Minuten.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Weiter';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Der Code passt nicht oder ist abgelaufen. Prüf ihn oder geh zurück und fang neu an.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Zu dieser E-Mail gibt es schon ein Divine-Konto. Melde dich mit E-Mail und Passwort an.';
 
@@ -9577,6 +9594,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kameraeinstellungen';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Sucher';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Wasserwaage';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Zeigt eine Linie, die grün wird, wenn die Kamera gerade ist';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Belichtung';
 
   @override
@@ -9589,6 +9616,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Hält die Helligkeit von Clip zu Clip gleich';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Low-Light-Boost';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Hellt dunkle Szenen auf, das Video kann dort aber ruckeln';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9634,11 +9668,37 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur mit Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatisch';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Die Kamera wählt das Mikro';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Handy-Mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Kabel';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, nimmt in geringerer Qualität auf';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Alles zurücksetzen';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Alles geht auf Auto zurück, wenn du die Kamera umdrehst oder schließt.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Belichtung, Fokus und Weißabgleich gehen auf Auto zurück, wenn du die Kamera umdrehst oder schließt.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisierung';
@@ -9976,6 +10036,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D-Brille';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Camcorder';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handheld-Bildschirm';
 
   @override
   String get videoEditorEffectRiso => 'Riso-Druck';
@@ -10427,6 +10493,24 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Wellenlänge';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Blinkendes REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Datumsstempel';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Datum';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Heller Ton';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Dunkler Ton';
 
   @override
   String get videoEditorEffectSettingStrength => 'Stärke';

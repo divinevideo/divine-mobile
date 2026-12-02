@@ -5,6 +5,8 @@ package co.openvine.divine_camera
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
+import android.view.Surface
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
@@ -12,6 +14,7 @@ import androidx.lifecycle.LifecycleOwner
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -26,6 +29,8 @@ class DivineCameraPlugin :
     ActivityAware {
 
     private lateinit var channel: MethodChannel
+    private lateinit var gravityChannel: EventChannel
+    private var gravityStreamHandler: GravityStreamHandler? = null
     private lateinit var context: Context
     private lateinit var textureRegistry: TextureRegistry
     private var activity: Activity? = null
@@ -49,6 +54,10 @@ class DivineCameraPlugin :
         get() = activityLifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
 
     private val activityLifecycleObserver = object : DefaultLifecycleObserver {
+        override fun onStart(owner: LifecycleOwner) {
+            gravityStreamHandler?.setForeground(true)
+        }
+
         override fun onResume(owner: LifecycleOwner) {
             volumeKeyHandler?.onBecomeActive()
             wearRemoteLink?.onResume()
@@ -56,6 +65,7 @@ class DivineCameraPlugin :
 
         override fun onStop(owner: LifecycleOwner) {
             volumeKeyHandler?.onEnterBackground()
+            gravityStreamHandler?.setForeground(false)
         }
     }
 
@@ -110,6 +120,10 @@ class DivineCameraPlugin :
         channel.setMethodCallHandler(this)
         context = flutterPluginBinding.applicationContext
         textureRegistry = flutterPluginBinding.textureRegistry
+        // The viewfinder level. The sensor runs only while Dart listens.
+        gravityStreamHandler = GravityStreamHandler(context) { currentDisplayRotation() }
+        gravityChannel = EventChannel(flutterPluginBinding.binaryMessenger, "divine_camera/gravity")
+        gravityChannel.setStreamHandler(gravityStreamHandler)
         // Intentionally NOT claiming DivineCameraLog.sink here. Engine
         // attachment happens for background engines too; the sink is claimed on
         // activity attachment so only the UI engine can own it.
@@ -122,7 +136,8 @@ class DivineCameraPlugin :
         "initializeCamera", "disposeCamera", "switchCamera",
         "startRecording", "stopRecording", "pausePreview", "resumePreview",
         "setFlashMode", "setRemoteRecordControlEnabled",
-        "setVideoStabilizationMode", "setDualCameraEnabled"
+        "setVideoStabilizationMode", "setDualCameraEnabled", "setLowLightBoostEnabled",
+        "setAudioInput"
     )
 
     private fun logLifecycleCall(call: MethodCall) {
@@ -194,6 +209,29 @@ class DivineCameraPlugin :
 
             "setPictureSettings" -> {
                 setPictureSettings(call, oneShotResult)
+            }
+
+            "getAudioInputs" -> {
+                val controller = cameraController
+                if (controller == null) {
+                    oneShotResult.success(emptyList<Map<String, Any?>>())
+                } else {
+                    oneShotResult.success(controller.getAudioInputs())
+                }
+            }
+
+            "setAudioInput" -> {
+                val controller = cameraController
+                if (controller == null) {
+                    oneShotResult.error("NOT_INITIALIZED", "Camera not initialized", null)
+                } else {
+                    oneShotResult.success(controller.setAudioInput(call.argument<String>("id")))
+                }
+            }
+
+            "setLowLightBoostEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                setLowLightBoostEnabled(enabled, oneShotResult)
             }
 
             "switchCamera" -> {
@@ -427,6 +465,19 @@ class DivineCameraPlugin :
         }
     }
 
+    private fun setLowLightBoostEnabled(enabled: Boolean, result: Result) {
+        val controller = cameraController
+        if (controller == null) {
+            result.error("NOT_INITIALIZED", "Camera not initialized", null)
+            return
+        }
+        try {
+            result.success(controller.setLowLightBoostEnabled(enabled))
+        } catch (e: Exception) {
+            result.error("LOW_LIGHT_BOOST_ERROR", e.message, null)
+        }
+    }
+
     private fun setDualCameraEnabled(enabled: Boolean, result: Result) {
         val controller = cameraController
         if (controller == null) {
@@ -607,6 +658,9 @@ class DivineCameraPlugin :
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        gravityChannel.setStreamHandler(null)
+        gravityStreamHandler?.onCancel(null)
+        gravityStreamHandler = null
         releaseLogSinkIfOwned()
         stopWearRemoteLink()
         volumeKeyHandler?.release()
@@ -623,6 +677,19 @@ class DivineCameraPlugin :
     private fun stopObservingActivityLifecycle() {
         activityLifecycle?.removeObserver(activityLifecycleObserver)
         activityLifecycle = null
+        gravityStreamHandler?.setForeground(false)
+    }
+
+    /** How the attached activity's display is turned from its natural orientation. */
+    @Suppress("DEPRECATION")
+    private fun currentDisplayRotation(): Int {
+        val activity = activity ?: return Surface.ROTATION_0
+        val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            activity.display
+        } else {
+            activity.windowManager.defaultDisplay
+        }
+        return display?.rotation ?: Surface.ROTATION_0
     }
 
     // Up from the first activity so a watch still showing a recorder from an

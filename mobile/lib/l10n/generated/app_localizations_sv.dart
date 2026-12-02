@@ -3726,6 +3726,23 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det här inloggningsalternativet finns inte på den här enheten.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Kolla din e-post';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Vi har precis mejlat dig en kod för att bekräfta att adressen är din. Ange den för att slutföra inloggningen. Den gäller i 5 minuter.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Fortsätt';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Koden fungerade inte eller har gått ut. Kontrollera den, eller gå tillbaka och börja om.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Det finns redan ett Divine-konto med den här e-postadressen. Logga in med e-post och lösenord.';
 
@@ -9449,6 +9466,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Kamerainställningar';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Sökare';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Vattenpass';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Visar en linje som blir grön när kameran är rak';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Exponering';
 
   @override
@@ -9460,6 +9487,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Håller ljusstyrkan lika från klipp till klipp';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => 'Svagljusförstärkning';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Gör mörka scener ljusare, men videon kan hacka där';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
@@ -9505,11 +9539,37 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bara med Auto';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Automatiskt';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Kameran väljer mikrofonen';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Telefonens mikrofon';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Sladd';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, spelar in med lägre kvalitet';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Återställ allt';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Allt går tillbaka till auto när du vänder kameran eller stänger den.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Exponering, fokus och vitbalans går tillbaka till auto när du vänder kameran eller stänger den.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Stabilisering';
@@ -9847,6 +9907,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D-glasögon';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Videokamera';
+
+  @override
+  String get videoEditorEffectHandheld => 'Handkonsolskärm';
 
   @override
   String get videoEditorEffectRiso => 'Risotryck';
@@ -10298,6 +10364,24 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Våglängd';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'Blinkande REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Datumstämpel';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Datum';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Format';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Ljus nyans';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Mörk nyans';
 
   @override
   String get videoEditorEffectSettingStrength => 'Styrka';

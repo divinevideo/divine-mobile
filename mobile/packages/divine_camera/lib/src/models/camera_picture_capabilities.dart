@@ -20,6 +20,7 @@ class CameraPictureCapabilities extends Equatable {
     this.isFocusLockSupported = false,
     this.isWhiteBalanceLockSupported = false,
     this.availableWhiteBalanceModes = const [DivineWhiteBalanceMode.auto],
+    this.isLowLightBoostSupported = false,
   });
 
   /// Reads picture capabilities from a platform camera-state map, which
@@ -38,6 +39,8 @@ class CameraPictureCapabilities extends Equatable {
               map['availableWhiteBalanceModes'] as List<dynamic>,
             )
           : const [DivineWhiteBalanceMode.auto],
+      isLowLightBoostSupported:
+          map['isLowLightBoostSupported'] as bool? ?? false,
     );
   }
 
@@ -66,6 +69,12 @@ class CameraPictureCapabilities extends Equatable {
   /// [DivineWhiteBalanceMode.auto].
   final List<DivineWhiteBalanceMode> availableWhiteBalanceModes;
 
+  /// Whether the camera can brighten dark scenes on its own by exposing
+  /// longer, which lowers the frame rate while it boosts. Few phones can:
+  /// iOS devices that report it, and Android 15 phones whose camera has the
+  /// low-light boost exposure mode. Never while two cameras run.
+  final bool isLowLightBoostSupported;
+
   /// Whether the camera supports exposure compensation.
   bool get isExposureOffsetSupported =>
       exposureOffsetStep > 0 && maxExposureOffset > minExposureOffset;
@@ -80,7 +89,8 @@ class CameraPictureCapabilities extends Equatable {
       isExposureLockSupported ||
       isFocusLockSupported ||
       isWhiteBalanceLockSupported ||
-      isWhiteBalancePresetSupported;
+      isWhiteBalancePresetSupported ||
+      isLowLightBoostSupported;
 
   /// Converts these capabilities to the top-level keys of a camera-state map.
   Map<String, dynamic> toMap() {
@@ -94,6 +104,7 @@ class CameraPictureCapabilities extends Equatable {
       'availableWhiteBalanceModes': availableWhiteBalanceModes
           .map((m) => m.toNativeString())
           .toList(),
+      'isLowLightBoostSupported': isLowLightBoostSupported,
     };
   }
 
@@ -105,7 +116,8 @@ class CameraPictureCapabilities extends Equatable {
       'isExposureLockSupported: $isExposureLockSupported, '
       'isFocusLockSupported: $isFocusLockSupported, '
       'isWhiteBalanceLockSupported: $isWhiteBalanceLockSupported, '
-      'availableWhiteBalanceModes: $availableWhiteBalanceModes)';
+      'availableWhiteBalanceModes: $availableWhiteBalanceModes, '
+      'isLowLightBoostSupported: $isLowLightBoostSupported)';
 
   @override
   List<Object?> get props => [
@@ -116,5 +128,6 @@ class CameraPictureCapabilities extends Equatable {
     isFocusLockSupported,
     isWhiteBalanceLockSupported,
     availableWhiteBalanceModes,
+    isLowLightBoostSupported,
   ];
 }

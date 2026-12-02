@@ -6239,6 +6239,36 @@ abstract class AppLocalizations {
   /// **'This sign-in option isn\'t available on this device.'**
   String get authSocialSignInUnavailable;
 
+  /// Title of the screen where the person enters the code emailed during Google or Apple sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your email'**
+  String get authSocialMailboxCodeTitle;
+
+  /// Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.'**
+  String get authSocialMailboxCodeBody;
+
+  /// Label of the text field for the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Code'**
+  String get authSocialMailboxCodeLabel;
+
+  /// Button that checks the emailed sign-in code.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get authSocialMailboxCodeSubmit;
+
+  /// Shown under the code field when the emailed sign-in code is wrong or expired.
+  ///
+  /// In en, this message translates to:
+  /// **'That code didn\'t work or has expired. Check it, or go back and start over.'**
+  String get authSocialMailboxCodeInvalid;
+
   /// Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically.
   ///
   /// In en, this message translates to:
@@ -15783,6 +15813,24 @@ abstract class AppLocalizations {
   /// **'Camera settings'**
   String get videoRecorderCameraSettingsTitle;
 
+  /// Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewfinder'**
+  String get videoRecorderCameraSettingsViewfinderSection;
+
+  /// Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get videoRecorderCameraSettingsLevelLabel;
+
+  /// Supporting line under the level switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows a line that turns green when the camera is straight'**
+  String get videoRecorderCameraSettingsLevelHint;
+
   /// Section header on the camera settings page above the brightness slider and the exposure lock.
   ///
   /// In en, this message translates to:
@@ -15806,6 +15854,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the brightness the same from clip to clip'**
   String get videoRecorderCameraSettingsExposureLockHint;
+
+  /// Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it.
+  ///
+  /// In en, this message translates to:
+  /// **'Low-light boost'**
+  String get videoRecorderCameraSettingsLowLightLabel;
+
+  /// Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene.
+  ///
+  /// In en, this message translates to:
+  /// **'Brightens dark scenes, but video can look choppier there'**
+  String get videoRecorderCameraSettingsLowLightHint;
 
   /// Section header on the camera settings page above the focus lock.
   ///
@@ -15885,17 +15945,65 @@ abstract class AppLocalizations {
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
 
-  /// Button at the end of the camera settings page that puts every value back to automatic.
+  /// Section header on the camera settings page above the list of microphones the video can be recorded with.
+  ///
+  /// In en, this message translates to:
+  /// **'Microphone'**
+  String get videoRecorderCameraSettingsMicrophoneSection;
+
+  /// First choice in the microphone list on the camera settings page: the camera picks the microphone itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomatic;
+
+  /// Supporting line under the Automatic choice in the microphone list.
+  ///
+  /// In en, this message translates to:
+  /// **'The camera picks the mic'**
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint;
+
+  /// Name of the phone's own microphone in the microphone list on the camera settings page.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone microphone'**
+  String get videoRecorderMicrophoneBuiltIn;
+
+  /// Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Wired'**
+  String get videoRecorderMicrophoneWired;
+
+  /// Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none.
+  ///
+  /// In en, this message translates to:
+  /// **'USB'**
+  String get videoRecorderMicrophoneUsb;
+
+  /// Name of a Bluetooth headset in the microphone list when it has no name of its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth'**
+  String get videoRecorderMicrophoneBluetooth;
+
+  /// Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth, records at lower quality'**
+  String get videoRecorderMicrophoneBluetoothHint;
+
+  /// Button at the end of the camera settings page that puts every value on the page back to its default.
   ///
   /// In en, this message translates to:
   /// **'Reset all'**
   String get videoRecorderCameraSettingsResetLabel;
 
-  /// Note at the end of the camera settings page: the values are not kept.
+  /// Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are.
   ///
   /// In en, this message translates to:
-  /// **'Everything goes back to auto when you flip the camera or close the recorder.'**
-  String get videoRecorderCameraSettingsFootnote;
+  /// **'Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.'**
+  String get videoRecorderCameraSettingsPictureFootnote;
 
   /// No description provided for @videoRecorderStabilizationLabel.
   ///
@@ -16532,6 +16640,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'3D Glasses'**
   String get videoEditorEffectAnaglyph;
+
+  /// Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camcorder'**
+  String get videoEditorEffectCamcorder;
+
+  /// Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names.
+  ///
+  /// In en, this message translates to:
+  /// **'Handheld Screen'**
+  String get videoEditorEffectHandheld;
 
   /// Name of a video effect: the picture looks printed on a risograph, in grainy pink and blue ink on paper, slightly out of register. Keep Riso or use your language's word for risograph printing.
   ///
@@ -17408,6 +17528,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Wavelength'**
   String get videoEditorEffectSettingWavelength;
+
+  /// Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Blinking REC'**
+  String get videoEditorEffectSettingRecLight;
+
+  /// Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Date stamp'**
+  String get videoEditorEffectSettingDateStamp;
+
+  /// Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Date'**
+  String get videoEditorEffectSettingDate;
+
+  /// Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get videoEditorEffectSettingDateFormat;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Light shade'**
+  String get videoEditorEffectSettingLightShade;
+
+  /// Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark shade'**
+  String get videoEditorEffectSettingDarkShade;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///

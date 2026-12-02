@@ -661,6 +661,12 @@ class KeycastOAuth {
   /// one-time [authorizationCode] so Keycast can revoke Apple's grant when the
   /// account is deleted.
   ///
+  /// With [mailboxProof], Keycast may answer
+  /// [SocialLoginFailure.mailboxCodeSent] instead of refusing to link an
+  /// account whose mailbox the provider cannot vouch for. Repeat the call
+  /// with the same token, nonce, [state] and the returned [verifier], adding
+  /// the emailed [mailboxCode]: Keycast binds the code to all of them.
+  ///
   /// Never throws. After success, call [exchangeCode] with the returned code
   /// and verifier.
   Future<(SocialLoginResult, String verifier)> headlessSocialLogin({
@@ -670,17 +676,22 @@ class KeycastOAuth {
     String? authorizationCode,
     String scope = 'policy:full',
     String? state,
+    bool mailboxProof = false,
+    String? mailboxCode,
+    String? verifier,
   }) async {
-    final verifier = Pkce.generateVerifier();
+    final pkceVerifier = verifier ?? Pkce.generateVerifier();
     final body = <String, dynamic>{
       'provider': provider.wireName,
       'id_token': idToken,
       'raw_nonce': rawNonce,
       'authorization_code': ?authorizationCode,
+      if (mailboxProof) 'mailbox_proof': true,
+      'mailbox_code': ?mailboxCode,
       'client_id': config.clientId,
       'redirect_uri': config.redirectUri,
       'scope': scope,
-      'code_challenge': Pkce.generateChallenge(verifier),
+      'code_challenge': Pkce.generateChallenge(pkceVerifier),
       'code_challenge_method': 'S256',
       'state': ?state,
     };
@@ -693,16 +704,16 @@ class KeycastOAuth {
             body: jsonEncode(body),
           )
           .timeout(requestTimeout);
-      return (_socialLoginResultFrom(response), verifier);
+      return (_socialLoginResultFrom(response), pkceVerifier);
     } on TimeoutException {
       return (
         SocialLoginResult.error('Request timed out', code: 'timeout'),
-        verifier,
+        pkceVerifier,
       );
     } catch (e) {
       return (
         SocialLoginResult.error('Network error: $e', code: 'network_error'),
-        verifier,
+        pkceVerifier,
       );
     }
   }

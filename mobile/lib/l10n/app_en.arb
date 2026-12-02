@@ -2739,6 +2739,26 @@
   "@authSocialSignInUnavailable": {
     "description": "Shown when Google or Apple sign-in cannot run on this device or build."
   },
+  "authSocialMailboxCodeTitle": "Check your email",
+  "@authSocialMailboxCodeTitle": {
+    "description": "Title of the screen where the person enters the code emailed during Google or Apple sign-in."
+  },
+  "authSocialMailboxCodeBody": "We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.",
+  "@authSocialMailboxCodeBody": {
+    "description": "Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes."
+  },
+  "authSocialMailboxCodeLabel": "Code",
+  "@authSocialMailboxCodeLabel": {
+    "description": "Label of the text field for the emailed sign-in code."
+  },
+  "authSocialMailboxCodeSubmit": "Continue",
+  "@authSocialMailboxCodeSubmit": {
+    "description": "Button that checks the emailed sign-in code."
+  },
+  "authSocialMailboxCodeInvalid": "That code didn't work or has expired. Check it, or go back and start over.",
+  "@authSocialMailboxCodeInvalid": {
+    "description": "Shown under the code field when the emailed sign-in code is wrong or expired."
+  },
   "authSocialSignInAccountLinkRequired": "This email already has a Divine account. Sign in with your email and password.",
   "@authSocialSignInAccountLinkRequired": {
     "description": "Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically."
@@ -7032,6 +7052,18 @@
   "@videoRecorderCameraSettingsTitle": {
     "description": "Title of the camera settings page, which lies over the live camera in the recorder."
   },
+  "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
+  "@videoRecorderCameraSettingsViewfinderSection": {
+    "description": "Section header on the camera settings page above the level switch: what the camera picture on the screen shows while filming."
+  },
+  "videoRecorderCameraSettingsLevelLabel": "Level",
+  "@videoRecorderCameraSettingsLevelLabel": {
+    "description": "Switch on the camera settings page that shows a spirit level (horizon line) over the camera picture. Use the word for a spirit level or horizon level, as in a camera app."
+  },
+  "videoRecorderCameraSettingsLevelHint": "Shows a line that turns green when the camera is straight",
+  "@videoRecorderCameraSettingsLevelHint": {
+    "description": "Supporting line under the level switch."
+  },
   "videoRecorderCameraSettingsExposureSection": "Exposure",
   "@videoRecorderCameraSettingsExposureSection": {
     "description": "Section header on the camera settings page above the brightness slider and the exposure lock."
@@ -7047,6 +7079,14 @@
   "videoRecorderCameraSettingsExposureLockHint": "Keeps the brightness the same from clip to clip",
   "@videoRecorderCameraSettingsExposureLockHint": {
     "description": "Supporting line under the exposure lock switch. A Divine video is made of several short clips."
+  },
+  "videoRecorderCameraSettingsLowLightLabel": "Low-light boost",
+  "@videoRecorderCameraSettingsLowLightLabel": {
+    "description": "Switch on the camera settings page that lets the camera brighten dark scenes on its own by exposing each frame longer. Only shown on phones whose camera supports it."
+  },
+  "videoRecorderCameraSettingsLowLightHint": "Brightens dark scenes, but video can look choppier there",
+  "@videoRecorderCameraSettingsLowLightHint": {
+    "description": "Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene."
   },
   "videoRecorderCameraSettingsFocusSection": "Focus",
   "@videoRecorderCameraSettingsFocusSection": {
@@ -7100,13 +7140,45 @@
   "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
     "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
   },
+  "videoRecorderCameraSettingsMicrophoneSection": "Microphone",
+  "@videoRecorderCameraSettingsMicrophoneSection": {
+    "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomatic": "Automatic",
+  "@videoRecorderCameraSettingsMicrophoneAutomatic": {
+    "description": "First choice in the microphone list on the camera settings page: the camera picks the microphone itself."
+  },
+  "videoRecorderCameraSettingsMicrophoneAutomaticHint": "The camera picks the mic",
+  "@videoRecorderCameraSettingsMicrophoneAutomaticHint": {
+    "description": "Supporting line under the Automatic choice in the microphone list."
+  },
+  "videoRecorderMicrophoneBuiltIn": "Phone microphone",
+  "@videoRecorderMicrophoneBuiltIn": {
+    "description": "Name of the phone's own microphone in the microphone list on the camera settings page."
+  },
+  "videoRecorderMicrophoneWired": "Wired",
+  "@videoRecorderMicrophoneWired": {
+    "description": "Kind of microphone in the microphone list: one on a cable plugged into the headphone jack. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneUsb": "USB",
+  "@videoRecorderMicrophoneUsb": {
+    "description": "Kind of microphone in the microphone list: a USB microphone or wireless receiver. Shown under the microphone's name, or as its name when it has none."
+  },
+  "videoRecorderMicrophoneBluetooth": "Bluetooth",
+  "@videoRecorderMicrophoneBluetooth": {
+    "description": "Name of a Bluetooth headset in the microphone list when it has no name of its own."
+  },
+  "videoRecorderMicrophoneBluetoothHint": "Bluetooth, records at lower quality",
+  "@videoRecorderMicrophoneBluetoothHint": {
+    "description": "Supporting line under a Bluetooth headset in the microphone list: Bluetooth microphones record at phone-call quality."
+  },
   "videoRecorderCameraSettingsResetLabel": "Reset all",
   "@videoRecorderCameraSettingsResetLabel": {
-    "description": "Button at the end of the camera settings page that puts every value back to automatic."
+    "description": "Button at the end of the camera settings page that puts every value on the page back to its default."
   },
-  "videoRecorderCameraSettingsFootnote": "Everything goes back to auto when you flip the camera or close the recorder.",
-  "@videoRecorderCameraSettingsFootnote": {
-    "description": "Note at the end of the camera settings page: the values are not kept."
+  "videoRecorderCameraSettingsPictureFootnote": "Exposure, focus and white balance go back to auto when you flip the camera or close the recorder.",
+  "@videoRecorderCameraSettingsPictureFootnote": {
+    "description": "Note at the end of the camera settings page: the exposure, focus and white balance values are not kept. The other settings on the page are."
   },
   "videoRecorderStabilizationLabel": "Stabilization",
   "videoRecorderStabilizationModeOff": "Off",
@@ -7492,6 +7564,14 @@
   "videoEditorEffectAnaglyph": "3D Glasses",
   "@videoEditorEffectAnaglyph": {
     "description": "Name of a video effect: the picture is split into a red and a cyan copy laid over each other, slightly apart, like an old 3D film or comic viewed through red-cyan cardboard 3D glasses."
+  },
+  "videoEditorEffectCamcorder": "Camcorder",
+  "@videoEditorEffectCamcorder": {
+    "description": "Name of a video effect: the picture looks like a home video from a 1990s camcorder, slightly soft and grainy, with a blinking red REC dot and the date stamped in a corner. Use the everyday word your language uses for a handheld home video camera."
+  },
+  "videoEditorEffectHandheld": "Handheld Screen",
+  "@videoEditorEffectHandheld": {
+    "description": "Name of a video effect: the picture is shown in four shades of green with large pixels, like the screen of an early handheld video game console. Avoid brand names."
   },
   "videoEditorEffectRiso": "Riso Print",
   "@videoEditorEffectRiso": {
@@ -8096,6 +8176,30 @@
   "videoEditorEffectSettingWavelength": "Wavelength",
   "@videoEditorEffectSettingWavelength": {
     "description": "Slider label in a video effect's settings: how tall the wave effect's waves are."
+  },
+  "videoEditorEffectSettingRecLight": "Blinking REC",
+  "@videoEditorEffectSettingRecLight": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the red dot and the letters REC, which a camcorder shows while it records, appear in the top corner, the dot blinking. Keep REC as it is."
+  },
+  "videoEditorEffectSettingDateStamp": "Date stamp",
+  "@videoEditorEffectSettingDateStamp": {
+    "description": "Switch label in the Camcorder video effect's settings: whether the date is printed in the bottom corner of the picture, as old camcorders recorded it into the video."
+  },
+  "videoEditorEffectSettingDate": "Date",
+  "@videoEditorEffectSettingDate": {
+    "description": "Label of a date wheel in the Camcorder video effect's settings: the day the date stamp shows."
+  },
+  "videoEditorEffectSettingDateFormat": "Format",
+  "@videoEditorEffectSettingDateFormat": {
+    "description": "Label of a row of options in the Camcorder video effect's settings: how the date stamp writes the date, each option showing the date written that way, such as 02.12.2026 or 12/02/2026."
+  },
+  "videoEditorEffectSettingLightShade": "Light shade",
+  "@videoEditorEffectSettingLightShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the lightest of the four shades the screen shows."
+  },
+  "videoEditorEffectSettingDarkShade": "Dark shade",
+  "@videoEditorEffectSettingDarkShade": {
+    "description": "Colour picker label in the Handheld Screen video effect's settings: the darkest of the four shades the screen shows."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {
