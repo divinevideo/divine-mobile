@@ -107,6 +107,9 @@ class NostrRemoteSigner extends NostrSigner {
   final Map<Relay, int> _isolateRetryCounts = {};
   final Map<Relay, Timer> _isolateRetries = {};
 
+  /// The id of the kind-24133 subscription saved on each relay.
+  final Map<Relay, String> _subscriptionIds = {};
+
   final Map<Relay, int> _readyGenerations = {};
   bool _isClosed = false;
   bool _isPaused = false;
@@ -304,6 +307,9 @@ class NostrRemoteSigner extends NostrSigner {
       // An answered inbox subscription proves this connection recovered;
       // bound consecutive failures rather than all failures over its lifetime.
       _isolateRetryCounts.remove(relay);
+      if (json.length > 1 && json[1] == _subscriptionIds[relay]) {
+        await _onSubscriptionReady(relay);
+      }
     } else if (messageType == "NOTICE") {
       log('[NIP46] onMessage: NOTICE: ${json.length > 1 ? json[1] : ""}');
     } else if (messageType == "AUTH") {
@@ -327,12 +333,13 @@ class NostrRemoteSigner extends NostrSigner {
           )
         : RelayIsolate(address, status);
     relay.onMessage = onMessage;
-    relay.onRequestsReplayed = _onRequestsReplayed;
+    final subscriptionId = query[1] as String;
+    _subscriptionIds[relay] = subscriptionId;
     relay.saveSubscription(
       Subscription(
         [query[2] as Map<String, dynamic>],
-        onMessage,
-        id: query[1] as String,
+        _routedByOnMessage,
+        id: subscriptionId,
       ),
     );
     if (relay is RelayIsolate) {
@@ -341,6 +348,9 @@ class NostrRemoteSigner extends NostrSigner {
     return relay;
   }
 
+  /// Subscription events reach [onMessage] through [Relay.onMessage].
+  static void _routedByOnMessage(Event event) {}
+
   Future<void> _connectIfDisconnected(Relay relay) async {
     if (_isClosed ||
         _relaysSuspended ||
@@ -348,7 +358,12 @@ class NostrRemoteSigner extends NostrSigner {
         relay.relayStatus.connected != ClientConnected.disconnect) {
       return;
     }
-    await relay.connect();
+    await relay.connect(
+      onReplayFailure: (id) => log(
+        '[NIP46] could not re-issue subscription $id on '
+        '${relay.relayStatus.addr}',
+      ),
+    );
   }
 
   void _scheduleIsolateReconnect(Relay relay) {
@@ -380,8 +395,21 @@ class NostrRemoteSigner extends NostrSigner {
     _isolateRetryCounts.clear();
   }
 
-  Future<void> _onRequestsReplayed(Relay relay) async {
-    if (_isClosed || _relaysSuspended) return;
+  /// Marks [relay]'s current socket ready once its saved inbox subscription
+  /// receives EOSE, then flushes pending requests onto that socket.
+  ///
+  /// Kind 24133 is ephemeral (NIP-01), and third-party bunker relays may
+  /// process frames concurrently. Waiting for the saved subscription's EOSE
+  /// confirms the inbox is active before any request is written, so an
+  /// immediate reply cannot be dropped and a failed REQ write never releases
+  /// pending requests (#8101).
+  Future<void> _onSubscriptionReady(Relay relay) async {
+    if (_isClosed ||
+        _relaysSuspended ||
+        relay.isSocketConnecting ||
+        relay.relayStatus.connected != ClientConnected.connected) {
+      return;
+    }
     final generation = relay.connectionGeneration;
     _readyGenerations[relay] = generation;
     for (final requestId in _pendingRequests.keys.toList()) {
@@ -398,18 +426,22 @@ class NostrRemoteSigner extends NostrSigner {
     if (request == null ||
         _isClosed ||
         _relaysSuspended ||
+        relay.isSocketConnecting ||
         relay.relayStatus.connected != ClientConnected.connected ||
         relay.connectionGeneration != generation ||
         request.sentGenerations[relay] == generation) {
       return;
     }
     request.sentGenerations[relay] = generation;
-    await relay.send(
+    final written = await relay.send(
       request.frame,
       queueIfFailed: false,
       skipReconnect: true,
       deadline: request.deadline,
     );
+    if (!written && request.sentGenerations[relay] == generation) {
+      request.sentGenerations.remove(relay);
+    }
   }
 
   Future<List?> genQueryMsg() async {
@@ -494,12 +526,15 @@ class NostrRemoteSigner extends NostrSigner {
         // A preceding response may have suspended the now-idle sockets.
         _relaysSuspended = false;
 
-        // Reconnect on demand if a previous dial failed. A socket already
-        // dialing sends this request after restoring its response subscription.
+        // Reconnect on demand if a previous dial failed. A socket still
+        // dialing or awaiting EOSE sends this request once its inbox
+        // subscription is confirmed live.
         for (final relay in relays) {
           final generation = _readyGenerations[relay];
-          if (relay.relayStatus.connected == ClientConnected.connected &&
-              generation != null) {
+          if (!relay.isSocketConnecting &&
+              relay.relayStatus.connected == ClientConnected.connected &&
+              generation != null &&
+              generation == relay.connectionGeneration) {
             unawaited(_writeRequest(relay, request.id, generation));
           } else {
             unawaited(_connectIfDisconnected(relay));
@@ -692,6 +727,7 @@ class NostrRemoteSigner extends NostrSigner {
     _openedAuthUrls.clear();
     _seenResponseIds.clear();
     _readyGenerations.clear();
+    _subscriptionIds.clear();
     _cancelIsolateRetries();
   }
 }

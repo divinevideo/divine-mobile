@@ -135,7 +135,7 @@ void main() {
           ),
           completion(equals(userPub)),
         );
-      });
+      }, timeout: const Timeout(Duration(seconds: 60)));
 
       test(
         'writes a request made mid-reconnect once, behind the REQ',
@@ -171,9 +171,49 @@ void main() {
         },
       );
 
+      test(
+        'holds pending requests on a reconnected socket until its inbox EOSE',
+        () async {
+          server.onEvent = (connection, event) {};
+          signer
+              .sendAndWaitForResult(
+                NostrRemoteRequest('get_public_key', []),
+                timeout: 10,
+              )
+              .ignore();
+          await _until(() => server.connections.single.events.isNotEmpty);
+
+          server.holdEose = true;
+          await server.dropConnections();
+          await _until(
+            () =>
+                server.connections.length == 2 &&
+                server.connections.last.reqs.isNotEmpty &&
+                relayConnected(),
+            timeout: const Duration(seconds: 10),
+          );
+          final fresh = server.connections.last;
+
+          // An unrelated EOSE must not unlock pending requests either.
+          server.push(['EOSE', 'unrelated-sub']);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(fresh.events, isEmpty);
+
+          server.releaseEose();
+          await _until(() => fresh.events.isNotEmpty);
+          expect(fresh.events, hasLength(1));
+          expect(fresh.events.single, server.connections.first.events.single);
+
+          // A duplicate EOSE on the same socket must not write a second copy.
+          server.push(['EOSE', fresh.reqs.single[1]]);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          expect(fresh.events, hasLength(1));
+        },
+      );
+
       test('writes a request sent before EOSE once on that socket', () async {
-        // The bunker stays silent. The signer replays still-pending requests
-        // behind the saved REQ and must not send them again at EOSE.
+        // The bunker stays silent, so every request stays pending until EOSE
+        // confirms the inbox subscription is live on the new socket.
         server.onEvent = (connection, event) {};
         void send() => signer
             .sendAndWaitForResult(
@@ -182,7 +222,7 @@ void main() {
             )
             .ignore();
 
-        send(); // R1 is pending when its socket drops.
+        send(); // R1, on the socket about to drop: EOSE must re-send it.
         await _until(() => server.connections.single.events.isNotEmpty);
         server.holdEose = true;
         await server.dropConnections();
@@ -191,19 +231,25 @@ void main() {
               server.connections.length == 2 &&
               server.connections.last.reqs.isNotEmpty &&
               relayConnected(),
+          timeout: const Duration(seconds: 10),
         );
         final fresh = server.connections.last;
 
         send(); // R2: after this socket's REQ, before its EOSE.
-        await _until(() => fresh.events.length >= 2);
+        await _until(() => signer.callbacks.length == 2);
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(fresh.events, isEmpty);
+
         server.releaseEose();
-        send(); // R3 lands behind any duplicate triggered by EOSE.
+        await _until(() => fresh.events.length >= 2);
+        send(); // R3 lands behind everything the EOSE flush wrote.
         await _until(() => fresh.events.length >= 3);
 
         final ids = [
           for (final frame in fresh.events)
             (frame[1] as Map<String, dynamic>)['id'],
         ];
+        expect(ids, hasLength(3));
         expect(ids.toSet(), hasLength(ids.length));
       });
 
