@@ -139,7 +139,13 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(widget.videoIds!))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final videos = videosAsync.hasError ? null : videosAsync.value;
+    final list = localList ?? widget.discoveredList;
+    final series = list != null && list.isSeries ? list : null;
+    final loadedVideos = videosAsync.hasError ? null : videosAsync.value;
+    // The grid, the player and the count show a series' episodes only.
+    final videos = series == null || loadedVideos == null
+        ? loadedVideos
+        : ListVideoOrder.episodesOf(series, loadedVideos);
     final activeVideoId = _activeVideoId;
     final pendingIndex =
         activeVideoId == null && videos != null && !videosAsync.isLoading
@@ -151,11 +157,10 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         : videos?.indexWhere((video) => video.id == activeVideoId);
 
     // Managing posts needs loaded, non-empty content: an empty list has
-    // nothing to remove and an error view has no posts to manage.
-    // hasError, not just a value check: an error kept a previous value in
-    // the AsyncValue, but the body routes it to the error view regardless.
-    final canManagePosts =
-        !videosAsync.hasError && (videosAsync.value?.isNotEmpty ?? false);
+    // nothing to remove and an error view has no posts to manage. [videos]
+    // is null on an error even when the AsyncValue kept a previous value,
+    // because the body routes it to the error view regardless.
+    final canManagePosts = videos?.isNotEmpty ?? false;
 
     final serviceAsync = ref.watch(curatedListsStateProvider);
     final service = ref.read(curatedListsStateProvider.notifier).service;
@@ -169,7 +174,6 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           data: (_) => service?.isSubscribedToList(_cacheListId),
         ) ??
         false;
-    final list = localList ?? widget.discoveredList;
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
       list: list,
@@ -258,15 +262,19 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         authorPubkey: list?.pubkey ?? widget.authorPubkey,
         listId: widget.listId,
         child: _ListBody(
-          videosAsync: videosAsync,
+          videos: videos,
+          error: videosAsync.error,
           activeVideoIndex: activeVideoIndex,
           manageCubit: _manageCubit,
           listName: widget.listName,
-          series: list != null && list.isSeries ? list : null,
+          series: series,
           header: _ListHeroHeader(
             name: list?.name ?? widget.listName,
             videoCount:
-                list?.videoEventIds.length ?? widget.videoIds?.length ?? 0,
+                series?.seriesEpisodes.length ??
+                list?.videoEventIds.length ??
+                widget.videoIds?.length ??
+                0,
             description: list?.description,
             authorPubkey: isOwned ? null : widget.authorPubkey ?? list?.pubkey,
             isPublic: list?.isPublic,
@@ -762,7 +770,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 /// under the header switches between the grid, a spinner and the error.
 class _ListBody extends ConsumerWidget {
   const _ListBody({
-    required this.videosAsync,
+    required this.videos,
+    required this.error,
     required this.activeVideoIndex,
     required this.manageCubit,
     required this.listName,
@@ -773,7 +782,16 @@ class _ListBody extends ConsumerWidget {
     required this.onRefresh,
   });
 
-  final AsyncValue<List<VideoEvent>> videosAsync;
+  /// The videos to show, or null while they load or after a failure.
+  ///
+  /// A reload keeps the previous videos, so the grid stays on screen instead
+  /// of flashing the spinner and resetting scroll (#5104).
+  final List<VideoEvent>? videos;
+
+  /// Why the videos failed to load, or null. While the provider retries, the
+  /// failure rides on a loading value, so this is set then too.
+  final Object? error;
+
   final int? activeVideoIndex;
   final CuratedListManagePostsCubit? manageCubit;
   final String listName;
@@ -789,10 +807,7 @@ class _ListBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // An error routes to the error view even when a previous value is kept,
-    // while a reload keeps the current grid on screen instead of flashing
-    // the spinner and resetting scroll (#5104).
-    final videos = videosAsync.hasError ? null : videosAsync.value;
+    final videos = this.videos;
     if (videos != null) {
       ref
           .read(screenAnalyticsServiceProvider)
@@ -863,13 +878,9 @@ class _ListBody extends ConsumerWidget {
         onVideoTap: (videoList, index, _) => onVideoTap(videoList, index),
         onRefresh: () async => onRefresh(),
         emptyBuilder: () {
-          // hasError rather than an AsyncError match: while the provider
-          // retries, the failure rides on a loading value.
-          if (videosAsync.hasError) {
-            return _ListErrorView(
-              error: videosAsync.error!,
-              onRetry: onRefresh,
-            );
+          final error = this.error;
+          if (error != null) {
+            return _ListErrorView(error: error, onRetry: onRefresh);
           }
           if (videos == null) return const _ListLoadingView();
           return const _EmptyListMessage();
@@ -878,11 +889,11 @@ class _ListBody extends ConsumerWidget {
     );
   }
 
-  /// Uses the same address as list resolution so a cached episode keeps its
-  /// number even when its d-tag was stored in an older field.
   int? _episodeNumberOf(VideoEvent video) {
-    final address = ListVideoOrder.addressOf(video)?.toAString();
-    return address == null ? null : series?.episodeNumberOf(address);
+    final series = this.series;
+    return series == null
+        ? null
+        : ListVideoOrder.episodeNumberOf(series, video);
   }
 }
 

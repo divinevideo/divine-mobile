@@ -123,5 +123,30 @@ class ListVideoOrder {
     return AId(kind: kind, pubkey: video.pubkey.toLowerCase(), dTag: dTag);
   }
 
+  /// The place of [video] among the episodes of [series], counting from 1,
+  /// or null when it is not one of them.
+  ///
+  /// Matches by [addressOf], so a cached episode keeps its number even when
+  /// its d-tag was stored in an older field.
+  static int? episodeNumberOf(CuratedList series, VideoEvent video) {
+    final address = addressOf(video)?.toAString();
+    return address == null ? null : series.episodeNumberOf(address);
+  }
+
+  /// The episodes of [series] among [videos], in the order given.
+  ///
+  /// Every video in a series is an episode, so anything else the list names,
+  /// such as another creator's video, is left out.
+  static List<VideoEvent> episodesOf(
+    CuratedList series,
+    List<VideoEvent> videos,
+  ) {
+    final episodes = series.seriesEpisodes.toSet();
+    return [
+      for (final video in videos)
+        if (episodes.contains(addressOf(video)?.toAString())) video,
+    ];
+  }
+
   static String _idKey(String id) => id.toLowerCase();
 }

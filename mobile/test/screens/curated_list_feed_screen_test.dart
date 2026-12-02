@@ -1821,6 +1821,14 @@ void main() {
 
       Finder episodeBadges() => find.textContaining(RegExp('^Ep '));
 
+      List<String> gridVideoIds(WidgetTester tester) => [
+        for (final video
+            in tester
+                .widget<ComposableVideoGrid>(find.byType(ComposableVideoGrid))
+                .videos)
+          video.id,
+      ];
+
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {
@@ -1866,8 +1874,94 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.byType(ComposableVideoGrid), findsOneWidget);
         expect(episodeBadges(), findsNothing);
+        expect(
+          gridVideoIds(tester),
+          equals([noteId, part(1).id, part(3).id]),
+        );
+        expect(find.text(l10n.listVideoCount(4)), findsOneWidget);
+      });
+
+      testWidgets('shows and counts only its episodes', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [
+              _videoEvent(id: noteId),
+              part(1),
+              part(3),
+            ],
+            discoveredList: roadTrip(isSeries: true),
+          ),
+        );
+        await tester.pump();
+
+        expect(gridVideoIds(tester), equals([part(1).id, part(3).id]));
+        // Part 2 did not load but is still an episode of the series.
+        expect(find.text(l10n.listVideoCount(3)), findsOneWidget);
+      });
+
+      testWidgets("leaves out another creator's video", (tester) async {
+        final guestAuthor = testPubkeyFromSeed(5);
+        final withGuest = [...references, '34236:$guestAuthor:guest'];
+        final guest = VideoEvent(
+          id: 'guest-event',
+          pubkey: guestAuthor,
+          content: '',
+          title: 'Guest',
+          videoUrl: 'https://example.com/guest.mp4',
+          thumbnailUrl: 'https://example.com/guest.jpg',
+          duration: 5,
+          createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
+          timestamp: DateTime(2026),
+          rawTags: const {'d': 'guest'},
+          addressableDTag: 'guest',
+        );
+
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: withGuest,
+            videoEvents: [part(1), part(2), part(3), guest],
+            discoveredList: roadTrip(
+              isSeries: true,
+            ).copyWith(videoEventIds: withGuest),
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          gridVideoIds(tester),
+          equals([part(1).id, part(2).id, part(3).id]),
+        );
+        expect(find.text(l10n.listVideoCount(3)), findsOneWidget);
+      });
+
+      testWidgets('plays an episode from its list position, past an entry '
+          'that is not one', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [
+              _videoEvent(id: noteId),
+              part(1),
+              part(2),
+              part(3),
+            ],
+            discoveredList: roadTrip(isSeries: true),
+            // Part 2 is the third entry of the list.
+            initialListIndex: 2,
+          ),
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
+        expect(
+          [for (final video in mode.videos) video.id],
+          equals([part(1).id, part(2).id, part(3).id]),
+        );
       });
 
       testWidgets('numbers an episode resolved from a cached d-tag', (
