@@ -456,6 +456,46 @@ void main() {
       expect(output.getPixel(0, 1).a, 255);
       expect(output.exif.isEmpty, isTrue);
     });
+
+    test('sanitizes a narrow interlaced Adam7 PNG with empty passes', () {
+      final header = Uint8List(13);
+      ByteData.sublistView(header)
+        ..setUint32(0, 1)
+        ..setUint32(4, 3);
+      header[8] = 8;
+      header[9] = 2; // RGB
+      header[12] = 1; // Adam7 interlace
+      // For a 1x3 image, only passes 1 (y=0), 5 (y=2), and 7 (y=1) have
+      // pixels; passes 2, 3, 4, and 6 are empty and carry no filter bytes.
+      final raw = <int>[
+        0, 255, 0, 0, // pass 1: (0, 0) red
+        0, 0, 0, 255, // pass 5: (0, 2) blue
+        0, 0, 255, 0, // pass 7: (0, 1) green
+      ];
+      final input = Uint8List.fromList([
+        137,
+        80,
+        78,
+        71,
+        13,
+        10,
+        26,
+        10,
+        ..._chunk('IHDR', header),
+        ..._chunk('IDAT', zlib.encode(raw)),
+        ..._chunk('IEND', []),
+      ]);
+      final result = ImageMetadataStripper.stripMetadataBytes(
+        bytes: input,
+        filename: 'narrow.png',
+      );
+      final output = img.decodePng(result.bytes)!;
+      expect(output.width, 1);
+      expect(output.height, 3);
+      expect(output.getPixel(0, 0).r, 255);
+      expect(output.getPixel(0, 1).g, 255);
+      expect(output.getPixel(0, 2).b, 255);
+    });
   });
 
   group('File sanitization platform and content handling', () {

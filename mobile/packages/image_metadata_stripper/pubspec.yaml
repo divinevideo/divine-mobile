@@ -9,10 +9,10 @@ environment:
   flutter: ^3.47.0
 
 dependencies:
-  archive: ^4.0.7
+  archive: ^4.5.1
   flutter:
     sdk: flutter
-  image: ^4.1.7
+  image: ^4.11.0
   unified_logger:
     path: ../unified_logger
 
