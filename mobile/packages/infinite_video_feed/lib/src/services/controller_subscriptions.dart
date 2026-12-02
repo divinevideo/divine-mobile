@@ -68,8 +68,8 @@ class ControllerSubscriptions {
       _errorChecks[index]?.call(handledByCommand: handledByCommand);
 
   /// Calls [onLoopCompleted] on a native completion update, or when
-  /// consecutive playing samples move from near the reported duration back
-  /// to near zero.
+  /// playing samples move from near the reported duration back to near zero.
+  /// A buffering update can occur between the samples at a natural loop seam.
   ///
   /// The duration is the clip's, so a feed that caps playback with a native
   /// clip end already reports the capped length here — detection needs no
@@ -90,8 +90,13 @@ class ControllerSubscriptions {
     resetLoopDetection(index);
 
     void observe(DivineVideoPlayerState state) {
+      if (!isCurrent()) {
+        resetLoopDetection(index);
+        return;
+      }
+      if (state.isBuffering && !state.didCompleteLoop) return;
+
       final previousEnd = _loopEndSamples.remove(index);
-      if (!isCurrent()) return;
       if (state.didCompleteLoop) {
         onLoopCompleted();
         return;

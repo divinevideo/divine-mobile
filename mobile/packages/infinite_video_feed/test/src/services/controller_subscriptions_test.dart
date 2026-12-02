@@ -464,9 +464,13 @@ void main() {
         expect(completed, 1);
       });
 
-      for (final status in [PlaybackStatus.buffering, PlaybackStatus.paused]) {
-        test('disarms the loop when $status interrupts playback', () async {
+      for (final (status, expectedLaps, description) in [
+        (PlaybackStatus.buffering, 1, 'counts a buffered loop seam'),
+        (PlaybackStatus.paused, 0, 'disarms the loop when playback pauses'),
+      ]) {
+        test(description, () async {
           final controller = FakeController();
+          addTearDown(controller.dispose);
           var completed = 0;
           subs.subscribeToAutoAdvance(
             0,
@@ -490,17 +494,21 @@ void main() {
                 status: status,
                 duration: const Duration(seconds: 10),
               ),
-            )
-            ..pushState(
-              const DivineVideoPlayerState(
-                status: PlaybackStatus.playing,
-                position: Duration(milliseconds: 50),
-                duration: Duration(seconds: 10),
-              ),
             );
+
+          await pumpEventQueue();
+          expect(completed, 0);
+
+          controller.pushState(
+            const DivineVideoPlayerState(
+              status: PlaybackStatus.playing,
+              position: Duration(milliseconds: 50),
+              duration: Duration(seconds: 10),
+            ),
+          );
           await pumpEventQueue();
 
-          expect(completed, 0);
+          expect(completed, expectedLaps);
         });
       }
 

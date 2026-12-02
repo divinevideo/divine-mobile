@@ -498,7 +498,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     _pausedForInactivity = false;
   }
 
-  void _suppressAutoAdvance() {
+  void _suppressAutoAdvanceForInteraction() {
     recordPlaybackInteraction();
     _autoAdvanceCubit.suppressForInteraction();
   }
@@ -711,7 +711,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           interstitialBuilder: widget.interstitialBuilder,
           onInterstitialChanged: (visible) {
             if (visible) {
-              _suppressAutoAdvance();
+              // Auto-Advance can open the card without viewer input.
+              _autoAdvanceCubit.suppressForInteraction();
             } else {
               _resumeAutoAdvanceAfterSwipe();
             }
@@ -928,7 +929,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         loopCompletions: _loopCompletions.stream
                             .where((loopedIndex) => loopedIndex == index)
                             .map((_) {}),
-                        onSuppressAutoAdvance: _suppressAutoAdvance,
+                        onSuppressAutoAdvance:
+                            _suppressAutoAdvanceForInteraction,
                         onResumePlayback: _resumeFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
                         onAutomaticSkipToNextVideo: () =>

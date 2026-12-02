@@ -243,6 +243,7 @@ void main() {
       bool autoAdvance = false,
       bool homeFeed = false,
       GlobalKey<FeedVideosState>? feedKey,
+      ValueNotifier<bool>? showPeopleCard,
     }) async {
       harness = _NativePlayerHarness(tester)..install();
       addTearDown(harness.dispose);
@@ -336,6 +337,17 @@ void main() {
           videos: videos,
         ),
       );
+      Widget buildFeed({required bool peopleCardVisible}) => FeedVideos(
+        key: feedKey,
+        videos: videos,
+        interstitialIndex: peopleCardVisible ? 1 : null,
+        interstitialBuilder: peopleCardVisible
+            ? (_) => const Center(child: Text('People to follow'))
+            : null,
+        onNearEnd: () {},
+        onActiveVideoChanged: (_, index) => activeIndices.add(index),
+      );
+
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -357,12 +369,12 @@ void main() {
               child: Scaffold(
                 body: homeFeed
                     ? const VideoFeedView()
-                    : FeedVideos(
-                        key: feedKey,
-                        videos: videos,
-                        onNearEnd: () {},
-                        onActiveVideoChanged: (_, index) =>
-                            activeIndices.add(index),
+                    : showPeopleCard == null
+                    ? buildFeed(peopleCardVisible: false)
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: showPeopleCard,
+                        builder: (_, visible, _) =>
+                            buildFeed(peopleCardVisible: visible),
                       ),
               ),
             ),
@@ -634,6 +646,49 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         expect(activeIndices, hasLength(9));
         expect(harness.countCalls('pause'), pauses + 1);
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+        await unmount(tester);
+      });
+
+      testWidgets('Auto-Advance onto a people card keeps the playback budget', (
+        tester,
+      ) async {
+        final showPeopleCard = ValueNotifier(true);
+        addTearDown(showPeopleCard.dispose);
+        await pumpFeed(
+          tester,
+          [_makeVideo(0), _makeVideo(1)],
+          autoAdvance: true,
+          showPeopleCard: showPeopleCard,
+        );
+        final feed = tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+        await finishPlays(tester, 0, 1);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(feed.isShowingInterstitial, isTrue);
+
+        // The card can disappear after a feature flag changes, with no input.
+        showPeopleCard.value = false;
+        await tester.pump();
+        await tester.pump();
+        expect(feed.isShowingInterstitial, isFalse);
+        expect(feed.currentIndex, 0);
+
+        for (var play = 0; play < 8; play++) {
+          await finishPlays(tester, play.isEven ? 0 : 1, 1);
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(activeIndices, hasLength(play + 1));
+        }
+
+        // Nine plays after the initial completion must exhaust the budget.
+        await finishPlays(tester, 0, 1);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(activeIndices, hasLength(8));
         expect(
           find.byKey(const ValueKey('paused-playback-controls')),
           findsOneWidget,
