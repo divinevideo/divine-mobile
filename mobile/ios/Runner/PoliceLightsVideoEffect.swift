@@ -57,7 +57,13 @@ final class PoliceLightsVideoEffect: ShaderVideoEffect {
     let intensity = self.intensity * fade.at(effectTimeUs)
     guard intensity > 0 else { return nil }
     let pulse = PoliceLightsPulses.at(strikesUs: strikesUs, effectTimeUs: effectTimeUs)
-    return [intensity] + pulse + [spread] + left + [0] + right
+    // Appended step by step: one chain of six arrays takes the release
+    // compiler too long to type-check.
+    var values: [Double] = [intensity, pulse[0], pulse[1], spread]
+    values += left
+    values.append(0)
+    values += right
+    return values
   }
 
   static let function = "divinePoliceLights"
