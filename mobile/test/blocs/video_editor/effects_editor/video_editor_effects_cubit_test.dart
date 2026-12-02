@@ -372,6 +372,30 @@ void main() {
         },
       );
 
+      test(
+        'leaves every other committed colour splash out too while a new '
+        "one's colour is picked, and shows them again after",
+        () async {
+          final cubit = buildCubit()
+            ..syncApplied([splash, echo])
+            ..startEditing()
+            ..selectType(EditorEffectType.colorSplash)
+            ..setPickingFromPicture(picking: true);
+          expect(cubit.state.previewCustomEffects, [echo.custom]);
+
+          cubit.setPickingFromPicture(picking: false);
+          expect(
+            [for (final e in cubit.state.previewCustomEffects) e.id],
+            [
+              colorSplashVideoEffectId,
+              echoVideoEffectId,
+              colorSplashVideoEffectId,
+            ],
+          );
+          await cubit.close();
+        },
+      );
+
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
         'shows the committed effects again once the editor closes',
         build: buildCubit,

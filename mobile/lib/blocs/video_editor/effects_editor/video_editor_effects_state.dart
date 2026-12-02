@@ -248,12 +248,15 @@ class VideoEditorEffectsState extends Equatable {
   /// [previewEffects], except a picked intro or outro, which shows over its
   /// own window (see [selection]): the native player draws these. A flashing
   /// pick hides the flashing ones among them, and a pick that reads earlier
-  /// frames the others that do, and the selection shows nowhere while
-  /// [isPickingFromPicture], as in [previewEffects].
+  /// frames the others that do, as in [previewEffects]. While
+  /// [isPickingFromPicture], neither the selection nor any committed effect
+  /// of its type shows, so another colour splash cannot grey the colour the
+  /// eyedropper is after.
   List<CustomVideoEffect> get previewCustomEffects {
     final selection = isEditing ? this.selection : null;
     final picked = isPickingFromPicture ? null : selection?.custom;
     final hidden = selection?.type.exclusiveGroup;
+    final pickingType = isPickingFromPicture ? selection?.type : null;
     final effects = <CustomVideoEffect>[];
     var edited = false;
     for (final entry in applied) {
@@ -261,7 +264,8 @@ class VideoEditorEffectsState extends Equatable {
         edited = true;
         if (picked != null) effects.add(picked);
       } else if (entry.custom case final custom?
-          when hidden == null || entry.type.exclusiveGroup != hidden) {
+          when (hidden == null || entry.type.exclusiveGroup != hidden) &&
+              entry.type != pickingType) {
         effects.add(custom);
       }
     }
