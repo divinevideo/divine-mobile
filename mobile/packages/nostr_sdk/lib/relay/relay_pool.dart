@@ -1072,6 +1072,9 @@ class RelayPool {
           relayDoQuery(relay, subscription, false);
         }
       }
+      if (relay.pendingAuthedMessages.isNotEmpty) {
+        unawaited(_afterRelayWork(relay, _probePendingAuthedPublish(relay)));
+      }
 
       return true;
     } else {
@@ -1086,6 +1089,58 @@ class RelayPool {
 
     relay.relayStatus.onError();
     return false;
+  }
+
+  /// Sends one held AUTH-gated EVENT on an unauthenticated fresh socket so a
+  /// challenge-on-write relay can issue its AUTH challenge for this connection.
+  ///
+  /// The remaining frames stay queued in [Relay.pendingAuthedMessages] behind
+  /// it: if the relay challenges, the post-AUTH flush replays the probe ahead
+  /// of the rest; if the relay accepts without challenging, each `OK` advances
+  /// the next frame so nothing is stranded.
+  Future<void> _probePendingAuthedPublish(Relay relay) async {
+    if (_closed ||
+        !identical(_relays[relay.url], relay) ||
+        relay.relayStatus.connected != ClientConnected.connected ||
+        !relay.relayStatus.writeAccess ||
+        relay.relayStatus.authed ||
+        relay.relayStatus.alwaysAuth ||
+        _hasLiveAuthHandshake(relay) ||
+        _authRejected.contains(relay.url) ||
+        relay.hasSentFramesForAuthRetry) {
+      return;
+    }
+    final probeIndex = relay.pendingAuthedMessages.indexWhere(
+      (frame) => frame.firstOrNull == 'EVENT',
+    );
+    if (probeIndex == -1) return;
+    final probe = relay.pendingAuthedMessages.removeAt(probeIndex);
+    final probeId = probe.length == 2 && probe[1] is Map
+        ? (probe[1] as Map)['id']
+        : null;
+    relay.recordSentFrame(probe);
+    var sent = false;
+    try {
+      sent = await relay.send(probe, skipReconnect: true, queueIfFailed: false);
+    } catch (e, stackTrace) {
+      _diagnose(
+        RelayDiagnosticSite.authentication,
+        RelayDiagnosticLevel.warning,
+        relay.url,
+        'AUTH probe publish threw',
+        error: e,
+        stackTrace: stackTrace,
+      );
+    }
+    if (!sent) {
+      if (probeId is String) relay.takeSentFrame(probeId);
+      if (!_authRejected.contains(relay.url)) {
+        final restoreIndex = probeIndex <= relay.pendingAuthedMessages.length
+            ? probeIndex
+            : relay.pendingAuthedMessages.length;
+        relay.pendingAuthedMessages.insert(restoreIndex, probe);
+      }
+    }
   }
 
   List<Relay> activeRelays() {
@@ -3066,14 +3121,15 @@ class RelayPool {
       // The relay has spoken for this event. Unless it refused for a reason
       // NIP-42 can fix, a frame retained by [_retainForAuthRetry] has served
       // its purpose and must not be replayed after a later, unrelated AUTH.
-      if (success ||
-          !_shouldRetryPublishAfterAuth(
-            relay: relay,
-            eventId: eventId,
-            message: message,
-          )) {
-        relay.takeSentFrame(eventId);
-      }
+      final settledRetainedFrame =
+          success ||
+              !_shouldRetryPublishAfterAuth(
+                relay: relay,
+                eventId: eventId,
+                message: message,
+              )
+          ? relay.takeSentFrame(eventId)
+          : null;
       // This socket has answered, so a reconnect has nothing to send again;
       // an `auth-required` refusal is re-sent by the NIP-42 retry instead.
       relay.forgetPublish(eventId);
@@ -3151,15 +3207,19 @@ class RelayPool {
             'Relay authentication succeeded',
           );
 
-          // Send pending messages
-          for (var message in relay.pendingAuthedMessages) {
-            relay.send(message);
-          }
-          relay.pendingAuthedMessages.clear();
-
-          // Flush and re-send frames that were retained while waiting for auth
+          // Replay retained first-write / probe frames ahead of messages
+          // parked behind the challenge so publish order is preserved.
           for (final frame in relay.drainSentFramesForAuthRetry()) {
             relay.send(frame);
+          }
+
+          // Send pending messages
+          final pendingAuthed = List<List<dynamic>>.of(
+            relay.pendingAuthedMessages,
+          );
+          relay.pendingAuthedMessages.clear();
+          for (var message in pendingAuthed) {
+            relay.send(message);
           }
 
           // Send subscriptions
@@ -3220,6 +3280,11 @@ class RelayPool {
           _endQueriesParkedForAuth(relay, rejectionIsFinal: rejectionIsFinal);
           _closeAuthGate(relay);
         }
+      }
+
+      if (settledRetainedFrame != null &&
+          relay.pendingAuthedMessages.isNotEmpty) {
+        await _probePendingAuthedPublish(relay);
       }
     } else if (messageType == "NOTICE") {
       log('📡 NOTICE from ${relay.url}: $json');
@@ -4136,8 +4201,15 @@ class RelayPool {
           relay.relayStatus.connected == ClientConnected.connecting ||
           relay.isSocketConnecting;
       try {
-        // Check if relay requires authentication
-        if (relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) {
+        // Check if relay requires authentication, or already has carried
+        // AUTH-gated frames waiting behind an in-flight probe on this socket.
+        final parkBehindPendingAuth =
+            deadline == null &&
+            !relay.relayStatus.authed &&
+            relay.relayStatus.connected == ClientConnected.connected &&
+            relay.pendingAuthedMessages.isNotEmpty;
+        if ((relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) ||
+            parkBehindPendingAuth) {
           log(
             '🔐 Relay ${relay.url} requires auth (alwaysAuth=${relay.relayStatus.alwaysAuth}, authed=${relay.relayStatus.authed})',
           );
@@ -4585,8 +4657,11 @@ class RelayPool {
   }
 
   /// Moves unsent EVENTs across a socket replacement on the same configured
-  /// URL. Keep AUTH-gated events in their queue. Challenge responses belong
-  /// to the old socket, and saved subscriptions follow their own replay path.
+  /// URL. Keep AUTH-gated events and unacknowledged first-write AUTH-retry
+  /// events in `pendingAuthedMessages` (oldest first) so the fresh socket
+  /// probes with the first frame and delivers the rest in order. Challenge
+  /// responses belong to the old socket, and saved subscriptions follow their
+  /// own replay path.
   void transferQueuedPublishesTo(Relay replacement) {
     final old = _relays[replacement.url];
     if (old == null ||
@@ -4597,9 +4672,27 @@ class RelayPool {
     }
     bool isEvent(List<dynamic> frame) => frame.firstOrNull == 'EVENT';
     replacement.pendingMessages.addAll(old.pendingMessages.where(isEvent));
-    replacement.pendingAuthedMessages.addAll(
-      old.pendingAuthedMessages.where(isEvent),
-    );
+    final seenEventIds = <String>{
+      for (final frame in replacement.pendingAuthedMessages)
+        if (frame.length == 2 &&
+            frame[1] is Map &&
+            (frame[1] as Map)['id'] is String)
+          (frame[1] as Map)['id'] as String,
+    };
+    void transferAuthed(List<dynamic> frame) {
+      final id = frame.length == 2 && frame[1] is Map
+          ? (frame[1] as Map)['id']
+          : null;
+      if (id is String && !seenEventIds.add(id)) return;
+      replacement.pendingAuthedMessages.add(frame);
+    }
+
+    for (final frame in old.drainSentFramesForAuthRetry()) {
+      transferAuthed(frame);
+    }
+    for (final frame in old.pendingAuthedMessages.where(isEvent)) {
+      transferAuthed(frame);
+    }
     old.pendingMessages.removeWhere(isEvent);
     old.pendingAuthedMessages.removeWhere(isEvent);
   }

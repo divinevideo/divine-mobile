@@ -305,6 +305,8 @@ abstract class Relay {
     for (var message in messagesToSend) {
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
+      final eventId = !relayStatus.authed ? _extractEventId(message) : null;
+      if (eventId != null) recordSentFrame(message);
       try {
         final result = await send(
           message,
@@ -312,6 +314,7 @@ abstract class Relay {
           skipReconnect: true,
         );
         if (!result) {
+          if (eventId != null) takeSentFrame(eventId);
           pendingMessages.add(message);
           log("message send fail onConnected");
         } else {
@@ -320,6 +323,7 @@ abstract class Relay {
           );
         }
       } catch (e) {
+        if (eventId != null) takeSentFrame(eventId);
         pendingMessages.add(message);
         log("message send exception onConnected");
         log('$e');
@@ -417,6 +421,10 @@ abstract class Relay {
   List<dynamic>? takeSentFrame(String eventId) {
     return _sentFramesForAuthRetry.remove(eventId);
   }
+
+  /// Whether this relay is holding any unacknowledged EVENT frames for
+  /// post-NIP-42 replay.
+  bool get hasSentFramesForAuthRetry => _sentFramesForAuthRetry.isNotEmpty;
 
   /// Returns all retained frames and clears the map.
   List<List<dynamic>> drainSentFramesForAuthRetry() {

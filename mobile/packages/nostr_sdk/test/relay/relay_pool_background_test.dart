@@ -71,6 +71,10 @@ void main() {
           'EVENT',
           {'id': 'a' * 64},
         ];
+        final firstWrite = [
+          'EVENT',
+          {'id': 'd' * 64},
+        ];
         final gated = [
           'EVENT',
           {'id': 'b' * 64},
@@ -80,6 +84,7 @@ void main() {
           {'id': 'c' * 64},
         ];
         old.pendingMessages.addAll([ordinary, auth]);
+        old.recordSentFrame(firstWrite);
         old.pendingAuthedMessages.add(gated);
 
         for (final ineligible in [
@@ -89,6 +94,7 @@ void main() {
           pool.transferQueuedPublishesTo(ineligible);
           expect(ineligible.pendingMessages, isEmpty);
           expect(ineligible.pendingAuthedMessages, isEmpty);
+          expect(old.hasSentFramesForAuthRetry, isTrue);
           ineligible.dispose();
         }
 
@@ -96,9 +102,10 @@ void main() {
         addTearDown(replacement.dispose);
         pool.transferQueuedPublishesTo(replacement);
         expect(replacement.pendingMessages, [ordinary]);
-        expect(replacement.pendingAuthedMessages, [gated]);
+        expect(replacement.pendingAuthedMessages, [firstWrite, gated]);
         expect(old.pendingMessages, [auth]);
         expect(old.pendingAuthedMessages, isEmpty);
+        expect(old.hasSentFramesForAuthRetry, isFalse);
       },
     );
 
