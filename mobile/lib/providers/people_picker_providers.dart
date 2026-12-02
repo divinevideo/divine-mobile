@@ -61,6 +61,7 @@ class UserPickerCubitFactory {
 
   UserSearchBloc createSearch({
     String? excludedPubkey,
+    String? viewerPubkey,
     UserSearchState? initialState,
   }) {
     final profiles = _profileRepository;
@@ -69,6 +70,7 @@ class UserPickerCubitFactory {
       rankingSignalsLoader: _rankingSignalsLoader,
       followRepository: _followRepository,
       excludedPubkey: excludedPubkey,
+      viewerPubkey: viewerPubkey,
       initialState: initialState,
     );
   }
