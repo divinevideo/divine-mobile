@@ -567,6 +567,7 @@ void main() {
             sendBatchIdGenerator: () => batchId,
           );
 
+          // A group publishes the sender's one copy after its members (#11531).
           when(
             () => messageService.publishSelfWrap(
               rumorEvent: any(named: 'rumorEvent'),
