@@ -729,7 +729,12 @@ class CameraController: NSObject {
             )
             // Both callers have the audio capture session stopped here, which
             // a microphone change needs (see applyStereoInputLayout(to:)).
-            applyStereoInputLayout(to: audioSession)
+            // Interruption recovery can reconfigure under an open take; a mic
+            // change there would switch the channel count mid-clip, so the
+            // next attach after the take re-points it instead.
+            if !isRecording, recordingWindow == nil {
+                applyStereoInputLayout(to: audioSession)
+            }
             return true
         } catch {
             DivineCameraLog.shared.error(

@@ -114,6 +114,23 @@ void main() {
           lessThan(repoint.indexOf('applyStereoInputLayout(to: session)')),
         );
       });
+
+      test('leaves the mics alone when a reconfigure runs under a take', () {
+        // Interruption recovery reconfigures the session even while
+        // recording; a mic change there would switch the channel count of
+        // the open take.
+        final configure = declarationAt(
+          controllerSource,
+          'private func configureAudioSessionForRecording(',
+        );
+        expect(
+          configure,
+          contains(
+            'if !isRecording, recordingWindow == nil {\n'
+            '                applyStereoInputLayout(to: audioSession)',
+          ),
+        );
+      });
     });
 
     group('audio track', () {
