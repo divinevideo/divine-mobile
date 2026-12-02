@@ -3775,6 +3775,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta forma de iniciar sesión no está disponible en este dispositivo.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Revisá tu correo';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Te acabamos de mandar un código por correo para confirmar que esta dirección es tuya. Ingresalo para terminar de iniciar sesión. Vale por 5 minutos.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Código';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continuar';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Ese código no funcionó o ya venció. Revisalo, o volvé y empezá de nuevo.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Ya existe una cuenta de Divine con este email. Iniciá sesión con tu email y contraseña.';
 

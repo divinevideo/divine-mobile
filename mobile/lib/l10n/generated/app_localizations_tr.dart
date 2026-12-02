@@ -3668,6 +3668,23 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu giriş seçeneği bu cihazda kullanılamıyor.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'E-postanı kontrol et';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Bu adresin sana ait olduğunu doğrulamak için az önce bir kod gönderdik. Girişi tamamlamak için kodu gir. Kod 5 dakika geçerli.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Devam';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Bu kod çalışmadı ya da süresi doldu. Kontrol et ya da geri dönüp baştan başla.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Bu e-postayla zaten bir Divine hesabı var. E-posta ve parolanla giriş yap.';
 

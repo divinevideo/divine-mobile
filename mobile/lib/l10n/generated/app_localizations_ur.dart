@@ -3733,6 +3733,23 @@ class AppLocalizationsUr extends AppLocalizations {
       'سائن ان کا یہ طریقہ اس ڈیوائس پر دستیاب نہیں ہے۔';
 
   @override
+  String get authSocialMailboxCodeTitle => 'اپنا ای میل دیکھیں';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'یہ تصدیق کرنے کے لیے کہ یہ پتہ آپ کا ہے، ہم نے ابھی آپ کو ایک کوڈ ای میل کیا ہے۔ سائن ان مکمل کرنے کے لیے اسے درج کریں۔ یہ 5 منٹ تک کارآمد ہے۔';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'کوڈ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'جاری رکھیں';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'یہ کوڈ کام نہیں کیا یا اس کی میعاد ختم ہو گئی ہے۔ اسے چیک کریں، یا واپس جا کر دوبارہ شروع کریں۔';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'اس ای میل سے پہلے ہی ایک Divine اکاؤنٹ موجود ہے۔ اپنی ای میل اور پاس ورڈ سے سائن ان کریں۔';
 

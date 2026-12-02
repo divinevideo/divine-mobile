@@ -3774,6 +3774,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Anmeldung ist auf diesem Gerät nicht verfügbar.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Schau in dein Postfach';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Wir haben dir gerade einen Code geschickt, damit klar ist, dass die Adresse dir gehört. Gib ihn ein, um die Anmeldung abzuschließen. Er gilt 5 Minuten.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Weiter';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Der Code passt nicht oder ist abgelaufen. Prüf ihn oder geh zurück und fang neu an.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Zu dieser E-Mail gibt es schon ein Divine-Konto. Melde dich mit E-Mail und Passwort an.';
 

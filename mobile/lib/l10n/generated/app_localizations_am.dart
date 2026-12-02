@@ -3645,6 +3645,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authSocialSignInUnavailable => 'ይህ የመግቢያ አማራጭ በዚህ መሣሪያ ላይ አይገኝም።';
 
   @override
+  String get authSocialMailboxCodeTitle => 'ኢሜይልዎን ይመልከቱ';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ይህ አድራሻ የእርስዎ መሆኑን ለማረጋገጥ አሁን ኮድ ልከንልዎታል። መግባትን ለመጨረስ ኮዱን ያስገቡ። ኮዱ ለ5 ደቂቃዎች ያገለግላል።';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'ኮድ';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'ይቀጥሉ';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ኮዱ አልሰራም ወይም ጊዜው አልፎበታል። ያረጋግጡት፣ ወይም ተመልሰው እንደገና ይጀምሩ።';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'ይህ ኢሜይል አስቀድሞ የDivine መለያ አለው። በኢሜይልዎ እና በይለፍ ቃልዎ ይግቡ።';
 

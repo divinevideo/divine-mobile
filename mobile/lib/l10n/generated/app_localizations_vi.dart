@@ -3696,6 +3696,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cách đăng nhập này không khả dụng trên thiết bị này.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Kiểm tra email của bạn';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Chúng tôi vừa gửi cho bạn một mã qua email để xác nhận địa chỉ này là của bạn. Nhập mã để hoàn tất đăng nhập. Mã có hiệu lực trong 5 phút.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Mã';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Tiếp tục';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Mã này không đúng hoặc đã hết hạn. Hãy kiểm tra lại, hoặc quay lại và bắt đầu lại.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Email này đã có tài khoản Divine. Hãy đăng nhập bằng email và mật khẩu của bạn.';
 

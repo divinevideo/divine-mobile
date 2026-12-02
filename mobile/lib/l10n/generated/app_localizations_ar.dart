@@ -3726,6 +3726,23 @@ class AppLocalizationsAr extends AppLocalizations {
       'خيار تسجيل الدخول هذا غير متاح على هذا الجهاز.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'التحقق من البريد الإلكتروني';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'أرسلنا للتو رمزًا إلى بريدك الإلكتروني لتأكيد أن هذا العنوان يخصّك. يلزم إدخال الرمز لإكمال تسجيل الدخول. الرمز صالح لمدة 5 دقائق.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'الرمز';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'متابعة';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'هذا الرمز غير صحيح أو منتهي الصلاحية. يُرجى التحقق منه، أو الرجوع والبدء من جديد.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'يوجد حساب Divine بهذا البريد الإلكتروني بالفعل. يُرجى تسجيل الدخول بالبريد الإلكتروني وكلمة المرور.';
 

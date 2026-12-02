@@ -2739,6 +2739,26 @@
   "@authSocialSignInUnavailable": {
     "description": "Shown when Google or Apple sign-in cannot run on this device or build."
   },
+  "authSocialMailboxCodeTitle": "Check your email",
+  "@authSocialMailboxCodeTitle": {
+    "description": "Title of the screen where the person enters the code emailed during Google or Apple sign-in."
+  },
+  "authSocialMailboxCodeBody": "We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.",
+  "@authSocialMailboxCodeBody": {
+    "description": "Explains the emailed code on the Google or Apple sign-in code screen. The code expires after 5 minutes."
+  },
+  "authSocialMailboxCodeLabel": "Code",
+  "@authSocialMailboxCodeLabel": {
+    "description": "Label of the text field for the emailed sign-in code."
+  },
+  "authSocialMailboxCodeSubmit": "Continue",
+  "@authSocialMailboxCodeSubmit": {
+    "description": "Button that checks the emailed sign-in code."
+  },
+  "authSocialMailboxCodeInvalid": "That code didn't work or has expired. Check it, or go back and start over.",
+  "@authSocialMailboxCodeInvalid": {
+    "description": "Shown under the code field when the emailed sign-in code is wrong or expired."
+  },
   "authSocialSignInAccountLinkRequired": "This email already has a Divine account. Sign in with your email and password.",
   "@authSocialSignInAccountLinkRequired": {
     "description": "Shown when the Google or Apple email belongs to an existing Divine account that cannot be linked automatically."

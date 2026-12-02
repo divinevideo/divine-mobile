@@ -3655,6 +3655,23 @@ class AppLocalizationsId extends AppLocalizations {
       'Opsi masuk ini tidak tersedia di perangkat ini.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Cek email kamu';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Kami baru saja mengirim kode ke email kamu untuk memastikan alamat ini milikmu. Masukkan kodenya untuk menyelesaikan proses masuk. Kode berlaku 5 menit.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kode';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Lanjutkan';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Kode itu tidak cocok atau sudah kedaluwarsa. Periksa lagi, atau kembali dan mulai dari awal.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Email ini sudah punya akun Divine. Masuk dengan email dan kata sandimu.';
 

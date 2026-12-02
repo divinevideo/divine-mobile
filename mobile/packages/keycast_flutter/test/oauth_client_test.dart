@@ -1169,7 +1169,49 @@ void main() {
 
         expect(sent, isNot(contains('authorization_code')));
         expect(sent, isNot(contains('state')));
+        expect(sent, isNot(contains('mailbox_proof')));
+        expect(sent, isNot(contains('mailbox_code')));
         expect(sent['provider'], 'google');
+      });
+
+      test('repeats the PKCE challenge of the given verifier with the '
+          'emailed mailbox code', () async {
+        final sent = <Map<String, dynamic>>[];
+        final oauth = KeycastOAuth(
+          config: config,
+          httpClient: MockClient((request) async {
+            sent.add(jsonDecode(request.body) as Map<String, dynamic>);
+            return http.Response(
+              jsonEncode({
+                'error': 'Enter the code',
+                'code': 'MAILBOX_CODE_SENT',
+              }),
+              409,
+            );
+          }),
+        );
+
+        final (_, firstVerifier) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.google,
+          idToken: 'id.token.value',
+          rawNonce: 'raw-nonce',
+          mailboxProof: true,
+        );
+        final (_, secondVerifier) = await oauth.headlessSocialLogin(
+          provider: SocialProvider.google,
+          idToken: 'id.token.value',
+          rawNonce: 'raw-nonce',
+          mailboxProof: true,
+          mailboxCode: '0123456789abcdef',
+          verifier: firstVerifier,
+        );
+
+        expect(secondVerifier, firstVerifier);
+        expect(sent[0]['mailbox_proof'], isTrue);
+        expect(sent[0], isNot(contains('mailbox_code')));
+        expect(sent[1]['mailbox_proof'], isTrue);
+        expect(sent[1]['mailbox_code'], '0123456789abcdef');
+        expect(sent[1]['code_challenge'], sent[0]['code_challenge']);
       });
 
       test(
@@ -1197,6 +1239,8 @@ void main() {
 
       for (final (status, code, failure) in [
         (409, 'ACCOUNT_LINK_REQUIRED', SocialLoginFailure.accountLinkRequired),
+        (409, 'MAILBOX_CODE_SENT', SocialLoginFailure.mailboxCodeSent),
+        (403, 'INVALID_MAILBOX_CODE', SocialLoginFailure.invalidMailboxCode),
         (400, 'EMAIL_MISSING', SocialLoginFailure.emailMissing),
         (403, 'EMAIL_NOT_VERIFIED', SocialLoginFailure.emailNotVerified),
         (401, 'INVALID_TOKEN', SocialLoginFailure.invalidToken),

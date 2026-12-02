@@ -3726,6 +3726,23 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det här inloggningsalternativet finns inte på den här enheten.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Kolla din e-post';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Vi har precis mejlat dig en kod för att bekräfta att adressen är din. Ange den för att slutföra inloggningen. Den gäller i 5 minuter.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Kod';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Fortsätt';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Koden fungerade inte eller har gått ut. Kontrollera den, eller gå tillbaka och börja om.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Det finns redan ett Divine-konto med den här e-postadressen. Logga in med e-post och lösenord.';
 

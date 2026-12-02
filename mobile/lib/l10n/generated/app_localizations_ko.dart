@@ -3511,6 +3511,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authSocialSignInUnavailable => '이 기기에서는 이 로그인 방법을 쓸 수 없어요.';
 
   @override
+  String get authSocialMailboxCodeTitle => '이메일을 확인해 주세요';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '이 주소가 본인 것인지 확인하려고 방금 코드를 보냈어요. 코드를 입력하면 로그인이 완료돼요. 코드는 5분 동안 유효해요.';
+
+  @override
+  String get authSocialMailboxCodeLabel => '코드';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '계속';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      '코드가 맞지 않거나 만료됐어요. 다시 확인하거나 돌아가서 처음부터 시작해 주세요.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       '이 이메일로 된 Divine 계정이 이미 있어요. 이메일과 비밀번호로 로그인하세요.';
 

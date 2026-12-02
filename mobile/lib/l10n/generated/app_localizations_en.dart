@@ -3792,6 +3792,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'This sign-in option isn\'t available on this device.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Check your email';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'We just emailed you a code to confirm this address is yours. Enter it to finish signing in. It works for 5 minutes.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Code';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Continue';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'That code didn\'t work or has expired. Check it, or go back and start over.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'This email already has a Divine account. Sign in with your email and password.';
 
