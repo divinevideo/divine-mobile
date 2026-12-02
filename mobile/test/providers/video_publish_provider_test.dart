@@ -1222,6 +1222,56 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets(
+        'blocks publishing a draft whose metadata exceeds 64KB without '
+        'rendering',
+        (tester) async {
+          final container = await pumpHarness(tester);
+          var renderCalls = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                draft().copyWith(
+                  description:
+                      'x' * (VideoEditorConstants.maxMetadataBytes + 64),
+                ),
+              );
+          await tester.pump();
+
+          final expectedMessage = lookupAppLocalizations(
+            const Locale('en'),
+          ).videoMetadataLimitReachedWarning;
+          expect(renderCalls, isZero);
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.error,
+          );
+          expect(
+            container.read(videoPublishProvider).errorMessage,
+            expectedMessage,
+          );
+          expect(
+            find.widgetWithText(SnackBar, expectedMessage),
+            findsOneWidget,
+          );
+        },
+      );
     },
   );
 }

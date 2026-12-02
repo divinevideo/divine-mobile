@@ -19,6 +19,7 @@ import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
@@ -220,6 +221,17 @@ class VideoPublishService {
     var draft = originalDraft;
     if (draft.collabRoomId != null && draft.scheduledAt != null) {
       return const PublishError(PublishErrorKind.scheduleRejected);
+    }
+    if (exceedsMetadataByteLimit(
+      title: draft.title,
+      description: draft.description,
+      tags: draft.hashtags,
+    )) {
+      Log.warning(
+        '🚫 Refusing to publish draft ${draft.id}: metadata exceeds 64KB limit',
+        category: .video,
+      );
+      return const PublishError(PublishErrorKind.metadataLimitReached);
     }
     // An account switch while the upload was in flight leaves the previous
     // account's draft reachable from this session. Publishing it would sign the

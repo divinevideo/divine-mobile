@@ -20,6 +20,7 @@ import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -3498,6 +3499,79 @@ void main() {
         expect(result, isA<VideoUpdateSuccess>());
         expect(inspiredByPTags(), isEmpty);
       });
+    });
+
+    group('64KB metadata size limit', () {
+      test(
+        'returns metadataLimitReached without signing or publishing when '
+        'editor metadata exceeds 64KB',
+        () async {
+          final overLimit = 'x' * (maxVideoMetadataBytes + 1);
+          final result = await service.updateVideo(
+            originalVideo: _testVideo(),
+            editorState: VideoEditorProviderState(description: overLimit),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(
+            result,
+            isA<VideoUpdateFailure>().having(
+              (f) => f.reason,
+              'reason',
+              VideoMetadataUpdateError.metadataLimitReached,
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publish(any()));
+        },
+      );
+
+      test(
+        'returns metadataLimitReached when concurrent rebase pushes combined '
+        'metadata past 64KB',
+        () async {
+          final opened = _testVideo(
+            title: 'Short title',
+            content: 'Short description',
+            eventCreatedAt: 1757385263,
+          );
+          final halfLimit = 'a' * ((maxVideoMetadataBytes ~/ 2) + 64);
+          // Another device updated the title to >32KB while this device updated
+          // the description to >32KB; each edit fits alone, but their merge
+          // exceeds 64KB.
+          final newer = _testVideo(
+            title: halfLimit,
+            content: 'Short description',
+            eventCreatedAt: 1757385300,
+          );
+          when(
+            () => mockVideosRepository.fetchLatestVideoRevision(
+              any(),
+              notOlderThan: any(named: 'notOlderThan'),
+            ),
+          ).thenAnswer(
+            (_) async => LatestVideoRevisionFound(relayRevisionOf(newer)),
+          );
+
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: VideoEditorProviderState(
+              title: 'Short title',
+              description: halfLimit,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(
+            result,
+            isA<VideoUpdateFailure>().having(
+              (f) => f.reason,
+              'reason',
+              VideoMetadataUpdateError.metadataLimitReached,
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publish(any()));
+        },
+      );
     });
   });
 }

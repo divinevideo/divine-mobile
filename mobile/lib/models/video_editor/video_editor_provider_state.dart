@@ -9,6 +9,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
@@ -42,7 +43,7 @@ class VideoEditorProviderState {
     this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
-    this.metadataLimitReached = false,
+    bool metadataLimitReached = false,
     this.finalRenderedClip,
     this.editorStateHistory = const {},
     this.editorEditingParameters,
@@ -58,7 +59,14 @@ class VideoEditorProviderState {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     GlobalKey? deleteButtonKey,
-  }) : deleteButtonKey = deleteButtonKey ?? GlobalKey();
+  }) : metadataLimitReached =
+           metadataLimitReached ||
+           exceedsMetadataByteLimit(
+             title: title,
+             description: description,
+             tags: tags,
+           ),
+       deleteButtonKey = deleteButtonKey ?? GlobalKey();
 
   /// Whether a long-running operation (e.g., export, processing) is in
   /// progress.
@@ -394,6 +402,20 @@ class VideoEditorProviderState {
     // A produced or invalidated clip always ends the failed state.
     final nextRenderFailed =
         !clearFinalRenderedClip && (renderFailed ?? this.renderFailed);
+    final nextTitle = title ?? this.title;
+    final nextDescription = description ?? this.description;
+    final nextTags = tags ?? this.tags;
+    final metadataChanged =
+        title != null || description != null || tags != null;
+    final nextMetadataLimitReached =
+        metadataLimitReached ??
+        (metadataChanged
+            ? exceedsMetadataByteLimit(
+                title: nextTitle,
+                description: nextDescription,
+                tags: nextTags,
+              )
+            : this.metadataLimitReached);
     return VideoEditorProviderState(
       isProcessing: isProcessing ?? this.isProcessing,
       renderFailed: nextRenderFailed,
@@ -415,14 +437,14 @@ class VideoEditorProviderState {
           : (audioShareAttribution ?? this.audioShareAttribution),
       shareReplyToFeed: shareReplyToFeed ?? this.shareReplyToFeed,
       deleteButtonKey: deleteButtonKey ?? this.deleteButtonKey,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      tags: tags ?? this.tags,
+      title: nextTitle,
+      description: nextDescription,
+      tags: nextTags,
       publishedTags: publishedTags,
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
-      metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,
+      metadataLimitReached: nextMetadataLimitReached,
       finalRenderedClip: clearFinalRenderedClip
           ? null
           : (finalRenderedClip ?? this.finalRenderedClip),

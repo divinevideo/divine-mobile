@@ -15,11 +15,13 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_caption_field.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_clip_credits.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_collaborators_input.dart';
@@ -30,6 +32,7 @@ import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
 
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -416,6 +419,108 @@ void main() {
 
         // Flush autosave debounce timer.
         await tester.pump(const Duration(seconds: 1));
+      },
+    );
+
+    testWidgets(
+      'keeps warning visible and Post disabled for a restored over-64KB draft '
+      'until the description is shortened',
+      (tester) async {
+        final overLimitCaption =
+            'x' * (VideoEditorConstants.maxMetadataBytes + 64);
+        final restoredState = VideoEditorProviderState(
+          title: 'Restored draft',
+          description: overLimitCaption,
+          finalRenderedClip: DivineVideoClip(
+            id: 'rendered-clip',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .square,
+            originalAspectRatio: 9 / 16,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _RealMetadataVideoEditorNotifier(restoredState),
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(
+                    enableCaptionMentionAutocomplete: false,
+                  ),
+                ),
+                bottomNavigationBar: VideoMetadataClassicBottomBar(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isFalse);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          lessThan(1),
+        );
+
+        final descriptionField = find.byType(TextField).at(1);
+        await tester.enterText(descriptionField, 'shortened caption');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isTrue);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          equals(1.0),
+        );
       },
     );
 
@@ -810,8 +915,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
 }
 
 class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
+  _RealMetadataVideoEditorNotifier([VideoEditorProviderState? initialState])
+    : _initialState = initialState ?? VideoEditorProviderState();
+
+  final VideoEditorProviderState _initialState;
+
   @override
-  VideoEditorProviderState build() => VideoEditorProviderState();
+  VideoEditorProviderState build() => _initialState;
 
   @override
   void triggerAutosave() {}

@@ -4212,6 +4212,45 @@ void main() {
         expect(captured.single, equals('pt'));
       });
     });
+
+    group('64KB metadata size limit', () {
+      test(
+        'returns metadataLimitReached without uploading when draft metadata '
+        'exceeds 64KB',
+        () async {
+          final overLimitDraft = _createTestDraft().copyWith(
+            description: 'x' * (VideoEditorConstants.maxMetadataBytes + 1),
+            skipUpdateLastModified: true,
+          );
+
+          final result = await service.publishVideo(draft: overLimitDraft);
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (e) => e.kind,
+              'kind',
+              PublishErrorKind.metadataLimitReached,
+            ),
+          );
+          verifyNever(
+            () => mockUploadManager.startUpload(
+              videoFile: any(named: 'videoFile'),
+              nostrPubkey: any(named: 'nostrPubkey'),
+              title: any(named: 'title'),
+              description: any(named: 'description'),
+              hashtags: any(named: 'hashtags'),
+              videoWidth: any(named: 'videoWidth'),
+              videoHeight: any(named: 'videoHeight'),
+              videoDuration: any(named: 'videoDuration'),
+              proofManifestJson: any(named: 'proofManifestJson'),
+              thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+        },
+      );
+    });
   });
 }
 

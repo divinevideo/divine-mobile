@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_editor/adjust_color_controls.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show AudioVisualizerStyle;
@@ -119,7 +120,7 @@ class VideoEditorConstants {
 
   /// Maximum combined UTF-8 byte size allowed for video metadata
   /// (title, description, and tags).
-  static const int maxMetadataBytes = 64 * 1024;
+  static const int maxMetadataBytes = maxVideoMetadataBytes;
 
   /// Maximum number of collaborators allowed per video.
   static const int maxCollaborators = 5;

@@ -18,6 +18,7 @@ import 'package:nostr_sdk/nip92/imeta_tag.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -336,6 +337,17 @@ class VideoMetadataUpdateService {
           'User not authenticated',
         );
       }
+      if (editorState.metadataLimitReached ||
+          exceedsMetadataByteLimit(
+            title: editorState.title,
+            description: editorState.description,
+            tags: editorState.tags,
+          )) {
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Metadata exceeds 64KB limit',
+        );
+      }
 
       var latest = await newestVideoRevision(
         _readLatestRevision,
@@ -432,6 +444,17 @@ class VideoMetadataUpdateService {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.concurrentEditsOverLimit,
           'Concurrent edits exceed the hashtag limit',
+        );
+      }
+      if (exceedsMetadataByteLimit(
+        title: edits.title,
+        description: edits.description,
+        tags: mergedHashtags,
+      )) {
+        if (ownsEdit()) _showNewestRevision(latest, video);
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Merged metadata exceeds 64KB limit',
         );
       }
       bool isPromotedMentionPTag(List<String> tag) {

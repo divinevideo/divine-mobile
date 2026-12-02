@@ -487,6 +487,21 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     // Read before the first await: the failure copy below is still needed
     // once an account switch has disposed this notifier.
     final sharedPreferences = ref.read(sharedPreferencesProvider);
+
+    if (exceedsMetadataByteLimit(
+      title: draft.title,
+      description: draft.description,
+      tags: draft.hashtags,
+    )) {
+      final l10n = currentAppL10n(sharedPreferences);
+      final message = l10n.publishErrorMessage(
+        PublishErrorKind.metadataLimitReached,
+      );
+      setError(message);
+      _showPublishError(message);
+      return;
+    }
+
     _inFlightSourceDraftIds.add(sourceDraftId);
     state = state.copyWith(publishState: .preparing);
     final creationTracker = ref.read(creationAnalyticsTrackerProvider);

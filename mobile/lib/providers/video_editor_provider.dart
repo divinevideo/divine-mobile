@@ -30,6 +30,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
@@ -60,6 +61,12 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+export 'package:openvine/models/video_editor/metadata_size_limit.dart'
+    show
+        exceedsMetadataByteLimit,
+        maxVideoMetadataBytes,
+        metadataUtf8ByteLength;
+
 /// Debug-only escape hatch to exercise the "regenerate or post without
 /// provenance" prompt without a configured signing server or token. Enable with
 /// `--dart-define=DIVINE_FORCE_C2PA_PROMPT=true`.
@@ -78,22 +85,6 @@ const bool kForceC2paPromptInDebug =
 final c2paSigningTokenMissingProvider = Provider<bool>(
   (ref) => !C2paSigningService.hasSigningToken && !kForceC2paPromptInDebug,
 );
-
-/// Computes the combined UTF-8 byte length of video metadata
-/// (title, description, and tags) for [VideoEditorConstants.maxMetadataBytes].
-int metadataUtf8ByteLength({
-  required String title,
-  required String description,
-  required Iterable<String> tags,
-}) {
-  final titleBytes = utf8.encode(title).length;
-  final descriptionBytes = utf8.encode(description).length;
-  final tagsBytes = tags.fold<int>(
-    0,
-    (sum, tag) => sum + utf8.encode(tag).length,
-  );
-  return titleBytes + descriptionBytes + tagsBytes;
-}
 
 /// Result of a [VideoEditorNotifier.saveAsDraft] attempt.
 ///
@@ -608,8 +599,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Keeps state synchronized with the visible inputs while validating the
   /// 64KB combined UTF-8 byte budget. When the budget is exceeded,
   /// [VideoEditorProviderState.metadataLimitReached] is set to `true` (which
-  /// disables publishing/updating and shows the warning banner) and autosave
-  /// is paused until the user brings the combined metadata back within 64KB.
+  /// disables publishing/updating and shows the warning banner). Local drafts
+  /// (both autosave and explicit [saveAsDraft]) intentionally retain the
+  /// in-progress text so users do not lose work before trimming it back under
+  /// 64KB; restoring a draft recomputes the same 64KB bound and keeps publish
+  /// blocked until shortened.
   ///
   /// Automatically extracts hashtags from title and description.
   /// A hashtag is detected when followed by a non-alphanumeric character
@@ -649,9 +643,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       ),
     );
 
-    if (!limitReached) {
-      triggerAutosave();
-    }
+    triggerAutosave();
   }
 
   /// Set video expiration time option.
@@ -1538,6 +1530,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final restoredTags = HashtagExtractor.normalizeVideoHashtags(
       draft.hashtags,
     ).toSet();
+    final restoredLimitReached = exceedsMetadataByteLimit(
+      title: draft.title,
+      description: draft.description,
+      tags: restoredTags,
+    );
 
     state = state.copyWith(
       title: draft.title,
@@ -1548,6 +1545,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       captionTags: restoredTags.intersection(
         captionHashtags(title: draft.title, description: draft.description),
       ),
+      metadataLimitReached: restoredLimitReached,
       allowAudioReuse: draft.allowAudioReuse,
       allowVideoReuse: draft.allowVideoReuse,
       audioShareAttribution: draft.audioShareAttribution,

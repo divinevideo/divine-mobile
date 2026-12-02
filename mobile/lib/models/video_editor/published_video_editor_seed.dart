@@ -6,6 +6,7 @@ import 'package:models/models.dart'
     show VideoEvent, stripInspiredByAttribution, stripSoundCredit;
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/npub_hex.dart';
@@ -32,6 +33,11 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     // names counts as one, so deleting that hashtag still removes it.
     captionTags: tags.intersection(
       captionHashtags(title: title, description: content),
+    ),
+    metadataLimitReached: exceedsMetadataByteLimit(
+      title: title,
+      description: content,
+      tags: tags,
     ),
     contentWarnings: video.contentWarningLabels
         .map(ContentLabel.fromValue)

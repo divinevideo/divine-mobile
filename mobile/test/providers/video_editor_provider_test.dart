@@ -4098,6 +4098,118 @@ void main() {
           });
         },
       );
+
+      test(
+        'saves over-64KB draft for editing, keeps Post blocked after restore '
+        'in a fresh editor, and clears once shortened',
+        () async {
+          final renderedPath = '${tempDir.path}/rendered_over_limit.mp4';
+          await File(renderedPath).writeAsBytes(const [0]);
+          final overLimitDescription =
+              'x' * (VideoEditorConstants.maxMetadataBytes + 128);
+          final savedById = <String, DivineVideoDraft>{};
+
+          when(
+            () => mockDraftStorage.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenAnswer((invocation) async {
+            final saved =
+                invocation.positionalArguments.first as DivineVideoDraft;
+            savedById[saved.id] = saved;
+          });
+          when(() => mockDraftStorage.deleteAutosavedDraft()).thenAnswer(
+            (_) async => true,
+          );
+          when(() => mockDraftStorage.getDraftById(any())).thenAnswer(
+            (invocation) async =>
+                savedById[invocation.positionalArguments.first as String],
+          );
+
+          final clip = DivineVideoClip(
+            id: 'clip-1',
+            video: EditorVideo.file(clipVideoPath),
+            thumbnailPath: clipThumbnailPath,
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          );
+          final renderedClip = DivineVideoClip(
+            id: 'rendered-1',
+            video: EditorVideo.file(renderedPath),
+            thumbnailPath: clipThumbnailPath,
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          );
+
+          // 1. Authoring session pastes an over-64KB caption and explicitly
+          // saves a local draft for later editing.
+          container.read(clipManagerProvider.notifier).replaceClips(
+            [clip],
+            autosave: false,
+          );
+          final authorNotifier = container.read(videoEditorProvider.notifier)
+            ..setDraftId('draft-over-limit')
+            ..updateMetadata(
+              title: 'Draft title',
+              description: overLimitDescription,
+            );
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+
+          final outcome = await authorNotifier.saveAsDraft();
+          expect(outcome, DraftSaveOutcome.saved);
+
+          final savedDraft = savedById['draft-over-limit'];
+          expect(savedDraft, isNotNull);
+          expect(savedDraft!.description, overLimitDescription);
+
+          // Attach a current rendered clip so only the 64KB bound blocks Post
+          // after restore.
+          savedById['draft-over-limit'] = savedDraft.copyWith(
+            finalRenderedClip: renderedClip,
+          );
+
+          // 2. Fresh editor restores the over-64KB draft.
+          SharedPreferences.setMockInitialValues({});
+          final freshPrefs = await SharedPreferences.getInstance();
+          final freshContainer = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(freshPrefs),
+              draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+          );
+          addTearDown(freshContainer.dispose);
+
+          final freshNotifier = freshContainer.read(
+            videoEditorProvider.notifier,
+          );
+          expect(
+            await freshNotifier.restoreDraft('draft-over-limit'),
+            isTrue,
+          );
+
+          final restoredState = freshContainer.read(videoEditorProvider);
+          expect(restoredState.description, overLimitDescription);
+          expect(restoredState.finalRenderedClip, isNotNull);
+          expect(restoredState.metadataLimitReached, isTrue);
+          expect(restoredState.isValidToPost, isFalse);
+
+          // 3. Shortening back under 64KB clears the limit and re-enables Post.
+          freshNotifier.updateMetadata(description: 'shortened caption');
+          final recoveredState = freshContainer.read(videoEditorProvider);
+          expect(recoveredState.metadataLimitReached, isFalse);
+          expect(recoveredState.isValidToPost, isTrue);
+        },
+      );
     });
   });
 

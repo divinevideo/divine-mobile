@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
 
@@ -90,6 +91,22 @@ void main() {
         final state = VideoEditorProviderState(metadataLimitReached: true);
 
         expect(state.isValidToPost, isFalse);
+      });
+
+      test('enforces metadataLimitReached when metadata exceeds 64KB', () {
+        final overLimit = 'x' * (maxVideoMetadataBytes + 1);
+        final state = VideoEditorProviderState(description: overLimit);
+
+        expect(state.metadataLimitReached, isTrue);
+        expect(state.isValidToPost, isFalse);
+
+        // Even an explicit false flag cannot bypass the 64KB invariant.
+        final forced = state.copyWith(metadataLimitReached: false);
+        expect(forced.metadataLimitReached, isTrue);
+
+        // Shortening back within 64KB clears the flag automatically.
+        final shortened = state.copyWith(description: 'short');
+        expect(shortened.metadataLimitReached, isFalse);
       });
     });
 
