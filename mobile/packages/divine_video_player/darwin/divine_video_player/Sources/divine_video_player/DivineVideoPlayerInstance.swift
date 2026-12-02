@@ -37,11 +37,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     /// The range `AVPlayerLooper` repeats, when that is shorter than the item.
     ///
-    /// The direct path plays the asset untouched, so unlike the composition it
-    /// cannot cut the common track end into a time range. Without this range
-    /// the loop runs on to the end of the container, and over the stretch where
-    /// the shorter track has already run out the picture stands still —
-    /// measured on the simulator as 86 ms of held frame per lap.
+    /// The direct path plays an HLS asset untouched, so unlike the
+    /// composition it cannot cut a clip end into a time range. Without this
+    /// range the loop runs on to the end of the playlist.
     private var loopTimeRange: CMTimeRange?
     private var templateItem: AVPlayerItem?
     private var eventSink: FlutterEventSink?
@@ -128,9 +126,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var frozenPicture = FrozenPicture()
 
     /// The local file whose audio is decoded into the loop, with the stretch
-    /// of it one lap plays: the clip itself on the direct path, or the
-    /// download [remoteClipLoader] kept of a streamed one. `AVAssetReader`
-    /// refuses a remote asset.
+    /// of it one lap plays: a local clip's own file, or the download
+    /// [remoteClipLoader] kept of a streamed one. `AVAssetReader` refuses a
+    /// remote asset.
     private var clipLoopSource: ClipAudioLoop.Source?
 
     /// Where the first lap starts on the item when the clip was cut to its
@@ -180,9 +178,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private enum ClipVolumeMixSource {
         /// A composition: one audio track, each clip a stretch of it.
         case composition(track: AVAssetTrack, scaledDurations: [CMTime])
-        /// A clip played straight from its asset, a lap from `loopStart` to
-        /// `loopEnd`.
-        case direct(track: AVAssetTrack, loopStart: CMTime, loopEnd: CMTime)
     }
 
     /// A streamed clip's download, and the stretch of the file one lap plays
@@ -254,52 +249,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             timescale: audioMixTimescale,
             method: .roundTowardZero
         ).value / 2
-    }
-
-    /// A mix that fades [track] in from [loopStart] and out to [loopEnd] over
-    /// [edgeDeclickFadeSeconds] each — the composition's edge fades, for a
-    /// clip played straight from its asset — holding [volume] between them.
-    /// Nil for a clip too short to carry two fades.
-    private static func edgeDeclickMix(
-        track: AVAssetTrack,
-        loopStart: CMTime,
-        loopEnd: CMTime,
-        volume: Float = 1
-    ) -> AVAudioMix? {
-        let maxFadeTicks =
-            Int64((edgeDeclickFadeSeconds * Double(audioMixTimescale)).rounded())
-        let fadeTicks = min(maxFadeTicks, halfFadeTicks(CMTimeSubtract(loopEnd, loopStart)))
-        guard fadeTicks > 0 else { return nil }
-        let fade = CMTime(value: fadeTicks, timescale: audioMixTimescale)
-        let fadeInEnd = CMTimeAdd(loopStart, fade)
-        let flatEnd = CMTimeSubtract(loopEnd, fade)
-        let params = AVMutableAudioMixInputParameters(track: track)
-        // Silent up to the lap start, which a lap cut past an empty edit
-        // opens after zero; the fade-in starts where each lap does.
-        if CMTimeCompare(loopStart, .zero) > 0 {
-            params.setVolume(0, at: .zero)
-        }
-        params.setVolumeRamp(
-            fromStartVolume: 0,
-            toEndVolume: volume,
-            timeRange: CMTimeRange(start: loopStart, end: fadeInEnd)
-        )
-        if CMTimeCompare(flatEnd, fadeInEnd) > 0 {
-            params.setVolumeRamp(
-                fromStartVolume: volume,
-                toEndVolume: volume,
-                timeRange: CMTimeRange(start: fadeInEnd, end: flatEnd)
-            )
-        }
-        // Ends exactly on loopEnd, the sample the looper joins.
-        params.setVolumeRamp(
-            fromStartVolume: volume,
-            toEndVolume: 0,
-            timeRange: CMTimeRange(start: flatEnd, end: loopEnd)
-        )
-        let mix = AVMutableAudioMix()
-        mix.inputParameters = [params]
-        return mix
     }
 
     /// AVFoundation's asset-option key for per-asset HTTP request headers.
@@ -604,25 +553,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             self.diagnosticPendingLoads += 1
             defer { self.diagnosticPendingLoads -= 1 }
             do {
-                // The direct path is the better one, but it cannot represent
-                // every clip — a rotated video needs the composition's layer
-                // instruction. It reports that itself.
-                var direct: BuiltItem?
-                if let clip = Self.soleDirectItemClip(in: clipsRaw) {
-                    do {
-                        direct = try await self.makeDirectPlayerItem(from: clip)
-                    } catch CompositionError.directItemNotApplicable {
-                        direct = nil
-                        DivineVideoPlayerLog.shared.warning(
-                            "Player \(self.playerId) uses the composition: "
-                                + "clip needs rotation",
-                            name: "DivineVideoPlayer.Load"
-                        )
-                    }
-                }
+                // Only HLS plays straight from its asset; see
+                // [soleDirectItemClip].
                 let built: BuiltItem
-                if let direct {
-                    built = direct
+                if let clip = Self.soleDirectItemClip(in: clipsRaw) {
+                    built = try await self.makeDirectPlayerItem(from: clip)
                 } else {
                     built = try await self.makeCompositionPlayerItem(from: clipsRaw)
                 }
@@ -789,73 +724,31 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
     }
 
-    /// Whether a clip may skip the composition once its asset is loaded.
-    ///
-    /// The composition rights a rotated track with a layer instruction.
-    /// `AVPlayerItemVideoOutput` hands the pixel buffer over as decoded and
-    /// applies no `preferredTransform`, and the Apple side — unlike Android —
-    /// sends Dart no rotation to compensate with. HLS is exempt: its renditions
-    /// are upright, and an HLS asset exposes no tracks to inspect anyway.
-    private static func directItemSuitsRotation(
-        _ asset: AVURLAsset,
-        isHls: Bool
-    ) async -> Bool {
-        if isHls { return true }
-        do {
-            guard
-                let track = try await asset.loadTracks(withMediaType: .video).first
-            else { return false }
-            let (naturalSize, transform) = try await track.load(
-                .naturalSize, .preferredTransform
-            )
-            return transform.standardized(for: naturalSize).isEffectivelyIdentity
-        } catch {
-            // Unreadable is not upright; let the composition handle it.
-            return false
-        }
-    }
-
-    /// Whether [uri] may skip the composition and be played from the asset.
-    ///
-    /// A single unchanged clip has nothing to compose, and `AVPlayerLooper`
-    /// only closes the seam over the asset itself — over a composition of the
-    /// same file it does not. Remote URLs stay on the composition path, which
-    /// owns the buffering and header handling for them: played straight from a
-    /// remote asset, every copy the looper makes of the item stalled picture
-    /// and sound at each restart on an iPad Air (M4), though it looped cleanly
-    /// in the simulator.
-    private static func takesDirectItemPath(_ uri: String) -> Bool {
-        if URL(string: uri)?.pathExtension.lowercased() == "m3u8" { return true }
-        return !uri.hasPrefix("http")
-    }
-
     /// The single clip of [clipsRaw] the direct-item path can represent
     /// exactly, otherwise nil.
     ///
-    /// Two sources qualify, for different reasons. An HLS `AVURLAsset` exposes
-    /// **no** tracks — `loadTracks` returns an empty array — so a composition
-    /// built from one always ends in
-    /// [CompositionError.noPlayableVideoTracks] and can never play. A local
-    /// file qualifies because there is nothing to compose: `AVPlayerLooper`
-    /// closes the seam over the asset itself and does not over a composition
-    /// of the same file.
+    /// Only HLS qualifies: an HLS `AVURLAsset` exposes **no** tracks —
+    /// `loadTracks` returns an empty array — so a composition built from one
+    /// always ends in [CompositionError.noPlayableVideoTracks]. Every
+    /// app-constructed HLS URL ends in .m3u8, so the path extension admits one
+    /// without a load.
     ///
-    /// Rotation is decided later, against the loaded asset, in
-    /// [directItemSuitsRotation] — it cannot be read from the URL.
+    /// Local files took this path too, because `AVPlayerLooper` was thought to
+    /// close the seam over an asset but not over a composition of it. On an
+    /// iPhone 12 Pro it was the other way round: played from the asset, a
+    /// cached feed clip held its last frame a median 25 ms too long and
+    /// skipped the next lap's first frame at 53 of 58 seams; through the
+    /// composition, 8 ms and 2 of 38. An iPad Air (M4) joined both cleanly.
     ///
-    /// The diversion is deliberately narrow. A composition can start a clip
-    /// part-way in and rescale it; an `AVPlayerItem` carries the whole asset
-    /// from zero, so a non-zero `startMs` or an off-speed clip has no exact
-    /// representation here and would report a timeline that does not match
-    /// what plays. Those keep taking the composition path exactly as they do
-    /// today rather than playing something subtly wrong. Multi-clip timelines
-    /// likewise still need a composition to stitch.
+    /// An `AVPlayerItem` carries the whole asset from zero at its own speed,
+    /// so a non-zero `startMs` or an off-speed clip has no exact
+    /// representation here.
     private static func soleDirectItemClip(
         in clipsRaw: [[String: Any]]
     ) -> [String: Any]? {
         guard clipsRaw.count == 1, let clip = clipsRaw.first,
             let uri = clip["uri"] as? String,
-            Self.takesDirectItemPath(uri),
+            URL(string: uri)?.pathExtension.lowercased() == "m3u8",
             (clip["startMs"] as? NSNumber)?.int64Value ?? 0 == 0,
             (clip["volume"] as? NSNumber)?.doubleValue ?? 1.0 == 1.0,
             (clip["playbackSpeed"] as? NSNumber)?.doubleValue ?? 1.0 == 1.0
@@ -863,31 +756,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         return clip
     }
 
-    /// Builds a player item straight from the asset, bypassing the
+    /// Builds a player item straight from an HLS asset, bypassing the
     /// composition.
     ///
-    /// This is the path every unchanged single clip takes, HLS and local file
-    /// alike, because `AVPlayerLooper` only closes the loop seam over an asset
-    /// and not over a composition of the same file.
-    ///
-    /// Trimming has no composition time range to live in, so it is applied
-    /// twice over: as `forwardPlaybackEndTime`, which bounds playback, and —
-    /// when the trim is what decides the loop — as the looper's own range,
-    /// which is the only one honoured when it wraps. That range also starts
-    /// each lap past the empty edits; see [lapStartPastEmptyEdits].
-    ///
-    /// `trimToCommonTrackEnd` cannot be honoured for an HLS asset: the common
-    /// track end comes from `load(.timeRange)` on the asset's video and audio
-    /// tracks, and an HLS asset has none to load, so the clip plays to the
+    /// The asset has no tracks to trim or fade, so a clip end can only bound
+    /// it: as `forwardPlaybackEndTime`, which ends playback, and as the
+    /// looper's range, the only one honoured when it wraps.
+    /// `trimToCommonTrackEnd` cannot be honoured, so the clip plays to the
     /// playlist's end, as it does on Android (#8897).
-    ///
-    /// A rotated clip cannot come here at all; [directItemSuitsRotation] sends
-    /// it back to the composition, which rights it with a layer instruction.
-    /// Per-clip volume changes likewise stay on the composition path; a direct
-    /// item's audio mix only fades its two edges, like the composition's.
-    ///
-    /// Throws [CompositionError.directItemNotApplicable] when the loaded asset
-    /// turns out to need the composition after all.
     private func makeDirectPlayerItem(
         from clipMap: [String: Any]
     ) async throws -> BuiltItem {
@@ -895,9 +771,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             throw CompositionError.noPlayableVideoTracks
         }
         // A bare file path is not a URL with a scheme, and URL(string:) turns
-        // one into something AVURLAsset cannot load. The composition path
-        // already draws this distinction; this one never needed to, because
-        // until now it only ever saw HLS URLs.
+        // one into something AVURLAsset cannot load.
         let url: URL
         if uri.hasPrefix("/") {
             url = URL(fileURLWithPath: uri)
@@ -907,15 +781,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             throw CompositionError.noPlayableVideoTracks
         }
         let httpHeaders = clipMap["httpHeaders"] as? [String: String]
-        let pilotProvider = playbackPilotProvider(url: url, headers: httpHeaders ?? [:])
         let assetOptions: [String: Any]? = httpHeaders.map {
             [Self.avURLAssetHTTPHeaderFieldsKey: PlaybackNetworkObservation.withoutCorrelation($0)]
         }
         let asset = AVURLAsset(url: url, options: assetOptions)
-        let isHls = url.pathExtension.lowercased() == "m3u8"
-        guard await Self.directItemSuitsRotation(asset, isHls: isHls) else {
-            throw CompositionError.directItemNotApplicable
-        }
         let assetDuration = try await asset.load(.duration)
 
         // soleDirectItemClip guarantees startMs == 0, so the item's timeline is
@@ -928,109 +797,19 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             throw CompositionError.noPlayableVideoTracks
         }
 
-        // The same cuts the composition makes: each lap starts at the first
-        // frame and ends where the shorter of the two tracks runs out, not at
-        // the end of the container. Here they cannot be cut into a time range
-        // — the asset stays untouched — so the looper is given them as its
-        // range instead.
-        var loopStart = CMTime.zero
-        var loopEnd = endTime
-        let trimToCommonTrackEnd =
-            (clipMap["trimToCommonTrackEnd"] as? NSNumber)?.boolValue ?? false
-        if trimToCommonTrackEnd {
-            let videoTracks = try await asset.loadTracks(withMediaType: .video)
-            let audioTracks = try await asset.loadTracks(withMediaType: .audio)
-            if let videoTrack = videoTracks.first {
-                loopStart = await Self.lapStartPastEmptyEdits(
-                    video: videoTrack,
-                    audio: audioTracks.first
-                )
-            }
-            if let videoTrack = videoTracks.first, let audioTrack = audioTracks.first {
-                do {
-                    let videoRange = try await videoTrack.load(.timeRange)
-                    let audioRange = try await audioTrack.load(.timeRange)
-                    if let commonEnd = boundedCommonTrackEnd(
-                        startTime: .zero,
-                        requestedEnd: endTime,
-                        videoEnd: videoRange.end,
-                        audioEnd: audioRange.end
-                    ) {
-                        loopEnd = CMTimeMinimum(loopEnd, commonEnd)
-                    }
-                } catch {
-                    DivineVideoPlayerLog.shared.warning(
-                        "Player \(playerId) could not read track durations: "
-                            + playbackFailureDescription(error, provider: pilotProvider),
-                        name: "DivineVideoPlayer.Load"
-                    )
-                }
-            }
-        }
-
         let playerItem = AVPlayerItem(asset: asset)
-        // The looper joins the last sample before loopEnd straight to the
-        // first, and loopEnd is where the picture ends — usually a few
-        // milliseconds into sound that carries on — so the join is a click on
-        // every lap unless both edges fade. The mix addresses this asset's own
-        // audio track, which every copy the looper makes shares; it replaces
-        // whatever the last composition left, whose input parameters address
-        // another asset's tracks. An HLS asset has no track to address.
-        //
-        // A processing tap that blended the material past loopEnd into each
-        // lap's head was tried and measured under AVPlayerLooper: it held
-        // playback ~360 ms at every start and ~420 ms at every join with a
-        // tap per item. A volume mix leaves the looper's joins gapless.
-        var audioTrack: AVAssetTrack?
-        if !isHls {
-            do {
-                audioTrack = try await asset.loadTracks(withMediaType: .audio).first
-            } catch {
-                DivineVideoPlayerLog.shared.warning(
-                    "Player \(playerId) could not load audio track for edge-declick "
-                        + "mix: " + playbackFailureDescription(error, provider: pilotProvider),
-                    name: "DivineVideoPlayer.Load"
-                )
-            }
-        }
-        guard CMTimeCompare(loopStart, loopEnd) < 0 else {
-            throw CompositionError.noPlayableVideoTracks
-        }
-        let mix = audioTrack.flatMap {
-            Self.edgeDeclickMix(track: $0, loopStart: loopStart, loopEnd: loopEnd)
-        }
-        // The shared mix is published only when this item is installed.
-        // Writing it here would let a newer load stamp its fades onto the
-        // item still looping, before that load replaces the queue.
-        playerItem.audioMix = mix
+        var built = BuiltItem(item: playerItem, offsets: [0], durations: [endTime.seconds])
+        // The direct path only takes a clip at its original volume.
+        built.clipVolumes = [1]
+        built.clipEqualizers = [AudioEqualizer.from(clipMap["equalizer"])]
         // forwardPlaybackEndTime and the looper describe the same boundary two
         // ways, and both are needed: the looper honours only its own range
         // when it wraps, while a player that is not looping — or stops looping
         // later — has only forwardPlaybackEndTime to end the item where Dart
-        // was told it ends. loopEnd never exceeds endTime, so one comparison
-        // covers both trims. The start lives in the looper's range alone: a
-        // player that plays the clip once starts it wherever it is told to.
-        if CMTimeCompare(loopEnd, assetDuration) < 0 {
-            playerItem.forwardPlaybackEndTime = loopEnd
-        }
-        var built = BuiltItem(item: playerItem, offsets: [0], durations: [loopEnd.seconds])
-        // The direct path only takes a clip at its original volume.
-        built.clipVolumes = [1]
-        built.clipEqualizers = [AudioEqualizer.from(clipMap["equalizer"])]
-        built.volumeMixSource = audioTrack.map {
-            .direct(track: $0, loopStart: loopStart, loopEnd: loopEnd)
-        }
-        if CMTimeCompare(loopStart, .zero) > 0 || CMTimeCompare(loopEnd, assetDuration) < 0 {
-            built.loopTimeRange = CMTimeRange(start: loopStart, end: loopEnd)
-        }
-        if CMTimeCompare(loopStart, .zero) > 0 { built.firstFrameStart = loopStart }
-        if url.isFileURL {
-            built.loopSource = ClipAudioLoop.Source(
-                url: url,
-                fileStart: loopStart,
-                duration: CMTimeSubtract(loopEnd, loopStart),
-                itemStart: loopStart
-            )
+        // was told it ends.
+        if CMTimeCompare(endTime, assetDuration) < 0 {
+            playerItem.forwardPlaybackEndTime = endTime
+            built.loopTimeRange = CMTimeRange(start: .zero, end: endTime)
         }
         return built
     }
@@ -1080,6 +859,14 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         )
         // A first clip cut past its empty edit shows a frame at zero.
         if CMTimeCompare(build.firstClipFileStart, .zero) > 0 { built.firstFrameStart = .zero }
+        if let loopFile = build.loopFile {
+            built.loopSource = ClipAudioLoop.Source(
+                url: loopFile,
+                fileStart: build.firstClipFileStart,
+                duration: composition.duration,
+                itemStart: .zero
+            )
+        }
         if let loader = build.loader {
             built.streamedLoop = StreamedLoop(
                 loader: loader,
@@ -1139,6 +926,9 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         let firstClipFileStart: CMTime
         /// The download a single streamed looping clip loads through.
         let loader: CachingAssetLoader?
+        /// The file of a single whole local clip, which its sound loop is
+        /// decoded from as a streamed clip's is from its finished download.
+        let loopFile: URL?
     }
 
     /// Builds an AVMutableComposition that stitches all clips into a
@@ -1148,6 +938,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     ) async throws -> BuiltComposition {
         let telemetryGeneration = playbackTelemetryGeneration
         var loader: CachingAssetLoader?
+        var loopFile: URL?
         var built = false
         // A build that fails drops its download; one that succeeds hands it on.
         defer { if !built { loader?.cancel() } }
@@ -1231,6 +1022,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 asset = clipLoader.asset
             } else {
                 asset = AVURLAsset(url: url, options: assetOptions)
+            }
+            if clipsRaw.count == 1, startMs == 0, clipVol == 1.0, clipSpeed == 1.0,
+                url.isFileURL
+            {
+                loopFile = url
             }
 
             let assetDuration: CMTime
@@ -1429,7 +1225,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             clipVolumes: clipVolumes,
             clipEqualizers: clipEqualizers,
             firstClipFileStart: firstClipFileStart,
-            loader: loader
+            loader: loader,
+            loopFile: loopFile
         )
     }
 
@@ -1516,22 +1313,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 scaledDurations: scaledDurations,
                 clipVolumes: volumes
             )
-        case let .direct(track, loopStart, loopEnd):
-            let volume = volumes.first ?? 1
-            if let mix = edgeDeclickMix(
-                track: track,
-                loopStart: loopStart,
-                loopEnd: loopEnd,
-                volume: volume
-            ) {
-                return mix
-            }
-            // Too short for edge fades: the volume alone.
-            let params = AVMutableAudioMixInputParameters(track: track)
-            params.setVolume(volume, at: .zero)
-            let mix = AVMutableAudioMix()
-            mix.inputParameters = [params]
-            return mix
         }
     }
 
@@ -1860,8 +1641,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
         let source: ClipAudioLoop.Source
         let shapesVolumes: Bool
-        if clipCount == 1, let direct = clipLoopSource {
-            source = direct
+        if clipCount == 1, let file = clipLoopSource {
+            source = file
             shapesVolumes = false
         } else if let composition = compositionLoopSource,
             loadedClipEqualizers.contains(where: { $0 != nil })
@@ -2916,7 +2697,6 @@ private enum CompositionError: Error, LocalizedError {
     case noPlayableVideoTracks
     case invalidRenderSize
     case invalidFrameDuration
-    case directItemNotApplicable
 
     var errorDescription: String? {
         switch self {
@@ -2928,8 +2708,6 @@ private enum CompositionError: Error, LocalizedError {
             return "Video composition has an invalid render size."
         case .invalidFrameDuration:
             return "Video composition has an invalid frame duration."
-        case .directItemNotApplicable:
-            return "Clip needs the composition path."
         }
     }
 }
