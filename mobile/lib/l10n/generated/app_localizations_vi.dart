@@ -9938,6 +9938,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSilver => 'Bạc';
 
   @override
+  String get videoEditorEffectColorSplash => 'Điểm nhấn màu';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -10338,6 +10341,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'Tông tối';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Phạm vi';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Độ mềm';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';

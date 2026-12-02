@@ -474,6 +474,7 @@ void main() {
           l10n.videoEditorEffectTealOrange,
           l10n.videoEditorEffectBleachBypass,
           l10n.videoEditorEffectSilver,
+          l10n.videoEditorEffectColorSplash,
           l10n.videoEditorEffectFadeIn,
           l10n.videoEditorEffectFadeOut,
           l10n.videoEditorEffectCircleOpen,
@@ -538,8 +539,11 @@ void main() {
       );
       expect(shaderTileOf(EditorEffectType.watercolor)!.values[1], 0);
       expect(shaderTileOf(EditorEffectType.oilPaint)!.values[1], 1);
-      // One shader draws every look, from the look's own table.
-      for (final type in EditorEffectCategory.looks.types) {
+      // One shader draws every look, from the look's own table; the colour
+      // splash listed with them has its own.
+      for (final type in EditorEffectCategory.looks.types.where(
+        (type) => type != EditorEffectType.colorSplash,
+      )) {
         expect(
           shaderTileOf(type)?.asset,
           'shaders/look.frag',
@@ -561,7 +565,7 @@ void main() {
       for (final type in EditorEffectType.values) {
         if (type == EditorEffectType.ascii ||
             type == EditorEffectType.camcorder ||
-            EditorEffectCategory.looks.types.contains(type)) {
+            lookTableAssets.containsKey(type.customId)) {
           continue;
         }
         expect(shaderTileTextureOf(type), isNull, reason: type.name);
@@ -594,6 +598,16 @@ void main() {
         1.0, 1.0, 1.0, //
         155 / 255, 188 / 255, 15 / 255, //
         15 / 255, 56 / 255, 15 / 255, //
+      ]);
+      // The colour splash at full strength, keeping its default red, 2.2°
+      // below 0° on the colour wheel, within 15° and fading over 10° more.
+      final splash = shaderTileOf(EditorEffectType.colorSplash)!;
+      expect(splash.asset, 'shaders/color_splash.frag');
+      expect(splash.values, [
+        1.0,
+        ...colorSplashKeyOf(0xFFE0242C),
+        15.0,
+        10.0,
       ]);
       // One shader draws both tunnels, the spiral one told apart by its last
       // value.
@@ -709,6 +723,40 @@ void main() {
       expect(police[1], greaterThan(police[2]));
       expect(police[3], greaterThan(police[5]));
       expect(police[8], greaterThan(police[6]));
+    });
+
+    group('colorSplashKeyOf', () {
+      double hueOf(int argb) {
+        final [x, y, _] = colorSplashKeyOf(argb);
+        return atan2(y, x) * 180 / pi;
+      }
+
+      test('places the primary and secondary colours every 60° from '
+          'red', () {
+        expect(hueOf(0xFFFF0000), closeTo(0, 1e-6));
+        expect(hueOf(0xFFFFFF00), closeTo(60, 1e-4));
+        expect(hueOf(0xFF00FF00), closeTo(120, 1e-4));
+        expect(hueOf(0xFF00FFFF), closeTo(180, 1e-4));
+        expect(hueOf(0xFF0000FF), closeTo(-120, 1e-4));
+        expect(hueOf(0xFFFF00FF), closeTo(-60, 1e-4));
+        expect(hueOf(0xFFE0242C), closeTo(-2.2, 0.1));
+      });
+
+      test('gives a grey, or a grey with a faint tint, no hue', () {
+        for (final grey in [0xFF000000, 0xFF808080, 0xFFFFFFFF]) {
+          expect(colorSplashKeyOf(grey), [1, 0, 0], reason: '$grey');
+        }
+        expect(colorSplashKeyOf(0xFF848080)[2], 0);
+      });
+
+      test('gives a dark or a pale colour its full hue', () {
+        expect(colorSplashKeyOf(0xFF400000), [
+          closeTo(1, 1e-9),
+          closeTo(0, 1e-9),
+          1.0,
+        ]);
+        expect(colorSplashKeyOf(0xFFFFC0CB)[2], 1);
+      });
     });
 
     test('holds a tile where its effect starts, plays it, and holds it '

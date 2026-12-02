@@ -10001,6 +10001,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectSilver => 'فضي';
 
   @override
+  String get videoEditorEffectColorSplash => 'رشّة لون';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ريترو';
 
   @override
@@ -10403,6 +10406,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'الدرجة الداكنة';
+
+  @override
+  String get videoEditorEffectSettingRange => 'النطاق';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'النعومة';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';

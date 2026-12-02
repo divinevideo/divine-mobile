@@ -9891,6 +9891,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectSilver => 'Perak';
 
   @override
+  String get videoEditorEffectColorSplash => 'Aksen Warna';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -10291,6 +10294,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'Warna gelap';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Rentang';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Kelembutan';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';

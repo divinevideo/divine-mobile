@@ -82,6 +82,8 @@ enum EffectSettingLabel {
   dateFormat,
   lightShade,
   darkShade,
+  range,
+  softness,
 
   /// The adjustments of a colour filter.
   brightness,
@@ -232,12 +234,19 @@ final class EffectColorSetting extends EffectSetting {
     required super.key,
     required super.label,
     required this.defaultColor,
+    this.picksFromPicture = false,
     super.group,
     super.shownWhen,
   });
 
   /// The colour a new effect starts with, as an ARGB integer.
   final int defaultColor;
+
+  /// Whether the colour is one the effect looks for in the picture, as the
+  /// colour splash keeps one: while its Pick color sheet is open the preview
+  /// leaves the effect out, so the sheet's eyedropper takes the colour off
+  /// the picture rather than off what the effect made of it.
+  final bool picksFromPicture;
 
   @override
   Object get defaultParam => defaultColor;

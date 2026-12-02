@@ -9985,6 +9985,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSilver => 'چاندی';
 
   @override
+  String get videoEditorEffectColorSplash => 'رنگ کی جھلک';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'ریٹرو';
 
   @override
@@ -10387,6 +10390,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'گہرا رنگ';
+
+  @override
+  String get videoEditorEffectSettingRange => 'حد';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'نرمی';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';

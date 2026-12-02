@@ -10204,6 +10204,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectSilver => 'Argint';
 
   @override
+  String get videoEditorEffectColorSplash => 'Accent de culoare';
+
+  @override
   String get videoEditorEffectCategoryRetro => 'Retro';
 
   @override
@@ -10606,6 +10609,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingDarkShade => 'Nuanță închisă';
+
+  @override
+  String get videoEditorEffectSettingRange => 'Interval';
+
+  @override
+  String get videoEditorEffectSettingSoftness => 'Estompare';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';

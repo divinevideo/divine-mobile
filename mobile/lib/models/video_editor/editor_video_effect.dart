@@ -299,6 +299,14 @@ const Map<String, String> lookTableAssets = {
   silverLookId: 'assets/looks/silver.png',
 };
 
+/// The id Divine's colour splash is registered under with pro_video_editor,
+/// by the native `ColorSplashVideoEffect` on Android, iOS and macOS: the
+/// picture in black and white except for one colour, which the user picks.
+///
+/// It is listed with the looks and, like them, grades the finished picture;
+/// see [customVideoEffectsInRenderOrder].
+const colorSplashVideoEffectId = 'divine.colorSplash';
+
 /// A group of effects the effects picker lists together, by what they do to
 /// the picture; see [EditorEffectType.category]. In picker order.
 enum EditorEffectCategory {
@@ -330,7 +338,8 @@ enum EditorEffectCategory {
   /// Things fall or float over the picture.
   particles,
 
-  /// The colours are graded, as by a film stock or a colourist.
+  /// The colours are graded, as by a film stock or a colourist, or all but
+  /// one turned black and white.
   looks,
 
   /// The picture is revealed at the start of the video: an intro.
@@ -718,6 +727,10 @@ class EditorEffectType {
   /// Silver: black-and-white film with deep blacks and darker skies.
   static const silver = EditorEffectType.custom(silverLookId);
 
+  /// Colour splash: the picture in black and white except for one colour,
+  /// such as a red dress in a grey street.
+  static const colorSplash = EditorEffectType.custom(colorSplashVideoEffectId);
+
   /// Fade in: the picture comes up out of black.
   static const introFade = EditorEffectType.custom(introFadeVideoEffectId);
 
@@ -836,6 +849,7 @@ class EditorEffectType {
     goldenHour,
     moonlight,
     silver,
+    colorSplash,
     introFade,
     outroFade,
     introCircle,
@@ -974,6 +988,7 @@ class EditorEffectType {
       bokehVideoEffectId ||
       firefliesVideoEffectId ||
       embersVideoEffectId => EditorEffectCategory.particles,
+      colorSplashVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
         EditorEffectCategory.looks,
       _ when placement == EditorEffectPlacement.opening =>
@@ -1423,15 +1438,18 @@ EditorEffectCategory _builtInVideoEffectCategory(VideoEffectType type) =>
 /// from. Effects starting together, as two overlapping ones from before the
 /// rule did, keep their own order.
 ///
-/// A look grades the finished picture, like a colour filter, so it goes last;
-/// see `adjustVideoEffectsOf` for Adjust, which goes after the looks.
+/// A look grades the finished picture, like a colour filter, so it goes last,
+/// and so does the colour splash listed with them: it keeps its colour in
+/// whatever the other effects drew, and turns the rest black and white. See
+/// `adjustVideoEffectsOf` for Adjust, which goes after the looks.
 List<CustomVideoEffect> customVideoEffectsInRenderOrder(
   Iterable<CustomVideoEffect> effects,
 ) {
   bool readsEarlierFrames(CustomVideoEffect effect) =>
       EditorEffectType.byName(effect.id)?.readsEarlierFrames ?? false;
   bool isLook(CustomVideoEffect effect) =>
-      lookTableAssets.containsKey(effect.id);
+      EditorEffectType.byName(effect.id)?.category ==
+      EditorEffectCategory.looks;
   final earlierFrames =
       [
         for (final (index, effect) in effects.indexed)
