@@ -323,9 +323,6 @@ class RelayBase extends Relay {
     return lastInbound == null || !lastInbound.isAfter(since);
   }
 
-  /// Starts the socket's normal reconnect backoff without a frame to send.
-  void scheduleReconnect() => _connectionManager?.scheduleReconnect();
-
   /// Force-cycle the underlying WebSocket connection.
   ///
   /// Unlike [connect], this bypasses [doConnect]'s already-connected

@@ -2,11 +2,13 @@
 
 ### Fixed
 
-- **NIP-46 remote signer after a reconnect**: `NostrRemoteSigner` saves its kind-24133 subscription on each relay, so every new socket is subscribed again, including one the connection manager reopened while the signer was paused. A request whose answer was lost in the drop is sent again once the new socket's subscription is live, at most once per socket, and a request whose redial is refused is retried with the transport's backoff. Auth challenges are forgotten once their request settles (#8101).
+- **NIP-46 remote signer after a reconnect**: `NostrRemoteSigner` saves its kind-24133 subscription on each relay so every new socket is subscribed again, disconnects idle relays on `pause()` while keeping sockets open for requests awaiting approval, and waits for the saved subscription's `EOSE` before writing or re-sending pending requests on a socket (at most once per socket). Requests whose redial is refused retry through the transport's initial-connection backoff, and auth challenges are forgotten once their request settles or the signer closes (#8101, #11589).
+- **Quiet relay connections and TLS handshake timeouts**: `WebSocketConfig` defaults `idleTimeout` to `Duration.zero` and native sockets use WebSocket ping/pong control frames (`defaultWebSocketPingInterval`) for liveness instead of disconnecting quiet relays. Native `wss://` upgrades enforce the configured `connectionTimeout` and close their `HttpClient` once upgraded or timed out (#11589).
 
 ### Added
 
-- **`RelayBase.scheduleReconnect` and `WebSocketConnectionManager.scheduleReconnect`**: start the transport's reconnect backoff without a frame to send (#8101).
+- **`WebSocketConfig.retryInitialConnection`**: opt-in bounded background retry after a failed explicit `connect()`, used by `NostrRemoteSigner` via `RelayBase`'s new `connectionConfig` parameter (#11589).
+- **`PlatformWebSocketChannelFactory` liveness and TLS timeout options**: `pingInterval` and `connectionTimeout` (matching `defaultWebSocketConnectionTimeout`) (#11589).
 
 ### Removed
 

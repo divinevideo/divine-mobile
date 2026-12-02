@@ -311,9 +311,6 @@ class WebSocketConnectionManager {
     return connected;
   }
 
-  /// Starts the normal reconnect backoff without needing a frame to send.
-  void scheduleReconnect() => unawaited(_tryReconnect());
-
   Future<bool> _doConnect({_ConnectionLimit? limit}) async {
     if (_disposed) {
       log('Connect refused: $url - manager is disposed');
