@@ -439,6 +439,38 @@ void main() {
         },
       );
 
+      test(
+        'a late rejection does not undo a newer microphone choice',
+        () async {
+          final usbReply = Completer<bool>();
+          final builtInReply = Completer<bool>();
+          when(
+            () => micCamera.setAudioInput('usb'),
+          ).thenAnswer((_) => usbReply.future);
+          when(
+            () => micCamera.setAudioInput('builtIn'),
+          ).thenAnswer((_) => builtInReply.future);
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(audioInputs: [_builtIn, _usb]),
+            cameraService: micCamera,
+          );
+          addTearDown(bloc.close);
+
+          bloc
+            ..add(const VideoRecorderAudioInputSelected('usb'))
+            ..add(const VideoRecorderAudioInputSelected('builtIn'));
+          await pumpEventQueue();
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+
+          usbReply.complete(false);
+          await pumpEventQueue();
+          builtInReply.complete(true);
+          await pumpEventQueue();
+
+          expect(bloc.state.selectedAudioInputId, 'builtIn');
+        },
+      );
+
       test('reset lets the camera pick the microphone again', () async {
         when(
           () => micCamera.setPictureSettings(any()),

@@ -2935,6 +2935,8 @@ class VideoRecorderBloc
       name: 'VideoRecorderBloc',
       category: LogCategory.video,
     );
+    // A newer choice made while this one was pending already shows.
+    if (state.selectedAudioInputId != id) return;
     // The camera kept the previous microphone, so the page shows it again
     // and a second tap on the same row can retry.
     emit(
