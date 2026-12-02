@@ -49,6 +49,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/provider_identity_stream.dart';
 import 'package:openvine/providers/relay_providers.dart';
@@ -78,6 +79,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:poll_repository/poll_repository.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:rsvp_repository/rsvp_repository.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -155,6 +157,26 @@ final pollRepositoryProvider = Provider<PollRepository>((ref) {
     funnelcakeApiClient: ref.watch(funnelcakeApiClientProvider),
     // Named in a vote's `e` tag, the same relay the publisher names on a poll.
     relayUrl: ref.watch(currentEnvironmentProvider).relayUrl,
+  );
+});
+
+/// The calendar events RSVP stickers point to and the RSVPs on them, read
+/// and published through the app's relays as the signed-in account. Who is
+/// coming leaves out the accounts the content policy hides, as comments do,
+/// and a protected minor may not plan or join an event, as they may not send
+/// messages.
+final rsvpRepositoryProvider = Provider<RsvpRepository>((ref) {
+  final authService = ref.watch(authServiceProvider);
+  // Read through the container when asked, not watched: a verdict must not
+  // replace the repository under an answer on its way, and an instance a
+  // rebuild replaced can still be asked by the answer it is sending.
+  final container = ref.container;
+  return RsvpRepository(
+    nostrClient: ref.watch(nostrServiceProvider),
+    signEvent: authService.createAndSignEvent,
+    currentPubkey: () => authService.currentPublicKeyHex,
+    blockFilter: createBlockedAuthorFilter(ref),
+    isRestricted: () => container.read(isDmRestrictedProvider),
   );
 });
 

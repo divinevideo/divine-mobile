@@ -35,6 +35,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
     this.reply,
     this.hasInteractiveCard = false,
     this.canAskQuestion = true,
+    this.canPlanEvent = true,
   });
 
   final ScrollController? scrollController;
@@ -66,6 +67,10 @@ class VideoEditorStickerSheet extends StatelessWidget {
   /// Whether the account may ask a question, whose answers come as private
   /// messages; see [InteractiveStickerKindRow.canAskQuestion].
   final bool canAskQuestion;
+
+  /// Whether the account may plan an event with an RSVP sticker; see
+  /// [InteractiveStickerKindRow.canPlanEvent].
+  final bool canPlanEvent;
 
   /// Pops this sheet with the sticker [setUp] resolves to, leaving it open
   /// when the creator backed out of setting it up.
@@ -152,6 +157,7 @@ class VideoEditorStickerSheet extends StatelessWidget {
               reply: reply,
               hasInteractiveCard: hasInteractiveCard,
               canAskQuestion: canAskQuestion,
+              canPlanEvent: canPlanEvent,
               onSelected: (kind) =>
                   _popWithSetUp(context, setUpSocialSticker(kind)),
             ),

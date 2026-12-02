@@ -2148,6 +2148,53 @@ class AppLocalizationsFr extends AppLocalizations {
       'C\'est l\'heure ! Le compte à rebours que tu as enregistré vient de se terminer.';
 
   @override
+  String get videoStickerRsvpButton => 'J\'y vais';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Tu y vas';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count y vont',
+      many: '$count y vont',
+      one: '$count y va',
+      zero: 'Personne pour l\'instant',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count y vont';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'J\'y vais : $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => 'Connecte-toi pour dire que tu viens.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Rejoindre des événements n\'est pas disponible pour ton compte.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Ça n\'est pas passé. Réessaie.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'C\'est noté ! On te le rappelle au début.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Ça commence. Tu as dit que tu venais.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Bonne réponse';
 
   @override
@@ -8381,6 +8428,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ton compte ne peut pas publier de sticker de question, car les réponses arrivent en messages privés. Retire-le, puis publie à nouveau.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Ton compte ne peut pas publier de sticker d\'événement. Retire-le, puis publie à nouveau.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Ton appareil ne peut pas exporter autant de clips détachés à la fois. Remets-en quelques-uns dans la timeline et réessaie.';
 
@@ -12496,6 +12547,20 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Ce moment est passé. Choisis-en un nouveau.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Je viens';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Session skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint =>
+      'Qu\'est-ce qui se passe ?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Les spectateurs peuvent dire qu\'ils viennent et recevoir un rappel au début.';
 
   @override
   String get videoEditorSocialStickerReply => 'Réponse';

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -135,6 +136,53 @@ void main() {
       expect(copy.shareReplyToFeed, equals(draft.shareReplyToFeed));
       expect(copy.thumbnailTimestamp, equals(draft.thumbnailTimestamp));
       expect(copy.customThumbnailPath, equals(draft.customThumbnailPath));
+    });
+
+    test('gives an RSVP sticker a calendar event of its own', () {
+      final rsvp = SocialStickerData.rsvp(
+        now: DateTime(2026),
+        id: 'skate-1',
+      ).copyWith(countdownTitle: 'Skate session');
+      Map<String, dynamic> layer() => {
+        'id': 'rsvp',
+        'type': 'widget',
+        'exportConfigs': {'id': 'rsvp', 'meta': rsvp.toMeta()},
+      };
+      final draft = _createDraft().copyWith(
+        editorStateHistory: {
+          'version': '6.5.0',
+          'position': 0,
+          'references': {'rsvp': layer()},
+          'history': [
+            {
+              'layers': [
+                {'id': 'rsvp'},
+              ],
+            },
+          ],
+        },
+        editorEditingParameters: {
+          'layers': [layer()],
+        },
+      );
+
+      final copy = draft.duplicate();
+      final copied = copy.stickerCredits.calendarEvent;
+
+      expect(draft.stickerCredits.calendarEvent?.id, equals('skate-1'));
+      expect(copied, isNotNull);
+      expect(copied!.id, isNot(equals('skate-1')));
+      expect(copied.title, equals('Skate session'));
+      final rendered =
+          ((copy.editorEditingParameters['layers'] as List<dynamic>).single
+                  as Map<String, dynamic>)['exportConfigs']
+              as Map<String, dynamic>;
+      expect(
+        SocialStickerData.fromMeta(
+          rendered['meta'] as Map<String, dynamic>,
+        )?.rsvpId,
+        equals(copied.id),
+      );
     });
 
     test('leaves the source draft unchanged', () {

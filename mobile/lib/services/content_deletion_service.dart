@@ -8,6 +8,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:rsvp_repository/rsvp_repository.dart' show CalendarEvent;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -224,6 +225,9 @@ class ContentDeletionService {
   /// When no relay accepted, nothing was recorded anywhere: the deletion is
   /// NOT added to local deletion history, the video stays visible, and the
   /// caller can retry.
+  ///
+  /// The calendar event an RSVP sticker published with the video is deleted
+  /// with it, so its title and start time do not outlive the video.
   Future<DeleteResult> deleteContent({
     required VideoEvent video,
     required String reason,
@@ -250,12 +254,24 @@ class ContentDeletionService {
       originalEventId: video.id,
       addressableId: _addressableDeletionTarget(video),
       originalEventKind: video.referenceKind,
+      calendarEvents: _calendarEventsOf(video),
       reason: reason,
       additionalContext: additionalContext,
       // A video leaving the profile changes its counts; a sound does not.
       invalidatesProfileStats: true,
     );
   }
+
+  /// The addresses of the calendar events [video]'s RSVP stickers point to,
+  /// the ones its creator published; a video can name another's event, which
+  /// is not theirs to delete.
+  static List<String> _calendarEventsOf(VideoEvent video) => [
+    for (final region in video.stickerRegions)
+      if (region.kind == VideoStickerKind.rsvp &&
+          CalendarEvent.pubkeyOfAddress(region.target)?.toLowerCase() ==
+              video.pubkey.toLowerCase())
+        region.target,
+  ];
 
   /// Delete the user's own published sound (Kind 1063) using NIP-09.
   ///
@@ -306,6 +322,7 @@ class ContentDeletionService {
     required String reason,
     required bool invalidatesProfileStats,
     String? addressableId,
+    List<String> calendarEvents = const [],
     String? additionalContext,
   }) async {
     try {
@@ -313,6 +330,7 @@ class ContentDeletionService {
       final deleteOutcome = await _createDeleteEvent(
         originalEventId: originalEventId,
         addressableId: addressableId,
+        calendarEvents: calendarEvents,
         originalEventKind: originalEventKind,
         reason: reason,
         additionalContext: additionalContext,
@@ -532,6 +550,7 @@ class ContentDeletionService {
     required int originalEventKind,
     required String reason,
     String? addressableId,
+    List<String> calendarEvents = const [],
     String? additionalContext,
   }) async {
     try {
@@ -554,6 +573,8 @@ class ContentDeletionService {
           'k',
           originalEventKind.toString(),
         ], // Kind of event being deleted (NIP-09)
+        for (final address in calendarEvents) ['a', address],
+        if (calendarEvents.isNotEmpty) ['k', '${CalendarEvent.eventKind}'],
       ];
 
       // Add additional context as tags if provided

@@ -1944,6 +1944,49 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoStickerCountdownReminderBody => '時間です！保存したカウントダウンが終了しました。';
 
   @override
+  String get videoStickerRsvpButton => '参加します';
+
+  @override
+  String get videoStickerRsvpGoingButton => '参加予定';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count人が参加予定',
+      one: '$count人が参加予定',
+      zero: 'まだ参加者はいません',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count人が参加予定';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return '参加します: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn => '参加を表明するにはログインしてください。';
+
+  @override
+  String get videoStickerRsvpUnavailable => 'このアカウントではイベントに参加できません。';
+
+  @override
+  String get videoStickerRsvpFailed => '送信できませんでした。もう一度お試しください。';
+
+  @override
+  String get videoStickerRsvpJoined => '参加予定に登録しました。開始時にお知らせします。';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'まもなく開始です。参加を表明しています。';
+
+  @override
   String get videoStickerQuizRightAnswer => '正解';
 
   @override
@@ -7839,6 +7882,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'このアカウントでは質問ステッカーを投稿できないよ。回答はプライベートメッセージで届くから。ステッカーを外してから、もう一回投稿してみて。';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'このアカウントではイベントステッカーを投稿できないよ。ステッカーを外してから、もう一回投稿してみて。';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'この端末では、切り離したクリップをこれほど多く同時に書き出せません。いくつかをタイムラインに戻してから、もう一度お試しください。';
 
@@ -11734,6 +11781,19 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'その日時は過ぎています。新しい日時を選んでください。';
+
+  @override
+  String get videoEditorSocialStickerRsvp => '参加';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'スケートセッション';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'イベント名';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      '視聴者は参加を表明でき、開始時にリマインダーを受け取れます。';
 
   @override
   String get videoEditorSocialStickerReply => '返信';

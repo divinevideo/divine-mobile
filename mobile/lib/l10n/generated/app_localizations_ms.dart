@@ -2085,6 +2085,53 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sudah tiba masanya! Kira detik yang anda simpan baru sahaja tamat.';
 
   @override
+  String get videoStickerRsvpButton => 'Saya hadir';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Anda hadir';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orang hadir',
+      one: '$count orang hadir',
+      zero: 'Belum ada yang hadir',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count orang hadir';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Saya hadir: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'Log masuk untuk beritahu anda akan hadir.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Menyertai acara tidak tersedia untuk akaun anda.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Tidak dihantar. Cuba lagi.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'Anda hadir! Kami akan ingatkan anda apabila ia bermula.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'Ia bermula sekarang. Anda kata anda akan hadir.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Jawapan betul';
 
   @override
@@ -8258,6 +8305,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Akaun anda tidak boleh menyiarkan pelekat soalan, kerana jawapannya datang sebagai mesej peribadi. Alih keluar pelekat itu, kemudian siarkan semula.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Akaun anda tidak boleh menyiarkan pelekat acara. Alih keluar pelekat itu, kemudian siarkan semula.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Peranti anda tidak dapat mengeksport klip ditanggalkan sebanyak ini serentak. Kembalikan beberapa ke garis masa dan cuba lagi.';
 
@@ -12310,6 +12361,19 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Saat itu sudah berlalu. Pilih yang baharu.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Saya hadir';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Sesi skate';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Apa acaranya?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Penonton boleh beritahu mereka akan hadir dan dapat peringatan apabila ia bermula.';
 
   @override
   String get videoEditorSocialStickerReply => 'Balasan';

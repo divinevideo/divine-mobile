@@ -2137,6 +2137,51 @@ class AppLocalizationsBg extends AppLocalizations {
       'Време е! Обратното броене, което запази, току-що приключи.';
 
   @override
+  String get videoStickerRsvpButton => 'Идвам';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'Идваш';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count идват',
+      one: '$count идва',
+      zero: 'Още никой',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count идват';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'Идвам: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'Влез в профила си, за да кажеш, че идваш.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'Включването в събития не е достъпно за профила ти.';
+
+  @override
+  String get videoStickerRsvpFailed => 'Не беше изпратено. Опитай отново.';
+
+  @override
+  String get videoStickerRsvpJoined => 'Идваш! Ще ти напомним, когато започне.';
+
+  @override
+  String get videoStickerRsvpReminderBody => 'Започва сега. Каза, че идваш.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'Верен отговор';
 
   @override
@@ -8340,6 +8385,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Профилът ти не може да публикува стикер с въпрос, защото отговорите идват като лични съобщения. Премахни го и публикувай отново.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'Профилът ти не може да публикува стикер за събитие. Премахни го и публикувай отново.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'Устройството ти не може да експортира толкова много откачени клипове наведнъж. Върни няколко на времевата линия и опитай пак.';
 
@@ -12416,6 +12465,19 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'Този момент мина. Избери нов.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'Ще дойда';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'Скейт сесия';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'Какво ще се случва?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'Зрителите могат да кажат, че ще дойдат, и да получат напомняне, когато започне.';
 
   @override
   String get videoEditorSocialStickerReply => 'Отговор';

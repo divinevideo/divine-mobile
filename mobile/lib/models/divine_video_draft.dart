@@ -28,6 +28,7 @@ import 'package:path/path.dart' as p;
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:uuid/uuid.dart';
 
 /// Where a draft is in its publish lifecycle.
 ///
@@ -626,8 +627,14 @@ class DivineVideoDraft {
   /// mirrors how a publish copy shares files with its source, and file
   /// reference-counting keeps shared files alive until the last referencing
   /// draft is deleted.
+  ///
+  /// An RSVP sticker gets a calendar event of its own, so publishing the copy
+  /// does not replace the original's event or share its RSVPs.
   DivineVideoDraft duplicate({String? title}) {
     final now = DateTime.now();
+    final newRsvpIds = <String, String>{};
+    String newRsvpIdOf(String id) =>
+        newRsvpIds.putIfAbsent(id, () => const Uuid().v4());
     return DivineVideoDraft(
       id: 'draft_${now.microsecondsSinceEpoch}',
       clips: clips,
@@ -643,8 +650,14 @@ class DivineVideoDraft {
       publishStatus: PublishStatus.draft,
       publishAttempts: 0,
       proofManifestJson: proofManifestJson,
-      editorStateHistory: editorStateHistory,
-      editorEditingParameters: editorEditingParameters,
+      editorStateHistory: SocialStickerData.withNewRsvpIds(
+        editorStateHistory,
+        newRsvpIdOf,
+      ),
+      editorEditingParameters: SocialStickerData.withNewRsvpIds(
+        editorEditingParameters,
+        newRsvpIdOf,
+      ),
       finalRenderedClip: finalRenderedClip,
       finalRenderVersion: finalRenderVersion,
       collaboratorPubkeys: collaboratorPubkeys,

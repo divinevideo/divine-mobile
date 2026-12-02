@@ -2150,6 +2150,53 @@ class AppLocalizationsTe extends AppLocalizations {
       'సమయం వచ్చింది! మీరు సేవ్ చేసిన కౌంట్‌డౌన్ ఇప్పుడే ముగిసింది.';
 
   @override
+  String get videoStickerRsvpButton => 'వస్తాను';
+
+  @override
+  String get videoStickerRsvpGoingButton => 'మీరు వస్తున్నారు';
+
+  @override
+  String videoStickerRsvpGoing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count మంది వస్తున్నారు',
+      one: '$count మంది వస్తున్నారు',
+      zero: 'ఇంకా ఎవరూ లేరు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoStickerRsvpGoingAtLeast(String count) {
+    return '$count మంది వస్తున్నారు';
+  }
+
+  @override
+  String videoStickerRsvpJoinSemanticLabel(String title) {
+    return 'వస్తాను: $title';
+  }
+
+  @override
+  String get videoStickerRsvpSignIn =>
+      'మీరు వస్తున్నారని చెప్పడానికి సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get videoStickerRsvpUnavailable =>
+      'మీ ఖాతాకు ఈవెంట్‌లలో చేరడం అందుబాటులో లేదు.';
+
+  @override
+  String get videoStickerRsvpFailed => 'అది చేరలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get videoStickerRsvpJoined =>
+      'మీరు వస్తున్నారు! మొదలైనప్పుడు గుర్తు చేస్తాం.';
+
+  @override
+  String get videoStickerRsvpReminderBody =>
+      'ఇప్పుడే మొదలవుతోంది. మీరు వస్తానని చెప్పారు.';
+
+  @override
   String get videoStickerQuizRightAnswer => 'సరైన సమాధానం';
 
   @override
@@ -8500,6 +8547,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఖాతా ప్రశ్న స్టిక్కర్‌ను పోస్ట్ చేయలేదు, ఎందుకంటే సమాధానాలు ప్రైవేట్ సందేశాలుగా వస్తాయి. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
 
   @override
+  String get publishErrorRsvpStickerRestricted =>
+      'మీ ఖాతా ఈవెంట్ స్టిక్కర్‌ను పోస్ట్ చేయలేదు. దాన్ని తీసివేసి, మళ్లీ పోస్ట్ చేయండి.';
+
+  @override
   String get publishErrorTooManyDetachedClips =>
       'మీ పరికరం ఇన్ని వేరు చేసిన క్లిప్‌లను ఒకేసారి ఎగుమతి చేయలేదు. కొన్నింటిని తిరిగి టైమ్‌లైన్‌లో ఉంచి, మళ్లీ ప్రయత్నించండి.';
 
@@ -12607,6 +12658,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorSocialStickerCountdownOver =>
       'ఆ సమయం గడిచిపోయింది. కొత్తది ఎంచుకోండి.';
+
+  @override
+  String get videoEditorSocialStickerRsvp => 'నేను వస్తాను';
+
+  @override
+  String get videoEditorSocialStickerRsvpSample => 'స్కేట్ సెషన్';
+
+  @override
+  String get videoEditorSocialStickerRsvpTitleHint => 'ఏం జరుగుతోంది?';
+
+  @override
+  String get videoEditorSocialStickerRsvpNote =>
+      'వీక్షకులు తాము వస్తామని చెప్పవచ్చు, మొదలైనప్పుడు రిమైండర్ పొందవచ్చు.';
 
   @override
   String get videoEditorSocialStickerReply => 'ప్రత్యుత్తరం';

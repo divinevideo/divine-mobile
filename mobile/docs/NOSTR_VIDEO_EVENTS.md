@@ -158,7 +158,7 @@ The `sticker` tag's fields:
 
 - `kind` is `link`, `mention`, `crew`, `hashtag`, `playlist`, `sound`,
   `place`, `countdown`, `reply`, `poll`, `quiz`, `slider`, `question`,
-  `prompt` or `replies`.
+  `prompt`, `replies` or `rsvp`.
 - `target` is the full `http`/`https` address of a named host, the full hex
   pubkey, or the hashtag. A reader strips one leading `#` from a hashtag and
   lowercases it, as it does a pubkey. For `playlist` it is the address of a
@@ -180,9 +180,12 @@ The `sticker` tag's fields:
   `prompt` (an Add yours) it is the address of the chain's first video,
   `34236:<pubkey>:<d>`, or empty on that first video itself. For `question`
   and `replies` it is always empty: they act on the video they are on. For
-  `crew` it is the full hex pubkeys of its two to ten people, separated by a
-  single space, in the order the sticker shows them; a reader lowercases them
-  and accepts any whitespace between them.
+  `rsvp` it is the address of its NIP-52 calendar event,
+  `31923:<pubkey>:<d>`; a reader takes any other target as empty, and a
+  sticker without its event takes no answer. For `crew` it is the full hex
+  pubkeys of its two to ten people, separated by a single space, in the order
+  the sticker shows them; a reader lowercases them and accepts any whitespace
+  between them.
 - The area gives the sticker's centre and its size before it is turned, as
   fractions of the video frame's width (`cx`, `w`) and height (`cy`, `h`).
 - `degrees` is how far it is turned clockwise around its centre.
@@ -199,10 +202,12 @@ The `sticker` tag's fields:
   answers, and for a slider its question and then its emoji, one per line; a
   question's question; for a `prompt`, its prompt and then the hashtag its
   answers share, without `#`, one per line; a replies sticker's or a
-  playlist's title; for a `crew`, the name it shows for each person, one per
-  line, in the order of its target. A `question`, `prompt`, `replies`,
-  `playlist` or `crew` tag without that text is dropped, and so is a
-  `replies` or `playlist` tag whose text runs over more than one line.
+  playlist's title; for an `rsvp`, its event's title and then the Unix time in
+  seconds it starts at, one per line; for a `crew`, the name it shows for each
+  person, one per line, in the order of its target. A `question`, `prompt`,
+  `replies`, `playlist`, `rsvp` or `crew` tag without that text is dropped,
+  and so is a `replies` or `playlist` tag whose text runs over more than one
+  line.
 - `audience`, on a `prompt` or `replies` sticker only, says who may answer it
   with a video: `following` (the creator and the people they follow) or
   `creator` (the creator alone). It is left out when anyone may, and a reader
@@ -343,9 +348,9 @@ The newer kinds:
   playing, and shows the votes after the viewer voted; the creator sees them
   straight away and does not vote.
 
-- `question`, `prompt` and `replies` are cards viewers act on, drawn like a
-  poll on one white card, and like a poll a video carries one of all these:
-  a poll, quiz, slider, question, Add yours or replies sticker. The editor
+- `question`, `prompt`, `replies` and `rsvp` are cards viewers act on, drawn
+  like a poll on one white card, and like a poll a video carries one of all
+  these: a poll, quiz, slider, question, Add yours, replies or RSVP sticker. The editor
   keeps it inside the part of the video the feed leaves clear and above every
   other layer. The player reads who joined or replied only once the video is
   the one playing, and draws the count, avatars and thumbnails over the card,
@@ -493,6 +498,59 @@ points to and takes no vote.
 
 Building and reading the events lives in `mobile/packages/poll_repository`;
 the player's copy is `mobile/lib/widgets/video_feed_item/poll_sticker_overlay.dart`.
+
+#### RSVPs
+
+An RSVP sticker publishes a NIP-52 time-based calendar event
+(`kind:31923`), sent in the video's publish step just before the video, like
+a poll: when it cannot be published, the video is not published either. Its
+`d` tag is chosen when the sticker is made and kept in the draft, so
+publishing the video again, as an edit does, replaces the event and keeps the
+RSVPs on it. Both the event and each RSVP are addressable, so each is
+published only after the version it replaces was read from every relay with
+`NostrClient.readCurrentVersion`; a read that does not hear every relay stops
+the publish.
+
+| Tag | Format | Description |
+|-----|--------|-------------|
+| `d` | `["d", "<uuid>"]` | Chosen once by the creator's device. |
+| `title` | `["title", "Skate session"]` | What the event is called. |
+| `start` | `["start", "1796479200"]` | When it starts, in Unix seconds. |
+| `D` | `["D", "20792"]` | The day it starts on, in days since 1970, as NIP-52 requires. |
+
+The content is empty. A viewer answers with a `kind:31925` RSVP:
+`["a", "<event address>"]`, `["d", "<event address>"]`,
+`["status", "accepted" | "declined"]` and `["p", "<creator pubkey>"]`. Its
+`d` tag is the event's address, so each viewer has one RSVP per event and a
+new answer replaces the last. RSVPs are public. Divine counts one per pubkey,
+the latest, read in one relay request of at most 5000; there is no Funnelcake
+count yet. An answer sent from this device counts as the viewer's for ten
+minutes while the relays do not return it. Saying "I'm in" also sets a local
+reminder for when the event starts, and taking it back removes it. The player
+shows an RSVP only when the event's address names the video's creator, and
+leaves out of who is coming, and the count, the accounts the viewer blocked or
+muted and those that blocked them. A block or mute made while the card is on
+screen applies at once, from what the card already read, so an answer on its
+way is not dropped.
+Deleting the video deletes its calendar
+event in the same `kind:5`, with an `a` tag for the event's address and a
+`["k", "31923"]`; the RSVPs are other accounts' events and stay. The `a` tag
+deletes the versions stamped up to the deletion's own `created_at`
+(NIP-09), so a revision of the event stamped later, as a re-edit within the
+same second can be, survives it. Naming the event's id too would need a read
+before deleting; this is a known limit.
+
+Protected minors are kept out of events, as they are out of messages: the
+editor does not offer them the RSVP sticker, a draft carrying one is refused
+when it posts, and a tap on "I'm in" tells them joining isn't available. They
+can still take back an answer given before the restriction. `RsvpRepository`
+asks again right before it signs a calendar event, or an RSVP saying the
+account comes, and once more right before it sends it, so a verdict that
+arrives during an upload, an answer or an external signer's approval still
+stops it.
+
+Building and reading the events lives in `mobile/packages/rsvp_repository`;
+the player's copy is `mobile/lib/widgets/video_feed_item/rsvp_sticker_overlay.dart`.
 
 Before a link to a host outside `divine.video` and its subdomains opens, the
 app shows its whole domain and its address, cut after three lines, in a sheet.

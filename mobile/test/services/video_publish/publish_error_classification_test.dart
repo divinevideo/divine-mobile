@@ -7,6 +7,8 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:rsvp_repository/rsvp_repository.dart'
+    show RsvpRestrictedException;
 import 'package:upload_repository/upload_repository.dart'
     show UploadConnectivity, UploadProgressReporter;
 
@@ -30,6 +32,16 @@ void main() {
           AudioReuseNotPermittedException('b' * 64),
         ),
         PublishErrorKind.audioReuseNotPermitted,
+      );
+    });
+
+    test('maps a calendar event refused for a protected minor to the RSVP '
+        'sticker kind', () {
+      expect(
+        VideoPublishService.classifyPublishErrorObject(
+          const RsvpRestrictedException('may not plan an event'),
+        ),
+        PublishErrorKind.rsvpStickerRestricted,
       );
     });
 

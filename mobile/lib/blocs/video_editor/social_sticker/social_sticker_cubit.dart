@@ -212,12 +212,13 @@ class SocialStickerCubit extends Cubit<SocialStickerState> {
   void lyricChanged(String text) =>
       emit(state.copyWith(data: state.data.withLyric(text)));
 
-  /// Shows [text] as the countdown's title.
+  /// Shows [text] as the countdown's or the RSVP's title.
   void countdownTitleChanged(String text) => emit(
     state.copyWith(data: state.data.copyWith(countdownTitle: text.trim())),
   );
 
-  /// Counts down to [end], a wall-clock time of the phone.
+  /// Counts down to [end], or starts the RSVP's event then, a wall-clock
+  /// time of the phone.
   void countdownEndChanged(DateTime end) => emit(
     state.copyWith(data: state.data.copyWith(countdownEnd: end.toUtc())),
   );

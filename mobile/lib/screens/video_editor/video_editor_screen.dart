@@ -865,6 +865,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           // A protected minor messages Divine alone, so answers could never
           // reach them.
           canAskQuestion: !ref.read(isDmRestrictedProvider),
+          // Protected minors are kept out of events, as out of messages.
+          canPlanEvent: !ref.read(isDmRestrictedProvider),
           setUpInfoSticker: _setUpInfoSticker,
           setUpSocialSticker: (kind) =>
               _setUpSocialSticker(kind, soundCredits: soundCredits),
@@ -995,6 +997,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         initial = SocialStickerData.interactive(
           kind,
           prompt: context.l10n.videoEditorSocialStickerRepliesSample,
+        );
+      case SocialStickerKind.rsvp:
+        initial = SocialStickerData.rsvp(
+          now: DateTime.now(),
+          localeName: Localizations.localeOf(context).toString(),
+          use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
         );
     }
     return showSocialStickerSheet(

@@ -182,6 +182,27 @@ save re-seeds from the freshest relay copy so they survive edits):
   until then, and whenever it does not answer in time, the app counts on the
   device
 
+### Kind 31923 - Calendar Events (NIP-52)
+**Used for:** The event an RSVP sticker on a video invites viewers to
+
+**Implementation:**
+- A time-based calendar event, published in the video's publish step just
+  ahead of the video; the video's `sticker` tag of kind `rsvp` names its
+  address (see `mobile/docs/NOSTR_VIDEO_EVENTS.md`)
+- Tags `d`, `title`, `start` and `D`; the content is empty
+- Built by `mobile/packages/rsvp_repository`, which reads the version it
+  replaces with `readCurrentVersion` before publishing
+
+### Kind 31925 - Calendar Event RSVPs (NIP-52)
+**Used for:** A viewer saying they come to the event on an RSVP sticker, or
+no longer do
+
+**Implementation:**
+- `RsvpRepository` publishes `["a", "<event address>"]`,
+  `["d", "<event address>"]`, `["status", "accepted" | "declined"]` and
+  `["p", "<creator pubkey>"]`; RSVPs are public
+- One RSVP per pubkey counts, the latest, counted on the device
+
 ### Kind 30078 - Video Reply Curation (NIP-78)
 **Used for:** The video reply a creator pinned to the front of the replies to
 one of their videos, and the ones they hid
@@ -410,6 +431,7 @@ If updating existing Divine installations:
 - **NIP-18:** Reposts (Kind 16)
 - **NIP-25:** Reactions (Kind 7)
 - **NIP-71:** Video Events (Kind 22)
+- **NIP-52:** Calendar Events (Kind 31923, 31925)
 - **NIP-88:** Polls (Kind 1068, 1018)
 - **NIP-78:** Application-specific data (Kind 30078, video reply curation)
 
