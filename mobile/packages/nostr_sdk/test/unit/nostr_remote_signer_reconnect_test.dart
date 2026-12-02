@@ -70,15 +70,17 @@ void main() {
         await expectLater(requestPublicKey(), completion(equals(userPub)));
       });
 
-      test('re-subscribes a relay that healed itself while paused', () async {
+      test('restores the subscription on resume after an idle pause', () async {
         signer.pause();
-        await server.dropConnections();
-        await _until(
-          () => server.connections.length == 2 && relayConnected(),
-          timeout: const Duration(seconds: 10),
-        );
-        signer.resume();
+        await _until(() => server.openConnectionCount == 0);
+        expect(server.connections, hasLength(1));
 
+        signer.resume();
+        await _until(
+          () =>
+              server.connections.length == 2 &&
+              server.connections.last.reqs.isNotEmpty,
+        );
         await expectLater(requestPublicKey(), completion(equals(userPub)));
       });
 
@@ -111,15 +113,17 @@ void main() {
 
       test('answers a running request whose redial is refused after the '
           'signer stopped retrying', () async {
-        // Five refused handshakes spend the signer's own retry budget.
-        server.rejectUpgrades = 5;
-        await signer.relays.single.disconnect();
+        // Drop from the server so the socket manager runs its own four
+        // retries. Refuse all of them before making the explicit request.
+        server.rejectUpgrades = 4;
+        await server.dropConnections();
         await _until(
           () =>
               server.rejectUpgrades == 0 &&
               signer.relays.single.relayStatus.connected ==
                   ClientConnected.disconnect,
-          timeout: const Duration(seconds: 10),
+          // The transport backs off for 2 + 4 + 8 + 8 seconds.
+          timeout: const Duration(seconds: 26),
         );
         server.rejectUpgrades = 1;
 
@@ -168,8 +172,8 @@ void main() {
       );
 
       test('writes a request sent before EOSE once on that socket', () async {
-        // The bunker stays silent, so every request stays pending and is a
-        // candidate for the EOSE re-send.
+        // The bunker stays silent. The signer replays still-pending requests
+        // behind the saved REQ and must not send them again at EOSE.
         server.onEvent = (connection, event) {};
         void send() => signer
             .sendAndWaitForResult(
@@ -178,7 +182,7 @@ void main() {
             )
             .ignore();
 
-        send(); // R1, on the socket about to drop: EOSE must re-send it.
+        send(); // R1 is pending when its socket drops.
         await _until(() => server.connections.single.events.isNotEmpty);
         server.holdEose = true;
         await server.dropConnections();
@@ -191,10 +195,9 @@ void main() {
         final fresh = server.connections.last;
 
         send(); // R2: after this socket's REQ, before its EOSE.
-        await _until(() => fresh.events.isNotEmpty);
-        server.releaseEose();
         await _until(() => fresh.events.length >= 2);
-        send(); // R3 lands behind everything the EOSE re-send wrote.
+        server.releaseEose();
+        send(); // R3 lands behind any duplicate triggered by EOSE.
         await _until(() => fresh.events.length >= 3);
 
         final ids = [
@@ -211,23 +214,25 @@ void main() {
             unawaited(_answerAsBunker(server, bunkerPriv, userPub, event));
           }
         };
-        signer.pause();
         final pending = signer.sendAndWaitForResult(
           NostrRemoteRequest('get_public_key', []),
           timeout: 10,
         );
+        final pendingCheck = expectLater(pending, completion(equals(userPub)));
         await _until(() => server.connections.single.events.isNotEmpty);
+        signer.pause();
+        expect(server.openConnectionCount, 1);
 
         answer = true;
         await server.dropConnections();
-        await _until(
-          () => server.connections.length == 2 && relayConnected(),
-          timeout: const Duration(seconds: 10),
-        );
-        signer.resume();
+        await pendingCheck;
 
-        await expectLater(pending, completion(equals(userPub)));
-        expect(server.connections.last.events, hasLength(1));
+        expect(signer.isPaused, isTrue);
+        expect(server.connections, hasLength(2));
+        final replay = server.connections.last;
+        expect(replay.messages.map((frame) => frame.first), ['REQ', 'EVENT']);
+        expect(replay.events.single, server.connections.first.events.single);
+        await _until(() => server.openConnectionCount == 0);
       });
     });
     group('subscription window (#8101)', () {

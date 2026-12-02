@@ -49,8 +49,9 @@ class NostrRemoteSignerClosedException implements Exception {
 }
 
 class _PendingRemoteRequest {
-  _PendingRemoteRequest(this.frame, this.deadline);
+  _PendingRemoteRequest(this.method, this.frame, this.deadline);
 
+  final String method;
   final List<dynamic> frame;
   final DateTime deadline;
   final Map<Relay, int> sentGenerations = {};
@@ -79,10 +80,6 @@ class NostrRemoteSigner extends NostrSigner {
 
   // Keep each request until it receives a response or times out.
   final Map<String, _PendingRemoteRequest> _pendingRequests = {};
-
-  /// The NIP-46 method of each request still waiting on a reply, so a
-  /// refusal can name what was refused.
-  final Map<String, String> _pendingRequestMethods = {};
 
   /// Callback for when an auth URL is received and needs to be opened.
   void Function(String authUrl)? onAuthUrlReceived;
@@ -272,9 +269,8 @@ class NostrRemoteSigner extends NostrSigner {
 
             var completer = callbacks.remove(response.id);
             // Also remove from pending requests since we got a response
-            _pendingRequests.remove(response.id);
             final method =
-                _pendingRequestMethods.remove(response.id) ?? 'nip46_request';
+                _pendingRequests.remove(response.id)?.method ?? 'nip46_request';
             _openedAuthUrls.remove(response.id);
             _suspendRelaysIfIdle();
             if (completer != null) {
@@ -486,12 +482,12 @@ class NostrRemoteSigner extends NostrSigner {
         // set completer to callbacks
         var completer = Completer<String?>();
         callbacks[request.id] = completer;
-        _pendingRequestMethods[request.id] = request.method;
 
         final duration = Duration(seconds: timeout);
         final pending = _PendingRemoteRequest(
+          request.method,
           json,
-          DateTime.now().add(duration),
+          clock.now().add(duration),
         );
         _pendingRequests[request.id] = pending;
         // An explicit request is active work even while the app is paused.
@@ -521,7 +517,6 @@ class NostrRemoteSigner extends NostrSigner {
               // Clean up callback and pending request on timeout
               callbacks.remove(request.id);
               _pendingRequests.remove(request.id);
-              _pendingRequestMethods.remove(request.id);
               _openedAuthUrls.remove(request.id);
               _suspendRelaysIfIdle();
               throw TimeoutException(
@@ -694,7 +689,6 @@ class NostrRemoteSigner extends NostrSigner {
     }
     callbacks.clear();
     _pendingRequests.clear();
-    _pendingRequestMethods.clear();
     _openedAuthUrls.clear();
     _seenResponseIds.clear();
     _readyGenerations.clear();

@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:clock/clock.dart';
+
 import 'client_connected.dart';
 import 'relay.dart';
 import 'relay_isolate_worker.dart';
@@ -109,7 +111,7 @@ class RelayIsolate extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
-    if (deadline != null && !DateTime.now().isBefore(deadline)) {
+    if (deadline != null && !clock.now().isBefore(deadline)) {
       return false;
     }
 
@@ -124,7 +126,7 @@ class RelayIsolate extends Relay {
       // Defensive serialization: Ensure all data is JSON-serializable
       final sanitizedMessage = sanitizeForJson(message);
       final encoded = jsonEncode(sanitizedMessage);
-      if (deadline != null && !DateTime.now().isBefore(deadline)) {
+      if (deadline != null && !clock.now().isBefore(deadline)) {
         return false;
       }
       mainToSubSendPort!.send(encoded);
