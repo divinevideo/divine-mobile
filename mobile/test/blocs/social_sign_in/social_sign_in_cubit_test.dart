@@ -753,6 +753,38 @@ void main() {
           ],
           verify: (_) => verifyNever(activateAny),
         );
+
+        blocTest<SocialSignInCubit, SocialSignInState>(
+          'reports an unexpected error without failing a newer sign-in',
+          build: buildCubit,
+          seed: awaitingCode,
+          act: (cubit) async {
+            final answer = stubPendingAnswer();
+            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            cubit.cancelMailboxCode();
+            await cubit.signIn(SocialProvider.google);
+            answer.completeError(TypeError());
+            await submitted;
+          },
+          expect: () => [
+            confirmingCode(),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              activeProvider: SocialProvider.google,
+            ),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              status: SocialSignInStatus.inProgress,
+              activeProvider: SocialProvider.google,
+            ),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              status: SocialSignInStatus.signedIn,
+              activeProvider: SocialProvider.google,
+            ),
+          ],
+          errors: () => [isA<TypeError>()],
+        );
       });
 
       blocTest<SocialSignInCubit, SocialSignInState>(

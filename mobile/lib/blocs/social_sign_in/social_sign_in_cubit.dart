@@ -172,6 +172,12 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
           ),
         );
         return;
+      } on Object catch (e, stackTrace) {
+        if (_isConfirming(step)) rethrow;
+        // The person left the code step, and a newer sign-in may own the
+        // state: report a programming error without touching it.
+        if (e is Error) addError(e, stackTrace);
+        return;
       }
       // The person left the code step while the code was checked.
       if (!_isConfirming(step)) return;
