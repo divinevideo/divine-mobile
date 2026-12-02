@@ -755,6 +755,9 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   /// or rejected confirmations do not issue redundant HEAD probes.
   final Set<String> _dispatchedUnavailableIds = {};
 
+  bool _isUnavailableProbeCandidate(PlaybackStatus status) =>
+      status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
+
   /// Dispatch [FullscreenFeedVideoUnavailable] for any video in the active +
   /// preload window (`currentIndex .. currentIndex + 2`) whose playback status
   /// became [PlaybackStatus.notFound] or [PlaybackStatus.generic].
@@ -765,6 +768,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   /// catches platform-stripped 404s (e.g. Android `TYPE_SOURCE`) while
   /// `DeadMediaFeedGuard` keeps transient failures untouched.
   void _dispatchVideoUnavailableInWindow(VideoPlaybackStatusState state) {
+    // Clear any previously dispatched IDs that have since healed (or moved to
+    // a non-probe status) even when outside the current + 2 window so a later
+    // distinct failure is not suppressed by a stale rejected streak.
+    _dispatchedUnavailableIds.removeWhere(
+      (videoId) => !_isUnavailableProbeCandidate(state.statusFor(videoId)),
+    );
+
     final bloc = context.read<FullscreenFeedBloc>();
     final videos = bloc.state.videos;
     if (videos.isEmpty) return;
@@ -773,14 +783,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     final end = (start + 2).clamp(0, videos.length - 1);
     for (var i = start; i <= end; i++) {
       final video = videos[i];
-      final status = state.statusFor(video.id);
-      if (status == PlaybackStatus.ready) {
-        _dispatchedUnavailableIds.remove(video.id);
-        continue;
-      }
-      final isProbeCandidate =
-          status == PlaybackStatus.notFound || status == PlaybackStatus.generic;
-      if (!isProbeCandidate) continue;
+      if (!_isUnavailableProbeCandidate(state.statusFor(video.id))) continue;
       if (bloc.state.removedVideoIds.contains(video.id)) continue;
       if (!_dispatchedUnavailableIds.add(video.id)) continue;
       bloc.add(FullscreenFeedVideoUnavailable(video.id));
@@ -1368,6 +1371,11 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                                     widget.sourceDetail,
                                                 isAddYoursSeries:
                                                     widget.isAddYoursSeries,
+                                                // FullscreenFeedBloc owns
+                                                // unavailability confirmation,
+                                                // pruning, and skip animation
+                                                // for this surface.
+                                                confirmUnavailableMedia: false,
                                                 onActiveVideoChanged: (video, index) {
                                                   ref
                                                       .read(
