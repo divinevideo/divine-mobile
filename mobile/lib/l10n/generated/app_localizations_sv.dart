@@ -9810,6 +9810,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectLightning => 'Blixt';
 
   @override
+  String get videoEditorEffectLensFlare => 'Linsreflex';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'Blåljus';
+
+  @override
   String get videoEditorEffectSnow => 'Snö';
 
   @override
@@ -10313,6 +10319,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'Andra färgen';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'Vänster ljus';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'Höger ljus';
 
   @override
   String get videoEditorEffectSettingColors => 'Färger';

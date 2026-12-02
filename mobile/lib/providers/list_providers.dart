@@ -275,6 +275,10 @@ Future<UserList?> publicPeopleList(
 /// alone: a private list's decrypted contents must not reach Funnelcake as
 /// one request.
 ///
+/// For a series it reads only the episodes
+/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// shows, not even while it resolves before any episode.
+///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
 /// this provider is the one that matters most, because
 /// `curated_list_feed_screen` calls
@@ -289,11 +293,16 @@ Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
   // blocked author without a manual refresh (#5104).
   ref.watch(blocklistVersionProvider);
 
+  final list = ref
+      .read(curatedListsStateProvider.notifier)
+      .service
+      ?.getListById(listId);
   return _curatedListVideoEvents(
     listId: listId,
     // Watched (not awaited) here so the dependency is registered during build;
     // the future itself is awaited inside the helper below.
     videoIdsFuture: ref.watch(curatedListVideosProvider(listId).future),
+    series: list != null && list.isSeries ? list : null,
     live: _LiveDeps(ref),
   );
 }
@@ -301,6 +310,7 @@ Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
 Stream<List<VideoEvent>> _curatedListVideoEvents({
   required String listId,
   required Future<List<String>> videoIdsFuture,
+  required CuratedList? series,
   required _LiveDeps live,
 }) async* {
   Log.info(
@@ -308,8 +318,11 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     name: 'CuratedListVideoEvents',
     category: LogCategory.video,
   );
+  final videoRefs = await videoIdsFuture;
   yield* _listVideos(
-    videoRefs: await videoIdsFuture,
+    videoRefs: series == null
+        ? videoRefs
+        : ListVideoOrder.episodeReferencesOf(series, videoRefs),
     live: live,
     logName: 'CuratedListVideoEvents',
     relayOnly: true,

@@ -486,6 +486,10 @@ final class PublicPeopleListFamily extends $Family
 /// alone: a private list's decrypted contents must not reach Funnelcake as
 /// one request.
 ///
+/// For a series it reads only the episodes
+/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// shows, not even while it resolves before any episode.
+///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
 /// this provider is the one that matters most, because
 /// `curated_list_feed_screen` calls
@@ -499,6 +503,10 @@ final curatedListVideoEventsProvider = CuratedListVideoEventsFamily._();
 /// and the ones they follow), as [_listVideos] reads them, from the relays
 /// alone: a private list's decrypted contents must not reach Funnelcake as
 /// one request.
+///
+/// For a series it reads only the episodes
+/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
 /// this provider is the one that matters most, because
@@ -518,6 +526,10 @@ final class CuratedListVideoEventsProvider
   /// and the ones they follow), as [_listVideos] reads them, from the relays
   /// alone: a private list's decrypted contents must not reach Funnelcake as
   /// one request.
+  ///
+  /// For a series it reads only the episodes
+  /// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+  /// shows, not even while it resolves before any episode.
   ///
   /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
   /// this provider is the one that matters most, because
@@ -570,12 +582,16 @@ final class CuratedListVideoEventsProvider
 }
 
 String _$curatedListVideoEventsHash() =>
-    r'9f195da0426a9a6a75e2dfd097b6b9ec1410010b';
+    r'7ac32ba0446b0410ea7e61de61c1885b27b7753f';
 
 /// The videos of a curated list held in local storage (the viewer's own lists
 /// and the ones they follow), as [_listVideos] reads them, from the relays
 /// alone: a private list's decrypted contents must not reach Funnelcake as
 /// one request.
+///
+/// For a series it reads only the episodes
+/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
 /// this provider is the one that matters most, because
@@ -598,6 +614,10 @@ final class CuratedListVideoEventsFamily extends $Family
   /// and the ones they follow), as [_listVideos] reads them, from the relays
   /// alone: a private list's decrypted contents must not reach Funnelcake as
   /// one request.
+  ///
+  /// For a series it reads only the episodes
+  /// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+  /// shows, not even while it resolves before any episode.
   ///
   /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
   /// this provider is the one that matters most, because

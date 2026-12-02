@@ -1,5 +1,6 @@
 // ABOUTME: Tests putting a curated list's resolved videos back into the
-// ABOUTME: list's own order, by event id and by author and d-tag.
+// ABOUTME: list's own order, by event id and by author and d-tag, and
+// ABOUTME: picking out and numbering a series' episodes.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -202,6 +203,76 @@ void main() {
 
         expect(order.positionOfReference('34236:$_other:part-1'), isNull);
         expect(order.positionOfReference('invalid:$_author:part-1'), isNull);
+      });
+    });
+
+    group('series episodes', () {
+      // Another creator's video and a video named by event id sit between
+      // the author's own episodes.
+      final series = CuratedList(
+        id: 'road-trip',
+        name: 'Road trip',
+        pubkey: _author,
+        videoEventIds: [
+          '34236:$_author:part-1',
+          '34236:$_other:guest',
+          _eventId,
+          '34236:$_author:part-2',
+        ],
+        createdAt: DateTime.utc(2026, 11, 30),
+        updatedAt: DateTime.utc(2026, 11, 30),
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      final part1 = _video(id: 'part-1-event', dTag: 'part-1');
+      final guest = _video(id: 'guest-event', pubkey: _other, dTag: 'guest');
+      final byEventId = _video(id: _eventId, dTag: 'by-event-id');
+      final part2 = _video(id: 'part-2-event', dTag: 'part-2');
+
+      group('episodeNumberOf', () {
+        test("numbers the author's own videos in list order", () {
+          expect(ListVideoOrder.episodeNumberOf(series, part1), equals(1));
+          expect(ListVideoOrder.episodeNumberOf(series, part2), equals(2));
+        });
+
+        test('numbers an episode whose d-tag is cached as its vine id', () {
+          final cached = _video(id: 'cached-event', vineId: 'part-2');
+
+          expect(ListVideoOrder.episodeNumberOf(series, cached), equals(2));
+        });
+
+        test('numbers nothing that is not an episode', () {
+          expect(ListVideoOrder.episodeNumberOf(series, guest), isNull);
+          expect(ListVideoOrder.episodeNumberOf(series, byEventId), isNull);
+        });
+      });
+
+      group('episodeReferencesOf', () {
+        test('keeps only the episodes, in the order given', () {
+          final references = ListVideoOrder.episodeReferencesOf(series, [
+            '34236:$_author:part-2',
+            '34236:$_other:guest',
+            _eventId,
+            '34235:$_author:part-1',
+            '34236:$_author:part-1',
+          ]);
+
+          expect(
+            references,
+            equals(['34236:$_author:part-2', '34236:$_author:part-1']),
+          );
+        });
+
+        test('keeps nothing when no reference is an episode', () {
+          expect(
+            ListVideoOrder.episodeReferencesOf(series, [
+              '34236:$_other:guest',
+              _eventId,
+            ]),
+            isEmpty,
+          );
+        });
       });
     });
   });

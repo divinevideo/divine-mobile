@@ -10076,6 +10076,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectLightning => 'మెరుపు';
 
   @override
+  String get videoEditorEffectLensFlare => 'లెన్స్ ఫ్లేర్';
+
+  @override
+  String get videoEditorEffectPoliceLights => 'పోలీస్ లైట్లు';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override
@@ -10578,6 +10584,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSecondInk => 'రెండవ ఇంక్';
+
+  @override
+  String get videoEditorEffectSettingLeftLight => 'ఎడమ లైట్';
+
+  @override
+  String get videoEditorEffectSettingRightLight => 'కుడి లైట్';
 
   @override
   String get videoEditorEffectSettingColors => 'రంగులు';

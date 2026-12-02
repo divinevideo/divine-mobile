@@ -1,5 +1,6 @@
 // ABOUTME: Puts the videos a curated list resolved back into the list's own
-// ABOUTME: order, whatever order the cache and relays returned them in.
+// ABOUTME: order, whatever order the cache and relays returned them in, picks
+// ABOUTME: out a series' episode references and numbers its episodes.
 
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
@@ -121,6 +122,35 @@ class ListVideoOrder {
       return null;
     }
     return AId(kind: kind, pubkey: video.pubkey.toLowerCase(), dTag: dTag);
+  }
+
+  /// The place of [video] among the episodes of [series], counting from 1,
+  /// or null when it is not one of them.
+  ///
+  /// Matches by [addressOf], so a cached episode keeps its number even when
+  /// its d-tag was stored in an older field.
+  static int? episodeNumberOf(CuratedList series, VideoEvent video) {
+    final address = addressOf(video)?.toAString();
+    return address == null ? null : series.episodeNumberOf(address);
+  }
+
+  /// The references among [references] that name an episode of [series], in
+  /// the order given.
+  ///
+  /// Expects a series. Keeps only the references among
+  /// [CuratedList.seriesEpisodes], so anything else is left out: another
+  /// creator's video, the author's kind-34235 video, and a video the list
+  /// references only by event id. Reading only these keeps such an entry out
+  /// of the screen even when it would resolve before any episode.
+  static List<String> episodeReferencesOf(
+    CuratedList series,
+    List<String> references,
+  ) {
+    final episodes = series.seriesEpisodes.toSet();
+    return [
+      for (final reference in references)
+        if (episodes.contains(reference)) reference,
+    ];
   }
 
   static String _idKey(String id) => id.toLowerCase();

@@ -271,16 +271,56 @@ class InstallHooksTest(unittest.TestCase):
 
     def test_real_tracked_hooks_pass_when_there_is_nothing_to_check(self):
         # The repo's actual hooks, through the shim: pre-commit with nothing
-        # staged and pre-push with no Dart changes both finish cleanly.
+        # staged and pre-push with no Dart changes need no Flutter test cache.
         for name in HOOKS:
             shutil.copy(TRACKED_HOOKS / name, self.root / "scripts" / "hooks" / name)
         self.commit_all("real hooks")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        unavailable_cache = Path(self._tmp.name) / "unavailable-cache"
+        unavailable_cache.touch()
+        self.env["XDG_CACHE_HOME"] = str(unavailable_cache)
         self.install()
 
         for name in HOOKS:
             with self.subTest(hook=name):
                 result = self.run_hook(name)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_pre_push_scopes_tmpdir_to_flutter_tests(self):
+        shutil.copy(TRACKED_HOOKS / "pre-push", self.root / "scripts" / "hooks")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for path in ("lib/l10n/app_en.arb", "test/example_test.dart"):
+            fixture = self.root / "mobile" / path
+            fixture.parent.mkdir(parents=True)
+            fixture.touch()
+        self.commit_all("changed ARB and Dart files")
+
+        cache = Path(self._tmp.name) / "cache root"
+        system_tmp = Path(self._tmp.name) / "system temp"
+        system_tmp.mkdir()
+        self.env.update(XDG_CACHE_HOME=str(cache), TMPDIR=str(system_tmp))
+        mise = self.bin / "mise"
+        mise.write_text(
+            '#!/bin/sh\n'
+            '[ -d "$TMPDIR" ] || exit 1\n'
+            'printf "mise %s uses %s\\n" "$*" "$TMPDIR"\n'
+        )
+        self.install()
+
+        result = self.run_hook("pre-push")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        calls = [line for line in result.stdout.splitlines() if line.startswith("mise ")]
+        test_tmp = cache / "divine-flutter-tmp"
+        self.assertEqual(
+            calls,
+            [
+                f"mise exec -- flutter test test/l10n/arb_consistency_test.dart uses {test_tmp}",
+                f"mise exec -- flutter analyze lib test integration_test uses {system_tmp}",
+                "mise exec -- flutter test --exclude-tags integration "
+                f"test/example_test.dart uses {test_tmp}",
+            ],
+        )
 
 
 if __name__ == "__main__":

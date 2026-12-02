@@ -36,6 +36,7 @@ import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
+import co.openvine.app.videoeffects.LensFlareVideoEffect
 import co.openvine.app.videoeffects.LightLeakVideoEffect
 import co.openvine.app.videoeffects.LightRaysVideoEffect
 import co.openvine.app.videoeffects.LightningVideoEffect
@@ -46,6 +47,7 @@ import co.openvine.app.videoeffects.PaintVideoEffect
 import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
@@ -200,6 +202,8 @@ class MainActivity : FlutterFragmentActivity() {
         DiscoVideoEffect.register()
         LaserVideoEffect.register()
         LightningVideoEffect.register()
+        LensFlareVideoEffect.register()
+        PoliceLightsVideoEffect.register()
         ParticlesVideoEffect.register()
         TiltShiftVideoEffect.register()
         SwirlVideoEffect.register()
