@@ -3498,6 +3498,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSocialSignInUnavailable => '此设备不支持这种登录方式。';
 
   @override
+  String get authSocialMailboxCodeTitle => '查看你的邮箱';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '我们刚给你发了一个验证码，用来确认这个邮箱属于你。输入验证码即可完成登录。验证码 5 分钟内有效。';
+
+  @override
+  String get authSocialMailboxCodeLabel => '验证码';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '继续';
+
+  @override
+  String get authSocialMailboxCodeInvalid => '验证码不正确或已过期。请检查一下，或者返回重新开始。';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       '这个邮箱已经有 Divine 账号了。请用邮箱和密码登录。';
 
@@ -8893,6 +8909,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '相机设置';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '取景器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水平仪';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint => '显示一条线，相机摆正时会变成绿色';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '曝光';
 
   @override
@@ -8903,6 +8928,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '让每段片段的亮度保持一致';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '弱光增强';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '对焦';
@@ -8945,10 +8976,35 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅在自动模式下可用';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自动';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint => '由相机选择麦克风';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '手机麦克风';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有线';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '蓝牙';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '蓝牙，录音质量较低';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '全部重置';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => '翻转或关闭相机后，所有设置都会恢复为自动。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '翻转或关闭相机后，曝光、对焦和白平衡会恢复为自动。';
 
   @override
   String get videoRecorderStabilizationLabel => '防抖';
@@ -9275,6 +9331,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D 眼镜';
+
+  @override
+  String get videoEditorEffectCamcorder => '摄像机';
+
+  @override
+  String get videoEditorEffectHandheld => '掌机屏幕';
 
   @override
   String get videoEditorEffectRiso => '孔版印刷';
@@ -9723,6 +9785,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波长';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '闪烁的 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日期水印';
+
+  @override
+  String get videoEditorEffectSettingDate => '日期';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '格式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '浅色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '深色';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

@@ -120,8 +120,16 @@ class _SettingsGroup extends StatelessWidget {
     final onBeat = context.select(
       (VideoEditorEffectsCubit c) => c.state.selectionOnBeat,
     );
+    final dateStamp = context.select(
+      (VideoEditorEffectsCubit c) => c.state.dateStamp,
+    );
     if (type == null) return const SizedBox.shrink();
-    final values = effectSettingValuesOf(type, overrides);
+    final values = effectSettingValuesOf(
+      type,
+      overrides,
+      dateStamp: dateStamp,
+    );
+    final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
     final settings = [
       for (final setting in effectSettingsOf(type))
         if (setting.group == group) setting,
@@ -132,7 +140,7 @@ class _SettingsGroup extends StatelessWidget {
     ];
     if (visible.isEmpty) return const SizedBox.shrink();
     final changed = settings.any(
-      (setting) => values[setting.key] != setting.defaultParam,
+      (setting) => values[setting.key] != starts[setting.key],
     );
     final l10n = context.l10n;
     final cubit = context.read<VideoEditorEffectsCubit>();

@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
@@ -31,13 +32,18 @@ part 'video_editor_effects_state.dart';
 /// video's music, from what [syncBeatSource] last said plays.
 class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     with CloseGuardedEmit<VideoEditorEffectsState> {
+  ///
+  /// A new date stamp is written in [dateStampLayout], the creator's
+  /// locale's, once [syncBeatSource] says which day the video was recorded on.
   VideoEditorEffectsCubit({
     String Function()? createId,
     int Function()? createSeed,
     VideoEditorBeatResolver? beatResolver,
+    DateStampLayout dateStampLayout = DateStampLayout.yearMonthDayDashes,
   }) : _createId = createId ?? _uniqueId,
        _createSeed = createSeed ?? _randomSeed,
        _beatResolver = beatResolver ?? VideoEditorBeatResolver(),
+       _dateStampLayout = dateStampLayout,
        super(const VideoEditorEffectsState());
 
   /// The intensity an effect other than an intro or outro starts at when it
@@ -52,6 +58,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   final String Function() _createId;
   final int Function() _createSeed;
   final VideoEditorBeatResolver _beatResolver;
+  final DateStampLayout _dateStampLayout;
 
   static const _uuid = Uuid();
 
@@ -71,15 +78,23 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   }
 
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
-  /// of effects on the beat come from.
+  /// of effects on the beat come from, and the day its first clip was
+  /// recorded on, which a new date stamp shows.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
     final videoEnd = timelineMap.loopPoint;
+    final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
+        dateStamp: recordedAt == null
+            ? null
+            : DateStampDefaults(
+                day: dateStampDayOf(recordedAt.toLocal()),
+                layout: _dateStampLayout,
+              ),
         beatInput: VideoEditorBeatInput(
           parts: beatSourceFor(
             sounds: sounds,

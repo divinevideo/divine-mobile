@@ -32,6 +32,8 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:user_ranking/user_ranking.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 /// Mock for ProfileRepository
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
@@ -2376,6 +2378,112 @@ void main() {
 
         expect(find.text('Other'), findsOneWidget);
         expect(find.text('Viewer'), findsNothing);
+      });
+
+      group('signed-in account the ranking never scores', () {
+        // The session owner of _TestNostrSession.
+        final viewerPubkey = 'f' * 64;
+
+        setUp(() {
+          // The real loader treats the signed-in account as ineligible and
+          // leaves it out of every signal snapshot.
+          when(() => rankingLoader.isEligible(viewerPubkey)).thenReturn(false);
+          when(() => rankingLoader.load(any())).thenAnswer(
+            (invocation) async => {
+              for (final key
+                  in invocation.positionalArguments.single as Iterable<String>)
+                if (key != viewerPubkey) key: UserRankingSignals(pubkey: key),
+            },
+          );
+        });
+
+        Future<void> searchFor(
+          WidgetTester tester, {
+          required bool includeViewer,
+          String? excludeViewerPubkey,
+        }) async {
+          final mockProfileRepo = _createMockProfileRepository(
+            searchResults: [
+              UserProfile(
+                pubkey: viewerPubkey,
+                name: 'Viewer',
+                rawData: const {'name': 'Viewer'},
+                createdAt: DateTime.now(),
+                eventId: 'viewer-event',
+              ),
+              UserProfile(
+                pubkey: testPubkeyFromSeed(2),
+                name: 'Other',
+                rawData: const {'name': 'Other'},
+                createdAt: DateTime.now(),
+                eventId: 'other-event',
+              ),
+            ],
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                nostrSessionProvider.overrideWith(_TestNostrSession.new),
+                userRankingSignalsLoaderProvider.overrideWithValue(
+                  rankingLoader,
+                ),
+                _noVanishedProfiles,
+                profileRepositoryProvider.overrideWithValue(mockProfileRepo),
+                profileReadRepositoryProvider.overrideWithValue(
+                  mockProfileRepo,
+                ),
+                followRepositoryProvider.overrideWithValue(
+                  _createMockFollowRepository(),
+                ),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: UserPickerSheet(
+                    title: 'Title',
+                    filterMode: UserPickerFilterMode.allUsers,
+                    includeViewer: includeViewer,
+                    excludeViewerPubkey: excludeViewerPubkey,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          await tester.enterText(find.byType(TextField), 'vie');
+          // Past the 300ms search debounce.
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('is dropped by default', (tester) async {
+          await searchFor(tester, includeViewer: false);
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsNothing);
+        });
+
+        testWidgets('is listed when includeViewer is set', (tester) async {
+          await searchFor(tester, includeViewer: true);
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsOneWidget);
+        });
+
+        testWidgets('stays dropped when excludeViewerPubkey also names it', (
+          tester,
+        ) async {
+          await searchFor(
+            tester,
+            includeViewer: true,
+            excludeViewerPubkey: viewerPubkey,
+          );
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsNothing);
+        });
       });
 
       testWidgets(

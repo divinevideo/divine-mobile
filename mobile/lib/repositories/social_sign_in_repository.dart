@@ -20,6 +20,35 @@ class SocialSignInException implements Exception {
       '${cause == null ? '' : ', $cause'})';
 }
 
+/// A sign-in that Keycast holds until the person enters the code it emailed
+/// to the provider's address.
+///
+/// Keycast binds the code to the provider token and the PKCE challenge, so
+/// [SocialSignInRepository.confirmMailboxCode] repeats both. Carries the ID
+/// token, so [toString] names only the provider.
+class SocialMailboxChallenge {
+  const SocialMailboxChallenge._(this._token, this._verifier);
+
+  final SocialIdentityToken _token;
+  final String _verifier;
+
+  SocialProvider get provider => _token.provider;
+
+  @override
+  String toString() => 'SocialMailboxChallenge(${provider.name})';
+}
+
+/// Thrown when Keycast emailed a code before it links or replaces an
+/// account; continue with [SocialSignInRepository.confirmMailboxCode].
+class SocialMailboxCodeRequired implements Exception {
+  const SocialMailboxCodeRequired(this.challenge);
+
+  final SocialMailboxChallenge challenge;
+
+  @override
+  String toString() => 'SocialMailboxCodeRequired(${challenge.provider.name})';
+}
+
 /// A Keycast session from a Google or Apple sign-in.
 class SocialSignInResult {
   const SocialSignInResult(this.session, {required this.created});
@@ -68,6 +97,7 @@ class SocialSignInRepository {
   /// Throws:
   /// * [SocialIdentityException] when the provider produced no token,
   ///   including when the person cancelled.
+  /// * [SocialMailboxCodeRequired] when Keycast emailed a code first.
   /// * [SocialSignInException] when Keycast refused the token or the code
   ///   could not be exchanged.
   Future<SocialSignInResult> signIn(
@@ -81,7 +111,45 @@ class SocialSignInRepository {
       idToken: token.idToken,
       rawNonce: token.rawNonce,
       authorizationCode: token.authorizationCode,
+      mailboxProof: true,
     );
+    if (result.failure == SocialLoginFailure.mailboxCodeSent) {
+      throw SocialMailboxCodeRequired(
+        SocialMailboxChallenge._(token, verifier),
+      );
+    }
+    return _complete(result, verifier);
+  }
+
+  /// Continues [challenge] with the [code] Keycast emailed.
+  ///
+  /// [ensureCurrent] runs before Keycast is asked again, as in [signIn].
+  ///
+  /// Throws [SocialSignInException], with
+  /// [SocialLoginFailure.invalidMailboxCode] for a wrong or expired code.
+  Future<SocialSignInResult> confirmMailboxCode(
+    SocialMailboxChallenge challenge,
+    String code, {
+    required void Function() ensureCurrent,
+  }) async {
+    ensureCurrent();
+    final token = challenge._token;
+    final (result, verifier) = await _oauthClient.headlessSocialLogin(
+      provider: token.provider,
+      idToken: token.idToken,
+      rawNonce: token.rawNonce,
+      authorizationCode: token.authorizationCode,
+      mailboxProof: true,
+      mailboxCode: code.trim(),
+      verifier: challenge._verifier,
+    );
+    return _complete(result, verifier);
+  }
+
+  Future<SocialSignInResult> _complete(
+    SocialLoginResult result,
+    String verifier,
+  ) async {
     final code = result.code;
     if (!result.success || code == null) {
       throw SocialSignInException(result.failure, result.errorDescription);

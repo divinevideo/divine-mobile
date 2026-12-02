@@ -43,6 +43,9 @@ void main() {
           idToken: any(named: 'idToken'),
           rawNonce: any(named: 'rawNonce'),
           authorizationCode: any(named: 'authorizationCode'),
+          mailboxProof: any(named: 'mailboxProof'),
+          mailboxCode: any(named: 'mailboxCode'),
+          verifier: any(named: 'verifier'),
         ),
       ).thenAnswer((_) async => (result, 'pkce-verifier'));
     }
@@ -107,6 +110,7 @@ void main() {
             idToken: 'apple.id.token',
             rawNonce: 'raw-nonce',
             authorizationCode: 'apple-code',
+            mailboxProof: true,
           ),
         ).called(1);
         verify(
@@ -272,6 +276,115 @@ void main() {
         await expectLater(
           repository.signIn(SocialProvider.google, ensureCurrent: () {}),
           throwsA(isA<SocialIdentityException>()),
+        );
+        verifyNoMoreInteractions(oauthClient);
+      });
+    });
+
+    group('mailbox code', () {
+      Future<SocialMailboxChallenge> pausedSignIn() async {
+        stubKeycastLogin(
+          SocialLoginResult.error('Enter the code', code: 'MAILBOX_CODE_SENT'),
+        );
+        try {
+          await repository.signIn(SocialProvider.apple, ensureCurrent: () {});
+        } on SocialMailboxCodeRequired catch (e) {
+          return e.challenge;
+        }
+        fail('signIn did not pause for the emailed code');
+      }
+
+      test('pauses signIn when Keycast emails a code, '
+          'without exchanging anything', () async {
+        final challenge = await pausedSignIn();
+
+        expect(challenge.provider, SocialProvider.apple);
+        expect(challenge.toString(), isNot(contains('apple.id.token')));
+        verifyNever(
+          () => oauthClient.exchangeCode(
+            code: any(named: 'code'),
+            verifier: any(named: 'verifier'),
+            persistSession: any(named: 'persistSession'),
+          ),
+        );
+      });
+
+      test('repeats the token and PKCE verifier with the trimmed code, '
+          'then exchanges the code Keycast returns', () async {
+        final challenge = await pausedSignIn();
+        stubKeycastLogin(
+          SocialLoginResult(
+            success: true,
+            code: 'auth-code',
+            pubkey: newPubkey,
+            created: true,
+          ),
+        );
+        stubExchange();
+
+        final result = await repository.confirmMailboxCode(
+          challenge,
+          ' 0123456789abcdef ',
+          ensureCurrent: () {},
+        );
+
+        expect(result.session.bunkerUrl, 'bunker://session');
+        expect(result.created, isTrue);
+        expect(ClassicsWarmup.isEnrolled(preferences, newPubkey), isTrue);
+        verify(
+          () => oauthClient.headlessSocialLogin(
+            provider: SocialProvider.apple,
+            idToken: 'apple.id.token',
+            rawNonce: 'raw-nonce',
+            authorizationCode: 'apple-code',
+            mailboxProof: true,
+            mailboxCode: '0123456789abcdef',
+            verifier: 'pkce-verifier',
+          ),
+        ).called(1);
+        verify(
+          () => oauthClient.exchangeCode(
+            code: 'auth-code',
+            verifier: 'pkce-verifier',
+            persistSession: false,
+          ),
+        ).called(1);
+      });
+
+      test('reports a wrong or expired code as invalidMailboxCode', () async {
+        final challenge = await pausedSignIn();
+        stubKeycastLogin(
+          SocialLoginResult.error('expired', code: 'INVALID_MAILBOX_CODE'),
+        );
+
+        await expectLater(
+          repository.confirmMailboxCode(
+            challenge,
+            'ffffffffffffffff',
+            ensureCurrent: () {},
+          ),
+          throwsA(
+            isA<SocialSignInException>().having(
+              (e) => e.failure,
+              'failure',
+              SocialLoginFailure.invalidMailboxCode,
+            ),
+          ),
+        );
+      });
+
+      test('stops before Keycast once the caller no longer wants '
+          'the result', () async {
+        final challenge = await pausedSignIn();
+        clearInteractions(oauthClient);
+
+        await expectLater(
+          repository.confirmMailboxCode(
+            challenge,
+            '0123456789abcdef',
+            ensureCurrent: () => throw const _Retired(),
+          ),
+          throwsA(isA<_Retired>()),
         );
         verifyNoMoreInteractions(oauthClient);
       });

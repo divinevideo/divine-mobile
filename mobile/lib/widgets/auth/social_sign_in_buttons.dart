@@ -11,10 +11,12 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/social_sign_in_providers.dart';
+import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Provides the [SocialSignInCubit] that [SocialSignInButtons] read.
+/// Provides the [SocialSignInCubit] that [SocialSignInButtons] read, and
+/// opens [SocialMailboxCodeScreen] when Keycast asks for an emailed code.
 class SocialSignInScope extends ConsumerWidget {
   const SocialSignInScope({required this.child, super.key});
 
@@ -39,7 +41,20 @@ class SocialSignInScope extends ConsumerWidget {
         );
         return cubit;
       },
-      child: SocialSignInFailureListener(child: child),
+      child: BlocListener<SocialSignInCubit, SocialSignInState>(
+        listenWhen: (previous, current) =>
+            current.needsMailboxCode && !previous.needsMailboxCode,
+        listener: (context, _) => runDetached(
+          SocialMailboxCodeScreen.show(
+            context,
+            context.read<SocialSignInCubit>(),
+          ),
+          'show social sign-in code screen',
+          logName: 'SocialSignInScope',
+          category: LogCategory.auth,
+        ),
+        child: SocialSignInFailureListener(child: child),
+      ),
     );
   }
 }

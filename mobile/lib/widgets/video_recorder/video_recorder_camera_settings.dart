@@ -1,8 +1,9 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Exposure, locks and white balance; fades to the camera while dragging
+// ABOUTME: Level, exposure, locks and white balance; fades while dragging
 
 import 'package:divine_camera/divine_camera.dart'
     show
+        CameraAudioInput,
         CameraPictureCapabilities,
         CameraPictureSettings,
         DivineWhiteBalanceMode;
@@ -178,15 +179,19 @@ class _CameraSettingsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (settings, capabilities) = context.select(
-      (VideoRecorderBloc b) => (
-        b.state.pictureSettings,
-        b.state.pictureCapabilities,
-      ),
-    );
+    final (settings, capabilities, isLevelSupported, audioInputs) = context
+        .select(
+          (VideoRecorderBloc b) => (
+            b.state.pictureSettings,
+            b.state.pictureCapabilities,
+            b.state.isLevelSupported,
+            b.state.audioInputs,
+          ),
+        );
     final showsExposure =
         capabilities.isExposureOffsetSupported ||
-        capabilities.isExposureLockSupported;
+        capabilities.isExposureLockSupported ||
+        capabilities.isLowLightBoostSupported;
     final showsWhiteBalance =
         capabilities.isWhiteBalancePresetSupported ||
         capabilities.isWhiteBalanceLockSupported;
@@ -195,6 +200,15 @@ class _CameraSettingsList extends StatelessWidget {
       // An explicit padding drops the list's own safe-area inset.
       padding: .only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
       children: [
+        if (isLevelSupported) ...[
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: DivineSectionHeader(
+              l10n.videoRecorderCameraSettingsViewfinderSection,
+            ),
+          ),
+          _PreviewFade(visible: _isVisible(null), child: const _LevelTile()),
+        ],
         if (showsExposure)
           _PreviewFade(
             visible: _isVisible(null),
@@ -224,6 +238,11 @@ class _CameraSettingsList extends StatelessWidget {
                 settings.copyWith(isExposureLocked: locked),
               ),
             ),
+          ),
+        if (capabilities.isLowLightBoostSupported)
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: const _LowLightBoostTile(),
           ),
         if (capabilities.isFocusLockSupported) ...[
           _PreviewFade(
@@ -265,10 +284,19 @@ class _CameraSettingsList extends StatelessWidget {
             visible: _isVisible(null),
             child: _WhiteBalanceLockTile(settings: settings),
           ),
-        _PreviewFade(
-          visible: _isVisible(null),
-          child: _ResetFooter(isCustomized: settings.isCustomized),
-        ),
+        if (audioInputs.isNotEmpty) ...[
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: DivineSectionHeader(
+              l10n.videoRecorderCameraSettingsMicrophoneSection,
+            ),
+          ),
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: _MicrophoneList(inputs: audioInputs),
+          ),
+        ],
+        _PreviewFade(visible: _isVisible(null), child: const _ResetFooter()),
       ],
     );
   }
@@ -509,14 +537,115 @@ class _WhiteBalanceLockTile extends StatelessWidget {
   }
 }
 
-class _ResetFooter extends StatelessWidget {
-  const _ResetFooter({required this.isCustomized});
-
-  final bool isCustomized;
+class _LevelTile extends StatelessWidget {
+  const _LevelTile();
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final showLevel = context.select(
+      (VideoRecorderBloc b) => b.state.showLevel,
+    );
+    return DivineSwitchTile(
+      title: l10n.videoRecorderCameraSettingsLevelLabel,
+      subtitle: l10n.videoRecorderCameraSettingsLevelHint,
+      value: showLevel,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderLevelChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+class _LowLightBoostTile extends StatelessWidget {
+  const _LowLightBoostTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isEnabled = context.select(
+      (VideoRecorderBloc b) => b.state.isLowLightBoostEnabled,
+    );
+    return DivineSwitchTile(
+      title: l10n.videoRecorderCameraSettingsLowLightLabel,
+      subtitle: l10n.videoRecorderCameraSettingsLowLightHint,
+      value: isEnabled,
+      onChanged: (enabled) => context.read<VideoRecorderBloc>().add(
+        VideoRecorderLowLightBoostChanged(enabled: enabled),
+      ),
+    );
+  }
+}
+
+/// The connected microphones, with the camera's own pick first.
+class _MicrophoneList extends StatelessWidget {
+  const _MicrophoneList({required this.inputs});
+
+  final List<CameraAudioInput> inputs;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final selectedId = context.select(
+      (VideoRecorderBloc b) => b.state.selectedAudioInputId,
+    );
+    void select(String? id) => context.read<VideoRecorderBloc>().add(
+      VideoRecorderAudioInputSelected(id),
+    );
+    return Column(
+      children: [
+        DivineSelectableRow(
+          title: l10n.videoRecorderCameraSettingsMicrophoneAutomatic,
+          subtitle: l10n.videoRecorderCameraSettingsMicrophoneAutomaticHint,
+          isSelected: selectedId == null,
+          onTap: () => select(null),
+        ),
+        for (final input in inputs)
+          DivineSelectableRow(
+            title: _microphoneName(l10n, input),
+            subtitle: _microphoneKind(l10n, input),
+            isSelected: selectedId == input.id,
+            onTap: () => select(input.id),
+          ),
+      ],
+    );
+  }
+}
+
+/// The name a microphone shows under: the system's name for it, or its kind
+/// when it has none. The phone's own always shows as the phone microphone.
+String _microphoneName(AppLocalizations l10n, CameraAudioInput input) {
+  final kind = switch (input.type) {
+    .builtIn => l10n.videoRecorderMicrophoneBuiltIn,
+    .wired => l10n.videoRecorderMicrophoneWired,
+    .usb => l10n.videoRecorderMicrophoneUsb,
+    .bluetooth => l10n.videoRecorderMicrophoneBluetooth,
+  };
+  if (input.type == .builtIn || input.name.isEmpty) return kind;
+  return input.name;
+}
+
+/// The line under a microphone's name: its kind, and for Bluetooth that it
+/// records at lower quality. Null where the name already says it.
+String? _microphoneKind(AppLocalizations l10n, CameraAudioInput input) {
+  return switch (input.type) {
+    .bluetooth => l10n.videoRecorderMicrophoneBluetoothHint,
+    _ when input.name.isEmpty => null,
+    .builtIn => null,
+    .wired => l10n.videoRecorderMicrophoneWired,
+    .usb => l10n.videoRecorderMicrophoneUsb,
+  };
+}
+
+class _ResetFooter extends StatelessWidget {
+  const _ResetFooter();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isCustomized = context.select(
+      (VideoRecorderBloc b) => b.state.isCameraSettingsCustomized,
+    );
     return Padding(
       padding: const .fromLTRB(16, 24, 16, 0),
       child: Column(
@@ -528,11 +657,13 @@ class _ResetFooter extends StatelessWidget {
             type: .secondary,
             semanticIdentifier: SemanticIds.cameraSettingsResetButton,
             onPressed: isCustomized
-                ? () => _apply(context, const CameraPictureSettings())
+                ? () => context.read<VideoRecorderBloc>().add(
+                    const VideoRecorderCameraSettingsReset(),
+                  )
                 : null,
           ),
           Text(
-            l10n.videoRecorderCameraSettingsFootnote,
+            l10n.videoRecorderCameraSettingsPictureFootnote,
             textAlign: .center,
             style: VineTheme.bodySmallFont(
               color: context.vineColors.secondaryText,

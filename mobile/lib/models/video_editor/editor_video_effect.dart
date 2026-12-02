@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
@@ -153,6 +154,16 @@ const comicVideoEffectId = 'divine.comic';
 /// The id Divine's 8-bit look is registered under with pro_video_editor, by
 /// the native `EightBitVideoEffect` on Android, iOS and macOS.
 const eightBitVideoEffectId = 'divine.eightBit';
+
+/// The id Divine's camcorder home video is registered under with
+/// pro_video_editor, by the native `CamcorderVideoEffect` on Android, iOS and
+/// macOS, which draws its REC and date stamp from [dateStampGlyphsAsset].
+const camcorderVideoEffectId = 'divine.camcorder';
+
+/// The id Divine's early handheld console screen is registered under with
+/// pro_video_editor, by the native `HandheldVideoEffect` on Android, iOS and
+/// macOS.
+const handheldVideoEffectId = 'divine.handheld';
 
 /// The id Divine's red-cyan 3D look is registered under with
 /// pro_video_editor, by the native `AnaglyphVideoEffect` on Android, iOS and
@@ -640,6 +651,14 @@ class EditorEffectType {
   /// colours.
   static const eightBit = EditorEffectType.custom(eightBitVideoEffectId);
 
+  /// Camcorder: the home video look, slightly soft and noisy, with a
+  /// blinking REC in the top corner and the date stamped in the bottom one.
+  static const camcorder = EditorEffectType.custom(camcorderVideoEffectId);
+
+  /// Handheld screen: the picture in four shades of green and chunky pixels,
+  /// as on the screen of an early handheld console.
+  static const handheld = EditorEffectType.custom(handheldVideoEffectId);
+
   /// 3D glasses: a red and a cyan copy of the picture laid over each other,
   /// slightly apart, as in a 3D film for red-cyan glasses.
   static const anaglyph = EditorEffectType.custom(anaglyphVideoEffectId);
@@ -769,6 +788,8 @@ class EditorEffectType {
     smokeBurst,
     eightBit,
     anaglyph,
+    camcorder,
+    handheld,
     watercolor,
     oilPaint,
     pencilSketch,
@@ -865,7 +886,9 @@ class EditorEffectType {
     final builtIn? => _builtInVideoEffectCategory(builtIn),
     null => switch (customId) {
       eightBitVideoEffectId ||
-      anaglyphVideoEffectId => EditorEffectCategory.retro,
+      anaglyphVideoEffectId ||
+      camcorderVideoEffectId ||
+      handheldVideoEffectId => EditorEffectCategory.retro,
       watercolorVideoEffectId ||
       oilPaintVideoEffectId ||
       pencilSketchVideoEffectId ||
@@ -1134,6 +1157,11 @@ class EditorVideoEffect extends Equatable {
   /// step takes from, when it is rendered, in microseconds. See
   /// [tunnelPeriodUs].
   static const periodParam = 'periodUs';
+
+  /// The param the camcorder reads its date stamp from, when it is rendered:
+  /// the glyphs of [dateStampGlyphsAsset] it writes, in order. See
+  /// [camcorderStampGlyphs].
+  static const stampParam = 'stamp';
 
   /// The param an intro or outro, and an effect that fades, reads how long
   /// its window lasts from, when it is rendered, in microseconds, so it is
@@ -1442,7 +1470,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 ///
 /// An effect that plays all through its window keeps its own; a tunnel also
 /// gets how long one step takes, under [EditorVideoEffect.periodParam] (see
-/// [tunnelPeriodUs]), and an intro or outro how long its window lasts, under
+/// [tunnelPeriodUs]), the camcorder the glyphs of its date stamp, under
+/// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), and an intro
+/// or outro how long its window lasts, under
 /// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]). One on the
 /// beat also gets the times it fires at, under [EditorVideoEffect.beatsParam]:
 /// the [beats] of the exported video that fall in its window, as microseconds
@@ -1502,6 +1532,17 @@ Map<String, Object?>? customVideoEffectRenderParams(
     EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
     EditorVideoEffect.durationParam: fades.window.inMicroseconds,
   };
+}
+
+/// The glyphs of [dateStampGlyphsAsset] the date stamp of a camcorder with
+/// [params] writes, in order: its day written its way, or none while its
+/// stamp is off or it has no day, as one saved before it had a date would.
+List<int> camcorderStampGlyphs(Map<String, Object?> params) {
+  final values = effectSettingValuesOf(EditorEffectType.camcorder, params);
+  if (values[EffectSettingKeys.stamp] != true) return const [];
+  final layout =
+      DateStampLayout.values[values[EffectSettingKeys.dateFormat]! as int];
+  return layout.glyphs(values[EffectSettingKeys.date]! as int);
 }
 
 /// A fade stored in an effect's params: whole microseconds (see
@@ -1616,6 +1657,12 @@ Map<String, Object?>? _customVideoEffectRenderParams(
           timelineMap,
           toPlayer: toPlayer,
         ),
+      };
+    }
+    if (effect.id == camcorderVideoEffectId) {
+      return {
+        ...effect.params,
+        EditorVideoEffect.stampParam: camcorderStampGlyphs(effect.params),
       };
     }
     if (effect.id != tunnelVideoEffectId &&

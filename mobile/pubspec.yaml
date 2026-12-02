@@ -589,6 +589,7 @@ flutter:
     - shaders/bass_hit.frag
     - shaders/blast.frag
     - shaders/bricks.frag
+    - shaders/camcorder.frag
     - shaders/chroma_key.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
@@ -597,6 +598,7 @@ flutter:
     - shaders/eight_bit.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/handheld.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
     - shaders/light_leak.frag

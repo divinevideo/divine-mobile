@@ -3511,6 +3511,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authSocialSignInUnavailable => '이 기기에서는 이 로그인 방법을 쓸 수 없어요.';
 
   @override
+  String get authSocialMailboxCodeTitle => '이메일을 확인해 주세요';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      '이 주소가 본인 것인지 확인하려고 방금 코드를 보냈어요. 코드를 입력하면 로그인이 완료돼요. 코드는 5분 동안 유효해요.';
+
+  @override
+  String get authSocialMailboxCodeLabel => '코드';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '계속';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      '코드가 맞지 않거나 만료됐어요. 다시 확인하거나 돌아가서 처음부터 시작해 주세요.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       '이 이메일로 된 Divine 계정이 이미 있어요. 이메일과 비밀번호로 로그인하세요.';
 
@@ -9001,6 +9018,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => '카메라 설정';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => '뷰파인더';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '수평계';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      '카메라가 수평이 되면 초록색으로 바뀌는 선을 보여줘요';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '노출';
 
   @override
@@ -9011,6 +9038,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => '클립마다 밝기를 똑같이 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '저조도 부스트';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
@@ -9054,11 +9088,36 @@ class AppLocalizationsKo extends AppLocalizations {
       '자동일 때만 사용할 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '자동';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      '카메라가 마이크를 골라요';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => '휴대폰 마이크';
+
+  @override
+  String get videoRecorderMicrophoneWired => '유선';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => '블루투스';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => '블루투스, 낮은 품질로 녹음돼요';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => '모두 초기화';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      '카메라를 뒤집거나 닫으면 모두 자동으로 돌아가요.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      '카메라를 뒤집거나 닫으면 노출, 초점, 화이트 밸런스가 자동으로 돌아가요.';
 
   @override
   String get videoRecorderStabilizationLabel => '흔들림 보정';
@@ -9383,6 +9442,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D 안경';
+
+  @override
+  String get videoEditorEffectCamcorder => '캠코더';
+
+  @override
+  String get videoEditorEffectHandheld => '휴대용 게임기 화면';
 
   @override
   String get videoEditorEffectRiso => '리소 인쇄';
@@ -9831,6 +9896,24 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '파장';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '깜박이는 REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '날짜 표시';
+
+  @override
+  String get videoEditorEffectSettingDate => '날짜';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '형식';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '밝은 색';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '어두운 색';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';

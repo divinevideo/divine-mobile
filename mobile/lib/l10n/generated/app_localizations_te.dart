@@ -3869,6 +3869,23 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ సైన్ ఇన్ ఎంపిక ఈ పరికరంలో అందుబాటులో లేదు.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'మీ ఇమెయిల్‌ను చూడండి';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'ఈ చిరునామా మీదేనని నిర్ధారించడానికి మేము ఇప్పుడే మీకు ఒక కోడ్ పంపాము. సైన్ ఇన్ పూర్తి చేయడానికి దాన్ని నమోదు చేయండి. ఇది 5 నిమిషాలు చెల్లుతుంది.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'కోడ్';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'కొనసాగించండి';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'ఆ కోడ్ పని చేయలేదు లేదా గడువు ముగిసింది. దాన్ని తనిఖీ చేయండి, లేదా వెనక్కి వెళ్లి మళ్లీ ప్రారంభించండి.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'ఈ ఇమెయిల్‌తో ఇప్పటికే Divine ఖాతా ఉంది. మీ ఇమెయిల్ మరియు పాస్‌వర్డ్‌తో సైన్ ఇన్ చేయండి.';
 
@@ -9710,6 +9727,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'కెమెరా సెట్టింగ్‌లు';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'వ్యూఫైండర్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'లెవెల్';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'కెమెరా నిటారుగా ఉన్నప్పుడు ఆకుపచ్చగా మారే గీతను చూపిస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'ఎక్స్పోజర్';
 
   @override
@@ -9722,6 +9749,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'క్లిప్ నుండి క్లిప్‌కు ప్రకాశాన్ని ఒకేలా ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'తక్కువ వెలుతురు బూస్ట్';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
@@ -9769,11 +9804,37 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'ఆటోమేటిక్';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'కెమెరా మైక్‌ను ఎంచుకుంటుంది';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'ఫోన్ మైక్రోఫోన్';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'వైర్డ్';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'బ్లూటూత్';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'బ్లూటూత్, తక్కువ నాణ్యతతో రికార్డ్ చేస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'అన్నీ రీసెట్ చేయండి';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు అన్నీ ఆటోకు తిరిగి వస్తాయి.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'మీరు కెమెరాను ఫ్లిప్ చేసినప్పుడు లేదా మూసివేసినప్పుడు ఎక్స్పోజర్, ఫోకస్ మరియు వైట్ బ్యాలెన్స్ ఆటోకు తిరిగి వస్తాయి.';
 
   @override
   String get videoRecorderStabilizationLabel => 'స్థిరీకరణ';
@@ -10103,6 +10164,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3D కళ్లద్దాలు';
+
+  @override
+  String get videoEditorEffectCamcorder => 'క్యామ్‌కార్డర్';
+
+  @override
+  String get videoEditorEffectHandheld => 'హ్యాండ్‌హెల్డ్ గేమ్ స్క్రీన్';
 
   @override
   String get videoEditorEffectRiso => 'రిసో ప్రింట్';
@@ -10553,6 +10620,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'తరంగదైర్ఘ్యం';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'మెరిసే REC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'తేదీ ముద్ర';
+
+  @override
+  String get videoEditorEffectSettingDate => 'తేదీ';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'ఫార్మాట్';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'లేత రంగు';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'ముదురు రంగు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';

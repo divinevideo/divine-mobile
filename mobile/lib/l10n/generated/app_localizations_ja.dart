@@ -3499,6 +3499,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authSocialSignInUnavailable => 'このサインイン方法はこのデバイスでは利用できません。';
 
   @override
+  String get authSocialMailboxCodeTitle => 'メールを確認してください';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'このメールアドレスがあなたのものであることを確認するため、コードをお送りしました。コードを入力してサインインを完了してください。有効期限は5分です。';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'コード';
+
+  @override
+  String get authSocialMailboxCodeSubmit => '続ける';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'コードが正しくないか、有効期限が切れています。確認するか、戻ってやり直してください。';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'このメールアドレスにはすでに Divine アカウントがあります。メールアドレスとパスワードでサインインしてください。';
 
@@ -8982,6 +8999,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'カメラ設定';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'ファインダー';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => '水準器';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'カメラがまっすぐになると緑色に変わる線を表示します';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => '露出';
 
   @override
@@ -8992,6 +9019,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsExposureLockHint => 'クリップ間で明るさを一定に保ちます';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel => '低照度ブースト';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
@@ -9035,10 +9069,36 @@ class AppLocalizationsJa extends AppLocalizations {
       '自動のときのみ使えます';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => '自動';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'カメラがマイクを選びます';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'スマホのマイク';
+
+  @override
+  String get videoRecorderMicrophoneWired => '有線';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint => 'Bluetooth（録音品質が下がります）';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'すべてリセット';
 
   @override
-  String get videoRecorderCameraSettingsFootnote => 'カメラを反転するか閉じると、すべて自動に戻ります。';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'カメラを反転するか閉じると、露出・フォーカス・ホワイトバランスは自動に戻ります。';
 
   @override
   String get videoRecorderStabilizationLabel => '手ぶれ補正';
@@ -9363,6 +9423,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => '3Dメガネ';
+
+  @override
+  String get videoEditorEffectCamcorder => 'ビデオカメラ';
+
+  @override
+  String get videoEditorEffectHandheld => '携帯ゲーム機の画面';
 
   @override
   String get videoEditorEffectRiso => 'リソグラフ';
@@ -9811,6 +9877,24 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => '波長';
+
+  @override
+  String get videoEditorEffectSettingRecLight => '点滅するREC';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => '日付表示';
+
+  @override
+  String get videoEditorEffectSettingDate => '日付';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => '表示形式';
+
+  @override
+  String get videoEditorEffectSettingLightShade => '明るい色';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => '暗い色';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';

@@ -54,6 +54,7 @@ Future<List<UserProfile>?> showUserPickerSheet(
   int? maxCount,
   Set<String> excludePubkeys = const {},
   String? excludeViewerPubkey,
+  bool includeViewer = false,
   List<UserProfile> initialSelectedProfiles = const [],
 }) {
   return VineBottomSheet.show<List<UserProfile>?>(
@@ -73,6 +74,7 @@ Future<List<UserProfile>?> showUserPickerSheet(
       maxCount: maxCount,
       excludePubkeys: excludePubkeys,
       excludeViewerPubkey: excludeViewerPubkey,
+      includeViewer: includeViewer,
       searchHint: searchHint,
       onUserToggled: onUserToggled,
       initialSelectedProfiles: initialSelectedProfiles,
@@ -93,6 +95,7 @@ class UserPickerSheet extends ConsumerStatefulWidget {
     this.maxCount,
     this.excludePubkeys = const {},
     this.excludeViewerPubkey,
+    this.includeViewer = false,
     this.searchHint,
     this.onUserToggled,
     this.initialSelectedProfiles = const [],
@@ -131,6 +134,13 @@ class UserPickerSheet extends ConsumerStatefulWidget {
   /// contact list written by another client can follow itself, which would
   /// otherwise make the viewer their own mutual.
   final String? excludeViewerPubkey;
+
+  /// Whether the network search offers the signed-in account itself.
+  ///
+  /// Ranking never scores the viewer, so without this the search silently
+  /// drops them. Set it where picking yourself is meaningful, such as
+  /// awarding your own badge. [excludeViewerPubkey] still wins over it.
+  final bool includeViewer;
 
   /// Optional override for the search field hint text.
   final String? searchHint;
@@ -182,6 +192,7 @@ class _UserPickerScopeState extends ConsumerState<UserPickerSheet> {
       configuration: widget,
       profileRepository: profileRepository,
       factory: factory,
+      viewerPubkey: widget.includeViewer ? _owner : null,
       canSelect: () => _canSelect,
     );
   }
@@ -193,12 +204,17 @@ class _UserPickerSheetView extends ConsumerStatefulWidget {
     required this.factory,
     required this.profileRepository,
     required this.canSelect,
+    this.viewerPubkey,
   });
 
   final UserPickerSheet configuration;
   final UserPickerCubitFactory factory;
   final ProfileRepository? profileRepository;
   final bool Function() canSelect;
+
+  /// The signed-in account the network search keeps listing, or null to let
+  /// ranking drop it.
+  final String? viewerPubkey;
 
   @override
   ConsumerState<_UserPickerSheetView> createState() => _UserPickerSheetState();
@@ -317,6 +333,7 @@ class _UserPickerSheetState extends ConsumerState<_UserPickerSheetView> {
     _profileRepoMissing = profileRepo == null;
     _searchBloc = widget.factory.createSearch(
       excludedPubkey: widget.configuration.excludeViewerPubkey,
+      viewerPubkey: widget.viewerPubkey,
       initialState: snapshot,
     );
     if (!_useLocalSearch &&

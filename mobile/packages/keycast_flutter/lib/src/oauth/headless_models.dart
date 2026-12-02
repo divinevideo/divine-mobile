@@ -216,6 +216,14 @@ enum SocialLoginFailure {
   /// automatically (HTTP 409). Signing in with email and password works.
   accountLinkRequired,
 
+  /// Keycast emailed a code to prove control of the provider's mailbox
+  /// before linking or replacing an account (HTTP 409). Only sent when the
+  /// request offered `mailbox_proof`.
+  mailboxCodeSent,
+
+  /// The emailed code is wrong or expired (HTTP 403).
+  invalidMailboxCode,
+
   /// The provider sent no email address, so no account can be created
   /// (HTTP 400).
   emailMissing,
@@ -299,6 +307,10 @@ class SocialLoginResult {
     switch (errorCode) {
       case 'ACCOUNT_LINK_REQUIRED':
         return SocialLoginFailure.accountLinkRequired;
+      case 'MAILBOX_CODE_SENT':
+        return SocialLoginFailure.mailboxCodeSent;
+      case 'INVALID_MAILBOX_CODE':
+        return SocialLoginFailure.invalidMailboxCode;
       case 'EMAIL_MISSING':
         return SocialLoginFailure.emailMissing;
       case 'EMAIL_NOT_VERIFIED':

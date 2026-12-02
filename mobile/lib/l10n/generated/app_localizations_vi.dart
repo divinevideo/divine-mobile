@@ -3696,6 +3696,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cách đăng nhập này không khả dụng trên thiết bị này.';
 
   @override
+  String get authSocialMailboxCodeTitle => 'Kiểm tra email của bạn';
+
+  @override
+  String get authSocialMailboxCodeBody =>
+      'Chúng tôi vừa gửi cho bạn một mã qua email để xác nhận địa chỉ này là của bạn. Nhập mã để hoàn tất đăng nhập. Mã có hiệu lực trong 5 phút.';
+
+  @override
+  String get authSocialMailboxCodeLabel => 'Mã';
+
+  @override
+  String get authSocialMailboxCodeSubmit => 'Tiếp tục';
+
+  @override
+  String get authSocialMailboxCodeInvalid =>
+      'Mã này không đúng hoặc đã hết hạn. Hãy kiểm tra lại, hoặc quay lại và bắt đầu lại.';
+
+  @override
   String get authSocialSignInAccountLinkRequired =>
       'Email này đã có tài khoản Divine. Hãy đăng nhập bằng email và mật khẩu của bạn.';
 
@@ -9401,6 +9418,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderCameraSettingsTitle => 'Cài đặt camera';
 
   @override
+  String get videoRecorderCameraSettingsViewfinderSection => 'Khung ngắm';
+
+  @override
+  String get videoRecorderCameraSettingsLevelLabel => 'Thước cân bằng';
+
+  @override
+  String get videoRecorderCameraSettingsLevelHint =>
+      'Hiện một đường kẻ chuyển sang màu xanh lá khi camera thẳng';
+
+  @override
   String get videoRecorderCameraSettingsExposureSection => 'Phơi sáng';
 
   @override
@@ -9412,6 +9439,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsExposureLockHint =>
       'Giữ độ sáng như nhau giữa các clip';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightLabel =>
+      'Tăng sáng khi thiếu sáng';
+
+  @override
+  String get videoRecorderCameraSettingsLowLightHint =>
+      'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
   String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
@@ -9457,11 +9492,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ khi ở Tự động';
 
   @override
+  String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomatic => 'Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsMicrophoneAutomaticHint =>
+      'Camera tự chọn micrô';
+
+  @override
+  String get videoRecorderMicrophoneBuiltIn => 'Micrô của điện thoại';
+
+  @override
+  String get videoRecorderMicrophoneWired => 'Có dây';
+
+  @override
+  String get videoRecorderMicrophoneUsb => 'USB';
+
+  @override
+  String get videoRecorderMicrophoneBluetooth => 'Bluetooth';
+
+  @override
+  String get videoRecorderMicrophoneBluetoothHint =>
+      'Bluetooth, ghi âm chất lượng thấp hơn';
+
+  @override
   String get videoRecorderCameraSettingsResetLabel => 'Đặt lại tất cả';
 
   @override
-  String get videoRecorderCameraSettingsFootnote =>
-      'Mọi thứ trở về tự động khi bạn lật camera hoặc đóng nó.';
+  String get videoRecorderCameraSettingsPictureFootnote =>
+      'Phơi sáng, lấy nét và cân bằng trắng trở về tự động khi bạn lật camera hoặc đóng nó.';
 
   @override
   String get videoRecorderStabilizationLabel => 'Chống rung';
@@ -9791,6 +9852,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectAnaglyph => 'Kính 3D';
+
+  @override
+  String get videoEditorEffectCamcorder => 'Máy quay video';
+
+  @override
+  String get videoEditorEffectHandheld => 'Màn hình máy chơi game cầm tay';
 
   @override
   String get videoEditorEffectRiso => 'In Riso';
@@ -10241,6 +10308,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingWavelength => 'Bước sóng';
+
+  @override
+  String get videoEditorEffectSettingRecLight => 'REC nhấp nháy';
+
+  @override
+  String get videoEditorEffectSettingDateStamp => 'Dấu ngày';
+
+  @override
+  String get videoEditorEffectSettingDate => 'Ngày';
+
+  @override
+  String get videoEditorEffectSettingDateFormat => 'Định dạng';
+
+  @override
+  String get videoEditorEffectSettingLightShade => 'Tông sáng';
+
+  @override
+  String get videoEditorEffectSettingDarkShade => 'Tông tối';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';

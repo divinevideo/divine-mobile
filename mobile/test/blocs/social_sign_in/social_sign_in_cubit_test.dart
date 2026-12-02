@@ -23,6 +23,11 @@ class _FakeKeycastSession extends Fake implements KeycastSession {}
 
 class _MockPendingAuthAttempt extends Mock implements PendingAuthAttempt {}
 
+class _FakeMailboxChallenge extends Fake implements SocialMailboxChallenge {
+  @override
+  SocialProvider get provider => SocialProvider.google;
+}
+
 void main() {
   group(SocialSignInCubit, () {
     late _MockRepository repository;
@@ -495,6 +500,367 @@ void main() {
         expect: () => <SocialSignInState>[],
         verify: (_) => verifyNever(() => authService.acceptTerms()),
       );
+    });
+
+    group('mailbox code', () {
+      final challenge = _FakeMailboxChallenge();
+      late SocialMailboxStep step;
+
+      const availableProviders = [SocialProvider.apple, SocialProvider.google];
+
+      SocialSignInState awaitingCode({bool rejected = false}) =>
+          SocialSignInState(
+            availableProviders: availableProviders,
+            status: SocialSignInStatus.awaitingMailboxCode,
+            activeProvider: SocialProvider.google,
+            mailboxStep: step,
+            mailboxCodeRejected: rejected,
+          );
+
+      SocialSignInState confirmingCode() => SocialSignInState(
+        availableProviders: availableProviders,
+        status: SocialSignInStatus.confirmingMailboxCode,
+        activeProvider: SocialProvider.google,
+        mailboxStep: step,
+      );
+
+      void stubCodeResult(Future<SocialSignInResult> Function() answer) => when(
+        () => repository.confirmMailboxCode(
+          challenge,
+          any(),
+          ensureCurrent: any(named: 'ensureCurrent'),
+        ),
+      ).thenAnswer((_) => answer());
+
+      setUp(() {
+        step = SocialMailboxStep(challenge: challenge, attempt: attempt);
+        registerFallbackValue(challenge);
+      });
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'pauses the sign-in for the code Keycast emailed',
+        setUp: () => when(
+          () => repository.signIn(
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ).thenThrow(SocialMailboxCodeRequired(challenge)),
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.google),
+        expect: () => [
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            status: SocialSignInStatus.inProgress,
+            activeProvider: SocialProvider.google,
+          ),
+          isA<SocialSignInState>()
+              .having(
+                (s) => s.status,
+                'status',
+                SocialSignInStatus.awaitingMailboxCode,
+              )
+              .having((s) => s.mailboxStep?.challenge, 'challenge', challenge)
+              .having((s) => s.mailboxStep?.attempt, 'attempt', attempt)
+              .having((s) => s.isBusy, 'isBusy', isTrue),
+        ],
+        verify: (_) => verifyNever(activateAny),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'signs in with the session the code unlocks, '
+        'under the attempt taken at the start',
+        setUp: () => stubCodeResult(() async => result),
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode(' 0123456789abcdef '),
+        expect: () => [
+          confirmingCode(),
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            status: SocialSignInStatus.signedIn,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+        verify: (_) => verifyInOrder([
+          () => repository.confirmMailboxCode(
+            challenge,
+            ' 0123456789abcdef ',
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+          () => authService.signInWithDivineOAuth(
+            session,
+            pendingAttempt: attempt,
+          ),
+        ]),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'keeps the code step open and flags a wrong or expired code',
+        setUp: () => stubCodeResult(
+          () => Future.error(
+            const SocialSignInException(SocialLoginFailure.invalidMailboxCode),
+          ),
+        ),
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('ffffffffffffffff'),
+        expect: () => [confirmingCode(), awaitingCode(rejected: true)],
+        verify: (_) => verifyNever(activateAny),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'fails the sign-in when Keycast refuses it for another reason',
+        setUp: () => stubCodeResult(
+          () => Future.error(
+            const SocialSignInException(SocialLoginFailure.rateLimited),
+          ),
+        ),
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        expect: () => [
+          confirmingCode(),
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            status: SocialSignInStatus.failed,
+            activeProvider: SocialProvider.google,
+            failureReason: SocialSignInFailureReason.rateLimited,
+          ),
+        ],
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'checks the attempt before Keycast sees the code, '
+        'and drops the code step once a newer sign-in retired it',
+        setUp: () {
+          when(
+            () => attempt.ensureCurrent(),
+          ).thenThrow(const AccountActivationRetiredException());
+          when(
+            () => repository.confirmMailboxCode(
+              challenge,
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#ensureCurrent] as void Function())();
+            return result;
+          });
+        },
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        expect: () => [
+          confirmingCode(),
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+        verify: (_) => verifyNever(activateAny),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'ignores an empty code',
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('   '),
+        expect: () => <SocialSignInState>[],
+        verify: (_) => verifyNever(
+          () => repository.confirmMailboxCode(
+            any(),
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'drops the paused sign-in when the person leaves the code step',
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.cancelMailboxCode(),
+        expect: () => [
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'drops a code still being checked when the person leaves',
+        build: buildCubit,
+        seed: confirmingCode,
+        act: (cubit) => cubit.cancelMailboxCode(),
+        expect: () => [
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+      );
+
+      group('after the person left while the code was checked', () {
+        /// Created inside `act`, so its error stays in bloc_test's zone.
+        Completer<SocialSignInResult> stubPendingAnswer() {
+          final answer = Completer<SocialSignInResult>();
+          stubCodeResult(() => answer.future);
+          return answer;
+        }
+
+        blocTest<SocialSignInCubit, SocialSignInState>(
+          'ignores a rejected code instead of reopening the code step',
+          build: buildCubit,
+          seed: awaitingCode,
+          act: (cubit) async {
+            final answer = stubPendingAnswer();
+            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            cubit.cancelMailboxCode();
+            answer.completeError(
+              const SocialSignInException(
+                SocialLoginFailure.invalidMailboxCode,
+              ),
+            );
+            await submitted;
+          },
+          expect: () => [
+            confirmingCode(),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              activeProvider: SocialProvider.google,
+            ),
+          ],
+        );
+
+        blocTest<SocialSignInCubit, SocialSignInState>(
+          'does not sign in with the session the code unlocked',
+          build: buildCubit,
+          seed: awaitingCode,
+          act: (cubit) async {
+            final answer = stubPendingAnswer();
+            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            cubit.cancelMailboxCode();
+            answer.complete(result);
+            await submitted;
+          },
+          expect: () => [
+            confirmingCode(),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              activeProvider: SocialProvider.google,
+            ),
+          ],
+          verify: (_) => verifyNever(activateAny),
+        );
+
+        blocTest<SocialSignInCubit, SocialSignInState>(
+          'reports an unexpected error without failing a newer sign-in',
+          build: buildCubit,
+          seed: awaitingCode,
+          act: (cubit) async {
+            final answer = stubPendingAnswer();
+            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            cubit.cancelMailboxCode();
+            await cubit.signIn(SocialProvider.google);
+            answer.completeError(TypeError());
+            await submitted;
+          },
+          expect: () => [
+            confirmingCode(),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              activeProvider: SocialProvider.google,
+            ),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              status: SocialSignInStatus.inProgress,
+              activeProvider: SocialProvider.google,
+            ),
+            const SocialSignInState(
+              availableProviders: availableProviders,
+              status: SocialSignInStatus.signedIn,
+              activeProvider: SocialProvider.google,
+            ),
+          ],
+          errors: () => [isA<TypeError>()],
+        );
+      });
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'flags a code that is not 16 hex characters without asking Keycast',
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('0123456789abcdeg'),
+        expect: () => [awaitingCode(rejected: true)],
+        verify: (_) => verifyNever(
+          () => repository.confirmMailboxCode(
+            any(),
+            any(),
+            ensureCurrent: any(named: 'ensureCurrent'),
+          ),
+        ),
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'does not open the code step once a newer auth action retired the '
+        'attempt during the first request',
+        setUp: () {
+          when(
+            () => repository.signIn(
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
+          ).thenThrow(SocialMailboxCodeRequired(challenge));
+          when(
+            () => attempt.ensureCurrent(),
+          ).thenThrow(const AccountActivationRetiredException());
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.signIn(SocialProvider.google),
+        expect: () => [
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            status: SocialSignInStatus.inProgress,
+            activeProvider: SocialProvider.google,
+          ),
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+      );
+
+      blocTest<SocialSignInCubit, SocialSignInState>(
+        'closes the code step on a rejected code once a newer auth action '
+        'retired the attempt during the check',
+        setUp: () {
+          stubCodeResult(
+            () => Future.error(
+              const SocialSignInException(
+                SocialLoginFailure.invalidMailboxCode,
+              ),
+            ),
+          );
+          when(
+            () => attempt.ensureCurrent(),
+          ).thenThrow(const AccountActivationRetiredException());
+        },
+        build: buildCubit,
+        seed: awaitingCode,
+        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        expect: () => [
+          confirmingCode(),
+          const SocialSignInState(
+            availableProviders: availableProviders,
+            activeProvider: SocialProvider.google,
+          ),
+        ],
+      );
+
+      test('describes the paused sign-in by its provider only', () {
+        expect(step.toString(), 'SocialMailboxStep(google)');
+      });
     });
   });
 }
