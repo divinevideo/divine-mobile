@@ -2400,6 +2400,7 @@ void main() {
         Future<void> searchFor(
           WidgetTester tester, {
           required bool includeViewer,
+          String? excludeViewerPubkey,
         }) async {
           final mockProfileRepo = _createMockProfileRepository(
             searchResults: [
@@ -2444,6 +2445,7 @@ void main() {
                     title: 'Title',
                     filterMode: UserPickerFilterMode.allUsers,
                     includeViewer: includeViewer,
+                    excludeViewerPubkey: excludeViewerPubkey,
                   ),
                 ),
               ),
@@ -2468,6 +2470,19 @@ void main() {
 
           expect(find.text('Other'), findsOneWidget);
           expect(find.text('Viewer'), findsOneWidget);
+        });
+
+        testWidgets('stays dropped when excludeViewerPubkey also names it', (
+          tester,
+        ) async {
+          await searchFor(
+            tester,
+            includeViewer: true,
+            excludeViewerPubkey: viewerPubkey,
+          );
+
+          expect(find.text('Other'), findsOneWidget);
+          expect(find.text('Viewer'), findsNothing);
         });
       });
 
