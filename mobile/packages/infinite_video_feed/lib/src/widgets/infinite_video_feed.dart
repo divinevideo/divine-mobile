@@ -1160,6 +1160,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       return;
     }
     _isActive = isActive;
+    _rebuildPage(_currentIndex);
     if (_isActive) {
       final currentController = _controllers[_currentIndex];
       // A player that kept its painted frame while the feed was hidden has no
@@ -2817,7 +2818,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final hasVideoSize =
         controller != null && controller.state.videoHeight != 0;
-    return Stack(
+    final page = Stack(
       fit: StackFit.expand,
       children: [
         // Loading layer — shown while the video surface is not yet
@@ -2858,6 +2859,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ),
         // coverage:ignore-end
       ],
+    );
+    return TickerMode(
+      enabled: _isActive && index == _currentIndex,
+      child: page,
     );
   }
 }

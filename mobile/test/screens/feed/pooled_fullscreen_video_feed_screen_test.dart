@@ -2260,6 +2260,8 @@ void main() {
         when(() => mockBloc.state).thenReturn(next);
         stateController.add(next);
         await tester.pump();
+        // The stream can deliver after the first pump if the feed is idle.
+        await tester.pump();
         expect(find.byType(ReelReplyBridge), findsNothing);
         expect(
           tester.widget<FeedVideos>(find.byType(FeedVideos)).isActive,
@@ -2643,19 +2645,21 @@ void main() {
 
         // The app bar fading proves immersive mode actually engaged, so the
         // disclosure assertion below cannot pass by never entering it.
-        final appBarFade = tester.widget<AnimatedOpacity>(
-          find.ancestor(
-            of: find.byType(DiVineAppBar),
-            matching: find.byType(AnimatedOpacity),
-          ),
+        final appBarFade = tester.widget<FadeTransition>(
+          find
+              .ancestor(
+                of: find.byType(DiVineAppBar),
+                matching: find.byType(FadeTransition),
+              )
+              .first,
         );
-        expect(appBarFade.opacity, isZero);
+        expect(appBarFade.opacity.value, isZero);
 
         expect(find.text(expected), findsOneWidget);
         expect(
           find.ancestor(
             of: find.byType(FullscreenSponsorDisclosure),
-            matching: find.byType(AnimatedOpacity),
+            matching: find.byType(FeedImmersiveChrome),
           ),
           findsNothing,
         );
@@ -3531,6 +3535,28 @@ void main() {
           expect(pill.isVisible, isFalse);
         },
       );
+
+      testWidgets('a hidden loading pill stops scheduling frames', (
+        tester,
+      ) async {
+        Future<void> pumpPill({required bool visible}) => tester.pumpWidget(
+          testMaterialApp(home: LoadingMorePill(isVisible: visible)),
+        );
+
+        await pumpPill(visible: true);
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+        await pumpPill(visible: false);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 220));
+
+        expect(tester.binding.transientCallbackCount, 0);
+
+        await pumpPill(visible: true);
+        await tester.pump();
+        expect(tester.binding.transientCallbackCount, greaterThan(0));
+      });
 
       testWidgets(
         'LoadingMorePill renders localized feedLoadingMore copy when visible',

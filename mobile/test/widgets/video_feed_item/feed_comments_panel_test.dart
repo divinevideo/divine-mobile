@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -152,6 +153,34 @@ void main() {
     });
 
     group('interactions', () {
+      testWidgets('mutes tickers in the kept-alive offstage panel', (
+        tester,
+      ) async {
+        final ticks = <Duration>[];
+        final panel = _TickingPanel(ticks: ticks);
+        await pumpHost(tester, window: _landscape, panel: panel);
+        unawaited(
+          CommentsPanelScope.maybeOf(feedContext)!.open(
+            CommentsPanelRequest(
+              video: TestHelpers.createVideoEvent(id: 'c' * 64),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks, isNotEmpty);
+
+        await pumpHost(tester, window: _portrait, panel: panel);
+        final visibleTicks = ticks.length;
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks, hasLength(visibleTicks));
+
+        await pumpHost(tester, window: _landscape, panel: panel);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(ticks.length, greaterThan(visibleTicks));
+      });
+
       testWidgets('hides the panel while the window is not wide landscape, '
           'and shows it again with its state', (tester) async {
         Future<void> pumpAt(Size window) => pumpHost(
@@ -285,4 +314,33 @@ class _CounterState extends State<_Counter> {
     onTap: () => setState(() => _taps++),
     child: Center(child: Text('$_taps')),
   );
+}
+
+class _TickingPanel extends StatefulWidget {
+  const _TickingPanel({required this.ticks});
+
+  final List<Duration> ticks;
+
+  @override
+  State<_TickingPanel> createState() => _TickingPanelState();
+}
+
+class _TickingPanelState extends State<_TickingPanel>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(widget.ticks.add)..start();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

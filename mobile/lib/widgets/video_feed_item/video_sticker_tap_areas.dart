@@ -376,10 +376,14 @@ class _VideoStickerTapAreasState extends State<VideoStickerTapAreas> {
       },
     );
     // A tap on a countdown sets its reminder through the scope's cubit.
-    return widget.canSetReminders &&
-            _shown.any((region) => region.kind == VideoStickerKind.countdown)
-        ? CountdownReminderScope(child: areas)
-        : areas;
+    return TickerMode(
+      enabled: widget.isActive,
+      child:
+          widget.canSetReminders &&
+              _shown.any((region) => region.kind == VideoStickerKind.countdown)
+          ? CountdownReminderScope(child: areas)
+          : areas,
+    );
   }
 }
 

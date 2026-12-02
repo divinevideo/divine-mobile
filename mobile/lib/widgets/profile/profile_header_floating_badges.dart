@@ -48,13 +48,14 @@ class _FloatingBadgesState extends State<_FloatingBadges>
     with SingleTickerProviderStateMixin {
   /// Longest step the drift advances in one frame.
   ///
-  /// A covered route mutes the ticker without stopping its clock, so the
-  /// first frame back would otherwise jump the drift ahead by however long
-  /// the profile was hidden.
+  /// A delayed frame should advance the drift smoothly.
   static const _maxFrameSeconds = 0.1;
 
   final _seconds = ValueNotifier<double>(0);
+  final _visibilityKey = UniqueKey();
   late final Ticker _ticker;
+  bool _visible = false;
+  bool _canTick = false;
   late FloatingBadgeField _field;
   Duration _lastElapsed = Duration.zero;
 
@@ -62,7 +63,33 @@ class _FloatingBadgesState extends State<_FloatingBadges>
   void initState() {
     super.initState();
     _field = FloatingBadgeField(badgeCount: widget.items.length);
-    _ticker = createTicker(_onTick)..start();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final tickersEnabled = TickerMode.valuesOf(context).enabled;
+    final lightboxOpen = ProfileAvatarLightboxScope._isOpenOf(context);
+    _canTick = tickersEnabled && !lightboxOpen;
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    if (_visible && _canTick) {
+      if (!_ticker.isActive) {
+        _lastElapsed = Duration.zero;
+        _ticker.start();
+      }
+    } else {
+      _ticker.stop();
+    }
+  }
+
+  void _onVisibilityChanged(VisibilityInfo info) {
+    if (!mounted) return;
+    _visible = info.visibleFraction > 0;
+    _syncTicker();
   }
 
   @override
@@ -89,17 +116,21 @@ class _FloatingBadgesState extends State<_FloatingBadges>
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
-    return RepaintBoundary(
-      child: Flow(
-        delegate: _FloatingBadgesDelegate(clock: _seconds, field: _field),
-        children: [
-          for (var slot = 0; slot < _field.slotCount; slot++)
-            _ProfileBadgeChip(
-              badge: items[slot % items.length],
-              compact: true,
-              depthLayer: FloatingBadgeField.layerOf(slot),
-            ),
-        ],
+    return VisibilityDetector(
+      key: _visibilityKey,
+      onVisibilityChanged: _onVisibilityChanged,
+      child: RepaintBoundary(
+        child: Flow(
+          delegate: _FloatingBadgesDelegate(clock: _seconds, field: _field),
+          children: [
+            for (var slot = 0; slot < _field.slotCount; slot++)
+              _ProfileBadgeChip(
+                badge: items[slot % items.length],
+                compact: true,
+                depthLayer: FloatingBadgeField.layerOf(slot),
+              ),
+          ],
+        ),
       ),
     );
   }

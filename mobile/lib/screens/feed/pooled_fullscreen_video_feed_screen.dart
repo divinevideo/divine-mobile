@@ -1533,11 +1533,14 @@ class LoadingMorePill extends StatelessWidget {
                 spacing: 10,
                 children: [
                   // The label beside it already announces the wait.
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: ExcludeSemantics(
-                      child: BrandedLoadingIndicator(size: 16),
+                  TickerMode(
+                    enabled: isVisible,
+                    child: const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: ExcludeSemantics(
+                        child: BrandedLoadingIndicator(size: 16),
+                      ),
                     ),
                   ),
                   Text(

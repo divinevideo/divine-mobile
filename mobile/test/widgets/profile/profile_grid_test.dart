@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:cache_sync/cache_sync.dart';
@@ -36,10 +37,13 @@ import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_saved_grid.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
+import 'package:openvine/widgets/profile/profile_videos_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
+import 'package:openvine/widgets/user_avatar.dart';
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
+import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -171,6 +175,18 @@ void main() {
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
   group(ProfileGridView, () {
+    late Duration visibilityInterval;
+
+    setUp(() {
+      final visibility = VisibilityDetectorController.instance;
+      visibilityInterval = visibility.updateInterval;
+      visibility.updateInterval = Duration.zero;
+    });
+
+    tearDown(() {
+      VisibilityDetectorController.instance.updateInterval = visibilityInterval;
+    });
+
     late _MockLikesRepository likesRepository;
     late _MockRepostsRepository repostsRepository;
     late _MockVideosRepository videosRepository;
@@ -285,6 +301,8 @@ void main() {
       bool coveredByOpaqueRoute = false,
       bool useNestedNavigator = false,
       ValueListenable<bool>? tickersEnabled,
+      UserProfile? profile,
+      ProfileStats? profileStats,
     }) {
       final profileGrid = MultiBlocProvider(
         providers: [
@@ -299,6 +317,8 @@ void main() {
           videos: videos,
           isLoadingVideos: isLoadingVideos,
           scrollController: scrollController,
+          profile: profile,
+          profileStats: profileStats,
         ),
       );
       final grid = coveredByOpaqueRoute || useNestedNavigator
@@ -591,6 +611,87 @@ void main() {
         },
       );
     }
+
+    testWidgets('mutes a mounted grid after swiping to another profile tab', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject(isOwnProfile: false));
+      await tester.pumpAndSettle();
+      final videosGrid = tester.element(find.byType(ProfileVideosGrid));
+      final handle = KeepAliveHandle();
+      addTearDown(handle.dispose);
+      KeepAliveNotification(handle).dispatch(videosGrid);
+      expect(TickerMode.valuesOf(videosGrid).enabled, isTrue);
+
+      await tester.drag(find.byType(TabBarView), const Offset(-430, 0));
+      await tester.pumpAndSettle();
+
+      expect(videosGrid.mounted, isTrue);
+      expect(TickerMode.valuesOf(videosGrid).enabled, isFalse);
+
+      await tester.drag(find.byType(TabBarView), const Offset(430, 0));
+      await tester.pumpAndSettle();
+      expect(TickerMode.valuesOf(videosGrid).enabled, isTrue);
+    });
+
+    testWidgets('stops badge drift behind a root avatar lightbox', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          useNestedNavigator: true,
+          profile: UserProfile(
+            pubkey: userIdHex,
+            picture: 'https://example.com/avatar.jpg',
+            rawData: const {},
+            createdAt: DateTime.utc(2026),
+            eventId: 'e' * 64,
+          ),
+          profileStats: const ProfileStats(
+            pubkey: userIdHex,
+            followers: 3,
+            following: 5,
+          ),
+          additionalOverrides: [
+            profileAcceptedBadgesProvider(userIdHex).overrideWith(
+              (ref) async => [
+                ProfileBadgeViewData(
+                  badge: Nip58ProfileBadgeRef(
+                    definitionCoordinate: '30009:$userIdHex:synthetic',
+                    awardEventId: 'd' * 64,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+
+      final headerAvatar = find.descendant(
+        of: find.byType(ProfileHeaderWidget),
+        matching: find.byType(UserAvatar),
+      );
+      await tester.tap(headerAvatar);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      final lightboxAvatar = find.byWidgetPredicate(
+        (widget) => widget is UserAvatar && widget.size == 288,
+      );
+      expect(lightboxAvatar, findsOneWidget);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      await tester.tap(lightboxAvatar);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+      expect(lightboxAvatar, findsNothing);
+      expect(tester.binding.transientCallbackCount, greaterThan(0));
+    });
 
     testWidgets(
       'videos tab shows the skeleton grid while the cold feed load is in '

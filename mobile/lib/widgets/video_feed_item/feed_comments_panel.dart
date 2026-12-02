@@ -168,30 +168,33 @@ class _FeedCommentsPanelHostState extends State<FeedCommentsPanelHost>
               // state; the keyboard lets go of a field in it meanwhile.
               Offstage(
                 offstage: !available,
-                child: ExcludeFocus(
-                  excluding: !available,
-                  // Slides in from the trailing edge, the feed narrowing
-                  // beside it, and back out on close.
-                  child: SizeTransition(
-                    axis: Axis.horizontal,
-                    sizeFactor: _slideCurve,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: SizedBox(
-                      width: panelWidth,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: context.vineColors.surface,
-                          border: BorderDirectional(
-                            start: BorderSide(
-                              color: context.vineColors.surfaceContainer,
+                child: TickerMode(
+                  enabled: available,
+                  child: ExcludeFocus(
+                    excluding: !available,
+                    // Slides in from the trailing edge, the feed narrowing
+                    // beside it, and back out on close.
+                    child: SizeTransition(
+                      axis: Axis.horizontal,
+                      sizeFactor: _slideCurve,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SizedBox(
+                        width: panelWidth,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.vineColors.surface,
+                            border: BorderDirectional(
+                              start: BorderSide(
+                                color: context.vineColors.surfaceContainer,
+                              ),
                             ),
                           ),
-                        ),
-                        child: SafeArea(
-                          left: isRtl,
-                          right: !isRtl,
-                          bottom: false,
-                          child: widget.panelBuilder(shown, _cubit.dismiss),
+                          child: SafeArea(
+                            left: isRtl,
+                            right: !isRtl,
+                            bottom: false,
+                            child: widget.panelBuilder(shown, _cubit.dismiss),
+                          ),
                         ),
                       ),
                     ),
