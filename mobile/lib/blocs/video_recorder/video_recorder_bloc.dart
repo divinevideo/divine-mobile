@@ -2438,54 +2438,63 @@ class VideoRecorderBloc
     // zoom-in and zoom-out.
     final newZoom = state.baseZoomLevel * event.details.scale;
 
-    var clampedZoom = newZoom.clamp(
+    // The pinch target before the detent shapes it; the 1× snap is judged on
+    // this, so damping and the hold cannot hide where the fingers really are.
+    final rawZoom = newZoom.clamp(
       _cameraService.minZoomLevel,
       _cameraService.maxZoomLevel,
     );
+    var clampedZoom = rawZoom;
 
     final hasUltraWideRange =
         _cameraService.minZoomLevel < 1.0 && _cameraService.maxZoomLevel > 1.0;
 
-    if (hasUltraWideRange && !state.snappedTo1x) {
-      const gravityRadius = 0.15;
-      final distFrom1 = (clampedZoom - 1.0).abs();
-      if (distFrom1 < gravityRadius) {
-        final t = distFrom1 / gravityRadius;
-        final damped = t * t;
-        final direction = clampedZoom >= 1.0 ? 1.0 : -1.0;
-        clampedZoom = 1.0 + direction * gravityRadius * damped;
-      }
-    }
-
     const snapHoldMs = 350;
-    final crossedFrom = state.lastRawZoom;
+    // Raw distance from 1× inside which the detent engages and stays locked.
+    // The gravity well below eases the zoom to within 0.02 of 1× here, so
+    // engaging and releasing barely move the picture.
+    const snapCaptureRadius = 0.055;
+    const gravityRadius = 0.15;
     var snapped = state.snappedTo1x;
     DateTime? snapTime = state.snapTime;
 
     if (hasUltraWideRange) {
-      if (!snapped &&
-          (crossedFrom > 1.02 || crossedFrom < 0.98) &&
-          (clampedZoom - 1.0).abs() <= 0.02) {
-        snapped = true;
-        snapTime = DateTime.now();
-        clampedZoom = 1.0;
-        // Confirm the 1× detent engagement with a light tick.
-        unawaited(HapticService.snapFeedback());
+      final fromOffset = state.lastRawZoom - 1.0;
+      final toOffset = rawZoom - 1.0;
+      final insideDetent = toOffset.abs() <= snapCaptureRadius;
+      if (!snapped) {
+        // A fast pinch moves further per pointer update than the capture
+        // window is wide, so jumping across 1× counts as reaching it too.
+        final reachedDetent =
+            fromOffset.abs() > snapCaptureRadius &&
+            (insideDetent || fromOffset.sign != toOffset.sign);
+        if (reachedDetent) {
+          snapped = true;
+          snapTime = clock.now();
+          // Confirm the 1× detent engagement with a light tick.
+          unawaited(HapticService.snapFeedback());
+        }
+      } else if (!insideDetent) {
+        // Stay locked while the fingers are still inside the detent, so a
+        // slow pinch rests on exactly 1×. The hold keeps a fast pinch that
+        // overshot it on 1× for a beat before following the fingers again.
+        final elapsed = clock.now().difference(snapTime!).inMilliseconds;
+        if (elapsed >= snapHoldMs) snapped = false;
       }
 
+      final distFrom1 = toOffset.abs();
       if (snapped) {
-        final elapsed = DateTime.now().difference(snapTime!).inMilliseconds;
-        if (elapsed < snapHoldMs) {
-          clampedZoom = 1.0;
-        } else {
-          snapped = false;
-        }
+        clampedZoom = 1.0;
+      } else if (distFrom1 < gravityRadius) {
+        final t = distFrom1 / gravityRadius;
+        final direction = toOffset >= 0 ? 1.0 : -1.0;
+        clampedZoom = 1.0 + direction * gravityRadius * t * t;
       }
     }
 
     emit(
       state.copyWith(
-        lastRawZoom: clampedZoom,
+        lastRawZoom: rawZoom,
         snappedTo1x: snapped,
         snapTime: snapTime,
         showZoomIndicator: true,
