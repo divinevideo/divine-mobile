@@ -301,12 +301,42 @@ abstract class Relay {
     }
     final messagesToSend = List<List<dynamic>>.from(pendingMessages);
     pendingMessages.clear();
+    final priorSentEventIds = <String>{};
+
+    void requeueFailed(
+      List<dynamic> message, {
+      required String? eventId,
+      required bool recorded,
+    }) {
+      final reclaimed = !recorded || takeSentFrame(eventId!) != null;
+      if (!reclaimed) {
+        priorSentEventIds.add(eventId);
+        return;
+      }
+      if (_hasPendingAuthedEvent(eventId)) {
+        if (eventId != null) priorSentEventIds.add(eventId);
+        return;
+      }
+      if (eventId != null && priorSentEventIds.any(_hasPendingAuthedEvent)) {
+        var insertAt = 0;
+        while (insertAt < pendingAuthedMessages.length) {
+          final id = _extractEventId(pendingAuthedMessages[insertAt]);
+          if (id == null || !priorSentEventIds.contains(id)) break;
+          insertAt++;
+        }
+        pendingAuthedMessages.insert(insertAt, message);
+        priorSentEventIds.add(eventId);
+        return;
+      }
+      pendingMessages.add(message);
+    }
 
     for (var message in messagesToSend) {
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
-      final eventId = !relayStatus.authed ? _extractEventId(message) : null;
-      if (eventId != null) recordSentFrame(message);
+      final eventId = _extractEventId(message);
+      final recorded = !relayStatus.authed && eventId != null;
+      if (recorded) recordSentFrame(message);
       try {
         final result = await send(
           message,
@@ -314,21 +344,16 @@ abstract class Relay {
           skipReconnect: true,
         );
         if (!result) {
-          final reclaimed = eventId == null || takeSentFrame(eventId) != null;
-          if (reclaimed && !_hasPendingAuthedEvent(eventId)) {
-            pendingMessages.add(message);
-          }
+          requeueFailed(message, eventId: eventId, recorded: recorded);
           log("message send fail onConnected");
         } else {
+          if (eventId != null) priorSentEventIds.add(eventId);
           log(
             '[Relay] onConnected[${source ?? "unknown"}]: sent pending message type=${message.isNotEmpty ? message[0] : "unknown"}',
           );
         }
       } catch (e) {
-        final reclaimed = eventId == null || takeSentFrame(eventId) != null;
-        if (reclaimed && !_hasPendingAuthedEvent(eventId)) {
-          pendingMessages.add(message);
-        }
+        requeueFailed(message, eventId: eventId, recorded: recorded);
         log("message send exception onConnected");
         log('$e');
       }

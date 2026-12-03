@@ -1183,8 +1183,19 @@ class RelayPool {
         final priorSentIds = <String>{};
         void restoreTail(List<List<dynamic>> tail) {
           if (!identical(_relays[relay.url], relay) ||
-              relay.relayStatus.authed ||
               _authRejected.contains(relay.url)) {
+            return;
+          }
+          if (relay.relayStatus.authed) {
+            final existingPendingIds = <String>{
+              for (final frame in relay.pendingMessages)
+                if (_eventIdFromFrame(frame) case final id?) id,
+            };
+            for (final frame in tail) {
+              final id = _eventIdFromFrame(frame);
+              if (id != null && !existingPendingIds.add(id)) continue;
+              relay.pendingMessages.add(frame);
+            }
             return;
           }
           final existingIds = <String>{
@@ -1222,7 +1233,8 @@ class RelayPool {
               break;
             }
             final eventId = _eventIdFromFrame(frame);
-            if (!relay.relayStatus.authed && eventId != null) {
+            final recorded = !relay.relayStatus.authed && eventId != null;
+            if (recorded) {
               relay.recordSentFrame(frame);
             }
             var sent = false;
@@ -1244,7 +1256,7 @@ class RelayPool {
             }
             if (!sent) {
               final reclaimed =
-                  eventId == null || relay.takeSentFrame(eventId) != null;
+                  !recorded || relay.takeSentFrame(eventId) != null;
               if (!reclaimed) {
                 priorSentIds.add(eventId);
               }

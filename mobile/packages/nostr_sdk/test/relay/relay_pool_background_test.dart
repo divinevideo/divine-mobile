@@ -967,6 +967,76 @@ void main() {
     );
 
     test(
+      'preserves FIFO order when pendingMessages flush disconnects mid-send',
+      () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        final relay = _ControlledProbeRelay(
+          url,
+          factory,
+          pauseFirstEventSend: true,
+        );
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          (_) => relay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final firstId = '1' * 64;
+        final secondId = '2' * 64;
+        relay.pendingMessages.addAll([
+          [
+            'EVENT',
+            {'id': firstId},
+          ],
+          [
+            'EVENT',
+            {'id': secondId},
+          ],
+        ]);
+
+        expect(await pool.add(relay, autoSubscribe: true), isTrue);
+        await relay.firstEventSendStarted.future;
+
+        // Disconnect while E1 is mid-send in _flushPendingMessages:
+        // _prependRetainedAuthFrames moves E1 to pendingAuthedMessages.
+        await relay.disconnect();
+        await pumpEventQueue();
+
+        // Resuming E1 returns false, then iteration 1 fails E2 on the closed
+        // socket; E2 must follow E1 in pendingAuthedMessages instead of
+        // jumping ahead in pendingMessages.
+        relay.firstEventSendResult.complete(false);
+        await pumpEventQueue();
+
+        expect(relay.pendingMessages, isEmpty);
+        expect(
+          relay.pendingAuthedMessages
+              .map((frame) => (frame[1] as Map<String, dynamic>)['id'])
+              .toList(),
+          [firstId, secondId],
+        );
+
+        // Reconnect delivers E1 first, then E2 in exact FIFO order.
+        pool.reconnect();
+        await pumpEventQueue();
+        final secondChannel = factory.lastChannel!;
+        List<String> sentEventIds() => secondChannel.sentMessages
+            .map((raw) => jsonDecode(raw) as List<dynamic>)
+            .where((frame) => frame.first == 'EVENT')
+            .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+            .toList();
+
+        expect(sentEventIds(), [firstId]);
+        secondChannel.simulateMessage(jsonEncode(['OK', firstId, true, '']));
+        await pumpEventQueue();
+        expect(sentEventIds(), [firstId, secondId]);
+        expect(relay.pendingAuthedMessages, isEmpty);
+      },
+    );
+
+    test(
       'resets the pending-AUTH drain deadline across an in-place reconnect',
       () async {
         const url = 'wss://spare.example.com';
