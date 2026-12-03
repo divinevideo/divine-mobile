@@ -5914,6 +5914,27 @@ void main() {
       expect(container.read(videoEditorProvider).seriesSelection, created);
     });
 
+    test('trying again after it was not created asks again', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final failed = notifier.createRequestedSeries();
+      creation.complete(null);
+      await expectLater(
+        failed,
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+
+      creation = Completer();
+      final retry = notifier.createRequestedSeries();
+      creation.complete(created);
+      await retry;
+
+      expect(requests, [requested, requested]);
+      expect(container.read(videoEditorProvider).seriesSelection, created);
+    });
+
     test('creates nothing for an existing series or for none', () async {
       final container = await containerFor();
       final notifier = container.read(videoEditorProvider.notifier);
