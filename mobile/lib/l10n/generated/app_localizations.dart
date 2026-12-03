@@ -16377,6 +16377,12 @@ abstract class AppLocalizations {
   /// **'Fisheye'**
   String get videoEditorEffectFisheye;
 
+  /// Name of a video effect: the middle of the picture is pulled inward, the opposite of the Fisheye effect, as if the picture were pinched.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinch'**
+  String get videoEditorEffectPinch;
+
   /// Name of a video effect: clear glass drops drift over the picture, bend it at their edges and flow into each other when they meet.
   ///
   /// In en, this message translates to:
@@ -16622,6 +16628,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spiral Tunnel'**
   String get videoEditorEffectSpiralTunnel;
+
+  /// Name of a video effect: the picture shimmers and wobbles as air does over hot asphalt on a summer day, most at the bottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Heat Haze'**
+  String get videoEditorEffectHeatHaze;
+
+  /// Name of a video effect: the picture breaks into shards, as if seen through a shattered pane of glass, each shard slightly shifted and tilted, with bright cracks between them.
+  ///
+  /// In en, this message translates to:
+  /// **'Shattered Glass'**
+  String get videoEditorEffectShatteredGlass;
 
   /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
   ///

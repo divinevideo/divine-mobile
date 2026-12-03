@@ -9731,6 +9731,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Mắt cá';
 
   @override
+  String get videoEditorEffectPinch => 'Bóp';
+
+  @override
   String get videoEditorEffectDrops => 'Giọt nước';
 
   @override
@@ -9852,6 +9855,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Đường hầm xoắn ốc';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Hơi nóng';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Kính vỡ';
 
   @override
   String get videoEditorEffectEightBit => '8-bit';

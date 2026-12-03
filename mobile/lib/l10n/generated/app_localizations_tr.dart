@@ -9696,6 +9696,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Balık Gözü';
 
   @override
+  String get videoEditorEffectPinch => 'Sıkıştırma';
+
+  @override
   String get videoEditorEffectDrops => 'Damlalar';
 
   @override
@@ -9817,6 +9820,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Spiral Tünel';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Isı Dalgalanması';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Kırık Cam';
 
   @override
   String get videoEditorEffectEightBit => '8-Bit';

@@ -3,7 +3,6 @@
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -21,52 +20,29 @@ void main() {
     // A slider's emoji loads the sticker emoji font, which outlives the test.
     tearDown(resetStickerEmojiFontForTesting);
 
-    Future<List<Object?>> pump(
+    Future<List<SocialStickerKind>> pump(
       WidgetTester tester, {
       bool hasInteractiveCard = false,
       bool canAskQuestion = true,
       bool canPlanEvent = true,
     }) async {
-      final popped = <Object?>[];
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, _) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () async =>
-                      popped.add(await context.push<Object>('/row')),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-            routes: [
-              GoRoute(
-                path: 'row',
-                builder: (_, _) => Scaffold(
-                  body: InteractiveStickerKindRow(
-                    hasInteractiveCard: hasInteractiveCard,
-                    canAskQuestion: canAskQuestion,
-                    canPlanEvent: canPlanEvent,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
+      final selected = <SocialStickerKind>[];
       await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: InteractiveStickerKindRow(
+              hasInteractiveCard: hasInteractiveCard,
+              canAskQuestion: canAskQuestion,
+              canPlanEvent: canPlanEvent,
+              onSelected: selected.add,
+            ),
+          ),
         ),
       );
-      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      return popped;
+      return selected;
     }
 
     group('renders', () {
@@ -205,8 +181,8 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('a tap on the question pops its kind', (tester) async {
-        final popped = await pump(tester);
+      testWidgets('a tap on the question hands on its kind', (tester) async {
+        final selected = await pump(tester);
 
         final question = find.text(l10n.videoEditorSocialStickerQuestion);
         await tester.scrollUntilVisible(
@@ -218,7 +194,7 @@ void main() {
         await tester.tap(question);
         await tester.pumpAndSettle();
 
-        expect(popped, equals([SocialStickerKind.question]));
+        expect(selected, equals([SocialStickerKind.question]));
       });
     });
   });
@@ -226,41 +202,19 @@ void main() {
   group(SocialStickerKindRow, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
 
-    Future<List<Object?>> pump(WidgetTester tester) async {
-      final popped = <Object?>[];
-      final router = GoRouter(
-        routes: [
-          GoRoute(
-            path: '/',
-            builder: (context, _) => Scaffold(
-              body: Center(
-                child: TextButton(
-                  onPressed: () async =>
-                      popped.add(await context.push<Object>('/row')),
-                  child: const Text('open'),
-                ),
-              ),
-            ),
-            routes: [
-              GoRoute(
-                path: 'row',
-                builder: (_, _) => const Scaffold(body: SocialStickerKindRow()),
-              ),
-            ],
-          ),
-        ],
-      );
-      addTearDown(router.dispose);
+    Future<List<SocialStickerKind>> pump(WidgetTester tester) async {
+      final selected = <SocialStickerKind>[];
       await tester.pumpWidget(
-        MaterialApp.router(
-          routerConfig: router,
+        MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SocialStickerKindRow(onSelected: selected.add),
+          ),
         ),
       );
-      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      return popped;
+      return selected;
     }
 
     group('renders', () {
@@ -295,8 +249,8 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('a tap on the crew pops its kind', (tester) async {
-        final popped = await pump(tester);
+      testWidgets('a tap on the crew hands on its kind', (tester) async {
+        final selected = await pump(tester);
         final crew = find.text(l10n.videoEditorSocialStickerCrew);
         await scrollUntilTappable(
           tester,
@@ -308,7 +262,7 @@ void main() {
         await tester.tap(crew);
         await tester.pumpAndSettle();
 
-        expect(popped, equals([SocialStickerKind.crew]));
+        expect(selected, equals([SocialStickerKind.crew]));
       });
     });
   });

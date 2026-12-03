@@ -9321,6 +9321,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectFisheye => '피시아이';
 
   @override
+  String get videoEditorEffectPinch => '핀치';
+
+  @override
   String get videoEditorEffectDrops => '물방울';
 
   @override
@@ -9442,6 +9445,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => '나선 터널';
+
+  @override
+  String get videoEditorEffectHeatHaze => '아지랑이';
+
+  @override
+  String get videoEditorEffectShatteredGlass => '깨진 유리';
 
   @override
   String get videoEditorEffectEightBit => '8비트';
