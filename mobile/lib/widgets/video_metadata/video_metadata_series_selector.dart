@@ -23,18 +23,22 @@ class VideoMetadataSeriesSelector extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Watching the lists also keeps them loaded while the post is written,
     // so a series is ready to add the post to once it goes out.
-    final listsReady = ref.watch(
+    ref.watch(
       curatedListsStateProvider.select(
         (lists) => lists.hasValue && !lists.isLoading && !lists.hasError,
       ),
     );
     final session = ref.watch(curatedListEditorSessionProvider);
-    final service = listsReady ? session.service : null;
+    // Keyed on the account's service, not on its lists being loaded: the
+    // cubit follows the service as they load, and a new cubit would close
+    // the one an open sheet is using.
+    final service = session.service;
+    final owner = session.currentOwnerPubkey;
     return BlocProvider<VideoSeriesPickerCubit>(
-      key: ValueKey(service),
+      key: ValueKey((service, owner)),
       create: (_) => VideoSeriesPickerCubit(
         service: service,
-        ownerPubkey: session.currentOwnerPubkey,
+        ownerPubkey: owner,
       ),
       child: const _SeriesTile(),
     );

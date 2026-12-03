@@ -1,6 +1,8 @@
 // ABOUTME: Tests a new post's Series field and the sheet it opens: picking
 // ABOUTME: one of the creator's series, no series, or naming a new one.
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,15 +26,21 @@ class _MockCuratedListService extends Mock implements CuratedListService {}
 
 /// Hands out [service] as the account's loaded list service.
 class _ListsState extends CuratedListsState {
-  _ListsState(this.currentService);
+  _ListsState(this.currentService, {this.loaded});
 
   final CuratedListService currentService;
+
+  /// Holds the lists loading until it completes.
+  final Future<void>? loaded;
 
   @override
   CuratedListService get service => currentService;
 
   @override
-  Future<List<CuratedList>> build() async => const [];
+  Future<List<CuratedList>> build() async {
+    await loaded;
+    return const [];
+  }
 }
 
 /// Keeps the editor's series as the field sets it.
@@ -70,6 +78,7 @@ void main() {
 
   late _MockCuratedListService service;
   late List<CuratedList> lists;
+  late List<VoidCallback> listeners;
 
   setUp(() {
     service = _MockCuratedListService();
@@ -79,7 +88,10 @@ void main() {
     ];
     when(() => service.isCurrentSession).thenReturn(true);
     when(() => service.myLists).thenAnswer((_) => lists);
-    when(() => service.addListener(any())).thenAnswer((_) {});
+    listeners = [];
+    when(() => service.addListener(any())).thenAnswer((invocation) {
+      listeners.add(invocation.positionalArguments.single as VoidCallback);
+    });
     when(() => service.removeListener(any())).thenAnswer((_) {});
   });
 
@@ -87,6 +99,7 @@ void main() {
     WidgetTester tester, {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
+    Future<void>? listsLoaded,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -96,7 +109,9 @@ void main() {
           authServiceProvider.overrideWithValue(
             createMockAuthService(currentPublicKeyHex: owner),
           ),
-          curatedListsStateProvider.overrideWith(() => _ListsState(service)),
+          curatedListsStateProvider.overrideWith(
+            () => _ListsState(service, loaded: listsLoaded),
+          ),
           myListsWithThumbnailsProvider.overrideWith(
             (ref) async => const <CuratedList>[],
           ),
@@ -241,6 +256,35 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(seriesOf(container), isNull);
+      });
+
+      testWidgets('keeps the open sheet working when the lists load', (
+        tester,
+      ) async {
+        final loaded = Completer<void>();
+        lists = [];
+        final container = await pumpField(
+          tester,
+          listsLoaded: loaded.future,
+        );
+        await openSheet(tester);
+
+        lists = [series('thoughts', 'Shower thoughts', episodes: 31)];
+        loaded.complete();
+        for (final listener in listeners) {
+          listener();
+        }
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          seriesOf(container),
+          ExistingVideoSeries('30005:$owner:thoughts', name: 'Shower thoughts'),
+        );
       });
 
       testWidgets('leaves the post as it was when closed', (tester) async {
