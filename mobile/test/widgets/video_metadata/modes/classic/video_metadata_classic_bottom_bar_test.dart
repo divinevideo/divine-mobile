@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
@@ -204,7 +205,7 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
     });
 
-    testWidgets('a second tap while the post is going out does nothing', (
+    testWidgets('Done shows progress and disables taps while posting', (
       tester,
     ) async {
       final steps = <String>[];
@@ -250,14 +251,35 @@ void main() {
       );
 
       final done = find.text(l10n.videoMetadataClassicDoneButton);
+      final postButton = find.bySemanticsIdentifier('post_button');
+      final spinner = find.byType(DivineCircularProgressIndicator);
+      final idle = tester.getSemantics(postButton).getSemanticsData();
+      expect(spinner, findsNothing);
+      expect(idle.hint, l10n.videoMetadataPublishVideoHint);
+      expect(idle.hasAction(SemanticsAction.tap), isTrue);
+
       await tester.tap(done);
       await tester.pump();
-      await tester.tap(done);
+
+      expect(steps, ['series']);
+      expect(spinner, findsOneWidget);
+      final posting = tester.getSemantics(postButton).getSemanticsData();
+      expect(posting.hint, l10n.videoMetadataPostingVideoHint);
+      expect(posting.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(posting.hasAction(SemanticsAction.tap), isFalse);
+
+      await tester.tap(done, warnIfMissed: false);
       await tester.pump();
+      expect(steps, ['series']);
+
       creation.complete();
       await tester.pumpAndSettle();
 
       expect(steps, ['series', 'gallery', 'post']);
+      expect(spinner, findsNothing);
+      final completed = tester.getSemantics(postButton).getSemanticsData();
+      expect(completed.hint, l10n.videoMetadataPublishVideoHint);
+      expect(completed.hasAction(SemanticsAction.tap), isTrue);
     });
 
     testWidgets('explains why an episode cannot have a post time', (
@@ -414,74 +436,6 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('shows loading state and disables taps while posting', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      var postVideoCalled = false;
-      final postingState = VideoEditorProviderState(
-        title: 'Test Video',
-        isPosting: true,
-        finalRenderedClip: DivineVideoClip(
-          id: 'test-clip',
-          video: EditorVideo.file('test.mp4'),
-          duration: const Duration(seconds: 10),
-          recordedAt: DateTime.now(),
-          targetAspectRatio: models.AspectRatio.square,
-          originalAspectRatio: 9 / 16,
-        ),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            videoEditorProvider.overrideWith(
-              () => _MockVideoEditorNotifier(
-                postingState,
-                onPostVideo: () => postVideoCalled = true,
-              ),
-            ),
-            gallerySaveServiceProvider.overrideWith(
-              (ref) => mockGallerySaveService,
-            ),
-          ],
-          child: const MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(body: VideoMetadataClassicBottomBar()),
-          ),
-        ),
-      );
-
-      final button = tester.widget<DivineButton>(find.byType(DivineButton));
-      expect(button.isLoading, isTrue);
-      expect(button.onPressed, isNull);
-
-      final animatedOpacity = tester.widget<AnimatedOpacity>(
-        find.byType(AnimatedOpacity).first,
-      );
-      expect(animatedOpacity.opacity, equals(1.0));
-
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      final semantics = tester.widget<Semantics>(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.identifier == 'post_button',
-        ),
-      );
-      expect(semantics.properties.enabled, isFalse);
-      expect(semantics.properties.onTap, isNull);
-      expect(
-        semantics.properties.hint,
-        equals(l10n.videoMetadataPostingVideoHint),
-      );
-
-      await tester.tap(find.byType(DivineButton), warnIfMissed: false);
-      await tester.pump();
-      expect(postVideoCalled, isFalse);
-
-      handle.dispose();
-    });
-
     testWidgets('uses not-ready semantics hint when metadata is invalid', (
       tester,
     ) async {
@@ -497,16 +451,12 @@ void main() {
       );
 
       final l10n = lookupAppLocalizations(const Locale('en'));
-      final semantics = tester.widget<Semantics>(
-        find.byWidgetPredicate(
-          (w) => w is Semantics && w.properties.identifier == 'post_button',
-        ),
-      );
-      expect(semantics.properties.enabled, isFalse);
-      expect(
-        semantics.properties.hint,
-        equals(l10n.videoMetadataFormNotReadyHint),
-      );
+      final semantics = tester
+          .getSemantics(find.bySemanticsIdentifier('post_button'))
+          .getSemanticsData();
+      expect(semantics.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(semantics.hasAction(SemanticsAction.tap), isFalse);
+      expect(semantics.hint, l10n.videoMetadataFormNotReadyHint);
     });
   });
 }
