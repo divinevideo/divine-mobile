@@ -187,6 +187,9 @@ class VideoEditorRenderService {
   /// the default moment when none is given. The output stops at
   /// [maxOutputDuration], one video's longest or a 60s recording's minute.
   ///
+  /// The output stops at [maxOutputDuration]: one video's
+  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+  ///
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.
   ///
@@ -208,6 +211,7 @@ class VideoEditorRenderService {
     VideoGenerationRecorder? recorder,
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,
     double? maxLoudness = VideoEditorConstants.maxExportLoudness,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -218,6 +222,7 @@ class VideoEditorRenderService {
       recorder: recorder,
       maxOutputDuration: maxOutputDuration,
       maxLoudness: maxLoudness,
+      maxOutputDuration: maxOutputDuration,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
