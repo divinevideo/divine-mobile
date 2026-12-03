@@ -800,6 +800,77 @@ void main() {
     );
 
     test(
+      'keeps a foreground lookup resolving across a same-account readiness '
+      'rebuild',
+      () async {
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        final follows = _MockFollowRepository();
+        final followingController = StreamController<List<String>>.broadcast();
+        addTearDown(followingController.close);
+        when(() => follows.isInitialized).thenReturn(false);
+        when(follows.initialize).thenAnswer((_) => Completer<void>().future);
+        when(() => follows.followingPubkeys).thenReturn(const <String>[]);
+        when(
+          () => follows.followingStream,
+        ).thenAnswer((_) => followingController.stream);
+
+        final container = createContainer(
+          readiness: const NostrSessionReadiness.identityKnown(
+            pubkey: testPubkey,
+          ),
+          followRepository: follows,
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(dmRepositoryProvider);
+
+        final emissions = <DmWrapLookup>[];
+        final subscription = repository
+            .watchWrapLookup(
+              ownerPubkey: testPubkey,
+              giftWrapId: 'rebuild-wrap',
+            )
+            .listen(emissions.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(emissions.last, isA<DmWrapPending>());
+
+        // Readiness for the same account rebuilds the DM provider while the
+        // foreground lookup is still subscribed to the first repository.
+        container
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            );
+        expect(container.read(dmRepositoryProvider), isNot(same(repository)));
+
+        followingController.add(const <String>[]);
+        await database.conversationsDao.upsertConversation(
+          id: 'rebuild-room',
+          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'rebuild-rumor',
+          conversationId: 'rebuild-room',
+          senderPubkey: _ordinaryPeerPubkey,
+          content: 'Request delivered after readiness',
+          createdAt: 100,
+          giftWrapId: 'rebuild-wrap',
+          ownerPubkey: testPubkey,
+        );
+        await pumpEventQueue();
+
+        expect(emissions.last, isA<DmWrapFound>());
+        expect((emissions.last as DmWrapFound).isRequest, isTrue);
+      },
+    );
+
+    test(
       "resolves a wrap for the signed-in account while the client's key "
       'cache is still empty',
       () async {

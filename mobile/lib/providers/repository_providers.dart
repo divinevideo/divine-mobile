@@ -1204,11 +1204,13 @@ DmRepository dmRepository(Ref ref) {
         follows.followingStream.startWith(initialFollowing),
         (_, following) {
           final hidden = blocks.dmHiddenPubkeysForAccount(owner);
-          // A replaced repository's Ref can no longer read the session, so its
-          // audience stays pending.
+          // A readiness rebuild can retire this repository while a foreground
+          // lookup still needs the current account's audience, so read the
+          // session through the container rather than the retired Ref.
+          final container = ref.container;
           if (hidden == null ||
-              !ref.mounted ||
-              ref.read(nostrSessionProvider).signedInPubkey != owner) {
+              !container.exists(nostrSessionProvider) ||
+              container.read(nostrSessionProvider).signedInPubkey != owner) {
             return null;
           }
           return (
