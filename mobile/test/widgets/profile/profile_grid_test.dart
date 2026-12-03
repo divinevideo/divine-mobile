@@ -31,6 +31,7 @@ import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
@@ -73,8 +74,13 @@ class _GatedCacheDao implements CacheDao {
 
   Completer<void>? writeGate;
 
+  /// Every key read or written, so a test can see which account an entry
+  /// belonged to.
+  final touchedKeys = <String>[];
+
   @override
   Future<CacheEntry?> readEntry(String key) async {
+    touchedKeys.add(key);
     final payload = _store[key];
     return payload == null
         ? null
@@ -87,6 +93,7 @@ class _GatedCacheDao implements CacheDao {
     required String payload,
     Duration? ttl,
   }) async {
+    touchedKeys.add(key);
     await writeGate?.future;
     _store[key] = payload;
   }
@@ -303,6 +310,7 @@ void main() {
       ValueListenable<bool>? tickersEnabled,
       UserProfile? profile,
       ProfileStats? profileStats,
+      NostrSessionReadiness? nostrSession,
     }) {
       final profileGrid = MultiBlocProvider(
         providers: [
@@ -358,6 +366,12 @@ void main() {
                 ),
         ),
         mockNostrService: nostrClient,
+        nostrSession: nostrSession,
+        // A known identity hands out the real profile reader, which opens a
+        // live Drift query this test never closes.
+        mockProfileRepository: nostrSession == null
+            ? null
+            : createMockProfileRepository(),
         mockAuthService: mockAuthService,
         additionalOverrides: [
           likesRepositoryProvider.overrideWithValue(likesRepository),
@@ -758,7 +772,16 @@ void main() {
           likesRepository.syncUserReactions,
         ).thenAnswer((_) async => const LikesSyncResult.empty());
 
-        await tester.pumpWidget(buildSubject(isOwnProfile: true));
+        // Signed in as the profile's owner, so Liked syncs the viewer's own
+        // reactions.
+        await tester.pumpWidget(
+          buildSubject(
+            isOwnProfile: true,
+            nostrSession: const NostrSessionReadiness.identityKnown(
+              pubkey: userIdHex,
+            ),
+          ),
+        );
         await tester.pump();
 
         // View Liked so it joins the set of tabs a refresh re-syncs, and let
@@ -1244,11 +1267,15 @@ void main() {
       );
     }
 
+    /// Signed in as the profile's owner: Bookmarks is the viewer's own list.
+    const ownerSession = NostrSessionReadiness.identityKnown(pubkey: userIdHex);
+
     Future<void> openBookmarksTab(WidgetTester tester) async {
       await tester.pumpWidget(
         buildSubject(
           isOwnProfile: true,
           bookmarksRepository: bookmarksRepository,
+          nostrSession: ownerSession,
         ),
       );
       await tester.pump();
@@ -1257,6 +1284,44 @@ void main() {
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'own profile with nobody signed in reads no cache entry owned by no '
+      'account',
+      (tester) async {
+        stubBookmarks();
+        when(
+          likesRepository.getOrderedLikedEventIds,
+        ).thenAnswer((_) async => const <String>[]);
+        when(
+          likesRepository.syncUserReactions,
+        ).thenAnswer((_) async => const LikesSyncResult.empty());
+
+        await tester.pumpWidget(
+          buildSubject(
+            isOwnProfile: true,
+            bookmarksRepository: bookmarksRepository,
+            nostrSession: const NostrSessionReadiness.signedOut(),
+          ),
+        );
+        await tester.pump();
+        // Each viewer-scoped tab syncs on first view.
+        for (final tab in [
+          SemanticIds.profileLikedTab,
+          SemanticIds.profileRepostsTab,
+          SemanticIds.profileBookmarksTab,
+        ]) {
+          await tester.tap(find.bySemanticsIdentifier(tab));
+          await tester.pumpAndSettle();
+        }
+
+        // A ':'-prefixed key would share a cache entry across sessions.
+        expect(
+          cacheDao.touchedKeys.where((key) => key.startsWith(':')),
+          isEmpty,
+        );
+      },
+    );
 
     testWidgets('Bookmarks tab renders the saved grid with its empty state', (
       tester,
@@ -1306,6 +1371,7 @@ void main() {
         buildSubject(
           isOwnProfile: true,
           bookmarksRepository: bookmarksRepository,
+          nostrSession: ownerSession,
         ),
       );
       await tester.pumpAndSettle();
@@ -1895,11 +1961,16 @@ void main() {
       when(likesRepository.syncUserReactions).thenAnswer((_) => likes.future);
       final scrollController = ScrollController();
       addTearDown(scrollController.dispose);
+      // Signed in as the viewed account, so Liked waits on the viewer's own
+      // reactions sync.
       await tester.pumpWidget(
         buildSubject(
           isOwnProfile: false,
           videos: videos(30),
           scrollController: scrollController,
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: userIdHex,
+          ),
         ),
       );
       await tester.pumpAndSettle();

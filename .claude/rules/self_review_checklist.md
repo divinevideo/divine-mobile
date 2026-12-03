@@ -220,6 +220,14 @@ State management:
   child via `BlocProvider`-keyed-on-identity (the existing rule
   then covers the parent). See
   [`state_management.md`](state_management.md#stateful-widgets-that-hold-the-captured-dep-bloc-directly).
+- [ ] "Is this mine" is decided from
+  `ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))`, never
+  from `NostrClient.publicKey` read through `nostrServiceProvider`: that
+  cache is `''` until the client's key refresh and filling it rebuilds
+  nothing. A repository resolves its owner with `resolvePublicKey()` at use.
+  Guarded by `check_nostr_client_public_key_reads.sh` (#8321); a new read is
+  fixed, not baselined. See
+  [`state_management.md`](state_management.md#is-this-mine-comes-from-the-session-not-the-client).
 - [ ] Anything that signs or publishes through the app-wide `NostrClient`
   waits on `nostrSessionProvider` reaching `nostrReady`; relay-free
   signing such as REST NIP-98 watches a signer-capability signal such as

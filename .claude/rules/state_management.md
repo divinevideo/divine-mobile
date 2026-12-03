@@ -57,6 +57,43 @@ stale and are fine either way. #6977 is the worked example: the invites
 screen asked at `authenticated`, got "cannot sign", and never heard the
 correction 21ms later.
 
+### "Is this mine" comes from the session, not the client
+
+`NostrClient.publicKey` is a cache. It is `''` from the moment the client is
+created until the client's key refresh, and filling it notifies nobody, so
+nothing that read it rebuilds. A widget `build`, an `initState`, a provider
+body or a `BlocProvider` key that reads it through `nostrServiceProvider` in
+that window decides "not mine" and keeps that answer, with no error and no
+log: the owner of a video silently lost its edit and delete actions (#8320,
+#8321).
+
+- **Readers** decide ownership from the session:
+  `ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))`.
+  `signedInPubkey` is set as soon as the identity is known and is `null`
+  when signed out or tearing down; selecting it rebuilds on every change.
+- **Repositories** resolve the owner at use with
+  `await nostrClient.resolvePublicKey()`, which asks the signer again on a
+  cache miss instead of trusting the empty cache.
+
+Guarded by `mobile/scripts/check_nostr_client_public_key_reads.sh` over
+`mobile/lib`; `lib/providers/nostr_client_provider.dart`, which owns both
+providers, is exempt. Its baseline,
+`mobile/scripts/baseline/nostr_client_public_key_reads.txt`, may only shrink.
+It holds the collab-room call file under the LiveKit/live-room hold in
+`AGENTS.md`. The detector
+(`mobile/scripts/lib/nostr_client_public_key_read_detector.dart`, pinned by
+`mobile/test/tools/nostr_client_public_key_read_detector_test.dart`) is a
+Dart AST because the client usually reaches the read through a local, a field,
+a getter or a `select` / `listen` parameter rather than the provider call
+itself. List sites with:
+
+```bash
+cd mobile && dart run scripts/lib/nostr_client_public_key_read_detector.dart lib --path-prefix . --detail
+```
+
+A new read is fixed, not baselined. When the held file is converted, lock the
+removal with `UPDATE_BASELINE=1 bash mobile/scripts/check_nostr_client_public_key_reads.sh`.
+
 ## Allowed / Disallowed Patterns
 
 | Pattern | Verdict |

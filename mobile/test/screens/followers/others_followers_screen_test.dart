@@ -4,12 +4,14 @@
 import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/followers/others_followers_screen.dart';
 import 'package:openvine/widgets/user_profile_tile.dart';
 
@@ -113,6 +115,9 @@ void main() {
             displayName: 'Alice',
           ),
           mockProfileRepository: createMockProfileRepository(),
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: currentUserPubkey,
+          ),
           mockNostrService: mockNostrClient,
           mockFollowRepository: mockFollowRepository,
           additionalOverrides: [
@@ -127,6 +132,71 @@ void main() {
 
       expect(find.byType(UserProfileTile), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+    });
+
+    testWidgets("hides the viewer's own row once the session learns who the "
+        'viewer is', (tester) async {
+      // The viewer does not follow the target, so a follower row for the
+      // viewer is stale and hidden (filterOtherFollowerPubkeys).
+      when(
+        () => mockFollowRepository.watchOthersFollowersCached(
+          targetPubkey,
+          forceRefresh: any(named: 'forceRefresh'),
+        ),
+      ).thenAnswer(
+        (_) => Stream.value(
+          const CacheResult.live(
+            FollowersSnapshot(
+              pubkeys: [followerPubkey, currentUserPubkey],
+              count: 2,
+            ),
+          ),
+        ),
+      );
+      final viewerRow = find.byWidgetPredicate(
+        (w) => w is UserProfileTile && w.pubkey == currentUserPubkey,
+      );
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: const OthersFollowersScreen(
+            pubkey: targetPubkey,
+            displayName: 'Alice',
+          ),
+          mockProfileRepository: createMockProfileRepository(),
+          nostrSession: const NostrSessionReadiness.signedOut(),
+          mockNostrService: mockNostrClient,
+          mockFollowRepository: mockFollowRepository,
+          additionalOverrides: [
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              mockBlocklistRepository,
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      // With nobody signed in there is no viewer to hide.
+      expect(viewerRow, findsOneWidget);
+
+      ProviderScope.containerOf(
+            tester.element(find.byType(OthersFollowersScreen)),
+          )
+          .read(nostrSessionProvider.notifier)
+          .update(
+            const NostrSessionReadiness.identityKnown(
+              pubkey: currentUserPubkey,
+            ),
+          );
+      await tester.pump();
+      await tester.pump();
+
+      expect(viewerRow, findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is UserProfileTile && w.pubkey == followerPubkey,
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('tapping Follow on a row follows it, never unfollows it', (
@@ -156,6 +226,9 @@ void main() {
             displayName: 'Alice',
           ),
           mockProfileRepository: createMockProfileRepository(),
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: currentUserPubkey,
+          ),
           mockNostrService: mockNostrClient,
           mockFollowRepository: mockFollowRepository,
           additionalOverrides: [

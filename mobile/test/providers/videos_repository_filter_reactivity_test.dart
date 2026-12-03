@@ -18,6 +18,7 @@ import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
@@ -25,6 +26,8 @@ import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
 
 class _MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 
@@ -76,6 +79,8 @@ class _StaticDivineHostFilterVersion extends DivineHostFilterVersion {
   @override
   int build() => 0;
 }
+
+class _MockAuthService extends Mock implements AuthService {}
 
 void main() {
   setUpAll(() {
@@ -238,14 +243,21 @@ void main() {
         });
         when(() => storage.getEventsByIds(any()))
             .thenAnswer((_) async => [event]);
-        var viewer = 'a' * 64;
-        when(() => mockNostrClient.publicKey).thenAnswer((_) => viewer);
+        final owner = 'a' * 64;
+        // The client's key cache stays '' until its key refresh (#8321); the
+        // session knows the signed-in account from the start.
+        when(() => mockNostrClient.publicKey).thenReturn('');
         final container = ProviderContainer(
           overrides: [
             appVersionProvider.overrideWithValue('test'),
             videoLocalStorageProvider.overrideWithValue(storage),
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             nostrServiceProvider.overrideWithValue(mockNostrClient),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.identityKnown(pubkey: owner),
+              ),
+            ),
             contentFilterServiceProvider.overrideWithValue(mockContentFilter),
             feedAspectRatioPreferenceServiceProvider.overrideWithValue(
               mockAspectRatio,
@@ -263,7 +275,7 @@ void main() {
         addTearDown(container.dispose);
         final video = VideoEvent(
           id: 'c' * 64,
-          pubkey: viewer,
+          pubkey: owner,
           createdAt: 1770000000,
           timestamp: DateTime.utc(2026),
           content: '',
@@ -276,12 +288,84 @@ void main() {
         final route = await repository.lookupVideoForRouteId(video.id);
         expect(route, isA<VideoRouteFound>());
         expect((route as VideoRouteFound).video.id, video.id);
-        viewer = 'b' * 64;
+        final session = container.read(nostrSessionProvider.notifier);
+        session.update(NostrSessionReadiness.identityKnown(pubkey: 'e' * 64));
+        expect(
+          identical(container.read(videosRepositoryProvider), repository),
+          isTrue,
+        );
         expect(repository.applyContentPreferences([video]), isEmpty);
         expect(service.shouldHideVideo(video), isTrue);
-        viewer = '';
+        session.update(const NostrSessionReadiness.signedOut());
         expect(repository.applyContentPreferences([video]), isEmpty);
         expect(service.shouldHideVideo(video), isTrue);
+      },
+    );
+
+    test(
+      'an instance kept after the provider rebuilt still exempts the '
+      "owner's off-host media",
+      () {
+        final host = _MockDivineHostFilterService();
+        when(() => host.showDivineHostedOnly).thenReturn(true);
+        final provenance = _MockProvenanceFilter();
+        when(() => provenance.showVerifiedOnly).thenReturn(false);
+        final owner = 'a' * 64;
+        when(() => mockNostrClient.publicKey).thenReturn('');
+        final auth = _MockAuthService();
+        when(() => auth.currentPublicKeyHex).thenReturn(owner);
+        when(() => auth.authState).thenReturn(AuthState.authenticated);
+        when(
+          () => auth.authStateStream,
+        ).thenAnswer((_) => const Stream<AuthState>.empty());
+        final container = ProviderContainer(
+          overrides: [
+            appVersionProvider.overrideWithValue('test'),
+            videoLocalStorageProvider.overrideWithValue(
+              _MockVideoLocalStorage(),
+            ),
+            sharedPreferencesProvider.overrideWithValue(mockPrefs),
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+            authServiceProvider.overrideWithValue(auth),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.identityKnown(pubkey: owner),
+              ),
+            ),
+            contentFilterServiceProvider.overrideWithValue(mockContentFilter),
+            feedAspectRatioPreferenceServiceProvider.overrideWithValue(
+              mockAspectRatio,
+            ),
+            contentFilterVersionProvider.overrideWith(
+              _StaticContentFilterVersion.new,
+            ),
+            divineHostFilterVersionProvider.overrideWith(
+              _StaticDivineHostFilterVersion.new,
+            ),
+            divineHostFilterServiceProvider.overrideWithValue(host),
+            videoProvenanceFilterServiceProvider.overrideWithValue(provenance),
+          ],
+        );
+        addTearDown(container.dispose);
+        final video = VideoEvent(
+          id: 'c' * 64,
+          pubkey: owner,
+          createdAt: 1770000000,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          videoUrl: 'https://example.com/video.mp4',
+        );
+
+        // Home keeps the loader it was built with, while signer readiness
+        // rebuilds this provider for the same account.
+        final kept = container.read(videosRepositoryProvider);
+        container.invalidate(videosRepositoryProvider);
+        expect(
+          identical(container.read(videosRepositoryProvider), kept),
+          isFalse,
+        );
+
+        expect(kept.applyContentPreferences([video]), [video]);
       },
     );
 

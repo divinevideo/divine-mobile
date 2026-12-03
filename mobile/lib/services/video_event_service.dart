@@ -4963,7 +4963,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     }
 
     if (subscriptionType != SubscriptionType.profile) {
-      final currentUserPubkey = _nostrService.publicKey;
+      final currentUserPubkey = _currentUserPubkey() ?? '';
       // Determine the author for bucket assignment (reposter for reposts)
       final authorHex = videoEvent.isRepost && videoEvent.reposterPubkey != null
           ? videoEvent.reposterPubkey!

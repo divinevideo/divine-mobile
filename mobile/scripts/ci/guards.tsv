@@ -120,6 +120,14 @@
 # value instead; this AST-backed guard is zero-based.
 🔁 Verify service listeners do not invalidate their own provider	-	bash scripts/check_listener_invalidate_self.sh
 
+# Issue #8321. NostrClient.publicKey is '' until the client's key refresh and
+# filling it notifies nobody, so a build, initState, provider body or bloc key
+# that reads it through nostrServiceProvider keeps the empty value. Decide
+# "is this mine" from nostrSessionProvider's signedInPubkey; repositories call
+# resolvePublicKey() at use. Shrink-only: the baseline holds the collab-room
+# call file under the AGENTS.md LiveKit/live-room hold.
+🪪 Verify nothing reads NostrClient.publicKey off nostrServiceProvider (#8321)	-	bash scripts/check_nostr_client_public_key_reads.sh
+
 # Issue #8457, epic #4339. A `Timer(...)` nobody holds whose callback
 # completes a Completer somebody awaits is a wall-clock wait with no owner:
 # dispose() cannot cancel it, so the awaiting code resumes into a torn-down

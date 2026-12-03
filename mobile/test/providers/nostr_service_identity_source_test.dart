@@ -67,9 +67,10 @@ class _RecordingFactory {
   }) {
     signers.add(signer);
     final client = _MockNostrClient();
-    // hasKeys reflects whether we got a real signer or a null placeholder.
-    final hasKeys = signer != null;
     final pubkey = signer is NostrIdentity ? signer.pubkey : null;
+    // Models NostrClient's key cache: '' until initialize() refreshes it from
+    // the signer, which is the first thing initialize() does (#8321).
+    var cachedPublicKey = '';
     final initializeCompleter = _takeCompleter(
       initializeCompleters,
       initializeCompleterQueues,
@@ -80,12 +81,11 @@ class _RecordingFactory {
       addRelaysCompleterQueues,
       pubkey,
     );
-    when(() => client.hasKeys).thenReturn(hasKeys);
-    when(
-      () => client.publicKey,
-    ).thenReturn(pubkey ?? '');
+    when(() => client.hasKeys).thenAnswer((_) => cachedPublicKey.isNotEmpty);
+    when(() => client.publicKey).thenAnswer((_) => cachedPublicKey);
     when(client.initialize).thenAnswer((_) {
       initializePubkeys.add(pubkey);
+      cachedPublicKey = pubkey ?? '';
       return initializeCompleter?.future ?? Future<void>.value();
     });
     when(client.ensureUserRemovedRelaysLoaded).thenAnswer(
@@ -338,7 +338,7 @@ void main() {
       container.read(nostrServiceProvider);
       expect(factory.callCount, equals(1));
       expect(factory.signers.single, same(identityA));
-      expect(factory.clients.single.hasKeys, isTrue);
+      expect(container.read(nostrSessionProvider).pubkey, equals(pubkeyA));
 
       // Sign out: clear identity and pubkey, emit unauthenticated.
       when(() => mockAuth.currentIdentity).thenReturn(null);
@@ -370,7 +370,7 @@ void main() {
 
         container.read(nostrServiceProvider);
         expect(factory.callCount, equals(1));
-        expect(factory.clients.last.hasKeys, isTrue);
+        expect(factory.signers.single, same(identityA));
 
         // Step 1: signOut — unauthenticated, clear identity.
         when(() => mockAuth.currentIdentity).thenReturn(null);
@@ -420,7 +420,7 @@ void main() {
 
         container.read(nostrServiceProvider);
         expect(factory.callCount, equals(1));
-        expect(factory.clients.single.publicKey, equals(pubkeyA));
+        expect(factory.signers.single, same(identityA));
 
         final bInitialize = Completer<void>();
         factory.initializeCompleters[pubkeyB] = bInitialize;

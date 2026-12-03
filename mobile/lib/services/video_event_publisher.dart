@@ -85,7 +85,6 @@ class VideoEventPublisher {
          'give the attestation service to the tagger instead.',
        ),
        _uploadManager = uploadManager,
-       _nostrService = nostrService,
        _authService = authService,
        _personalEventCache = personalEventCache,
        _videoEventService = videoEventService,
@@ -122,7 +121,6 @@ class VideoEventPublisher {
   static const String _logName = 'VideoEventPublisher';
 
   final UploadManager _uploadManager;
-  final NostrClient _nostrService;
   final AuthService? _authService;
   final PersonalEventCacheService? _personalEventCache;
   final VideoEventService? _videoEventService;
@@ -905,10 +903,11 @@ class VideoEventPublisher {
     _totalEventsPublished++;
     _lastPublishTime = DateTime.now();
 
-    // Invalidate profile stats cache so video count updates immediately
-    final currentPubkey = _nostrService.publicKey;
-    if (currentPubkey.isNotEmpty) {
-      unawaited(_profileStatsDao?.deleteStats(currentPubkey));
+    // Invalidate the author's profile stats so the video count updates at
+    // once. The event names its author; the client's key cache can still be
+    // '' here (#8321).
+    if (event.pubkey.isNotEmpty) {
+      unawaited(_profileStatsDao?.deleteStats(event.pubkey));
       Log.debug(
         'Invalidated profile stats cache for new video',
         name: _logName,

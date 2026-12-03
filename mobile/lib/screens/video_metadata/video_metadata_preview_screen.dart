@@ -528,9 +528,11 @@ class _PreviewOverlay extends ConsumerWidget {
     );
 
     // Get user's public key for preview
-    final publicKey = ref.watch(
-      nostrServiceProvider.select((s) => s.publicKey),
-    );
+    final publicKey =
+        ref.watch(
+          nostrSessionProvider.select((session) => session.signedInPubkey),
+        ) ??
+        '';
 
     // Non-interactive overlay with reduced opacity.
     // Lives in the outer full-screen Stack so it always renders at

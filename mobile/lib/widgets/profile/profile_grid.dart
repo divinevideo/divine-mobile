@@ -683,6 +683,11 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// The grid widget for a given tab [kind].
   Widget _gridForKind(ProfileTabKind kind) {
     switch (kind) {
+      case ProfileTabKind.liked when _likedVideosBloc == null:
+      case ProfileTabKind.reposts when _repostedVideosBloc == null:
+      case ProfileTabKind.bookmarks when _savedVideosBloc == null:
+        // Nobody is signed in, so there is no viewer whose list to show.
+        return const SizedBox.shrink();
       case ProfileTabKind.videos:
         return ProfileVideosGrid(
           videos: widget.videos,
@@ -777,11 +782,19 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     final bookmarksRepository = widget.isOwnProfile
         ? ref.watch(bookmarksRepositoryProvider)
         : null;
-    final nostrService = ref.watch(nostrServiceProvider);
     final contentBlocklistRepository = ref.watch(
       contentBlocklistRepositoryProvider,
     );
-    final currentUserPubkey = nostrService.publicKey;
+    final viewerPubkey = ref.watch(
+      nostrSessionProvider.select((session) => session.signedInPubkey),
+    );
+    // The own profile's Liked, Reposts and Bookmarks are the viewer's own
+    // lists, cached under the viewer's key, so with nobody signed in their
+    // blocs are not built at all.
+    final buildsViewerTabs = !widget.isOwnProfile || viewerPubkey != null;
+    // Empty only while nobody is signed in: the tab blocs take a non-null
+    // viewer.
+    final currentUserPubkey = viewerPubkey ?? '';
 
     // The Videos tab's BLoC is provided by the ancestor `ProfileFeedScope`, so
     // its revalidation flag is read here (rather than via a stored stream
@@ -818,18 +831,20 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
 
       // Create BLoCs but DON'T sync yet - lazy load when tab is viewed
       // VideosRepository handles cache-first lookups via SQLite localStorage
-      _likedVideosBloc = _ownBloc(
-        ProfileLikedVideosBloc(
-          likesRepository: likesRepository,
-          videosRepository: videosRepository,
-          contentBlocklistRepository: contentBlocklistRepository,
-          currentUserPubkey: currentUserPubkey,
-          targetUserPubkey: widget.userIdHex,
-          removedVideoIds: videosRepository.removedVideoIds,
-          deletedVideoFilter: videosRepository.isVideoKnownDeleted,
-        )..add(const ProfileLikedVideosSubscriptionRequested()),
-        'liked videos',
-      );
+      _likedVideosBloc = buildsViewerTabs
+          ? _ownBloc(
+              ProfileLikedVideosBloc(
+                likesRepository: likesRepository,
+                videosRepository: videosRepository,
+                contentBlocklistRepository: contentBlocklistRepository,
+                currentUserPubkey: currentUserPubkey,
+                targetUserPubkey: widget.userIdHex,
+                removedVideoIds: videosRepository.removedVideoIds,
+                deletedVideoFilter: videosRepository.isVideoKnownDeleted,
+              )..add(const ProfileLikedVideosSubscriptionRequested()),
+              'liked videos',
+            )
+          : null;
       // Sync deferred until user views Liked tab
 
       // Mirror the Liked bloc's refreshing flag so the pinned tab bar can
@@ -839,23 +854,25 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale liked videos refresh subscription',
       );
       _likedRefreshing = false;
-      _likedRefreshSub = _likedVideosBloc!.stream.listen((likedState) {
+      _likedRefreshSub = _likedVideosBloc?.stream.listen((likedState) {
         if (likedState.isRefreshing != _likedRefreshing && mounted) {
           setState(() => _likedRefreshing = likedState.isRefreshing);
         }
       });
 
-      _repostedVideosBloc = _ownBloc(
-        ProfileRepostedVideosBloc(
-          repostsRepository: repostsRepository,
-          videosRepository: videosRepository,
-          currentUserPubkey: currentUserPubkey,
-          targetUserPubkey: widget.userIdHex,
-          removedVideoIds: videosRepository.removedVideoIds,
-          deletedVideoFilter: videosRepository.isVideoKnownDeleted,
-        )..add(const ProfileRepostedVideosSubscriptionRequested()),
-        'reposted videos',
-      );
+      _repostedVideosBloc = buildsViewerTabs
+          ? _ownBloc(
+              ProfileRepostedVideosBloc(
+                repostsRepository: repostsRepository,
+                videosRepository: videosRepository,
+                currentUserPubkey: currentUserPubkey,
+                targetUserPubkey: widget.userIdHex,
+                removedVideoIds: videosRepository.removedVideoIds,
+                deletedVideoFilter: videosRepository.isVideoKnownDeleted,
+              )..add(const ProfileRepostedVideosSubscriptionRequested()),
+              'reposted videos',
+            )
+          : null;
       // Sync deferred until user views Reposts tab
 
       _observeCancellation(
@@ -863,7 +880,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale reposts refresh subscription',
       );
       _repostsRefreshing = false;
-      _repostsRefreshSub = _repostedVideosBloc!.stream.listen((repostsState) {
+      _repostsRefreshSub = _repostedVideosBloc?.stream.listen((repostsState) {
         if (repostsState.isRefreshing != _repostsRefreshing && mounted) {
           setState(() => _repostsRefreshing = repostsState.isRefreshing);
         }
@@ -907,13 +924,13 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
         'cancel stale saved videos refresh subscription',
       );
       _savedRefreshing = false;
-      _savedVideosBloc = bookmarksRepository == null
+      _savedVideosBloc = bookmarksRepository == null || viewerPubkey == null
           ? null
           : _ownBloc(
               ProfileSavedVideosBloc(
                 bookmarksRepository: bookmarksRepository,
                 videosRepository: videosRepository,
-                currentUserPubkey: currentUserPubkey,
+                currentUserPubkey: viewerPubkey,
                 removedVideoIds: videosRepository.removedVideoIds,
                 deletedVideoFilter: videosRepository.isVideoKnownDeleted,
               ),
@@ -945,10 +962,12 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
     // [_tabKinds].
     final tabContent = MultiBlocProvider(
       providers: [
-        BlocProvider<ProfileLikedVideosBloc>.value(value: _likedVideosBloc!),
-        BlocProvider<ProfileRepostedVideosBloc>.value(
-          value: _repostedVideosBloc!,
-        ),
+        if (_likedVideosBloc case final likedVideosBloc?)
+          BlocProvider<ProfileLikedVideosBloc>.value(value: likedVideosBloc),
+        if (_repostedVideosBloc case final repostedVideosBloc?)
+          BlocProvider<ProfileRepostedVideosBloc>.value(
+            value: repostedVideosBloc,
+          ),
         BlocProvider<ProfileCollabVideosBloc>.value(value: _collabVideosBloc!),
         BlocProvider<ProfileCommentsBloc>.value(value: _commentsBloc!),
         if (_savedVideosBloc case final savedVideosBloc?)

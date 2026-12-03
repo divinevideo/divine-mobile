@@ -433,7 +433,8 @@ class CommentsRepository {
   /// Returns the created [Comment] with its event ID.
   ///
   /// Throws [InvalidCommentContentException] if content is empty.
-  /// Throws [PostCommentFailedException] if broadcasting fails.
+  /// Throws [PostCommentFailedException] if no account is signed in to post
+  /// as, or if broadcasting fails.
   Future<Comment> postComment({
     required String content,
     required String rootEventId,
@@ -447,6 +448,11 @@ class CommentsRepository {
     final trimmedContent = content.trim();
     if (trimmedContent.isEmpty) {
       throw const InvalidCommentContentException('Comment cannot be empty');
+    }
+
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) {
+      throw const PostCommentFailedException('No signed-in account');
     }
 
     // Build tags for NIP-22 threading
@@ -488,7 +494,7 @@ class CommentsRepository {
 
     // Create the event
     final event = Event(
-      _nostrClient.publicKey,
+      owner,
       _commentKind,
       tags,
       trimmedContent,
@@ -1006,8 +1012,9 @@ class CommentsRepository {
   /// relays keep every deletion request, so a repeat would be a second
   /// permanent record and a second decrement of the cached count.
   ///
-  /// Throws [DeleteCommentFailedException] if no relay accepts the request
-  /// within five seconds, or if publishing it fails.
+  /// Throws [DeleteCommentFailedException] if no account is signed in to
+  /// delete as, if no relay accepts the request within five seconds, or if
+  /// publishing it fails.
   Future<void> deleteComment({
     required String commentId,
     String? rootEventId,
@@ -1015,6 +1022,10 @@ class CommentsRepository {
     String? reason,
   }) async {
     if (_deletedCommentIds.contains(commentId)) return;
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) {
+      throw const DeleteCommentFailedException('No signed-in account');
+    }
     try {
       // NIP-09: Build deletion request tags
       final tags = <List<String>>[
@@ -1023,7 +1034,7 @@ class CommentsRepository {
       ];
 
       final event = Event(
-        _nostrClient.publicKey,
+        owner,
         _deletionKind,
         tags,
         reason ?? '',

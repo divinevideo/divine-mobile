@@ -16,6 +16,8 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_provider_overrides.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -36,16 +38,22 @@ void main() {
   late StreamController<List<String>> followingController;
   late List<String> followingPubkeys;
   late Completer<void> initializedCompleter;
+  late String clientKeyCache;
 
   Future<ProviderContainer> createContainer({
     String signingPubkey = ourPubkey,
     bool followsInitialized = true,
+    bool signerReady = true,
   }) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final prefs = await SharedPreferences.getInstance();
 
     nostrClient = _MockNostrClient();
-    when(() => nostrClient.publicKey).thenReturn(signingPubkey);
+    // The client's key cache stays '' until its key refresh (#8321).
+    clientKeyCache = signerReady ? signingPubkey : '';
+    when(() => nostrClient.publicKey).thenAnswer((_) => clientKeyCache);
+    when(() => nostrClient.hasKeys)
+        .thenAnswer((_) => clientKeyCache.isNotEmpty);
     when(
       () => nostrClient.subscribe(any()),
     ).thenAnswer((_) => const Stream<Event>.empty());
@@ -77,6 +85,16 @@ void main() {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         nostrServiceProvider.overrideWithValue(nostrClient),
+        nostrSessionProvider.overrideWith(
+          () => FixedNostrSession(
+            signerReady
+                ? NostrSessionReadiness.nostrReady(
+                    pubkey: signingPubkey,
+                    client: nostrClient,
+                  )
+                : NostrSessionReadiness.identityKnown(pubkey: signingPubkey),
+          ),
+        ),
         followRepositoryProvider.overrideWithValue(followRepository),
         contentBlocklistRepositoryProvider.overrideWithValue(
           blocklistRepository,
@@ -199,6 +217,32 @@ void main() {
       await pumpEventQueue();
 
       verifyNever(() => followRepository.republishContactList());
+    });
+
+    // The follow list can land before NostrService marks the signer ready.
+    // Every trigger then found no owner, so readiness is the next chance.
+    test('reconciles once the signer is ready when every earlier trigger '
+        'fired before it', () async {
+      followingPubkeys = <String>[blockedFollow];
+      final container = await createContainer(signerReady: false);
+      await blocklistRepository.blockUser(blockedFollow, ourPubkey: ourPubkey);
+      container.read(blockedFollowReconcilerProvider);
+      followingController.add(followingPubkeys);
+      await pumpEventQueue();
+      verifyNever(() => followRepository.republishContactList());
+
+      clientKeyCache = ourPubkey;
+      container
+          .read(nostrSessionProvider.notifier)
+          .update(
+            NostrSessionReadiness.nostrReady(
+              pubkey: ourPubkey,
+              client: nostrClient,
+            ),
+          );
+      await pumpEventQueue();
+
+      verify(() => followRepository.republishContactList()).called(1);
     });
 
     // FollowRepository.initialize() emits the LocalStorage snapshot on

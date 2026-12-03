@@ -963,7 +963,9 @@ void main() {
     // in the just-posted list that keeps it visible while REST catches up.
     group('a just-posted comment deleted from another device', () {
       test('stays hidden when the page reloads', () async {
-        when(() => nostrClient.publicKey).thenReturn(authorPubkey);
+        when(
+          () => nostrClient.resolvePublicKey(),
+        ).thenAnswer((_) async => authorPubkey);
         when(() => nostrClient.publishEvent(any())).thenAnswer((
           invocation,
         ) async {

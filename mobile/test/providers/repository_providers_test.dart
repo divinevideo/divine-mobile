@@ -175,10 +175,8 @@ void main() {
       late BlockedCommentFilter filter;
 
       setUp(() {
-        final client = _MockNostrClient();
-        when(() => client.publicKey).thenReturn(owner);
         filter = commentBlockFilter(
-          nostrClient: client,
+          viewerPubkey: () => owner,
           blocklistRepository: blocklistRepository,
           engine: ContentPolicyEngine.defaultRules(),
         );
@@ -195,6 +193,16 @@ void main() {
       test('keeps the comments of authors nobody blocked', () {
         expect(filter(stranger, rootAuthorPubkey: owner), isFalse);
       });
+
+      test("drops a blocked author's comment while no viewer is signed in", () {
+        final signedOut = commentBlockFilter(
+          viewerPubkey: () => null,
+          blocklistRepository: blocklistRepository,
+          engine: ContentPolicyEngine.defaultRules(),
+        );
+
+        expect(signedOut(blocked, rootAuthorPubkey: owner), isTrue);
+      });
     });
   });
 
@@ -202,9 +210,7 @@ void main() {
     test('preserves independent account policy while reviewing own blocks', () {
       final owner = 'a' * 64;
       final author = 'b' * 64;
-      final client = _MockNostrClient();
       final blocks = _MockBlocklistRepository();
-      when(() => client.publicKey).thenReturn(owner);
       when(() => blocks.blockedPubkeysForAccount(owner)).thenReturn({author});
       when(() => blocks.currentState).thenReturn(
         ContentPolicyState(
@@ -216,7 +222,7 @@ void main() {
         ),
       );
       final filter = commentBlockFilter(
-        nostrClient: client,
+        viewerPubkey: () => owner,
         blocklistRepository: blocks,
         engine: ContentPolicyEngine.defaultRules(),
       );
@@ -326,6 +332,7 @@ void main() {
       final client = _MockNostrClient();
       final auth = _MockAuthService();
       when(() => client.publicKey).thenReturn(owner);
+      when(client.resolvePublicKey).thenAnswer((_) async => owner);
       when(() => client.isDisposed).thenReturn(false);
       // The relay does not serve the sheet's publish back yet.
       when(

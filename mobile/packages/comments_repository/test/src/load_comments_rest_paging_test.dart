@@ -40,7 +40,9 @@ void main() {
     setUp(() {
       nostrClient = _MockNostrClient();
       funnelcake = _MockFunnelcakeApiClient();
-      when(() => nostrClient.publicKey).thenReturn(viewerPubkey);
+      when(
+        () => nostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => viewerPubkey);
       when(() => funnelcake.isAvailable).thenReturn(true);
       when(
         () => nostrClient.queryEvents(any()),

@@ -25,6 +25,7 @@ import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -265,6 +266,9 @@ void main() {
           mockAuthService: authService,
           mockProfileRepository: profileRepository,
           mockNostrService: nostrClient,
+          nostrSession: const NostrSessionReadiness.identityKnown(
+            pubkey: viewerPubkey,
+          ),
           mockFollowRepository: followRepository,
         ),
         if (sharedProfile?.nip05 case final String claim)
@@ -545,6 +549,9 @@ void main() {
             ...getStandardTestOverrides(
               mockAuthService: authService,
               mockNostrService: nostrClient,
+              nostrSession: const NostrSessionReadiness.identityKnown(
+                pubkey: viewerPubkey,
+              ),
               mockFollowRepository: followRepository,
               mockProfileRepository: profileRepo,
             ),
@@ -667,6 +674,9 @@ void main() {
             ...getStandardTestOverrides(
               mockAuthService: authService,
               mockNostrService: nostrClient,
+              nostrSession: const NostrSessionReadiness.identityKnown(
+                pubkey: viewerPubkey,
+              ),
               mockFollowRepository: followRepository,
               mockProfileRepository: profileRepo,
             ),
@@ -793,6 +803,130 @@ void main() {
         find.textContaining(l10n.profileUnfollowedUser('')),
         findsNothing,
       );
+    });
+  });
+
+  group('session owner', () {
+    MockProfileRepository loadableProfileRepository() {
+      final profileRepo = MockProfileRepository();
+      when(
+        () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
+      ).thenAnswer((_) async => null);
+      when(() => profileRepo.isVanished(any())).thenReturn(false);
+      when(
+        () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
+      ).thenAnswer((_) => const Stream<UserProfile?>.empty());
+      when(
+        () => profileRepo.fetchFreshProfile(pubkey: any(named: 'pubkey')),
+      ).thenAnswer((_) async => profile());
+      when(
+        () =>
+            profileRepo.fetchRawProfileForDisplay(pubkey: any(named: 'pubkey')),
+      ).thenAnswer((_) async => null);
+      when(
+        () => profileRepo.cachedIdentityTags(any()),
+      ).thenAnswer((_) async => null);
+      when(
+        () => profileRepo.freshIdentityTags(
+          pubkey: any(named: 'pubkey'),
+          kind0Tags: any(named: 'kind0Tags'),
+        ),
+      ).thenAnswer((_) async => const <List<String>>[]);
+      return profileRepo;
+    }
+
+    _MockIdentityClaimsRepository noClaims() {
+      final claims = _MockIdentityClaimsRepository();
+      when(
+        () => claims.cachedVerifiedClaims(
+          pubkey: any(named: 'pubkey'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((_) async => null);
+      when(
+        () => claims.resolveClaims(
+          pubkey: any(named: 'pubkey'),
+          freshTags: any(named: 'freshTags'),
+          cached: any(named: 'cached'),
+          renderedClaims: any(named: 'renderedClaims'),
+        ),
+      ).thenAnswer((_) async => const <IdentityClaim>[]);
+      return claims;
+    }
+
+    testWidgets('blocks as the session owner while the client key cache is '
+        'still empty', (tester) async {
+      // Before the client's key refresh its cache reads '', and passing ''
+      // as ourPubkey overrides the repository's own-key fallback, so the
+      // self-block guard compares against nothing.
+      when(() => nostrClient.publicKey).thenReturn('');
+      when(
+        () => blocklistRepository.blockUser(
+          any(),
+          ourPubkey: any(named: 'ourPubkey'),
+        ),
+      ).thenAnswer((_) async => true);
+      final targetNpub = NostrKeyUtils.encodePubKey(targetPubkey);
+
+      final container = ProviderContainer(
+        overrides: [
+          ...getStandardTestOverrides(
+            mockAuthService: authService,
+            mockNostrService: nostrClient,
+            nostrSession: const NostrSessionReadiness.identityKnown(
+              pubkey: viewerPubkey,
+            ),
+            mockFollowRepository: followRepository,
+            mockProfileRepository: loadableProfileRepository(),
+          ),
+          identityClaimsRepositoryProvider.overrideWithValue(noClaims()),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+          likesRepositoryProvider.overrideWithValue(likesRepository),
+          repostsRepositoryProvider.overrideWithValue(repostsRepository),
+          commentsRepositoryProvider.overrideWithValue(commentsRepository),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          officialAccountsServiceProvider.overrideWithValue(officials),
+          isDmRestrictedProvider.overrideWith((ref) => false),
+          userProfileStatsReactiveProvider(
+            targetPubkey,
+          ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
+          fetchUserProfileProvider(
+            targetPubkey,
+          ).overrideWith((ref) async => profile()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: VineTheme.theme,
+            home: BlocProvider<PeopleListsBloc>.value(
+              value: peopleListsBloc,
+              child: OtherProfileScreen(npub: targetNpub),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+
+      BlocProvider.of<OtherProfileBloc>(
+        tester.element(find.byType(OtherProfileView)),
+      ).add(const OtherProfileBlockRequested());
+      await tester.pump();
+
+      verify(
+        () => blocklistRepository.blockUser(
+          targetPubkey,
+          ourPubkey: viewerPubkey,
+        ),
+      ).called(1);
     });
   });
 

@@ -65,6 +65,9 @@ import '../helpers/test_provider_overrides.dart';
 const _ownPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
+/// A session that knows the [_ownPubkey] account.
+const _ownSession = NostrSessionReadiness.identityKnown(pubkey: _ownPubkey);
+
 final _deletionEvent = Event.fromJson({
   'id': 'delete-event-id',
   'pubkey': _ownPubkey,
@@ -139,6 +142,7 @@ List<Override> _gridOverrides(
   broken_tracker.BrokenVideoTracker tracker, {
   MockNostrClient? nostrService,
   MockAuthService? authService,
+  NostrSessionReadiness session = const NostrSessionReadiness.signedOut(),
   Future<broken_tracker.BrokenVideoTracker>? trackerFuture,
   Override? subscribedListCacheOverride,
   List<Override> extra = const [],
@@ -148,6 +152,7 @@ List<Override> _gridOverrides(
   nostrServiceProvider.overrideWithValue(
     nostrService ?? createMockNostrService(),
   ),
+  nostrSessionProvider.overrideWith(() => FixedNostrSession(session)),
   brokenVideoTrackerProvider.overrideWith(
     (ref) => trackerFuture ?? Future.value(tracker),
   ),
@@ -695,6 +700,7 @@ void main() {
                 mockTracker,
                 nostrService: mockNostr,
                 authService: _authenticatedAuthService(_ownPubkey),
+                session: _ownSession,
               ),
               child: MaterialApp(
                 localizationsDelegates: appLocalizationsDelegates,
@@ -764,6 +770,7 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: _authenticatedAuthService(_ownPubkey),
+              session: _ownSession,
               extra: [
                 contentDeletionServiceProvider.overrideWith(
                   (ref) async => deletionService,
@@ -869,6 +876,7 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: _authenticatedAuthService(_ownPubkey),
+              session: _ownSession,
               extra: [
                 contentDeletionServiceProvider.overrideWith(
                   (ref) async => deletionService,
@@ -1755,6 +1763,11 @@ void main() {
               mockTracker,
               nostrService: mockNostr,
               authService: mockAuth,
+              session: signedIn
+                  ? NostrSessionReadiness.identityKnown(
+                      pubkey: authServicePubkey,
+                    )
+                  : const NostrSessionReadiness.signedOut(),
             ),
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -1821,6 +1834,7 @@ void main() {
                 overrides: _gridOverrides(
                   mockTracker,
                   authService: auth,
+                  session: _ownSession,
                   trackerFuture: tracker.future,
                 ),
                 child: MaterialApp(
@@ -1884,13 +1898,13 @@ void main() {
 
       testWidgets(
         'opens the owner sheet when the Nostr client public-key cache is '
-        'still empty but the auth service knows the owner',
+        'still empty but the session knows the owner',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
 
           // NostrClient.publicKey is a plain cache read that starts empty and
-          // is not re-refreshed on a miss (#6813), so ownership must not
-          // depend on it alone.
+          // notifies nobody when it fills (#6813, #8321), so ownership must
+          // not depend on it.
           await pumpGridFor(
             tester,
             video: videoBy(_ownPubkey),
@@ -1910,6 +1924,60 @@ void main() {
                 'The signed-in owner must keep the edit/delete affordance even '
                 'while the Nostr client key cache is empty.',
           );
+        },
+      );
+
+      testWidgets(
+        'shows the owner actions once the session knows the signed-in account',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          try {
+            final mockNostr = createMockNostrService();
+            // The client's key cache is still '' (#8321).
+            when(() => mockNostr.publicKey).thenReturn('');
+            await tester.pumpWidget(
+              ProviderScope(
+                overrides: _gridOverrides(
+                  mockTracker,
+                  nostrService: mockNostr,
+                  authService: createMockAuthService(
+                    authState: AuthState.authenticated,
+                  ),
+                ),
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  home: Scaffold(
+                    body: ComposableVideoGrid(
+                      videos: [videoBy(_ownPubkey)],
+                      onVideoTap: (_, _, _) {},
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+            expect(
+              tileNode(
+                tester,
+              ).getSemanticsData().hasAction(SemanticsAction.longPress),
+              isFalse,
+            );
+
+            ProviderScope.containerOf(
+              tester.element(find.byType(ComposableVideoGrid)),
+            ).read(nostrSessionProvider.notifier).update(_ownSession);
+            await tester.pump();
+
+            expect(
+              tileNode(
+                tester,
+              ).getSemanticsData().hasAction(SemanticsAction.longPress),
+              isTrue,
+            );
+          } finally {
+            handle.dispose();
+          }
         },
       );
 

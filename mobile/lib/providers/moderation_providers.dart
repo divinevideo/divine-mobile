@@ -429,7 +429,14 @@ void blocklistSyncBridge(Ref ref) {
 void blockedFollowReconciler(Ref ref) {
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final followRepository = ref.watch(followRepositoryProvider);
-  final nostrClient = ref.watch(nostrServiceProvider);
+  // Rebuilt per client, so `settled` starts empty for each session.
+  ref.watch(nostrServiceProvider);
+
+  // The account whose blocks may rewrite the follow list is the one the
+  // ready signer publishes as, not the client's key cache, which is '' until
+  // its key refresh and notifies nobody when it fills (#8321).
+  String? signingPubkey(NostrSessionReadiness session) =>
+      session.isReadyForActiveClient ? session.pubkey : null;
 
   // At most one republish per blocked pubkey per *current* block. divine-web
   // keeps whichever kind 3 carries more entries (divinevideo/divine-web#551),
@@ -442,10 +449,10 @@ void blockedFollowReconciler(Ref ref) {
 
   Future<void> reconcile() async {
     if (disposed || !followRepository.isInitialized) return;
+    final owner = signingPubkey(ref.read(nostrSessionProvider));
+    if (owner == null) return;
 
-    final blocked = blocklistRepository.blockedPubkeysForAccount(
-      nostrClient.publicKey,
-    );
+    final blocked = blocklistRepository.blockedPubkeysForAccount(owner);
     if (blocked.isEmpty) return;
 
     final contradicting = followRepository.followingPubkeys
@@ -488,6 +495,12 @@ void blockedFollowReconciler(Ref ref) {
     // rather than needing a separate priming call.
     followRepository.followingStream.listen((_) => unawaited(reconcile())),
   ];
+
+  // A trigger that fired before the signer was ready found no owner; the
+  // signer becoming ready is the next chance.
+  ref.listen(nostrSessionProvider.select(signingPubkey), (_, owner) {
+    if (owner != null) unawaited(reconcile());
+  });
 
   if (followRepository.isInitialized) {
     unawaited(reconcile());

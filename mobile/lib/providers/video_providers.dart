@@ -44,7 +44,8 @@ import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/services/audio_reuse_consent_resolver.dart';
-import 'package:openvine/services/auth_service.dart' show AuthState;
+import 'package:openvine/services/auth_service.dart'
+    show AuthService, AuthState;
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
@@ -256,9 +257,7 @@ VideoEventService videoEventService(Ref ref) {
   service.setBlocklistRepository(blocklistRepository);
   service.setLikesRepository(likesRepository);
   service.setContentFilterService(ref.watch(contentFilterServiceProvider));
-  service.setCurrentUserPubkeyProvider(
-    () => authService.currentPublicKeyHex ?? nostrService.publicKey,
-  );
+  service.setCurrentUserPubkeyProvider(() => _signedInViewer(ref, authService));
   service.setModerationLabelService(moderationLabelService);
   service.setDivineHostFilterService(divineHostFilterService);
   service.setProvenanceFilterService(provenanceFilterService);
@@ -990,6 +989,18 @@ VideoLocalStorage videoLocalStorage(Ref ref) {
   return DbVideoLocalStorage(dao: db.nostrEventsDao);
 }
 
+/// The signed-in account, for a filter that runs per video after [ref]'s
+/// provider may have rebuilt.
+///
+/// The session knows the account before the client's key cache fills
+/// (#8321). A replaced provider's Ref can no longer read it, but a feed that
+/// captured the old instance keeps using it: signer readiness alone rebuilds
+/// this provider for the same account. Those reads fall back to the auth
+/// service's live identity, so the owner keeps the owner's exemptions.
+String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
+    ? ref.read(nostrSessionProvider).signedInPubkey
+    : authService.currentPublicKeyHex;
+
 /// Provider for VideosRepository instance
 ///
 /// Creates a VideosRepository for loading video feeds with pagination.
@@ -1045,8 +1056,7 @@ VideosRepository videosRepository(Ref ref) {
   final nsfwFilter = createNsfwFilter(
     contentFilterService,
     moderationLabelService: moderationLabelService,
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref, authService),
   );
 
   final repository = VideosRepository(
@@ -1062,15 +1072,13 @@ VideosRepository videosRepository(Ref ref) {
           video,
           divineHostedOnly: divineHostFilterService.showDivineHostedOnly,
           verifiedOnly: provenanceFilterService.showVerifiedOnly,
-          viewerPubkey:
-              authService.currentPublicKeyHex ?? nostrClient.publicKey,
+          viewerPubkey: _signedInViewer(ref, authService),
         ),
     feedShapeFilter: feedAspectRatioPreference.shouldHideVideo,
     warningLabelsResolver: createNsfwWarnLabels(
       contentFilterService,
       moderationLabelService: moderationLabelService,
-      viewerPubkey: () =>
-          authService.currentPublicKeyHex ?? nostrClient.publicKey,
+      viewerPubkey: () => _signedInViewer(ref, authService),
     ),
     funnelcakeApiClient: funnelcakeClient,
     // The build switch is fixed for the process; the account gate is read per
@@ -1095,8 +1103,7 @@ VideosRepository videosRepository(Ref ref) {
       return (analytics, analytics.privacyGeneration);
     },
     inMemoryFeedCache: InMemoryFeedCache(),
-    viewerPubkey: () =>
-        authService.currentPublicKeyHex ?? nostrClient.publicKey,
+    viewerPubkey: () => _signedInViewer(ref, authService),
     seenVideoLookup: clientSeenFilteringEnabled
         ? SeenVideoLookup(
             wasSeenRecently: seenVideosService.wasSeenRecently,

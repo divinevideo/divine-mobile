@@ -39,7 +39,13 @@ class MyFollowersScreen extends ConsumerWidget {
     final followRepository = ref.watch(followRepositoryProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
     final profileRepository = ref.watch(profileRepositoryProvider);
-    final currentUserPubkey = ref.watch(nostrServiceProvider).publicKey;
+    // Empty only while nobody is signed in, which the search bloc reads as
+    // on-device matching only.
+    final currentUserPubkey =
+        ref.watch(
+          nostrSessionProvider.select((session) => session.signedInPubkey),
+        ) ??
+        '';
     final sessionOwner = ref.watch(
       nostrSessionProvider.select((session) => session.pubkey),
     );

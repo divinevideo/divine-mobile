@@ -147,9 +147,9 @@ class CommentModerationRepository {
 
   /// Hides [comment] on the signed-in owner's video [rootAddressableId].
   ///
-  /// Throws [CommentModerationFailedException] when the signed-in account
-  /// does not own the video, when its current moderation cannot be read in
-  /// full, or when no relay accepts the new one.
+  /// Throws [CommentModerationFailedException] when no account is signed in,
+  /// when the signed-in account does not own the video, when its current
+  /// moderation cannot be read in full, or when no relay accepts the new one.
   Future<void> hideComment({
     required String rootAddressableId,
     required Comment comment,
@@ -191,8 +191,8 @@ class CommentModerationRepository {
     Iterable<String> add = const [],
     Iterable<String> remove = const [],
   }) async {
-    final owner = _nostrClient.publicKey;
-    if (!_hex64.hasMatch(owner)) {
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null || !_hex64.hasMatch(owner)) {
       throw const CommentModerationFailedException('No signed-in account');
     }
     return _latestEvents.run(
@@ -236,7 +236,10 @@ class CommentModerationRepository {
     required Comment comment,
     required String? marker,
   }) async {
-    final owner = _nostrClient.publicKey;
+    final owner = await _nostrClient.resolvePublicKey();
+    if (owner == null) {
+      throw const CommentModerationFailedException('No signed-in account');
+    }
     if (ownerOf(rootAddressableId) != owner) {
       throw const CommentModerationFailedException(
         'Only the video owner can moderate its comments',

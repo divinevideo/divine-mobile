@@ -270,6 +270,70 @@ void main() {
       );
     });
 
+    test(
+      'attaches credentials to the replacement client once its session '
+      'is ready',
+      () async {
+        // The session still holds the previous ready client while a
+        // dependency rebuild has published an uninitialized replacement.
+        final previousClient = _MockNostrClient();
+        when(() => previousClient.hasKeys).thenReturn(true);
+        when(() => previousClient.publicKey).thenReturn(testPubkey);
+        final container = createContainer(
+          readiness: NostrSessionReadiness.nostrReady(
+            pubkey: testPubkey,
+            client: previousClient,
+          ),
+        );
+        addTearDown(container.dispose);
+        expect(
+          container.read(nostrSessionProvider).isReadyForActiveClient,
+          isTrue,
+        );
+
+        final repository = container.read(dmRepositoryProvider);
+        await pumpEventQueue();
+
+        expect(repository.isInitialized, isFalse);
+        expect(
+          container.read(dmReactionsRepositoryProvider).isInitialized,
+          isFalse,
+        );
+        verifyNever(
+          () => mockNostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        );
+
+        container
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            );
+
+        expect(container.read(dmRepositoryProvider).isInitialized, isTrue);
+        expect(
+          container.read(dmReactionsRepositoryProvider).isInitialized,
+          isTrue,
+        );
+        await pumpEventQueue();
+        verify(
+          () => mockNostrClient.subscribe(
+            any(that: _readsGiftWraps),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).called(1);
+      },
+    );
+
     // #8391: the removal policy is what stops ANY caller destroying a Divine
     // Moderation enforcement notice. The repository default is permissive, so
     // a forgotten injection here would silently reopen the hole this fixed —
@@ -732,6 +796,131 @@ void main() {
         verifyNever(follows.initialize);
         expect(lookup, isA<DmWrapFound>());
         expect((lookup as DmWrapFound).isRequest, isTrue);
+      },
+    );
+
+    test(
+      'keeps a foreground lookup resolving across a same-account readiness '
+      'rebuild',
+      () async {
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        final follows = _MockFollowRepository();
+        final followingController = StreamController<List<String>>.broadcast();
+        addTearDown(followingController.close);
+        when(() => follows.isInitialized).thenReturn(false);
+        when(follows.initialize).thenAnswer((_) => Completer<void>().future);
+        when(() => follows.followingPubkeys).thenReturn(const <String>[]);
+        when(
+          () => follows.followingStream,
+        ).thenAnswer((_) => followingController.stream);
+
+        final container = createContainer(
+          readiness: const NostrSessionReadiness.identityKnown(
+            pubkey: testPubkey,
+          ),
+          followRepository: follows,
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(dmRepositoryProvider);
+
+        final emissions = <DmWrapLookup>[];
+        final subscription = repository
+            .watchWrapLookup(
+              ownerPubkey: testPubkey,
+              giftWrapId: 'rebuild-wrap',
+            )
+            .listen(emissions.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(emissions.last, isA<DmWrapPending>());
+
+        // Readiness for the same account rebuilds the DM provider while the
+        // foreground lookup is still subscribed to the first repository.
+        container
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            );
+        expect(container.read(dmRepositoryProvider), isNot(same(repository)));
+
+        followingController.add(const <String>[]);
+        await database.conversationsDao.upsertConversation(
+          id: 'rebuild-room',
+          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'rebuild-rumor',
+          conversationId: 'rebuild-room',
+          senderPubkey: _ordinaryPeerPubkey,
+          content: 'Request delivered after readiness',
+          createdAt: 100,
+          giftWrapId: 'rebuild-wrap',
+          ownerPubkey: testPubkey,
+        );
+        await pumpEventQueue();
+
+        expect(emissions.last, isA<DmWrapFound>());
+        expect((emissions.last as DmWrapFound).isRequest, isTrue);
+      },
+    );
+
+    test(
+      "resolves a wrap for the signed-in account while the client's key "
+      'cache is still empty',
+      () async {
+        // The client's key cache stays '' until its key refresh (#8321).
+        when(() => mockNostrClient.publicKey).thenReturn('');
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        final follows = _MockFollowRepository();
+        when(() => follows.isInitialized).thenReturn(true);
+        when(
+          () => follows.followingPubkeys,
+        ).thenReturn(const [_ordinaryPeerPubkey]);
+        when(
+          () => follows.followingStream,
+        ).thenAnswer((_) => const Stream<List<String>>.empty());
+
+        await database.conversationsDao.upsertConversation(
+          id: 'cold-key-room',
+          participantPubkeys: '["$testPubkey","$_ordinaryPeerPubkey"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await database.directMessagesDao.insertMessage(
+          id: 'cold-key-rumor',
+          conversationId: 'cold-key-room',
+          senderPubkey: _ordinaryPeerPubkey,
+          content: 'Hello while the key cache is cold',
+          createdAt: 100,
+          giftWrapId: 'cold-key-wrap',
+          ownerPubkey: testPubkey,
+        );
+
+        final container = createContainer(
+          readiness: const NostrSessionReadiness.identityKnown(
+            pubkey: testPubkey,
+          ),
+          followRepository: follows,
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(dmRepositoryProvider);
+
+        final lookup = await repository
+            .watchWrapLookup(
+              ownerPubkey: testPubkey,
+              giftWrapId: 'cold-key-wrap',
+            )
+            .first;
+
+        expect(lookup, isA<DmWrapFound>());
+        expect((lookup as DmWrapFound).messageId, equals('cold-key-rumor'));
       },
     );
   });
