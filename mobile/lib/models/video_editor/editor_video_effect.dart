@@ -830,12 +830,12 @@ class EditorEffectType {
   /// Fade out: the picture goes down to black.
   static const outroFade = EditorEffectType.custom(outroFadeVideoEffectId);
 
-  /// Circle open: a circle grows from the middle of a black frame until it
-  /// shows the whole picture.
+  /// Circle open: a circle, or the shape its settings pick, grows from the
+  /// middle of a black frame until it shows the whole picture.
   static const introCircle = EditorEffectType.custom(introCircleVideoEffectId);
 
-  /// Circle close: black closes in on the picture as a shrinking circle,
-  /// until only black is left.
+  /// Circle close: black closes in on the picture as a shrinking circle, or
+  /// the shape its settings pick, until only black is left.
   static const outroCircle = EditorEffectType.custom(outroCircleVideoEffectId);
 
   /// Cinema open: black bars at the top and bottom draw apart from the

@@ -92,8 +92,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
     super.init(function: Self.function, source: Self.source)
   }
 
-  /// Registers the intro and the outro of every style for exports and for the
-  /// editor preview, and compiles the shader ahead of the first frame.
+  /// Registers each style's intro, and its outro if it has one, for exports and
+  /// for the editor preview, and compiles the shader ahead of the first frame.
   static func register() {
     for style in Style.allCases {
       var ids = [(style.introId, false)]

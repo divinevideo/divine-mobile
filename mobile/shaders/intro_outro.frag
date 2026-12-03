@@ -33,13 +33,12 @@
 // Every shape grows from its middle until the disc it holds around its middle,
 // `inner` units in radius, covers the frame. The TV's picture squashes to a
 // line `lineHalf` either side of the middle, which shrinks to a dot `dotHalf`
-// across and fades. Its corners only round off as it squashes, so the frame
-// keeps its own at the start of an outro, and it only brightens once it is
-// thin, so it never lights up much of the frame.
+// in radius and fades. Its corners only round off as it squashes, so the frame
+// keeps its own at the start of an outro, and it lights up only once.
 // The countdown counts on the clock, `uProgress`, a third of the window per
 // number, and cuts to the picture as the window ends; its sweep darkens what it
 // passed only slightly, so the leader does not flash as it starts over. Its
-// grain, dust, scratches and flicker change 24 times a second, `uTime`, and
+// grain, dust and flicker change 24 times a second, its scratch 6, `uTime`, and
 // grow with the wear. A glitch block goes black once, in an order the `order`
 // hash sets, and jumps sideways and splits its colours 12 times a second
 // shortly before. The hash is Dave Hoskins' "hash without sine" with 3.33 in

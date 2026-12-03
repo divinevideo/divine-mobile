@@ -1005,8 +1005,8 @@ const _introOutroShader = 'shaders/intro_outro.frag';
 /// countdown stands at its 2.
 const _introOutroStillAmount = 0.5;
 
-/// The uniforms of the intro or outro [type]'s tile, covered by [amount]
-/// [progress] of the way through its effect: how far it is covered, the
+/// The uniforms of the intro or outro [type]'s tile, covered by [amount] when
+/// it is [progress] of the way through its effect: how far it is covered, the
 /// structure of its look at the look's starting intensity, the look, which
 /// the shader branches on, how far a moving curtain's bottom trails behind,
 /// [swing] (see [introOutroSwing]), [progress] itself, the seconds the tile
@@ -1052,7 +1052,8 @@ const _introOutroTilePlay = 1.2;
 /// over, so an intro and the outro of the same look, which would be the same
 /// still, can be told apart.
 ///
-/// With reduced motion it stands still, halfway covered.
+/// With reduced motion it stands still, halfway covered; the countdown stands
+/// at its 2.
 @visibleForTesting
 class IntroOutroTile extends StatefulWidget {
   const IntroOutroTile({required this.path, required this.type, super.key});

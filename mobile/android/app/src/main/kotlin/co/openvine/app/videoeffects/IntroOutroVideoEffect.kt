@@ -78,7 +78,7 @@ class IntroOutroVideoEffect(
     }
 
     companion object {
-        /** Registers the intro and the outro of every style for exports and for the editor preview. */
+        /** Registers each style's intro, and its outro if it has one, for exports and for the editor preview. */
         fun register() {
             for (style in Style.values()) {
                 val ids = listOfNotNull(style.introId to false, style.outroId?.let { it to true })
