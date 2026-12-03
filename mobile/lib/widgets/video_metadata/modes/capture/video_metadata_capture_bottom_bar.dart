@@ -112,6 +112,8 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   }
 
   Future<void> _onPost(BuildContext context, WidgetRef ref) async {
+    // Retry is offered by a snack bar that can outlive this screen.
+    if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     if (ref.read(videoEditorProvider).isPosting) return;
     notifier.setPosting(value: true);

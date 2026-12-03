@@ -640,6 +640,53 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
     });
 
+    testWidgets('Retry does nothing once the bar is gone', (tester) async {
+      final steps = <String>[];
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => steps.add('post'),
+        onCreateRequestedSeries: () => steps.add('series'),
+        seriesFailures: 1,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      Widget app(Widget body) => ProviderScope(
+        overrides: [
+          videoEditorProvider.overrideWith(() => mockNotifier),
+          gallerySaveServiceProvider.overrideWith(
+            (ref) => mockGallerySaveService,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: body),
+        ),
+      );
+
+      await tester.pumpWidget(app(const VideoMetadataCaptureBottomBar()));
+      await tester.tap(find.text(l10n.videoMetadataPostButton));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.videoSeriesNotCreated), findsOneWidget);
+
+      await tester.pumpWidget(app(const SizedBox()));
+      await tester.tap(find.text(l10n.commonRetry));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(steps, ['series']);
+    });
+
     testWidgets('post continues after gallery permission sheet dismissal', (
       tester,
     ) async {

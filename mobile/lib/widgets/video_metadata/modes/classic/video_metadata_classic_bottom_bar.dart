@@ -18,6 +18,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
   const VideoMetadataClassicBottomBar({super.key});
 
   Future<void> _onPost(BuildContext context, WidgetRef ref) async {
+    // Retry is offered by a snack bar that can outlive this screen.
+    if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     try {
       // A new series is created before the gallery copy, so a retry after
