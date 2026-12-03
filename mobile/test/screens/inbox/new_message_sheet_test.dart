@@ -1207,6 +1207,85 @@ void main() {
         );
       });
 
+      // The server never matches the viewer by "me": their row is found by
+      // the name it renders, from the cached profile.
+      group('the viewer', () {
+        setUp(() {
+          when(
+            () => profileRepository.getCachedProfile(pubkey: currentUserPubkey),
+          ).thenAnswer((_) async => candidate(currentUserPubkey, 'Alex'));
+          when(
+            () => profileRepository.searchUsers(
+              query: 'me',
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+            ),
+          ).thenAnswer((_) async => [candidate(bobPubkey, 'Bob')]);
+        });
+
+        Future<void> searchForMe(WidgetTester tester) async {
+          await tester.enterText(find.byType(TextField), 'me');
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('names your own row "Me", not with your own name', (
+          tester,
+        ) async {
+          await openSheet(
+            tester,
+            allowGroups: true,
+            contacts: [candidate(alicePubkey, 'Alice')],
+          );
+          await searchForMe(tester);
+
+          expect(personRow(l10n.dmNoteToSelfName), findsOneWidget);
+          expect(personRow('Alex'), findsNothing);
+        });
+
+        testWidgets('one tap on yourself from search opens a note to self', (
+          tester,
+        ) async {
+          final outcome = await openSheet(
+            tester,
+            allowGroups: true,
+            contacts: [candidate(alicePubkey, 'Alice')],
+          );
+          await searchForMe(tester);
+
+          await tester.tap(personRow(l10n.dmNoteToSelfName));
+          await tester.pumpAndSettle();
+
+          expect(outcome.didClose, isTrue);
+          expect(
+            outcome.selected?.map((profile) => profile.pubkey),
+            equals([currentUserPubkey]),
+          );
+        });
+
+        testWidgets('cannot be added to a group', (tester) async {
+          final outcome = await openSheet(
+            tester,
+            allowGroups: true,
+            contacts: [candidate(alicePubkey, 'Alice')],
+          );
+          await enterGroupMode(tester);
+          await searchForMe(tester);
+
+          await tester.tap(
+            personRow(l10n.dmNoteToSelfName),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+          // The control: a search result beside it is picked by the same tap.
+          await tapPerson(tester, 'Bob');
+
+          expect(outcome.didClose, isFalse);
+          expect(chipFor(l10n.dmNoteToSelfName), findsNothing);
+          expect(chipFor('Bob'), findsOneWidget);
+        });
+      });
+
       testWidgets('keeps the list where it was scrolled when group mode '
           'opens', (tester) async {
         await openSheet(tester, allowGroups: true, contacts: manyContacts());

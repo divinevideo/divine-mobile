@@ -6674,6 +6674,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Dating account ng moderasyon';
 
   @override
+  String get dmNoteToSelfName => 'Ako';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Hindi maaalis ang abisong ito mula sa Divine Moderation.';
 

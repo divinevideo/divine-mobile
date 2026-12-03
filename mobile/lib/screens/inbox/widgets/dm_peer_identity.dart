@@ -47,6 +47,7 @@ DmPeerLabels dmPeerLabels(BuildContext context) => DmPeerLabels(
   moderation: context.l10n.inboxSupportRowTitle,
   formerModeration: context.l10n.dmFormerModerationAccountName,
   retiredConversationClosed: context.l10n.dmRetiredThreadClosedTitle,
+  noteToSelf: context.l10n.dmNoteToSelfName,
 );
 
 /// The conversation's own title: [dmPeerDisplayName] for a 1:1, and for a group

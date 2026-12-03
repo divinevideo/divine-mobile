@@ -3218,6 +3218,7 @@ void main() {
         moderation: l10n.inboxSupportRowTitle,
         formerModeration: l10n.dmFormerModerationAccountName,
         retiredConversationClosed: l10n.dmRetiredThreadClosedTitle,
+        noteToSelf: l10n.dmNoteToSelfName,
       );
     });
 
@@ -3377,6 +3378,38 @@ void main() {
           },
         );
       }
+    });
+
+    // The row for a note to yourself is named "Me", so the index matches that
+    // and not the viewer's own name.
+    group('a note to yourself', () {
+      setUp(stubPeerSearchDependencies);
+      setUp(() => stubVanished(const {}));
+
+      test('is found by the name its row renders, not by your own', () async {
+        _stubStreams(
+          mockDmRepository,
+          accepted: [
+            _createConversation(
+              id: 'note-to-self',
+              participantPubkeys: const [_testPubkey1, _testPubkey1],
+            ),
+          ],
+        );
+        final bloc = createBloc(withLabels: labels);
+        addTearDown(bloc.close);
+
+        final byLabel = await search(bloc, labels.noteToSelf);
+        expect(byLabel.visibleConversations.map((c) => c.id), [
+          'note-to-self',
+        ]);
+
+        final byOwnName = await search(
+          bloc,
+          UserProfile.defaultDisplayNameFor(_testPubkey1),
+        );
+        expect(byOwnName.visibleConversations, isEmpty);
+      });
     });
 
     // The row for a titled group renders its NIP-17 subject and no
@@ -4000,6 +4033,7 @@ void main() {
             moderation: german.inboxSupportRowTitle,
             formerModeration: german.dmFormerModerationAccountName,
             retiredConversationClosed: german.dmRetiredThreadClosedTitle,
+            noteToSelf: german.dmNoteToSelfName,
           ),
         ),
       );

@@ -138,6 +138,12 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
     // Self is already excluded from the route's counterparty list, so more
     // than one of them is a group.
     final isGroup = widget.participantPubkeys.length > 1;
+    // In a note to yourself the counterparty is the viewer.
+    final isNoteToSelf = isDmNoteToSelf(
+      peerPubkeys: widget.participantPubkeys,
+      currentUserPubkey:
+          ref.read(authServiceProvider).currentPublicKeyHex ?? '',
+    );
     try {
       bool isVanished;
       try {
@@ -213,9 +219,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           // with the thread while acting on a stranger. Copy, Unfollow and
           // Add to list stay: each plainly names the person it affects and
           // none implies the thread stops. An individual is still reportable
-          // and blockable from their own profile.
-          showReport: !isGroup,
-          showBlock: !isGroup,
+          // and blockable from their own profile. A note to yourself gets
+          // neither: they would act on the viewer's own account.
+          showReport: !isGroup && !isNoteToSelf,
+          showBlock: !isGroup && !isNoteToSelf,
           // Hidden for a group too: this sheet has no room identity to copy,
           // and `otherPubkey` is an arbitrary member.
           showCopy: !isGroup,
@@ -449,6 +456,14 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         moderation: moderation,
         profile: profile,
         isResolving: isResolving,
+        // A note to yourself is named "Me", not with the viewer's own name.
+        displayNameOverride:
+            isDmNoteToSelf(
+              peerPubkeys: widget.participantPubkeys,
+              currentUserPubkey: currentPubkey,
+            )
+            ? dmPeerLabels(context).noteToSelf
+            : null,
       );
       conversationDisplayName = dmConversationDisplayTitle(
         context,
@@ -2122,6 +2137,9 @@ class _MessageList extends StatelessWidget {
     bool isOneToOneWith(String sender) =>
         participantPubkeys.length == 1 &&
         pubkeysEqual(participantPubkeys.single, sender);
+    // A note to yourself carries drafts between your own devices, so its
+    // drafts open although every one of them is your own.
+    final isNoteToSelf = isOneToOneWith(currentPubkey);
     // In lowercase: a seal can spell its signer's key in uppercase and still
     // verify, and an exact lookup would then miss a blocked or muted sender.
     final blockedSenders = {
@@ -2371,7 +2389,7 @@ class _MessageList extends StatelessWidget {
                         ),
                     canOpen:
                         !kIsWeb &&
-                        !isSent &&
+                        (!isSent || isNoteToSelf) &&
                         !isGroup &&
                         isOneToOneWith(message.senderPubkey) &&
                         !blockedSenders.contains(

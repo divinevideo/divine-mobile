@@ -6808,6 +6808,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Fost cont de moderare';
 
   @override
+  String get dmNoteToSelfName => 'Eu';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Această notificare de la Divine Moderation nu poate fi eliminată.';
 

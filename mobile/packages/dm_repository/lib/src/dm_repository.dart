@@ -121,8 +121,8 @@ final class ShareEnqueueTooLong extends ShareEnqueueOutcome {
   const ShareEnqueueTooLong();
 }
 
-/// The recipient is not a valid hex pubkey, is the sender, or was refused for
-/// another local reason before anything was queued.
+/// The recipient is not a valid hex pubkey, or was refused for another local
+/// reason before anything was queued.
 final class ShareEnqueueRefused extends ShareEnqueueOutcome {
   /// Carries the local cause of this refusal.
   const ShareEnqueueRefused(this.reason);
@@ -5106,41 +5106,49 @@ class DmRepository {
         // Extract conversation participants from pubkey + p tags, then
         // resolve them against the rooms and mentions this install knows.
         final rawParticipants = _extractParticipants(rumor);
-        if (rawParticipants.length < 2) {
-          await _recordProcessedWrap(
-            giftWrapEvent.id,
-            ownerPubkey: ownerPubkey,
-          );
-          Log.debug(
-            'Discarding NIP-17 DM ${rumor.id} (gift wrap ${giftWrapEvent.id}) '
-            'from ${pubkeyForLogs(rumor.pubkey)}: its p tags name nobody but '
-            'the sender, so it has no counterparty',
-            category: LogCategory.system,
-          );
-          return;
-        }
+        final List<String> participants;
+        if (_isNoteToSelf(rumor, rawParticipants, ownerPubkey)) {
+          // Keyed `[me, me]`, as the send path keys it, so the copy another
+          // device receives lands in the thread the sending device wrote.
+          participants = [ownerPubkey, ownerPubkey];
+        } else {
+          if (rawParticipants.length < 2) {
+            await _recordProcessedWrap(
+              giftWrapEvent.id,
+              ownerPubkey: ownerPubkey,
+            );
+            Log.debug(
+              'Discarding NIP-17 DM ${rumor.id} (gift wrap '
+              '${giftWrapEvent.id}) from ${pubkeyForLogs(rumor.pubkey)}: its '
+              'p tags name nobody but the sender, so it has no counterparty',
+              category: LogCategory.system,
+            );
+            return;
+          }
 
-        final participants = await _resolveConversationParticipants(
-          rawParticipants,
-          rumor.pubkey,
-          replyToId: replyToId,
-        );
+          participants = await _resolveConversationParticipants(
+            rawParticipants,
+            rumor.pubkey,
+            replyToId: replyToId,
+          );
 
-        // Reject self-conversations (all participants are the same pubkey).
-        // The count above compares strings exactly, so it lets through a list
-        // that only spells one key in different letter cases.
-        if (!containsDistinctPubkeys(participants)) {
-          await _recordProcessedWrap(
-            giftWrapEvent.id,
-            ownerPubkey: ownerPubkey,
-          );
-          Log.debug(
-            'Discarding NIP-17 DM ${rumor.id} (gift wrap ${giftWrapEvent.id}) '
-            'from ${pubkeyForLogs(rumor.pubkey)}: every participant it '
-            'resolves to is the same key, so it has no counterparty',
-            category: LogCategory.system,
-          );
-          return;
+          // A peer's rumor that resolves to one key, spelled in different
+          // letter cases, names nobody to reply to. The count above compares
+          // strings exactly, so it lets that list through.
+          if (!containsDistinctPubkeys(participants)) {
+            await _recordProcessedWrap(
+              giftWrapEvent.id,
+              ownerPubkey: ownerPubkey,
+            );
+            Log.debug(
+              'Discarding NIP-17 DM ${rumor.id} (gift wrap '
+              '${giftWrapEvent.id}) from ${pubkeyForLogs(rumor.pubkey)}: every '
+              'participant it resolves to is the same key, so it has no '
+              'counterparty',
+              category: LogCategory.system,
+            );
+            return;
+          }
         }
 
         final conversationId = computeConversationId(participants);
@@ -7454,29 +7462,6 @@ class DmRepository {
       throw ArgumentError.value(content, 'content', 'must not be empty');
     }
 
-    // Divine does not support a self-addressed conversation (#8351, decided
-    // on #8261). Refused here rather than in the UI so every caller is
-    // covered — share-to-DM, collaborator invites, and whatever is added
-    // next. Returned rather than thrown because callers
-    // already branch on `success` and one of them,
-    // `CollaboratorInviteService.sendInvites`, loops without a catch: a
-    // throw would abort the remaining invites.
-    //
-    // A published self-send is not merely useless, it is permanent. The
-    // receive path drops a wrap whose participants collapse to a single
-    // pubkey (#2824), so the app cannot read its own message back; and a
-    // NIP-59 gift wrap is signed by a throwaway ephemeral key, which is the
-    // author funnelcake matches a kind-5 against, so the real sender is never
-    // authorized to delete it.
-    if (_isSelf(recipientPubkey)) {
-      return (
-        refusal: const NIP17SendResult.failure(
-          'refused: a message cannot be addressed to its own sender',
-        ),
-        send: null,
-      );
-    }
-
     // Send gate (#176): block before building or enqueuing a doomed intent.
     // NIP17MessageService.sendRumor is the authoritative choke point (it also
     // covers the drain replay); this earlier check avoids storing a queue row
@@ -8461,9 +8446,6 @@ class DmRepository {
   /// Returns the underlying [NIP17SendResult] so callers can chain a
   /// per-rumor recovery and aggregate the result.
   ///
-  /// A one-to-one row addressed to its own sender is dropped and reported as
-  /// blocked without publishing, as in [recoverFullSend] (#8363).
-  ///
   /// Idempotent: if the row's `selfWrapStatus` is already
   /// [OutgoingWrapStatus.sent] (e.g. a concurrent recovery already
   /// landed), returns success without republishing.
@@ -8516,15 +8498,6 @@ class DmRepository {
         'rumorId',
         'queue row belongs to a different account',
       );
-    }
-
-    // The sweep reaches this path directly for a partial row, so refusing a
-    // one-to-one row addressed to its own sender in recoverFullSend alone
-    // would still publish one more wrap from here (#8363). The check is
-    // synchronous, so no other row gains a suspension point between the owner
-    // check above and the session token taken below.
-    if (_isSelfAddressedRow(row)) {
-      return _dropSelfAddressedRow(dao: dao, row: row);
     }
 
     _refuseStoppedDelivery(row, rumorId);
@@ -8762,10 +8735,6 @@ class DmRepository {
   /// A row queued in another relay environment, or an account change during
   /// the attempt, returns a pending result without finalizing the row.
   ///
-  /// A one-to-one row addressed to its own sender is never republished: it is
-  /// dropped and reported as blocked (#8363). [sendMessage] refuses such a
-  /// send before queuing it, so only a row queued by an older build gets here.
-  ///
   /// Idempotent: if the row's `recipientWrapStatus` is already
   /// [OutgoingWrapStatus.sent] (a concurrent recovery raced ahead or
   /// the row was already mid-recovery), defers to [recoverSelfWrap]
@@ -8865,13 +8834,6 @@ class DmRepository {
         row.environment != null &&
         row.environment != _environment) {
       return _queuedForDelivery(rumorId);
-    }
-
-    // A one-to-one row addressed to its own sender is never republished
-    // (#8363). Checked before any wrap-state guard, so in this environment it
-    // is dropped whatever state it is in.
-    if (_isSelfAddressedRow(row)) {
-      return _dropSelfAddressedRow(dao: dao, row: row);
     }
 
     _refuseStoppedDelivery(row, rumorId);
@@ -10242,9 +10204,8 @@ class DmRepository {
     }
   }
 
-  /// Apply the terminal queue-row transition for a blocked send: a
-  /// policy-blocked recipient, or a one-to-one row addressed to its own sender
-  /// (#8363).
+  /// Apply the terminal queue-row transition for a blocked send to a
+  /// policy-blocked recipient.
   ///
   /// Protected-minor refusals discard the row because the intent must not
   /// remain visible. A retired moderation recipient retains it in the
@@ -10282,49 +10243,6 @@ class DmRepository {
         site: DmRepositoryReportableSites.finalizeAfterRecipientBlocked,
       );
     }
-  }
-
-  /// Whether [row] is a one-to-one send addressed to its own sender.
-  ///
-  /// A group sibling row can also name the sender as its recipient, beside
-  /// real members, and how a group send treats its sender is still open
-  /// (#8359). So only a row whose conversation is the sender alone counts.
-  /// The pair id is derived the way the send paths derive it, from the
-  /// recipient as stored, so an upper-case entry matches too.
-  bool _isSelfAddressedRow(OutgoingDm row) =>
-      _isSelf(row.recipientPubkey) &&
-      row.conversationId ==
-          computeConversationId([_userPubkey, row.recipientPubkey]..sort());
-
-  /// Drops [row], a queued send addressed to its own sender, and returns the
-  /// terminal refusal to report. Call only when [_isSelfAddressedRow] holds.
-  ///
-  /// [sendMessage] refuses such a send before queuing it (#8351), so only a
-  /// row queued by a build without that guard reaches a recovery path, which
-  /// would otherwise publish it again on every attempt (#8363). Reported as
-  /// blocked so that no caller retries it.
-  Future<NIP17SendResult> _dropSelfAddressedRow({
-    required OutgoingDmsDao dao,
-    required OutgoingDm row,
-  }) async {
-    const refusal = NIP17SendResult.blocked(
-      'refused: a message cannot be addressed to its own sender',
-    );
-    Log.info(
-      'Refusing to republish queued DM ${row.id}: it is addressed to its own '
-      'sender; dropping the row (recipient wrap: '
-      '${row.recipientWrapStatus.name}, event '
-      "${row.recipientWrapEventId ?? 'none'}; self wrap: "
-      '${row.selfWrapStatus.name}, event '
-      "${row.selfWrapEventId ?? 'none'}; retries: ${row.retryCount})",
-      category: LogCategory.system,
-    );
-    await _finalizeAfterRecipientBlocked(
-      outgoingDao: dao,
-      rumorId: row.id,
-      result: refusal,
-    );
-    return refusal;
   }
 
   /// Apply the queue-row transition for a soft, retryable-pending failure: an
@@ -10799,13 +10717,10 @@ class DmRepository {
       throw ArgumentError.value(content, 'content', 'must not be empty');
     }
 
-    // Divine does not support a self-addressed conversation (#8351, decided on
-    // #8261). [sendMessage] and the file path already refuse one; this path did
-    // not, so a group whose only recipient was the sender still published a
-    // wrap the app cannot read back — the receive path drops a participant list
-    // that collapses to one pubkey (#2824) — and that nobody can delete, since
-    // funnelcake matches a kind-5 against the wrap's throwaway ephemeral author
-    // rather than the real sender (#8699).
+    // A note to yourself goes through [sendMessage]. This path fans out one
+    // wrap per recipient plus a self copy for each, so with the sender as its
+    // only recipient it would publish two copies of a conversation the
+    // one-to-one path already owns.
     //
     // Returned rather than thrown, and one result per recipient, matching the
     // send gate below: callers branch on `success` per recipient.
@@ -10819,7 +10734,7 @@ class DmRepository {
       return [
         for (final _ in recipientPubkeys)
           const NIP17SendResult.failure(
-            'refused: a message cannot be addressed to its own sender',
+            'refused: send a note to yourself through sendMessage',
           ),
       ];
     }
@@ -11683,7 +11598,8 @@ class DmRepository {
   }
 
   /// Every other participant of [conversationId] — the gift-wrap recipients
-  /// for a deletion.
+  /// for a deletion. In a note to yourself that is the sender, so the
+  /// deletion reaches the sender's other devices.
   ///
   /// Resolved from the conversation's participant set rather than the
   /// message's own author, which for an own message is this user.
@@ -11696,10 +11612,12 @@ class DmRepository {
     try {
       final decoded = jsonDecode(conversation.participantPubkeys);
       if (decoded is! List) return const [];
-      return decoded
-          .whereType<String>()
+      final participants = decoded.whereType<String>().toList();
+      final others = participants
           .where((p) => !_isSelf(p))
           .toList(growable: false);
+      if (others.isEmpty && participants.isNotEmpty) return [_userPubkey];
+      return others;
     } on Object {
       return const [];
     }
@@ -12157,8 +12075,9 @@ class DmRepository {
     final failures = <NIP17SendFailure>[];
     // The members this attempt delivered to, and the wrap each has (#10012).
     final deliveredWraps = <String, String>{};
-    // An earlier attempt's own copy, under the sender's key: recipients never
-    // include the sender.
+    // An earlier attempt's own copy, under the sender's key. Recipients include
+    // the sender only in a note to yourself, where the sender's wrap and the
+    // own copy go to the same inbox, so either record settles both.
     final ownCopyRecorded = heldWraps[deletion.pubkey]?.delivered == true;
     var ownCopyDue = false;
     var withheldOwnCopy = false;
@@ -12483,14 +12402,6 @@ class DmRepository {
     validatePubkey(recipientPubkey);
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
-    }
-
-    // Self-addressed sends are refused (#8351) — see [sendMessage] for why a
-    // published one cannot be read back or deleted.
-    if (_isSelf(recipientPubkey)) {
-      return const NIP17SendResult.failure(
-        'refused: a message cannot be addressed to its own sender',
-      );
     }
 
     // Protected-minor gate (#176): the file path intentionally relies on the
@@ -13153,17 +13064,10 @@ class DmRepository {
   /// counts unread conversations, so a write re-reads those rather than the
   /// whole inbox (#7923).
   ///
-  /// A conversation whose participants collapse to the viewer alone is
-  /// omitted. Divine does not support a conversation with only yourself
-  /// (#8261), and the row is unusable: every caller resolves the counterparty
-  /// by dropping the viewer, so it renders as a chat with yourself, with
-  /// Report and Block addressing the viewer's own account.
-  ///
-  /// [classifyPotentialRequests] already drops the same shape, but it only
-  /// ever sees conversations the user has NOT sent to. Legacy self-wrap bugs
-  /// and malformed data can leave an already-sent row on this stream instead.
-  /// Startup maintenance removes known rows; this filter remains as defense in
-  /// depth so the Messages list and unread badge cannot disagree (#4976).
+  /// A conversation whose participant list is empty is omitted: every caller
+  /// resolves the counterparty through `dmConversationFirstPeer`, which falls
+  /// back to `participantPubkeys.first` and so throws on it. A note to
+  /// yourself, whose participants are the viewer twice, is kept.
   Stream<List<DmConversation>> watchAcceptedConversations({
     int? limit,
     bool unreadOnly = false,
@@ -13180,8 +13084,7 @@ class DmRepository {
     ).map(
       (conversations) => conversations
           .where(
-            (conversation) =>
-                _hasCounterparty(conversation.participantPubkeys, owner),
+            (conversation) => conversation.participantPubkeys.isNotEmpty,
           )
           .toList(),
     );
@@ -13222,18 +13125,12 @@ class DmRepository {
   /// it can drift from a row's real participants — which was stranding
   /// followed 1:1 peers under "Message requests" (#5374).
   ///
-  /// A participant set that collapses to the viewer alone is a
-  /// self-conversation, which Divine does not support (#8261). It is omitted
-  /// from both user-facing lists: moving an unusable row from Messages to
-  /// Message requests would only relocate the same broken experience. #2219
-  /// routed the empty case to the followed list explicitly; #6294 folded that
-  /// branch into `Set.every`'s vacuous truth, leaving the behaviour implicit.
-  /// The diagnostics branch below still records the malformed row.
-  ///
-  /// NIP-17 ingest rejects case-insensitively collapsed participant lists,
-  /// while post-auth maintenance cleans the known legacy `[self, self]`
-  /// shape. Classification remains defensive because older or otherwise
-  /// malformed rows can use a different participant shape.
+  /// A participant set that collapses to the viewer alone is a note to
+  /// yourself, and goes to the followed list: nobody else is in it to make it
+  /// a request. It normally never gets here, since every message in it is the
+  /// user's own and so marks the conversation sent. A conversation with no
+  /// participants at all is omitted from both lists, as
+  /// [watchAcceptedConversations] omits it.
   static ({List<DmConversation> followed, List<DmConversation> requests})
   classifyPotentialRequests(
     List<DmConversation> potentialRequests, {
@@ -13253,10 +13150,12 @@ class DmRepository {
           .toSet();
 
       if (otherPubkeys.isEmpty) {
-        if (_classifyDiagnostics) {
+        if (conversation.participantPubkeys.isNotEmpty) {
+          followed.add(conversation);
+        } else if (_classifyDiagnostics) {
           Log.debug(
-            'classifyPotentialRequests → hidden self-only conversation: '
-            '${conversation.id}',
+            'classifyPotentialRequests → hidden conversation with no '
+            'participants: ${conversation.id}',
             category: LogCategory.system,
           );
         }
@@ -14389,129 +14288,9 @@ class DmRepository {
   // Helpers
   // -------------------------------------------------------------------------
 
-  /// Removes phantom self-conversations created by legacy self-wrap bugs or
-  /// malformed participant lists.
-  ///
-  /// Idempotent — safe to call on every init.
-  Future<void> _cleanupSelfConversations() async {
-    try {
-      final rows = await _conversationsDao.getAllConversations(
-        ownerPubkey: _ownerPubkey,
-      );
-      final selfConversations = rows.where(
-        (row) => _containsOnlyPubkey(
-          _conversationFromRow(row).participantPubkeys,
-          _userPubkey,
-        ),
-      );
-      if (selfConversations.isEmpty) return;
-
-      await _conversationsDao.runInTransaction(() async {
-        for (final conversation in selfConversations) {
-          await _directMessagesDao.deleteConversationMessages(
-            conversation.id,
-            ownerPubkey: _ownerPubkey,
-          );
-          await _conversationsDao.deleteConversation(
-            conversation.id,
-            ownerPubkey: _ownerPubkey,
-          );
-        }
-      });
-
-      Log.info(
-        'Cleaned up ${selfConversations.length} phantom self-conversation(s)',
-        category: LogCategory.system,
-      );
-    } on Object catch (e, stackTrace) {
-      Log.error(
-        'Failed to clean up self-conversation: $e',
-        category: LogCategory.system,
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  /// Removes queued sends addressed to their own sender.
-  ///
-  /// The recovery paths refuse such a row when asked to replay it (#8363),
-  /// but nothing asks for one that has used up its retry budget, so it would
-  /// stay in the queue for good. Runs with [_cleanupSelfConversations], which
-  /// removes the thread these rows belong to.
-  ///
-  /// Idempotent — safe to call on every init.
-  Future<void> _cleanupSelfAddressedQueueRows() async {
-    final dao = _outgoingDmsDao;
-    final owner = _ownerPubkey;
-    if (dao == null || owner == null) return;
-    try {
-      // Not `watchAllForOwner(owner).first`: `first` waits for the
-      // subscription's cancel future, which a Drift query stream completes
-      // through a root-zone microtask. A widget test's fake-async zone never
-      // runs one, so everything awaiting this pass would stall there until
-      // the test body ended.
-      final rows = await dao.getAllForOwner(owner);
-      final selfAddressed = rows.where(_isSelfAddressedRow).toList();
-      if (selfAddressed.isEmpty) return;
-
-      var deleted = 0;
-      await _conversationsDao.runInTransaction(() async {
-        for (final row in selfAddressed) {
-          deleted += await dao.deleteById(row.id);
-        }
-      });
-
-      Log.info(
-        'Cleaned up $deleted self-addressed queued DM(s): '
-        "${selfAddressed.map((row) => row.id).join(', ')}",
-        category: LogCategory.system,
-      );
-    } on Object catch (e, stackTrace) {
-      Log.error(
-        'Failed to clean up self-addressed queued DMs: $e',
-        category: LogCategory.system,
-        error: e,
-        stackTrace: stackTrace,
-      );
-    }
-  }
-
-  /// Whether [participantPubkeys] is exactly [pubkey], repeated or not.
-  ///
-  /// Requires at least one entry: an empty list is a shape this cannot
-  /// identify, and [_cleanupSelfConversations] deletes what this matches, so
-  /// it must not match a row whose participants failed to parse. The display
-  /// side asks [_hasCounterparty] instead, which is not destructive and can
-  /// hide the empty shape safely.
-  static bool _containsOnlyPubkey(
-    Iterable<String> participantPubkeys,
-    String pubkey,
-  ) =>
-      participantPubkeys.isNotEmpty &&
-      participantPubkeys.every(
-        (participantPubkey) => pubkeysEqual(participantPubkey, pubkey),
-      );
-
-  /// Whether the conversation has someone in it other than [viewer].
-  ///
-  /// False for a self-only list AND for an empty one. The empty case is the
-  /// reason this is not `!_containsOnlyPubkey(...)`: a row with no
-  /// participants does not merely render as a chat with yourself, it throws —
-  /// every caller resolves the counterparty through `dmConversationFirstPeer`,
-  /// which falls back to `participantPubkeys.first`.
-  static bool _hasCounterparty(
-    Iterable<String> participantPubkeys,
-    String viewer,
-  ) => participantPubkeys.any(
-    (participantPubkey) => !pubkeysEqual(participantPubkey, viewer),
-  );
-
   /// Runs post-auth cleanup and migration tasks sequentially so each step
   /// operates on the final state of the previous one.
   Future<void> _runPostAuthMaintenance() async {
-    await _cleanupSelfConversations();
-    await _cleanupSelfAddressedQueueRows();
     await _backfillCurrentUserHasSent();
     await _backfillConversationPreviews();
     await _purgeReactionsStrandedByRemoval();
@@ -14918,6 +14697,19 @@ class DmRepository {
       );
     }
   }
+
+  /// Whether [rumor] is a note [ownerPubkey] addressed to themselves: it has a
+  /// `p` tag, and [participants], its author and `p` tags, name nobody else.
+  ///
+  /// Compared case-insensitively, so a `p` tag spelling the owner in upper
+  /// case is still a note to self rather than a second participant.
+  static bool _isNoteToSelf(
+    Event rumor,
+    List<String> participants,
+    String ownerPubkey,
+  ) =>
+      rumor.tags.any((tag) => tag.length >= 2 && tag[0] == 'p') &&
+      participants.every((pubkey) => pubkeysEqual(pubkey, ownerPubkey));
 
   List<String> _extractParticipants(Event rumorEvent) {
     final pubkeys = <String>{rumorEvent.pubkey};

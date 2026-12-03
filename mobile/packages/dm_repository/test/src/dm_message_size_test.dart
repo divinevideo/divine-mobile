@@ -217,9 +217,7 @@ void main() {
       verifyNever(() => outgoingDao.enqueue(any()));
     });
 
-    test('an oversized self-send reports the self-send refusal', () async {
-      // Ordering matters: a note-to-self can never be delivered whatever its
-      // size, so the more fundamental reason is the useful one to surface.
+    test('refuses an oversized note to self as too long', () async {
       final repository = buildRepository();
 
       final result = await repository.sendMessage(
@@ -228,8 +226,7 @@ void main() {
       );
 
       expect(result.success, isFalse);
-      expect(result.tooLong, isFalse);
-      expect(result.error, contains('its own sender'));
+      expect(result.tooLong, isTrue);
     });
 
     test('admits an ordinary body', () async {

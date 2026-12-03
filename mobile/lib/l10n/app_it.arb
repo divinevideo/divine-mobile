@@ -2390,6 +2390,7 @@
   "dmDeleteRefusedDetails": "Alcune persone potrebbero ancora vedere questo messaggio.",
   "dmRetiredThreadClosedTitle": "Questa conversazione è chiusa.",
   "dmFormerModerationAccountName": "Account di moderazione precedente",
+  "dmNoteToSelfName": "Io",
   "messageRequestModerationNoticeCannotBeRemoved": "Questo avviso di Divine Moderation non può essere rimosso.",
   "dmRetiredThreadClosedBody": "Abbiamo spostato Divine Moderation su un nuovo account. Questo non lo legge più nessuno.",
   "dmRetiredThreadOpenSupport": "Scrivi a Divine Moderation",

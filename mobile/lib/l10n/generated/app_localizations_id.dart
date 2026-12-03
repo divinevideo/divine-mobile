@@ -6555,6 +6555,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Akun moderasi sebelumnya';
 
   @override
+  String get dmNoteToSelfName => 'Saya';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Pemberitahuan Divine Moderation ini tidak dapat dihapus.';
 

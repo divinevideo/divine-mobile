@@ -6592,6 +6592,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Tài khoản kiểm duyệt cũ';
 
   @override
+  String get dmNoteToSelfName => 'Tôi';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Không thể xóa thông báo Divine Moderation này.';
 

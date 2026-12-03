@@ -6300,6 +6300,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmFormerModerationAccountName => '이전 검수 계정';
 
   @override
+  String get dmNoteToSelfName => '나';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       '이 Divine Moderation 알림은 삭제할 수 없습니다.';
 

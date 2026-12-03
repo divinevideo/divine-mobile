@@ -1453,7 +1453,8 @@ class ContentBlocklistRepository {
   /// [filterBlockedRequests], which is stricter. One-to-ones have a single
   /// other participant, so both rules agree on them.
   ///
-  /// Conversations with no participant but the viewer are dropped.
+  /// A note to yourself, whose participants are all the viewer, has nobody in
+  /// it to hide and stays. A conversation with no participants is dropped.
   ///
   /// Filters on [shouldFilterFromDms], not [shouldFilterFromFeeds]: a thread
   /// the viewer already received stays reachable even when the counterparty
@@ -1475,7 +1476,8 @@ class ContentBlocklistRepository {
   /// people (#10150). Once the viewer accepts, the thread follows
   /// [filterBlockedConversations] instead.
   ///
-  /// Conversations with no participant but the viewer are dropped.
+  /// A note to yourself, whose participants are all the viewer, has nobody in
+  /// it to hide and stays. A conversation with no participants is dropped.
   ///
   /// Filters on [shouldFilterFromDms], not [shouldFilterFromFeeds]: only the
   /// viewer's own lists hide anything, never lists other people publish
@@ -1498,8 +1500,7 @@ class ContentBlocklistRepository {
       final others = conversation.participantPubkeys.where(
         (pubkey) => !pubkeysEqual(pubkey, userPubkey),
       );
-      // Exclude self-conversations (no "other" participant found).
-      if (others.isEmpty) return false;
+      if (others.isEmpty) return conversation.participantPubkeys.isNotEmpty;
       final hidden = hideWhenAnyParticipantHidden
           ? others.any(shouldFilterFromDms)
           : others.every(shouldFilterFromDms);

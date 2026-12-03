@@ -67,6 +67,7 @@ void main() {
       moderation: 'Divine Moderation',
       formerModeration: 'Former moderation account',
       retiredConversationClosed: 'Conversation closed',
+      noteToSelf: 'Me',
     );
 
     NewMessageSearchBloc createBloc() => NewMessageSearchBloc(
@@ -113,7 +114,9 @@ void main() {
       await bloc.close();
     });
 
-    group('excludes the current user (#8351)', () {
+    // The viewer is reached through search for a note to self, and never
+    // listed as a contact: a contact list from another client can self-follow.
+    group('the current user', () {
       blocTest<NewMessageSearchBloc, NewMessageSearchState>(
         'omits the viewer from contacts when their contact list self-follows',
         setUp: () {
@@ -139,7 +142,7 @@ void main() {
       );
 
       blocTest<NewMessageSearchBloc, NewMessageSearchState>(
-        'omits the viewer from network search results',
+        'offers the viewer in network search results, for a note to self',
         setUp: () {
           when(() => mockFollowRepo.followingPubkeys).thenReturn([]);
           when(
@@ -162,7 +165,76 @@ void main() {
         },
         wait: debounceDuration,
         verify: (bloc) {
+          expect(bloc.state.results.map((r) => r.pubkey), [
+            currentUserPubkey,
+            'a' * 64,
+          ]);
+        },
+      );
+
+      blocTest<NewMessageSearchBloc, NewMessageSearchState>(
+        'finds the viewer first by "Me", the name their row renders',
+        setUp: () {
+          when(() => mockFollowRepo.followingPubkeys).thenReturn([]);
+          when(
+            () => mockProfileRepo.getCachedProfile(pubkey: currentUserPubkey),
+          ).thenAnswer(
+            (_) async => createTestProfile(currentUserPubkey, 'Alex'),
+          );
+          when(
+            () => mockProfileRepo.searchUsers(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+            ),
+          ).thenAnswer(
+            (_) async => [
+              createTestProfile('a' * 64, 'Memo'),
+              createTestProfile(currentUserPubkey, 'Alex'),
+            ],
+          );
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const NewMessageSearchStarted())
+            ..add(const NewMessageSearchPeerLabelsChanged(labels))
+            ..add(const NewMessageSearchQueryChanged('me'));
+        },
+        wait: debounceDuration,
+        verify: (bloc) {
+          expect(bloc.state.results.map((r) => r.pubkey), [
+            currentUserPubkey,
+            'a' * 64,
+          ]);
+        },
+      );
+
+      blocTest<NewMessageSearchBloc, NewMessageSearchState>(
+        'does not look the viewer up for a query "Me" does not contain',
+        setUp: () {
+          when(() => mockFollowRepo.followingPubkeys).thenReturn([]);
+          when(
+            () => mockProfileRepo.searchUsers(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+            ),
+          ).thenAnswer((_) async => [createTestProfile('a' * 64, 'Alice')]);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const NewMessageSearchStarted())
+            ..add(const NewMessageSearchPeerLabelsChanged(labels))
+            ..add(const NewMessageSearchQueryChanged('al'));
+        },
+        wait: debounceDuration,
+        verify: (bloc) {
           expect(bloc.state.results.map((r) => r.pubkey), ['a' * 64]);
+          verifyNever(
+            () => mockProfileRepo.getCachedProfile(pubkey: currentUserPubkey),
+          );
         },
       );
 
@@ -191,6 +263,36 @@ void main() {
           ),
         ],
       );
+
+      test('keeps the viewer only as a search result in a retained '
+          'snapshot', () {
+        final me = createTestProfile(currentUserPubkey, 'Me');
+        final alice = createTestProfile('a' * 64, 'Alice');
+        final bloc = NewMessageSearchBloc(
+          profileRepository: mockProfileRepo,
+          followRepository: mockFollowRepo,
+          rankingSignalsLoader: rankingSignalsLoader,
+          currentUserPubkey: currentUserPubkey,
+          moderationPresentation: moderationPresentationOf,
+          isRetiredRecipient: isRetiredModerationAccount,
+          initialState: NewMessageSearchState(
+            status: NewMessageSearchStatus.idle,
+            isGroupMode: true,
+            contacts: [me, alice],
+            results: [me, alice],
+            networkResults: [me],
+            selectedRecipients: [me, alice],
+          ),
+        );
+        addTearDown(bloc.close);
+
+        Iterable<String> keys(List<UserProfile> profiles) =>
+            profiles.map((p) => p.pubkey);
+        expect(keys(bloc.state.contacts), ['a' * 64]);
+        expect(keys(bloc.state.results), [currentUserPubkey, 'a' * 64]);
+        expect(keys(bloc.state.networkResults), [currentUserPubkey]);
+        expect(keys(bloc.state.selectedRecipients), ['a' * 64]);
+      });
     });
 
     // Nothing reads a retired moderation key, so every send to one is refused.
@@ -438,6 +540,7 @@ void main() {
                 moderation: 'Moderation',
                 formerModeration: 'Former',
                 retiredConversationClosed: 'Closed',
+                noteToSelf: 'Me',
               ),
             ),
           );
@@ -512,6 +615,7 @@ void main() {
                 moderation: 'Moderation',
                 formerModeration: 'Former',
                 retiredConversationClosed: 'Closed',
+                noteToSelf: 'Me',
               ),
             ),
           );
@@ -524,6 +628,7 @@ void main() {
                 moderation: 'Moderation',
                 formerModeration: 'Former',
                 retiredConversationClosed: 'Closed',
+                noteToSelf: 'Me',
               ),
             ),
           );
@@ -1881,6 +1986,7 @@ void main() {
                 moderation: 'Divine Moderation',
                 formerModeration: 'Former moderation account',
                 retiredConversationClosed: 'Conversation closed',
+                noteToSelf: 'Me',
               ),
             ),
           );

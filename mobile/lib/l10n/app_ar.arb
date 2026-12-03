@@ -2380,6 +2380,7 @@
   "dmDeleteRefusedDetails": "قد يظل بعض الأشخاص قادرين على رؤية هذه الرسالة.",
   "dmRetiredThreadClosedTitle": "هذه المحادثة مغلقة.",
   "dmFormerModerationAccountName": "حساب إشراف سابق",
+  "dmNoteToSelfName": "أنا",
   "messageRequestModerationNoticeCannotBeRemoved": "لا يمكن إزالة إشعار Divine Moderation هذا.",
   "dmRetiredThreadClosedBody": "نقلنا Divine Moderation إلى حساب جديد. لم يعد أحد يقرأ هذا الحساب.",
   "dmRetiredThreadOpenSupport": "راسل Divine Moderation",

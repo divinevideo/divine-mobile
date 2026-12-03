@@ -194,7 +194,7 @@ class _UnifiedShareSheetState extends ConsumerState<_UnifiedShareSheet> {
       rankingSignalsLoader: ref.read(userRankingSignalsLoaderProvider),
       eligibilityChanges: ref.read(contentBlocklistRepositoryProvider).changes,
       // Empty when signed out: no viewer to exclude, and an empty
-      // string never matches a real pubkey (#8351).
+      // string never matches a real pubkey.
       currentUserPubkey: owner ?? '',
       cacheManager: openVineImageCache,
     )..add(const ShareSheetContactsLoadRequested());

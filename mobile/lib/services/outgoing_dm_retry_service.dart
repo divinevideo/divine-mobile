@@ -420,9 +420,8 @@ class OutgoingDmRetryService {
               // recoverSelfWrap deleted the row on success.
               processedSelfWrap++;
             } else if (result.blocked) {
-              // Terminal: the row is addressed to its own sender, which
-              // recoverSelfWrap refuses and drops (#8363). It is never
-              // retried, and the pass does not count it as a failure.
+              // Terminal: recoverSelfWrap refused the row for good. It is
+              // never retried, and the pass does not count it as a failure.
               blockedSelfWrap++;
             } else if (result.reachedNoRelay) {
               // Same as the failed-send arm: not charged, and a relay
@@ -501,8 +500,7 @@ class OutgoingDmRetryService {
               processedFullSend++;
             } else if (result.blocked) {
               // Terminal, not transient: recoverFullSend settled the row for
-              // a #176 policy block, or dropped a one-to-one row addressed to
-              // its own sender (#8363). Every retry would be refused again, so
+              // a #176 policy block. Every retry would be refused again, so
               // count it as terminal rather than a failure.
               blockedFullSend++;
             } else if (result.retryablePending) {

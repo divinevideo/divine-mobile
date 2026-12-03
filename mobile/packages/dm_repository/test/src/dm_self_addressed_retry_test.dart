@@ -1,5 +1,5 @@
-// ABOUTME: #8363 — a queued DM addressed to its own sender is refused and
-// ABOUTME: dropped by the retry paths instead of being published again.
+// ABOUTME: A queued note to self is replayed by the retry paths like any other
+// ABOUTME: send, and post-auth maintenance keeps it and its thread.
 
 import 'dart:convert';
 
@@ -34,20 +34,12 @@ const _otherRumorId =
     '4444444444444444444444444444444444444444444444444444444444444444';
 const _wrapId =
     '3333333333333333333333333333333333333333333333333333333333333333';
-const _videoAddress = '34236:$_owner:beach-post';
 
-const _refusal = 'refused: a message cannot be addressed to its own sender';
-
-typedef _WrapStates = ({OutgoingWrapStatus recipient, OutgoingWrapStatus self});
-
-/// The wrap states a recovery call can find a queued send in.
-const List<_WrapStates> _replayableStates = [
-  (recipient: OutgoingWrapStatus.failed, self: OutgoingWrapStatus.failed),
-  (recipient: OutgoingWrapStatus.pending, self: OutgoingWrapStatus.pending),
-  (recipient: OutgoingWrapStatus.sent, self: OutgoingWrapStatus.failed),
-  // Short-circuits before publishing in both functions: pins the check first.
-  (recipient: OutgoingWrapStatus.sent, self: OutgoingWrapStatus.sent),
-];
+/// The thread a note to self is kept in, keyed `[me, me]`.
+final String _noteToSelfId = DmRepository.computeConversationId([
+  _owner,
+  _owner,
+]);
 
 String _rumorJson(List<List<String>> tags, {String id = _rumorId}) =>
     jsonEncode({
@@ -111,22 +103,6 @@ OutgoingDm _groupSiblingForSender({
     ownerPubkey: _owner,
   );
 }
-
-/// A collaborator invite whose creator named themself as the collaborator.
-OutgoingDm _queuedSelfInvite() => _queuedSend(
-  recipient: _owner,
-  additionalTags: [
-    [CollaboratorInviteTags.markerName, CollaboratorInviteTags.markerValue],
-    [
-      CollaboratorInviteTags.address,
-      _videoAddress,
-      'wss://relay.divine.video',
-      'root',
-    ],
-    [CollaboratorInviteTags.pubkey, _owner],
-    [CollaboratorInviteTags.role, CollaboratorInviteTags.collaboratorRole],
-  ],
-);
 
 void main() {
   late AppDatabase db;
@@ -248,56 +224,25 @@ void main() {
       },
     );
 
-    for (final state in _replayableStates) {
-      test(
-        'refuses a ${state.recipient.name}/${state.self.name} row addressed '
-        'to its own sender without publishing',
-        () async {
-          await outgoingDao.enqueue(
-            _queuedSend(
-              recipient: _owner,
-              recipientWrap: state.recipient,
-              selfWrap: state.self,
-            ),
-          );
-          expect(await outgoingDao.getById(_rumorId), isNotNull);
+    test('republishes a queued note to self to the sender', () async {
+      await outgoingDao.enqueue(_queuedSend(recipient: _owner));
 
-          final result = await repository.recoverFullSend(rumorId: _rumorId);
+      final result = await repository.recoverFullSend(rumorId: _rumorId);
 
-          verifyNever(fullSendPublish);
-          verifyNever(selfWrapPublish);
-          expect(result.success, isFalse);
-          expect(result.blocked, isTrue);
-          expect(result.error, equals(_refusal));
-          expect(await outgoingDao.getById(_rumorId), isNull);
-          expect(await db.select(db.directMessages).get(), isEmpty);
-          expect(await db.select(db.conversations).get(), isEmpty);
-        },
+      expect(result.success, isTrue);
+      verify(() => fullSendPublish(to: _owner)).called(1);
+      expect(await outgoingDao.getById(_rumorId), isNull);
+      expect(await db.select(db.directMessages).get(), hasLength(1));
+      final conversations = await db.select(db.conversations).get();
+      expect(
+        conversations.map((conversation) => conversation.id),
+        equals([_noteToSelfId]),
       );
-    }
-
-    // `validatePubkey` accepts upper-case hex, so an earlier build could
-    // queue the sender's own key in a casing that `==` reads as a stranger.
-    test(
-      'refuses a row whose recipient is the sender in upper case',
-      () async {
-        await outgoingDao.enqueue(
-          _queuedSend(recipient: _owner.toUpperCase()),
-        );
-        expect(await outgoingDao.getById(_rumorId), isNotNull);
-
-        final result = await repository.recoverFullSend(rumorId: _rumorId);
-
-        verifyNever(fullSendPublish);
-        verifyNever(selfWrapPublish);
-        expect(result.success, isFalse);
-        expect(result.blocked, isTrue);
-        expect(result.error, equals(_refusal));
-        expect(await outgoingDao.getById(_rumorId), isNull);
-        expect(await db.select(db.directMessages).get(), isEmpty);
-        expect(await db.select(db.conversations).get(), isEmpty);
-      },
-    );
+      expect(
+        jsonDecode(conversations.single.participantPubkeys),
+        equals([_owner, _owner]),
+      );
+    });
   });
 
   // A sibling group, not a nested one: nesting would turn `openHarness` into
@@ -339,168 +284,55 @@ void main() {
       },
     );
 
-    for (final state in _replayableStates) {
-      test(
-        'refuses a ${state.recipient.name}/${state.self.name} row addressed '
-        'to its own sender without publishing',
-        () async {
-          await outgoingDao.enqueue(
-            _queuedSend(
-              recipient: _owner,
-              recipientWrap: state.recipient,
-              selfWrap: state.self,
-            ),
-          );
-          expect(await outgoingDao.getById(_rumorId), isNotNull);
-
-          final result = await repository.recoverSelfWrap(rumorId: _rumorId);
-
-          verifyNever(selfWrapPublish);
-          verifyNever(fullSendPublish);
-          expect(result.success, isFalse);
-          expect(result.blocked, isTrue);
-          expect(result.error, equals(_refusal));
-          expect(await outgoingDao.getById(_rumorId), isNull);
-          expect(await db.select(db.directMessages).get(), isEmpty);
-          expect(await db.select(db.conversations).get(), isEmpty);
-        },
+    test('republishes the sender copy of a delivered note to self', () async {
+      await outgoingDao.enqueue(
+        _queuedSend(recipient: _owner, recipientWrap: OutgoingWrapStatus.sent),
       );
-    }
 
-    test(
-      'refuses a row whose recipient is the sender in upper case',
-      () async {
-        await outgoingDao.enqueue(
-          _queuedSend(
-            recipient: _owner.toUpperCase(),
-            recipientWrap: OutgoingWrapStatus.sent,
-          ),
-        );
-        expect(await outgoingDao.getById(_rumorId), isNotNull);
+      final result = await repository.recoverSelfWrap(rumorId: _rumorId);
 
-        final result = await repository.recoverSelfWrap(rumorId: _rumorId);
-
-        verifyNever(selfWrapPublish);
-        verifyNever(fullSendPublish);
-        expect(result.success, isFalse);
-        expect(result.blocked, isTrue);
-        expect(result.error, equals(_refusal));
-        expect(await outgoingDao.getById(_rumorId), isNull);
-        expect(await db.select(db.directMessages).get(), isEmpty);
-        expect(await db.select(db.conversations).get(), isEmpty);
-      },
-    );
+      expect(result.success, isTrue);
+      verify(selfWrapPublish).called(1);
+      expect(await outgoingDao.getById(_rumorId), isNull);
+    });
   });
 
-  group('retryPendingCollaboratorInvites', () {
-    setUp(openHarness);
-    tearDown(closeHarness);
-
-    test(
-      'counts an invite addressed to its own creator as blocked and drops it',
-      () async {
-        await outgoingDao.enqueue(_queuedSelfInvite());
-        // Read back through the stream the retry banner uses, so the invite
-        // handed to the retry is the one the stored row really parses into.
-        final pending = await repository
-            .watchPendingCollaboratorInviteGroups()
-            .first;
-        expect(pending.single.invites, hasLength(1));
-
-        final summary = await repository.retryPendingCollaboratorInvites(
-          pending.single.invites,
-        );
-
-        expect(
-          summary,
-          equals(
-            const CollaboratorInviteRetrySummary(
-              attemptedCount: 1,
-              successCount: 0,
-              failureCount: 0,
-              blockedCount: 1,
-            ),
-          ),
-        );
-        verifyNever(fullSendPublish);
-        expect(await outgoingDao.getById(_rumorId), isNull);
-      },
-    );
-  });
-
-  // The recovery paths only refuse a row they are asked to replay, and
-  // nothing asks for one whose retry budget is spent. `getConversations`
-  // waits for the maintenance pass that sign-in starts, which sweeps the
-  // queue for the rest.
+  // `getConversations` waits for the maintenance pass that sign-in starts.
   group('post-auth maintenance', () {
     setUp(openHarness);
     tearDown(closeHarness);
 
-    Future<List<String>> queuedIds() async => [
-      for (final row in await db.select(db.outgoingDms).get()) row.id,
-    ];
-
-    test('deletes every queued send addressed to its own sender', () async {
-      await outgoingDao.enqueue(_queuedSend(recipient: _owner));
-      await outgoingDao.enqueue(
-        _queuedSend(
-          recipient: _owner,
-          recipientWrap: OutgoingWrapStatus.pending,
-          selfWrap: OutgoingWrapStatus.pending,
-          id: _otherRumorId,
-        ),
+    test('keeps a note to self, its messages and its queued sends', () async {
+      await ConversationsDao(db).upsertConversation(
+        id: _noteToSelfId,
+        participantPubkeys: jsonEncode([_owner, _owner]),
+        isGroup: false,
+        createdAt: _baseCreatedAt,
+        currentUserHasSent: true,
+        ownerPubkey: _owner,
       );
-      expect(await queuedIds(), unorderedEquals([_rumorId, _otherRumorId]));
-
-      await repository.getConversations();
-
-      expect(await queuedIds(), isEmpty);
-    });
-
-    // Five attempts is where the retry sweep stops re-driving a row, so the
-    // sweep would never hand this one to a recovery path.
-    test('deletes one whose retry budget is already spent', () async {
-      await outgoingDao.enqueue(_queuedSend(recipient: _owner, retryCount: 5));
-      expect(await queuedIds(), equals([_rumorId]));
-
-      await repository.getConversations();
-
-      expect(await queuedIds(), isEmpty);
-    });
-
-    test('deletes one stored with an upper-case recipient', () async {
-      await outgoingDao.enqueue(_queuedSend(recipient: _owner.toUpperCase()));
-      expect(await queuedIds(), equals([_rumorId]));
-
-      await repository.getConversations();
-
-      expect(await queuedIds(), isEmpty);
-    });
-
-    // In the two tests below the self-addressed row going is the proof that
-    // the cleanup ran over this queue; the other row is the one under test.
-    test('leaves a queued send to another pubkey in the queue', () async {
-      await outgoingDao.enqueue(_queuedSend(recipient: _owner));
-      await outgoingDao.enqueue(
-        _queuedSend(recipient: _peer, id: _otherRumorId),
+      await DirectMessagesDao(db).insertMessage(
+        id: _otherRumorId,
+        conversationId: _noteToSelfId,
+        senderPubkey: _owner,
+        content: 'a note',
+        createdAt: _baseCreatedAt,
+        giftWrapId: _wrapId,
+        ownerPubkey: _owner,
       );
+      await outgoingDao.enqueue(_queuedSend(recipient: _owner));
 
-      await repository.getConversations();
+      final conversations = await repository.getConversations();
 
-      expect(await queuedIds(), equals([_otherRumorId]));
+      expect(
+        conversations.map((conversation) => conversation.id),
+        equals([_noteToSelfId]),
+      );
+      expect(
+        [for (final row in await db.select(db.directMessages).get()) row.id],
+        equals([_otherRumorId]),
+      );
+      expect(await outgoingDao.getById(_rumorId), isNotNull);
     });
-
-    test(
-      'leaves a group sibling row that names the sender in the queue',
-      () async {
-        final sibling = _groupSiblingForSender();
-        await outgoingDao.enqueue(_queuedSend(recipient: _owner));
-        await outgoingDao.enqueue(sibling);
-
-        await repository.getConversations();
-
-        expect(await queuedIds(), equals([sibling.id]));
-      },
-    );
   });
 }
