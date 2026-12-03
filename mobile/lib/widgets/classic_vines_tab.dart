@@ -5,7 +5,6 @@ import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/semantic_ids.dart';
@@ -21,6 +20,7 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:openvine/ui/adaptive_grid.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/classic_viners_slider.dart';
@@ -353,7 +353,7 @@ class _ClassicVideosSliverGrid extends ConsumerWidget {
       // Explore grids are edge-to-edge; the 4px gap between columns comes
       // from `crossAxisSpacing` below, not from outer side padding.
       padding: const EdgeInsets.symmetric(vertical: 4),
-      sliver: SliverMasonryGrid(
+      sliver: SafeSliverMasonryGrid(
         // 2 columns on a phone and 3 on a tablet; with the large-screen
         // layouts on, a column more at each breakpoint the grid crosses.
         gridDelegate: AdaptiveMasonryColumns(

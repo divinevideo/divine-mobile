@@ -2,7 +2,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
@@ -17,6 +16,7 @@ import 'package:openvine/screens/search_results/widgets/search_section_error_sta
 import 'package:openvine/screens/search_results/widgets/section_header.dart';
 import 'package:openvine/ui/adaptive_grid.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/safe_sliver_masonry_grid.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/user_name.dart';
@@ -175,7 +175,7 @@ class _VideosGrid extends StatelessWidget {
 
     return SliverPadding(
       padding: const EdgeInsets.all(_gridSpacing),
-      sliver: SliverMasonryGrid(
+      sliver: SafeSliverMasonryGrid(
         gridDelegate: AdaptiveMasonryColumns(
           layout: context.adaptiveLayout,
           compactColumns: _compactColumns,
