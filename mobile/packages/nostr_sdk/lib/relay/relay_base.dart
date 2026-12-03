@@ -110,6 +110,10 @@ class RelayBase extends Relay {
         return false;
       }
 
+      if (!_activeConnectTokens.contains(connectToken)) {
+        return false;
+      }
+
       if (result) {
         log("Connect complete: $url");
         // Explicitly set connected status here since the stream listener

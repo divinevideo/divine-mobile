@@ -244,5 +244,37 @@ void main() {
       await pumpEventQueue();
       expect(gatedFactory.lastChannel!.sentMessages, hasLength(1));
     });
+
+    test('disconnect during connect resumption makes doConnect return false '
+        'and keeps status disconnected', () async {
+      final readyGate = Completer<void>();
+      final gatedFactory = FakeWebSocketChannelFactory(
+        readyFutureFactory: () => readyGate.future,
+      );
+      var disconnectedOnConnect = false;
+      late final RelayBase gatedRelay;
+      gatedRelay = RelayBase(
+        relayUrl,
+        RelayStatus(relayUrl),
+        channelFactory: gatedFactory,
+        diagnosticsSink: (diagnostic) {
+          if (!disconnectedOnConnect &&
+              diagnostic.message == 'Connected to $relayUrl') {
+            disconnectedOnConnect = true;
+            unawaited(gatedRelay.disconnect());
+          }
+        },
+      );
+      addTearDown(gatedRelay.dispose);
+
+      final connecting = gatedRelay.doConnect();
+      await pumpEventQueue();
+      readyGate.complete();
+
+      expect(await connecting, isFalse);
+      await pumpEventQueue();
+      expect(disconnectedOnConnect, isTrue);
+      expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
+    });
   });
 }
