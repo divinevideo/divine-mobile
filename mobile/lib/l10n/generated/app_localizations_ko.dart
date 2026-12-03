@@ -9600,6 +9600,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => '흐림 강도';
 
   @override
+  String get videoEditorEffectShapeTvGlow => '글로우 크기';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => '필름 마모';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => '블록 모양, 정사각형에서 줄무늬까지';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => '픽셀 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -9628,6 +9640,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => '포커스 아웃';
+
+  @override
+  String get videoEditorEffectTvOn => 'TV 켜기';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV 끄기';
+
+  @override
+  String get videoEditorEffectCountdown => '카운트다운';
+
+  @override
+  String get videoEditorEffectGlitchIn => '글리치 인';
+
+  @override
+  String get videoEditorEffectGlitchOut => '글리치 아웃';
+
+  @override
+  String get videoEditorEffectPixelateIn => '픽셀화 인';
+
+  @override
+  String get videoEditorEffectPixelateOut => '픽셀화 아웃';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -9956,6 +9989,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => '부드러움';
+
+  @override
+  String get videoEditorEffectSettingShape => '모양';
 
   @override
   String get videoEditorEffectSettingEmoji => '이모지';

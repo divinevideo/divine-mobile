@@ -10127,6 +10127,19 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Lakas ng blur';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Laki ng glow';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Pagkaluma ng film';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Hugis ng block, square hanggang slice';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Laki ng pixel';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -10155,6 +10168,27 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Focus Out';
+
+  @override
+  String get videoEditorEffectTvOn => 'TV On';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV Off';
+
+  @override
+  String get videoEditorEffectCountdown => 'Countdown';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch In';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch Out';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixelate In';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixelate Out';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -10486,6 +10520,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Lambot';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Hugis';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

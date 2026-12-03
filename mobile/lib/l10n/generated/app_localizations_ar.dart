@@ -10074,6 +10074,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'قوة التمويه';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'حجم التوهج';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'تآكل الفيلم';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'شكل المربعات، من مربعات إلى شرائط';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'حجم البكسل';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -10102,6 +10115,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'تمويه تدريجي';
+
+  @override
+  String get videoEditorEffectTvOn => 'تشغيل التلفاز';
+
+  @override
+  String get videoEditorEffectTvOff => 'إطفاء التلفاز';
+
+  @override
+  String get videoEditorEffectCountdown => 'العدّ التنازلي';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'دخول بالتشويش';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'خروج بالتشويش';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'دخول بالبكسلة';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'خروج بالبكسلة';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -10433,6 +10467,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'النعومة';
+
+  @override
+  String get videoEditorEffectSettingShape => 'الشكل';
 
   @override
   String get videoEditorEffectSettingEmoji => 'إيموجي';

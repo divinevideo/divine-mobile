@@ -1366,12 +1366,14 @@ void main() {
         double? intensity,
         Duration? startTime,
         Duration? endTime,
+        EffectSettingValues settings = const {},
       }) => EditorVideoEffect.of(
         id: id,
         type: type,
         intensity: intensity ?? type.introOutroLook!.startingIntensity,
         startTime: startTime,
         endTime: endTime,
+        settings: effectSettingValuesOf(type, settings),
       );
 
       test('learns where the video ends on the editor timeline from its '
@@ -1422,6 +1424,51 @@ void main() {
             endTime: const Duration(seconds: 1),
           ),
         ]);
+      });
+
+      test('adds a new countdown over the first second and a half, half a '
+          'second for each number, at its starting wear', () {
+        final cubit = editing()..selectType(EditorEffectType.introCountdown);
+
+        expect(
+          cubit.state.intensity,
+          IntroOutroLook.countdown.startingIntensity,
+        );
+        expect(cubit.confirm().effects, [
+          introOutro(
+            'new',
+            EditorEffectType.introCountdown,
+            startTime: Duration.zero,
+            endTime: const Duration(milliseconds: 1500),
+          ),
+        ]);
+      });
+
+      test('stores the shape of a new circle, a circle unless another is '
+          'picked, and keeps it switching between its intro and outro but '
+          'for no other look', () {
+        final cubit = editing()..selectType(EditorEffectType.introCircle);
+        expect(cubit.state.selectedSettings, {
+          EffectSettingKeys.iris: IrisShape.circle.index,
+        });
+
+        cubit
+          ..setSetting(EffectSettingKeys.iris, IrisShape.heart.index)
+          ..selectType(EditorEffectType.outroCircle);
+        expect(cubit.state.selectedSettings, {
+          EffectSettingKeys.iris: IrisShape.heart.index,
+        });
+        expect(
+          cubit.state.selection!.custom!.params[EffectSettingKeys.iris],
+          IrisShape.heart.index,
+        );
+
+        cubit.selectType(EditorEffectType.outroFade);
+        expect(cubit.state.selectedSettings, isEmpty);
+        cubit.selectType(EditorEffectType.outroCircle);
+        expect(cubit.state.selectedSettings, {
+          EffectSettingKeys.iris: IrisShape.circle.index,
+        });
       });
 
       test('adds a new outro over the last second, open to the end', () {
@@ -1553,6 +1600,55 @@ void main() {
             endTime: const Duration(milliseconds: 2500),
           ),
         ]);
+      });
+
+      test('gives an untrimmed intro switched to or from the countdown '
+          "the picked look's own window, and a trimmed one its own", () {
+        final fade = introOutro(
+          'intro',
+          EditorEffectType.introFade,
+          startTime: Duration.zero,
+          endTime: const Duration(seconds: 1),
+        );
+        final toCountdown = editing(applied: [fade], effectId: 'intro')
+          ..selectType(EditorEffectType.introCountdown);
+        // The preview already shows it there, in the middle of its window.
+        expect(
+          toCountdown.state.introOutroPreviewPosition(playing: false),
+          const Duration(milliseconds: 750),
+        );
+        expect(
+          toCountdown.confirm().effects.single.endTime,
+          const Duration(milliseconds: 1500),
+        );
+
+        final countdown = introOutro(
+          'intro',
+          EditorEffectType.introCountdown,
+          startTime: Duration.zero,
+          endTime: const Duration(milliseconds: 1500),
+        );
+        final toFade = editing(applied: [countdown], effectId: 'intro')
+          ..selectType(EditorEffectType.introFade);
+        expect(
+          toFade.confirm().effects.single.endTime,
+          const Duration(seconds: 1),
+        );
+
+        final trimmed = introOutro(
+          'intro',
+          EditorEffectType.introFade,
+          startTime: Duration.zero,
+          endTime: const Duration(milliseconds: 1200),
+        );
+        final trimmedToCountdown = editing(
+          applied: [trimmed],
+          effectId: 'intro',
+        )..selectType(EditorEffectType.introCountdown);
+        expect(
+          trimmedToCountdown.confirm().effects.single.endTime,
+          const Duration(milliseconds: 1200),
+        );
       });
 
       test('moves an intro switched to an outro to the end of the '

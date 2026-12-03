@@ -2634,32 +2634,60 @@ final class ShaderVideoEffectTests: XCTestCase {
     let cases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.3), (true, 0.45, 0.6), (true, 1.0, 1.15), (false, 0.8, 0.05),
     ]
+    // The countdown is an intro only, and counts 3, 2, 1 over its window.
+    let countdownCases: [(Bool, Double, Double)] = [
+      (false, 0.0, 0.2), (false, 0.5, 0.75), (false, 1.0, 1.4),
+    ]
+    // At the moments above the TV is only its bright line, so two more catch
+    // it while it squashes and stretches the picture.
+    let tvCases: [(Bool, Double, Double)] = cases + [(true, 0.3, 0.4), (false, 0.3, 0.9)]
     for style in IntroOutroVideoEffect.Style.allCases {
-      for (ending, shape, seconds) in cases {
-        let effect = IntroOutroVideoEffect(
-          style: style, ending: ending,
-          params: ["intensity": shape, "durationUs": 1_200_000])
-        let p: Double = min(1, seconds / 1.2)
-        let eased: Double = p * p * p * (p * (6 * p - 15) + 10)
-        let amount: Double = ending ? eased : 1 - eased
-        let speed: Double = 30 * p * p * (1 - p) * (1 - p) / 1.875
-        let pull: Double = 60 * p * (1 - p) * (1 - 2 * p) / 5.7735027
-        let trail: Double = 0.6 * speed + 0.4 * pull
-        let swing: Double = ending ? trail : -trail
-        let expected = eachPixel { (px: Double, py: Double) -> [Double] in
-          self.introOutro(
-            px, py, style: style.rawValue, amount: amount, shape: shape, swing: swing)
+      let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
+      let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
+      for iris in shapes {
+        for (ending, shape, seconds) in moments {
+          let difference = introOutroDifference(
+            style: style, ending: ending, shape: shape, seconds: seconds, iris: iris)
+          // The bars' and the curtains' edges are a pixel wide, as are the
+          // circle's at the bottom of the slider, the TV's line, the
+          // countdown's strokes and scratch, and the glitch's block edges;
+          // the curtain's folds turn on sines, and the focus and the pixels
+          // add filtered taps; the GPU's float and filtering move a few of
+          // them by more than 0.01, while a change to any look's shape,
+          // colour or timing moves far more.
+          XCTAssertLessThan(
+            difference, 0.002,
+            "\(style), ending \(ending), shape \(shape), \(seconds) s, iris \(iris)")
         }
-        let difference = compare(effect, seconds: seconds, expected)
-        // The bars' and the curtains' edges are a pixel wide, as is the
-        // circle's at the bottom of the slider, the curtain's folds turn on
-        // sines, and the focus adds 48 filtered taps; the GPU's float and
-        // filtering move a few of them by more than 0.01, while a change to
-        // any look's shape, colour or timing moves far more.
-        XCTAssertLessThan(
-          difference.share, 0.002, "\(style), ending \(ending), shape \(shape), \(seconds) s")
       }
     }
+  }
+
+  /// The share of channels the kernel draws more than 0.01 away from the CPU
+  /// copy, for an intro or outro of `style` `seconds` into a window of 1.2
+  /// seconds, or of 1.5 for the countdown.
+  private func introOutroDifference(
+    style: IntroOutroVideoEffect.Style, ending: Bool, shape: Double, seconds: Double,
+    iris: Double
+  ) -> Double {
+    let window: Double = style == .countdown ? 1.5 : 1.2
+    let effect = IntroOutroVideoEffect(
+      style: style, ending: ending,
+      params: ["intensity": shape, "durationUs": Int64(window * 1_000_000), "iris": iris])
+    let p: Double = min(1, seconds / window)
+    let eased: Double = p * p * p * (p * (6 * p - 15) + 10)
+    let amount: Double = ending ? eased : 1 - eased
+    let speed: Double = 30 * p * p * (1 - p) * (1 - p) / 1.875
+    let pull: Double = 60 * p * (1 - p) * (1 - 2 * p) / 5.7735027
+    let trail: Double = 0.6 * speed + 0.4 * pull
+    let swing: Double = ending ? trail : -trail
+    let look = IntroOutroLook(
+      amount: amount, shape: shape, swing: swing, progress: p, time: min(seconds, window),
+      iris: iris)
+    let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+      self.introOutro(px, py, style: style.rawValue, look)
+    }
+    return compare(effect, seconds: seconds, expected).share
   }
 
   func testIntroOutroOpensAndClosesAllTheWayOverItsWindow() {
@@ -2687,7 +2715,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     XCTAssertLessThan(swing(true, 1_700_000), 0)
     // At no intensity, the look's first structure, it still covers the frame.
     let blackFade = IntroOutroVideoEffect(style: .fade, ending: false, params: ["intensity": 0])
-    XCTAssertEqual(blackFade.values(effectTimeUs: 0), [1, 0, 0, 0])
+    XCTAssertEqual(blackFade.values(effectTimeUs: 0), [1, 0, 0, 0, 0, 0, 0])
     // An open intro leaves the frame as it is; without a duration, the window
     // lasts what a new one does.
     let output = blackFade.render(
@@ -2696,6 +2724,33 @@ final class ShaderVideoEffectTests: XCTestCase {
     // It is fully open only at the end of its window: 10 ms before, it
     // still covers a little.
     XCTAssertNotNil(blackFade.values(effectTimeUs: 990_000))
+  }
+
+  func testIntroOutroCountdownIsAnIntroThatCountsOverASecondAndAHalf() {
+    XCTAssertNil(IntroOutroVideoEffect.Style.countdown.outroId)
+    for style in IntroOutroVideoEffect.Style.allCases where style != .countdown {
+      XCTAssertEqual(
+        style.outroId, style.introId.replacingOccurrences(of: "intro", with: "outro"), "\(style)")
+    }
+    // Without a duration, the countdown lasts half a second per number: half
+    // way through, it is a quarter of a second into its 2, and it covers the
+    // picture until its window ends.
+    let countdown = IntroOutroVideoEffect(style: .countdown, ending: false, params: ["intensity": 0.5])
+    XCTAssertEqual(countdown.values(effectTimeUs: 750_000), [0.5, 0.5, 6, -0.6, 0.5, 0.75, 0])
+    XCTAssertNotNil(countdown.values(effectTimeUs: 1_490_000))
+    XCTAssertNil(countdown.values(effectTimeUs: 1_500_000))
+  }
+
+  func testIntroOutroReadsTheShapeOfTheCircleAsAWholeShapeAndACircleWhenItIsMissing() {
+    let cases: [([String: Any], Double)] = [
+      ([:], 0), (["iris": 1], 1), (["iris": 2.4], 2), (["iris": 9], 5), (["iris": -1], 0),
+      (["iris": Double.nan], 0), (["iris": "heart"], 0),
+    ]
+    for (params, iris) in cases {
+      XCTAssertEqual(IntroOutroVideoEffect.readIris(params), iris, "\(params)")
+    }
+    let heart = IntroOutroVideoEffect(style: .circle, ending: true, params: ["iris": 1])
+    XCTAssertEqual(heart.values(effectTimeUs: 500_000)?.last, 1)
   }
 
   func testParticlesDrawWhatTheAndroidShaderDraws() {
@@ -3983,12 +4038,25 @@ final class ShaderVideoEffectTests: XCTestCase {
     return out
   }
 
-  /// An intro or outro of `style` that covers the picture by `amount`, with
-  /// the structure `shape`; a curtain's bottom trails behind by `swing`.
-  private func introOutro(
-    _ px: Double, _ py: Double, style: Double, amount k: Double, shape: Double,
-    swing: Double
-  ) -> [Double] {
+  /// What an intro or outro is at a moment: how far it covers the picture,
+  /// the structure of its look, how far a curtain's bottom trails behind, how
+  /// far through its window it is, the seconds since it started, and the shape
+  /// the circle opens and closes in.
+  private struct IntroOutroLook {
+    let amount: Double
+    let shape: Double
+    let swing: Double
+    let progress: Double
+    let time: Double
+    let iris: Double
+  }
+
+  /// An intro or outro of `style` at `look`.
+  private func introOutro(_ px: Double, _ py: Double, style: Double, _ look: IntroOutroLook)
+    -> [Double]
+  {
+    let k: Double = look.amount
+    let shape: Double = look.shape
     let w = Double(width)
     let h = Double(height)
     let cx: Double = 0.5 * w
@@ -4000,12 +4068,13 @@ final class ShaderVideoEffectTests: XCTestCase {
       return base.map { $0 + (shape - $0) * k }
     } else if style < 1.5 {
       let soft: Double = 1 + 0.3 * s * shape
-      let reach: Double = (cx * cx + cy * cy).squareRoot() + soft
+      let inner: Double = -irisShape(0, 0, look.iris)
+      let reach: Double = ((cx * cx + cy * cy).squareRoot() + soft) / inner
       let r: Double = reach - (reach + soft) * k
-      let dx: Double = px - cx
-      let dy: Double = py - cy
-      let distance: Double = (dx * dx + dy * dy).squareRoot()
-      open = smoothstep(-0.5 * soft, 0.5 * soft, r - distance)
+      let size: Double = max(r, 0.001)
+      let edge: Double = irisShape((px - cx) / size, (py - cy) / size, look.iris)
+      let d: Double = size * edge - min(r, 0)
+      open = smoothstep(-0.5 * soft, 0.5 * soft, -d)
     } else if style < 2.5 {
       let bands: Double = 1 + (7 * shape + 0.5).rounded(.down)
       let band: Double = h / bands
@@ -4013,8 +4082,8 @@ final class ShaderVideoEffectTests: XCTestCase {
       let bar: Double = (0.5 * band + 1) * k
       open = clamp(min(y, band - y) - bar + 0.5)
     } else if style < 3.5 {
-      return curtain(px, py, base: base, amount: k, shape: shape, swing: swing)
-    } else {
+      return curtain(px, py, base: base, amount: k, shape: shape, swing: look.swing)
+    } else if style < 4.5 {
       let radius: Double = (0.01 + 0.05 * shape) * s * k
       var sum = [Double](repeating: 0, count: 3)
       var dirX: Double = 1
@@ -4029,8 +4098,239 @@ final class ShaderVideoEffectTests: XCTestCase {
         dirY = nextY
       }
       return sum.map { $0 / 48 }
+    } else if style < 5.5 {
+      return tv(px, py, amount: k, shape: shape)
+    } else if style < 6.5 {
+      return countdown(px, py, look)
+    } else if style < 7.5 {
+      return glitch(px, py, look)
+    } else {
+      return pixelate(px, py, amount: k, shape: shape)
     }
     return base.map { $0 * open }
+  }
+
+  /// Signed distance to the shape `iris` the circle opens and closes in,
+  /// around the origin, a unit or so across.
+  private func irisShape(_ x: Double, _ y: Double, _ iris: Double) -> Double {
+    if iris < 0.5 { return hypot(x, y) - 1 }
+    if iris < 1.5 { return heart(x, y + 0.55) }
+    if iris < 2.5 { return star(x, y, 1, 0.455) }
+    if iris < 3.5 { return triangle(x, y) }
+    if iris < 4.5 {
+      return box((x + y) * 0.70710678, (y - x) * 0.70710678, 0.70710678, 0.70710678)
+    }
+    return hexagon(x, y)
+  }
+
+  /// Signed distance to an equilateral triangle around its middle, a corner
+  /// up, with sides 2 long.
+  private func triangle(_ x: Double, _ y: Double) -> Double {
+    var px: Double = abs(x) - 1
+    var py: Double = y + 0.57735027
+    if px + 1.7320508 * py > 0 {
+      let nx: Double = (px - 1.7320508 * py) / 2
+      let ny: Double = (-1.7320508 * px - py) / 2
+      px = nx
+      py = ny
+    }
+    px -= min(max(px, -2), 0)
+    return -hypot(px, py) * sign(py)
+  }
+
+  /// Signed distance to a regular hexagon around the origin, a corner up, its
+  /// sides 1 from the middle.
+  private func hexagon(_ x: Double, _ y: Double) -> Double {
+    let kx: Double = -0.8660254
+    let ky: Double = 0.5
+    var px: Double = abs(y)
+    var py: Double = abs(x)
+    let fold: Double = min(kx * px + ky * py, 0)
+    px -= 2 * fold * kx
+    py -= 2 * fold * ky
+    px -= min(max(px, -0.57735027), 0.57735027)
+    py -= 1
+    return hypot(px, py) * sign(py)
+  }
+
+  /// The TV switching off by `amount`: the picture squashed into a line, then
+  /// a dot, glowing thinly to widely as `shape` rises.
+  private func tv(_ px: Double, _ py: Double, amount k: Double, shape: Double) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let cx: Double = 0.5 * w
+    let cy: Double = 0.5 * h
+    let s: Double = min(w, h)
+    let lineHalf: Double = max(1, 0.003 * s)
+    let dotHalf: Double = max(1.5, 0.012 * s)
+    let a: Double = clamp(k / 0.45)
+    let b: Double = clamp((k - 0.45) / 0.35)
+    let gone: Double = clamp((k - 0.8) / 0.2)
+    let tall: Double = (1 - a) * (1 - a)
+    let wide: Double = (1 - b) * (1 - b)
+    let shrink: Double = 1 - 0.5 * gone
+    let ex: Double = (dotHalf + (cx - dotHalf) * wide) * shrink
+    let ey: Double = (lineHalf + (cy - lineHalf) * tall + (dotHalf - lineHalf) * b) * shrink
+    let corner: Double = min(min(ex, ey), dotHalf * a)
+    let d: Double = box(px - cx, py - cy, ex - corner, ey - corner) - corner
+    let inside: Double = clamp(0.5 - d)
+    var heat: Double = (1 - tall) * (1 - tall)
+    heat *= heat
+    heat *= heat
+    let picture: [Double] = tap(cx + (px - cx) * cx / ex, cy + (py - cy) * cy / ey)
+    let falloff: Double = (0.01 + 0.09 * shape) * s
+    let glow: Double = 0.7 * heat * exp(-max(d, 0) / falloff)
+    let tint: [Double] = [0.8, 0.9, 1.0]
+    var out = [Double](repeating: 0, count: 3)
+    for i in 0..<3 {
+      let bright: Double = picture[i] * (1 + 1.5 * heat)
+      let hot: Double = min(bright + (1 - bright) * heat * heat, 1)
+      out[i] = (hot * inside + tint[i] * glow * (1 - inside)) * (1 - gone)
+    }
+    return out
+  }
+
+  /// The film leader at `look`: its count, sweep, rings and crosshairs, and
+  /// the grain, dust, scratch, flicker and tint its wear brings.
+  private func countdown(_ px: Double, _ py: Double, _ look: IntroOutroLook) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let cx: Double = 0.5 * w
+    let cy: Double = 0.5 * h
+    let s: Double = min(w, h)
+    let wear: Double = look.shape
+    let count: Double = min((look.progress * 3).rounded(.down), 2)
+    let sweep: Double = look.progress * 3 - count
+    let dx: Double = px - cx
+    let dy: Double = py - cy
+    let r: Double = hypot(dx, dy)
+    var turned: Double = atan2(dx, dy + 0.0001)
+    if turned < 0 { turned += 6.2831853 }
+    let hand: Double = sweep * 6.2831853
+    let swept: Double = clamp((hand - turned) * r + 0.5) * clamp(turned * r + 0.5)
+    let pointerX: Double = sin(hand)
+    let pointerY: Double = cos(hand)
+    let ahead: Double = dx * pointerX + dy * pointerY
+    let beam: Double = ahead > 0 ? abs(dx * pointerY - dy * pointerX) : r
+    var tone: Double = 0.58 - 0.08 * swept
+    let reach: Double = r / hypot(cx, cy)
+    tone *= 1 - 0.35 * reach * reach
+    tone += (0.12 - tone) * clamp(0.003 * s + 0.5 - abs(dx))
+    tone += (0.12 - tone) * clamp(0.003 * s + 0.5 - abs(dy))
+    tone += (0.2 - tone) * clamp(0.004 * s + 0.5 - beam)
+    tone += (0.92 - tone) * clamp(0.006 * s + 0.5 - abs(r - 0.3 * s))
+    tone += (0.92 - tone) * clamp(0.006 * s + 0.5 - abs(r - 0.36 * s))
+    let tall: Double = 0.36 * s
+    let stroke: Double = digit(dx / tall, dy / tall, 3 - count) * tall
+    tone += (0.08 - tone) * clamp(0.5 - stroke)
+    let film: Double = (look.time * 24).rounded(.down)
+    let cell: Double = 0.04 * s
+    let cellX: Double = (px / cell).rounded(.down)
+    let cellY: Double = (py / cell).rounded(.down)
+    let speck: [Double] = hash3(cellX + film * 7, cellY + film * 3)
+    let spotX: Double = (cellX + 0.2 + 0.6 * speck[0]) * cell
+    let spotY: Double = (cellY + 0.2 + 0.6 * speck[1]) * cell
+    let dusty: Bool = speck[2] > 1 - 0.02 * wear
+    let dust: Double = dusty ? clamp(0.004 * s + 0.5 - hypot(px - spotX, py - spotY)) : 0
+    tone += (0.05 - tone) * dust
+    let line: [Double] = hash3((look.time * 6).rounded(.down), 5)
+    let scratched: Bool = line[0] > 1 - 0.6 * wear
+    let scratch: Double = scratched ? clamp(0.0015 * s + 0.5 - abs(px - line[1] * w)) : 0
+    tone += (0.85 - tone) * 0.7 * scratch
+    tone += 0.12 * wear * (hash1(px + film * 37, py + film * 17) - 0.5)
+    tone *= 1 + 0.04 * wear * (hash1(film, 11) - 0.5)
+    let sepia: [Double] = [1.07, 0.97, 0.8]
+    return sepia.map { clamp(tone * (1 + ($0 - 1) * wear)) }
+  }
+
+  /// Distance to an arc of radius `r` around (`ox`, `oy`), centred on the
+  /// direction whose cosine and sine are (`mx`, `my`), reaching as far to
+  /// either side as the angle whose sine and cosine are (`ex`, `ey`).
+  private func arc(
+    _ px: Double, _ py: Double, _ ox: Double, _ oy: Double, _ r: Double, _ mx: Double,
+    _ my: Double, _ ex: Double, _ ey: Double
+  ) -> Double {
+    let x0: Double = px - ox
+    let y0: Double = py - oy
+    let qx: Double = abs(x0 * my - y0 * mx)
+    let qy: Double = x0 * mx + y0 * my
+    if ey * qx > ex * qy { return hypot(qx - ex * r, qy - ey * r) }
+    return abs(hypot(qx, qy) - r)
+  }
+
+  /// Signed distance to the digit `n`, 1 to 3, one unit tall around the
+  /// origin, drawn in strokes 0.15 wide.
+  private func digit(_ px: Double, _ py: Double, _ n: Double) -> Double {
+    var d: Double
+    if n < 1.5 {
+      let stem: Double = segment(px, py, 0.04, -0.425, 0.04, 0.425)
+      let flag: Double = segment(px, py, 0.04, 0.425, -0.14, 0.27)
+      let foot: Double = segment(px, py, -0.16, -0.425, 0.24, -0.425)
+      d = min(min(stem, flag), foot)
+    } else if n < 2.5 {
+      let bow: Double = arc(px, py, 0, 0.2, 0.225, 0.4617486, 0.8870108, 0.9990482, -0.0436194)
+      let slope: Double = segment(px, py, 0.19485571, 0.0875, -0.22, -0.425)
+      let foot: Double = segment(px, py, -0.22, -0.425, 0.24, -0.425)
+      d = min(min(bow, slope), foot)
+    } else {
+      let upper: Double = arc(px, py, -0.01, 0.235, 0.19, 0.8660254, 0.5, 0.8660254, -0.5)
+      let lower: Double = arc(px, py, 0, -0.195, 0.23, 0.8660254, -0.5, 0.8660254, -0.5)
+      let waist: Double = segment(px, py, -0.07, 0.04, 0, 0.04)
+      d = min(min(upper, lower), waist)
+    }
+    return d - 0.075
+  }
+
+  /// The glitch at `look`: blocks, square to thin slices as its shape rises,
+  /// that jump, split their colours and go black once, in a hashed order.
+  private func glitch(_ px: Double, _ py: Double, _ look: IntroOutroLook) -> [Double] {
+    let k: Double = look.amount
+    let s = Double(min(width, height))
+    let blockX: Double = s * (0.12 + 0.38 * look.shape)
+    let blockY: Double = s * (0.12 - 0.085 * look.shape)
+    let cellX: Double = (px / blockX).rounded(.down)
+    let cellY: Double = (py / blockY).rounded(.down)
+    let order: Double = hash1(cellX + 17, cellY + 31)
+    let hit: Double = clamp(1 - (order - k) / 0.3) * clamp(6 * k)
+    let jumps: Double = (look.time * 12).rounded(.down)
+    let jump: [Double] = hash3(cellX + jumps * 13, cellY * 7 + jumps * 5)
+    let jumping: Double = jump[0] >= 0.45 ? 1 : 0
+    var shift: Double = jumping * (jump[1] - 0.5) * 0.8 * blockX * hit
+    let band: Double = (py / (0.02 * s)).rounded(.down)
+    let tear: [Double] = hash3(band, jumps + 50)
+    let torn: Double = tear[0] >= 0.9 ? 1 : 0
+    shift += torn * (tear[1] - 0.5) * 0.12 * s * 4 * k * (1 - k)
+    let qx: Double = px + shift
+    let split: Double = 0.02 * s * hit * (jump[2] + 0.25)
+    let shown: Double = order >= k ? 1 : 0
+    return [
+      tap(qx + split, py)[0] * shown, tap(qx, py)[1] * shown, tap(qx - split, py)[2] * shown,
+    ]
+  }
+
+  /// The picture in square pixels by `amount`, in tenths: from the frame's
+  /// own to `s / 40` across at the bottom of the slider and `s / 4` at the
+  /// top, each the average of 16 taps.
+  private func pixelate(_ px: Double, _ py: Double, amount k: Double, shape: Double) -> [Double]
+  {
+    let cx: Double = 0.5 * Double(width)
+    let cy: Double = 0.5 * Double(height)
+    let s = Double(min(width, height))
+    let coarse: Double = (10 * k + 0.5).rounded(.down) / 10
+    let size: Double = pow(s / (40 - 36 * shape), coarse)
+    if size < 1.5 { return tap(px, py) }
+    let centreX: Double = cx + ((px - cx) / size + 0.5).rounded(.down) * size
+    let centreY: Double = cy + ((py - cy) / size + 0.5).rounded(.down) * size
+    var sum = [Double](repeating: 0, count: 3)
+    for i in 0..<4 {
+      for j in 0..<4 {
+        let ox: Double = (Double(i) - 1.5) * 0.25 * size
+        let oy: Double = (Double(j) - 1.5) * 0.25 * size
+        let color: [Double] = tap(centreX + ox, centreY + oy)
+        for c in 0..<3 { sum[c] += color[c] }
+      }
+    }
+    return sum.map { $0 / 16 }
   }
 
   /// The curtains of an intro or outro, drawn in by `amount`, with three to

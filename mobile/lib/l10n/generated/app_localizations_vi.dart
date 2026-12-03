@@ -10010,6 +10010,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Độ mờ';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Độ lớn vầng sáng';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Độ cũ của phim';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Hình khối, từ ô vuông đến dải';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Kích thước điểm ảnh';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10038,6 +10051,27 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Mất nét';
+
+  @override
+  String get videoEditorEffectTvOn => 'Bật TV';
+
+  @override
+  String get videoEditorEffectTvOff => 'Tắt TV';
+
+  @override
+  String get videoEditorEffectCountdown => 'Đếm ngược';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch mở đầu';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch kết thúc';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixel hóa mở đầu';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixel hóa kết thúc';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -10368,6 +10402,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Độ mềm';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Hình dạng';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

@@ -144,8 +144,9 @@ class VideoEditorEffectsState extends Equatable {
   ///
   /// It lies over the whole video, except for an intro or an outro, which
   /// only plays out right over its own window: that is the edited effect's
-  /// while it was an intro or an outro of the same kind, and otherwise where
-  /// a new one goes (see [defaultVideoEffectWindow]).
+  /// while it was an intro or an outro of the same kind (see
+  /// [keepsWindowOf]), and otherwise where a new one goes (see
+  /// [defaultVideoEffectWindow]).
   EditorVideoEffect? get selection {
     final type = selectedType;
     if (type == null) return null;
@@ -166,10 +167,26 @@ class VideoEditorEffectsState extends Equatable {
   ) {
     if (!type.isIntroOutro) return (startTime: null, endTime: null);
     final edited = applied.where((e) => e.id == editingId).firstOrNull;
-    if (edited != null && edited.type.placement == type.placement) {
+    if (edited != null && keepsWindowOf(edited, type)) {
       return (startTime: edited.startTime, endTime: edited.endTime);
     }
     return defaultVideoEffectWindow(type, timelineEnd: timelineEnd);
+  }
+
+  /// Whether the edited effect [edited] keeps its window when it turns into
+  /// [type]: while it stays an intro, an outro or an effect over the whole
+  /// video. An intro or outro still on the window a new one of its look gets
+  /// takes the window a new [type] gets instead, so a fade turned into the
+  /// countdown counts over the countdown's second and a half, and back.
+  bool keepsWindowOf(EditorVideoEffect edited, EditorEffectType type) {
+    if (edited.type.placement != type.placement) return false;
+    if (!type.isIntroOutro) return true;
+    final untouched = defaultVideoEffectWindow(
+      edited.type,
+      timelineEnd: timelineEnd,
+    );
+    return edited.startTime != untouched.startTime ||
+        edited.endTime != untouched.endTime;
   }
 
   /// Where the preview jumps to when an intro or outro is picked, so it

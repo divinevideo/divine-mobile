@@ -9975,6 +9975,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Bulanıklık Gücü';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Parıltı Boyutu';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Film Yıpranması';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => 'Blok Şekli, Kareden Şeride';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Piksel boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10003,6 +10015,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Bulanıklaşma';
+
+  @override
+  String get videoEditorEffectTvOn => 'TV Açılış';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV Kapanış';
+
+  @override
+  String get videoEditorEffectCountdown => 'Geri Sayım';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch Açılış';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch Kapanış';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Piksel Açılış';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Piksel Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -10333,6 +10366,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Yumuşaklık';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Şekil';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

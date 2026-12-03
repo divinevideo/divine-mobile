@@ -440,6 +440,52 @@ void main() {
     });
   });
 
+  group('circle shape settings', () {
+    test('let the circle intro and outro, and no other intro or outro, open '
+        'and close in one of the mask shapes, starting as a circle', () {
+      for (final type in EditorEffectType.values.where((t) => t.isIntroOutro)) {
+        final circle = type.introOutroLook == IntroOutroLook.circle;
+        expect(
+          effectSettingsOf(type).map((setting) => setting.key),
+          circle ? [EffectSettingKeys.iris] : isEmpty,
+          reason: type.name,
+        );
+      }
+      final iris =
+          effectSettingOf(EditorEffectType.introCircle, EffectSettingKeys.iris)!
+              as EffectChoiceSetting;
+      expect(
+        iris.choices.map((choice) => (choice.value, choice.label.name)),
+        IrisShape.values.map((shape) => (shape.index, shape.name)),
+      );
+      expect(
+        effectSettingStartsOf(EditorEffectType.outroCircle),
+        {EffectSettingKeys.iris: IrisShape.circle.index},
+      );
+    });
+
+    test('read a circle saved before there were shapes, or one with a shape '
+        'that does not exist, as a circle', () {
+      for (final params in [
+        <String, Object?>{},
+        <String, Object?>{EffectSettingKeys.iris: 9},
+        <String, Object?>{EffectSettingKeys.iris: 'heart'},
+      ]) {
+        expect(
+          effectSettingValuesOf(EditorEffectType.introCircle, params),
+          {EffectSettingKeys.iris: IrisShape.circle.index},
+          reason: '$params',
+        );
+      }
+      expect(
+        effectSettingValuesOf(EditorEffectType.outroCircle, {
+          EffectSettingKeys.iris: IrisShape.star.index,
+        }),
+        {EffectSettingKeys.iris: IrisShape.star.index},
+      );
+    });
+  });
+
   group('effectSettingDefaultOf', () {
     test('falls back for an effect without the setting', () {
       expect(

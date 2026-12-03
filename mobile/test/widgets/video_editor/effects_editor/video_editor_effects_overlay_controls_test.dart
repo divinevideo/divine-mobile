@@ -8,6 +8,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
@@ -199,6 +200,82 @@ void main() {
       });
     });
 
+    group('adjusting an intro or outro', () {
+      setUp(() {
+        cubit.emit(
+          cubit.state.copyWith(timelineEnd: const Duration(seconds: 6)),
+        );
+      });
+
+      testWidgets('moves the playing video back to the start of the intro '
+          'once its slider is let go, and not while it is dragged', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        cubit.selectType(EditorEffectType.introTv);
+        await tester.pumpAndSettle();
+        clearInteractions(mainBloc);
+        when(
+          () => mainBloc.state,
+        ).thenReturn(const VideoEditorMainState(isPlaying: true));
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.byType(VideoEditorVerticalSlider)),
+        );
+        await gesture.moveBy(const Offset(0, -40));
+        await gesture.moveBy(const Offset(0, -40));
+        await tester.pump();
+        expect(
+          cubit.state.intensity,
+          greaterThan(IntroOutroLook.tv.startingIntensity),
+        );
+        verifyNever(
+          () => mainBloc.add(any(that: isA<VideoEditorSeekRequested>())),
+        );
+
+        await gesture.up();
+        await tester.pump();
+
+        verify(
+          () => mainBloc.add(const VideoEditorSeekRequested(Duration.zero)),
+        ).called(1);
+      });
+
+      testWidgets('moves the paused video into the middle of the circle '
+          'again when its shape changes', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        cubit.selectType(EditorEffectType.introCircle);
+        await tester.pumpAndSettle();
+        clearInteractions(mainBloc);
+
+        cubit.setSetting(EffectSettingKeys.iris, IrisShape.star.index);
+        await tester.pump();
+
+        verify(
+          () => mainBloc.add(
+            const VideoEditorSeekRequested(Duration(milliseconds: 500)),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('leaves the playhead where it is when the slider of an '
+          'effect over the whole video is let go', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        cubit.selectType(EditorEffectType.snow);
+        await tester.pumpAndSettle();
+
+        await tester.drag(
+          find.byType(VideoEditorVerticalSlider),
+          const Offset(0, -80),
+        );
+        await tester.pump();
+
+        verifyNever(
+          () => mainBloc.add(any(that: isA<VideoEditorSeekRequested>())),
+        );
+      });
+    });
+
     group('slider of an intro or outro', () {
       String? sliderLabel(WidgetTester tester) => tester
           .widget<VideoEditorVerticalSlider>(
@@ -217,6 +294,12 @@ void main() {
           EditorEffectType.outroCurtain:
               l10n.videoEditorEffectShapeCurtainFolds,
           EditorEffectType.introFocus: l10n.videoEditorEffectShapeFocusBlur,
+          EditorEffectType.outroTv: l10n.videoEditorEffectShapeTvGlow,
+          EditorEffectType.introCountdown:
+              l10n.videoEditorEffectShapeCountdownWear,
+          EditorEffectType.outroGlitch: l10n.videoEditorEffectShapeGlitchBlocks,
+          EditorEffectType.introPixelate:
+              l10n.videoEditorEffectShapePixelateSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

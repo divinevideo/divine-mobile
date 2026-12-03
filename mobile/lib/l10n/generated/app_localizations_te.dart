@@ -10322,6 +10322,19 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'బ్లర్ తీవ్రత';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'గ్లో పరిమాణం';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'ఫిల్మ్ అరుగుదల';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'బ్లాక్ ఆకారం, చతురస్రాల నుండి పట్టీల వరకు';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'పిక్సెల్ పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -10350,6 +10363,27 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'ఫోకస్ అవుట్';
+
+  @override
+  String get videoEditorEffectTvOn => 'టీవీ ఆన్';
+
+  @override
+  String get videoEditorEffectTvOff => 'టీవీ ఆఫ్';
+
+  @override
+  String get videoEditorEffectCountdown => 'కౌంట్‌డౌన్';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'గ్లిచ్ ఇన్';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'గ్లిచ్ అవుట్';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'పిక్సలేట్ ఇన్';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'పిక్సలేట్ అవుట్';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -10680,6 +10714,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'మృదుత్వం';
+
+  @override
+  String get videoEditorEffectSettingShape => 'ఆకారం';
 
   @override
   String get videoEditorEffectSettingEmoji => 'ఎమోజీ';

@@ -10283,6 +10283,19 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Siła rozmycia';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Rozmiar poświaty';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Zużycie taśmy';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Kształt bloków, od kwadratów do pasków';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Rozmiar pikseli';
+
+  @override
   String get videoEditorEffectFadeIn => 'Pojawianie się';
 
   @override
@@ -10311,6 +10324,27 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Rozmycie';
+
+  @override
+  String get videoEditorEffectTvOn => 'Włączenie TV';
+
+  @override
+  String get videoEditorEffectTvOff => 'Wyłączenie TV';
+
+  @override
+  String get videoEditorEffectCountdown => 'Odliczanie';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Wejście z glitchem';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Wyjście z glitchem';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Wejście z pikseli';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Rozpad na piksele';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturalne';
@@ -10642,6 +10676,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Miękkość';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Kształt';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

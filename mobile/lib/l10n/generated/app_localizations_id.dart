@@ -9963,6 +9963,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Kekuatan Blur';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Ukuran Pendar';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Keausan Film';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Bentuk Blok, Persegi ke Irisan';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Ukuran piksel';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -9991,6 +10004,27 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Jadi Buram';
+
+  @override
+  String get videoEditorEffectTvOn => 'TV Menyala';
+
+  @override
+  String get videoEditorEffectTvOff => 'TV Mati';
+
+  @override
+  String get videoEditorEffectCountdown => 'Hitung Mundur';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch Masuk';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch Keluar';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pikselasi Masuk';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pikselasi Keluar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -10321,6 +10355,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Kelembutan';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Bentuk';
 
   @override
   String get videoEditorEffectSettingEmoji => 'Emoji';

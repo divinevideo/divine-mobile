@@ -10058,6 +10058,19 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'دھندلاہٹ کی شدت';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'چمک کا سائز';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'فلم کی گھسائی';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'بلاک کی شکل، چوکور سے پٹیوں تک';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'پکسل کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -10086,6 +10099,27 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'فوکس سے باہر';
+
+  @override
+  String get videoEditorEffectTvOn => 'ٹی وی آن';
+
+  @override
+  String get videoEditorEffectTvOff => 'ٹی وی آف';
+
+  @override
+  String get videoEditorEffectCountdown => 'الٹی گنتی';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'گلچ اِن';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'گلچ آؤٹ';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'پکسلیٹ اِن';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'پکسلیٹ آؤٹ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -10417,6 +10451,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'نرمی';
+
+  @override
+  String get videoEditorEffectSettingShape => 'شکل';
 
   @override
   String get videoEditorEffectSettingEmoji => 'ایموجی';

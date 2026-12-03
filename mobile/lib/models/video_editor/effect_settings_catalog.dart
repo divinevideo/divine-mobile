@@ -135,6 +135,10 @@ abstract final class EffectSettingKeys {
   /// black and white.
   static const softness = 'softness';
 
+  /// The shape the circle intro or outro opens or closes in, as the index of
+  /// an [IrisShape].
+  static const iris = 'iris';
+
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
 }
@@ -203,6 +207,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       anaglyphVideoEffectId => _anaglyphSettings,
       risoVideoEffectId => _risoSettings,
       colorSplashVideoEffectId => _colorSplashSettings,
+      introCircleVideoEffectId || outroCircleVideoEffectId => _irisSettings,
       watercolorVideoEffectId || oilPaintVideoEffectId => _paintSettings,
       pencilSketchVideoEffectId => _pencilSketchSettings,
       neonEdgesVideoEffectId => _neonEdgesSettings,
@@ -1171,6 +1176,26 @@ const _colorSplashSettings = <EffectSetting>[
     max: 45,
     divisions: 9,
     unit: EffectSliderUnit.degrees,
+  ),
+];
+
+/// The shape the circle intro or outro opens or closes in: a circle, as every
+/// one saved before it had a shape, unless the user picks a heart, a star, a
+/// triangle, a diamond or a hexagon.
+const _irisSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.iris,
+    label: EffectSettingLabel.shape,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.circle),
+      (value: 1, label: EffectSettingLabel.heart),
+      (value: 2, label: EffectSettingLabel.star),
+      (value: 3, label: EffectSettingLabel.triangle),
+      (value: 4, label: EffectSettingLabel.diamond),
+      (value: 5, label: EffectSettingLabel.hexagon),
+    ],
+    defaultValue: 0,
   ),
 ];
 
