@@ -71,7 +71,8 @@ String _$cachedFollowingListHash() =>
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -84,7 +85,8 @@ final followRepositoryProvider = FollowRepositoryProvider._();
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -102,7 +104,8 @@ final class FollowRepositoryProvider
   ///
   /// Creates a FollowRepository for managing follow relationships.
   /// Non-nullable: the repository works without keys at construction time.
-  /// Read operations return cached/empty data; write operations check keys.
+  /// Cache-backed own-list streams emit an error when no account can be
+  /// resolved. Write operations check keys.
   ///
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
