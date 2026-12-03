@@ -98,17 +98,30 @@ class RelayBase extends Relay {
       // Connect
       final result = await _connectionManager!.connect();
 
+      final manager = _connectionManager;
+      if (_disposed || manager == null) {
+        relayStatus.connected = ClientConnected.disconnect;
+        _isConnecting = false;
+        return false;
+      }
+
       if (result) {
         log("Connect complete: $url");
         // Explicitly set connected status here since the stream listener
         // may not have processed the state change yet when we return
         relayStatus.connected = ClientConnected.connected;
       } else {
-        relayStatus.connected = switch (_connectionManager!.state) {
-          ConnectionState.connected => ClientConnected.connected,
-          ConnectionState.connecting => ClientConnected.connecting,
-          ConnectionState.disconnected => ClientConnected.disconnect,
-        };
+        // Only sync non-connected states here: if another path already
+        // connected the socket, leave the transition to stateStream.listen so
+        // wasDisconnected stays true and onConnected() runs.
+        switch (manager.state) {
+          case ConnectionState.connecting:
+            relayStatus.connected = ClientConnected.connecting;
+          case ConnectionState.disconnected:
+            relayStatus.connected = ClientConnected.disconnect;
+          case ConnectionState.connected:
+            break;
+        }
       }
 
       _isConnecting = false;

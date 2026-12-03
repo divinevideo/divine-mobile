@@ -1,6 +1,8 @@
 // ABOUTME: Regression tests for NIP-42 state on a socket the transport dropped
 // ABOUTME: and reconnects on its own, without passing through Relay.connect.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
@@ -87,5 +89,31 @@ void main() {
       );
       expect(relay.pendingMessages, isEmpty);
     });
+
+    test(
+      'doConnect returning false after dispose does not call onError',
+      () async {
+        final readyGate = Completer<void>();
+        final gatedFactory = FakeWebSocketChannelFactory(
+          readyFutureFactory: () => readyGate.future,
+        );
+        final gatedRelay = RelayBase(
+          relayUrl,
+          RelayStatus(relayUrl),
+          channelFactory: gatedFactory,
+        );
+
+        final connecting = gatedRelay.doConnect();
+        await pumpEventQueue();
+        expect(gatedRelay.isSocketConnecting, isTrue);
+
+        gatedRelay.dispose();
+        readyGate.complete();
+
+        expect(await connecting, isFalse);
+        expect(gatedRelay.relayStatus.error, isZero);
+        expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
+      },
+    );
   });
 }

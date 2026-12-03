@@ -453,6 +453,7 @@ class NostrRemoteSigner extends NostrSigner {
     if (request == null ||
         _isClosed ||
         _relaysSuspended ||
+        !clock.now().isBefore(request.deadline) ||
         relay.isSocketConnecting ||
         relay.relayStatus.connected != ClientConnected.connected ||
         relay.connectionGeneration != generation ||
@@ -471,6 +472,9 @@ class NostrRemoteSigner extends NostrSigner {
       if (request.sentGenerations[relay] == generation) {
         request.sentGenerations.remove(relay);
       }
+      if (!clock.now().isBefore(request.deadline)) {
+        return;
+      }
       if (_readyGenerations[relay] == generation) {
         _readyGenerations.remove(relay);
       }
@@ -478,8 +482,7 @@ class NostrRemoteSigner extends NostrSigner {
       // relayStatus, redial directly so the pending request is not stranded.
       if (!_isClosed &&
           !_relaysSuspended &&
-          _pendingRequests.containsKey(requestId) &&
-          clock.now().isBefore(request.deadline)) {
+          _pendingRequests.containsKey(requestId)) {
         if (!_isolateRetries.containsKey(relay)) {
           _isolateRetryCounts.remove(relay);
         }

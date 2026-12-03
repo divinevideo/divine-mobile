@@ -533,6 +533,72 @@ void main() {
       });
 
       test(
+        'keeps a healthy relay ready when a request expires at write time',
+        () async {
+          var now = DateTime.utc(2026);
+          await withClock(Clock(() => now), () async {
+            final bunkerPriv = generatePrivateKey();
+            final bunkerPub = getPublicKey(bunkerPriv);
+            final userPub = getPublicKey(generatePrivateKey());
+            late _ControllableRelay relay;
+            final signer = NostrRemoteSigner(
+              RelayMode.baseMode,
+              NostrRemoteSignerInfo(
+                remoteSignerPubkey: bunkerPub,
+                relays: const ['wss://controllable.example'],
+                nsec: Nip19.encodePrivateKey(generatePrivateKey()),
+              ),
+              relayFactory: (url, status) =>
+                  relay = _ControllableRelay(url, status),
+            );
+            addTearDown(signer.close);
+
+            await signer.connect(sendConnectRequest: false);
+            final subId = relay.sentReqs.single[1] as String;
+            await signer.onMessage(relay, ['EOSE', subId]);
+            expect(relay.connectCalls, 1);
+
+            // Advance the clock past R1's deadline during relay.send so it
+            // returns false for deadline expiry on a still-healthy socket.
+            final expiredWriteChecked = Completer<void>();
+            relay.beforeSendEvent = () async {
+              relay.beforeSendEvent = null;
+              now = now.add(const Duration(seconds: 2));
+              expiredWriteChecked.complete();
+            };
+
+            final expired = signer.sendAndWaitForResult(
+              NostrRemoteRequest('get_public_key', []),
+              timeout: 1,
+            );
+            expired.ignore();
+            await expiredWriteChecked.future;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+
+            expect(relay.connectCalls, 1);
+            expect(relay.sentEvents, isEmpty);
+
+            // A subsequent request must still write immediately on Socket 1
+            // without requiring a reconnect or another EOSE.
+            final followUp = signer.sendAndWaitForResult(
+              NostrRemoteRequest('get_public_key', []),
+              timeout: 5,
+            );
+            await _until(() => relay.sentEvents.length == 1);
+            expect(relay.connectCalls, 1);
+
+            final reply = await buildBunkerReply(
+              bunkerPriv,
+              userPub,
+              relay.sentEvents.single[1] as Map<String, dynamic>,
+            );
+            await signer.onMessage(relay, ['EVENT', subId, reply.toJson()]);
+            expect(await followUp, equals(userPub));
+          });
+        },
+      );
+
+      test(
         'redials when a direct write fails during disconnect status lag',
         () async {
           final bunkerPriv = generatePrivateKey();
@@ -692,6 +758,9 @@ class _ControllableRelay extends Relay {
       if (hook != null) {
         await hook();
       }
+    }
+    if (deadline != null && !clock.now().isBefore(deadline)) {
+      return false;
     }
     sentFrames.add(message);
     return true;
