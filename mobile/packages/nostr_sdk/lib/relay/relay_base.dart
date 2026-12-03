@@ -32,8 +32,12 @@ class RelayBase extends Relay {
   }) : _channelFactory = channelFactory,
        _connectionConfig = connectionConfig;
 
-  /// Tracks whether doConnect is in progress to avoid duplicate onConnected calls
-  bool _isConnecting = false;
+  /// Counts in-flight [doConnect] calls so a superseded handshake finishing
+  /// early cannot clear the guard while a replacement handshake is still
+  /// connecting and cause duplicate [onConnected] calls.
+  int _inFlightConnects = 0;
+
+  bool get _isConnecting => _inFlightConnects > 0;
 
   /// Whether [dispose] has run.
   ///
@@ -68,8 +72,8 @@ class RelayBase extends Relay {
     }
     _connectionIsFresh = true;
 
+    _inFlightConnects++;
     try {
-      _isConnecting = true;
       getRelayInfo(url);
       log("Connect begin: $url");
 
@@ -101,7 +105,6 @@ class RelayBase extends Relay {
       final manager = _connectionManager;
       if (_disposed || manager == null) {
         relayStatus.connected = ClientConnected.disconnect;
-        _isConnecting = false;
         return false;
       }
 
@@ -124,13 +127,13 @@ class RelayBase extends Relay {
         }
       }
 
-      _isConnecting = false;
       return result;
     } catch (e) {
-      _isConnecting = false;
       log("Connect error: $e");
       onError(e.toString(), reconnect: true);
       return false;
+    } finally {
+      _inFlightConnects--;
     }
   }
 

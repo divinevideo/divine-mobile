@@ -115,5 +115,72 @@ void main() {
         expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
       },
     );
+
+    test('a superseded handshake resolving mid-reconnect does not duplicate '
+        'onConnected or saved REQs', () async {
+      final firstGate = Completer<void>();
+      final secondGate = Completer<void>();
+      var dials = 0;
+      final gatedFactory = FakeWebSocketChannelFactory(
+        readyFutureFactory: () =>
+            (++dials == 1 ? firstGate : secondGate).future,
+      );
+      final diagnostics = <RelayDiagnostic>[];
+      final gatedRelay =
+          RelayBase(
+            relayUrl,
+            RelayStatus(relayUrl),
+            channelFactory: gatedFactory,
+            diagnosticsSink: diagnostics.add,
+          )..saveSubscription(
+            Subscription(
+              [
+                {
+                  'kinds': [24133],
+                },
+              ],
+              (_) {},
+              id: 'inbox',
+            ),
+          );
+      addTearDown(() async {
+        await gatedRelay.disconnect();
+        gatedRelay.dispose();
+      });
+
+      final first = gatedRelay.connect();
+      await pumpEventQueue();
+      expect(dials, 1);
+
+      // Disconnect mid-handshake (e.g. pause) and immediately start a new
+      // connect (e.g. resume) while the superseded handshake is still parked.
+      await gatedRelay.disconnect();
+      final second = gatedRelay.connect();
+      await pumpEventQueue();
+      expect(dials, 2);
+
+      // Superseded handshake settles before the replacement connects.
+      firstGate.complete();
+      expect(await first, isFalse);
+
+      secondGate.complete();
+      expect(await second, isTrue);
+      await pumpEventQueue();
+
+      expect(
+        gatedFactory.lastChannel!.sentMessages,
+        hasLength(1),
+        reason:
+            'saved REQ must be written once, not by both connect() and '
+            'stateStream-reconnect',
+      );
+      expect(
+        diagnostics.where(
+          (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+        ),
+        hasLength(1),
+        reason: 'onConnected must run exactly once for the replacement socket',
+      );
+    });
   });
 }
