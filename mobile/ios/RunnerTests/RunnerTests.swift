@@ -2002,79 +2002,6 @@ private final class FakePluginRegistry: NSObject, FlutterPluginRegistry {
   func valuePublished(byPlugin pluginKey: String) -> NSObject? { nil }
 }
 
-/// The fisheye draws Core Image's `CIBumpDistortion` on iOS and macOS, and a
-/// shader that reproduces its mapping on Android (`FisheyeVideoEffect`).
-/// Apple does not document that mapping, so this pins it: a change to the
-/// filter would otherwise let the platforms drift apart unnoticed.
-final class FisheyeVideoEffectTests: XCTestCase {
-  func testSamplesWhereTheAndroidShaderDoes() {
-    samplesWhereTheAndroidShaderDoes(center: [0.5, 0.5], size: 1)
-  }
-
-  func testSamplesWhereTheAndroidShaderDoesOffCentreAndSmaller() {
-    samplesWhereTheAndroidShaderDoes(center: [0.3, 0.2], size: 0.6)
-  }
-
-  /// `center` in shares of the width from the left and of the height from
-  /// the top, `size` the radius as a share of half the diagonal.
-  private func samplesWhereTheAndroidShaderDoes(center: [Double], size: Double) {
-    let width = 90, height = 160, intensity = 0.7
-    // Every pixel holds its own centre coordinates, so the output shows where
-    // each pixel sampled the frame.
-    var pixels = [Float](repeating: 1, count: width * height * 4)
-    for y in 0..<height {
-      for x in 0..<width {
-        pixels[(y * width + x) * 4] = Float(x) + 0.5
-        pixels[(y * width + x) * 4 + 1] = Float(y) + 0.5
-      }
-    }
-    let frame = CIImage(
-      bitmapData: Data(bytes: pixels, count: pixels.count * 4),
-      bytesPerRow: width * 16,
-      size: CGSize(width: width, height: height),
-      format: .RGBAf,
-      colorSpace: nil)
-
-    let output = FisheyeVideoEffect(params: [
-      "intensity": intensity, "centerX": center[0], "centerY": center[1], "size": size,
-    ])
-    .render(frame, history: [], timeUs: 0, effectTimeUs: 0)
-
-    var sampled = [Float](repeating: 0, count: pixels.count)
-    let context = CIContext(options: [
-      .workingColorSpace: NSNull(), .workingFormat: CIFormat.RGBAf,
-    ])
-    sampled.withUnsafeMutableBytes {
-      context.render(
-        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
-        bounds: frame.extent, format: .RGBAf, colorSpace: nil)
-    }
-    XCTAssertEqual(output.extent, frame.extent)
-
-    // The Android shader: source = centre + offset * pull. A bitmap's first
-    // row is the top of the image, so its rows count down from the top, as
-    // the centre's share of the height does.
-    let scale = 0.8 * intensity
-    let cx = center[0] * Double(width), cy = center[1] * Double(height)
-    let halfDiagonal = (Double(width * width + height * height)).squareRoot() / 2
-    let radius = size * halfDiagonal
-    var worst = 0.0
-    for y in 0..<height {
-      for x in 0..<width {
-        let ox = Double(x) + 0.5 - cx, oy = Double(y) + 0.5 - cy
-        let t = min(1, (ox * ox + oy * oy).squareRoot() / radius)
-        let pull = 1 - scale * (1 - t * t * (3 - 2 * t))
-        let i = (y * width + x) * 4
-        worst = max(
-          worst,
-          abs(Double(sampled[i]) - (cx + ox * pull)),
-          abs(Double(sampled[i + 1]) - (cy + oy * pull)))
-      }
-    }
-    XCTAssertLessThan(worst, 0.05, "pixels off the shader's mapping, in px")
-  }
-}
-
 /// The drops are drawn with a Metal kernel on iOS and macOS, and with the
 /// same shader in GLSL on Android (`DropsVideoEffect`) and in the effects
 /// picker (`shaders/drops.frag`). These tests pin where the drops are, and
@@ -3100,6 +3027,111 @@ final class ShaderVideoEffectTests: XCTestCase {
       accuracy: 1e-9)
   }
 
+  func testFisheyeAndPinchDrawWhatTheAndroidShaderDraws() {
+    let cases: [(pinch: Bool, intensity: Double, center: [Double], size: Double?)] = [
+      (false, 1.0, [0.5, 0.5], nil), (false, 0.45, [0.3, 0.2], 0.6),
+      (true, 1.0, [0.5, 0.5], nil), (true, 0.7, [0.3, 0.2], 1.2), (true, 1.0, [0.8, 0.9], 1.5),
+    ]
+    for (pinch, intensity, center, size) in cases {
+      var params: [String: Any] = [
+        "intensity": intensity, "centerX": center[0], "centerY": center[1],
+      ]
+      if let size { params["size"] = size }
+      let effect = FisheyeVideoEffect(pinch: pinch, params: params)
+      // The pinch starts at a quarter of the diagonal, the fisheye at half.
+      let radius = size ?? (pinch ? 0.5 : 1)
+      let scale = (pinch ? -0.8 : 0.8) * intensity
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.fisheye(px, py, scale: scale, center: center, radius: radius)
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // The bulge stretches the checkerboard's edges, which the GPU's
+      // filtering rounds; a change to the mapping or the mirroring moves far
+      // more.
+      XCTAssertLessThan(
+        difference.worst, 0.006, "pinch \(pinch), intensity \(intensity), \(center)")
+    }
+  }
+
+  func testHeatHazeDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, seconds: Double, wave: Double, speed: Double)] = [
+      (1.0, 0, 1, 1), (0.6, 2.7, 1, 1), (0.9, 95.3, 1.6, 0.5), (1.0, 3.1, 0.5, 2),
+    ]
+    for (intensity, seconds, wave, speed) in cases {
+      let effect = HeatHazeVideoEffect(params: [
+        "intensity": intensity, "size": wave, "speed": speed,
+      ])
+      let rise = HeatHaze.rise(speed: speed, effectTimeUs: Int64(seconds * 1_000_000))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.heatHaze(px, py, intensity: intensity, rise: rise, wave: wave)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // The haze pushes the checkerboard's sharp edges by fractions of a
+      // pixel, which the GPU's filtering rounds; a change to the noise, the
+      // push or its rise moves far more.
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(seconds) s, size \(wave)")
+    }
+  }
+
+  func testHeatHazeRisesWithTheTimeSinceTheEffectStartedAtTheSpeedSet() {
+    XCTAssertEqual(HeatHaze.rise(speed: 1, effectTimeUs: 0), [0, 0])
+    XCTAssertEqual(HeatHaze.rise(speed: 1, effectTimeUs: 2_500_000), [10, 3.75])
+    XCTAssertEqual(HeatHaze.rise(speed: 2, effectTimeUs: 2_500_000), [20, 7.5])
+    XCTAssertEqual(HeatHaze.rise(speed: 0, effectTimeUs: 2_500_000), [0, 0])
+    // 100 s rise 400 and 150 rows; the bands are past one repeat of the noise.
+    XCTAssertEqual(HeatHaze.rise(speed: 1, effectTimeUs: 100_000_000), [144, 150])
+  }
+
+  func testShatteredGlassDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, center: [Double], size: Double, beat: Int)] = [
+      (1.0, [0.5, 0.5], 1, 0), (0.45, [0.5, 0.5], 1, 0), (0.8, [0.3, 0.7], 1.6, 0),
+      (1.0, [0.6, 0.4], 0.5, 2), (1.0, [0.5, 0.5], 2, 3),
+    ]
+    for (intensity, center, size, beat) in cases {
+      // On the beat, right as the beat'th beat hits.
+      let beats: [Int64] = [0, 1_000_000, 2_000_000, 3_000_000]
+      var params: [String: Any] = [
+        "intensity": intensity, "centerX": center[0], "centerY": center[1], "size": size,
+      ]
+      if beat > 0 { params["beatsUs"] = beats }
+      let effect = ShatteredGlassVideoEffect(params: params)
+      let cells = Double(ShatteredGlass.cracks(size: size))
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.shatteredGlass(
+          px, py, intensity: intensity, center: center, cells: cells, seed: Double(beat))
+      }
+      let difference = compare(effect, seconds: Double(beat), expected)
+      // A pixel right on a crack's edge can land on either side of it, and
+      // one right on a missing crack's place in either shard, on the GPU and
+      // here; a change to the cracks, the shards or their shift moves far
+      // more.
+      XCTAssertLessThan(
+        difference.share, 0.005, "intensity \(intensity), \(center), size \(size)")
+    }
+  }
+
+  func testShatteredGlassBreaksAnewOnEachBeatAndMendsBetweenThem() {
+    XCTAssertEqual(ShatteredGlass.cracks(size: 1), 14)
+    XCTAssertEqual(ShatteredGlass.cracks(size: 0.5), 28)
+    XCTAssertEqual(ShatteredGlass.cracks(size: 1.5), 9)
+    XCTAssertEqual(ShatteredGlass.cracks(size: 2), 7)
+    let beats: [Int64] = [200_000, 900_000, 1_400_000]
+    XCTAssertEqual(ShatteredGlass.breakAt(beatsUs: nil, effectTimeUs: 5_000_000), 0)
+    XCTAssertEqual(ShatteredGlass.breakAt(beatsUs: beats, effectTimeUs: 100_000), 0)
+    XCTAssertEqual(ShatteredGlass.breakAt(beatsUs: beats, effectTimeUs: 1_399_999), 1)
+    XCTAssertEqual(ShatteredGlass.breakAt(beatsUs: beats, effectTimeUs: 1_400_000), 2)
+    let effect = ShatteredGlassVideoEffect(params: ["intensity": 0.8, "beatsUs": beats])
+    // Whole before the first beat, broken on it, and whole again half a
+    // second later.
+    XCTAssertTrue(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000) === frame)
+    XCTAssertFalse(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 200_000) === frame)
+    XCTAssertTrue(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 700_000) === frame)
+    let allThrough = ShatteredGlassVideoEffect(params: ["intensity": 0.8])
+    XCTAssertFalse(
+      allThrough.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000) === frame)
+  }
+
   func testEightBitDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["size": 2.5, "levels": 4]),
@@ -3500,6 +3532,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       FlutedGlassVideoEffect(params: ["intensity": 0]),
       TunnelVideoEffect(spiral: false, params: ["intensity": 0]),
       TunnelVideoEffect(spiral: true, params: ["intensity": 0]),
+      FisheyeVideoEffect(params: ["intensity": 0]),
+      FisheyeVideoEffect(pinch: true, params: ["intensity": 0]),
+      HeatHazeVideoEffect(params: ["intensity": 0]),
+      ShatteredGlassVideoEffect(params: ["intensity": 0]),
       ZoomBlurVideoEffect(params: ["intensity": 0]),
       SpinBlurVideoEffect(params: ["intensity": 0]),
       BassHitVideoEffect(style: .shockwave, params: ["intensity": 0]),
@@ -4856,6 +4892,196 @@ final class ShaderVideoEffectTests: XCTestCase {
     let glint: Double = 1 - smoothstep(0, 0.15, abs(across + 0.22))
     var out = [Double](repeating: 0, count: 3)
     for k in 0..<3 { out[k] = clamp(color[k] * shade + 0.1 * intensity * glint) }
+    return out
+  }
+
+  /// Core Image's `CIBumpDistortion` mapping, which the fisheye and, with
+  /// its scale below 0, the pinch draw, with a point past an edge mirrored
+  /// back in.
+  private func fisheye(
+    _ px: Double, _ py: Double, scale: Double, center: [Double], radius: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let (cx, cy) = centerOf(center)
+    let ox: Double = px - cx
+    let oy: Double = py - cy
+    let t: Double = hypot(ox, oy) / (radius * hypot(w, h) / 2)
+    let pull: Double = 1 - scale * (1 - smoothstep(0, 1, t))
+    let qx: Double = cx + ox * pull
+    let qy: Double = cy + oy * pull
+    return tap(w - abs(w - abs(qx)), h - abs(h - abs(qy)))
+  }
+
+  private func heatHaze(
+    _ px: Double, _ py: Double, intensity: Double, rise: [Double], wave: Double
+  ) -> [Double] {
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = min(w, h)
+    let cell: Double = 0.03 * s * wave
+    let low: Double = 1 - py / h
+    let reach: Double = 0.016 * s * intensity * (0.15 + 0.85 * low * low)
+    let bands: Double = risingNoise(px / (4 * cell), py / cell - rise[0]) - 0.5
+    let waves: Double =
+      risingNoise(px / (1.6 * cell) + 23, py / (1.6 * cell) - rise[1]) - 0.5
+    let qx: Double = px + reach * (1.4 * bands + 0.6 * waves)
+    let qy: Double = py + reach * 0.8 * waves
+    return tap(w - abs(w - abs(qx)), h - abs(h - abs(qy)))
+  }
+
+  /// `valueNoise` with its rows repeating every 256 cells, as the heat haze's.
+  private func risingNoise(_ qx: Double, _ qy: Double) -> Double {
+    func row(_ y: Double) -> Double { y - 256 * (y / 256).rounded(.down) }
+    let ix: Double = qx.rounded(.down)
+    let iy: Double = qy.rounded(.down)
+    let ux: Double = qx - ix
+    let uy: Double = qy - iy
+    let fx: Double = ux * ux * (3 - 2 * ux)
+    let fy: Double = uy * uy * (3 - 2 * uy)
+    let y0: Double = row(iy)
+    let y1: Double = row(iy + 1)
+    let bottom: Double = hash1(ix, y0) + (hash1(ix + 1, y0) - hash1(ix, y0)) * fx
+    let top: Double = hash1(ix, y1) + (hash1(ix + 1, y1) - hash1(ix, y1)) * fx
+    return bottom + (top - bottom) * fy
+  }
+
+  private func shatteredGlass(
+    _ px: Double, _ py: Double, intensity: Double, center: [Double], cells: Double,
+    seed beat: Double
+  ) -> [Double] {
+    typealias Point = (x: Double, y: Double)
+    let w = Double(width)
+    let h = Double(height)
+    let s: Double = min(w, h)
+    let (cx, cy) = centerOf(center)
+    var dx: Double = px - cx
+    var dy: Double = py - cy
+    let r: Double = hypot(dx, dy)
+    if r < 0.001 {
+      dx = 0.001
+      dy = 0
+    }
+    let seed: Double = 7 * beat
+    let first: Double = 0.56 * s / cells
+    let growth: Double = 9.8 / cells
+    let turn = 6.2831853
+    func wrap(_ j: Double) -> Double { j - cells * (j / cells).rounded(.down) }
+    func corner(_ i: Double, _ j: Double) -> Point {
+      if i < 0.5 { return (cx, cy) }
+      let (hx, hy) = hash2(wrap(j) + seed, i + seed)
+      let radius: Double = first * exp(growth * (i - 1 + 0.7 * (hx - 0.5)))
+      let a: Double = turn * (j + 0.7 * (hy - 0.5)) / cells
+      return (cx + radius * cos(a), cy + radius * sin(a))
+    }
+    func side(_ a: Point, _ b: Point, _ q: Point) -> Double {
+      (b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x)
+    }
+    let p: Point = (px, py)
+    func inside(_ a: Point, _ b: Point, _ c: Point) -> Bool {
+      let area: Double = side(a, b, c)
+      if abs(area) < 0.0001 { return false }
+      let sign: Double = area > 0 ? 1 : -1
+      return side(a, b, p) * sign >= 0 && side(b, c, p) * sign >= 0
+        && side(c, a, p) * sign >= 0
+    }
+    func gapTo(_ a: Point, _ b: Point) -> Double {
+      let ex: Double = b.x - a.x
+      let ey: Double = b.y - a.y
+      let t: Double = min(
+        max(((px - a.x) * ex + (py - a.y) * ey) / max(ex * ex + ey * ey, 0.0001), 0), 1)
+      return hypot(px - a.x - ex * t, py - a.y - ey * t)
+    }
+    let x: Double = atan2(dy, dx) / turn * cells
+    let y: Double = max(log(max(r, 0.001) / first) / growth + 1, 0)
+    let ci: Double = (y + 0.5).rounded(.down)
+    let cj: Double = (x + 0.5).rounded(.down)
+    var found = false
+    var k: [Point] = [p, p, p, p]
+    var shard: Point = (cj, ci)
+    for a in -1...0 {
+      for b in -1...0 {
+        let i: Double = ci + Double(a)
+        let j: Double = cj + Double(b)
+        if found || i < 0 { continue }
+        let qa = corner(i, j)
+        let qb = corner(i, j + 1)
+        let qc = corner(i + 1, j + 1)
+        let qd = corner(i + 1, j)
+        let cut: Double = hash2(wrap(j) + seed, i + 31 + seed).0
+        let id: Point = (wrap(j) + seed, i + seed)
+        let half: Point = (id.x + 0.5, id.y + 0.5)
+        let acOk = i < 0.5 || side(qa, qb, qc) * side(qa, qc, qd) > 0
+        let bdOk = i < 0.5 || side(qa, qb, qd) * side(qb, qc, qd) > 0
+        if cut < 0.8 {
+          if (cut < 0.4 && acOk) || (cut >= 0.4 && !bdOk) {
+            if inside(qa, qb, qc) {
+              (found, k, shard) = (true, [qa, qb, qc, qc], id)
+            } else if inside(qa, qc, qd) {
+              (found, k, shard) = (true, [qa, qc, qd, qd], half)
+            }
+          } else {
+            if inside(qa, qb, qd) {
+              (found, k, shard) = (true, [qa, qb, qd, qd], id)
+            } else if inside(qb, qc, qd) {
+              (found, k, shard) = (true, [qb, qc, qd, qd], half)
+            }
+          }
+        } else if acOk ? (inside(qa, qb, qc) || inside(qa, qc, qd))
+          : (inside(qa, qb, qd) || inside(qb, qc, qd))
+        {
+          (found, k, shard) = (true, [qa, qb, qc, qd], id)
+        }
+      }
+    }
+    let mx: Double = 0.25 * (k[0].x + k[1].x + k[2].x + k[3].x)
+    let my: Double = 0.25 * (k[0].y + k[1].y + k[2].y + k[3].y)
+    let gaps: [Double] = [gapTo(k[0], k[1]), gapTo(k[1], k[2]), gapTo(k[2], k[3]), gapTo(k[3], k[0])]
+    var gap: Double = gaps.min()!
+    let edge: Int = gaps[0] <= gap ? 0 : gaps[1] <= gap ? 1 : gaps[2] <= gap ? 2 : 3
+    let from = k[edge]
+    let to = k[(edge + 1) % 4]
+    if !found { gap = 0 }
+    let ax: Double = to.x - from.x
+    let ay: Double = to.y - from.y
+    let length: Double = max(hypot(ax, ay), 0.0001)
+    var nx: Double = ay / length
+    var ny: Double = -ax / length
+    if nx * (mx - from.x) + ny * (my - from.y) > 0 {
+      nx = -nx
+      ny = -ny
+    }
+    let facing: Double = nx * -0.6 + ny * 0.8
+    let (hx, hy) = hash2(shard.x + 41, shard.y + 41)
+    let (lx, ly) = hash2(shard.x + 83, shard.y + 83)
+    let (zx, zy) = hash2(shard.x + 127, shard.y + 127)
+    let tilt: Double = 0.07 * intensity * (2 * lx - 1)
+    let zoom: Double = 1 + 0.04 * intensity * (zx - 0.5)
+    let ex: Double = (px - mx) / zoom
+    let ey: Double = (py - my) / zoom
+    let qx: Double = mx + cos(tilt) * ex - sin(tilt) * ey + 0.025 * s * intensity * (2 * hx - 1)
+    let qy: Double = my + sin(tilt) * ex + cos(tilt) * ey + 0.025 * s * intensity * (2 * hy - 1)
+    let angle: Double = turn * zy
+    let sheen: Double = min(
+      max(((px - mx) * cos(angle) + (py - my) * sin(angle)) / (0.15 * s), -1), 1)
+    let shade: Double = 1 + intensity * (0.14 * (ly - 0.5) + 0.07 * sheen)
+    let picture: [Double] = tap(w - abs(w - abs(qx)), h - abs(h - abs(qy)))
+    let show: Double = min(1, 2 * intensity)
+    let line: Double = max(0.6, s / 1100)
+    let core: Double = show * (1 - smoothstep(line - 0.5, line + 0.5, gap))
+    let lit: Double = smoothstep(-0.3, 0.7, facing)
+    let bevel: Double = show * (1 - smoothstep(0, 0.012 * s, gap))
+    let crush: Double = show * 0.75 * (1 - smoothstep(0, 0.03 * s, r))
+    let glass: [Double] = [0.94, 0.97, 1.0]
+    var out = [Double](repeating: 0, count: 3)
+    for c in 0..<3 {
+      var color: Double = picture[c] * shade
+      color *= 1 + 0.15 * bevel * facing
+      color *= 1 - 0.55 * core * (1 - lit)
+      color += (glass[c] - color) * 0.9 * core * lit
+      color += (glass[c] - color) * crush
+      out[c] = clamp(color)
+    }
     return out
   }
 

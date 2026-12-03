@@ -31,6 +31,11 @@ const timeWarpVideoEffectId = 'divine.timeWarp';
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
 
+/// The id Divine's pinch is registered under with pro_video_editor, by the
+/// native `FisheyeVideoEffect` on Android, iOS and macOS, which draws the
+/// fisheye's bulge turned the other way round.
+const pinchVideoEffectId = 'divine.pinch';
+
 /// The id Divine's glass drops are registered under with pro_video_editor, by
 /// the native `DropsVideoEffect` on Android, iOS and macOS.
 const dropsVideoEffectId = 'divine.drops';
@@ -120,6 +125,15 @@ const flutedGlassVideoEffectId = 'divine.flutedGlass';
 /// on Android, iOS and macOS.
 const tunnelVideoEffectId = 'divine.tunnel';
 const spiralTunnelVideoEffectId = 'divine.spiralTunnel';
+
+/// The id Divine's heat haze is registered under with pro_video_editor, by
+/// the native `HeatHazeVideoEffect` on Android, iOS and macOS.
+const heatHazeVideoEffectId = 'divine.heatHaze';
+
+/// The id Divine's shattered glass is registered under with
+/// pro_video_editor, by the native `ShatteredGlassVideoEffect` on Android, iOS
+/// and macOS.
+const shatteredGlassVideoEffectId = 'divine.shatteredGlass';
 
 /// The id Divine's zoom blur is registered under with pro_video_editor, by
 /// the native `ZoomBlurVideoEffect` on Android, iOS and macOS.
@@ -470,6 +484,10 @@ class EditorEffectType {
   /// wide-angle lens.
   static const fisheye = EditorEffectType.custom(fisheyeVideoEffectId);
 
+  /// Pinch: the middle of the picture is pulled in, the fisheye turned the
+  /// other way round.
+  static const pinch = EditorEffectType.custom(pinchVideoEffectId);
+
   /// Drops: clear glass drops drift over the picture and flow into each
   /// other; see `DropsEffectSettings` for how they can be set.
   static const drops = EditorEffectType.custom(dropsVideoEffectId);
@@ -593,6 +611,17 @@ class EditorEffectType {
   /// around the middle leads one copy deeper.
   static const spiralTunnel = EditorEffectType.custom(
     spiralTunnelVideoEffectId,
+  );
+
+  /// Heat haze: the picture shimmers as over hot asphalt, most at the
+  /// bottom.
+  static const heatHaze = EditorEffectType.custom(heatHazeVideoEffectId);
+
+  /// Shattered glass: the picture breaks into sharp shards around a point,
+  /// each slightly shifted and tilted, with cracks between them that catch the
+  /// light, all the time or anew on each beat.
+  static const shatteredGlass = EditorEffectType.custom(
+    shatteredGlassVideoEffectId,
   );
 
   /// Zoom blur: the picture streaks outward from its centre, all the time or
@@ -780,6 +809,7 @@ class EditorEffectType {
     stutter,
     timeWarp,
     fisheye,
+    pinch,
     drops,
     lightLeak,
     lightRays,
@@ -813,6 +843,8 @@ class EditorEffectType {
     flutedGlass,
     tunnel,
     spiralTunnel,
+    heatHaze,
+    shatteredGlass,
     zoomBlur,
     spinBlur,
     shockwave,
@@ -882,9 +914,9 @@ class EditorEffectType {
   /// custom effects the zoom blur, the spin blur, the shockwave, the
   /// subwoofer, the blasts, the time split, lightning and the police lights
   /// have a hit, the stutter holds frames for a moment after each beat, the
-  /// tunnels take one step deeper on each beat, and disco and laser change
-  /// colour and direction on each beat; the others play all through their
-  /// window.
+  /// tunnels take one step deeper on each beat, disco and laser change colour
+  /// and direction on each beat, and shattered glass breaks anew on each beat;
+  /// the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
       : customId == zoomBlurVideoEffectId ||
@@ -896,6 +928,7 @@ class EditorEffectType {
             customId == stutterVideoEffectId ||
             customId == tunnelVideoEffectId ||
             customId == spiralTunnelVideoEffectId ||
+            customId == shatteredGlassVideoEffectId ||
             customId == discoVideoEffectId ||
             customId == laserVideoEffectId ||
             customId == lightningVideoEffectId ||
@@ -942,13 +975,16 @@ class EditorEffectType {
       nightVisionVideoEffectId ||
       xRayVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
+      pinchVideoEffectId ||
       dropsVideoEffectId ||
       tiltShiftVideoEffectId ||
       swirlVideoEffectId ||
       rippleVideoEffectId ||
       flutedGlassVideoEffectId ||
       tunnelVideoEffectId ||
-      spiralTunnelVideoEffectId => EditorEffectCategory.distort,
+      spiralTunnelVideoEffectId ||
+      heatHazeVideoEffectId ||
+      shatteredGlassVideoEffectId => EditorEffectCategory.distort,
       lightLeakVideoEffectId ||
       lightRaysVideoEffectId ||
       anamorphicVideoEffectId ||
@@ -1519,8 +1555,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]). One on the
 /// beat also gets the times it fires at, under [EditorVideoEffect.beatsParam]:
 /// the [beats] of the exported video that fall in its window, as microseconds
-/// after its start. Disco and laser skip beats closer than [minimumFlashGap]
-/// to the one before, as flashing effects do; see [_partyLightVideoEffectIds].
+/// after its start. Disco, laser and shattered glass skip beats closer than
+/// [minimumFlashGap] to the one before, as flashing effects do; see
+/// [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
@@ -1731,7 +1768,7 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   final offsets = _offsetsInWindow(
     effect,
     timelineMap,
-    _partyLightVideoEffectIds.contains(effect.id)
+    _beatSpacedVideoEffectIds.contains(effect.id)
         ? _spacedForFlashing(inWindow)
         : inWindow,
     toPlayer: toPlayer,
@@ -1748,6 +1785,16 @@ Map<String, Object?>? _customVideoEffectRenderParams(
 const Set<String> _partyLightVideoEffectIds = {
   discoVideoEffectId,
   laserVideoEffectId,
+};
+
+/// The custom effects on the beat that keep their beats [minimumFlashGap]
+/// apart without flashing: the party lights, and shattered glass, whose bright
+/// cracks appear with each beat and fade out after it. The cracks are thin and
+/// light little of the picture, so it does not flash, but on a fast song they
+/// would still light up more than three times a second.
+const Set<String> _beatSpacedVideoEffectIds = {
+  ..._partyLightVideoEffectIds,
+  shatteredGlassVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2032,6 +2079,13 @@ int tunnelPeriodUs(
   );
   return math.max(1, rendered.inMicroseconds ~/ steps);
 }
+
+/// How many cracks shattered glass runs out from its point of impact at
+/// [size], its size setting: 14 at the default size, fewer as it grows, so the
+/// shards between them are larger, at least 7 and at most 28. The native
+/// `ShatteredGlassVideoEffect` counts them the same way.
+int shatteredGlassCells(double size) =>
+    (14 / (size.isFinite && size > 0 ? size : 1)).round().clamp(7, 28);
 
 /// How long the window of the intro or outro [effect] lasts, in
 /// microseconds, on the time its renderer counts in: the exported video, or

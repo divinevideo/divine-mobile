@@ -154,11 +154,14 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
     switch (type.customId) {
       dropsVideoEffectId => _dropsSettings,
       fisheyeVideoEffectId => _fisheyeSettings,
+      pinchVideoEffectId => _pinchSettings,
       tiltShiftVideoEffectId => _tiltShiftSettings,
       swirlVideoEffectId => _swirlSettings,
       rippleVideoEffectId => _rippleSettings,
       flutedGlassVideoEffectId => _flutedGlassSettings,
       tunnelVideoEffectId || spiralTunnelVideoEffectId => _tunnelSettings,
+      heatHazeVideoEffectId => _heatHazeSettings,
+      shatteredGlassVideoEffectId => _shatteredGlassSettings,
       zoomBlurVideoEffectId || spinBlurVideoEffectId => _centerSettings,
       lightLeakVideoEffectId => _lightLeakSettings,
       lightRaysVideoEffectId => _lightRaysSettings,
@@ -540,6 +543,23 @@ const _fisheyeSettings = <EffectSetting>[
   ),
 ];
 
+/// The pinch reaches a quarter of the diagonal by default, about half the
+/// shorter side of a portrait or landscape frame, so it pulls the middle in
+/// without reaching past the edges. The native `FisheyeVideoEffect` falls back
+/// to the same.
+const _pinchSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+    min: 0.3,
+    max: 1.5,
+  ),
+];
+
 const _tiltShiftSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.focus,
@@ -650,6 +670,41 @@ const _tunnelSettings = <EffectSetting>[
       (value: -1, label: EffectSettingLabel.zoomOut),
     ],
     defaultValue: 1,
+  ),
+];
+
+/// How fast the heat haze shimmers, from still to twice its pace, and how
+/// large its waves are, from half to twice their size.
+const _heatHazeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+];
+
+/// Where the glass breaks, and how large its shards are, from half to twice
+/// their size.
+const _shatteredGlassSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.size,
+    label: EffectSettingLabel.size,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
   ),
 ];
 

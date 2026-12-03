@@ -456,6 +456,9 @@ void main() {
           l10n.videoEditorEffectPaperCut,
           l10n.videoEditorEffectCrossStitch,
           l10n.videoEditorEffectBricks,
+          l10n.videoEditorEffectPinch,
+          l10n.videoEditorEffectHeatHaze,
+          l10n.videoEditorEffectShatteredGlass,
           l10n.videoEditorEffectLightRays,
           l10n.videoEditorEffectAnamorphic,
           l10n.videoEditorEffectPrism,
@@ -619,6 +622,36 @@ void main() {
       expect(tunnels.map((type) => shaderTileOf(type)!.values.last), [
         0.0,
         1.0,
+      ]);
+      // One shader draws the fisheye and the pinch: the bulge turned round
+      // for the pinch, which reaches a quarter of the diagonal by default.
+      expect(shaderTileOf(EditorEffectType.fisheye)!.values, [
+        0.8,
+        0.5,
+        0.5,
+        1.0,
+      ]);
+      expect(
+        shaderTileOf(EditorEffectType.pinch),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/fisheye.frag')
+            .having((tile) => tile.values, 'values', [-0.8, 0.5, 0.5, 0.5]),
+      );
+      // The heat haze before its waves rise, at their default size.
+      expect(shaderTileOf(EditorEffectType.heatHaze)!.values, [
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+      ]);
+      // Shattered glass at full strength, hit in the middle, broken by 14
+      // cracks out at the default size, at its first break.
+      expect(shaderTileOf(EditorEffectType.shatteredGlass)!.values, [
+        1.0,
+        0.5,
+        0.5,
+        14.0,
+        0.0,
       ]);
       // One shader draws both bass hits, the subwoofer told apart by its third
       // value: the shockwave with its ring on the way out, the subwoofer

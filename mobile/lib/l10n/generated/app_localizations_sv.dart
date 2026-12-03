@@ -9777,6 +9777,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Fisköga';
 
   @override
+  String get videoEditorEffectPinch => 'Nyp';
+
+  @override
   String get videoEditorEffectDrops => 'Droppar';
 
   @override
@@ -9898,6 +9901,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Spiraltunnel';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Värmedallring';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Krossat glas';
 
   @override
   String get videoEditorEffectEightBit => '8-bitars';

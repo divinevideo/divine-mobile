@@ -1353,8 +1353,9 @@ void main() {
           expect(params?[EditorVideoEffect.beatsParam], [2000000]);
         });
 
-        test('keeps the beats of disco and laser a third of a second apart, '
-            'and hits every beat with the zoom blur and the bass hits', () {
+        test('keeps the beats of disco, laser and shattered glass a third of a '
+            'second apart, and hits every beat with the zoom blur and the bass '
+            'hits', () {
           final beats = [ms(1150), ms(1000), ms(1300), ms(1450), ms(1650)];
           CustomVideoEffect onBeat(EditorEffectType type) =>
               EditorVideoEffect.of(
@@ -1364,7 +1365,11 @@ void main() {
                 onBeat: true,
               ).custom!;
 
-          for (final type in [EditorEffectType.disco, EditorEffectType.laser]) {
+          for (final type in [
+            EditorEffectType.disco,
+            EditorEffectType.laser,
+            EditorEffectType.shatteredGlass,
+          ]) {
             expect(
               customVideoEffectRenderParams(
                 onBeat(type),
@@ -1840,6 +1845,25 @@ void main() {
       });
     });
 
+    group('shatteredGlassCells', () {
+      test('breaks the glass into 14 shards around at the default size', () {
+        expect(shatteredGlassCells(1), 14);
+      });
+
+      test('breaks it into fewer, larger shards as the size grows', () {
+        expect(shatteredGlassCells(0.5), 28);
+        expect(shatteredGlassCells(1.5), 9);
+        expect(shatteredGlassCells(2), 7);
+      });
+
+      test('keeps the count within 7 to 28 for any size', () {
+        expect(shatteredGlassCells(0.1), 28);
+        expect(shatteredGlassCells(10), 7);
+        expect(shatteredGlassCells(0), 14);
+        expect(shatteredGlassCells(double.nan), 14);
+      });
+    });
+
     group('tunnelStepDuration', () {
       test('takes 1.2 s for a copy half the size of the picture', () {
         expect(tunnelStepDuration(0.875), const Duration(milliseconds: 1200));
@@ -2301,7 +2325,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(87));
+      expect(custom, hasLength(90));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2316,9 +2340,9 @@ void main() {
     });
 
     test('only the zoom blur, the spin blur, the shockwave, the subwoofer, the '
-        'blasts, the time split, the stutter, the tunnels, disco, laser, '
-        'lightning and the police lights of the custom effects fire on the '
-        'beat', () {
+        'blasts, the time split, the stutter, the tunnels, shattered glass, '
+        'disco, laser, lightning and the police lights of the custom effects '
+        'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
         EditorEffectType.shockwave,
@@ -2330,6 +2354,7 @@ void main() {
         EditorEffectType.stutter,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
+        EditorEffectType.shatteredGlass,
         EditorEffectType.disco,
         EditorEffectType.laser,
         EditorEffectType.lightning,
@@ -2351,6 +2376,8 @@ void main() {
         EditorEffectType.motionOnly,
         EditorEffectType.timeWarp,
         EditorEffectType.drops,
+        EditorEffectType.pinch,
+        EditorEffectType.heatHaze,
         EditorEffectType.lightLeak,
         EditorEffectType.lensFlare,
         EditorEffectType.confetti,
@@ -2401,10 +2428,13 @@ void main() {
       );
     });
 
-    test('counts lightning as flashing, but not disco or laser', () {
+    test('counts lightning as flashing, but not disco, laser or shattered '
+        'glass', () {
       expect(EditorEffectType.lightning.isFlashing, isTrue);
       expect(EditorEffectType.disco.isFlashing, isFalse);
       expect(EditorEffectType.laser.isFlashing, isFalse);
+      expect(EditorEffectType.shatteredGlass.isFlashing, isFalse);
+      expect(EditorEffectType.shatteredGlass.exclusiveGroup, isNull);
     });
 
     test('counts the police lights as flashing, in the flashing group, but '
@@ -2499,14 +2529,16 @@ void main() {
       ]);
     });
 
-    test('lists the swirl, ripple, fluted glass and the tunnels under '
-        'distort, after the tilt-shift', () {
+    test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
+        'glass, the tunnels, heat haze and shattered glass under distort, '
+        'after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
         const EditorEffectType.builtIn(VideoEffectType.splitScreen),
         const EditorEffectType.builtIn(VideoEffectType.wave),
         EditorEffectType.fisheye,
+        EditorEffectType.pinch,
         EditorEffectType.drops,
         EditorEffectType.tiltShift,
         EditorEffectType.swirl,
@@ -2514,6 +2546,8 @@ void main() {
         EditorEffectType.flutedGlass,
         EditorEffectType.tunnel,
         EditorEffectType.spiralTunnel,
+        EditorEffectType.heatHaze,
+        EditorEffectType.shatteredGlass,
       ]);
     });
 

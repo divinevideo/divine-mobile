@@ -8,36 +8,50 @@ import com.divinevideo.divine_video_player.VideoFrameEffect
 import com.divinevideo.divine_video_player.VideoFrameEffects
 
 /**
- * The fisheye: the middle of the picture bulges out, as through a wide-angle
- * lens, while the corners stay where they are.
+ * The fisheye and the pinch: the middle of the picture bulges out, as through
+ * a wide-angle lens, or is pulled in, the fisheye turned the other way round,
+ * while the corners stay where they are.
  *
- * iOS and macOS draw it with Core Image's `CIBumpDistortion`, the only bulge
- * available there without a custom kernel. This shader is that filter's
- * mapping, measured to within 0.002 px, so both platforms look the same:
- * every pixel samples the picture closer to the centre,
+ * Both follow Core Image's `CIBumpDistortion`, which iOS and macOS drew the
+ * fisheye with before the pinch. This shader is that filter's mapping,
+ * measured to within 0.002 px either way round, and iOS and macOS now run it
+ * line for line as a Metal kernel, so all platforms look the same: every pixel
+ * samples the picture
  *
  *     source = centre + offset * (1 - scale * (1 - smoothstep(0, 1, t)))
  *
  * where t is the pixel's distance from the centre over the radius, half the
- * frame's diagonal at the default size. Mirrors the Swift
- * `FisheyeVideoEffect`.
+ * frame's diagonal at the fisheye's default size and a quarter of it at the
+ * pinch's. The fisheye's scale is positive, so every pixel samples closer to
+ * the centre; the pinch's is negative, so every pixel samples further out,
+ * and where that lies past the frame's edge the picture is mirrored back in.
+ * Mirrors the Swift `FisheyeVideoEffect`.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
- * the middle bulges out), `centerX` and `centerY` (0–1: where the bulge sits,
- * as shares of the width from the left and of the height from the top; the
- * middle by default) and `size` (0.3–1.5: the radius, as a share of half the
- * diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the bulge from
- * flat at the start of the effect's window and flatten it back at its end; see
- * [EffectFade].
+ * the middle bulges out or is pulled in), `centerX` and `centerY` (0–1: where
+ * the bulge sits, as shares of the width from the left and of the height from
+ * the top; the middle by default) and `size` (0.3–1.5: the radius, as a share
+ * of half the diagonal). `fadeInUs`, `fadeOutUs` and `durationUs` swell the
+ * bulge from flat at the start of the effect's window and flatten it back at
+ * its end; see [EffectFade].
  */
-class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
+class FisheyeVideoEffect(
+    pinch: Boolean,
+    params: Map<String, Any?>,
+) : CustomVideoEffectRenderer(), VideoFrameEffect {
 
-    private val scale = MAX_SCALE *
+    private val scale = (if (pinch) -MAX_SCALE else MAX_SCALE) *
         ((params["intensity"] as? Number)?.toFloat()?.coerceIn(0f, 1f) ?: DEFAULT_INTENSITY)
 
     private val center = ShaderVideoEffect.centerOf(params)
 
-    private val radius = ShaderVideoEffect.numberOf(params, "size", 1f, 0.3f, 1.5f)
+    private val radius = ShaderVideoEffect.numberOf(
+        params,
+        "size",
+        if (pinch) DEFAULT_PINCH_SIZE else 1f,
+        0.3f,
+        1.5f,
+    )
 
     private val fade = EffectFade.of(params)
 
@@ -83,22 +97,33 @@ class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
     }
 
     companion object {
-        /** The id the Dart `CustomVideoEffect` names. */
+        /** The ids the Dart `CustomVideoEffect` names. */
         const val ID = "divine.fisheye"
+        const val PINCH_ID = "divine.pinch"
 
         private const val DEFAULT_INTENSITY = 0.7f
+
+        /**
+         * The pinch's radius, as a share of half the diagonal, when the user
+         * set none: about half the shorter side of a portrait or landscape
+         * frame, so it pulls the middle in without reading past the edges.
+         */
+        private const val DEFAULT_PINCH_SIZE = 0.5f
 
         /** The `CIBumpDistortion` scale at intensity 1; 1 would pinch the centre to a point. */
         private const val MAX_SCALE = 0.8f
 
-        /** Registers the effect for exports and for the editor preview. */
+        /** Registers the fisheye and the pinch for exports and for the editor preview. */
         fun register() {
-            CustomVideoEffects.register(ID) { params -> FisheyeVideoEffect(params) }
-            VideoFrameEffects.register(ID) { params -> FisheyeVideoEffect(params) }
+            CustomVideoEffects.register(ID) { params -> FisheyeVideoEffect(false, params) }
+            VideoFrameEffects.register(ID) { params -> FisheyeVideoEffect(false, params) }
+            CustomVideoEffects.register(PINCH_ID) { params -> FisheyeVideoEffect(true, params) }
+            VideoFrameEffects.register(PINCH_ID) { params -> FisheyeVideoEffect(true, params) }
         }
 
         // Pixel coordinates need highp: mediump cannot address a 1080p frame
-        // to the pixel.
+        // to the pixel. A point past an edge, which only the pinch reads, is
+        // mirrored back in.
         private const val FRAGMENT_SHADER =
             "#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
             "precision highp float;\n" +
@@ -116,7 +141,9 @@ class FisheyeVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(
             "  vec2 offset = vTexCoord * uSize - center;\n" +
             "  float t = length(offset) / (uRadius * length(0.5 * uSize));\n" +
             "  float pull = 1.0 - uScale * (1.0 - smoothstep(0.0, 1.0, t));\n" +
-            "  gl_FragColor = texture2D(uFrame, (center + offset * pull) / uSize);\n" +
+            "  vec2 q = center + offset * pull;\n" +
+            "  q = uSize - abs(uSize - abs(q));\n" +
+            "  gl_FragColor = texture2D(uFrame, q / uSize);\n" +
             "}\n"
     }
 }
