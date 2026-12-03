@@ -816,29 +816,24 @@ class NostrClient {
     final hasExplicitTargets =
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
-    // Checks health of relays, attempts reconnection if none connected,
-    // and exits if reconnect is unsuccessful. Explicit target relays use
-    // temporary SDK connections, so they do not require the configured pool
-    // to already have a connected relay.
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        // Rollback optimistic cache on failure
-        if (useOptimisticCache) {
-          _rollbackCachedEvent(event.id);
-        }
-        return const PublishNoRelays();
-      }
+    // The default fan-out needs one working configured relay. An explicit
+    // publish can also go to targets outside the configured pool.
+    if (!hasExplicitTargets && !await _prepareConfiguredPublish()) {
+      if (useOptimisticCache) _rollbackCachedEvent(event.id);
+      return const PublishNoRelays();
     }
 
+    final recoveringTargets = effectiveTargets == null
+        ? const <String>{}
+        : await _relayManager.recoverSuspendedPublishTargets(effectiveTargets);
     final sentEvent = await _nostr.sendEvent(
       event,
       targetRelays: effectiveTargets,
-      // Also pass as tempRelays so the SDK creates temporary connections
-      // to target relays not already in the connected pool. Without this,
-      // targetRelays only filters the existing pool and the event could
-      // be sent to zero relays.
-      tempRelays: effectiveTargets,
+      // A managed recovery owns that URL through the handshake. Opening a
+      // second socket would race its relay AUTH bookkeeping.
+      tempRelays: effectiveTargets
+          ?.where((target) => !recoveringTargets.contains(target))
+          .toList(),
     );
 
     if (sentEvent == null) {
@@ -939,7 +934,9 @@ class NostrClient {
         effectiveTargets != null && effectiveTargets.isNotEmpty;
 
     var sendTimeout = timeout;
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
+    if (!hasExplicitTargets &&
+        (_relayManager.connectedRelays.isEmpty ||
+            _relayManager.needsBackgroundPublishRecovery)) {
       // One deadline for the reconnect and the send, as the read paths keep
       // (#7091). A settle window stays back for the send: a relay that
       // connects at the deadline must still get time to answer (#8451).
@@ -948,12 +945,10 @@ class NostrClient {
           : PublishTracker.defaultSettleWindow;
       final reconnecting = clock.stopwatch()..start();
       var abandoned = false;
-      await retryDisconnectedRelays().timeout(
-        timeout - reserve,
-        onTimeout: () {
-          abandoned = true;
-        },
-      );
+      final budget = timeout - reserve;
+      await _relayManager
+          .retryDisconnectedRelays(forPublish: true, publishBudget: budget)
+          .timeout(budget, onTimeout: () => abandoned = true);
       final left = timeout - reconnecting.elapsed;
       sendTimeout = left.isNegative ? Duration.zero : left;
       if (abandoned) {
@@ -965,7 +960,10 @@ class NostrClient {
           category: LogCategory.relay,
         );
       }
-      if (_relayManager.connectedRelays.isEmpty) {
+      // The sweep leaves an SDK-owned handshake in place. The pool's send
+      // waits for that socket within the remaining budget.
+      if (_relayManager.connectedRelays.isEmpty &&
+          !_relayManager.hasWritableRelayConnecting) {
         return rollbackOnFailure(
           PublishOutcome(
             eventId: event.id,
@@ -2561,6 +2559,23 @@ class NostrClient {
     await _relayManager.retryDisconnectedRelays();
   }
 
+  /// Preserves the no-relays outcome for APIs that classify it before send.
+  Future<bool> _prepareConfiguredPublish() async {
+    final recoverWriter = _relayManager.needsBackgroundPublishRecovery;
+    if (!recoverWriter && connectedRelays.isNotEmpty) return true;
+    await _relayManager.retryDisconnectedRelays(forPublish: recoverWriter);
+    return connectedRelays.isNotEmpty ||
+        _relayManager.hasWritableRelayConnecting;
+  }
+
+  /// Releases spare relay sockets during extended background.
+  void suspendIdleRelayConnections() =>
+      _relayManager.suspendIdleRelayConnections();
+
+  /// Releases background suspension before the foreground redial.
+  void resumeIdleRelayConnections() =>
+      _relayManager.resumeIdleRelayConnections();
+
   /// Redials every relay on a fresh socket, replacing any dial in flight.
   ///
   /// Use this when WebSocket connections may have been silently dropped
@@ -2669,11 +2684,8 @@ class NostrClient {
     // so detect it here, mirroring [publishEvent]'s connectivity check. Any
     // non-confirmed outcome afterwards means relays were reached but did not
     // persist the event, which is [PublishFailed].
-    if (_relayManager.connectedRelays.isEmpty) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        return const PublishNoRelays();
-      }
+    if (connectedRelays.isEmpty && !await _prepareConfiguredPublish()) {
+      return const PublishNoRelays();
     }
 
     final event = Event(
@@ -2829,14 +2841,13 @@ class NostrClient {
     List<String>? targetRelays,
   }) async {
     final hasExplicitTargets = targetRelays != null && targetRelays.isNotEmpty;
-    if (_relayManager.connectedRelays.isEmpty && !hasExplicitTargets) {
-      await retryDisconnectedRelays();
-      if (_relayManager.connectedRelays.isEmpty) {
-        return SocialPublishResult(
-          status: SocialPublishStatus.noRelays,
-          event: event,
-        );
-      }
+    if (!hasExplicitTargets &&
+        connectedRelays.isEmpty &&
+        !await _prepareConfiguredPublish()) {
+      return SocialPublishResult(
+        status: SocialPublishStatus.noRelays,
+        event: event,
+      );
     }
 
     final PublishOutcome outcome;

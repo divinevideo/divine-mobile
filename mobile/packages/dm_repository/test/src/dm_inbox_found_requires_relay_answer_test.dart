@@ -169,6 +169,7 @@ Future<_Harness> _harness({
   final pooled = _ScriptedRelay(_poolRelayUrl, scriptFor(_poolRelayUrl));
   expect(await nostr.relayPool.add(pooled), isTrue);
   final relayManager = _MockRelayManager();
+  when(() => relayManager.needsBackgroundPublishRecovery).thenReturn(false);
   when(() => relayManager.connectedRelays).thenReturn([_poolRelayUrl]);
   when(() => relayManager.configuredRelays).thenReturn([_poolRelayUrl]);
   when(() => relayManager.connectedRelayCount).thenReturn(1);

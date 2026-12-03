@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:uuid/uuid.dart';
@@ -17,7 +18,9 @@ class NotificationActivitySessionCoordinator {
     required NotificationActivitySend send,
   }) : _send = send;
 
-  static const heartbeatInterval = Duration(seconds: 60);
+  // Server presence expires at 180 seconds. Leave time for a failed refresh
+  // to retry without signing another request every minute.
+  static const heartbeatInterval = Duration(seconds: 90);
   static const _retryDelays = [
     Duration(seconds: 5),
     Duration(seconds: 15),
@@ -33,6 +36,8 @@ class NotificationActivitySessionCoordinator {
   int _visit = 0;
   bool _ready = false;
   bool _foreground = false;
+  bool _heartbeatPaused = false;
+  Duration? _heartbeatAt;
   bool _disposed = false;
   bool _reportingDisabled = false;
   bool _sending = false;
@@ -40,6 +45,11 @@ class NotificationActivitySessionCoordinator {
   NotificationActivityUpdate? _pending;
   Timer? _heartbeat;
   Timer? _retry;
+  final Stopwatch _elapsed = clock.stopwatch()..start();
+  Duration? _retryAt;
+
+  bool get _canSend =>
+      !_disposed && _ready && (!_foreground || !_heartbeatPaused);
 
   /// Changes signing readiness without inventing a visit on reconnection.
   void setAccount({required String? owner, required bool ready}) {
@@ -54,6 +64,7 @@ class NotificationActivitySessionCoordinator {
       _sequence = 0;
       _visit = _foreground ? 1 : 0;
       _retryCount = 0;
+      _heartbeatAt = null;
     }
     _ready = ready && owner != null;
     if (!_ready) {
@@ -61,7 +72,6 @@ class NotificationActivitySessionCoordinator {
       _pending = null;
     } else if (_foreground && (changedOwner || becameReady)) {
       _emit(NotificationActivityState.foreground);
-      _startHeartbeat();
     } else if (becameReady && _visit > 0) {
       _emit(NotificationActivityState.background);
     }
@@ -80,18 +90,45 @@ class NotificationActivitySessionCoordinator {
     if (!_ready) return;
     if (foreground) {
       _emit(NotificationActivityState.foreground);
-      _startHeartbeat();
     } else if (_sequence > 0) {
       _emit(NotificationActivityState.background);
     }
   }
 
-  void _startHeartbeat() {
-    _heartbeat?.cancel();
-    _heartbeat = Timer.periodic(heartbeatInterval, (_) {
-      if (_ready && _foreground) {
-        _emit(NotificationActivityState.foreground, isHeartbeat: true);
+  /// Pauses refreshes during transient focus loss without ending the visit.
+  void setHeartbeatPaused({required bool paused}) {
+    if (_disposed || _reportingDisabled || paused == _heartbeatPaused) return;
+    _heartbeatPaused = paused;
+    if (paused) {
+      _heartbeat?.cancel();
+      _heartbeat = null;
+      if (_foreground) {
+        _retry?.cancel();
+        _retry = null;
       }
+    } else if (_ready && _foreground) {
+      _scheduleHeartbeat();
+      if (_retryAt == null) {
+        unawaited(_drain());
+      } else {
+        _armRetry();
+      }
+    }
+  }
+
+  void _scheduleHeartbeat() {
+    final heartbeatAt = _heartbeatAt;
+    if (_heartbeatPaused || heartbeatAt == null) return;
+    final remaining = heartbeatAt - _elapsed.elapsed;
+    if (remaining <= Duration.zero) {
+      // Refresh an overdue lease without advancing the visit or resetting
+      // any pending retry.
+      _emit(NotificationActivityState.foreground, isHeartbeat: true);
+      return;
+    }
+    _heartbeat = Timer(remaining, () {
+      _heartbeat = null;
+      _emit(NotificationActivityState.foreground, isHeartbeat: true);
     });
   }
 
@@ -107,7 +144,12 @@ class NotificationActivitySessionCoordinator {
     if (!isHeartbeat) {
       _retry?.cancel();
       _retry = null;
+      _retryAt = null;
       _retryCount = 0;
+    }
+    if (state == NotificationActivityState.foreground) {
+      _heartbeatAt = _elapsed.elapsed + heartbeatInterval;
+      _scheduleHeartbeat();
     }
     // Offline visits still advance their epoch, even without emitted updates.
     _sequence = _visit > _sequence ? _visit : _sequence + 1;
@@ -121,24 +163,21 @@ class NotificationActivitySessionCoordinator {
   }
 
   Future<void> _drain() async {
-    if (_sending ||
-        _disposed ||
-        _reportingDisabled ||
-        !_ready ||
-        _retry != null) {
+    if (_sending || _reportingDisabled || !_canSend || _retryAt != null) {
       return;
     }
     _sending = true;
     try {
-      while (!_disposed && _ready) {
+      while (_canSend) {
         final update = _pending;
         final owner = _owner;
         if (update == null || owner == null) return;
-        bool isCurrent() =>
+        bool isPendingUpdate() =>
             !_disposed &&
             _ready &&
             owner == _owner &&
             identical(update, _pending);
+        bool isCurrent() => _canSend && isPendingUpdate();
         try {
           await _send(owner, update, isCurrent);
           if (isCurrent()) {
@@ -159,7 +198,7 @@ class NotificationActivitySessionCoordinator {
             );
             return;
           }
-          if (!isCurrent()) continue;
+          if (!isPendingUpdate()) continue;
           if (_foreground || _retryCount < _retryDelays.length) {
             final delay =
                 _retryDelays[_retryCount.clamp(0, _retryDelays.length - 1)];
@@ -170,10 +209,8 @@ class NotificationActivitySessionCoordinator {
               name: 'NotificationActivity',
               category: LogCategory.system,
             );
-            _retry = Timer(delay, () {
-              _retry = null;
-              unawaited(_drain());
-            });
+            _retryAt = _elapsed.elapsed + delay;
+            _armRetry();
           } else {
             Log.warning(
               'Activity report failed (${error.runtimeType}); '
@@ -190,11 +227,28 @@ class NotificationActivitySessionCoordinator {
     }
   }
 
+  void _armRetry() {
+    final retryAt = _retryAt;
+    if (retryAt == null || !_canSend) return;
+    final remaining = retryAt - _elapsed.elapsed;
+    if (remaining <= Duration.zero) {
+      _retryAt = null;
+      unawaited(_drain());
+      return;
+    }
+    _retry ??= Timer(remaining, () {
+      _retry = null;
+      _retryAt = null;
+      unawaited(_drain());
+    });
+  }
+
   void _stopTimers() {
     _heartbeat?.cancel();
     _heartbeat = null;
     _retry?.cancel();
     _retry = null;
+    _retryAt = null;
   }
 
   /// Retires signing callbacks and stops all scheduled network work.

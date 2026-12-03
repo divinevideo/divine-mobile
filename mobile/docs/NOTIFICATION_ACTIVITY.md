@@ -23,8 +23,10 @@ The server rejects bodies larger than 4096 bytes.
 The first foreground uses visit 1. Each real background-to-foreground transition
 increments `visit`, even while signing or transport is unavailable. This lets
 the server recognize a return when the previous background request was lost.
-Transient `inactive` transitions retain visibility and do not create visits.
-Foreground heartbeats run every 60 seconds and preserve the visit number.
+Transient `inactive` transitions pause heartbeats and foreground retries while
+preserving visibility, the visit number, and the next heartbeat deadline.
+Foreground heartbeats run every 90 seconds, with an overdue refresh sent on
+return to focus.
 Heartbeats replace the pending state without restarting a failing request's
 backoff. Failed sends wait 5, 15, 30, then 60 seconds; foreground retries stay
 at 60 seconds until a send succeeds. A real visibility transition sends its new
@@ -32,7 +34,9 @@ state immediately. Background retries stop after four retries. Failure logs
 record only the error type and retry delay, without request bodies or account
 identifiers.
 Backgrounding and disposal stop heartbeats. Server receipt time is authoritative;
-presence expires after 180 seconds if the app crashes or the OS suspends it.
+presence expires 180 seconds after the last accepted check-in. A long inactive
+period or extended transport failure can also let presence expire before the
+next successful refresh.
 Logging out or switching accounts retires the old account's signing callbacks;
 it does not send a final background update for that account. Its server presence
 can therefore remain until that same 180-second lease expires.
@@ -96,12 +100,13 @@ Proposed text for the policy owner to reconcile with the deployed retention
 settings:
 
 > When you're signed in, the app tells Divine when you open and close it, and
-> checks in once a minute while it's open. We use this only to time notifications.
+> checks in about every 90 seconds while it's active. We use this only to time
+> notifications.
 > Current status is kept for three minutes, and visit counts for up to 90 days.
 > It isn't shown to anyone.
 
-Retries can add reports while a send is failing; the one-minute cadence describes
-successful foreground check-ins. The remote off switch does not publish this
+Retries can add reports while a send is failing. The 90-second cadence applies
+while the app remains active and delivery is working. The remote off switch does not publish this
 disclosure or establish that the backend rollout has completed.
 
 ## Optional simulator evidence

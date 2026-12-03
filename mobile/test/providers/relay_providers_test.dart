@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/services/connectivity_transition_monitor.dart';
@@ -250,8 +251,84 @@ void main() {
     });
   });
 
+  group('configuredRelayUrlsProvider', () {
+    test('only emits when relay membership changes', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final emitted = <List<String>>[];
+      container.listen(configuredRelayUrlsProvider, (_, urls) {
+        emitted.add(urls);
+      });
+      final notifier = container.read(configuredRelayUrlsProvider.notifier);
+      const urls = ['wss://relay.example.com', 'wss://other.example.com'];
+      notifier.setUrls(urls);
+      notifier.setUrls(urls.reversed.toList());
+      notifier.setUrls([urls.first]);
+      expect(emitted, [
+        urls,
+        [urls.first],
+      ]);
+    });
+  });
+
   group('relayStatisticsStreamProvider', () {
     const relayUrl = 'wss://relay.example.com';
+
+    test(
+      'syncs counters only while diagnostics are observed in foreground',
+      () {
+        fakeAsync((async) {
+          final client = _MockNostrClient();
+          when(() => client.relayStatuses).thenReturn({});
+          when(() => client.relayStatusStream)
+              .thenAnswer((_) => const Stream.empty());
+          when(client.getRelayPoolCounters).thenReturn({
+            relayUrl: (eventsReceived: 3, queriesSent: 2, errors: 1),
+          });
+          final container = ProviderContainer(
+            overrides: [
+              nostrServiceProvider.overrideWith(
+                () => _SwappableNostrService(client),
+              ),
+            ],
+          );
+          try {
+            container.listen(relayStatisticsBridgeProvider, (_, _) {});
+            async.elapse(const Duration(seconds: 9));
+            verifyNever(client.getRelayPoolCounters);
+
+            final diagnostics = container.listen(
+              relayStatisticsStreamProvider,
+              (_, _) {},
+            );
+            async.elapse(const Duration(seconds: 3));
+            verify(client.getRelayPoolCounters).called(1);
+
+            container.read(appForegroundProvider.notifier).setForeground(false);
+            async.elapse(const Duration(seconds: 9));
+            verifyNever(client.getRelayPoolCounters);
+
+            container.read(appForegroundProvider.notifier).setForeground(true);
+            async.elapse(const Duration(seconds: 3));
+            verify(client.getRelayPoolCounters).called(1);
+
+            diagnostics.pause();
+            async.elapse(const Duration(seconds: 9));
+            verifyNever(client.getRelayPoolCounters);
+
+            diagnostics.resume();
+            async.elapse(const Duration(seconds: 3));
+            verify(client.getRelayPoolCounters).called(1);
+
+            diagnostics.close();
+            async.elapse(const Duration(seconds: 9));
+            verifyNever(client.getRelayPoolCounters);
+          } finally {
+            container.dispose();
+          }
+        });
+      },
+    );
 
     test('emits the current statistics, then each change', () async {
       final container = ProviderContainer();

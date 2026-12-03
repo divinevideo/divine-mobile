@@ -11,11 +11,13 @@ import 'package:fake_async/fake_async.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:test/test.dart';
 
 const _key = '5ee1c8000ab28edd64d74a7d951ac2dd559814887b1b9e1ac7c5f89e96125c12';
 const _poolUrl = 'wss://pool.example';
 const _otherPoolUrl = 'wss://other-pool.example';
+const _readOnlyUrl = 'wss://read-only.example';
 const _tempUrl = 'wss://temp.example';
 const _readId = 'held-read';
 
@@ -50,11 +52,16 @@ Event _note(String url) => Event(
 /// later, on the socket the request arrived on. A socket the client closed
 /// meanwhile never delivers that answer.
 class _Socket extends Relay {
-  _Socket(String url, {required this.stored, this.connects = true})
-    : super(url, RelayStatus(url));
+  _Socket(
+    String url, {
+    required this.stored,
+    this.connects = true,
+    this.dialGate,
+  }) : super(url, RelayStatus(url));
 
   final Event stored;
   final bool connects;
+  final Future<void>? dialGate;
 
   /// Every REQ id this object wrote to a socket, in order.
   final List<String> reqs = [];
@@ -68,6 +75,7 @@ class _Socket extends Relay {
 
   @override
   Future<bool> doConnect() async {
+    if (dialGate != null) await dialGate;
     if (!connects) {
       relayStatus.connected = ClientConnected.disconnect;
       return false;
@@ -161,6 +169,8 @@ class _Harness {
     FakeAsync async, {
     List<String> relays = const [_poolUrl],
     Set<String> failRedial = const {},
+    Map<String, Future<void>> redialGates = const {},
+    Set<String> readOnly = const {},
   }) {
     final dialled = <String, List<_Socket>>{};
     final temps = <_Socket>[];
@@ -169,6 +179,8 @@ class _Harness {
       temps.add(temp);
       return temp;
     });
+    unawaited(nostr.refreshPublicKey());
+    async.flushMicrotasks();
     final manager = RelayManager(
       config: RelayManagerConfig(
         defaultRelayUrl: relays.first,
@@ -181,7 +193,8 @@ class _Harness {
           url,
           stored: _note(url),
           connects: !(redial && failRedial.contains(url)),
-        );
+          dialGate: redial ? redialGates[url] : null,
+        )..relayStatus.writeAccess = !readOnly.contains(url);
         (dialled[url] ??= []).add(socket);
         return socket;
       },
@@ -265,7 +278,830 @@ _Publish _startPublish(FakeAsync async, _Harness h) {
 }
 
 void main() {
+  group('$NostrClient publish during SDK reconnect', () {
+    for (final retainReader in [false, true]) {
+      test(
+        'recovers a suspended writer with a retained reader: $retainReader',
+        () {
+          fakeAsync((async) {
+            final retainedDial = Completer<void>();
+            final harness = _Harness.start(
+              async,
+              relays: [if (retainReader) _readOnlyUrl, _poolUrl, _otherPoolUrl],
+              readOnly: {if (retainReader) _readOnlyUrl},
+              failRedial: {_poolUrl},
+              redialGates: {_poolUrl: retainedDial.future},
+            );
+            final client = harness.client;
+            addTearDown(client.dispose);
+            client.suspendIdleRelayConnections();
+            async.flushMicrotasks();
+            expect(
+              harness.latest(_otherPoolUrl).relayStatus.connected,
+              ClientConnected.disconnect,
+            );
+
+            unawaited(harness.latest(_poolUrl).disconnect());
+            unawaited(client.retryDisconnectedRelays());
+            async.flushMicrotasks();
+            expect(client.connectedRelays, [if (retainReader) _readOnlyUrl]);
+            expect(
+              harness.dialled[_otherPoolUrl],
+              hasLength(1),
+              reason: 'idle retry leaves the spare dormant',
+            );
+
+            final publish = _startPublish(async, harness);
+            async.elapse(_answerDelay);
+
+            expect(publish.outcome?.acceptedBy, [_otherPoolUrl]);
+            expect(harness.dialled[_otherPoolUrl], hasLength(2));
+            retainedDial.complete();
+            async.flushMicrotasks();
+          });
+        },
+      );
+    }
+
+    group('configured writes after extended background', () {
+      setUp(() => SharedPreferences.setMockInitialValues({}));
+
+      for (final retainReader in [false, true]) {
+        final operations = <String, Future<bool> Function(NostrClient)>{
+          'frame-accepted event': (client) async =>
+              await client.publishEvent(_note('published.example'))
+                  is PublishSuccess,
+          'deletion': (client) async =>
+              await client.deleteEvent('a' * 64) != null,
+          'profile': (client) async =>
+              await client.sendProfileAwaitOk(
+                    profileContent: {'name': 'fixture'},
+                  )
+                  is PublishSuccess,
+        };
+        for (final operation in operations.entries) {
+          test(
+            '${operation.key} reaches a spare (reader: $retainReader)',
+            () {
+              fakeAsync((async) {
+                final harness = _Harness.start(
+                  async,
+                  relays: [
+                    if (retainReader) _readOnlyUrl,
+                    _poolUrl,
+                    _otherPoolUrl,
+                  ],
+                  readOnly: {if (retainReader) _readOnlyUrl},
+                  failRedial: {_poolUrl},
+                );
+                final client = harness.client;
+                addTearDown(client.dispose);
+                client.suspendIdleRelayConnections();
+                unawaited(harness.latest(_poolUrl).disconnect());
+                async.flushMicrotasks();
+                expect(
+                  harness.latest(_otherPoolUrl).relayStatus.connected,
+                  ClientConnected.disconnect,
+                );
+                bool? published;
+                unawaited(
+                  operation
+                      .value(client)
+                      .then<void>((value) => published = value),
+                );
+                async.elapse(_answerDelay);
+                expect(published, isTrue);
+                expect(harness.latest(_otherPoolUrl).events, hasLength(1));
+                if (retainReader) {
+                  expect(harness.latest(_readOnlyUrl).events, isEmpty);
+                }
+              });
+            },
+          );
+        }
+      }
+
+      test(
+        'shares a stalled spare and tries the next within the publish budget',
+        () {
+          fakeAsync((async) {
+            const available = 'wss://available.example';
+            final stalled = Completer<void>();
+            final harness = _Harness.start(
+              async,
+              relays: [_poolUrl, _otherPoolUrl, available],
+              failRedial: {_poolUrl},
+              redialGates: {_otherPoolUrl: stalled.future},
+            );
+            addTearDown(harness.client.dispose);
+            harness.client.suspendIdleRelayConnections();
+            unawaited(harness.latest(_poolUrl).disconnect());
+            async.flushMicrotasks();
+            final accepted = <List<String>>[];
+            for (final content in [
+              'wss://first.example',
+              'wss://second.example',
+            ]) {
+              unawaited(
+                harness.client
+                    .publishEventAwaitOk(
+                      _note(content),
+                      timeout: const Duration(seconds: 12),
+                    )
+                    .then((outcome) => accepted.add(outcome.acceptedBy)),
+              );
+            }
+            async.flushMicrotasks();
+            expect(harness.dialled[_otherPoolUrl], hasLength(2));
+            expect(harness.dialled[available], hasLength(1));
+
+            async.elapse(const Duration(seconds: 12));
+            expect(accepted, [
+              [available],
+              [available],
+            ]);
+            expect(harness.dialled[available], hasLength(2));
+            expect(harness.latest(available).events, hasLength(2));
+            stalled.complete();
+            async.flushMicrotasks();
+          });
+        },
+      );
+
+      test(
+        'publishes to a recovered writer while an earlier spare stalls',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final root = 'ws://127.0.0.1:${server.port}';
+          final retained = '$root/retained';
+          final stalled = '$root/stalled';
+          final available = '$root/available';
+          final releaseHandshake = Completer<void>();
+          final sockets = <WebSocket>[];
+          final dialCounts = <String, int>{};
+          final publishedIds = <String>[];
+
+          server.listen((request) async {
+            if (!WebSocketTransformer.isUpgradeRequest(request)) {
+              request.response.statusCode = HttpStatus.notFound;
+              await request.response.close();
+              return;
+            }
+            final path = request.uri.path;
+            final count = dialCounts.update(
+              path,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+            if (path == '/retained' && count > 1) {
+              request.response.statusCode = HttpStatus.serviceUnavailable;
+              await request.response.close();
+              return;
+            }
+            if (path == '/stalled' && count > 1) {
+              await releaseHandshake.future;
+              request.response.statusCode = HttpStatus.serviceUnavailable;
+              await request.response.close();
+              return;
+            }
+            final socket = await WebSocketTransformer.upgrade(request);
+            sockets.add(socket);
+            socket.listen((raw) {
+              final frame = jsonDecode(raw as String) as List<dynamic>;
+              if (frame.first != 'EVENT') return;
+              final id = (frame[1] as Map<String, dynamic>)['id'] as String;
+              if (path == '/available') publishedIds.add(id);
+              socket.add(jsonEncode(['OK', id, true, '']));
+            });
+          });
+
+          final nostr = Nostr(
+            LocalNostrSigner(_key),
+            [],
+            (url) => RelayBase(url, RelayStatus(url)),
+          );
+          final manager = RelayManager(
+            config: RelayManagerConfig(
+              defaultRelayUrl: retained,
+              storage: InMemoryRelayStorage([retained, stalled, available]),
+            ),
+            relayPool: nostr.relayPool,
+          );
+          final client = NostrClient.forTesting(
+            nostr: nostr,
+            relayManager: manager,
+          );
+          addTearDown(() async {
+            releaseHandshake.complete();
+            await client.dispose();
+            for (final socket in sockets) {
+              await socket.close();
+            }
+            await server.close(force: true);
+          });
+          await manager.initialize();
+          expect(manager.connectedRelays, [retained, stalled, available]);
+          client.suspendIdleRelayConnections();
+          await nostr.relayPool.getRelay(retained)!.disconnect();
+          await pumpEventQueue();
+          expect(manager.connectedRelays, isEmpty);
+
+          final event = _note(available);
+          final outcome = await client.publishEventAwaitOk(
+            event,
+            timeout: const Duration(seconds: 4),
+          );
+          expect(dialCounts, containsPair('/stalled', 2));
+          expect(dialCounts, containsPair('/available', 2));
+          expect(publishedIds, [event.id]);
+          expect(outcome.acceptedBy, [available]);
+        },
+      );
+
+      test('a spare promoted after a publish keeps both outbound queues', () {
+        fakeAsync((async) {
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl],
+            failRedial: {_poolUrl},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          async.flushMicrotasks();
+          final suspended = harness.latest(_otherPoolUrl);
+          expect(suspended.relayStatus.connected, ClientConnected.disconnect);
+          final queued = _note('wss://queued.example');
+          final gated = _note('wss://gated.example');
+          suspended.pendingMessages.add(['EVENT', queued.toJson()]);
+          suspended.pendingAuthedMessages.add(['EVENT', gated.toJson()]);
+
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          final replacement = harness.latest(_otherPoolUrl);
+          expect(replacement.events, contains(queued.id));
+          expect(replacement.events, isNot(contains(gated.id)));
+          expect(replacement.pendingAuthedMessages, [
+            ['EVENT', gated.toJson()],
+          ]);
+
+          // Once the unauthenticated first write settles without an AUTH
+          // challenge, the carried AUTH-gated frame advances instead of
+          // sitting stranded in pendingAuthedMessages.
+          async.elapse(_answerDelay);
+          expect(publish.outcome?.acceptedBy, [_otherPoolUrl]);
+          expect(replacement.events, contains(gated.id));
+          expect(replacement.pendingAuthedMessages, isEmpty);
+        });
+      });
+
+      test('a spare failing after foreground can still reconnect', () {
+        fakeAsync((async) {
+          final stalled = Completer<void>();
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl],
+            failRedial: {_poolUrl, _otherPoolUrl},
+            redialGates: {_otherPoolUrl: stalled.future},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          expect(harness.dialled[_otherPoolUrl], hasLength(2));
+
+          harness.client.resumeIdleRelayConnections();
+          stalled.complete();
+          async.flushMicrotasks();
+          expect(publish.outcome?.failed, isTrue);
+          unawaited(harness.client.retryDisconnectedRelays());
+          async.flushMicrotasks();
+          expect(harness.dialled[_otherPoolUrl], hasLength(3));
+        });
+      });
+
+      test('continues to another suspended writer after the first refuses', () {
+        fakeAsync((async) {
+          const available = 'wss://available.example';
+          const unused = 'wss://unused.example';
+          final harness = _Harness.start(
+            async,
+            relays: [_poolUrl, _otherPoolUrl, available, unused],
+            failRedial: {_poolUrl, _otherPoolUrl},
+          );
+          addTearDown(harness.client.dispose);
+          harness.client.suspendIdleRelayConnections();
+          unawaited(harness.latest(_poolUrl).disconnect());
+          async.flushMicrotasks();
+          final publish = _startPublish(async, harness);
+          async.elapse(_answerDelay);
+          expect(publish.outcome?.acceptedBy, [available]);
+          expect(harness.latest(available).events, hasLength(1));
+          expect(harness.dialled[unused], hasLength(1));
+
+          unawaited(harness.client.retryDisconnectedRelays());
+          async.flushMicrotasks();
+          expect(
+            harness.dialled[_otherPoolUrl],
+            hasLength(2),
+            reason: 'A failed active promotion stays dormant on idle retries',
+          );
+        });
+      });
+    });
+
+    test('uses the handshaking socket without opening a second dial', () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final url = 'ws://127.0.0.1:${server.port}';
+      final secondDial = Completer<void>();
+      final finishHandshake = Completer<void>();
+      final sockets = <WebSocket>[];
+      final publishedIds = <String>[];
+      var upgrades = 0;
+      server.listen((request) async {
+        if (!WebSocketTransformer.isUpgradeRequest(request)) {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+          return;
+        }
+        if (++upgrades == 2) {
+          secondDial.complete();
+          await finishHandshake.future;
+        }
+        final socket = await WebSocketTransformer.upgrade(request);
+        sockets.add(socket);
+        socket.listen((raw) {
+          final frame = jsonDecode(raw as String) as List<dynamic>;
+          if (frame.first != 'EVENT') return;
+          final event = frame[1] as Map<String, dynamic>;
+          final id = event['id'] as String;
+          publishedIds.add(id);
+          socket.add(jsonEncode(['OK', id, true, '']));
+        });
+      });
+
+      final nostr = Nostr(
+        LocalNostrSigner(_key),
+        [],
+        (url) => RelayBase(url, RelayStatus(url)),
+      );
+      final manager = RelayManager(
+        config: RelayManagerConfig(defaultRelayUrl: url),
+        relayPool: nostr.relayPool,
+      );
+      final client = NostrClient.forTesting(
+        nostr: nostr,
+        relayManager: manager,
+      );
+      addTearDown(() async {
+        if (!finishHandshake.isCompleted) finishHandshake.complete();
+        await client.dispose();
+        for (final socket in sockets) {
+          await socket.close();
+        }
+        await server.close(force: true);
+      });
+      await manager.initialize();
+      expect(manager.connectedRelays, [url]);
+      final relay = nostr.relayPool.getRelay(url)! as RelayBase;
+      final reportedConnecting = manager.statusStream.firstWhere(
+        (statuses) => statuses[url]?.state == RelayState.connecting,
+      );
+      final reconnecting = relay.forceReconnect();
+      await secondDial.future;
+      await reportedConnecting;
+      expect(relay.isSocketConnecting, isTrue);
+      expect(manager.connectedRelays, isEmpty);
+
+      final event = _note(url);
+      PublishOutcome? completed;
+      final publishing = client.publishEventAwaitOk(event).then((outcome) {
+        return completed = outcome;
+      });
+      await pumpEventQueue();
+      expect(completed, isNull, reason: 'the existing handshake can succeed');
+      finishHandshake.complete();
+
+      expect(await reconnecting, isTrue);
+      expect((await publishing).acceptedBy, [url]);
+      expect(publishedIds, [event.id]);
+      expect(nostr.relayPool.getRelay(url), same(relay));
+      expect(upgrades, 2);
+    });
+  });
+
   group('$NostrClient forceReconnectAll (#11343, #11446)', () {
+    for (final explicitTarget in [false, true]) {
+      test(
+        'delivers on a challenge-on-write relay (targeted: $explicitTarget)',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          final url = 'ws://127.0.0.1:${server.port}';
+          final sockets = <WebSocket>[];
+          final accepted = [Completer<String>(), Completer<String>()];
+          server.listen((request) async {
+            if (!WebSocketTransformer.isUpgradeRequest(request)) {
+              request.response.statusCode = HttpStatus.notFound;
+              await request.response.close();
+              return;
+            }
+            final socket = await WebSocketTransformer.upgrade(request);
+            final connectionIndex = sockets.length;
+            sockets.add(socket);
+            var authed = false;
+            socket.listen((raw) {
+              final frame = jsonDecode(raw as String) as List<dynamic>;
+              if (frame.first != 'EVENT' && frame.first != 'AUTH') return;
+              final event = frame[1] as Map<String, dynamic>;
+              final id = event['id'] as String;
+              if (frame.first == 'AUTH') {
+                authed = true;
+                socket.add(jsonEncode(['OK', id, true, '']));
+              } else if (!authed) {
+                socket
+                  ..add(jsonEncode(['AUTH', 'challenge-$connectionIndex']))
+                  ..add(
+                    jsonEncode(['OK', id, false, 'auth-required: sign in']),
+                  );
+              } else {
+                socket.add(jsonEncode(['OK', id, true, '']));
+                if (!accepted[connectionIndex].isCompleted) {
+                  accepted[connectionIndex].complete(id);
+                }
+              }
+            });
+          });
+
+          final nostr = Nostr(
+            LocalNostrSigner(_key),
+            [],
+            (url) => RelayBase(url, RelayStatus(url)),
+          );
+          final manager = RelayManager(
+            config: RelayManagerConfig(defaultRelayUrl: url),
+            relayPool: nostr.relayPool,
+          );
+          final client = NostrClient.forTesting(
+            nostr: nostr,
+            relayManager: manager,
+          );
+          addTearDown(() async {
+            await client.dispose();
+            for (final socket in sockets) {
+              await socket.close();
+            }
+            await server.close(force: true);
+          });
+
+          await manager.initialize();
+          final original = _note('before reconnect');
+          expect(await client.publishEvent(original), isA<PublishSuccess>());
+          expect(
+            await accepted.first.future.timeout(_answerDelay),
+            original.id,
+          );
+          final old = nostr.relayPool.getRelay(url)!;
+          expect(old.relayStatus.alwaysAuth, isTrue);
+
+          if (explicitTarget) {
+            final pool = nostr.relayPool
+              ..suspendIdleConnections(retainUrls: {});
+            expect(pool.isConnectionSuspended(url), isTrue);
+            await pumpEventQueue();
+            expect(old.relayStatus.authed, isFalse);
+          } else {
+            expect(
+              await client.forceReconnectAll(),
+              ForceReconnectOutcome.completed,
+            );
+            expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+          }
+          final next = _note('after reconnect');
+          expect(
+            await client.publishEvent(
+              next,
+              targetRelays: explicitTarget ? [url] : null,
+            ),
+            isA<PublishSuccess>(),
+          );
+          expect(await accepted.last.future.timeout(_answerDelay), next.id);
+          expect(nostr.relayPool.tempRelayUrls, isEmpty);
+          expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+          expect(sockets, hasLength(2));
+        },
+      );
+    }
+
+    test(
+      'delivers AUTH-parked events after forceReconnectAll without another '
+      'publish',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final url = 'ws://127.0.0.1:${server.port}';
+        final sockets = <WebSocket>[];
+        final primerAccepted = Completer<void>();
+        final autoReconnected = Completer<void>();
+        final preAuthOnReplacement = <String>[];
+        final acceptedOnReplacement = <String>[];
+        final replacementSettled = Completer<void>();
+        server.listen((request) async {
+          if (!WebSocketTransformer.isUpgradeRequest(request)) {
+            request.response.statusCode = HttpStatus.notFound;
+            await request.response.close();
+            return;
+          }
+          final socket = await WebSocketTransformer.upgrade(request);
+          final connectionIndex = sockets.length;
+          sockets.add(socket);
+          if (connectionIndex == 1 && !autoReconnected.isCompleted) {
+            autoReconnected.complete();
+          }
+          var authed = false;
+          socket.listen((raw) {
+            final frame = jsonDecode(raw as String) as List<dynamic>;
+            if (frame.first != 'EVENT' && frame.first != 'AUTH') return;
+            final event = frame[1] as Map<String, dynamic>;
+            final id = event['id'] as String;
+            if (frame.first == 'AUTH') {
+              authed = true;
+              socket.add(jsonEncode(['OK', id, true, '']));
+            } else if (!authed) {
+              if (connectionIndex == 2) preAuthOnReplacement.add(id);
+              socket
+                ..add(jsonEncode(['AUTH', 'challenge-$connectionIndex']))
+                ..add(jsonEncode(['OK', id, false, 'auth-required: sign in']));
+            } else {
+              socket.add(jsonEncode(['OK', id, true, '']));
+              if (connectionIndex == 0 && !primerAccepted.isCompleted) {
+                primerAccepted.complete();
+              } else if (connectionIndex == 2) {
+                acceptedOnReplacement.add(id);
+                if (acceptedOnReplacement.length == 2 &&
+                    !replacementSettled.isCompleted) {
+                  replacementSettled.complete();
+                }
+              }
+            }
+          });
+        });
+
+        final nostr = Nostr(
+          LocalNostrSigner(_key),
+          [],
+          (url) => RelayBase(url, RelayStatus(url)),
+        );
+        final manager = RelayManager(
+          config: RelayManagerConfig(defaultRelayUrl: url),
+          relayPool: nostr.relayPool,
+        );
+        final client = NostrClient.forTesting(
+          nostr: nostr,
+          relayManager: manager,
+        );
+        addTearDown(() async {
+          await client.dispose();
+          for (final socket in sockets) {
+            await socket.close();
+          }
+          await server.close(force: true);
+        });
+
+        await manager.initialize();
+        final primer = _note('wss://primer.example');
+        expect(await client.publishEvent(primer), isA<PublishSuccess>());
+        await primerAccepted.future.timeout(_answerDelay);
+        final old = nostr.relayPool.getRelay(url)!;
+        expect(old.relayStatus.alwaysAuth, isTrue);
+
+        // Drop socket 0 so the same RelayBase auto-reconnects unauthenticated
+        // while keeping alwaysAuth=true. Subsequent no-deadline publishes park
+        // in pendingAuthedMessages.
+        await sockets.first.close();
+        await autoReconnected.future.timeout(_answerDelay);
+        await pumpEventQueue();
+        expect(old.relayStatus.alwaysAuth, isTrue);
+        expect(old.relayStatus.authed, isFalse);
+
+        final firstReport = _note('wss://report-one.example');
+        final secondReport = _note('wss://report-two.example');
+        expect(await client.publishEvent(firstReport), isA<PublishSuccess>());
+        expect(await client.publishEvent(secondReport), isA<PublishSuccess>());
+        expect(old.pendingAuthedMessages, hasLength(2));
+
+        expect(
+          await client.forceReconnectAll(),
+          ForceReconnectOutcome.completed,
+        );
+        expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+
+        // Without any further publish, the replacement probes with the first
+        // held EVENT, completes AUTH, and delivers both in order.
+        await replacementSettled.future.timeout(_answerDelay);
+        expect(preAuthOnReplacement, [firstReport.id]);
+        expect(acceptedOnReplacement, [firstReport.id, secondReport.id]);
+      },
+    );
+
+    test(
+      'delivers first-write AUTH-retry and parked events across '
+      'forceReconnectAll in order',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final url = 'ws://127.0.0.1:${server.port}';
+        final sockets = <WebSocket>[];
+        final firstAuthReceived = Completer<void>();
+        final preAuthOnReplacement = <String>[];
+        final acceptedOnReplacement = <String>[];
+        final replacementSettled = Completer<void>();
+        server.listen((request) async {
+          if (!WebSocketTransformer.isUpgradeRequest(request)) {
+            request.response.statusCode = HttpStatus.notFound;
+            await request.response.close();
+            return;
+          }
+          final socket = await WebSocketTransformer.upgrade(request);
+          final connectionIndex = sockets.length;
+          sockets.add(socket);
+          var authed = false;
+          socket.listen((raw) {
+            final frame = jsonDecode(raw as String) as List<dynamic>;
+            if (frame.first != 'EVENT' && frame.first != 'AUTH') return;
+            final event = frame[1] as Map<String, dynamic>;
+            final id = event['id'] as String;
+            if (frame.first == 'AUTH') {
+              if (connectionIndex == 0) {
+                // Leave socket 0's AUTH unanswered so forceReconnectAll
+                // replaces the socket mid-handshake.
+                if (!firstAuthReceived.isCompleted) {
+                  firstAuthReceived.complete();
+                }
+                return;
+              }
+              authed = true;
+              socket.add(jsonEncode(['OK', id, true, '']));
+            } else if (!authed) {
+              if (connectionIndex == 1) preAuthOnReplacement.add(id);
+              socket
+                ..add(jsonEncode(['AUTH', 'challenge-$connectionIndex']))
+                ..add(jsonEncode(['OK', id, false, 'auth-required: sign in']));
+            } else {
+              socket.add(jsonEncode(['OK', id, true, '']));
+              if (connectionIndex == 1) {
+                acceptedOnReplacement.add(id);
+                if (acceptedOnReplacement.length == 3 &&
+                    !replacementSettled.isCompleted) {
+                  replacementSettled.complete();
+                }
+              }
+            }
+          });
+        });
+
+        final nostr = Nostr(
+          LocalNostrSigner(_key),
+          [],
+          (url) => RelayBase(url, RelayStatus(url)),
+        );
+        final manager = RelayManager(
+          config: RelayManagerConfig(defaultRelayUrl: url),
+          relayPool: nostr.relayPool,
+        );
+        final client = NostrClient.forTesting(
+          nostr: nostr,
+          relayManager: manager,
+        );
+        addTearDown(() async {
+          await client.dispose();
+          for (final socket in sockets) {
+            await socket.close();
+          }
+          await server.close(force: true);
+        });
+
+        await manager.initialize();
+        final firstWrite = _note('wss://first-write.example');
+        expect(await client.publishEvent(firstWrite), isA<PublishSuccess>());
+        await firstAuthReceived.future.timeout(_answerDelay);
+
+        final old = nostr.relayPool.getRelay(url)!;
+        expect(old.relayStatus.alwaysAuth, isTrue);
+        expect(old.relayStatus.authed, isFalse);
+
+        final parkedOne = _note('wss://parked-one.example');
+        final parkedTwo = _note('wss://parked-two.example');
+        expect(await client.publishEvent(parkedOne), isA<PublishSuccess>());
+        expect(await client.publishEvent(parkedTwo), isA<PublishSuccess>());
+        expect(old.pendingAuthedMessages, hasLength(2));
+
+        expect(
+          await client.forceReconnectAll(),
+          ForceReconnectOutcome.completed,
+        );
+        expect(nostr.relayPool.getRelay(url), isNot(same(old)));
+
+        await replacementSettled.future.timeout(_answerDelay);
+        expect(preAuthOnReplacement, [firstWrite.id]);
+        expect(acceptedOnReplacement, [
+          firstWrite.id,
+          parkedOne.id,
+          parkedTwo.id,
+        ]);
+      },
+    );
+
+    test(
+      'delivers carried AUTH-parked events when the replacement no longer '
+      'requires AUTH',
+      () async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        final url = 'ws://127.0.0.1:${server.port}';
+        final sockets = <WebSocket>[];
+        final firstAuthReceived = Completer<void>();
+        final acceptedOnReplacement = <String>[];
+        final replacementSettled = Completer<void>();
+        server.listen((request) async {
+          if (!WebSocketTransformer.isUpgradeRequest(request)) {
+            request.response.statusCode = HttpStatus.notFound;
+            await request.response.close();
+            return;
+          }
+          final socket = await WebSocketTransformer.upgrade(request);
+          final connectionIndex = sockets.length;
+          sockets.add(socket);
+          socket.listen((raw) {
+            final frame = jsonDecode(raw as String) as List<dynamic>;
+            if (frame.first != 'EVENT' && frame.first != 'AUTH') return;
+            final event = frame[1] as Map<String, dynamic>;
+            final id = event['id'] as String;
+            if (connectionIndex == 0) {
+              if (frame.first == 'AUTH') {
+                if (!firstAuthReceived.isCompleted) {
+                  firstAuthReceived.complete();
+                }
+                return;
+              }
+              socket
+                ..add(jsonEncode(['AUTH', 'challenge-0']))
+                ..add(jsonEncode(['OK', id, false, 'auth-required: sign in']));
+            } else if (frame.first == 'EVENT') {
+              // Replacement socket accepts writes without requiring AUTH.
+              socket.add(jsonEncode(['OK', id, true, '']));
+              acceptedOnReplacement.add(id);
+              if (acceptedOnReplacement.length == 3 &&
+                  !replacementSettled.isCompleted) {
+                replacementSettled.complete();
+              }
+            }
+          });
+        });
+
+        final nostr = Nostr(
+          LocalNostrSigner(_key),
+          [],
+          (url) => RelayBase(url, RelayStatus(url)),
+        );
+        final manager = RelayManager(
+          config: RelayManagerConfig(defaultRelayUrl: url),
+          relayPool: nostr.relayPool,
+        );
+        final client = NostrClient.forTesting(
+          nostr: nostr,
+          relayManager: manager,
+        );
+        addTearDown(() async {
+          await client.dispose();
+          for (final socket in sockets) {
+            await socket.close();
+          }
+          await server.close(force: true);
+        });
+
+        await manager.initialize();
+        final firstWrite = _note('wss://open-first.example');
+        expect(await client.publishEvent(firstWrite), isA<PublishSuccess>());
+        await firstAuthReceived.future.timeout(_answerDelay);
+
+        final parkedOne = _note('wss://open-second.example');
+        final parkedTwo = _note('wss://open-third.example');
+        expect(await client.publishEvent(parkedOne), isA<PublishSuccess>());
+        expect(await client.publishEvent(parkedTwo), isA<PublishSuccess>());
+
+        expect(
+          await client.forceReconnectAll(),
+          ForceReconnectOutcome.completed,
+        );
+
+        await replacementSettled.future.timeout(_answerDelay);
+        await pumpEventQueue();
+        expect(acceptedOnReplacement, [
+          firstWrite.id,
+          parkedOne.id,
+          parkedTwo.id,
+        ]);
+      },
+    );
+
     test(
       'preserves write access when the default relay is recreated',
       () async {

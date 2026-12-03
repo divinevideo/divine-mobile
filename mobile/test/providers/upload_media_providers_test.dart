@@ -2,6 +2,7 @@
 // ABOUTME: Covers home feed visibility and route-driven active video playback
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -22,6 +23,22 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
 
 void main() {
+  group('blossomAuthServiceProvider', () {
+    test('disposes the authentication cache cleanup timer', () {
+      fakeAsync((async) {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(_MockAuthService()),
+          ],
+        );
+        container.listen(blossomAuthServiceProvider, (_, _) {});
+        expect(async.periodicTimerCount, 1);
+        container.dispose();
+        expect(async.periodicTimerCount, isZero);
+      });
+    });
+  });
+
   group('uploadManagerProvider', () {
     test('injects the container crash reporter', () {
       final authService = _MockAuthService();

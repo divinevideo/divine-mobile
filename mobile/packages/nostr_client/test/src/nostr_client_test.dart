@@ -107,7 +107,13 @@ class _MockNostr extends Mock implements Nostr {
   }
 }
 
-class _MockRelayManager extends Mock implements RelayManager {}
+class _MockRelayManager extends Mock implements RelayManager {
+  @override
+  bool get needsBackgroundPublishRecovery => false;
+
+  @override
+  bool get hasWritableRelayConnecting => false;
+}
 
 class _MockAppDbClient extends Mock implements AppDbClient {}
 
@@ -215,6 +221,12 @@ void main() {
       reset(mockNostr);
       reset(mockRelayManager);
     });
+    void stubNoSuspendedPublishTargets() {
+      when(
+        () => mockRelayManager.recoverSuspendedPublishTargets(any()),
+      ).thenAnswer((_) async => const <String>{});
+    }
+
     group('constructor and properties', () {
       test('publicKey returns the nostr public key', () {
         expect(client.publicKey, equals(testPublicKey));
@@ -637,6 +649,8 @@ void main() {
     });
 
     group('publishEvent', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('publishes event successfully', () async {
         final event = _createTestEvent();
         when(
@@ -1353,13 +1367,24 @@ void main() {
           'reachable', () async {
         final event = _createTestEvent();
         when(() => mockRelayManager.connectedRelays).thenReturn([]);
-        when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {});
+
+        when(
+          () => mockRelayManager.retryDisconnectedRelays(
+            forPublish: true,
+            publishBudget: any(named: 'publishBudget'),
+          ),
+        ).thenAnswer((_) async {});
 
         final outcome = await client.publishEventAwaitOk(event);
 
         expect(outcome.failed, isTrue);
         expect(outcome.eventId, equals(event.id));
-        verify(mockRelayManager.retryDisconnectedRelays).called(1);
+        verify(
+          () => mockRelayManager.retryDisconnectedRelays(
+            forPublish: true,
+            publishBudget: any(named: 'publishBudget'),
+          ),
+        ).called(1);
         verifyNever(
           () => mockNostr.sendEventAwaitOk(
             any(),
@@ -1375,8 +1400,12 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;
@@ -1421,7 +1450,12 @@ void main() {
           when(() => mockRelayManager.connectedRelays).thenAnswer(
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 4));
             connected = true;
           });
@@ -1462,7 +1496,12 @@ void main() {
             (_) => connected ? ['wss://relay.test'] : <String>[],
           );
           // One relay comes up; the others are still dialling when time is up.
-          when(mockRelayManager.retryDisconnectedRelays).thenAnswer((_) async {
+          when(
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
+          ).thenAnswer((_) async {
             await Future<void>.delayed(const Duration(seconds: 2));
             connected = true;
             await Completer<void>().future;
@@ -1499,8 +1538,12 @@ void main() {
         fakeAsync((async) {
           final event = _createTestEvent();
           when(() => mockRelayManager.connectedRelays).thenReturn([]);
+
           when(
-            mockRelayManager.retryDisconnectedRelays,
+            () => mockRelayManager.retryDisconnectedRelays(
+              forPublish: true,
+              publishBudget: any(named: 'publishBudget'),
+            ),
           ).thenAnswer((_) => Completer<void>().future);
 
           PublishOutcome? outcome;
@@ -4542,6 +4585,8 @@ void main() {
     });
 
     group('sendRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('sends repost successfully', () async {
         const eventId = 'event-to-repost';
         final repostEvent = _createTestEvent(kind: EventKind.repost);
@@ -4636,6 +4681,8 @@ void main() {
     });
 
     group('sendGenericRepost', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       const addressableId = '''
 34236:82341f882b6eabcd2ba7f1ef90aad961cf074af15b9ef44a09f9d2a8fbfbe6a2
 :unique-identifier''';
@@ -4884,6 +4931,8 @@ void main() {
     });
 
     group('deleteEvents', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('deletes multiple events successfully', () async {
         final eventIds = ['event-1', 'event-2', 'event-3'];
         final deleteEvent = _createTestEvent(kind: EventKind.eventDeletion);
@@ -4966,6 +5015,8 @@ void main() {
     });
 
     group('sendContactList', () {
+      setUp(stubNoSuspendedPublishTargets);
+
       test('sends contact list successfully', () async {
         final contacts = ContactList();
         const content = '{"relay":"preferences"}';

@@ -175,6 +175,7 @@ class _DivineAppState extends ConsumerState<DivineApp>
   late final StartupSplashReleaseController _splashReleaseController;
   late final MemoryPressureHandler _memoryPressureHandler;
   late final MemoryTelemetryService _memoryTelemetry;
+  late final MemoryCrashKeys _memoryCrashKeys;
   late final PlaybackMemoryTelemetryService _playbackMemoryTelemetry;
   final _memoryObserverClock = Stopwatch()..start();
   int _memoryPressureEvents = 0;
@@ -183,9 +184,11 @@ class _DivineAppState extends ConsumerState<DivineApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final crashReporter = ref.read(crashReportingServiceProvider);
+    _memoryCrashKeys = MemoryCrashKeys(crashReporter);
     _playbackMemoryTelemetry = PlaybackMemoryTelemetryService(
       readNative: NativePlaybackDiagnostics.read,
-      reporter: ref.read(crashReportingServiceProvider),
+      reporter: crashReporter,
       log: (message) => Log.info(
         message,
         name: 'MemoryTelemetry',
@@ -285,8 +288,12 @@ class _DivineAppState extends ConsumerState<DivineApp>
         _initializeDeepLinkServices();
         _initializeQuickActions();
         _initializeBackgroundServices();
-        _sampleMemory('startup');
-        _memoryTelemetry.start();
+        _memoryTelemetry.setForeground(
+          !shouldSuspendDownloadsAtLaunch(
+            WidgetsBinding.instance.lifecycleState,
+          ),
+          trigger: 'startup',
+        );
       }
     });
   }
@@ -373,7 +380,9 @@ class _DivineAppState extends ConsumerState<DivineApp>
       refreshIfStale: () =>
           ref.read(mediaCacheBudgetServiceProvider).refreshIfStale(),
     );
-    _sampleMemory('lifecycle');
+    if (_backgroundInitDone && state != AppLifecycleState.inactive) {
+      _memoryTelemetry.setForeground(state == AppLifecycleState.resumed);
+    }
   }
 
   void _sampleMemory(String trigger) {
@@ -405,26 +414,28 @@ class _DivineAppState extends ConsumerState<DivineApp>
       name: 'MemoryTelemetry',
       category: LogCategory.system,
     );
-    final crashReporting = ref.read(crashReportingServiceProvider);
-    unawaited(crashReporting.setCustomKey('mem_rss_mb', rssMb));
-    unawaited(crashReporting.setCustomKey('mem_peak_mb', peakMb));
+    unawaited(_memoryCrashKeys.setIfChanged('mem_rss_mb', rssMb));
+    unawaited(_memoryCrashKeys.setIfChanged('mem_peak_mb', peakMb));
     unawaited(
-      crashReporting.setCustomKey('img_cache_peak_mb', peakImageCacheMb),
+      _memoryCrashKeys.setIfChanged('img_cache_peak_mb', peakImageCacheMb),
     );
     unawaited(
-      crashReporting.setCustomKey(
+      _memoryCrashKeys.setIfChanged(
         'img_cache_live',
         snapshot.imageCacheLiveCount,
       ),
     );
     unawaited(
-      crashReporting.setCustomKey('mem_pressure_events', _memoryPressureEvents),
+      _memoryCrashKeys.setIfChanged(
+        'mem_pressure_events',
+        _memoryPressureEvents,
+      ),
     );
     unawaited(
-      crashReporting.setCustomKey('vc_native', snapshot.nativeControllers),
+      _memoryCrashKeys.setIfChanged('vc_native', snapshot.nativeControllers),
     );
     unawaited(
-      crashReporting.setCustomKey('ingest_queue_depth', snapshot.queueDepth),
+      _memoryCrashKeys.setIfChanged('ingest_queue_depth', snapshot.queueDepth),
     );
   }
 

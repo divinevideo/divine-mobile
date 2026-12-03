@@ -144,9 +144,7 @@ class AppShellSideEffects extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Records relay connection events for analytics, and runs a 3s timer
-    // syncing per-relay SDK counters — recurring work, so it waits for a
-    // signed-in session.
+    // Records relay connection transitions for the signed-in session.
     // TODO(#4338): remove when relay management moves to a dedicated
     // cubit/service.
     ref.watch(relayStatisticsBridgeProvider);
