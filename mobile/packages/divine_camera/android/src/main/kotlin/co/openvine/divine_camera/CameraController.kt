@@ -67,8 +67,7 @@ class CameraController(
             // here, so the user's picture settings follow the new camera. The
             // new camera meters first: held locks wait until it has settled.
             if (value != null) {
-                meteringFramesSinceBind = 0
-                isMeteringSettled = false
+                meteringGate.bind(cameraIdOf(value))
                 applyPictureSettings(value, refocus = pictureFocusLocked)
                 applyLowLightBoost(value)
             }
@@ -204,7 +203,7 @@ class CameraController(
             result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { exposureTime ->
                 currentExposureTime = exposureTime
             }
-            if (!isMeteringSettled) checkMeteringSettled(result)
+            if (!meteringGate.isSettled) checkMeteringSettled(session, result)
 
             // Frames after a lens switch: let a few settle so the incoming
             // camera's pixels are actually on its fresh texture before resolving
@@ -315,15 +314,10 @@ class CameraController(
     // focuses before it holds. Null means the center.
     private var lastFocusPoint: Pair<Float, Float>? = null
 
-    // Whether the bound camera's auto exposure and white balance have settled
-    // since it was bound. A lock written before then would hold the values
-    // the session started with, not the scene's; until then the locks stay
-    // off and [applyPictureSettings] runs again once it settles. Written on
-    // the main thread, read on the Camera2 capture thread.
-    @Volatile
-    private var isMeteringSettled: Boolean = true
-    @Volatile
-    private var meteringFramesSinceBind: Int = 0
+    // Whether the bound camera has metered its scene. Until then the held
+    // locks stay off, and [applyPictureSettings] runs again once it settles.
+    private val meteringGate =
+        MeteringSettleGate(SWITCH_SETTLE_FRAMES, METERING_SETTLE_MAX_FRAMES)
 
     private var recordingStartTime: Long = 0
     private var currentRecordingFile: File? = null
@@ -2645,8 +2639,11 @@ class CameraController(
         pictureExposureOffset = appliedExposureOffset(exposureOffset, cam.cameraInfo.exposureState)
         pictureExposureLocked = exposureLocked && isAeLockAvailable(info)
         pictureFocusLocked = focusLocked && isFocusLockAvailable(cam)
+        // A preset the bound lens lacks is kept: that lens runs auto, and the
+        // preset returns with a lens that has it, so a write made on it (a
+        // brightness change) does not lose it.
         pictureWhiteBalanceMode =
-            if (whiteBalanceMode in availableWhiteBalanceModes(info)) whiteBalanceMode
+            if (WHITE_BALANCE_MODES.any { it.first == whiteBalanceMode }) whiteBalanceMode
             else WHITE_BALANCE_AUTO
         // A preset already fixes the white balance; the lock only holds auto.
         pictureWhiteBalanceLocked = whiteBalanceLocked &&
@@ -2831,7 +2828,7 @@ class CameraController(
      * What [cam] lacks is skipped and the setting kept, so it comes back with
      * a lens that has it (an automatic lens change while zooming). The
      * exposure and white balance locks wait until [cam] has metered its scene
-     * (see [isMeteringSettled]).
+     * (see [meteringGate]).
      */
     @SuppressLint("UnsafeOptInUsageError")
     private fun applyPictureSettings(cam: Camera, refocus: Boolean) {
@@ -2846,17 +2843,11 @@ class CameraController(
                 )
             }
             val info = Camera2CameraInfo.from(cam.cameraInfo)
-            val whiteBalanceMode =
-                if (pictureWhiteBalanceMode in availableWhiteBalanceModes(info)) {
-                    pictureWhiteBalanceMode
-                } else {
-                    WHITE_BALANCE_AUTO
-                }
-            val holdsLocks = isMeteringSettled
+            val holdsLocks = meteringGate.isSettled
             val options = CaptureRequestOptions.Builder()
                 .setCaptureRequestOption(
                     CaptureRequest.CONTROL_AWB_MODE,
-                    awbModeFor(whiteBalanceMode)
+                    awbModeFor(appliedWhiteBalanceMode(info))
                 )
             if (isAeLockAvailable(info)) {
                 options.setCaptureRequestOption(
@@ -2887,15 +2878,11 @@ class CameraController(
     }
 
     /**
-     * Counts a preview frame of a freshly bound camera and, once its auto
-     * exposure and white balance report converged (or after
-     * [METERING_SETTLE_MAX_FRAMES]), writes the held locks. The first few
-     * frames are skipped: results of the previous session can still arrive.
-     * Camera2 capture thread.
+     * Hands a preview result of a freshly bound camera to [meteringGate] and,
+     * once it reports the camera metered, writes the held locks on the main
+     * thread. Camera2 capture thread.
      */
-    private fun checkMeteringSettled(result: TotalCaptureResult) {
-        val frames = ++meteringFramesSinceBind
-        if (frames < SWITCH_SETTLE_FRAMES) return
+    private fun checkMeteringSettled(session: CameraCaptureSession, result: TotalCaptureResult) {
         val aeState = result.get(CaptureResult.CONTROL_AE_STATE)
         val awbState = result.get(CaptureResult.CONTROL_AWB_STATE)
         val aeSettled = aeState == null ||
@@ -2907,15 +2894,20 @@ class CameraController(
             awbState == CaptureResult.CONTROL_AWB_STATE_CONVERGED ||
             awbState == CaptureResult.CONTROL_AWB_STATE_LOCKED ||
             result.get(CaptureResult.CONTROL_AWB_MODE) != CaptureResult.CONTROL_AWB_MODE_AUTO
-        if (!(aeSettled && awbSettled) && frames < METERING_SETTLE_MAX_FRAMES) return
-        isMeteringSettled = true
+        val frameCameraId = runCatching { session.device.id }.getOrNull()
+        val ticket = meteringGate.onFrame(frameCameraId, aeSettled && awbSettled) ?: return
         mainHandler.post {
+            if (!meteringGate.settle(ticket)) return@post
             val cam = camera ?: return@post
-            if (isMeteringSettled && (pictureExposureLocked || pictureWhiteBalanceLocked)) {
+            if (pictureExposureLocked || pictureWhiteBalanceLocked) {
                 applyPictureSettings(cam, refocus = false)
             }
         }
     }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun cameraIdOf(cam: Camera): String? =
+        runCatching { Camera2CameraInfo.from(cam.cameraInfo).cameraId }.getOrNull()
 
     /**
      * Puts the second camera of a dual pair back on auto. It keeps the
@@ -3025,6 +3017,15 @@ class CameraController(
             awbMode == CameraMetadata.CONTROL_AWB_MODE_AUTO || modes.contains(awbMode)
         }.map { (name, _) -> name }
     }
+
+    /** The white balance mode [info]'s lens runs: the held one, or auto if it lacks it. */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun appliedWhiteBalanceMode(info: Camera2CameraInfo): String =
+        if (pictureWhiteBalanceMode in availableWhiteBalanceModes(info)) {
+            pictureWhiteBalanceMode
+        } else {
+            WHITE_BALANCE_AUTO
+        }
 
     private fun awbModeFor(mode: String): Int =
         WHITE_BALANCE_MODES.firstOrNull { it.first == mode }?.second
@@ -3625,9 +3626,12 @@ class CameraController(
      * never reports, and the fixed balance could not follow the flash's light
      * anyway. A held exposure already keeps auto flash from firing.
      */
+    @SuppressLint("UnsafeOptInUsageError")
     private fun stillFlashMode(): Int {
-        val fixedWhiteBalance =
-            pictureWhiteBalanceMode != WHITE_BALANCE_AUTO || pictureWhiteBalanceLocked
+        val appliedMode = camera?.let {
+            appliedWhiteBalanceMode(Camera2CameraInfo.from(it.cameraInfo))
+        } ?: WHITE_BALANCE_AUTO
+        val fixedWhiteBalance = appliedMode != WHITE_BALANCE_AUTO || pictureWhiteBalanceLocked
         return if (currentFlashMode == ImageCapture.FLASH_MODE_AUTO && fixedWhiteBalance) {
             ImageCapture.FLASH_MODE_OFF
         } else {

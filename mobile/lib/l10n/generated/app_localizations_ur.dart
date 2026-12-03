@@ -9778,6 +9778,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override
+  String get videoEditorEffectPinch => 'سکیڑ';
+
+  @override
   String get videoEditorEffectDrops => 'قطرے';
 
   @override
@@ -9911,6 +9914,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'چکردار سرنگ';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'گرمی کی لہریں';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'ٹوٹا ہوا شیشہ';
 
   @override
   String get videoEditorEffectEightBit => '8 بٹ';

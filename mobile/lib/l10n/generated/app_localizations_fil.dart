@@ -9847,6 +9847,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override
+  String get videoEditorEffectPinch => 'Kurot';
+
+  @override
   String get videoEditorEffectDrops => 'Drops';
 
   @override
@@ -9980,6 +9983,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'Spiral na Tunnel';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'Alon ng Init';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'Basag na Salamin';
 
   @override
   String get videoEditorEffectEightBit => '8-Bit';

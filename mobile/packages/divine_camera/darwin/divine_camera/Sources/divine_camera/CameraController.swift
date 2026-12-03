@@ -485,7 +485,8 @@ class CameraController: NSObject {
 
     // Auto lens switching via zoom
     // When true, uses a virtual multi-camera device (builtInTripleCamera,
-    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses.
+    // builtInDualWideCamera, etc.) for smooth cross-fade between lenses as
+    // the zoom changes (see `restrictLensSwitchingToZoom`).
     private var autoLensSwitchRequested: Bool = true
     
     // Auto flash mode - checks brightness once when recording starts
@@ -542,13 +543,16 @@ class CameraController: NSObject {
     /// whether the camera was boosting.
     private var lowLightBoostObservation: NSKeyValueObservation?
     private weak var lowLightBoostObservedDevice: AVCaptureDevice?
+    /// Logs lens changes of a multi-lens camera (see `observeActiveLens`).
+    private var activeLensObservation: NSKeyValueObservation?
+    private weak var activeLensObservedDevice: AVCaptureDevice?
     #endif
-    /// Whether the device has metered its scene since it was configured. A
-    /// lock set before then would hold the values it started with, so until
-    /// then the locks stay off and are set once it settles. Written on
-    /// `sessionQueue`, read on `videoOutputQueue`.
-    private var isMeteringSettled = true
-    private var meteringFramesSinceChange = 0
+    /// Whether the configured device has metered its scene. Until then the
+    /// held locks stay off, and are set once it settles.
+    private let meteringGate = MeteringSettleGate(
+        minFrames: CameraController.meteringSettleMinFrames,
+        maxFrames: CameraController.meteringSettleMaxFrames
+    )
     
     private var recordingStartTime: Date?
     private var currentRecordingURL: URL?
@@ -1786,6 +1790,51 @@ class CameraController: NSObject {
             DivineCameraLog.shared.warning("DivineCamera: Failed to set initial zoom to 1.0x: \(error.localizedDescription)", name: "DivineCamera.Setup")
         }
     }
+
+    /// Lets a multi-lens camera change lenses only when the zoom changes.
+    ///
+    /// By default iOS also changes lenses on its own: when the subject comes
+    /// closer than the main lens can focus, it moves to the ultra-wide and
+    /// crops it to the same framing, and back when the subject moves away.
+    /// The picture jumps each time, also in the middle of a take. A zoom
+    /// change can still pick the ultra-wide for a close subject; otherwise a
+    /// close-up needs 0.5x.
+    private func restrictLensSwitchingToZoom(device: AVCaptureDevice) {
+        // A single-lens camera reports `.unsupported`, and setting a
+        // behavior on it raises an Objective-C exception.
+        guard device.primaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
+        // Also when locking fails: the log then shows the switches it let through.
+        observeActiveLens(of: device)
+        do {
+            try device.lockForConfiguration()
+            device.setPrimaryConstituentDeviceSwitchingBehavior(
+                .restricted,
+                restrictedSwitchingBehaviorConditions: .videoZoomChanged
+            )
+            device.unlockForConfiguration()
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to restrict lens switching to zoom changes: \(error.localizedDescription)",
+                name: "DivineCamera.Lens"
+            )
+            return
+        }
+        DivineCameraLog.shared.debug("Lens switching restricted to zoom changes", name: "DivineCamera.Lens")
+    }
+
+    /// Logs every lens change of a multi-lens camera, so a report of the
+    /// picture jumping can say whether the camera changed lenses.
+    private func observeActiveLens(of device: AVCaptureDevice) {
+        guard activeLensObservedDevice !== device else { return }
+        activeLensObservedDevice = device
+        activeLensObservation = device.observe(\.activePrimaryConstituent, options: [.new]) { device, _ in
+            let lens = device.activePrimaryConstituent?.deviceType.rawValue ?? "none"
+            DivineCameraLog.shared.info(
+                "Active lens: \(lens), native zoom \(device.videoZoomFactor)",
+                name: "DivineCamera.Lens"
+            )
+        }
+    }
     #endif
 
     /// Lazily sets up a SEPARATE AVCaptureSession for audio capture and starts
@@ -2081,6 +2130,9 @@ class CameraController: NSObject {
         DivineCameraLog.shared.debug("Camera aspect ratio (landscape): \(aspectRatio) from dimensions: \(dimensions.width)x\(dimensions.height)")
         #else
         if autoLensSwitchRequested {
+            // Only `.locked` would narrow the zoom range read below;
+            // `.restricted` keeps it.
+            restrictLensSwitchingToZoom(device: device)
             // Determine scale factor for virtual multi-camera devices.
             // builtInTripleCamera and builtInDualWideCamera include ultra-wide
             // where native videoZoomFactor 1.0 = ultra-wide (0.5x in iOS Camera app)
@@ -2128,8 +2180,7 @@ class CameraController: NSObject {
         // Every device change lands here, so the user's picture settings
         // follow the new camera. It meters first: held locks wait until it
         // has settled.
-        meteringFramesSinceChange = 0
-        isMeteringSettled = false
+        meteringGate.bind(deviceID: device.uniqueID)
         applyPictureSettings(to: device)
         #endif
     }
@@ -3318,7 +3369,7 @@ class CameraController: NSObject {
     }
 
     /// Writes the picture settings to [device]. The locks wait until the
-    /// device has metered its scene (see `isMeteringSettled`).
+    /// device has metered its scene (see `meteringGate`).
     private func applyPictureSettings(to device: AVCaptureDevice) {
         do {
             try device.lockForConfiguration()
@@ -3328,7 +3379,7 @@ class CameraController: NSObject {
                 device.maxExposureTargetBias
             )
             device.setExposureTargetBias(bias, completionHandler: nil)
-            let holdsLocks = isMeteringSettled
+            let holdsLocks = meteringGate.isSettled
             if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
                 device.exposureMode = .locked
             } else if device.exposureMode == .locked,
@@ -3368,7 +3419,7 @@ class CameraController: NSObject {
             gains.greenGain = min(max(gains.greenGain, 1), maxGain)
             gains.blueGain = min(max(gains.blueGain, 1), maxGain)
             device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
-        } else if pictureWhiteBalanceLocked, isMeteringSettled,
+        } else if pictureWhiteBalanceLocked, meteringGate.isSettled,
                   device.isWhiteBalanceModeSupported(.locked) {
             device.whiteBalanceMode = .locked
         } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
@@ -3376,25 +3427,24 @@ class CameraController: NSObject {
         }
     }
 
-    /// Counts a frame of a freshly configured device and, once it has stopped
-    /// adjusting exposure, focus and white balance (or after
-    /// `meteringSettleMaxFrames`), sets the held locks. The first few frames
-    /// are skipped: the previous device's can still arrive.
-    /// `videoOutputQueue` only.
-    private func checkMeteringSettled() {
-        meteringFramesSinceChange += 1
-        guard meteringFramesSinceChange >= Self.meteringSettleMinFrames,
-              let device = videoDevice else { return }
+    /// Hands a frame of a freshly configured device to `meteringGate` and,
+    /// once it reports the device metered, sets the held locks on
+    /// `sessionQueue`, where device changes also run. `videoOutputQueue` only.
+    private func checkMeteringSettled(from connection: AVCaptureConnection) {
+        guard let device = (connection.inputPorts.first?.input as? AVCaptureDeviceInput)?.device
+        else { return }
         let isAdjusting = device.isAdjustingExposure ||
             device.isAdjustingFocus ||
             device.isAdjustingWhiteBalance
-        if isAdjusting, meteringFramesSinceChange < Self.meteringSettleMaxFrames { return }
-        isMeteringSettled = true
-        guard pictureExposureLocked || pictureFocusLocked || pictureWhiteBalanceLocked else {
-            return
-        }
+        guard let ticket = meteringGate.onFrame(
+            deviceID: device.uniqueID,
+            isAdjusting: isAdjusting
+        ) else { return }
         sessionQueue.async { [weak self] in
-            guard let self, self.isMeteringSettled, let device = self.videoDevice else { return }
+            guard let self, self.meteringGate.settle(ticket),
+                  self.pictureExposureLocked || self.pictureFocusLocked ||
+                    self.pictureWhiteBalanceLocked,
+                  let device = self.videoDevice else { return }
             self.applyPictureSettings(to: device)
         }
     }
@@ -5015,7 +5065,7 @@ extension CameraController: AVCaptureVideoDataOutputSampleBufferDelegate {
             }
 
             #if os(iOS)
-            if !isMeteringSettled { checkMeteringSettled() }
+            if !meteringGate.isSettled { checkMeteringSettled(from: connection) }
             #endif
 
             // The preview texture is driven by previewOutput while the

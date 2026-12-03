@@ -60,6 +60,36 @@ void main() {
       }
     });
 
+    test('starts the pinch smaller than the fisheye, so it stays inside the '
+        'frame, at the same centre', () {
+      final fisheye = effectSettingValuesOf(EditorEffectType.fisheye, const {});
+      final pinch = effectSettingValuesOf(EditorEffectType.pinch, const {});
+
+      expect(fisheye[EffectSettingKeys.size], 1);
+      expect(pinch[EffectSettingKeys.size], 0.5);
+      expect(
+        pinch[EffectSettingKeys.centerX],
+        fisheye[EffectSettingKeys.centerX],
+      );
+      expect(
+        pinch[EffectSettingKeys.centerY],
+        fisheye[EffectSettingKeys.centerY],
+      );
+    });
+
+    test('starts the heat haze and shattered glass at their default size, and '
+        'the glass broken in the middle', () {
+      expect(effectSettingValuesOf(EditorEffectType.heatHaze, const {}), {
+        EffectSettingKeys.size: 1,
+        EffectSettingKeys.speed: 1,
+      });
+      expect(effectSettingValuesOf(EditorEffectType.shatteredGlass, const {}), {
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+        EffectSettingKeys.size: 1,
+      });
+    });
+
     test('starts the drops at their default look', () {
       expect(
         effectSettingValuesOf(EditorEffectType.drops, const {}),

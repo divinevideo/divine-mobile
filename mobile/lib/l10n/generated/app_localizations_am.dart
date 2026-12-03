@@ -9551,6 +9551,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectFisheye => 'ፊሽአይ';
 
   @override
+  String get videoEditorEffectPinch => 'መጭመቅ';
+
+  @override
   String get videoEditorEffectDrops => 'ጠብታዎች';
 
   @override
@@ -9684,6 +9687,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'ጠመዝማዛ ዋሻ';
+
+  @override
+  String get videoEditorEffectHeatHaze => 'የሙቀት ሞገድ';
+
+  @override
+  String get videoEditorEffectShatteredGlass => 'የተሰበረ መስታወት';
 
   @override
   String get videoEditorEffectEightBit => '8-ቢት';

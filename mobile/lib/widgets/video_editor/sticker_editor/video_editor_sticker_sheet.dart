@@ -9,19 +9,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show StickerData;
 import 'package:openvine/blocs/video_editor/sticker/video_editor_sticker_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_kind_row.dart';
 import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_kind_row.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// A bottom sheet that displays the info, social and interactive stickers
 /// and a searchable grid of stickers.
 ///
-/// Pops the selected [StickerData] when a sticker is tapped, the
-/// `InfoStickerKind` when an info sticker is, or the `SocialStickerKind`
-/// when a social sticker is.
+/// Pops the selected [StickerData] when a sticker is tapped. A tapped info
+/// or social sticker is first set up in a sheet over this one, and this one
+/// pops with the [InfoStickerData] or [SocialStickerData] set up there, or
+/// stays open when the creator backs out, so they can pick another.
 class VideoEditorStickerSheet extends StatelessWidget {
   const VideoEditorStickerSheet({
+    required this.setUpInfoSticker,
+    required this.setUpSocialSticker,
     this.enableSearchBar = false,
     super.key,
     this.scrollController,
@@ -34,6 +40,16 @@ class VideoEditorStickerSheet extends StatelessWidget {
 
   final ScrollController? scrollController;
   final bool enableSearchBar;
+
+  /// Sets up a new info sticker of the tapped kind, resolving to `null` when
+  /// the creator backs out.
+  final Future<InfoStickerData?> Function(InfoStickerKind kind)
+  setUpInfoSticker;
+
+  /// Sets up a new social or interactive sticker of the tapped kind,
+  /// resolving to `null` when the creator backs out.
+  final Future<SocialStickerData?> Function(SocialStickerKind kind)
+  setUpSocialSticker;
 
   /// The credit for the video's sound, offered as a social sticker; `null`
   /// when its sound has no title to credit.
@@ -55,6 +71,20 @@ class VideoEditorStickerSheet extends StatelessWidget {
   /// Whether the account may plan an event with an RSVP sticker; see
   /// [InteractiveStickerKindRow.canPlanEvent].
   final bool canPlanEvent;
+
+  /// Pops this sheet with the sticker [setUp] resolves to, leaving it open
+  /// when the creator backed out of setting it up.
+  void _popWithSetUp(BuildContext context, Future<Object?> setUp) {
+    runDetached(
+      () async {
+        final sticker = await setUp;
+        if (sticker != null && context.mounted) context.pop(sticker);
+      }(),
+      'set up sticker',
+      logName: 'VideoEditorStickerSheet',
+      category: LogCategory.video,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +115,12 @@ class VideoEditorStickerSheet extends StatelessWidget {
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: InfoStickerKindRow()),
+          SliverToBoxAdapter(
+            child: InfoStickerKindRow(
+              onSelected: (kind) =>
+                  _popWithSetUp(context, setUpInfoSticker(kind)),
+            ),
+          ),
 
           SliverToBoxAdapter(
             child: Padding(
@@ -99,7 +134,11 @@ class VideoEditorStickerSheet extends StatelessWidget {
             ),
           ),
           SliverToBoxAdapter(
-            child: SocialStickerKindRow(soundCredit: soundCredit),
+            child: SocialStickerKindRow(
+              soundCredit: soundCredit,
+              onSelected: (kind) =>
+                  _popWithSetUp(context, setUpSocialSticker(kind)),
+            ),
           ),
 
           SliverToBoxAdapter(
@@ -119,6 +158,8 @@ class VideoEditorStickerSheet extends StatelessWidget {
               hasInteractiveCard: hasInteractiveCard,
               canAskQuestion: canAskQuestion,
               canPlanEvent: canPlanEvent,
+              onSelected: (kind) =>
+                  _popWithSetUp(context, setUpSocialSticker(kind)),
             ),
           ),
 

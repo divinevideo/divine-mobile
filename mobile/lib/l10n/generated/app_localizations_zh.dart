@@ -9210,6 +9210,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override
+  String get videoEditorEffectPinch => '挤压';
+
+  @override
   String get videoEditorEffectDrops => '水滴';
 
   @override
@@ -9343,6 +9346,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => '螺旋隧道';
+
+  @override
+  String get videoEditorEffectHeatHaze => '热浪';
+
+  @override
+  String get videoEditorEffectShatteredGlass => '碎玻璃';
 
   @override
   String get videoEditorEffectEightBit => '8 位';

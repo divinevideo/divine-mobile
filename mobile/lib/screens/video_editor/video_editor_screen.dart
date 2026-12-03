@@ -844,7 +844,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Opens the sticker picker sheet and adds the selected sticker as a layer.
   ///
   /// Resets the search query before opening and adds a [WidgetLayer] to the
-  /// editor canvas if a sticker is selected.
+  /// editor canvas if a sticker is selected. An info or social sticker is set
+  /// up in a sheet over the picker, which closes only once it is added.
   Future<void> _addStickers() async {
     // Reset search when opening the sheet
     _stickerBloc.add(const VideoEditorStickerSearch(''));
@@ -868,16 +869,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           canAskQuestion: !ref.read(isDmRestrictedProvider),
           // Protected minors are kept out of events, as out of messages.
           canPlanEvent: !ref.read(isDmRestrictedProvider),
+          setUpInfoSticker: _setUpInfoSticker,
+          setUpSocialSticker: (kind) =>
+              _setUpSocialSticker(kind, soundCredits: soundCredits),
         ),
       ),
     );
 
-    if (picked is InfoStickerKind) {
-      if (mounted) await _addInfoSticker(picked);
+    if (picked is InfoStickerData) {
+      if (mounted) _placeInfoSticker(picked);
       return;
     }
-    if (picked is SocialStickerKind) {
-      if (mounted) await _addSocialSticker(picked, soundCredits: soundCredits);
+    if (picked is SocialStickerData) {
+      if (mounted) _placeSocialSticker(picked);
       return;
     }
     if (picked case final StickerData sticker) {
@@ -913,23 +917,27 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
   }
 
-  /// Opens the info sticker sheet for a new sticker of [kind] and adds the
-  /// sticker set up there, as large as a new image sticker.
-  Future<void> _addInfoSticker(InfoStickerKind kind) async {
+  /// Opens the info sticker sheet for a new sticker of [kind] and resolves
+  /// to the sticker set up there, or `null` when the creator backed out.
+  Future<InfoStickerData?> _setUpInfoSticker(InfoStickerKind kind) {
     final initial = InfoStickerData.initial(
       kind: kind,
       locale: Localizations.localeOf(context),
       use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
       regionCode: View.of(context).platformDispatcher.locale.countryCode,
     );
-    final data = await showInfoStickerSheet(
+    return showInfoStickerSheet(
       context,
       initial: initial,
       isNew: true,
       clip: _clip,
     );
+  }
+
+  /// Adds the info sticker [data], as large as a new image sticker.
+  void _placeInfoSticker(InfoStickerData data) {
     final editor = _editor;
-    if (data == null || editor == null || !mounted) return;
+    if (editor == null) return;
     Log.debug(
       'Adding info sticker layer: ${data.kind.name}',
       name: 'VideoEditorScreen',
@@ -941,13 +949,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
   }
 
-  /// Sets up a new social sticker of [kind] and adds it, as large as a new
-  /// image sticker.
+  /// Sets up a new social sticker of [kind] and resolves to it, or to `null`
+  /// when the creator backed out.
   ///
   /// A mention starts with the people search; a sound credit starts from
   /// the first of [soundCredits], the credits for the video's sounds, and
   /// can switch to the others.
-  Future<void> _addSocialSticker(
+  Future<SocialStickerData?> _setUpSocialSticker(
     SocialStickerKind kind, {
     required List<SocialStickerData> soundCredits,
   }) async {
@@ -958,7 +966,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           context,
           viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
         );
-        if (person == null || !mounted) return;
+        if (person == null || !mounted) return null;
         initial = SocialStickerData.mentionOf(person);
       case SocialStickerKind.crew:
         // The first person picked opens the sheet, where more are added.
@@ -967,7 +975,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           viewerPubkey: ref.read(authServiceProvider).currentPublicKeyHex,
           title: context.l10n.videoEditorSocialStickerCrew,
         );
-        if (person == null || !mounted) return;
+        if (person == null || !mounted) return null;
         initial = SocialStickerData.crewOf([person]);
       case SocialStickerKind.hashtag ||
           SocialStickerKind.link ||
@@ -975,7 +983,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         initial = SocialStickerData(kind: kind);
       case SocialStickerKind.soundCredit:
         final first = soundCredits.firstOrNull;
-        if (first == null) return;
+        if (first == null) return null;
         initial = first;
       case SocialStickerKind.countdown:
         initial = SocialStickerData.countdown(
@@ -985,7 +993,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
       case SocialStickerKind.reply:
         final reply = _replySticker;
-        if (reply == null) return;
+        if (reply == null) return null;
         initial = reply;
       case SocialStickerKind.poll ||
           SocialStickerKind.quiz ||
@@ -1010,7 +1018,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           use24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
         );
     }
-    final data = await showSocialStickerSheet(
+    return showSocialStickerSheet(
       context,
       initial: initial,
       isNew: true,
@@ -1020,8 +1028,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       ),
       soundChoices: soundCredits,
     );
+  }
+
+  /// Adds the social sticker [data], as large as a new image sticker or, for
+  /// an interactive card, as wide as one.
+  void _placeSocialSticker(SocialStickerData data) {
     final editor = _editor;
-    if (data == null || editor == null || !mounted) return;
+    if (editor == null) return;
     Log.debug(
       'Adding social sticker layer: ${data.kind.name}',
       name: 'VideoEditorScreen',

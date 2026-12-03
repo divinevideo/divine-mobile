@@ -9302,6 +9302,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectFisheye => '魚眼';
 
   @override
+  String get videoEditorEffectPinch => 'つまむ';
+
+  @override
   String get videoEditorEffectDrops => 'しずく';
 
   @override
@@ -9435,6 +9438,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpiralTunnel => 'スパイラルトンネル';
+
+  @override
+  String get videoEditorEffectHeatHaze => '陽炎';
+
+  @override
+  String get videoEditorEffectShatteredGlass => '割れたガラス';
 
   @override
   String get videoEditorEffectEightBit => '8ビット';

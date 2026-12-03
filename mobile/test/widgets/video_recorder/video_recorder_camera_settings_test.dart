@@ -318,6 +318,30 @@ void main() {
         );
       });
 
+      testWidgets('on a lens without the held preset, locking holds auto', (
+        tester,
+      ) async {
+        // A zoom changed to a lens that lacks the incandescent preset.
+        await tester.pumpWidget(
+          buildWidget(
+            settings: const CameraPictureSettings(
+              whiteBalanceMode: DivineWhiteBalanceMode.incandescent,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoRecorderWhiteBalanceAuto), findsOneWidget);
+
+        await tester.tap(
+          find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
+        );
+        await tester.pump();
+
+        expect(appliedSettings(), [
+          const CameraPictureSettings(isWhiteBalanceLocked: true),
+        ]);
+      });
+
       testWidgets('the level switch turns the level on', (tester) async {
         await tester.pumpWidget(buildWidget(isLevelSupported: true));
         await tester.pumpAndSettle();
