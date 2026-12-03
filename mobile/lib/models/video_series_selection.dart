@@ -16,8 +16,10 @@ sealed class VideoSeriesSelection {
   static VideoSeriesSelection? fromJson(Object? json) {
     if (json is! Map) return null;
     final coordinate = json[_coordinateKey];
-    if (coordinate is String) {
-      if (!_seriesAddress.hasMatch(coordinate)) return null;
+    if (coordinate != null) {
+      if (coordinate is! String || !_seriesAddress.hasMatch(coordinate)) {
+        return null;
+      }
       final name = json[_seriesNameKey];
       return ExistingVideoSeries(
         coordinate,

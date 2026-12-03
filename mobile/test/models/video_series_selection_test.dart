@@ -87,6 +87,16 @@ void main() {
         }
       });
 
+      test('returns null for an address that is not a string', () {
+        expect(
+          VideoSeriesSelection.fromJson(const {
+            'coordinate': 30005,
+            'newName': 'Road trip',
+          }),
+          isNull,
+        );
+      });
+
       test('returns null for a new series without a usable name', () {
         expect(VideoSeriesSelection.fromJson(const {'newName': ''}), isNull);
         expect(VideoSeriesSelection.fromJson(const {'newName': '  '}), isNull);
