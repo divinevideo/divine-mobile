@@ -5,10 +5,14 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:rxdart/rxdart.dart';
 
 /// Fullscreen playback of [videos] from [activeIndex], embedded as a list
@@ -18,7 +22,8 @@ import 'package:rxdart/rxdart.dart';
 /// [onExit], which returns the screen to its grid instead of popping the
 /// whole route, so the user sees a single back button and hardware back
 /// stays consistent with it. The feed's bar carries [listName]; nothing else
-/// is drawn over the player.
+/// is drawn over the player. Given a [series] and [lastSeenAt], its episode
+/// strip takes the comment bar's place under the player.
 ///
 /// [unavailableMessage] takes the player's place when [activeIndex] no
 /// longer names a video, as after the list shrank under it.
@@ -31,6 +36,8 @@ class ListVideoPlayerMode extends StatefulWidget {
     required this.unavailableMessage,
     this.trafficSource = ViewTrafficSource.unknown,
     this.followListUpdates = false,
+    this.series,
+    this.lastSeenAt,
     super.key,
   });
 
@@ -44,6 +51,12 @@ class ListVideoPlayerMode extends StatefulWidget {
   /// Feeds newly resolved videos into the existing playback session.
   final bool followListUpdates;
 
+  /// The series [videos] are episodes of, for its episode strip.
+  final CuratedList? series;
+
+  /// When the viewer last watched a video, for the episode strip.
+  final LastSeenLookup? lastSeenAt;
+
   @override
   State<ListVideoPlayerMode> createState() => _ListVideoPlayerModeState();
 }
@@ -53,6 +66,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   late final String _initialVideoId;
   BehaviorSubject<List<VideoEvent>>? _videoUpdates;
   FeedRepository? _liveRepository;
+  final _playbackProgress = ValueNotifier<PlaybackProgress?>(null);
 
   bool get _hasSelectedVideo =>
       widget.activeIndex >= 0 && widget.activeIndex < widget.videos.length;
@@ -86,6 +100,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   @override
   void dispose() {
     unawaited(_videoUpdates?.close());
+    _playbackProgress.dispose();
     super.dispose();
   }
 
@@ -112,7 +127,9 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
         body: message,
       );
     } else {
-      content = PooledFullscreenVideoFeedScreen(
+      final series = widget.series;
+      final lastSeenAt = widget.lastSeenAt;
+      final player = PooledFullscreenVideoFeedScreen(
         source: VideoListViewSource(widget.videos),
         feedRepository: liveRepository ?? StaticFeedRepository(),
         initialIndex: liveRepository == null
@@ -122,7 +139,20 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
         contextTitle: widget.listName,
         trafficSource: widget.trafficSource,
         onBack: widget.onExit,
+        bottomBarBuilder: series == null || lastSeenAt == null
+            ? null
+            : (context, player) =>
+                  SeriesEpisodeStrip(series: series, player: player),
       );
+      content = series == null || lastSeenAt == null
+          ? player
+          : BlocProvider(
+              create: (_) => SeriesEpisodeStripCubit(lastSeenAt: lastSeenAt),
+              child: PlaybackProgressScope(
+                progress: _playbackProgress,
+                child: player,
+              ),
+            );
     }
 
     return PopScope(

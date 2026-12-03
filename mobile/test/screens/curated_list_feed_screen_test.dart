@@ -14,6 +14,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -1968,6 +1970,36 @@ void main() {
           equals([part(1).id, part(2).id, part(3).id]),
         );
       });
+
+      for (final enabled in [true, false]) {
+        testWidgets(
+          '${enabled ? 'gives' : 'does not give'} the player the series '
+          'with the series player ${enabled ? 'on' : 'off'}',
+          (tester) async {
+            final series = roadTrip(isSeries: true);
+            await tester.pumpWidget(
+              buildSubject(
+                videoIds: references,
+                videoEvents: [part(1), part(2), part(3)],
+                discoveredList: series,
+                initialListIndex: 2,
+                extraOverrides: [
+                  isFeatureEnabledProvider(
+                    FeatureFlag.seriesPlayer,
+                  ).overrideWithValue(enabled),
+                ],
+              ),
+            );
+            await tester.pump();
+
+            final mode = tester.widget<ListVideoPlayerMode>(
+              find.byType(ListVideoPlayerMode),
+            );
+            expect(mode.series, enabled ? equals(series) : isNull);
+            expect(mode.lastSeenAt, isNotNull);
+          },
+        );
+      }
 
       testWidgets('stays on the grid when its list position is not an '
           'episode', (tester) async {

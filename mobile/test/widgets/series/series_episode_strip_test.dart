@@ -1,0 +1,307 @@
+// ABOUTME: Widget tests for SeriesEpisodeStrip: its episode thumbs, their
+// ABOUTME: labels and progress, jumping to an episode and following the player.
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
+
+import '../../helpers/test_pubkeys.dart';
+
+final String _author = testPubkeyFromSeed(1);
+
+/// The time the viewer last watched the series, in seconds.
+const int _visit = 1778000000;
+
+VideoEvent _episode(int number, {int createdAt = _visit - 1000}) => VideoEvent(
+  id: 'ep-$number-event',
+  pubkey: _author,
+  createdAt: createdAt,
+  content: '',
+  timestamp: DateTime.utc(2026, 11, 26),
+  videoUrl: 'https://example.com/ep-$number.mp4',
+  rawTags: {'d': 'ep-$number'},
+);
+
+CuratedList _series(int episodes) => CuratedList(
+  id: 'road-trip',
+  name: 'Road trip',
+  pubkey: _author,
+  videoEventIds: [
+    for (var number = 1; number <= episodes; number++)
+      '34236:$_author:ep-$number',
+  ],
+  createdAt: DateTime.utc(2026, 11, 30),
+  updatedAt: DateTime.utc(2026, 11, 30),
+  preservedTags: const [
+    ['series', 'true'],
+  ],
+);
+
+void main() {
+  group(SeriesEpisodeStrip, () {
+    late Map<String, DateTime> lastSeen;
+    late ValueNotifier<PlaybackProgress?> progress;
+    late List<int> jumps;
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    setUp(() {
+      lastSeen = {};
+      progress = ValueNotifier(null);
+      jumps = [];
+    });
+
+    tearDown(() => progress.dispose());
+
+    Widget buildSubject({
+      required CuratedList series,
+      required List<VideoEvent> videos,
+      int currentIndex = 0,
+    }) {
+      return MaterialApp(
+        theme: VineTheme.theme,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: BlocProvider(
+              create: (_) => SeriesEpisodeStripCubit(
+                lastSeenAt: (videoId) => lastSeen[videoId],
+              ),
+              child: PlaybackProgressScope(
+                progress: progress,
+                child: SeriesEpisodeStrip(
+                  series: series,
+                  player: FullscreenFeedBottomBarState(
+                    videos: videos,
+                    currentIndex: currentIndex,
+                    jumpTo: jumps.add,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    DivineEpisodeThumb thumb(WidgetTester tester, String label) =>
+        tester.widget<DivineEpisodeThumb>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineEpisodeThumb && widget.episodeLabel == label,
+          ),
+        );
+
+    group('renders', () {
+      testWidgets('a numbered thumb for every episode, loaded or not', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(3), videos: [_episode(1), _episode(3)]),
+        );
+
+        expect(find.byType(DivineEpisodeThumb), findsNWidgets(3));
+        expect(
+          thumb(tester, '2').semanticLabel,
+          equals(l10n.seriesStripEpisodeUnavailable('2')),
+        );
+      });
+
+      testWidgets('labels each episode by where the viewer is with it', (
+        tester,
+      ) async {
+        lastSeen = {
+          'ep-1-event': DateTime.fromMillisecondsSinceEpoch(
+            _visit * 1000,
+            isUtc: true,
+          ),
+        };
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(4),
+            videos: [
+              _episode(1),
+              _episode(2),
+              _episode(3, createdAt: _visit + 10),
+              _episode(4),
+            ],
+            currentIndex: 1,
+          ),
+        );
+
+        expect(
+          [
+            for (final label in ['1', '2', '3', '4'])
+              thumb(tester, label).semanticLabel,
+          ],
+          equals([
+            l10n.seriesStripEpisodeWatched('1'),
+            l10n.seriesStripEpisodePlaying('2'),
+            l10n.seriesStripEpisodeNew('3'),
+            l10n.seriesStripEpisodeNotWatched('4'),
+          ]),
+        );
+        expect(thumb(tester, '3').isNew, isTrue);
+        expect(
+          thumb(tester, '2').status,
+          equals(DivineEpisodeThumbStatus.current),
+        );
+      });
+
+      testWidgets('how far the playing episode has played', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [_episode(1), _episode(2)],
+            currentIndex: 1,
+          ),
+        );
+
+        progress.value = (videoId: 'ep-1-event', fraction: 0.9);
+        await tester.pump();
+        expect(thumb(tester, '2').progress, equals(0));
+
+        progress.value = (videoId: 'ep-2-event', fraction: 0.4);
+        await tester.pump();
+        expect(thumb(tester, '2').progress, equals(0.4));
+      });
+
+      testWidgets('the playing episode in view', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(30),
+            videos: [
+              for (var number = 1; number <= 30; number++) _episode(number),
+            ],
+            currentIndex: 24,
+          ),
+        );
+        await tester.pump();
+
+        final strip = tester.getRect(find.byType(SeriesEpisodeStrip));
+        final playing = tester.getRect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineEpisodeThumb && widget.episodeLabel == '25',
+          ),
+        );
+        expect(strip.contains(playing.center), isTrue);
+      });
+    });
+
+    group('edge fades', () {
+      /// The opacity of the fade on each edge, start first.
+      List<double> fades(WidgetTester tester) => [
+        for (final fade in tester.widgetList<AnimatedOpacity>(
+          find.descendant(
+            of: find.byType(SeriesEpisodeStrip),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        ))
+          fade.opacity,
+      ];
+
+      testWidgets('show none when every episode fits', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(3), videos: [_episode(1)]),
+        );
+        await tester.pump();
+
+        expect(fades(tester), equals([0, 0]));
+      });
+
+      testWidgets('show at the end only before scrolling', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(30),
+            videos: [_episode(1)],
+          ),
+        );
+        await tester.pump();
+
+        expect(fades(tester), equals([0, 1]));
+      });
+
+      testWidgets('show at both edges once scrolled into the middle', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(30),
+            videos: [
+              for (var number = 1; number <= 30; number++) _episode(number),
+            ],
+            currentIndex: 14,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(fades(tester), equals([1, 1]));
+      });
+
+      testWidgets('show at the start only at the end', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(30),
+            videos: [
+              for (var number = 1; number <= 30; number++) _episode(number),
+            ],
+            currentIndex: 29,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(fades(tester), equals([1, 0]));
+      });
+    });
+
+    group('interactions', () {
+      testWidgets('jumps to the episode tapped', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: [_episode(1), _episode(3)],
+          ),
+        );
+
+        await tester.tap(find.text('3'));
+        await tester.tap(find.text('1'));
+        await tester.tap(find.text('2'));
+
+        expect(jumps, equals([1]));
+      });
+
+      testWidgets('moves the playing mark when the player moves on', (
+        tester,
+      ) async {
+        final series = _series(2);
+        final videos = [_episode(1), _episode(2)];
+        await tester.pumpWidget(buildSubject(series: series, videos: videos));
+
+        await tester.pumpWidget(
+          buildSubject(series: series, videos: videos, currentIndex: 1),
+        );
+        await tester.pump();
+
+        expect(
+          thumb(tester, '1').status,
+          isNot(DivineEpisodeThumbStatus.current),
+        );
+        expect(
+          thumb(tester, '2').status,
+          equals(DivineEpisodeThumbStatus.current),
+        );
+      });
+    });
+  });
+}

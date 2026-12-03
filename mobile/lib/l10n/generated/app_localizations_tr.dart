@@ -2169,6 +2169,34 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Bölümler';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode. bölüm, izlendi';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode. bölüm, oynatılıyor';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode. bölüm, henüz izlenmedi';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode. bölüm, yeni';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode. bölüm, kullanılamıyor';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 

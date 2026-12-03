@@ -2075,6 +2075,34 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => '에피소드';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode화, 시청함';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode화, 재생 중';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode화, 아직 안 봄';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode화, 새 에피소드';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode화, 볼 수 없음';
+  }
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override

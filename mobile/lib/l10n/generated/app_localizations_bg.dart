@@ -2264,6 +2264,34 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Епизоди';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Епизод $episode, гледан';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Епизод $episode, възпроизвежда се';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Епизод $episode, още не е гледан';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Епизод $episode, нов';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Епизод $episode, не е наличен';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

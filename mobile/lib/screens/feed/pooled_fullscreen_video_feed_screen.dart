@@ -197,6 +197,31 @@ class ProfilePooledFullscreenVideoFeedArgs {
 ///
 /// Uses [FullscreenFeedBloc] for state management, receiving videos from
 /// the source via a stream and delegating pagination back to the source.
+/// What the player tells a [FullscreenFeedBottomBarBuilder].
+class FullscreenFeedBottomBarState {
+  /// Creates a [FullscreenFeedBottomBarState].
+  const FullscreenFeedBottomBarState({
+    required this.videos,
+    required this.currentIndex,
+    required this.jumpTo,
+  });
+
+  /// The videos the player can show, in its order.
+  final List<VideoEvent> videos;
+
+  /// The index in [videos] of the video playing.
+  final int currentIndex;
+
+  /// Moves the player to the video at an index in [videos].
+  final ValueChanged<int> jumpTo;
+}
+
+/// Builds a bar for under the video, in place of the comment bar.
+typedef FullscreenFeedBottomBarBuilder = Widget Function(
+  BuildContext context,
+  FullscreenFeedBottomBarState player,
+);
+
 class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// Route name for this screen.
   static const routeName = 'pooled-video-feed';
@@ -225,6 +250,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.fromMessage = false,
     this.onBack,
     this.isAddYoursSeries = false,
+    this.bottomBarBuilder,
     super.key,
   });
 
@@ -282,6 +308,10 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// the feed's own app-bar back button is the single back affordance the user
   /// sees.
   final VoidCallback? onBack;
+
+  /// Builds a bar under the video in place of the comment bar, such as a
+  /// series' episode strip. Comments stay one tap away on the right rail.
+  final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -435,6 +465,7 @@ class _FullscreenFeedBody extends ConsumerWidget {
           _ => null,
         },
         onBack: screen.onBack,
+        bottomBarBuilder: screen.bottomBarBuilder,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -610,6 +641,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.loadMoreOnEndSwipe = false,
     this.onBack,
     this.isAddYoursSeries = false,
+    this.bottomBarBuilder,
     super.key,
   });
 
@@ -661,6 +693,9 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// Overrides the app-bar back action when the feed is embedded as a parent
   /// screen's video mode (see [PooledFullscreenVideoFeedScreen.onBack]).
   final VoidCallback? onBack;
+
+  /// See [PooledFullscreenVideoFeedScreen.bottomBarBuilder].
+  final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
   @override
   ConsumerState<FullscreenFeedContent> createState() =>
@@ -1211,8 +1246,12 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                   (widget.initialVideoKey == null ||
                       widget.initialVideoKey ==
                           state.currentVideo?.feedDedupKey);
+              final bottomBarBuilder = widget.bottomBarBuilder;
+              final showBottomBar =
+                  bottomBarBuilder != null && state.currentVideo != null;
               final showCommentBar =
                   !isSharedDmVideo &&
+                  bottomBarBuilder == null &&
                   currentUserPubkey != null &&
                   state.currentVideo != null;
 
@@ -1344,7 +1383,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                       onTuned: _onTuned,
                                       child: VideoTapShield(
                                         child: _MaybeRoundFeedBottom(
-                                          roundCorners: showCommentBar,
+                                          roundCorners:
+                                              showCommentBar || showBottomBar,
                                           child: NotificationListener<ScrollNotification>(
                                             onNotification: _onEndSwipe,
                                             child: MediaQuery.removePadding(
@@ -1441,6 +1481,15 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                   ],
                                 ),
                               ),
+                              if (showBottomBar)
+                                bottomBarBuilder(
+                                  context,
+                                  FullscreenFeedBottomBarState(
+                                    videos: state.videos,
+                                    currentIndex: state.currentIndex,
+                                    jumpTo: _animateToPage,
+                                  ),
+                                ),
                               if (showCommentBar)
                                 InlineCommentComposerBar(
                                   onFocusChanged: (focused) {
@@ -1537,8 +1586,9 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 }
 
 /// Wraps the fullscreen video feed in a [NavRoundedShell] when the
-/// inline comment composer bar is on screen, so the bottom of the
-/// video carries the same rounded-corner treatment as the home feed.
+/// inline comment composer bar, or a bar given in its place, is on screen,
+/// so the bottom of the video carries the same rounded-corner treatment as
+/// the home feed.
 /// Without the bar there's nothing to seam into, so the shell is
 /// skipped and the feed renders edge-to-edge.
 class _MaybeRoundFeedBottom extends StatelessWidget {

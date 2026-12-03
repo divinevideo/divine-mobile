@@ -77,6 +77,28 @@ void main() {
       expect(service.getSeenVideoIds(), contains(videoId));
     });
 
+    group('lastSeenAt', () {
+      test('is null for a video never watched', () {
+        expect(service.lastSeenAt('never_watched'), isNull);
+      });
+
+      test('is the time of the latest view', () async {
+        const videoId = 'watched_twice';
+        final before = DateTime.now();
+
+        await service.recordVideoView(videoId);
+        await service.recordVideoView(videoId);
+
+        final lastSeen = service.lastSeenAt(videoId);
+        expect(lastSeen, isNotNull);
+        expect(lastSeen!.isBefore(before), isFalse);
+        expect(
+          lastSeen,
+          equals(service.getVideoMetrics(videoId)!.lastSeenAt),
+        );
+      });
+    });
+
     test('records video view with metrics', () async {
       const videoId = 'test_video_456';
 

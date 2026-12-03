@@ -2064,6 +2064,34 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'エピソード';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '第$episode話、視聴済み';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '第$episode話、再生中';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '第$episode話、未視聴';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '第$episode話、新着';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '第$episode話、利用できません';
+  }
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

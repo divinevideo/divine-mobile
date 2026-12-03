@@ -2200,6 +2200,34 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Các tập';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Tập $episode, đã xem';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Tập $episode, đang phát';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Tập $episode, chưa xem';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Tập $episode, mới';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Tập $episode, không khả dụng';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 

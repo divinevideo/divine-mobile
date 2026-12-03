@@ -11,6 +11,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/curated_list_manage_posts/curated_list_manage_posts_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -839,6 +841,10 @@ class _ListBody extends ConsumerWidget {
         unavailableMessage: context.l10n.curatedListVideoNotAvailable,
         trafficSource: ViewTrafficSource.search,
         followListUpdates: true,
+        series: ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))
+            ? series
+            : null,
+        lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
       );
     }
 

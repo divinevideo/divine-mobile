@@ -2289,6 +2289,34 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episoade';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episodul $episode, vizionat';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episodul $episode, în redare';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episodul $episode, nevizionat încă';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episodul $episode, nou';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episodul $episode, indisponibil';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 

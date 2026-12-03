@@ -2279,6 +2279,34 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'ఎపిసోడ్‌లు';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, చూశారు';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ఎపిసోడ్ $episode, ప్లే అవుతోంది';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, ఇంకా చూడలేదు';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ఎపిసోడ్ $episode, కొత్తది';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ఎపిసోడ్ $episode, అందుబాటులో లేదు';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

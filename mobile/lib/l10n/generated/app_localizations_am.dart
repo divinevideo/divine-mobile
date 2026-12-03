@@ -2181,6 +2181,34 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'ክፍሎች';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ክፍል $episode፣ የታየ';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ክፍል $episode፣ እየተጫወተ ነው';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ክፍል $episode፣ ገና ያልታየ';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ክፍል $episode፣ አዲስ';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ክፍል $episode፣ አይገኝም';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 

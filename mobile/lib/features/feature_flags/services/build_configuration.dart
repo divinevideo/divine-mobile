@@ -94,6 +94,10 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.seriesPlayer:
+        // Off until watching and finding series are ready, so creating series
+        // never ships without them (#11402).
+        return const bool.fromEnvironment('FF_SERIES_PLAYER');
       case FeatureFlag.minorConsentInAppRecording:
         // A preference cannot override the build's verified-deployment gate.
         return consentDeliveryVerified &&
@@ -165,6 +169,8 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.seriesPlayer:
+        return 'FF_SERIES_PLAYER';
       case FeatureFlag.minorConsentInAppRecording:
         return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
       case FeatureFlag.largeScreenLayout:

@@ -2230,6 +2230,34 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Avsnitt';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Avsnitt $episode, sett';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Avsnitt $episode, spelas';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Avsnitt $episode, inte sett än';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Avsnitt $episode, nytt';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Avsnitt $episode, inte tillgängligt';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 

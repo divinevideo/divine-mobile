@@ -3761,6 +3761,42 @@ abstract class AppLocalizations {
   /// **'Episode {episode}'**
   String videoSeriesEpisodeBadgeSemanticLabel(String episode);
 
+  /// Screen reader label of the strip of a series' episodes under the player.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes'**
+  String get seriesStripLabel;
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, watched'**
+  String seriesStripEpisodeWatched(String episode);
+
+  /// Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, playing'**
+  String seriesStripEpisodePlaying(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not watched yet'**
+  String seriesStripEpisodeNotWatched(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, new'**
+  String seriesStripEpisodeNew(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not available'**
+  String seriesStripEpisodeUnavailable(String episode);
+
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
   /// In en, this message translates to:

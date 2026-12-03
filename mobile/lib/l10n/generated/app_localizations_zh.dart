@@ -2077,6 +2077,34 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => '剧集';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '第 $episode 集，已看';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '第 $episode 集，正在播放';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '第 $episode 集，还没看';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '第 $episode 集，新';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '第 $episode 集，无法播放';
+  }
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

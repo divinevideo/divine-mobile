@@ -2234,6 +2234,34 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'اقساط';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'قسط $episode، دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'قسط $episode، چل رہی ہے';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'قسط $episode، ابھی نہیں دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'قسط $episode، نئی';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'قسط $episode، دستیاب نہیں';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

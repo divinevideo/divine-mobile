@@ -2235,6 +2235,34 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'الحلقات';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'الحلقة $episode، تمت مشاهدتها';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'الحلقة $episode، قيد التشغيل';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'الحلقة $episode، لم تتم مشاهدتها بعد';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'الحلقة $episode، جديدة';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'الحلقة $episode، غير متاحة';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

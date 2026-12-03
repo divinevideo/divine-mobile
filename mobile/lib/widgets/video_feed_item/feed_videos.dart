@@ -60,6 +60,7 @@ import 'package:openvine/widgets/video_feed_item/feed_reactions_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_video_fit.dart';
 import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/paused_video_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/player_tap_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
@@ -1804,6 +1805,11 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               isAddYoursSeries: widget.isAddYoursSeries,
                               onVoteStarted: widget.onSuppressAutoAdvance,
                             ),
+                          ),
+                        if (widget.controller != null && widget.isActive)
+                          PlaybackProgressReporter(
+                            videoId: video.id,
+                            controller: widget.controller!,
                           ),
                         if (widget.controller != null)
                           // The paused play indicator is chrome too — it

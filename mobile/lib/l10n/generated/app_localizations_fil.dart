@@ -2232,6 +2232,34 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Mga episode';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episode $episode, napanood na';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episode $episode, nagpe-play';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episode $episode, hindi pa napapanood';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episode $episode, bago';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episode $episode, hindi available';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

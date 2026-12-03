@@ -1670,6 +1670,55 @@
       }
     }
   },
+  "seriesStripLabel": "Episodes",
+  "@seriesStripLabel": {
+    "description": "Screen reader label of the strip of a series' episodes under the player."
+  },
+  "seriesStripEpisodeWatched": "Episode {episode}, watched",
+  "@seriesStripEpisodeWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodePlaying": "Episode {episode}, playing",
+  "@seriesStripEpisodePlaying": {
+    "description": "Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNotWatched": "Episode {episode}, not watched yet",
+  "@seriesStripEpisodeNotWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNew": "Episode {episode}, new",
+  "@seriesStripEpisodeNew": {
+    "description": "Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeUnavailable": "Episode {episode}, not available",
+  "@seriesStripEpisodeUnavailable": {
+    "description": "Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."

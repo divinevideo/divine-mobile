@@ -2212,6 +2212,34 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episod';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episod $episode, sudah ditonton';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episod $episode, sedang dimainkan';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episod $episode, belum ditonton';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episod $episode, baharu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episod $episode, tidak tersedia';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

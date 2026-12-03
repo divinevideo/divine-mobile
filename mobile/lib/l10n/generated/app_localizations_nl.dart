@@ -2249,6 +2249,34 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Afleveringen';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Aflevering $episode, bekeken';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Aflevering $episode, speelt af';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Aflevering $episode, nog niet bekeken';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Aflevering $episode, nieuw';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Aflevering $episode, niet beschikbaar';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 
