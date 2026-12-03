@@ -2725,6 +2725,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Blochează balansul de alb",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Păstrează aceleași culori de la un clip la altul",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Doar cu Auto",
+  "videoRecorderCameraSettingsLookSection": "Stil",
+  "videoRecorderCameraSettingsSharpenHint": "Se vede în editor, nu în vizor",
   "videoRecorderCameraSettingsViewfinderSection": "Vizor",
   "videoRecorderCameraSettingsLevelLabel": "Nivelă",
   "videoRecorderCameraSettingsLevelHint": "Afișează o linie care devine verde când camera e dreaptă",

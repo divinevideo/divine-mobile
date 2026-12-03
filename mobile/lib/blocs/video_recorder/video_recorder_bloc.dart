@@ -37,6 +37,7 @@ import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
@@ -345,6 +346,7 @@ class VideoRecorderBloc
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
     on<VideoRecorderLevelChanged>(_onLevelChanged);
     on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
+    on<VideoRecorderCaptureLookChanged>(_onCaptureLookChanged);
     on<VideoRecorderLowLightBoostChanged>(_onLowLightBoostChanged);
     // One microphone request at a time: a refused choice rolls back to the
     // one before it, which must be what the camera actually holds.
@@ -1837,6 +1839,7 @@ class VideoRecorderBloc
         targetAspectRatio: state.aspectRatio,
         lensMetadata: _cameraService.currentLensMetadata,
         captureChromaKey: captureChromaKey,
+        captureLook: state.activeCaptureLook,
         secondaryRecording: secondaryRecording,
         secondaryPipCenter: state.dualCameraPipCenter,
         secondaryPipScale: state.dualCameraPipScale,
@@ -1855,6 +1858,7 @@ class VideoRecorderBloc
       lensMetadata: _cameraService.currentLensMetadata,
       limitClipDuration: state.hasRecordingLimit,
       captureChromaKey: captureChromaKey,
+      captureLook: state.activeCaptureLook,
       secondaryRecording: secondaryRecording,
       secondaryPipCenter: state.dualCameraPipCenter,
       secondaryPipScale: state.dualCameraPipScale,
@@ -3000,7 +3004,19 @@ class VideoRecorderBloc
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
+    // A mode without the Look section leaves the look for the modes that
+    // show it.
+    if (state.offersCaptureLook) {
+      emit(state.copyWith(captureLook: const CaptureLook()));
+    }
     await _applyPictureSettings(emit, const CameraPictureSettings());
+  }
+
+  void _onCaptureLookChanged(
+    VideoRecorderCaptureLookChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    emit(state.copyWith(captureLook: event.look));
   }
 
   Future<void> _onLowLightBoostChanged(
@@ -3331,12 +3347,13 @@ class VideoRecorderBloc
   // === Stop-motion handlers ===
 
   /// Queues the library upsert of the session at [framePaths] with the
-  /// recorder's current aspect ratio and lens.
+  /// recorder's current aspect ratio, lens and look.
   Future<void> _persistStopMotionSession(List<String> framePaths) =>
       _stopMotionSessions.persistSession(
         framePaths,
         aspectRatio: state.aspectRatio,
         lensMetadata: _cameraService.currentLensMetadata,
+        captureLook: state.activeCaptureLook,
       );
 
   /// Takes the still a shutter tap asks for, see [_captureStopMotionFrame].
@@ -3657,6 +3674,7 @@ class VideoRecorderBloc
         frames,
         aspectRatio: state.aspectRatio,
         lensMetadata: _cameraService.currentLensMetadata,
+        captureLook: state.activeCaptureLook,
         appendToComposition: event.appendToComposition,
       );
     } catch (e, stackTrace) {
@@ -3706,9 +3724,9 @@ class VideoRecorderBloc
   /// rail, the timer setting, the take in flight, the navigation lock and the
   /// editor navigation in progress, the remote record pause, the library
   /// revision, the stop-motion session and interval loop, the chroma-key setup,
-  /// the dual-camera choice and window placement, (while initialized) the
-  /// screen flash and (while released) the picture settings carry over; flash
-  /// resets to `off` and every other field to its default.
+  /// the dual-camera choice and window placement, the look, (while
+  /// initialized) the screen flash and (while released) the picture settings
+  /// carry over; flash resets to `off` and every other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it
@@ -3775,9 +3793,12 @@ class VideoRecorderBloc
         isLowLightBoostEnabled: state.isLowLightBoostEnabled,
         audioInputs: state.audioInputs,
         selectedAudioInputId: state.selectedAudioInputId,
+        captureLook: state.captureLook,
         isCameraSettingsOpen:
             state.isCameraSettingsOpen &&
-            (_cameraService.pictureCapabilities.hasAny || _isLevelSupported),
+            (state.offersCaptureLook ||
+                _cameraService.pictureCapabilities.hasAny ||
+                _isLevelSupported),
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,

@@ -2793,9 +2793,68 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       name: 'VideoEditorCanvas',
       category: LogCategory.video,
     );
-    // Rewriting the history fires no history change: the timeline catches up
-    // and the rewritten history is saved here.
+    // Placing fired a history change, whose save runs detached; this one is
+    // awaited so Done can wait for the layers to be saved.
     await _onStateHistoryChange(scope, bloc);
+  }
+
+  /// Places the Adjust sets of the looks clips were recorded with in each
+  /// history entry that holds the clips and has not placed them yet; see
+  /// `VideoEditorHistoryExtensions.placeCaptureLookTuneSets`.
+  ///
+  /// Runs when the session opens and on every history change, so a take
+  /// that joins mid-session, from the camera or the clip picker, gets its
+  /// set once the entry that adds it has landed, and only there: undo takes
+  /// the take away with its look, and a take the camera drops again never
+  /// gets one. A session that saves no edit saves no set either: the looks
+  /// stay on their clips, so the next session, or a post straight from the
+  /// library, places them again.
+  ///
+  /// [liveClips] are the clips on the timeline as the session opens; see
+  /// `VideoEditorHistoryExtensions.placeCaptureLookTuneSets`.
+  ///
+  /// Returns whether it placed any. Placing fires a history change of its
+  /// own, which saves the history.
+  bool _placeCaptureLooks(
+    VideoEditorScope scope,
+    String documentsPath, {
+    List<DivineVideoClip> liveClips = const [],
+  }) {
+    final editor = scope.editor;
+    if (!mounted ||
+        editor == null ||
+        !VideoEditorCanvas.canWriteHistory(
+          // The session's own start, not today's draft, which autosave fills
+          // in as soon as anything is edited.
+          startsFromHistory: _initStateHistory != null,
+          isHistoryImported: _isHistoryImported,
+        )) {
+      return false;
+    }
+    final placed = editor.placeCaptureLookTuneSets(
+      documentsPath,
+      liveClips: liveClips,
+    );
+    if (placed.isEmpty) return false;
+    Log.info(
+      '🎨 Placed the recorded looks of ${placed.length} clip(s) as Adjust '
+      'sets',
+      name: 'VideoEditorCanvas',
+      category: LogCategory.video,
+    );
+    return true;
+  }
+
+  /// [_placeCaptureLooks] as the session opens, once the documents path is
+  /// known.
+  Future<void> _placeCaptureLooksOnOpen(VideoEditorScope scope) async {
+    final documentsPath = cachedDocumentsPath ?? await _documentsPath;
+    if (!mounted) return;
+    _placeCaptureLooks(
+      scope,
+      documentsPath,
+      liveClips: ref.read(clipManagerProvider).clips,
+    );
   }
 
   /// Syncs the draw capabilities from the paint editor to the bloc.
@@ -2829,6 +2888,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   ) async {
     if (_isImportingHistory || !_isInitialized) return;
 
+    // A take that joined with a look gets its set once the entry that adds
+    // it has landed. Placing it fires a history change of its own, which
+    // does the rest.
+    final documentsPath = cachedDocumentsPath ?? await _documentsPath;
+    if (!mounted || _placeCaptureLooks(scope, documentsPath)) return;
+
     final loopCubit = context.read<LoopSuggestionCubit>();
     if (loopCubit.state.request != null) {
       final overlay = context.read<TimelineOverlayBloc>().state;
@@ -2857,6 +2922,16 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     );
     final history = await result.toMap();
 
+    // A session without edits exports no entry. Storing that over a history
+    // that holds none changes nothing a draft keeps, but would still delete
+    // the rendered video and autosave, rewriting a draft that was only
+    // opened (#5956).
+    if (!editorHistoryHasEntries(history) &&
+        !editorHistoryHasEntries(
+          ref.read(videoEditorProvider).editorStateHistory,
+        )) {
+      return;
+    }
     ref.read(videoEditorProvider.notifier).updateEditorStateHistory(history);
   }
 
@@ -3979,6 +4054,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   isHistoryImported: _isHistoryImported,
                 )) {
                   _runDetached(
+                    _placeCaptureLooksOnOpen(scope),
+                    'place recorded looks',
+                  );
+                  _runDetached(
                     _placeSecondaryCameraTakes(scope, bloc),
                     'place dual-camera takes',
                   );
@@ -4021,6 +4100,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 InterruptedRenderMonitor.noteEditorPhase('historyImported');
                 // Before the view is ready, onAfterViewInit lifts them.
                 if (_isInitialized) {
+                  _runDetached(
+                    _placeCaptureLooksOnOpen(scope),
+                    'place recorded looks',
+                  );
                   _runDetached(
                     _placeSecondaryCameraTakes(scope, bloc),
                     'place dual-camera takes',

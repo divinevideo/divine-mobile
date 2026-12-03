@@ -9633,6 +9633,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Só no Automático';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Estilo';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Aparece no editor, não no visor';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfone';
 
   @override

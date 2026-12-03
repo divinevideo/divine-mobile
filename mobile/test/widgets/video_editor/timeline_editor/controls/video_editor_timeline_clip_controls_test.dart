@@ -20,10 +20,12 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_editor/clip_style.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_timeline_clip_controls.dart';
@@ -202,8 +204,12 @@ void main() {
       required _MockProImageEditorState editor,
       required _MockTimelineOverlayBloc overlayBloc,
       Map<String, dynamic> activeMeta = const {},
+      List<TuneAdjustmentMatrix> tuneAdjustments = const [],
     }) {
       final stateManager = _MockStateManager();
+      when(
+        () => stateManager.activeTuneAdjustments,
+      ).thenReturn(tuneAdjustments);
       when(() => overlayBloc.state).thenReturn(const TimelineOverlayState());
       when(
         () => overlayBloc.stream,
@@ -1276,6 +1282,7 @@ void main() {
 
         final editor = _MockProImageEditorState();
         final stateManager = _MockStateManager();
+        when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
         final sizesManager = _MockSizesManager();
         final layerCapture = ValueNotifier<bool>(false);
         addTearDown(layerCapture.dispose);
@@ -1455,6 +1462,52 @@ void main() {
       expect(committed[1], equals('clip-2'));
       expect(committed[2], startsWith('clip-2_copy_'));
       expect(committed[3], equals('clip-3'));
+    });
+
+    testWidgets('the copy gets the look of the clip it was made from', (
+      tester,
+    ) async {
+      final editor = _MockProImageEditorState();
+      final overlayBloc = _MockTimelineOverlayBloc();
+      // A look set over clip-2, 3 s to 6 s.
+      stubEditor(
+        editor: editor,
+        overlayBloc: overlayBloc,
+        tuneAdjustments: captureLookTuneSets(
+          clips: [
+            clip('clip-1'),
+            clip('clip-2').copyWith(
+              captureLook: const CaptureLook(contrast: 0.2),
+            ),
+          ],
+          newSetId: () => 'look',
+        ).single.members,
+      );
+
+      final controls = await pumpWithEditor(
+        tester,
+        editor: editor,
+        overlayBloc: overlayBloc,
+        state: ClipEditorState(
+          clips: [clip('clip-1'), clip('clip-2')],
+          currentClipIndex: 1,
+        ),
+      );
+
+      controls.onDuplicated!();
+      await tester.pump();
+
+      final tunes =
+          verify(
+                () => editor.addHistory(
+                  layers: any(named: 'layers'),
+                  tuneAdjustments: captureAny(named: 'tuneAdjustments'),
+                  meta: any(named: 'meta'),
+                ),
+              ).captured.single
+              as List<TuneAdjustmentMatrix>;
+      expect(tunes.single.startTime, const Duration(seconds: 3));
+      expect(tunes.single.endTime, const Duration(seconds: 9));
     });
 
     // #6401 on the clip-edit paths: duplicate and speed-down lengthen the

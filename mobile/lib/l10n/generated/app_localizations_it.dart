@@ -9663,6 +9663,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Solo con Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Stile';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Si vede nell’editor, non nel mirino';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfono';
 
   @override

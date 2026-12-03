@@ -9492,6 +9492,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ khi ở Tự động';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Phong cách';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Hiện trong trình chỉnh sửa, không hiện ở khung ngắm';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Micrô';
 
   @override

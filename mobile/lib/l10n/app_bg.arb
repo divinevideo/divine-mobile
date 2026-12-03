@@ -2966,6 +2966,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Заключи баланса на бялото",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Запазва цветовете еднакви от клип на клип",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Само с Авто",
+  "videoRecorderCameraSettingsLookSection": "Визия",
+  "videoRecorderCameraSettingsSharpenHint": "Вижда се в редактора, не във визьора",
   "videoRecorderCameraSettingsViewfinderSection": "Визьор",
   "videoRecorderCameraSettingsLevelLabel": "Нивелир",
   "videoRecorderCameraSettingsLevelHint": "Показва линия, която става зелена, когато камерата е изправена",

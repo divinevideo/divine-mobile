@@ -2725,6 +2725,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Weißabgleich sperren",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Hält die Farben von Clip zu Clip gleich",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Nur mit Auto",
+  "videoRecorderCameraSettingsLookSection": "Look",
+  "videoRecorderCameraSettingsSharpenHint": "Zu sehen im Editor, nicht im Sucher",
   "videoRecorderCameraSettingsViewfinderSection": "Sucher",
   "videoRecorderCameraSettingsLevelLabel": "Wasserwaage",
   "videoRecorderCameraSettingsLevelHint": "Zeigt eine Linie, die grün wird, wenn die Kamera gerade ist",

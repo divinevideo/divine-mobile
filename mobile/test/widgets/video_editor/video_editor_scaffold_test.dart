@@ -840,6 +840,7 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         final audioEvent = AudioEvent(
           id: 'audio-1',
           pubkey: '',
@@ -1062,6 +1063,7 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         final discardedState = ClipEditorState(
           lastAudioExtraction: ClipAudioExtractionDiscarded(),
         );
@@ -1247,6 +1249,7 @@ void main() {
         final clipBloc = _MockClipEditorBloc();
         final mockEditor = _MockProImageEditorState();
         final mockStateManager = _MockStateManager();
+        when(() => mockStateManager.activeTuneAdjustments).thenReturn(const []);
         // 4 s then 3 s; the 3 s tail is detached and its slot closed, so
         // the timeline is 4 s long afterwards.
         final head = DivineVideoClip(

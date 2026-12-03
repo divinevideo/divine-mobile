@@ -3714,6 +3714,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Beyaz dengesini kilitle",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Renkleri klipten klibe aynı tutar",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Yalnızca Otomatik ile",
+  "videoRecorderCameraSettingsLookSection": "Görünüm",
+  "videoRecorderCameraSettingsSharpenHint": "Vizörde değil, düzenleyicide görünür",
   "videoRecorderCameraSettingsViewfinderSection": "Vizör",
   "videoRecorderCameraSettingsLevelLabel": "Su terazisi",
   "videoRecorderCameraSettingsLevelHint": "Kamera düz olduğunda yeşile dönen bir çizgi gösterir",

@@ -4802,6 +4802,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Khóa cân bằng trắng",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Giữ màu sắc như nhau giữa các clip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Chỉ khi ở Tự động",
+  "videoRecorderCameraSettingsLookSection": "Phong cách",
+  "videoRecorderCameraSettingsSharpenHint": "Hiện trong trình chỉnh sửa, không hiện ở khung ngắm",
   "videoRecorderCameraSettingsViewfinderSection": "Khung ngắm",
   "videoRecorderCameraSettingsLevelLabel": "Thước cân bằng",
   "videoRecorderCameraSettingsLevelHint": "Hiện một đường kẻ chuyển sang màu xanh lá khi camera thẳng",

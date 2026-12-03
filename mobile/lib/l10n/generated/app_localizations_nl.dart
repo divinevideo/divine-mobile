@@ -9589,6 +9589,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Alleen met Automatisch';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Look';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Zichtbaar in de editor, niet in de zoeker';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfoon';
 
   @override

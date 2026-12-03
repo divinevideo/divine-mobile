@@ -22,20 +22,24 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/adjust_video_effect.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TuneAdjustmentMatrix;
+    show ProImageEditorState, TuneAdjustmentMatrix;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show CustomVideoEffect, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
@@ -358,6 +362,90 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   }
+
+  group('recorded looks', () {
+    const loop = Duration(seconds: 2);
+    const look = CaptureLook(contrast: 0.2);
+
+    ProImageEditorState editorOf(WidgetTester tester) => VideoEditorScope.of(
+      tester.element(find.byType(VideoEditorCanvas)),
+    ).editor!;
+
+    Map<String, dynamic> storedHistory(WidgetTester tester) =>
+        ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(videoEditorProvider).editorStateHistory;
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+    }
+
+    testWidgets('places the look a take opens with and stores no history', (
+      tester,
+    ) async {
+      await pumpCanvas(
+        tester,
+        loop,
+        clips: [clipOf(loop).copyWith(captureLook: look)],
+      );
+      await settle(tester);
+
+      expect(editorOf(tester).stateManager.activeTuneAdjustments, isNotEmpty);
+      // Placing is no edit: an untouched draft keeps its rendered video.
+      expect(storedHistory(tester), isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('gives a take that joins with a look its set once its entry '
+        'lands', (tester) async {
+      final first = clipOf(loop);
+      await pumpCanvas(tester, loop, clips: [first]);
+      await settle(tester);
+      final editor = editorOf(tester);
+
+      editor.addHistory(
+        meta: {
+          ...editor.stateManager.activeMeta,
+          VideoEditorConstants.clipsStateHistoryKey: [
+            first.toJson(),
+            clipOf(loop, name: 'take').copyWith(captureLook: look).toJson(),
+          ],
+        },
+      );
+      await settle(tester);
+
+      final history = editor.stateManager.stateHistory;
+      expect(history.last.tuneAdjustments.first.startTime, loop);
+      // Undo takes the take away, and its look with it.
+      expect(history.first.tuneAdjustments, isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('stores the emptied history once every edit is undone', (
+      tester,
+    ) async {
+      // Undo only lands on an entry whose clip files are found.
+      final originalPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = _OwnedPaths(tempDir.path);
+      addTearDown(() => PathProviderPlatform.instance = originalPaths);
+      await pumpCanvas(tester, loop);
+      await settle(tester);
+      final editor = editorOf(tester)
+        ..addHistory(meta: {...editorOf(tester).stateManager.activeMeta});
+      await settle(tester);
+      expect(editorHistoryHasEntries(storedHistory(tester)), isTrue);
+
+      editor.undoAction();
+      await settle(tester);
+
+      // A draft reopened now starts where the undo left it.
+      expect(storedHistory(tester), isNotEmpty);
+      expect(editorHistoryHasEntries(storedHistory(tester)), isFalse);
+      await unmount(tester);
+    });
+  });
 
   group('clip detach', () {
     testWidgets('reloads the player with the clips left on the timeline', (

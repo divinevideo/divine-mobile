@@ -1,5 +1,5 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Level, exposure, locks and white balance; fades while dragging
+// ABOUTME: Level, exposure, locks, white balance and look; fades while dragging
 
 import 'package:divine_camera/divine_camera.dart'
     show
@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 
 /// Exposure compensation the page offers in each direction, in EV. Phones
 /// accept more, but past two stops a clip is washed out or black.
@@ -21,6 +22,11 @@ const double _maxExposureOffset = 2;
 
 /// How long the page takes to fade out to the camera, and back.
 const Duration _previewFadeDuration = Duration(milliseconds: 150);
+
+/// The spacing of a section header below another section: more room above
+/// than [DivineSectionHeader.defaultPadding], so each group of controls
+/// reads as its own.
+const EdgeInsets _sectionHeaderPadding = EdgeInsets.fromLTRB(16, 40, 16, 8);
 
 /// White balance presets from warm to cold light, the order the slider runs.
 const List<DivineWhiteBalanceMode> _whiteBalanceOrder = [
@@ -32,7 +38,10 @@ const List<DivineWhiteBalanceMode> _whiteBalanceOrder = [
 ];
 
 /// The controls that preview their effect on the camera while held.
-enum _PreviewControl { exposure, whiteBalance }
+enum _PreviewControl { exposure, whiteBalance, contrast, saturation }
+
+/// The sections of the page, in the order they are listed.
+enum _Section { viewfinder, exposure, focus, whiteBalance, look, microphone }
 
 /// The camera settings page, shown over the recorder while
 /// [VideoRecorderBlocState.isCameraSettingsOpen] is true.
@@ -179,15 +188,21 @@ class _CameraSettingsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final (settings, capabilities, isLevelSupported, audioInputs) = context
-        .select(
-          (VideoRecorderBloc b) => (
-            b.state.pictureSettings,
-            b.state.pictureCapabilities,
-            b.state.isLevelSupported,
-            b.state.audioInputs,
-          ),
-        );
+    final (
+      settings,
+      capabilities,
+      isLevelSupported,
+      audioInputs,
+      offersCaptureLook,
+    ) = context.select(
+      (VideoRecorderBloc b) => (
+        b.state.pictureSettings,
+        b.state.pictureCapabilities,
+        b.state.isLevelSupported,
+        b.state.audioInputs,
+        b.state.offersCaptureLook,
+      ),
+    );
     final showsExposure =
         capabilities.isExposureOffsetSupported ||
         capabilities.isExposureLockSupported ||
@@ -195,6 +210,16 @@ class _CameraSettingsList extends StatelessWidget {
     final showsWhiteBalance =
         capabilities.isWhiteBalancePresetSupported ||
         capabilities.isWhiteBalanceLockSupported;
+    // The first section sits right under the page title and keeps the
+    // header's own spacing; the others get more room above.
+    final firstSection = [
+      if (isLevelSupported) _Section.viewfinder,
+      if (showsExposure) _Section.exposure,
+      if (capabilities.isFocusLockSupported) _Section.focus,
+      if (showsWhiteBalance) _Section.whiteBalance,
+      if (offersCaptureLook) _Section.look,
+      if (audioInputs.isNotEmpty) _Section.microphone,
+    ].firstOrNull;
 
     return ListView(
       // An explicit padding drops the list's own safe-area inset.
@@ -203,8 +228,9 @@ class _CameraSettingsList extends StatelessWidget {
         if (isLevelSupported) ...[
           _PreviewFade(
             visible: _isVisible(null),
-            child: DivineSectionHeader(
+            child: _SectionHeader(
               l10n.videoRecorderCameraSettingsViewfinderSection,
+              isFirst: firstSection == .viewfinder,
             ),
           ),
           _PreviewFade(visible: _isVisible(null), child: const _LevelTile()),
@@ -212,8 +238,9 @@ class _CameraSettingsList extends StatelessWidget {
         if (showsExposure)
           _PreviewFade(
             visible: _isVisible(null),
-            child: DivineSectionHeader(
+            child: _SectionHeader(
               l10n.videoRecorderCameraSettingsExposureSection,
+              isFirst: firstSection == .exposure,
             ),
           ),
         if (capabilities.isExposureOffsetSupported)
@@ -247,8 +274,9 @@ class _CameraSettingsList extends StatelessWidget {
         if (capabilities.isFocusLockSupported) ...[
           _PreviewFade(
             visible: _isVisible(null),
-            child: DivineSectionHeader(
+            child: _SectionHeader(
               l10n.videoRecorderCameraSettingsFocusSection,
+              isFirst: firstSection == .focus,
             ),
           ),
           _PreviewFade(
@@ -265,8 +293,9 @@ class _CameraSettingsList extends StatelessWidget {
         if (showsWhiteBalance)
           _PreviewFade(
             visible: _isVisible(null),
-            child: DivineSectionHeader(
+            child: _SectionHeader(
               l10n.videoRecorderCameraSettingsWhiteBalanceSection,
+              isFirst: firstSection == .whiteBalance,
             ),
           ),
         if (capabilities.isWhiteBalancePresetSupported)
@@ -287,11 +316,54 @@ class _CameraSettingsList extends StatelessWidget {
               capabilities: capabilities,
             ),
           ),
+        if (offersCaptureLook) ...[
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: _SectionHeader(
+              l10n.videoRecorderCameraSettingsLookSection,
+              isFirst: firstSection == .look,
+            ),
+          ),
+          _PreviewFade(
+            visible: _isVisible(.contrast),
+            child: _LookSlider(
+              kind: CaptureLook.contrastKind,
+              label: l10n.videoEditorTuneContrast,
+              identifier: SemanticIds.cameraSettingsContrastSlider,
+              previewControl: .contrast,
+              isPreviewing: previewing == .contrast,
+              onPreviewChanged: onPreviewChanged,
+            ),
+          ),
+          _PreviewFade(
+            visible: _isVisible(.saturation),
+            child: _LookSlider(
+              kind: CaptureLook.saturationKind,
+              label: l10n.videoEditorTuneSaturation,
+              identifier: SemanticIds.cameraSettingsSaturationSlider,
+              previewControl: .saturation,
+              isPreviewing: previewing == .saturation,
+              onPreviewChanged: onPreviewChanged,
+            ),
+          ),
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: _LookSlider(
+              kind: CaptureLook.sharpnessKind,
+              label: l10n.videoEditorTuneSharpen,
+              hint: l10n.videoRecorderCameraSettingsSharpenHint,
+              identifier: SemanticIds.cameraSettingsSharpnessSlider,
+              isPreviewing: false,
+              onPreviewChanged: onPreviewChanged,
+            ),
+          ),
+        ],
         if (audioInputs.isNotEmpty) ...[
           _PreviewFade(
             visible: _isVisible(null),
-            child: DivineSectionHeader(
+            child: _SectionHeader(
               l10n.videoRecorderCameraSettingsMicrophoneSection,
+              isFirst: firstSection == .microphone,
             ),
           ),
           _PreviewFade(
@@ -303,6 +375,22 @@ class _CameraSettingsList extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A section's header, with more room above than the first one gets.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title, {required this.isFirst});
+
+  final String title;
+
+  /// Whether this section comes right under the page title.
+  final bool isFirst;
+
+  @override
+  Widget build(BuildContext context) => DivineSectionHeader(
+    title,
+    padding: isFirst ? null : _sectionHeaderPadding,
+  );
 }
 
 /// Sends [settings] to the camera.
@@ -338,12 +426,17 @@ class _PreviewSliderRow extends StatelessWidget {
     required this.valueLabel,
     required this.isPreviewing,
     required this.slider,
+    this.hint,
   });
 
   final String label;
   final String valueLabel;
   final bool isPreviewing;
   final Widget slider;
+
+  /// A line under the label, for what the slider does that its effect on the
+  /// camera does not show.
+  final String? hint;
 
   @override
   Widget build(BuildContext context) {
@@ -384,6 +477,13 @@ class _PreviewSliderRow extends StatelessWidget {
                 ),
               ],
             ),
+            if (hint case final hint?)
+              Text(
+                hint,
+                style: VineTheme.bodySmallFont(
+                  color: context.vineColors.secondaryText,
+                ),
+              ),
             slider,
           ],
         ),
@@ -502,6 +602,82 @@ class _WhiteBalanceSlider extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A slider of the recorder's look, running over the range of the editor's
+/// Adjust slider of the same [kind], so the value lands in the editor as set.
+class _LookSlider extends StatelessWidget {
+  const _LookSlider({
+    required this.kind,
+    required this.label,
+    required this.identifier,
+    required this.isPreviewing,
+    required this.onPreviewChanged,
+    this.previewControl,
+    this.hint,
+  });
+
+  /// The Adjust kind this slider sets; see [CaptureLook.adjustValues].
+  final String kind;
+  final String label;
+  final String identifier;
+  final bool isPreviewing;
+  final ValueChanged<_PreviewControl?> onPreviewChanged;
+
+  /// The control the slider previews on the camera as, or null for one whose
+  /// effect only the editor shows, which leaves the page in place.
+  final _PreviewControl? previewControl;
+  final String? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.select((VideoRecorderBloc b) => b.state.captureLook);
+    final adjustment = CaptureLook.adjustmentOf(kind);
+    final value = look.valueOf(kind).clamp(adjustment.min, adjustment.max);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    String format(double value) =>
+        _formatLookValue(value * adjustment.labelMultiplier, locale);
+    final previewControl = this.previewControl;
+
+    return _PreviewSliderRow(
+      label: label,
+      valueLabel: format(value),
+      hint: hint,
+      isPreviewing: isPreviewing,
+      slider: Semantics(
+        identifier: identifier,
+        child: DivineSlider(
+          value: value,
+          min: adjustment.min,
+          max: adjustment.max,
+          divisions: adjustment.divisions,
+          semanticLabel: label,
+          semanticValue: format,
+          onChanged: (next) {
+            if (previewControl != null) onPreviewChanged(previewControl);
+            context.read<VideoRecorderBloc>().add(
+              VideoRecorderCaptureLookChanged(look.withValue(kind, next)),
+            );
+          },
+          onChangeEnd: previewControl == null
+              ? null
+              : (_) => onPreviewChanged(null),
+        ),
+      ),
+    );
+  }
+}
+
+/// Formats a look value on the editor's Adjust scale (the value times its
+/// label multiplier, rounded) with its sign in [locale]'s digits, e.g.
+/// "+20" or "−35"; zero has no sign. The Adjust bar itself shows "20" and
+/// "-35".
+String _formatLookValue(double value, String locale) {
+  final rounded = value.round();
+  final digits = NumberFormat('0', locale).format(rounded.abs());
+  if (rounded > 0) return '+$digits';
+  if (rounded < 0) return '−$digits';
+  return digits;
 }
 
 String _whiteBalanceName(BuildContext context, DivineWhiteBalanceMode mode) {

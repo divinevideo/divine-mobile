@@ -9610,6 +9610,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Gumagana lang sa Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Look';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Makikita sa editor, hindi sa viewfinder';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikropono';
 
   @override

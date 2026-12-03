@@ -4802,6 +4802,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Kunci imbangan putih",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Kekalkan warna yang sama dari klip ke klip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Hanya dengan Auto",
+  "videoRecorderCameraSettingsLookSection": "Gaya",
+  "videoRecorderCameraSettingsSharpenHint": "Kelihatan dalam penyunting, bukan dalam pemidang tilik",
   "videoRecorderCameraSettingsViewfinderSection": "Pemidang tilik",
   "videoRecorderCameraSettingsLevelLabel": "Pengukur aras",
   "videoRecorderCameraSettingsLevelHint": "Menunjukkan garisan yang bertukar hijau apabila kamera lurus",

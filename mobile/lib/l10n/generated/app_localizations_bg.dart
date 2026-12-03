@@ -9627,6 +9627,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Само с Авто';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Визия';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Вижда се в редактора, не във визьора';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Микрофон';
 
   @override

@@ -602,6 +602,7 @@ class _ClipDetachResultListener extends StatelessWidget {
     editor.setClipStateWithNewLayer(
       clips: state.clips,
       layer: layer,
+      detachedClipId: detachedClip.id,
       timelineMarkers: rebasedMarkers,
     );
   }
@@ -936,7 +937,15 @@ class _ClipsRemovedResultListener extends StatelessWidget {
     );
 
     overlayBloc.add(TimelineMarkersRebased(rebasedMarkers));
-    editor.setClipState(state.clips, timelineMarkers: rebasedMarkers);
+    final kept = {for (final clip in state.clips) clip.id};
+    editor.setClipState(
+      state.clips,
+      timelineMarkers: rebasedMarkers,
+      removedClipIds: {
+        for (final clip in result.previousClips)
+          if (!kept.contains(clip.id)) clip.id,
+      },
+    );
   }
 }
 

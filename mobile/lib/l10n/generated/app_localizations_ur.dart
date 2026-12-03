@@ -9541,6 +9541,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'صرف خودکار کے ساتھ';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'انداز';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'ویو فائنڈر میں نہیں، ایڈیٹر میں نظر آتا ہے';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'مائیکروفون';
 
   @override

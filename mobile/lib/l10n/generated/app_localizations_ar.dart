@@ -9556,6 +9556,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'يعمل مع الوضع التلقائي فقط';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'المظهر';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'يظهر في المحرّر، لا في المعاينة';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'الميكروفون';
 
   @override

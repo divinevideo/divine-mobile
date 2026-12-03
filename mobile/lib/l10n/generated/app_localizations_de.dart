@@ -9668,6 +9668,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur mit Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Look';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Zu sehen im Editor, nicht im Sucher';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

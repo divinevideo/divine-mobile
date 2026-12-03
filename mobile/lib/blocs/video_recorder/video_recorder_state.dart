@@ -105,6 +105,7 @@ class VideoRecorderBlocState extends Equatable {
     this.isCameraSettingsOpen = false,
     this.pictureSettings = const CameraPictureSettings(),
     this.pictureCapabilities = const CameraPictureCapabilities(),
+    this.captureLook = const CaptureLook(),
     this.isStartingRecording = false,
     this.isStoppingRecording = false,
     this.pendingStopAfterStart = false,
@@ -335,6 +336,14 @@ class VideoRecorderBlocState extends Equatable {
   /// Which picture settings the active camera supports.
   final CameraPictureCapabilities pictureCapabilities;
 
+  /// The contrast, saturation and sharpness set on the camera settings page.
+  ///
+  /// Kept until the recorder closes, across camera flips, lens changes and
+  /// trips to the editor or the library, since it lives here rather than on
+  /// the camera. Only the modes that [offersCaptureLook] act on it: see
+  /// [activeCaptureLook].
+  final CaptureLook captureLook;
+
   /// True while [VideoRecorderRecordingStartRequested] is in-flight (between
   /// pressing record and the camera reporting the first keyframe).
   final bool isStartingRecording;
@@ -520,10 +529,25 @@ class VideoRecorderBlocState extends Equatable {
       isDualCameraSupported &&
       !isChromaKeyActive;
 
-  /// Whether the camera settings control shows: the active camera supports
-  /// at least one picture setting, or the device can show the level.
+  /// Whether the camera settings control shows: the mode offers a look, the
+  /// active camera supports at least one picture setting, or the device can
+  /// show the level.
   bool get offersCameraSettings =>
-      pictureCapabilities.hasAny || isLevelSupported;
+      offersCaptureLook || pictureCapabilities.hasAny || isLevelSupported;
+
+  /// Whether the camera settings page offers [captureLook].
+  ///
+  /// Only modes that open the editor do: the look reaches a take as an
+  /// Adjust set the editor can change, never as processed footage.
+  bool get offersCaptureLook => recorderMode.hasVideoEditor;
+
+  /// The look the viewfinder previews and the takes recorded now carry, or
+  /// null when the mode does not offer one or it changes nothing.
+  ///
+  /// [captureLook] is kept across modes, so returning to a mode that offers
+  /// it finds the look as it was set.
+  CaptureLook? get activeCaptureLook =>
+      offersCaptureLook && !captureLook.isNeutral ? captureLook : null;
 
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
@@ -534,7 +558,8 @@ class VideoRecorderBlocState extends Equatable {
       pictureSettings.isCustomized ||
       showLevel ||
       isLowLightBoostEnabled ||
-      selectedAudioInputId != null;
+      selectedAudioInputId != null ||
+      activeCaptureLook != null;
 
   /// Whether a wall measurement is running.
   bool get isMeasuringChromaKey =>
@@ -640,6 +665,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? isCameraSettingsOpen,
     CameraPictureSettings? pictureSettings,
     CameraPictureCapabilities? pictureCapabilities,
+    CaptureLook? captureLook,
     bool? isStartingRecording,
     bool? isStoppingRecording,
     bool? pendingStopAfterStart,
@@ -728,6 +754,7 @@ class VideoRecorderBlocState extends Equatable {
       isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
       pictureSettings: pictureSettings ?? this.pictureSettings,
       pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
+      captureLook: captureLook ?? this.captureLook,
       isStartingRecording: isStartingRecording ?? this.isStartingRecording,
       isStoppingRecording: isStoppingRecording ?? this.isStoppingRecording,
       pendingStopAfterStart:
@@ -814,6 +841,7 @@ class VideoRecorderBlocState extends Equatable {
     isCameraSettingsOpen,
     pictureSettings,
     pictureCapabilities,
+    captureLook,
     isStartingRecording,
     isStoppingRecording,
     pendingStopAfterStart,

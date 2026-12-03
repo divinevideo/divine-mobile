@@ -18,6 +18,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -43,7 +44,7 @@ const _measured = ChromaKeyDetection(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  group('VideoRecorderBloc chroma key across a camera re-sync', () {
+  group('VideoRecorderBloc chroma key and look across a camera re-sync', () {
     late _MockCameraService camera;
     late _MockClipManager clipManager;
     late _MockSharedPreferences prefs;
@@ -272,6 +273,55 @@ void main() {
             reason:
                 'close() deletes a backdrop photo no clip was recorded with',
           );
+        },
+      );
+    });
+
+    group('capture look across a re-sync', () {
+      setUp(stubLiveCamera);
+
+      const look = CaptureLook(contrast: 0.2, saturation: -0.1);
+
+      test('survives a camera flip', () async {
+        final bloc = buildBloc()
+          ..add(const VideoRecorderCaptureLookChanged(look));
+        addTearDown(bloc.close);
+        await pumpEventQueue();
+
+        bloc.add(const VideoRecorderCameraSwitched());
+        await pumpEventQueue();
+
+        expect(bloc.state.isFrontCamera, isTrue);
+        expect(bloc.state.captureLook, look);
+      });
+
+      test('survives the return from the editor', () async {
+        final bloc = buildBloc()
+          ..add(const VideoRecorderCaptureLookChanged(look));
+        addTearDown(bloc.close);
+        await pumpEventQueue();
+
+        bloc.add(const VideoRecorderInitializeRequested());
+        await pumpEventQueue(times: 50);
+
+        expect(bloc.state.captureLook, look);
+      });
+
+      test(
+        'keeps the settings page open on a camera that offers only the look',
+        () async {
+          when(() => camera.refreshPictureSettings()).thenAnswer((_) async {});
+          final bloc = buildBloc()
+            ..add(const VideoRecorderCameraSettingsOpened());
+          addTearDown(bloc.close);
+          await pumpEventQueue();
+          expect(bloc.state.isCameraSettingsOpen, isTrue);
+
+          bloc.add(const VideoRecorderCameraSwitched());
+          await pumpEventQueue();
+
+          expect(bloc.state.isFrontCamera, isTrue);
+          expect(bloc.state.isCameraSettingsOpen, isTrue);
         },
       );
     });

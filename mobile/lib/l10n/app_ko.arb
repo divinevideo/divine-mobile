@@ -3260,6 +3260,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "화이트 밸런스 고정",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "클립마다 색감을 똑같이 유지해요",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "자동일 때만 사용할 수 있어요",
+  "videoRecorderCameraSettingsLookSection": "스타일",
+  "videoRecorderCameraSettingsSharpenHint": "뷰파인더가 아닌 편집기에서 보여요",
   "videoRecorderCameraSettingsViewfinderSection": "뷰파인더",
   "videoRecorderCameraSettingsLevelLabel": "수평계",
   "videoRecorderCameraSettingsLevelHint": "카메라가 수평이 되면 초록색으로 바뀌는 선을 보여줘요",

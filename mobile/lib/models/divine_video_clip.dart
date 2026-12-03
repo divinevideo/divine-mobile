@@ -20,6 +20,7 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -80,6 +81,7 @@ class DivineVideoClip {
     this.stickerRegions = const [],
     this.importedSource = false,
     this.secondaryCamera,
+    this.captureLook,
     String? sourceAuthorPubkey,
     String? sourceEventId,
     String? sourceAddressableId,
@@ -454,6 +456,21 @@ class DivineVideoClip {
   /// this clip on the timeline. A take, not a look: a split or duplicate is
   /// another clip and drops it.
   final SecondaryCameraTake? secondaryCamera;
+
+  /// The look set on the camera settings page when this clip was recorded,
+  /// or `null` when none was set or the mode offers none.
+  ///
+  /// Never baked into [video]: each editor session, and a post made without
+  /// one, turns it into an Adjust set over this clip unless the history
+  /// records the clip's look as placed, so it stays editable and the set
+  /// follows the clip on the timeline. Like [secondaryCamera] it belongs to
+  /// this take: a split or duplicate is another clip and drops it. The set
+  /// already placed keeps covering both halves of a split, and grows over a
+  /// duplicate.
+  final CaptureLook? captureLook;
+
+  /// The key [toJson] writes [captureLook] under.
+  static const captureLookJsonKey = 'captureLook';
 
   /// The files to name as this clip's sources when an edit of it is signed:
   /// [derivedFrom], or else the clip's own video file.
@@ -940,6 +957,7 @@ class DivineVideoClip {
     bool clearSourceCredits = false,
     bool? importedSource,
     SecondaryCameraTake? secondaryCamera,
+    CaptureLook? captureLook,
   }) {
     final isNewLogicalClip = id != null && id != this.id;
     final nextSourceCredits = clearSourceCredits
@@ -1045,6 +1063,7 @@ class DivineVideoClip {
       secondaryCamera: isNewLogicalClip
           ? null
           : (secondaryCamera ?? this.secondaryCamera),
+      captureLook: isNewLogicalClip ? null : (captureLook ?? this.captureLook),
       sourceCredits: nextSourceCredits,
     );
   }
@@ -1123,6 +1142,7 @@ class DivineVideoClip {
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
       if (importedSource) 'importedSource': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
+      if (captureLook case final look?) captureLookJsonKey: look.toJson(),
       if (sourceAuthorPubkey != null) 'sourceAuthorPubkey': sourceAuthorPubkey,
       if (sourceEventId != null) 'sourceEventId': sourceEventId,
       if (sourceAddressableId != null)
@@ -1337,6 +1357,7 @@ class DivineVideoClip {
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
+      captureLook: CaptureLook.fromJson(json[captureLookJsonKey]),
       sourceAuthorPubkey: json['sourceAuthorPubkey'] as String?,
       sourceEventId: json['sourceEventId'] as String?,
       sourceAddressableId: json['sourceAddressableId'] as String?,

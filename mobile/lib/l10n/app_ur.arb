@@ -4802,6 +4802,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "وائٹ بیلنس لاک کریں",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "ہر کلپ میں رنگ ایک جیسے رکھتا ہے",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "صرف خودکار کے ساتھ",
+  "videoRecorderCameraSettingsLookSection": "انداز",
+  "videoRecorderCameraSettingsSharpenHint": "ویو فائنڈر میں نہیں، ایڈیٹر میں نظر آتا ہے",
   "videoRecorderCameraSettingsViewfinderSection": "ویو فائنڈر",
   "videoRecorderCameraSettingsLevelLabel": "لیول",
   "videoRecorderCameraSettingsLevelHint": "ایک لکیر دکھاتا ہے جو کیمرہ سیدھا ہونے پر سبز ہو جاتی ہے",

@@ -14,11 +14,14 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/large_screen_orientation_provider.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_camera_preview.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
 
 class _MockVideoRecorderBloc
@@ -205,6 +208,45 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('previews the look over the picture', (tester) async {
+      const look = CaptureLook(contrast: 0.2, saturation: -0.1);
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          isCameraInitialized: true,
+          captureLook: look,
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      final filtered = tester.widget<ColorFiltered>(
+        find.ancestor(
+          of: find.byType(VideoRecorderMobilePreview),
+          matching: find.byType(ColorFiltered),
+        ),
+      );
+      expect(filtered.colorFilter, ColorFilter.matrix(look.previewMatrix!));
+    });
+
+    testWidgets('shows the plain picture where no editor follows', (
+      tester,
+    ) async {
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          isCameraInitialized: true,
+          recorderMode: VideoRecorderMode.classic,
+          captureLook: CaptureLook(contrast: 0.2),
+        ),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pump();
+
+      expect(find.byType(VideoRecorderMobilePreview), findsOneWidget);
+      expect(find.byType(ColorFiltered), findsNothing);
     });
 
     testWidgets('blurs the frozen preview while switching cameras', (

@@ -13,10 +13,12 @@ import 'package:models/models.dart' show AspectRatio, StickerData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
@@ -138,16 +140,20 @@ class DraftRenderParametersService {
   /// The second camera of a dual-camera take gets its picture-in-picture
   /// layer here when the editor never placed one: the editor places it when
   /// a session opens, and a draft posted without one, or after a session
-  /// that saved no edit, would otherwise publish without it.
+  /// that saved no edit, would otherwise publish without it. The look a clip
+  /// was recorded with gets its Adjust set here for the same reason.
   Future<CompleteParameters?> buildForDraft(DivineVideoDraft draft) async {
     // `selectedSound` counts: a sound picked in the recorder is stored on the
     // draft alone, so a draft that never entered the editor still has audio to
     // carry into the render. So does a dual-camera take, whose window only
-    // becomes a layer here.
+    // becomes a layer here, and a recorded look, which only becomes an Adjust
+    // set here.
     if (draft.editorEditingParameters.isEmpty &&
         draft.editorStateHistory.isEmpty &&
         draft.selectedSound == null &&
-        !draft.clips.any((clip) => clip.secondaryCamera != null)) {
+        !draft.clips.any(
+          (clip) => clip.secondaryCamera != null || clip.captureLook != null,
+        )) {
       return null;
     }
 
@@ -198,6 +204,19 @@ class DraftRenderParametersService {
             poster: true,
           );
 
+    // As for the windows above, the active entry's record decides.
+    final lookTunes = [
+      for (final set in captureLookTuneSets(
+        clips: draft.clips,
+        newSetId: TuneSet.newId,
+        placedClipIds: entry == null
+            ? const {}
+            : placedCaptureLookClipIdsOf(entry.meta),
+      ))
+        ...set.members,
+    ];
+    final tuneAdjustments = [...?entry?.tuneAdjustments, ...lookTunes];
+
     final capturedLayers = await _rasterizeLayers(
       layers: [...editorLayers, for (final take in takeLayers) take.layer],
       stickers: stickers,
@@ -211,7 +230,8 @@ class DraftRenderParametersService {
       'Restored draft render parameters: ${capturedLayers.length} layer(s) '
       '(${takeLayers.length} second-camera take(s) placed), '
       '${entry?.filters.length ?? 0} filter(s), '
-      '${entry?.tuneAdjustments.length ?? 0} tune adjustment(s), '
+      '${tuneAdjustments.length} tune adjustment(s) '
+      '(${lookTunes.length} from recorded looks), '
       '${audioTracks.length} audio track(s)',
       name: _logName,
       category: LogCategory.video,
@@ -220,7 +240,7 @@ class DraftRenderParametersService {
     return base.copyWith(
       capturedLayers: capturedLayers,
       filterStates: entry?.filters ?? const [],
-      tuneAdjustments: entry?.tuneAdjustments ?? const [],
+      tuneAdjustments: tuneAdjustments,
       audioTracks: audioTracks,
       blur: entry?.blur ?? base.blur,
       // The render scales and centres the captured layers against this, so it

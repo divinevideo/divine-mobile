@@ -897,6 +897,8 @@ class _TimelineClipControlsState extends State<TimelineClipControls> {
       previousClips: state.clips,
       clips: newClips,
       timelineMarkers: rebasedMarkers,
+      // The copy plays the source's footage, so its recorded look covers it.
+      copiedClipIds: {copy.id: clip.id},
     );
   }
 

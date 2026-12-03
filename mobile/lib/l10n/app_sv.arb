@@ -2725,6 +2725,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Lås vitbalans",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Håller färgerna lika från klipp till klipp",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Bara med Auto",
+  "videoRecorderCameraSettingsLookSection": "Stil",
+  "videoRecorderCameraSettingsSharpenHint": "Syns i redigeraren, inte i sökaren",
   "videoRecorderCameraSettingsViewfinderSection": "Sökare",
   "videoRecorderCameraSettingsLevelLabel": "Vattenpass",
   "videoRecorderCameraSettingsLevelHint": "Visar en linje som blir grön när kameran är rak",
