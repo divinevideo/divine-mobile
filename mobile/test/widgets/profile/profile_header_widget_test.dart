@@ -49,6 +49,7 @@ import 'package:openvine/screens/badges/badges_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/og_viner_cache_service.dart';
@@ -216,6 +217,10 @@ class _FakeCacheDao implements CacheDao {
 }
 
 class MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+
   MockAuthService({
     this.isAnonymousValue = false,
     bool hasExpiredOAuthSessionValue = false,

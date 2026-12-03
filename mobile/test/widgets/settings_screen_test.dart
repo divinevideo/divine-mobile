@@ -40,6 +40,7 @@ import 'package:openvine/screens/settings/monetization_links_settings_screen.dar
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/draft_storage_service.dart';
@@ -54,7 +55,11 @@ import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
 import '../helpers/url_launcher_test_double.dart';
 
-class _MockAuthService extends Mock implements AuthService {}
+class _MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+}
 
 class _MockBackgroundPublishBloc
     extends MockBloc<BackgroundPublishEvent, BackgroundPublishState>
