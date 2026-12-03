@@ -4558,6 +4558,30 @@ void main() {
         expect(signedSeries, series);
       });
 
+      test(
+        'refuses a series another account owns as a generic error',
+        () async {
+          // Hex digits spell HTTP statuses; the refusal must not read as one.
+          final owner = [
+            for (var seed = 2; seed < 1000; seed++) testPubkeyFromSeed(seed),
+          ].firstWhere((pubkey) => pubkey.contains('404'));
+
+          final result = await seriesService.publishVideo(
+            draft: draftIn(ExistingVideoSeries('30005:$owner:their-series')),
+          );
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (e) => e.kind,
+              'kind',
+              PublishErrorKind.generic,
+            ),
+          );
+          expect(steps, isEmpty);
+        },
+      );
+
       test('signs no series for a video outside any series', () async {
         final result = await seriesService.publishVideo(
           draft: _createTestDraft(),

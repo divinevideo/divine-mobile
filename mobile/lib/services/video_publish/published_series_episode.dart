@@ -42,7 +42,13 @@ class PublishedSeriesEpisode {
         throw StateError('A new series was not created before its episode');
       case ExistingVideoSeries(:final coordinate):
         if (_seriesAddress.firstMatch(coordinate)?[1] != pubkey) {
-          throw StateError('Series $coordinate is not by the publisher');
+          // The address stays out of the error: the publish error classifier
+          // reads digits in a message as HTTP statuses.
+          Log.warning(
+            'Series $coordinate is not by the publisher',
+            category: LogCategory.video,
+          );
+          throw StateError('The series is not by the publisher');
         }
         return coordinate;
     }
