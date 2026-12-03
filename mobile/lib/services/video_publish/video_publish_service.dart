@@ -40,6 +40,7 @@ import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -74,6 +75,7 @@ class VideoPublishService {
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
     AppendSeriesEpisode? appendToSeries,
+    CutSeriesPart? cutSeriesPart,
     PerformanceTraceMonitor? performanceMonitor,
     DraftUploadMaterializer draftMaterializer = const DraftUploadMaterializer(),
     Duration subtitlePublishTimeout = _defaultSubtitlePublishTimeout,
@@ -83,6 +85,10 @@ class VideoPublishService {
          send: onCollabVideoPublished,
        ),
        _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesParts = SeriesPartsPublish(
+         drafts: draftService,
+         cut: cutSeriesPart,
+       ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor(),
@@ -113,6 +119,9 @@ class VideoPublishService {
 
   final PublishedRoomNotification _roomNotification;
   final PublishedSeriesEpisode _seriesEpisode;
+
+  /// Publishes a 60s draft as its series, one part after the other.
+  final SeriesPartsPublish _seriesParts;
 
   /// Callback when upload progress changes.
   final OnProgressChanged onProgressChanged;
@@ -169,10 +178,16 @@ class VideoPublishService {
 
   /// Maps an upload's own 0..1 progress onto the share of the bar it owns.
   void _reportUploadProgress(String draftId, double uploadProgress) {
-    onProgressChanged(
+    _progress(
       draftId: draftId,
       progress: uploadProgress.clamp(0.0, 1.0) * _uploadProgressShare,
     );
+  }
+
+  /// Reports [progress] of [draftId], or of the series it is a part of.
+  void _progress({required String draftId, required double progress}) {
+    final shown = _seriesParts.progressOf(draftId, progress);
+    onProgressChanged(draftId: shown.draftId, progress: shown.progress);
   }
 
   /// Tracks the current background upload ID.
@@ -194,6 +209,12 @@ class VideoPublishService {
   Future<PublishResult> publishVideo({required DivineVideoDraft draft}) async {
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
+    }
+    if (draft.postsAsSeries) {
+      return _seriesParts.publish(draft, (part) {
+        _backgroundUploadId = null; // Each part uploads a file of its own.
+        return publishVideo(draft: part);
+      });
     }
     final timeline = PublishTimeline(
       draft.id,
@@ -404,7 +425,7 @@ class VideoPublishService {
             )
           : const <String>[];
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterMetadata);
+      _progress(draftId: draft.id, progress: _progressAfterMetadata);
 
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
         // No outbox to hold the signed event: the session cannot schedule
@@ -467,7 +488,7 @@ class VideoPublishService {
           textTrackLang: captionTrack != null
               ? _languageCode(captionTrack.languageTag)
               : 'en',
-          onEventSigned: () => onProgressChanged(
+          onEventSigned: () => _progress(
             draftId: draft.id,
             progress: _progressAfterSigning,
           ),
@@ -489,7 +510,7 @@ class VideoPublishService {
         );
       }
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterNostr);
+      _progress(draftId: draft.id, progress: _progressAfterNostr);
 
       if (scheduledAt != null) {
         // The publisher hands a scheduled event over before it returns true.
@@ -509,7 +530,7 @@ class VideoPublishService {
             audioReuseDegraded: audioReuseDegraded,
           ),
         );
-        onProgressChanged(draftId: draft.id, progress: 1);
+        _progress(draftId: draft.id, progress: 1);
         return result;
       }
 
@@ -531,7 +552,7 @@ class VideoPublishService {
         ),
       );
 
-      onProgressChanged(draftId: draft.id, progress: 1);
+      _progress(draftId: draft.id, progress: 1);
 
       Log.info('📝 Published successfully', category: .video);
       // Empty is as unusable as absent: it would route to `/video/` and share

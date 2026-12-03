@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart'
@@ -26,6 +27,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -786,6 +788,91 @@ void main() {
     });
   });
 
+  group('VideoPublishNotifier resumePendingPublishes', () {
+    setUpAll(() {
+      registerFallbackValue(_FakeDivineVideoDraft());
+      registerFallbackValue(
+        BackgroundPublishFailed(
+          draft: _renderedDraft(),
+          error: const PublishError(PublishErrorKind.interrupted),
+        ),
+      );
+    });
+
+    testWidgets('drops a part a series left behind and surfaces the series', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final recordingDir = Directory.systemTemp.createTempSync('resume');
+      addTearDown(() => recordingDir.deleteSync(recursive: true));
+      final recording = File('${recordingDir.path}/clip.mp4')
+        ..writeAsStringSync('video');
+      final series = _renderedDraft().copyWith(
+        id: 'publish_1',
+        clips: [
+          _renderedDraft().clips.first.copyWith(
+            video: EditorVideo.file(recording.path),
+          ),
+        ],
+        sourceDraftId: 'draft_1',
+        publishStatus: PublishStatus.publishing,
+      );
+      final leftPart = series.copyWith(
+        id: 'publish_1_part2',
+        sourceDraftId: 'publish_1',
+      );
+
+      final draftStorage = _MockDraftStorageService();
+      when(() => draftStorage.getDraftsByPublishStatuses(any())).thenAnswer(
+        (invocation) async =>
+            (invocation.positionalArguments.first as Set<PublishStatus>)
+                .contains(PublishStatus.published)
+            ? const []
+            : [series, leftPart],
+      );
+      when(() => draftStorage.deleteDraft(any())).thenAnswer((_) async {});
+      final backgroundPublishBloc = _MockBackgroundPublishBloc();
+      when(
+        () => backgroundPublishBloc.stream,
+      ).thenAnswer((_) => const Stream.empty());
+
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          draftStorageServiceProvider.overrideWithValue(draftStorage),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: BlocProvider<BackgroundPublishBloc>.value(
+            value: backgroundPublishBloc,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: SizedBox(),
+            ),
+          ),
+        ),
+      );
+
+      await container
+          .read(videoPublishProvider.notifier)
+          .resumePendingPublishes(tester.element(find.byType(SizedBox)));
+
+      verify(() => draftStorage.deleteDraft('publish_1_part2')).called(1);
+      final surfaced = verify(
+        () => backgroundPublishBloc.add(captureAny()),
+      ).captured;
+      expect(
+        surfaced.map((event) => (event as BackgroundPublishFailed).draft.id),
+        ['publish_1'],
+      );
+    });
+  });
+
   // #5203 hid Post for drafts with no cached render because publishing one
   // shipped the raw recording without its editor layers. Publish now renders
   // on demand instead, so these tests pin that the render actually happens and
@@ -1046,6 +1133,123 @@ void main() {
               ).videoSeriesNotCreated,
             ),
             findsNothing,
+          );
+        });
+      });
+
+      group('a 60s recording', () {
+        final existing = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:existing-series-d-tag',
+        );
+
+        DivineVideoDraft minuteDraft({String title = 'Plants'}) =>
+            draft().copyWith(
+              title: title,
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            );
+
+        /// Records each render as a step and stops the publish there.
+        List<String> stopAtRender(List<String> steps) {
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                steps.add('render');
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+          return steps;
+        }
+
+        testWidgets('posts into a new series named after its first part', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create ${request.name}');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, minuteDraft());
+
+          expect(steps, ['create Plants', 'render']);
+        });
+
+        testWidgets('names the series of an untitled recording', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create ${request.name}');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, minuteDraft(title: ' '));
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(steps, ['create ${l10n.videoSeriesNewSeries}', 'render']);
+        });
+
+        testWidgets('posts into the series the creator picked', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create ${request.name}');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                minuteDraft().copyWith(seriesSelection: existing),
+              );
+
+          expect(steps, ['render']);
+        });
+
+        testWidgets('renders nothing and says why while series are off', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(tester, seriesEnabled: false);
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, minuteDraft());
+          await tester.pump();
+
+          expect(steps, isEmpty);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsOneWidget,
           );
         });
       });

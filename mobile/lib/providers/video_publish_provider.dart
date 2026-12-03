@@ -63,6 +63,8 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
@@ -212,6 +214,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
       appendToSeries: ref.read(appendSeriesEpisodeProvider),
+      cutSeriesPart: const SeriesPartCutter().cut,
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
       onProgressChanged: ({required String draftId, required double progress}) {
@@ -306,6 +309,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     final backgroundPublishBloc = context.read<BackgroundPublishBloc>();
 
     for (final draft in pendingDrafts) {
+      // A part of a series lives only while it publishes. One left behind by
+      // an interrupted series goes; the series itself is surfaced, and its
+      // retry cuts the part again (#8105).
+      if (isSeriesPartDraft(draft)) {
+        await _draftService.deleteDraft(draft.id);
+        continue;
+      }
+
       // Check if video file still exists before attempting resume
       // Stop-motion drafts have no rendered video until publish, so there is
       // no file to verify here — skip the existence check for them.
@@ -566,11 +577,41 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
 
+      final createSeries = ref.read(createSeriesForPublishProvider);
+
+      // A 60s recording posts as a series of its parts: the one the creator
+      // picked, or a new one named after its first part (#8105). While
+      // series are off there is none to post its parts into.
+      if (draft.postsAsSeries) {
+        if (createSeries == null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesNotCreated;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_off',
+          );
+          return;
+        }
+        if (draft.seriesSelection == null) {
+          final title = draft.title.trim();
+          draft = draft.copyWith(
+            seriesSelection: NewVideoSeries(
+              name: title.isNotEmpty
+                  ? title
+                  : currentAppL10n(sharedPreferences).videoSeriesNewSeries,
+            ),
+            skipUpdateLastModified: true,
+          );
+        }
+      }
+
       // An episode is added to its series when it goes out, so it cannot
       // wait for a post time. Refused here, before anything renders or the
       // screen moves on, so the creator sees why (#8105). The provider is
       // null while series are off, when a kept series is not published.
-      final createSeries = ref.read(createSeriesForPublishProvider);
       if (draft.seriesSelection != null &&
           draft.scheduledAt != null &&
           createSeries != null) {

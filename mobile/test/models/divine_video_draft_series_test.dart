@@ -113,6 +113,38 @@ void main() {
           expect(copy.seriesParts, equals(parts));
         }
       });
+
+      test('round-trips how many parts are already out', () {
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ).copyWith(seriesPartsPublished: 3);
+
+        final restored = DivineVideoDraft.fromJson(draft.toJson(), '/docs');
+
+        expect(restored.seriesPartsPublished, 3);
+        expect(_draft().toJson(), isNot(contains('seriesPartsPublished')));
+      });
+
+      test('starts a duplicate with no parts out', () {
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ).copyWith(seriesPartsPublished: 3);
+
+        expect(draft.seriesPartsPublished, 3);
+        expect(draft.duplicate().seriesPartsPublished, 0);
+      });
+
+      test('clears the minute for a copy that posts as one video', () {
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+
+        final single = draft.copyWith(clearMaxOutputDuration: true);
+
+        expect(draft.postsAsSeries, isTrue);
+        expect(single.maxOutputDuration, isNull);
+        expect(single.postsAsSeries, isFalse);
+      });
     });
   });
 }

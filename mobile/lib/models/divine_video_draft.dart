@@ -83,6 +83,7 @@ class DivineVideoDraft {
     this.seriesSelection,
     this.maxOutputDuration,
     this.seriesParts = const {},
+    this.seriesPartsPublished = 0,
   });
 
   factory DivineVideoDraft.create({
@@ -324,6 +325,10 @@ class DivineVideoDraft {
         _ => null,
       },
       seriesParts: videoSeriesPartsFromJson(json['seriesParts']),
+      seriesPartsPublished: switch (json['seriesPartsPublished']) {
+        final int count when count > 0 => count,
+        _ => 0,
+      },
       customThumbnailPath: resolvePath(
         json['customThumbnailPath'] as String?,
         documentsPath,
@@ -509,6 +514,10 @@ class DivineVideoDraft {
   /// see [VideoSeriesPartDetails].
   final Map<int, VideoSeriesPartDetails> seriesParts;
 
+  /// How many parts of a draft that [postsAsSeries] are already out, so a
+  /// retry goes on with the next part instead of posting the first again.
+  final int seriesPartsPublished;
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -578,7 +587,9 @@ class DivineVideoDraft {
     bool clearCustomThumbnailPath = false,
     Object? seriesSelection = _sentinel,
     Duration? maxOutputDuration,
+    bool clearMaxOutputDuration = false,
     Map<int, VideoSeriesPartDetails>? seriesParts,
+    int? seriesPartsPublished,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -649,8 +660,11 @@ class DivineVideoDraft {
     seriesSelection: seriesSelection == _sentinel
         ? this.seriesSelection
         : seriesSelection as VideoSeriesSelection?,
-    maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+    maxOutputDuration: clearMaxOutputDuration
+        ? null
+        : (maxOutputDuration ?? this.maxOutputDuration),
     seriesParts: seriesParts ?? this.seriesParts,
+    seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
   );
 
   static const _sentinel = Object();
@@ -798,6 +812,7 @@ class DivineVideoDraft {
     if (videoSeriesPartsToJson(seriesParts) case final parts
         when parts.isNotEmpty)
       'seriesParts': parts,
+    if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);

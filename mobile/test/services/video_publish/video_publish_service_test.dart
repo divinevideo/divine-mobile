@@ -23,6 +23,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -4463,6 +4464,7 @@ void main() {
       final creator = testPubkeyFromSeed(1);
       final series = '30005:$creator:9c1d4e2a-series';
       late List<String> steps;
+      late List<Object?> titles;
       late List<(String, String)> appended;
       late VideoPublishService seriesService;
       late Object? signedSeries;
@@ -4507,6 +4509,7 @@ void main() {
           ),
         ).thenAnswer((invocation) async {
           steps.add('publish');
+          titles.add(invocation.namedArguments[#title]);
           signedSeries = invocation.namedArguments[#seriesCoordinate];
           if (!published) return false;
           final onPublished =
@@ -4526,6 +4529,7 @@ void main() {
 
       setUp(() {
         steps = [];
+        titles = [];
         appended = [];
         _setupSuccessfulPublish(
           mockAuthService: mockAuthService,
@@ -4733,6 +4737,111 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('a 60s recording', () {
+        late List<VideoSeriesPartWindow> cuts;
+        late List<({String draftId, double progress})> reports;
+        late VideoPublishService minuteService;
+
+        /// A 13 s render: two parts, the last sliver joined to the second.
+        DivineVideoDraft minuteDraft() =>
+            draftIn(ExistingVideoSeries(series)).copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                duration: const Duration(seconds: 13),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesParts: const {1: VideoSeriesPartDetails(title: 'Part two')},
+            );
+
+        setUp(() {
+          cuts = [];
+          reports = [];
+          when(
+            () => mockDraftService.getDraftById(any()),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockDraftService.deleteDraft(any()),
+          ).thenAnswer((_) async {});
+          minuteService = VideoPublishService(
+            isDmRestricted: () => false,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            onProgressChanged: ({required draftId, required progress}) =>
+                reports.add((draftId: draftId, progress: progress)),
+            appendToSeries: (seriesId, episode) async {
+              steps.add('append');
+              appended.add((seriesId, episode));
+            },
+            cutSeriesPart: (draft, window, partId) async {
+              cuts.add(window);
+              return (
+                clip: _createTestClip().copyWith(
+                  id: partId,
+                  duration: window.duration,
+                ),
+                proofManifestJson: null,
+              );
+            },
+          );
+        });
+
+        test('posts each part as an episode, appended in order', () async {
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(cuts, [
+            const VideoSeriesPartWindow(
+              start: Duration.zero,
+              end: Duration(milliseconds: 6300),
+            ),
+            const VideoSeriesPartWindow(
+              start: Duration(milliseconds: 6300),
+              end: Duration(seconds: 13),
+            ),
+          ]);
+          expect(steps, ['publish', 'append', 'publish', 'append']);
+          expect(titles, ['Test Video', 'Part two']);
+          expect(appended.map((append) => append.$1).toSet(), {
+            '$creator:9c1d4e2a-series',
+          });
+          verify(
+            () => mockDraftService.deleteDraft('test_draft_id_part1'),
+          ).called(1);
+          verify(
+            () => mockDraftService.deleteDraft('test_draft_id_part2'),
+          ).called(1);
+        });
+
+        test("fills the series' bar as its parts go out", () async {
+          await minuteService.publishVideo(draft: minuteDraft());
+
+          expect(reports.map((report) => report.draftId).toSet(), {
+            'test_draft_id',
+          });
+          final values = [for (final report in reports) report.progress];
+          expect(values, orderedEquals([...values]..sort()));
+          expect(values, contains(0.5));
+          expect(values.last, 1.0);
+        });
+
+        test('goes no further than a part that failed', () async {
+          stubPublish(published: false);
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishError>());
+          expect(steps, ['publish']);
+          expect(cuts, hasLength(1));
+        });
       });
 
       group('while series are off', () {

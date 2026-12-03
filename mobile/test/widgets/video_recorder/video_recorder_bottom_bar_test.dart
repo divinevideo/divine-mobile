@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -37,11 +39,14 @@ void main() {
       when(() => recorderBloc.state).thenReturn(const VideoRecorderBlocState());
     });
 
-    Widget buildTestWidget({bool dmRestricted = false}) {
+    Widget buildTestWidget({bool dmRestricted = false, bool seriesOn = true}) {
       return ProviderScope(
         overrides: [
           clipLibraryServiceProvider.overrideWithValue(mockClipLibrary),
           isDmRestrictedProvider.overrideWithValue(dmRestricted),
+          isFeatureEnabledProvider(
+            FeatureFlag.videoSeries,
+          ).overrideWithValue(seriesOn),
         ],
         child: BlocProvider<VideoRecorderBloc>.value(
           value: recorderBloc,
@@ -112,6 +117,50 @@ void main() {
         when(() => recorderBloc.isClosed).thenReturn(false);
 
         await tester.pumpWidget(buildTestWidget(dmRestricted: true));
+        await tester.pump();
+
+        verify(
+          () => recorderBloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+          ),
+        ).called(1);
+      });
+    });
+
+    group('60s', () {
+      List<VideoRecorderMode> offeredModes(WidgetTester tester) => tester
+          .widget<VideoRecorderModeSelectorWheel>(
+            find.byType(VideoRecorderModeSelectorWheel),
+          )
+          .modes;
+
+      testWidgets('is offered while series are on', (tester) async {
+        await tester.pumpWidget(buildTestWidget());
+
+        expect(offeredModes(tester), contains(VideoRecorderMode.sixtySeconds));
+      });
+
+      testWidgets('is left out while series are off', (tester) async {
+        await tester.pumpWidget(buildTestWidget(seriesOn: false));
+
+        expect(
+          offeredModes(tester),
+          isNot(contains(VideoRecorderMode.sixtySeconds)),
+        );
+        expect(offeredModes(tester), contains(VideoRecorderMode.together));
+      });
+
+      testWidgets('moves the recorder off it to Capture while series are off', (
+        tester,
+      ) async {
+        when(() => recorderBloc.state).thenReturn(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.sixtySeconds,
+          ),
+        );
+        when(() => recorderBloc.isClosed).thenReturn(false);
+
+        await tester.pumpWidget(buildTestWidget(seriesOn: false));
         await tester.pump();
 
         verify(

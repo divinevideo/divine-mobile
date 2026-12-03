@@ -46,6 +46,7 @@ import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/startup/upload_failure_listener.dart';
 import 'package:openvine/startup/video_dm_send_outcome_listener.dart';
@@ -276,6 +277,7 @@ VideoPublishService createBackgroundPublishService(
     onCollabVideoPublished: (roomId, address) =>
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),
+    cutSeriesPart: const SeriesPartCutter().cut,
     performanceMonitor: ref.read(performanceMonitoringServiceProvider),
     isDmRestricted: () => ref.read(isDmRestrictedProvider),
     onProgressChanged: ({required String draftId, required double progress}) {
