@@ -9635,6 +9635,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectBalloons => 'ፊኛዎች';
 
   @override
+  String get videoEditorEffectEmojiRain => 'የኢሞጂ ዝናብ';
+
+  @override
+  String get videoEditorEffectFireworks => 'ርችት';
+
+  @override
+  String get videoEditorEffectFog => 'ጭጋግ';
+
+  @override
+  String get videoEditorEffectButterflies => 'ቢራቢሮዎች';
+
+  @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
 
   @override
@@ -10174,6 +10186,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'ልስላሴ';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'ኢሞጂ';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'ተጨማሪ ኢሞጂዎች';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

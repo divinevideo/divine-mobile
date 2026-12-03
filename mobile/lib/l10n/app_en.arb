@@ -7501,6 +7501,22 @@
   "@videoEditorEffectBalloons": {
     "description": "Name of a video effect: colourful party balloons on strings swing as they rise over the picture."
   },
+  "videoEditorEffectEmojiRain": "Emoji rain",
+  "@videoEditorEffectEmojiRain": {
+    "description": "Name of a video effect: an emoji the creator picks, such as a laughing face or a pizza, falls over the picture or floats up it, many times over, like rain."
+  },
+  "videoEditorEffectFireworks": "Fireworks",
+  "@videoEditorEffectFireworks": {
+    "description": "Name of a video effect: rockets rise and burst into coloured sparks over the picture, all through the video or on the beat of the music."
+  },
+  "videoEditorEffectFog": "Fog",
+  "@videoEditorEffectFog": {
+    "description": "Name of a video effect: soft white fog drifts slowly across the picture."
+  },
+  "videoEditorEffectButterflies": "Butterflies",
+  "@videoEditorEffectButterflies": {
+    "description": "Name of a video effect: colourful butterflies flutter across the picture, flapping their wings."
+  },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
     "description": "Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look."
@@ -8228,6 +8244,14 @@
   "videoEditorEffectSettingSoftness": "Softness",
   "@videoEditorEffectSettingSoftness": {
     "description": "Slider label in the Color Splash video effect's settings: how gently the colours at the edge of the kept range fade into black and white, rather than stopping sharply."
+  },
+  "videoEditorEffectSettingEmoji": "Emoji",
+  "@videoEditorEffectSettingEmoji": {
+    "description": "Label of a row of emoji in the Emoji rain video effect's settings: which emoji rains down over the picture."
+  },
+  "videoEditorEffectSettingMoreEmoji": "More emoji",
+  "@videoEditorEffectSettingMoreEmoji": {
+    "description": "Accessibility label of the button at the end of the Emoji rain settings' row of emoji: opens the full emoji picker to pick any other emoji."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {

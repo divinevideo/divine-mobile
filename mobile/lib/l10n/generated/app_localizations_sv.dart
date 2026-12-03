@@ -9861,6 +9861,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Ballonger';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Emojiregn';
+
+  @override
+  String get videoEditorEffectFireworks => 'Fyrverkerier';
+
+  @override
+  String get videoEditorEffectFog => 'Dimma';
+
+  @override
+  String get videoEditorEffectButterflies => 'Fjärilar';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10403,6 +10415,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Mjukhet';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Emoji';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Fler emojier';
 
   @override
   String get videoEditorEffectSettingStrength => 'Styrka';

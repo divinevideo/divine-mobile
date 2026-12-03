@@ -9386,6 +9386,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectBalloons => '風船';
 
   @override
+  String get videoEditorEffectEmojiRain => '絵文字の雨';
+
+  @override
+  String get videoEditorEffectFireworks => '花火';
+
+  @override
+  String get videoEditorEffectFog => '霧';
+
+  @override
+  String get videoEditorEffectButterflies => '蝶';
+
+  @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
 
   @override
@@ -9925,6 +9937,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'ぼかし';
+
+  @override
+  String get videoEditorEffectSettingEmoji => '絵文字';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'その他の絵文字';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';

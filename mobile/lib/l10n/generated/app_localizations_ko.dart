@@ -9405,6 +9405,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectBalloons => '풍선';
 
   @override
+  String get videoEditorEffectEmojiRain => '이모지 비';
+
+  @override
+  String get videoEditorEffectFireworks => '불꽃놀이';
+
+  @override
+  String get videoEditorEffectFog => '안개';
+
+  @override
+  String get videoEditorEffectButterflies => '나비';
+
+  @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
 
   @override
@@ -9944,6 +9956,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => '부드러움';
+
+  @override
+  String get videoEditorEffectSettingEmoji => '이모지';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => '이모지 더 보기';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';

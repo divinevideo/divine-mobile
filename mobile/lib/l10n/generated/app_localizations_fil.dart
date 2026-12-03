@@ -9931,6 +9931,18 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Mga Lobo';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Ulan ng emoji';
+
+  @override
+  String get videoEditorEffectFireworks => 'Paputok';
+
+  @override
+  String get videoEditorEffectFog => 'Hamog';
+
+  @override
+  String get videoEditorEffectButterflies => 'Mga paru-paro';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
 
   @override
@@ -10474,6 +10486,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Lambot';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Emoji';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Higit pang emoji';
 
   @override
   String get videoEditorEffectSettingStrength => 'Lakas';

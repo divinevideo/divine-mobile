@@ -212,6 +212,93 @@ void main() {
     });
   });
 
+  group('particles', () {
+    test("give the fireworks, the fog and the butterflies the particles' "
+        'size, speed and wind', () {
+      for (final type in [
+        EditorEffectType.fireworks,
+        EditorEffectType.fog,
+        EditorEffectType.butterflies,
+      ]) {
+        expect(
+          effectSettingsOf(type),
+          effectSettingsOf(EditorEffectType.snow),
+          reason: type.name,
+        );
+      }
+    });
+
+    test('give the emoji rain an emoji and a direction besides, and the '
+        'very settings of the particles, so they carry over', () {
+      final settings = effectSettingsOf(EditorEffectType.emojiRain);
+
+      expect(settings.map((setting) => setting.key), [
+        EffectSettingKeys.emoji,
+        EffectSettingKeys.size,
+        EffectSettingKeys.speed,
+        EffectSettingKeys.wind,
+        EffectSettingKeys.direction,
+      ]);
+      for (final key in [
+        EffectSettingKeys.size,
+        EffectSettingKeys.speed,
+        EffectSettingKeys.wind,
+      ]) {
+        expect(
+          identical(
+            effectSettingOf(EditorEffectType.emojiRain, key),
+            effectSettingOf(EditorEffectType.snow, key),
+          ),
+          isTrue,
+          reason: key,
+        );
+      }
+      final direction =
+          effectSettingOf(
+                EditorEffectType.emojiRain,
+                EffectSettingKeys.direction,
+              )!
+              as EffectChoiceSetting;
+      expect(direction.choices.map((choice) => choice.value), [1, -1]);
+      expect(direction.defaultValue, 1);
+    });
+
+    test('start a new emoji rain at the default emoji, with the picture the '
+        'editor drew of it once it has', () {
+      expect(
+        effectSettingStartsOf(
+          EditorEffectType.emojiRain,
+        )[EffectSettingKeys.emoji],
+        {EffectEmojiSetting.textKey: EffectEmojiSetting.defaultEmoji},
+      );
+      expect(
+        effectSettingStartsOf(
+          EditorEffectType.emojiRain,
+          emojiImages: const {EffectEmojiSetting.defaultEmoji: 'bGF1Z2g='},
+        )[EffectSettingKeys.emoji],
+        {
+          EffectEmojiSetting.textKey: EffectEmojiSetting.defaultEmoji,
+          EffectEmojiSetting.imageKey: 'bGF1Z2g=',
+        },
+      );
+    });
+
+    test('keep the emoji an emoji rain stores, with its own picture', () {
+      final values = effectSettingValuesOf(
+        EditorEffectType.emojiRain,
+        const {
+          EffectSettingKeys.emoji: {'text': '🍕', 'image': 'cGl6emE='},
+        },
+        emojiImages: const {EffectEmojiSetting.defaultEmoji: 'bGF1Z2g='},
+      );
+
+      expect(values[EffectSettingKeys.emoji], {
+        'text': '🍕',
+        'image': 'cGl6emE=',
+      });
+    });
+  });
+
   group('effectSettingStartsOf', () {
     const dateStamp = DateStampDefaults(
       day: 19981224,

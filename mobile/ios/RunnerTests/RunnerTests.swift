@@ -2716,12 +2716,119 @@ final class ShaderVideoEffectTests: XCTestCase {
         }
         let difference = compare(effect, seconds: seconds, expected)
         // The GPU's sine drifts from the CPU's at large angles, which moves a
-        // few of the confetti's hard edges by a fraction of a pixel; a change
-        // to any particle's shape, place or colour moves far more.
+        // few of the hard edges of the confetti and the butterflies by a
+        // fraction of a pixel, by less than a tenth in colour; a change to any
+        // particle's shape, place or colour moves far more.
         XCTAssertLessThan(
-          difference.share, 0.002, "\(style), \(intensity), \(seconds) s, size \(scale)")
+          difference.share, 0.004, "\(style), \(intensity), \(seconds) s, size \(scale)")
       }
     }
+  }
+
+  func testFireworksBurstNoMoreThanThreeTimesASecondAndOnTheBeat() {
+    for speed in [0.25, 0.5, 1.0, 1.6, 2.0, 3.0, 4.0] {
+      for k in 0..<200 {
+        let spacing =
+          FireworksShow.burstTime(k + 1, speed: speed) - FireworksShow.burstTime(k, speed: speed)
+        XCTAssertGreaterThanOrEqual(spacing, 0.38 - 1e-9, "speed \(speed), burst \(k)")
+      }
+    }
+    // So little intensity that every launch sends up a single rocket.
+    let one = 1e-6
+    // The first burst lands 0.448 s in, so its rocket is already rising.
+    let first = FireworksShow.at(seconds: 0, speed: 1, intensity: one, beatsUs: nil)
+    XCTAssertEqual(first[0], -0.448, accuracy: 1e-9)
+    XCTAssertEqual(first[1], 0)
+    XCTAssertEqual(first[2], FireworksShow.unused)
+    // On the beat, the youngest first, at least as fast as real time.
+    let beats: [Int64] = [0, 500_000, 1_000_000]
+    let slow = FireworksShow.at(seconds: 1.2, speed: 0.5, intensity: one, beatsUs: beats)
+    for (got, want) in zip(slow.prefix(6), [0.2, 2, 0.7, 1, 1.2, 0]) {
+      XCTAssertEqual(got, want, accuracy: 1e-9)
+    }
+    XCTAssertEqual(slow[6], FireworksShow.unused)
+    let fast = FireworksShow.at(seconds: 1.2, speed: 2, intensity: one, beatsUs: beats)
+    for (got, want) in zip(fast.prefix(4), [0.4, 2, 1.4, 1]) {
+      XCTAssertEqual(got, want, accuracy: 1e-9)
+    }
+    XCTAssertEqual(fast[4], FireworksShow.unused)
+    // No more show than the shader has slots for: the youngest twelve.
+    let crowded = FireworksShow.at(
+      seconds: 1.55, speed: 1, intensity: one, beatsUs: (0..<30).map { Int64($0) * 100_000 })
+    for slot in 0..<FireworksShow.slots {
+      XCTAssertEqual(crowded[2 * slot + 1], Double(22 - slot))
+    }
+    // None at no intensity.
+    let none = FireworksShow.at(seconds: 3.2, speed: 1, intensity: 0, beatsUs: nil)
+    for slot in 0..<FireworksShow.slots {
+      XCTAssertEqual(none[2 * slot], FireworksShow.unused)
+    }
+  }
+
+  func testFireworksSendUpSalvosThatBurstTogetherAndNeverVanishMidAir() {
+    for intensity in [0, 0.25, 0.5, 0.75, 1] {
+      let rockets = (0..<1000).map { FireworksShow.rockets($0, intensity: intensity) }
+      XCTAssertTrue(rockets.allSatisfy { (1...3).contains($0) })
+      let average = Double(rockets.reduce(0, +)) / Double(rockets.count)
+      XCTAssertEqual(average, 1 + 2 * intensity, accuracy: 0.01, "intensity \(intensity)")
+    }
+    // At full intensity a launch sends three rockets up together, each with
+    // its own seed.
+    let salvo = FireworksShow.at(
+      seconds: FireworksShow.burstTime(3, speed: 1) + 0.25, speed: 1, intensity: 1, beatsUs: nil)
+    let seeds = (0..<FireworksShow.slots)
+      .filter { abs(salvo[2 * $0] - 0.25) < 1e-9 }
+      .map { salvo[2 * $0 + 1] }
+    XCTAssertEqual(seeds.sorted(), [3, 3.25, 3.5])
+    // A rocket once drawn stays drawn until it has faded, even where the
+    // launches crowd.
+    let beats = (0..<40).map { Int64($0) * 333_334 }
+    let shows: [(speed: Double, beatsUs: [Int64]?)] = [
+      (0.25, nil), (1, nil), (4, nil), (1, beats), (2.5, beats),
+    ]
+    for show in shows {
+      let pace = show.beatsUs == nil ? show.speed : max(show.speed, 1)
+      var seen: [Double: (seconds: Double, age: Double)] = [:]
+      for step in 0...600 {
+        let seconds = Double(step) * 0.02
+        let slots = FireworksShow.at(
+          seconds: seconds, speed: show.speed, intensity: 1, beatsUs: show.beatsUs)
+        var drawn: [Double: Double] = [:]
+        for slot in 0..<FireworksShow.slots where slots[2 * slot] != FireworksShow.unused {
+          drawn[slots[2 * slot + 1]] = slots[2 * slot]
+        }
+        for (seed, age) in drawn where seen[seed] == nil { seen[seed] = (seconds, age) }
+        for (seed, first) in seen
+        where first.age + (seconds - first.seconds) * pace < FireworksShow.burstLife - 1e-6 {
+          XCTAssertNotNil(drawn[seed], "speed \(show.speed), rocket \(seed) at \(seconds) s")
+        }
+      }
+    }
+  }
+
+  func testEmojiRainDrawsWhatTheAndroidShaderDraws() {
+    let picture = emojiPicture()
+    let cases:
+      [(intensity: Double, seconds: Double, scale: Double, speed: Double, wind: Double,
+        direction: Double)] = [
+        (1.0, 3.0, 1, 1, 0, 1), (0.8, 7.5, 1.6, 0.6, -0.5, -1), (1.0, 12.25, 0.7, 2.2, 0.8, 1),
+      ]
+    for (intensity, seconds, scale, speed, wind, direction) in cases {
+      let effect = EmojiRainVideoEffect(params: [
+        "intensity": intensity, "size": scale, "speed": speed, "wind": wind,
+        "direction": direction, "emoji": ["text": "🍕", "image": picture.png],
+      ])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.emojiRain(
+          px, py, picture: picture.rgba, intensity: intensity, seconds: seconds, scale: scale,
+          speed: speed, wind: wind, direction: direction)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      XCTAssertLessThan(difference.share, 0.002, "\(intensity), \(seconds) s, \(direction)")
+    }
+    // Without a picture it draws nothing at all.
+    let blank = EmojiRainVideoEffect(params: ["intensity": 1, "emoji": ["text": "🍕"]])
+    XCTAssertTrue(blank.render(frame, history: [], timeUs: 0, effectTimeUs: 0) === frame)
   }
 
   func testTiltShiftDrawsWhatTheAndroidShaderDraws() {
@@ -3526,6 +3633,8 @@ final class ShaderVideoEffectTests: XCTestCase {
         "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
       ]),
       ParticlesVideoEffect(style: .snow, params: ["intensity": 0]),
+      ParticlesVideoEffect(style: .fireworks, params: ["intensity": 0]),
+      EmojiRainVideoEffect(params: ["intensity": 0]),
       TiltShiftVideoEffect(params: ["intensity": 0]),
       SwirlVideoEffect(params: ["intensity": 0]),
       RippleVideoEffect(params: ["intensity": 0]),
@@ -4364,11 +4473,18 @@ final class ShaderVideoEffectTests: XCTestCase {
       case 12: (cell, speed, sway, density) = (0.13, 0.35, 0.09, 0.55)
       case 13: (cell, speed, sway, density) = (0.2, -0.2, 0.1, 0.45)
       case 14: (cell, speed, sway, density) = (0.3, 0.1, 0.06, 0.35)
+      case 17: (cell, speed, sway, density) = (0.22, 0.04, 0.07, 0.8)
       default: break
       }
       // How fast the cells move sideways, for the rain and petals the wind
-      // slants.
-      drift = self.style == 4 ? 0.22 : (self.style == 6 ? 0.08 : 0.0)
+      // slants, the fog's drift and the butterflies' flight.
+      switch self.style {
+      case 4: drift = 0.22
+      case 6: drift = 0.08
+      case 16: drift = 0.05
+      case 17: drift = 0.12
+      default: drift = 0
+      }
     }
   }
 
@@ -4379,6 +4495,20 @@ final class ShaderVideoEffectTests: XCTestCase {
     let s = Double(min(width, height))
     var color: [Double] = tap(px, py)
     let drift: Double = look.drift * speed + 0.3 * wind
+    if look.style == 15 {
+      // The fireworks have no cells: they burst when the effect schedules.
+      let bursts: [Double] = FireworksShow.at(
+        seconds: t, speed: speed, intensity: intensity, beatsUs: nil)
+      for slot in 0..<FireworksShow.slots {
+        color = firework(
+          color, px, py, s: s, scale: scale, wind: wind, seconds: t, age: bursts[2 * slot],
+          seed: bursts[2 * slot + 1], alpha: 1.4)
+      }
+      return color
+    }
+    if look.style == 16 {
+      return fog(color, px, py, s: s, scale: scale, seconds: t, drift: drift, thickness: intensity)
+    }
     let rise: Double = look.speed * speed
     let fallLength: Double = hypot(drift, rise)
     let fallX: Double = drift / fallLength
@@ -4415,10 +4545,258 @@ final class ShaderVideoEffectTests: XCTestCase {
         color = ember(color, dx, dy, g, alpha: alpha, seconds: t, height: height)
       case 13: color = banknote(color, dx, dy, h, g, alpha: alpha, seconds: t)
       case 14: color = balloon(color, dx, dy, g, alpha: alpha, seconds: t)
+      case 17:
+        color = butterfly(
+          color, dx, dy, h, g, alpha: alpha, seconds: t, heading: drift < 0 ? -1 : 1)
       default: color = snowflake(color, dx, dy, g, alpha: alpha)
       }
     }
     return color
+  }
+
+  /// The side of the test's emoji picture, in pixels.
+  private let emojiSide = 16
+
+  /// A square picture standing in for an emoji: a transparent edge two pixels
+  /// wide around red, green, blue and white quarters, red at the top left. Its
+  /// PNG base64-encoded, and its RGBA values, premultiplied, top row first.
+  private func emojiPicture() -> (png: String, rgba: [Double]) {
+    var bytes = [UInt8](repeating: 0, count: emojiSide * emojiSide * 4)
+    for y in 2..<(emojiSide - 2) {
+      for x in 2..<(emojiSide - 2) {
+        let top = y < emojiSide / 2
+        let left = x < emojiSide / 2
+        let color: [UInt8] =
+          top ? (left ? [255, 0, 0] : [0, 255, 0]) : (left ? [0, 0, 255] : [255, 255, 255])
+        let i = (y * emojiSide + x) * 4
+        bytes[i] = color[0]
+        bytes[i + 1] = color[1]
+        bytes[i + 2] = color[2]
+        bytes[i + 3] = 255
+      }
+    }
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    let context = CGContext(
+      data: &bytes, width: emojiSide, height: emojiSide, bitsPerComponent: 8,
+      bytesPerRow: emojiSide * 4, space: space,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let image = context.makeImage()!
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, image, nil)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    return ((data as Data).base64EncodedString(), bytes.map { Double($0) / 255 })
+  }
+
+  /// The picture at `u`, from 0 to 1 across it with y up, sampled bilinearly
+  /// and clamped to its edge as the GPU does; transparent outside it.
+  private func emojiAt(_ rgba: [Double], _ ux: Double, _ uy: Double) -> [Double] {
+    if ux < 0 || ux > 1 || uy < 0 || uy > 1 { return [0, 0, 0, 0] }
+    let side = Double(emojiSide)
+    let x: Double = ux * side - 0.5
+    let y: Double = (1 - uy) * side - 0.5
+    let x0 = Int(x.rounded(.down))
+    let y0 = Int(y.rounded(.down))
+    let fx: Double = x - Double(x0)
+    let fy: Double = y - Double(y0)
+    func texel(_ tx: Int, _ ty: Int, _ k: Int) -> Double {
+      let cx = min(max(tx, 0), emojiSide - 1)
+      let cy = min(max(ty, 0), emojiSide - 1)
+      return rgba[(cy * emojiSide + cx) * 4 + k]
+    }
+    return (0..<4).map { k in
+      let upper: Double = texel(x0, y0, k) + (texel(x0 + 1, y0, k) - texel(x0, y0, k)) * fx
+      let lower: Double =
+        texel(x0, y0 + 1, k) + (texel(x0 + 1, y0 + 1, k) - texel(x0, y0 + 1, k)) * fx
+      return upper + (lower - upper) * fy
+    }
+  }
+
+  private func emojiRain(
+    _ px: Double, _ py: Double, picture: [Double], intensity: Double, seconds t: Double,
+    scale: Double, speed: Double, wind: Double, direction: Double
+  ) -> [Double] {
+    let s = Double(min(width, height))
+    var color: [Double] = tap(px, py)
+    let drift: Double = 0.3 * wind
+    let rise: Double = (direction < 0 ? 0.09 : -0.16) * speed
+    for k in 0..<3 {
+      let layer = Double(k)
+      let depth: Double = 0.55 + 0.225 * layer
+      let cell: Double = s * 0.26 * scale * depth
+      let qx: Double = (px - drift * depth * t * s) / cell + 0.37 * layer
+      let qy: Double = (py - rise * depth * t * s) / cell
+      let idx: Double = qx.rounded(.down) + 131 * layer
+      let idy: Double = qy.rounded(.down) + 71 * layer
+      let h: [Double] = hash3(idx, idy)
+      if h[2] >= 0.9 * intensity { continue }
+      let g: [Double] = hash3(idx + 17, idy + 17)
+      let sway: Double = 0.08 * sin(t * (0.6 + 0.6 * g[0]) + 6.2832 * g[1])
+      let dx: Double = fract(qx) - (0.3 + 0.4 * h[0]) - sway
+      let dy: Double = fract(qy) - (0.3 + 0.4 * h[1])
+      let radius: Double = 0.11 + 0.03 * g[2]
+      let r = turn(dx, dy, 0.35 * sin(t * (0.8 + 0.8 * g[0]) + 6.2832 * h[1]))
+      let ux: Double = r.x / (2 * radius) + 0.5
+      let uy: Double = r.y / (2 * radius) + 0.5
+      let pixel: Double = 0.25 / (2 * radius * cell)
+      var e: [Double] = [0, 0, 0, 0]
+      for (ox, oy) in [(-pixel, -pixel), (pixel, -pixel), (-pixel, pixel), (pixel, pixel)] {
+        let tapped = emojiAt(picture, ux + ox, uy + oy)
+        for c in 0..<4 { e[c] += 0.25 * tapped[c] }
+      }
+      let alpha: Double = 0.7 + 0.3 * depth
+      for c in 0..<3 { color[c] = color[c] * (1 - e[3] * alpha) + e[c] * alpha }
+    }
+    return color
+  }
+
+  /// The pure hue `h` of the way round the colour wheel from red.
+  private func hue(_ h: Double) -> [Double] {
+    [0.0, 0.6667, 0.3333].map { clamp(abs(fract(h + $0) * 6 - 3) - 1) }
+  }
+
+  /// One firework `age` seconds after its burst: its rocket rising before,
+  /// its sparks flying out, falling and fading after.
+  private func firework(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, wind: Double,
+    seconds t: Double, age: Double, seed: Double, alpha: Double
+  ) -> [Double] {
+    if age < -FireworksShow.rocketRise || age >= FireworksShow.burstLife { return color }
+    let h: [Double] = hash3(seed, 7)
+    let k: [Double] = hash3(seed, 13)
+    let cx: Double = (0.15 + 0.7 * h[0]) * Double(width)
+    let cy: Double = (0.55 + 0.3 * h[1]) * Double(height)
+    let tint: [Double] = mix(hue(k[0]), [1, 1, 1], 0.25)
+    let second: [Double] = fract(k[2] * 7.31) > 0.5 ? mix(hue(k[1]), [1, 1, 1], 0.25) : tint
+    let w: Double = 0.004 * s * scale
+    if age < 0 {
+      let u: Double = 1 + age / FireworksShow.rocketRise
+      let lx: Double = cx + (k[2] - 0.5) * 0.25 * s
+      let ly: Double = -0.05 * s
+      let eased: Double = 1 - (1 - u) * (1 - u)
+      let hx: Double = lx + (cx - lx) * eased
+      let hy: Double = ly + (cy - ly) * eased
+      let way: Double = hypot(cx - lx, cy - ly)
+      let wx: Double = (cx - lx) / way
+      let wy: Double = (cy - ly) / way
+      let trail: Double = s * (0.02 + 0.1 * (1 - u))
+      let d: Double = segment(px, py, hx - wx * trail, hy - wy * trail, hx, hy)
+      let back: Double = clamp(((hx - px) * wx + (hy - py) * wy) / trail)
+      let flicker: Double = 0.75 + 0.25 * sin(t * 40 + seed * 3)
+      let ex: Double = px - hx
+      let ey: Double = py - hy
+      let head: Double = exp(-(ex * ex + ey * ey) / (9 * w * w))
+      let light: Double = exp(-d * d / (w * w)) * (1 - back) + head
+      return glow(color, scaled([1, 0.85, 0.6], light * flicker * alpha))
+    }
+    let spread: Double = 1 - exp(-3.2 * age)
+    let reach: Double = s * (0.15 + 0.08 * h[2]) * scale
+    let life: Double = 1 - age / FireworksShow.burstLife
+    let fade: Double = life * life
+    let qx: Double = px - cx - 0.1 * wind * age * s
+    let qy: Double = py - cy + 0.09 * scale * age * age * s
+    let streak: Double = 0.07 * s * scale
+    let bound: Double = reach + 4 * w
+    var light: [Double] = [0, 0, 0]
+    if qx * qx + qy * qy < bound * bound {
+      for j in 0..<24 {
+        let n = Double(j)
+        let r: [Double] = hash3(seed * 0.37 + 0.5, n)
+        let angle: Double = (n + 0.5 + 0.7 * (r[0] - 0.5)) * 6.2832 / 24
+        let wx: Double = cos(angle)
+        let wy: Double = sin(angle)
+        let far: Double = reach * spread * (0.65 + 0.35 * r[1])
+        let trail: Double = max(min(streak, far), 0.001)
+        let along: Double = qx * wx + qy * wy
+        let across: Double = abs(qx * wy - qy * wx)
+        let back: Double = clamp((far - along) / trail)
+        let d: Double = hypot(across, max(along - far, 0) + max(far - trail - along, 0))
+        let twinkle: Double = age > 1.1 ? 0.5 + 0.5 * sin(t * 30 + n * 2.1 + seed) : 1
+        let spark: Double = exp(-d * d / (w * w)) * (1 - 0.8 * back) * twinkle
+        let tone: [Double] = mix(r[2] > 0.5 ? second : tint, [1, 1, 1], 0.6 * (1 - back))
+        for c in 0..<3 { light[c] += tone[c] * spark }
+      }
+    }
+    let bloom: Double = min(reach, 0.2 * s)
+    let halo: Double = 0.3 * exp(-6 * age) * exp(-(qx * qx + qy * qy) / (bloom * bloom * 0.4))
+    var added: [Double] = [0, 0, 0]
+    for c in 0..<3 { added[c] = (light[c] * fade + tint[c] * halo) * alpha }
+    return glow(color, added)
+  }
+
+  /// The fog's value noise: `hash3`'s first value at each corner of the unit
+  /// grid, smoothly blended.
+  private func fogNoise(_ x: Double, _ y: Double) -> Double {
+    let ix: Double = x.rounded(.down)
+    let iy: Double = y.rounded(.down)
+    let fx: Double = x - ix
+    let fy: Double = y - iy
+    let ux: Double = fx * fx * (3 - 2 * fx)
+    let uy: Double = fy * fy * (3 - 2 * fy)
+    let a: Double = hash3(ix, iy)[0]
+    let b: Double = hash3(ix + 1, iy)[0]
+    let c: Double = hash3(ix, iy + 1)[0]
+    let e: Double = hash3(ix + 1, iy + 1)[0]
+    let bottom: Double = a + (b - a) * ux
+    let top: Double = c + (e - c) * ux
+    return bottom + (top - bottom) * uy
+  }
+
+  private func clouds(_ x: Double, _ y: Double) -> Double {
+    let first: Double = 0.5 * fogNoise(x, y)
+    let second: Double = 0.3 * fogNoise(2.03 * x + 5.2, 2.03 * y + 1.3)
+    let third: Double = 0.2 * fogNoise(4.01 * x + 1.7, 4.01 * y + 9.2)
+    return first + second + third
+  }
+
+  /// Two banks of fog drifting by, the far one slower, thicker low down.
+  private func fog(
+    _ color: [Double], _ px: Double, _ py: Double, s: Double, scale: Double, seconds t: Double,
+    drift: Double, thickness: Double
+  ) -> [Double] {
+    let unit: Double = s * 0.5 * scale
+    let qx: Double = px / unit
+    let qy: Double = py / unit
+    let shiftX: Double = drift * t * s / unit
+    let shiftY: Double = 0.01 * t * s / unit
+    let far: Double = clouds(qx - 0.6 * shiftX, qy - 0.6 * shiftY)
+    let near: Double = clouds(0.6 * (qx - shiftX) + 17, 0.6 * (qy - shiftY) + 3)
+    let low: Double = 1 - 0.45 * py / Double(height)
+    let density: Double = smoothstep(0.35, 0.8, 0.55 * far + 0.45 * near) * low
+    return mix(color, [0.85, 0.87, 0.9], 0.9 * thickness * (0.2 + 0.8 * density))
+  }
+
+  /// A butterfly with its wings beating, turned towards `heading`.
+  private func butterfly(
+    _ color: [Double], _ dx: Double, _ dy: Double, _ h: [Double], _ g: [Double], alpha: Double,
+    seconds t: Double, heading: Double
+  ) -> [Double] {
+    let bob: Double = 0.05 * sin(t * (2 + 2 * g[0]) + 6.2832 * h[1])
+    let tilt: Double = 0.7 + 0.2 * sin(t * (1.1 + g[2]) + 6.2832 * g[0])
+    let u = turn(dx, dy - bob, -heading * tilt)
+    let beat: Double = abs(cos(t * (9 + 5 * g[1]) + 6.2832 * h[0]))
+    let open: Double = 0.2 + 0.8 * beat
+    let wx: Double = abs(u.x) / open
+    let wy: Double = u.y
+    let f = turn(wx - 0.07, wy - 0.035, 0.5)
+    let fore: Double = (hypot(f.x / 0.075, f.y / 0.048) - 1) * 0.048
+    let b = turn(wx - 0.05, wy + 0.04, -0.45)
+    let hind: Double = (hypot(b.x / 0.05, b.y / 0.038) - 1) * 0.038
+    let wing: Double = min(fore, hind) * open
+    let body: Double = segment(u.x, u.y, 0, -0.06, 0, 0.065) - 0.011
+    let pick: Double = fract(g[2] * 7.31)
+    var tone: [Double] = [1, 0.55, 0.1]
+    if pick >= 0.3 { tone = [0.2, 0.55, 1] }
+    if pick >= 0.5 { tone = [1, 0.86, 0.25] }
+    if pick >= 0.7 { tone = [0.97, 0.97, 0.95] }
+    if pick >= 0.85 { tone = [1, 0.5, 0.75] }
+    let rim: Double = pick >= 0.7 && pick < 0.85 ? 0.45 : 0.08
+    tone = mix(tone, [rim, rim, rim], smoothstep(-0.018, -0.008, wing))
+    let spot: Double = hypot(wx - 0.105, wy - 0.05) - 0.012
+    tone = mix(tone, [0.98, 0.98, 0.98], 1 - smoothstep(-0.004, 0.004, spot))
+    tone = scaled(tone, 0.65 + 0.35 * beat)
+    let painted: [Double] = mix(color, tone, alpha * (1 - smoothstep(-0.012, 0.012, wing)))
+    return mix(painted, [0.12, 0.1, 0.08], alpha * (1 - smoothstep(-0.006, 0.006, body)))
   }
 
   private func sparkle(

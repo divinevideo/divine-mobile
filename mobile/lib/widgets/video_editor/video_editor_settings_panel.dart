@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
@@ -117,6 +118,7 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
     required this.resetLabel,
     required this.onReset,
     this.onShuffle,
+    this.onPickEmoji,
     this.onPickingFromPicture,
     super.key,
   });
@@ -134,6 +136,10 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
 
   /// Gives the setting stored under the key a new random arrangement.
   final ValueChanged<String>? onShuffle;
+
+  /// Sets the emoji setting stored under the key to the emoji; see
+  /// [EffectEmojiSetting].
+  final void Function(String key, String emoji)? onPickEmoji;
 
   /// Told `true` when the Pick color sheet of a colour the effect looks for
   /// in the picture opens, and `false` when it closes; see
@@ -175,6 +181,9 @@ class VideoEditorSettingsGroupCard extends StatelessWidget {
                 onShuffle: onShuffle == null
                     ? null
                     : () => onShuffle!(setting.key),
+                onPickEmoji: onPickEmoji == null
+                    ? null
+                    : (emoji) => onPickEmoji!(setting.key, emoji),
                 onPickingFromPicture: onPickingFromPicture,
               ),
             Padding(
@@ -268,6 +277,7 @@ String effectSettingLabel(
   EffectSettingLabel.darkShade => l10n.videoEditorEffectSettingDarkShade,
   EffectSettingLabel.range => l10n.videoEditorEffectSettingRange,
   EffectSettingLabel.softness => l10n.videoEditorEffectSettingSoftness,
+  EffectSettingLabel.emoji => l10n.videoEditorEffectSettingEmoji,
   EffectSettingLabel.brightness => l10n.videoEditorTuneBrightness,
   EffectSettingLabel.contrast => l10n.videoEditorTuneContrast,
   EffectSettingLabel.saturation => l10n.videoEditorTuneSaturation,
@@ -287,11 +297,12 @@ String effectSettingLabel(
 };
 
 /// The control of one [setting] at [value], as it is stored: a slider, a
-/// colour row, a switch, a row of options, a shuffle button, a date wheel or
-/// a row of ways to write a date.
+/// colour row, a switch, a row of options, a shuffle button, a date wheel, a
+/// row of ways to write a date or a row of emoji.
 ///
 /// [onChanged] gets the new value as it is stored; [onShuffle] runs when a
-/// shuffle button is tapped. [values] holds the other settings of the same
+/// shuffle button is tapped, and [onPickEmoji] gets the emoji picked in a row
+/// of emoji, whose picture the owner draws. [values] holds the other settings of the same
 /// effect, by key: a row of ways to write a date shows each with the date
 /// stored under [EffectSettingKeys.date]. [onPickingFromPicture] hears when
 /// the Pick color sheet of a colour the effect looks for in the picture opens
@@ -302,6 +313,7 @@ class VideoEditorSettingControl extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.onShuffle,
+    this.onPickEmoji,
     this.onPickingFromPicture,
     this.values = const {},
     super.key,
@@ -311,6 +323,7 @@ class VideoEditorSettingControl extends StatelessWidget {
   final Object value;
   final ValueChanged<Object> onChanged;
   final VoidCallback? onShuffle;
+  final ValueChanged<String>? onPickEmoji;
   final ValueChanged<bool>? onPickingFromPicture;
   final EffectSettingValues values;
 
@@ -414,7 +427,99 @@ class VideoEditorSettingControl extends StatelessWidget {
           ),
         ),
       ),
+      EffectEmojiSetting() => Padding(
+        padding: padding,
+        child: _EmojiControl(
+          label: label,
+          selected: EffectEmojiSetting.textOf(value),
+          onPicked: onPickEmoji,
+        ),
+      ),
     };
+  }
+}
+
+/// A labelled row of emoji to pick from, the [selected] one marked and
+/// first when it is none of [_quickPicks], and a button to the full emoji
+/// picker.
+class _EmojiControl extends StatelessWidget {
+  const _EmojiControl({
+    required this.label,
+    required this.selected,
+    required this.onPicked,
+  });
+
+  /// The emoji offered without opening the full picker.
+  static const _quickPicks = <String>[
+    EffectEmojiSetting.defaultEmoji,
+    '❤️',
+    '🎉',
+    '🔥',
+    '⭐',
+    '🍕',
+    '🌸',
+    '👻',
+  ];
+
+  final String label;
+  final String selected;
+
+  /// Gets the picked emoji; `null` disables the row.
+  final ValueChanged<String>? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final onPicked = this.onPicked;
+    Future<void> pickMore() async {
+      final picked = await FullReactionEmojiPickerSheet.show(context: context);
+      if (picked != null && picked.isNotEmpty) onPicked?.call(picked);
+    }
+
+    return Column(
+      crossAxisAlignment: .start,
+      spacing: 8,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: VineTheme.bodyMediumFont(color: colors.onSurface),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final emoji in [
+              if (!_quickPicks.contains(selected)) selected,
+              ..._quickPicks,
+            ])
+              AnimationPickerChip(
+                selected: emoji == selected,
+                onTap: onPicked == null ? null : () => onPicked(emoji),
+                semanticLabel: '$label: $emoji',
+                child: ExcludeSemantics(
+                  child: Text(
+                    emoji,
+                    maxLines: 1,
+                    style: VineTheme.titleMediumFont(color: colors.onSurface),
+                  ),
+                ),
+              ),
+            AnimationPickerChip(
+              selected: false,
+              onTap: onPicked == null ? null : pickMore,
+              semanticLabel: context.l10n.videoEditorEffectSettingMoreEmoji,
+              child: DivineIcon(
+                icon: DivineIconName.plus,
+                color: colors.secondaryText,
+                size: 20,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 

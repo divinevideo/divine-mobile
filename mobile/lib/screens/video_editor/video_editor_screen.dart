@@ -81,6 +81,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/await_push_transition.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_text_fonts.dart';
+import 'package:openvine/utils/emoji_picture.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
@@ -1623,8 +1624,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(create: (_) => VideoEditorFilterBloc()),
         BlocProvider(create: (_) => VideoEditorTuneBloc()),
         BlocProvider(
-          create: (_) =>
-              VideoEditorEffectsCubit(dateStampLayout: dateStampLayout),
+          create: (_) => VideoEditorEffectsCubit(
+            dateStampLayout: dateStampLayout,
+            drawEmoji: emojiPictureOf,
+          ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
         BlocProvider(create: (_) => VideoEditorDrawBloc()),

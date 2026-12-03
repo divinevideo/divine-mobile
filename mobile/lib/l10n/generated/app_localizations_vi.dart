@@ -9815,6 +9815,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Bóng bay';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Mưa emoji';
+
+  @override
+  String get videoEditorEffectFireworks => 'Pháo hoa';
+
+  @override
+  String get videoEditorEffectFog => 'Sương mù';
+
+  @override
+  String get videoEditorEffectButterflies => 'Bướm';
+
+  @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
 
   @override
@@ -10356,6 +10368,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Độ mềm';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Emoji';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Thêm emoji';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';

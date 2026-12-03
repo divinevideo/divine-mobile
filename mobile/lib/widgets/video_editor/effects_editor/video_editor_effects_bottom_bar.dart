@@ -1,6 +1,7 @@
 // ABOUTME: Bottom bar of the video effects editor: a category picker of
 // ABOUTME: preview tiles, each showing its effect on the first clip.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -97,9 +98,14 @@ class _EffectItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final path = thumbnailPath;
-    // The camcorder's tile stamps the date a new one starts with.
+    // The camcorder's tile stamps the date a new one starts with, and the
+    // emoji rain's rains the emoji a new one starts with, once it is drawn.
     final dateStamp = context.select(
       (VideoEditorEffectsCubit cubit) => cubit.state.dateStamp,
+    );
+    final emojiPicture = context.select(
+      (VideoEditorEffectsCubit cubit) =>
+          cubit.state.emojiImages[EffectEmojiSetting.defaultEmoji],
     );
     return VideoEditorCategoryPickerTile(
       label: videoEffectLabel(context, type),
@@ -113,11 +119,16 @@ class _EffectItem extends StatelessWidget {
           ? StutterTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
+          : type == EditorEffectType.emojiRain && emojiPicture == null
+          ? _Thumbnail(path: path)
           : switch (shaderTileOf(type, dateStamp: dateStamp)) {
               final tile? => _ShaderThumbnail(
                 path: path,
                 tile: tile,
                 texture: shaderTileTextureOf(type),
+                picture: type == EditorEffectType.emojiRain
+                    ? emojiPicture
+                    : null,
               ),
               null => VideoEffectPreview(
                 effects: [
@@ -337,14 +348,36 @@ List<double> colorSplashKeyOf(int argb) {
 }
 
 /// The defaults of the particles' size, speed and wind, as their tile shader
-/// reads them after the style, and no fade, so every particle shows in full.
-List<double> _particleDefaults(EditorEffectType type) => [
+/// reads them after the style, no fade, so every particle shows in full, and
+/// the fireworks' [bursts], none for the other particles.
+List<double> _particleDefaults(
+  EditorEffectType type, {
+  List<double> bursts = _noBursts,
+}) => [
   ..._settingDefaults(type, const [
     EffectSettingKeys.size,
     EffectSettingKeys.speed,
     EffectSettingKeys.wind,
   ]),
   1.0,
+  ...bursts,
+];
+
+/// No fireworks: each of the particles shader's twelve bursts, as its age and
+/// seed, a thousand seconds before its rocket even rises.
+const _noBursts = <double>[
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0,
+];
+
+/// The fireworks' tile: a burst just opening, one whose sparks start to fall,
+/// and a rocket on its way up, each as its age and seed, as the native
+/// `FireworksShow` hands them over.
+const _fireworksTileBursts = <double>[
+  0.35, 2, 0.9, 1, -0.3, 3, -1000, 0, //
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0,
 ];
 
 /// The cosine and sine of [degrees].
@@ -682,6 +715,37 @@ ShaderTile? shaderTileOf(
   balloonsVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 14.0, ..._particleDefaults(type)],
+  ),
+  fireworksVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [
+      1.0,
+      _particlesTileSeconds,
+      15.0,
+      ..._particleDefaults(type, bursts: _fireworksTileBursts),
+    ],
+  ),
+  fogVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 16.0, ..._particleDefaults(type)],
+  ),
+  butterfliesVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 17.0, ..._particleDefaults(type)],
+  ),
+  emojiRainVideoEffectId => (
+    asset: 'shaders/emoji_rain.frag',
+    values: [
+      1.0,
+      _particlesTileSeconds,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.speed,
+        EffectSettingKeys.wind,
+        EffectSettingKeys.direction,
+      ]),
+      1.0,
+    ],
   ),
   tiltShiftVideoEffectId => (
     asset: 'shaders/tilt_shift.frag',
@@ -1129,7 +1193,7 @@ final List<double> _dropsTileValues = () {
 
 /// The tile of an effect Divine draws itself: the thumbnail through the
 /// [tile]'s shader, which for a look or the ASCII effect also reads a
-/// [texture].
+/// [texture], and for the emoji rain its emoji's [picture].
 ///
 /// Shows the plain thumbnail where the backend has no shader image filter
 /// (Skia), as the chroma-key preview does.
@@ -1138,6 +1202,7 @@ class _ShaderThumbnail extends StatefulWidget {
     required this.path,
     required this.tile,
     this.texture,
+    this.picture,
   });
 
   final String path;
@@ -1147,6 +1212,11 @@ class _ShaderThumbnail extends StatefulWidget {
   /// or the ASCII or camcorder glyphs; `null` for the other effects.
   final String? texture;
 
+  /// The picture bound as the shader's second texture instead of [texture]:
+  /// a PNG, base64-encoded, as an emoji setting stores it (see
+  /// [EffectEmojiSetting]); `null` for the effects without one.
+  final String? picture;
+
   @override
   State<_ShaderThumbnail> createState() => _ShaderThumbnailState();
 }
@@ -1155,6 +1225,7 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   /// Each shader and each texture is read once, whichever tiles show it.
   static final _programs = <String, Future<ui.FragmentProgram>>{};
   static final _textures = <String, Future<ui.Image>>{};
+  static final _pictures = <String, Future<ui.Image>>{};
 
   ui.FragmentShader? _shader;
 
@@ -1168,7 +1239,8 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
   void didUpdateWidget(_ShaderThumbnail oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.tile.asset != widget.tile.asset ||
-        oldWidget.texture != widget.texture) {
+        oldWidget.texture != widget.texture ||
+        oldWidget.picture != widget.picture) {
       _shader?.dispose();
       _shader = null;
       _load();
@@ -1182,21 +1254,27 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
     if (!ui.ImageFilter.isShaderFilterSupported) return;
     final asset = widget.tile.asset;
     final texture = widget.texture;
+    final picture = widget.picture;
     Future<void> load() async {
       final program = await (_programs[asset] ??= ui.FragmentProgram.fromAsset(
         asset,
       ));
-      final image = texture == null
-          ? null
-          : await (_textures[texture] ??= _decodeTexture(texture));
-      if (!mounted || widget.tile.asset != asset || widget.texture != texture) {
+      final image = texture != null
+          ? await (_textures[texture] ??= _decodeTexture(texture))
+          : picture != null
+          ? await (_pictures[picture] ??= _decodePicture(picture))
+          : null;
+      if (!mounted ||
+          widget.tile.asset != asset ||
+          widget.texture != texture ||
+          widget.picture != picture) {
         return;
       }
       final shader = _configure(program.fragmentShader());
       // Sampler 0 is the thumbnail, which the engine binds. Bilinear
       // filtering interpolates red and green within a slice of a look's
-      // table, and scales the ASCII glyphs to their cells, as the native
-      // renderers do.
+      // table, and scales the ASCII glyphs to their cells and the emoji to
+      // their size, as the native renderers do.
       if (image != null) {
         shader.setImageSampler(1, image, filterQuality: ui.FilterQuality.low);
       }
@@ -1219,6 +1297,16 @@ class _ShaderThumbnailState extends State<_ShaderThumbnail> {
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  /// Decodes an emoji's [picture], a PNG, base64-encoded.
+  static Future<ui.Image> _decodePicture(String picture) async {
+    final codec = await ui.instantiateImageCodec(base64Decode(picture));
     try {
       return (await codec.getNextFrame()).image;
     } finally {
@@ -1295,6 +1383,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     embersVideoEffectId => context.l10n.videoEditorEffectEmbers,
     moneyVideoEffectId => context.l10n.videoEditorEffectMoney,
     balloonsVideoEffectId => context.l10n.videoEditorEffectBalloons,
+    fireworksVideoEffectId => context.l10n.videoEditorEffectFireworks,
+    fogVideoEffectId => context.l10n.videoEditorEffectFog,
+    butterfliesVideoEffectId => context.l10n.videoEditorEffectButterflies,
+    emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
     rippleVideoEffectId => context.l10n.videoEditorEffectRipple,
