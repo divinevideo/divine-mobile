@@ -2810,9 +2810,16 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// stay on their clips, so the next session, or a post straight from the
   /// library, places them again.
   ///
+  /// [liveClips] are the clips on the timeline as the session opens; see
+  /// `VideoEditorHistoryExtensions.placeCaptureLookTuneSets`.
+  ///
   /// Returns whether it placed any. Placing fires a history change of its
   /// own, which saves the history.
-  bool _placeCaptureLooks(VideoEditorScope scope, String documentsPath) {
+  bool _placeCaptureLooks(
+    VideoEditorScope scope,
+    String documentsPath, {
+    List<DivineVideoClip> liveClips = const [],
+  }) {
     final editor = scope.editor;
     if (!mounted ||
         editor == null ||
@@ -2824,7 +2831,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         )) {
       return false;
     }
-    final placed = editor.placeCaptureLookTuneSets(documentsPath);
+    final placed = editor.placeCaptureLookTuneSets(
+      documentsPath,
+      liveClips: liveClips,
+    );
     if (placed.isEmpty) return false;
     Log.info(
       '🎨 Placed the recorded looks of ${placed.length} clip(s) as Adjust '
@@ -2835,10 +2845,16 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     return true;
   }
 
-  /// [_placeCaptureLooks] once the documents path is known.
+  /// [_placeCaptureLooks] as the session opens, once the documents path is
+  /// known.
   Future<void> _placeCaptureLooksOnOpen(VideoEditorScope scope) async {
     final documentsPath = cachedDocumentsPath ?? await _documentsPath;
-    _placeCaptureLooks(scope, documentsPath);
+    if (!mounted) return;
+    _placeCaptureLooks(
+      scope,
+      documentsPath,
+      liveClips: ref.read(clipManagerProvider).clips,
+    );
   }
 
   /// Syncs the draw capabilities from the paint editor to the bloc.

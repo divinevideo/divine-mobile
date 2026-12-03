@@ -211,6 +211,18 @@ void main() {
       ]);
     });
 
+    test('names the members of a split-off set after it', () {
+      final followed = captureLookTuneSetsFollowingClips(
+        placed,
+        clips: [_clip('a', 2), _clip('c', 2), _clip('b', 2)],
+        newSetId: () => 'tail',
+      );
+
+      // Two members under one id would collide in the editor.
+      final ids = followed.map((tune) => tune.id).toList();
+      expect(ids.toSet(), hasLength(ids.length));
+    });
+
     test('stays put once one of its takes is split', () {
       // A split gives the pieces new ids.
       final followed = captureLookTuneSetsFollowingClips(

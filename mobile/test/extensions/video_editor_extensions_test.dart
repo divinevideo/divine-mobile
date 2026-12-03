@@ -611,6 +611,47 @@ void main() {
         expect(writtenTunes(), isNull);
       });
 
+      group('setLengthenedClipState covers a copy of its take', () {
+        void duplicate() => editor.setLengthenedClipState(
+          previousClips: [_clip('clip-1'), _clip('clip-2')],
+          clips: [_clip('clip-1'), _clip('copy'), _clip('clip-2')],
+          copiedClipIds: {'copy': 'clip-1'},
+        );
+
+        test('beside a sound that grows with the copy', () {
+          when(() => stateManager.activeMeta).thenReturn({
+            VideoEditorConstants.audioStateHistoryKey: [
+              AudioEvent(
+                id: 'sound-1',
+                pubkey: 'bundled',
+                createdAt: 0,
+                url: 'asset://sounds/loop.mp3',
+                duration: 30,
+                endTime: const Duration(seconds: 6),
+              ).toJson(),
+            ],
+          });
+
+          duplicate();
+
+          expect(writtenTunes()!.single.endTime, const Duration(seconds: 6));
+        });
+
+        test('beside a layer that grows with the copy', () {
+          when(() => editor.activeLayers).thenReturn([
+            TextLayer(
+              id: 'sticker',
+              text: '#tag',
+              endTime: const Duration(seconds: 6),
+            ),
+          ]);
+
+          duplicate();
+
+          expect(writtenTunes()!.single.endTime, const Duration(seconds: 6));
+        });
+      });
+
       test('a removed take leaves the record of placed looks', () {
         when(() => stateManager.activeMeta).thenReturn({
           VideoEditorConstants.placedCaptureLooksStateHistoryKey: [

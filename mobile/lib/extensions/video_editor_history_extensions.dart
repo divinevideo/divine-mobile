@@ -200,32 +200,57 @@ extension VideoEditorHistoryExtensions on StateManager {
   /// stays removed when the editor opens again. [newSetId] names each set,
   /// and [documentsPath] resolves the clips' files.
   ///
+  /// An entry with no clip list, which an imported history starts with,
+  /// holds the clips of the next entry that has one: undo leaves those on
+  /// the timeline there. With none after it, it holds [liveClips], the clips
+  /// on the timeline as the session opens; leave them out once the session
+  /// is open, since the camera may add takes the history has not taken yet.
+  ///
   /// Returns the ids of the clips it placed, empty when it changed nothing.
   Set<String> placeCaptureLookTuneSets({
     required String documentsPath,
     required String Function() newSetId,
+    List<DivineVideoClip> liveClips = const [],
   }) {
+    // The clip list each entry holds, its own or the next one's; null when
+    // neither it nor any entry after it has one.
+    final heldClips = List<List<Map<String, dynamic>>?>.filled(
+      stateHistory.length,
+      null,
+    );
+    List<Map<String, dynamic>>? next;
+    for (var index = stateHistory.length - 1; index >= 0; index--) {
+      final raw =
+          stateHistory[index].meta[VideoEditorConstants.clipsStateHistoryKey];
+      if (raw is List) next = raw.cast<Map<String, dynamic>>();
+      heldClips[index] = next;
+    }
+
     final placedNow = <String>{};
     for (var index = 0; index < stateHistory.length; index++) {
       final entry = stateHistory[index];
-      final raw = entry.meta[VideoEditorConstants.clipsStateHistoryKey];
-      if (raw is! List) continue;
-      final json = raw.cast<Map<String, dynamic>>();
       final placed = placedCaptureLookClipIdsOf(entry.meta);
+      final json = heldClips[index];
       // Every history change asks, so the common entry is ruled out without
       // reading its clips.
-      if (!json.any(
-        (clip) =>
-            clip[DivineVideoClip.captureLookJsonKey] != null &&
-            !placed.contains(clip['id']),
-      )) {
-        continue;
-      }
-      final sets = captureLookTuneSets(
-        clips: [
+      final List<DivineVideoClip> clips;
+      if (json != null) {
+        if (!json.any(
+          (clip) =>
+              clip[DivineVideoClip.captureLookJsonKey] != null &&
+              !placed.contains(clip['id']),
+        )) {
+          continue;
+        }
+        clips = [
           for (final clip in json)
             DivineVideoClip.fromJson(clip, documentsPath),
-        ],
+        ];
+      } else {
+        clips = liveClips;
+      }
+      final sets = captureLookTuneSets(
+        clips: clips,
         newSetId: newSetId,
         placedClipIds: placed,
       );

@@ -292,6 +292,45 @@ void main() {
         expect(manager.stateHistory.last.tuneAdjustments, isNotEmpty);
       });
 
+      group('an entry without a clip list', () {
+        // An imported history starts with one, ahead of the saved entries.
+        test('holds the clips of the next entry', () {
+          final manager = managerWith([
+            EditorStateHistory(),
+            EditorStateHistory(
+              meta: {
+                ...holding([_clip('x'), looked]),
+                placedKey: ['a'],
+              },
+            ),
+          ]);
+
+          place(manager);
+
+          // Undo back to the start keeps the look.
+          final first = manager.stateHistory.first;
+          expect(
+            first.tuneAdjustments.single.startTime,
+            const Duration(seconds: 3),
+          );
+          expect(first.meta[placedKey], ['a']);
+          expect(manager.stateHistory.last.tuneAdjustments, isEmpty);
+        });
+
+        test('holds the clips on the timeline when it is the only one', () {
+          final manager = managerWith([EditorStateHistory()]);
+
+          final placed = manager.placeCaptureLookTuneSets(
+            documentsPath: '/documents',
+            newSetId: () => 'look',
+            liveClips: [looked],
+          );
+
+          expect(placed, {'a'});
+          expect(manager.activeTuneAdjustments, isNotEmpty);
+        });
+      });
+
       test('leaves a take alone whose look the entry placed already', () {
         // The creator deleted the set this entry placed.
         final manager = managerWith([

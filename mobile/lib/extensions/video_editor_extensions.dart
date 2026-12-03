@@ -712,10 +712,14 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
   ///
   /// Returns the ids of the clips it placed.
-  Set<String> placeCaptureLookTuneSets(String documentsPath) {
+  Set<String> placeCaptureLookTuneSets(
+    String documentsPath, {
+    List<DivineVideoClip> liveClips = const [],
+  }) {
     final placed = stateManager.placeCaptureLookTuneSets(
       documentsPath: documentsPath,
       newSetId: TuneSet.newId,
+      liveClips: liveClips,
     );
     if (placed.isNotEmpty) setState(() {});
     return placed;
