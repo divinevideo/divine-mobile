@@ -32,12 +32,13 @@ class RelayBase extends Relay {
   }) : _channelFactory = channelFactory,
        _connectionConfig = connectionConfig;
 
-  /// Counts in-flight [doConnect] calls so a superseded handshake finishing
-  /// early cannot clear the guard while a replacement handshake is still
-  /// connecting and cause duplicate [onConnected] calls.
-  int _inFlightConnects = 0;
+  /// Tracks active [doConnect] calls by token so neither a superseded
+  /// handshake finishing early nor one stalled on a slow dial can corrupt
+  /// [_isConnecting] for a later connect or [forceReconnect].
+  int _nextConnectToken = 0;
+  final Set<int> _activeConnectTokens = <int>{};
 
-  bool get _isConnecting => _inFlightConnects > 0;
+  bool get _isConnecting => _activeConnectTokens.isNotEmpty;
 
   /// Whether [dispose] has run.
   ///
@@ -72,7 +73,8 @@ class RelayBase extends Relay {
     }
     _connectionIsFresh = true;
 
-    _inFlightConnects++;
+    final connectToken = ++_nextConnectToken;
+    _activeConnectTokens.add(connectToken);
     try {
       getRelayInfo(url);
       log("Connect begin: $url");
@@ -133,7 +135,7 @@ class RelayBase extends Relay {
       onError(e.toString(), reconnect: true);
       return false;
     } finally {
-      _inFlightConnects--;
+      _activeConnectTokens.remove(connectToken);
     }
   }
 
@@ -310,6 +312,7 @@ class RelayBase extends Relay {
 
   @override
   Future<void> disconnect() async {
+    _activeConnectTokens.clear();
     relayStatus.connected = ClientConnected.disconnect;
     await _connectionManager?.disconnect();
   }
@@ -352,6 +355,7 @@ class RelayBase extends Relay {
   /// connection starts unauthenticated, so the auth flag is reset the same
   /// way [Relay.connect] resets it.
   Future<bool> forceReconnect() async {
+    _activeConnectTokens.clear();
     final manager = _connectionManager;
     relayStatus.authed = false;
     if (manager == null) return connect();
@@ -361,6 +365,7 @@ class RelayBase extends Relay {
   @override
   void dispose() {
     _disposed = true;
+    _activeConnectTokens.clear();
     _stateSubscription?.cancel();
     _messageSubscription?.cancel();
     _errorSubscription?.cancel();

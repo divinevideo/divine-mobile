@@ -182,5 +182,67 @@ void main() {
         reason: 'onConnected must run exactly once for the replacement socket',
       );
     });
+
+    test('a stalled doConnect superseded by disconnect and forceReconnect '
+        'does not suppress onConnected on the replacement socket', () async {
+      final stalledGate = Completer<void>();
+      var dials = 0;
+      final gatedFactory = FakeWebSocketChannelFactory(
+        readyFutureFactory: () =>
+            ++dials == 1 ? stalledGate.future : Future<void>.value(),
+      );
+      final diagnostics = <RelayDiagnostic>[];
+      final gatedRelay =
+          RelayBase(
+            relayUrl,
+            RelayStatus(relayUrl),
+            channelFactory: gatedFactory,
+            diagnosticsSink: diagnostics.add,
+          )..saveSubscription(
+            Subscription(
+              [
+                {
+                  'kinds': [24133],
+                },
+              ],
+              (_) {},
+              id: 'inbox',
+            ),
+          );
+      addTearDown(() async {
+        await gatedRelay.disconnect();
+        gatedRelay.dispose();
+      });
+
+      final stalled = gatedRelay.connect();
+      await pumpEventQueue();
+      expect(dials, 1);
+
+      // Supersede the stalled handshake with disconnect + forceReconnect while
+      // Call 1 is still parked on stalledGate.
+      await gatedRelay.disconnect();
+      expect(await gatedRelay.forceReconnect(), isTrue);
+      await pumpEventQueue();
+
+      expect(dials, 2);
+      expect(
+        gatedFactory.lastChannel!.sentMessages,
+        hasLength(1),
+        reason:
+            'forceReconnect must run onConnected via stateStream-reconnect '
+            'even while the superseded connect() is still parked',
+      );
+      expect(
+        diagnostics.where(
+          (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+        ),
+        hasLength(1),
+      );
+
+      stalledGate.complete();
+      expect(await stalled, isFalse);
+      await pumpEventQueue();
+      expect(gatedFactory.lastChannel!.sentMessages, hasLength(1));
+    });
   });
 }
