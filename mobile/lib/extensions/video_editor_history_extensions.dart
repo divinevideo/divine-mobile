@@ -2,6 +2,7 @@ import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_image_editor/features/main_editor/services/layer_copy_manager.dart';
@@ -186,37 +187,61 @@ extension VideoEditorHistoryExtensions on StateManager {
     updateActiveItems();
   }
 
-  /// The ids of the clips whose recorded look any history entry records as
-  /// placed.
-  Set<String> get placedCaptureLookClipIds => {
-    for (final entry in stateHistory) ...placedCaptureLookClipIdsOf(entry.meta),
-  };
-
-  /// Adds [members], the Adjust sets made from the looks of the clips
-  /// [clipIds], to every history entry, and records those clips as placed in
-  /// each entry's metadata.
+  /// Places the Adjust sets of the looks clips were recorded with in each
+  /// history entry that holds those clips and does not record them as placed
+  /// yet, and records them as placed there; see [captureLookTuneSets].
   ///
-  /// Like [adoptSecondaryCameraLayers], this makes them part of the
+  /// Each entry gets the sets of its own clips, so an entry from before a
+  /// take joined gets none: undo takes a joined take away together with its
+  /// look. Like [adoptSecondaryCameraLayers], the sets are part of the
   /// session's starting state rather than an edit: undo never takes the look
-  /// away, and a session the creator has not touched is not treated as
+  /// off a take, and a session the creator has not touched is not treated as
   /// edited. Later entries inherit the record, so a set the creator removed
-  /// stays removed when the editor opens again.
-  void adoptCaptureLookTuneSets(
-    List<TuneAdjustmentMatrix> members,
-    Iterable<String> clipIds,
-  ) {
+  /// stays removed when the editor opens again. [newSetId] names each set,
+  /// and [documentsPath] resolves the clips' files.
+  ///
+  /// Returns the ids of the clips it placed, empty when it changed nothing.
+  Set<String> placeCaptureLookTuneSets({
+    required String documentsPath,
+    required String Function() newSetId,
+  }) {
+    final placedNow = <String>{};
     for (var index = 0; index < stateHistory.length; index++) {
       final entry = stateHistory[index];
+      final raw = entry.meta[VideoEditorConstants.clipsStateHistoryKey];
+      if (raw is! List) continue;
+      final json = raw.cast<Map<String, dynamic>>();
+      final placed = placedCaptureLookClipIdsOf(entry.meta);
+      // Every history change asks, so the common entry is ruled out without
+      // reading its clips.
+      if (!json.any(
+        (clip) =>
+            clip[DivineVideoClip.captureLookJsonKey] != null &&
+            !placed.contains(clip['id']),
+      )) {
+        continue;
+      }
+      final sets = captureLookTuneSets(
+        clips: [
+          for (final clip in json)
+            DivineVideoClip.fromJson(clip, documentsPath),
+        ],
+        newSetId: newSetId,
+        placedClipIds: placed,
+      );
+      if (sets.isEmpty) continue;
+      final clipIds = [for (final set in sets) ...set.clipIds];
+      placedNow.addAll(clipIds);
       replaceHistory(
         entry.copyWith(
           tuneAdjustments: [
             ...entry.tuneAdjustments,
-            for (final member in members) member.copy(),
+            for (final set in sets) ...set.members,
           ],
           meta: {
             ...entry.meta,
             VideoEditorConstants.placedCaptureLooksStateHistoryKey: {
-              ...placedCaptureLookClipIdsOf(entry.meta),
+              ...placed,
               ...clipIds,
             }.toList(),
           },
@@ -225,12 +250,23 @@ extension VideoEditorHistoryExtensions on StateManager {
         skipUpdateActiveItems: true,
       );
     }
-    updateActiveItems();
+    if (placedNow.isNotEmpty) updateActiveItems();
+    return placedNow;
   }
 }
 
+/// Whether [history], an editor history as the editor exports it, holds any
+/// entry.
+///
+/// A session without edits exports none: its only entry is the starting
+/// state, which the export leaves out.
+bool editorHistoryHasEntries(Map<String, dynamic> history) {
+  final entries = history['history'];
+  return entries is List && entries.isNotEmpty;
+}
+
 /// The ids of the clips whose look a history entry's [meta] records as
-/// placed; see [VideoEditorHistoryExtensions.adoptCaptureLookTuneSets].
+/// placed; see [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
 Set<String> placedCaptureLookClipIdsOf(Map<String, dynamic> meta) {
   final raw = meta[VideoEditorConstants.placedCaptureLooksStateHistoryKey];
   return raw is List ? raw.whereType<String>().toSet() : const {};

@@ -9073,7 +9073,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsSharpenHint =>
-      'ファインダーには出ないけど、エディタで反映されるよ';
+      'ファインダーには表示されず、エディタで反映されます';
 
   @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';

@@ -3720,9 +3720,9 @@ class VideoRecorderBloc
   /// rail, the timer setting, the take in flight, the navigation lock and the
   /// editor navigation in progress, the remote record pause, the library
   /// revision, the stop-motion session and interval loop, the chroma-key setup,
-  /// the dual-camera choice and window placement, (while initialized) the
-  /// screen flash and (while released) the picture settings carry over; flash
-  /// resets to `off` and every other field to its default.
+  /// the dual-camera choice and window placement, the look, (while
+  /// initialized) the screen flash and (while released) the picture settings
+  /// carry over; flash resets to `off` and every other field to its default.
   ///
   /// A wall measurement survives a re-sync on the same side of the phone, but
   /// not a flip to the other one: its still shows the wall behind the lens it
@@ -3789,9 +3789,12 @@ class VideoRecorderBloc
         isLowLightBoostEnabled: state.isLowLightBoostEnabled,
         audioInputs: state.audioInputs,
         selectedAudioInputId: state.selectedAudioInputId,
+        captureLook: state.captureLook,
         isCameraSettingsOpen:
             state.isCameraSettingsOpen &&
-            (_cameraService.pictureCapabilities.hasAny || _isLevelSupported),
+            (state.offersCaptureLook ||
+                _cameraService.pictureCapabilities.hasAny ||
+                _isLevelSupported),
         // The native take outlives a re-sync. Reading idle here would hide the
         // stop button and let the shutter start a second take on top of it.
         recordingState: state.recordingState,

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:loop_alignment_repository/loop_alignment_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
@@ -639,16 +640,26 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [addHistory] takes both in one entry: `newLayer` is appended to the active
   /// layers, and `meta` carries the clips. The layer is left unselected, like
   /// the sticker path's `blockSelectLayer: true`.
+  ///
+  /// [detachedClipId] is the clip that left the track for [layer]. An Adjust
+  /// set made from its recorded look drops it, since a set colours the whole
+  /// frame and would land on the footage that took the clip's place. Its
+  /// picture-in-picture layer keeps its place, beside the layer that now plays
+  /// the clip over the same stretch.
   void setClipStateWithNewLayer({
     required List<DivineVideoClip> clips,
     required Layer layer,
+    String? detachedClipId,
     List<Duration>? timelineMarkers,
   }) {
     final followed = _layersFollowing(clips);
     addHistory(
       layers: followed == null ? null : [...followed, layer],
       newLayer: followed == null ? layer : null,
-      tuneAdjustments: _tunesFollowing(clips),
+      tuneAdjustments: _tunesFollowing(
+        clips,
+        removedClipIds: {?detachedClipId},
+      ),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
     setState(() {});
@@ -685,15 +696,19 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
-  /// Places [members], the Adjust sets made from the looks of the clips
-  /// [clipIds], in the session's starting state and shows them; see
-  /// [VideoEditorHistoryExtensions.adoptCaptureLookTuneSets].
-  void placeCaptureLookTuneSets(
-    List<TuneAdjustmentMatrix> members,
-    Iterable<String> clipIds,
-  ) {
-    stateManager.adoptCaptureLookTuneSets(members, clipIds);
-    setState(() {});
+  /// Places the Adjust sets of the looks clips were recorded with in each
+  /// history entry that holds the clips and has not placed them yet, and
+  /// shows them; see
+  /// [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
+  ///
+  /// Returns the ids of the clips it placed.
+  Set<String> placeCaptureLookTuneSets(String documentsPath) {
+    final placed = stateManager.placeCaptureLookTuneSets(
+      documentsPath: documentsPath,
+      newSetId: TuneSet.newId,
+    );
+    if (placed.isNotEmpty) setState(() {});
+    return placed;
   }
 
   /// Removes the layer [layerId] and persists a clip-list change as **one**
@@ -750,8 +765,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [replacedClipIds] are clips the edit rendered into new files under the
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [removedClipIds] are clips the edit deleted; the
-  /// picture-in-picture layers and the recorded looks' Adjust sets following
-  /// them go with them.
+  /// picture-in-picture layers following them go with them, and an Adjust
+  /// set made from a recorded look drops them and goes only with its last
+  /// take.
   void setClipState(
     List<DivineVideoClip> clips, {
     bool skipUpdateHistory = false,
@@ -851,8 +867,17 @@ extension VideoEditorExtensions on ProImageEditorState {
     List<Duration>? timelineMarkers,
   }) {
     final markers = timelineMarkers ?? stateManager.timelineMarkers;
+    final placedLooks = placedCaptureLookClipIdsOf(stateManager.activeMeta);
+    final clipIds = {for (final clip in clips) clip.id};
     return {
       ...stateManager.activeMeta,
+      // A take that leaves the timeline leaves the record too, so the look
+      // of one put back, from the clip picker say, is placed again.
+      if (placedLooks.isNotEmpty)
+        VideoEditorConstants.placedCaptureLooksStateHistoryKey: [
+          for (final id in placedLooks)
+            if (clipIds.contains(id)) id,
+        ],
       VideoEditorConstants.clipsStateHistoryKey:
           serializedClips ?? clips.map((c) => c.toJson()).toList(),
       VideoEditorConstants.audioStateHistoryKey: ?serializedAudio,

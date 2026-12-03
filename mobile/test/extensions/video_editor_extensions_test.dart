@@ -610,6 +610,31 @@ void main() {
 
         expect(writtenTunes(), isNull);
       });
+
+      test('a removed take leaves the record of placed looks', () {
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.placedCaptureLooksStateHistoryKey: [
+            'clip-1',
+            'clip-2',
+          ],
+        });
+
+        editor.setClipState([_clip('clip-2')], removedClipIds: {'clip-1'});
+
+        // So its look is placed again if the take is put back.
+        final meta =
+            verify(
+                  () => editor.addHistory(
+                    layers: any(named: 'layers'),
+                    tuneAdjustments: any(named: 'tuneAdjustments'),
+                    meta: captureAny(named: 'meta'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(meta[VideoEditorConstants.placedCaptureLooksStateHistoryKey], [
+          'clip-2',
+        ]);
+      });
     });
 
     test('setClipState updates current markers when skipping history', () {

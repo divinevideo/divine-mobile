@@ -5,6 +5,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
@@ -233,57 +234,95 @@ void main() {
       });
     });
 
-    group('adoptCaptureLookTuneSets', () {
+    group('placeCaptureLookTuneSets', () {
       const placedKey = VideoEditorConstants.placedCaptureLooksStateHistoryKey;
+      final looked = _clip('a').copyWith(
+        captureLook: const CaptureLook(contrast: 0.2),
+      );
 
-      TuneAdjustmentMatrix member(String id) =>
-          TuneAdjustmentMatrix(id: id, value: 0.1, matrix: const []);
+      Map<String, dynamic> holding(List<DivineVideoClip> clips) => {
+        _clipsKey: [for (final clip in clips) clip.toJson()],
+      };
 
       StateManager managerWith(List<EditorStateHistory> entries) =>
           StateManager(onStateHistoryChange: null, activeBackgroundImage: null)
             ..stateHistory = entries
             ..historyPointer = entries.length - 1;
 
-      test('puts the set into every entry without adding one', () {
-        final manager = managerWith([
-          EditorStateHistory(),
-          EditorStateHistory(tuneAdjustments: [member('brightness')]),
-        ]);
-
-        manager.adoptCaptureLookTuneSets([member('contrast__look')], ['a']);
-
-        expect(manager.stateHistory, hasLength(2));
-        expect(manager.historyPointer, 1);
-        // Undo can no longer take the look away.
-        for (final entry in manager.stateHistory) {
-          expect(
-            entry.tuneAdjustments.map((tune) => tune.id),
-            contains('contrast__look'),
+      Set<String> place(StateManager manager) =>
+          manager.placeCaptureLookTuneSets(
+            documentsPath: '/documents',
+            newSetId: () => 'look',
           );
-        }
-        expect(manager.activeTuneAdjustments.map((tune) => tune.id), [
-          'brightness',
-          'contrast__look',
+
+      test('puts the set into the entry that holds the take', () {
+        final brightness = TuneAdjustmentMatrix(
+          id: 'brightness',
+          value: 0.1,
+          matrix: const [],
+        );
+        final manager = managerWith([
+          EditorStateHistory(
+            tuneAdjustments: [brightness],
+            meta: holding([_clip('x'), looked]),
+          ),
         ]);
+
+        expect(place(manager), {'a'});
+
+        expect(manager.stateHistory, hasLength(1));
+        final tunes = manager.activeTuneAdjustments;
+        expect(tunes.first.id, 'brightness');
+        expect(tunes.last.startTime, const Duration(seconds: 3));
+        expect(tunes.last.endTime, const Duration(seconds: 6));
+        expect(manager.activeMeta[placedKey], ['a']);
       });
 
-      test('records the clips as placed in every entry', () {
+      test('leaves out the entries from before the take joined', () {
         final manager = managerWith([
-          EditorStateHistory(),
+          EditorStateHistory(meta: holding([_clip('x')])),
+          EditorStateHistory(meta: holding([_clip('x'), looked])),
+        ]);
+
+        place(manager);
+
+        // Undo takes the take away, and its look with it.
+        expect(manager.stateHistory.first.tuneAdjustments, isEmpty);
+        expect(manager.stateHistory.first.meta[placedKey], isNull);
+        expect(manager.stateHistory.last.tuneAdjustments, isNotEmpty);
+      });
+
+      test('leaves a take alone whose look the entry placed already', () {
+        // The creator deleted the set this entry placed.
+        final manager = managerWith([
           EditorStateHistory(
-            meta: const {
+            meta: {
+              ...holding([looked]),
               placedKey: ['a'],
             },
           ),
         ]);
 
-        manager.adoptCaptureLookTuneSets([member('contrast__look')], ['b']);
+        expect(place(manager), isEmpty);
+        expect(manager.activeTuneAdjustments, isEmpty);
+      });
+    });
 
-        expect(manager.placedCaptureLookClipIds, {'a', 'b'});
-        expect(manager.stateHistory.first.meta[placedKey], ['b']);
+    group('editorHistoryHasEntries', () {
+      test('is false for a history a session without edits exports', () {
         expect(
-          manager.stateHistory.last.meta[placedKey],
-          unorderedEquals(['a', 'b']),
+          editorHistoryHasEntries({'version': '1', 'position': -1}),
+          isFalse,
+        );
+        expect(editorHistoryHasEntries(const {}), isFalse);
+      });
+
+      test('is true once the history holds an entry', () {
+        expect(
+          editorHistoryHasEntries({
+            'history': [<String, dynamic>{}],
+          }),
+          isTrue,
         );
       });
     });

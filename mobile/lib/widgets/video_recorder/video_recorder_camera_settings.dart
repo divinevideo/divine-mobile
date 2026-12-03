@@ -668,8 +668,10 @@ class _LookSlider extends StatelessWidget {
   }
 }
 
-/// Formats a look value as the editor's Adjust bar shows it, a whole number
-/// with its sign in [locale]'s digits, e.g. "+20" or "−35"; zero has no sign.
+/// Formats a look value on the editor's Adjust scale (the value times its
+/// label multiplier, rounded) with its sign in [locale]'s digits, e.g.
+/// "+20" or "−35"; zero has no sign. The Adjust bar itself shows "20" and
+/// "-35".
 String _formatLookValue(double value, String locale) {
   final rounded = value.round();
   final digits = NumberFormat('0', locale).format(rounded.abs());

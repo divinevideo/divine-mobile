@@ -325,6 +325,12 @@ void main() {
           buildWidget(recorderMode: VideoRecorderMode.classic),
         );
         await tester.pumpAndSettle();
+        // The list builds lazily, so the Look rows would be off screen.
+        await scrollUntilTappable(
+          tester,
+          find.bySemanticsIdentifier(SemanticIds.cameraSettingsResetButton),
+          100,
+        );
 
         expect(
           find.text(l10n.videoRecorderCameraSettingsLookSection.toUpperCase()),
@@ -336,7 +342,7 @@ void main() {
         );
       });
 
-      testWidgets('shows the look as the editor Adjust bar does', (
+      testWidgets('shows the look on the Adjust scale, signed', (
         tester,
       ) async {
         await tester.pumpWidget(

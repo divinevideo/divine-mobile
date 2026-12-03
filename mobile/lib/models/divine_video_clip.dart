@@ -457,16 +457,20 @@ class DivineVideoClip {
   /// another clip and drops it.
   final SecondaryCameraTake? secondaryCamera;
 
-  /// The contrast, saturation and sharpness the camera was set to when this
-  /// clip was recorded, or `null` when the camera was left as it was.
+  /// The look set on the camera settings page when this clip was recorded,
+  /// or `null` when none was set or the mode offers none.
   ///
   /// Never baked into [video]: each editor session, and a post made without
   /// one, turns it into an Adjust set over this clip unless the history
   /// records the clip's look as placed, so it stays editable and the set
-  /// follows the clip on the timeline. Like [secondaryCamera] it describes
-  /// this take, not a look: a split or duplicate is another clip and drops
-  /// it, while the set already placed keeps covering both.
+  /// follows the clip on the timeline. Like [secondaryCamera] it belongs to
+  /// this take: a split or duplicate is another clip and drops it. The set
+  /// already placed keeps covering both halves of a split, but not a
+  /// duplicate.
   final CaptureLook? captureLook;
+
+  /// The key [toJson] writes [captureLook] under.
+  static const captureLookJsonKey = 'captureLook';
 
   /// The files to name as this clip's sources when an edit of it is signed:
   /// [derivedFrom], or else the clip's own video file.
@@ -1138,7 +1142,7 @@ class DivineVideoClip {
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
       if (importedSource) 'importedSource': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
-      if (captureLook case final look?) 'captureLook': look.toJson(),
+      if (captureLook case final look?) captureLookJsonKey: look.toJson(),
       if (sourceAuthorPubkey != null) 'sourceAuthorPubkey': sourceAuthorPubkey,
       if (sourceEventId != null) 'sourceEventId': sourceEventId,
       if (sourceAddressableId != null)
@@ -1353,7 +1357,7 @@ class DivineVideoClip {
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
-      captureLook: CaptureLook.fromJson(json['captureLook']),
+      captureLook: CaptureLook.fromJson(json[captureLookJsonKey]),
       sourceAuthorPubkey: json['sourceAuthorPubkey'] as String?,
       sourceEventId: json['sourceEventId'] as String?,
       sourceAddressableId: json['sourceAddressableId'] as String?,
