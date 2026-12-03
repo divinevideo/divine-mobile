@@ -19,7 +19,6 @@ import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
-import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
@@ -35,6 +34,7 @@ import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart'
     show DraftOverlayRestoreException;
 import 'package:openvine/services/video_event_publisher.dart';
+import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
@@ -239,13 +239,9 @@ class VideoPublishService {
     try {
       // Enforce the 64 KiB budget against the canonical outbound hashtag set
       // (including Hashtag and Add Yours stickers) before render/upload/sign.
-      final stickerCredits = _stickerCreditsOf(draft);
-      final hashtags = stickerCredits.hashtagsWith(draft.hashtags);
-      if (exceedsMetadataByteLimit(
-        title: draft.title,
-        description: draft.description,
-        tags: hashtags,
-      )) {
+      final (:stickerCredits, :hashtags, :exceedsLimit) =
+          resolveDraftPublishMetadata(draft);
+      if (exceedsLimit) {
         _backgroundUploadId = null;
         return const PublishError(PublishErrorKind.metadataLimitReached);
       }
@@ -728,23 +724,6 @@ class VideoPublishService {
 
   /// `de-CH` -> `de`; text-track lang tags carry the bare language code.
   String _languageCode(String languageTag) => languageTag.split('-').first;
-
-  /// What [draft]'s stickers add to the post.
-  ///
-  /// Throws a [DraftOverlayRestoreException] when its edit history cannot be
-  /// read: the post would go out without the tags its stickers show.
-  SocialStickerCredits _stickerCreditsOf(DivineVideoDraft draft) {
-    try {
-      return draft.stickerCredits;
-    } catch (error, stackTrace) {
-      Error.throwWithStackTrace(
-        DraftOverlayRestoreException(
-          'The stickers could not be read from the edit history: $error',
-        ),
-        stackTrace,
-      );
-    }
-  }
 
   /// The people the mention stickers in [credits] name, other than the
   /// creator and the collaborators, who carry their own `p` tags.

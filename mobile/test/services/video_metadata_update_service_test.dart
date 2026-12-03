@@ -3540,7 +3540,15 @@ void main() {
               VideoMetadataUpdateError.metadataLimitReached,
             ),
           );
-          verifyNever(() => mockRelayPublisher.publish(any()));
+          verifyNever(
+            () => mockAuthService.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
         },
       );
 
@@ -3588,7 +3596,15 @@ void main() {
               VideoMetadataUpdateError.metadataLimitReached,
             ),
           );
-          verifyNever(() => mockRelayPublisher.publish(any()));
+          verifyNever(
+            () => mockAuthService.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
         },
       );
     });
