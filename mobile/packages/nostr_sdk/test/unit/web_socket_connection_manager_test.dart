@@ -1014,6 +1014,53 @@ void main() {
         }, initialTime: DateTime.utc(2000));
       });
 
+      test('connect() while self-heal is waiting in backoff supersedes it '
+          'with default retryInitialConnection=false', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(factory.createdChannels, hasLength(1));
+
+            // Remote drop at t=0 parks self-heal Loop 1 until t=100 ms.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 50));
+
+            // Explicit connect() at t=50 ms supersedes Loop 1, fails its own
+            // dial, and restarts a single self-heal Loop 2 (waking at t=150).
+            bool? second;
+            unawaited(m.connect().then((value) => second = value));
+            async.flushMicrotasks();
+            expect(second, isFalse);
+
+            // Advance to t=120 ms (past superseded Loop 1's wake at t=100 ms,
+            // before Loop 2's wake at t=150 ms): Loop 1 must exit without
+            // dialing.
+            factory.shouldFail = false;
+            async.elapse(const Duration(milliseconds: 70));
+            expect(factory.createdChannels, hasLength(1));
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // At t=150 ms, Loop 2 wakes and connects Socket 2.
+            async.elapse(const Duration(milliseconds: 50));
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(2));
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
       test('an immediate drop after self-heal reconnect does not lose its '
           'retry loop to the prior loop', () {
         fakeAsync((async) {
@@ -1763,6 +1810,59 @@ void main() {
           reason: 'a disposed manager must not open another socket',
         );
         expect(manager.state, equals(ConnectionState.disconnected));
+      });
+
+      test('reconnect() cancelled by disconnect() while close is pending opens '
+          'no socket', () async {
+        await manager.connect();
+        final closeGate = mockFactory.lastChannel!.blockClose();
+
+        // Parks inside reconnect()'s close of the old channel.
+        final reconnecting = manager.reconnect();
+        await Future<void>.delayed(Duration.zero);
+
+        await manager.disconnect();
+        closeGate.complete();
+
+        expect(await reconnecting, isFalse);
+        expect(
+          mockFactory.createdChannels,
+          hasLength(1),
+          reason: 'a reconnect cancelled by disconnect() must not dial again',
+        );
+        expect(manager.state, equals(ConnectionState.disconnected));
+      });
+
+      test('reconnect() superseded by connect() while close is pending does '
+          'not overwrite the replacement socket', () async {
+        await manager.connect();
+        final closeGate = mockFactory.lastChannel!.blockClose();
+
+        // Parks inside reconnect()'s close of Socket 1 with state disconnected.
+        final reconnecting = manager.reconnect();
+        await Future<void>.delayed(Duration.zero);
+
+        // Concurrent connect() opens Socket 2 while Socket 1 is still closing.
+        expect(await manager.connect(), isTrue);
+        expect(mockFactory.createdChannels, hasLength(2));
+        final replacement = mockFactory.lastChannel!;
+
+        closeGate.complete();
+
+        expect(await reconnecting, isFalse);
+        expect(
+          mockFactory.createdChannels,
+          hasLength(2),
+          reason: 'a superseded reconnect() must not dial a third socket',
+        );
+        expect(replacement.isClosed, isFalse);
+        expect(manager.state, equals(ConnectionState.connected));
+
+        final received = <dynamic>[];
+        manager.messageStream.listen(received.add);
+        replacement.simulateMessage('replacement alive');
+        await Future<void>.delayed(Duration.zero);
+        expect(received, equals(['replacement alive']));
       });
 
       test(

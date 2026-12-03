@@ -193,6 +193,11 @@ class WebSocketConnectionManager {
   // even when a later connect() has already allowed reconnects again.
   int _disconnectGeneration = 0;
 
+  // Monotonic counter incremented on every dial attempt, reconnect, and
+  // explicit disconnect so a reconnect() suspended in _closeChannel() can tell
+  // whether another connect/reconnect/disconnect superseded it.
+  int _dialEpoch = 0;
+
   // Unique token for the currently active background reconnect loop
   // (self-heal or retryInitialConnection). Only the loop holding this token
   // may keep retrying or clear it; disconnect(), reconnect(), an explicit
@@ -338,6 +343,7 @@ class WebSocketConnectionManager {
 
     if (limit?.isExpired ?? false) return false;
 
+    _dialEpoch++;
     _setState(ConnectionState.connecting);
 
     WebSocketChannel? channel;
@@ -560,6 +566,7 @@ class WebSocketConnectionManager {
   Future<void> disconnect() async {
     _shouldReconnect = false;
     _disconnectGeneration++;
+    _dialEpoch++;
     _activeRetryToken = null;
     _activeRetryIsInitial = false;
     _stopHeartbeat();
@@ -840,7 +847,8 @@ class WebSocketConnectionManager {
     }
 
     resetReconnection();
-    _disconnectGeneration++;
+    final generation = ++_disconnectGeneration;
+    final epoch = ++_dialEpoch;
     _activeRetryToken = null;
     _activeRetryIsInitial = false;
     _shouldReconnect = true;
@@ -853,6 +861,13 @@ class WebSocketConnectionManager {
     final closing = _closeChannel();
     _setState(ConnectionState.disconnected);
     await closing;
+    if (_disposed ||
+        !_shouldReconnect ||
+        generation != _disconnectGeneration ||
+        epoch != _dialEpoch ||
+        _state != ConnectionState.disconnected) {
+      return false;
+    }
     return _doConnect();
   }
 

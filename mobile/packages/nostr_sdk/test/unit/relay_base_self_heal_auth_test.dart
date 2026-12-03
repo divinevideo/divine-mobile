@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../support/fake_web_socket.dart';
 
@@ -388,5 +389,85 @@ void main() {
         hasLength(1),
       );
     });
+
+    test('immediate remote close during connect resumption makes doConnect '
+        'return false without onConnected', () async {
+      final readyGate = Completer<void>();
+      late _SyncCloseWebSocketChannel syncChannel;
+      final diagnostics = <RelayDiagnostic>[];
+      var droppedOnConnect = false;
+      final gatedRelay =
+          RelayBase(
+            relayUrl,
+            RelayStatus(relayUrl),
+            channelFactory: _SingleChannelFactory(
+              () => syncChannel = _SyncCloseWebSocketChannel(readyGate.future),
+            ),
+            diagnosticsSink: (diagnostic) {
+              diagnostics.add(diagnostic);
+              if (!droppedOnConnect &&
+                  diagnostic.message == 'Connected to $relayUrl') {
+                droppedOnConnect = true;
+                // Sync controller delivers onDone immediately, before
+                // RelayBase.doConnect() resumes with result == true.
+                unawaited(syncChannel.closeFromRemote());
+              }
+            },
+          )..saveSubscription(
+            Subscription(
+              [
+                {
+                  'kinds': [24133],
+                },
+              ],
+              (_) {},
+              id: 'inbox',
+            ),
+          );
+      addTearDown(() async {
+        await gatedRelay.disconnect();
+        gatedRelay.dispose();
+      });
+
+      final connecting = gatedRelay.connect();
+      await pumpEventQueue();
+      readyGate.complete();
+
+      expect(await connecting, isFalse);
+      await pumpEventQueue();
+      expect(droppedOnConnect, isTrue);
+      expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
+      expect(gatedRelay.connectionGeneration, isZero);
+      expect(
+        diagnostics.where(
+          (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+        ),
+        isEmpty,
+      );
+      expect(syncChannel.sentMessages, isEmpty);
+    });
   });
+}
+
+class _SingleChannelFactory implements WebSocketChannelFactory {
+  _SingleChannelFactory(this._create);
+
+  final WebSocketChannel Function() _create;
+
+  @override
+  WebSocketChannel create(Uri uri) => _create();
+}
+
+class _SyncCloseWebSocketChannel extends FakeWebSocketChannel {
+  _SyncCloseWebSocketChannel(Future<void> readyFuture)
+    : super(readyFuture: readyFuture);
+
+  final StreamController<dynamic> _syncStream =
+      StreamController<dynamic>.broadcast(sync: true);
+
+  @override
+  Stream<dynamic> get stream => _syncStream.stream;
+
+  @override
+  Future<void> closeFromRemote() => _syncStream.close();
 }
