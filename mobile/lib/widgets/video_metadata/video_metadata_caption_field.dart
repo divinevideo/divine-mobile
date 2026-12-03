@@ -28,6 +28,14 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
 
+  /// The caption an empty field falls back to, kept in view while it is
+  /// empty.
+  final String? hintText;
+
+  /// Takes the typed caption instead of the post's description, as for a
+  /// later part of a series.
+  final ValueChanged<String>? onChanged;
+
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
       _VideoMetadataCaptionFieldState();
@@ -151,6 +159,10 @@ class _CaptionFieldView extends ConsumerWidget {
         DivineTextField(
           controller: controller,
           labelText: context.l10n.videoMetadataDescriptionLabel,
+          hintText: hintText,
+          floatingLabelBehavior: (hintText?.isNotEmpty ?? false)
+              ? .always
+              : null,
           focusNode: focusNode,
           keyboardType: .multiline,
           textInputAction: .newline,

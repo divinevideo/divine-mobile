@@ -401,6 +401,25 @@ void main() {
       );
     });
 
+    group('ClipEditorMaxOutputDurationChanged', () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps where the export of a 60s recording stops',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<ClipEditorState>().having(
+            (s) => s.maxOutputDuration,
+            'maxOutputDuration',
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ],
+      );
+    });
+
     group('ClipEditorClipRemoved', () {
       blocTest<ClipEditorBloc, ClipEditorState>(
         'removes clip by ID',
