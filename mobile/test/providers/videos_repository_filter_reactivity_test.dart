@@ -27,6 +27,8 @@ import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
+
 class _MockVideoLocalStorage extends Mock implements VideoLocalStorage {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -79,15 +81,6 @@ class _StaticDivineHostFilterVersion extends DivineHostFilterVersion {
 }
 
 class _MockAuthService extends Mock implements AuthService {}
-
-class _TestNostrSession extends NostrSession {
-  _TestNostrSession(this._initial);
-
-  final NostrSessionReadiness _initial;
-
-  @override
-  NostrSessionReadiness build() => _initial;
-}
 
 void main() {
   setUpAll(() {
@@ -261,7 +254,7 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(mockPrefs),
             nostrServiceProvider.overrideWithValue(mockNostrClient),
             nostrSessionProvider.overrideWith(
-              () => _TestNostrSession(
+              () => FixedNostrSession(
                 NostrSessionReadiness.identityKnown(pubkey: owner),
               ),
             ),
@@ -335,7 +328,7 @@ void main() {
             nostrServiceProvider.overrideWithValue(mockNostrClient),
             authServiceProvider.overrideWithValue(auth),
             nostrSessionProvider.overrideWith(
-              () => _TestNostrSession(
+              () => FixedNostrSession(
                 NostrSessionReadiness.identityKnown(pubkey: owner),
               ),
             ),
