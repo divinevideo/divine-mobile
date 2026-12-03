@@ -67,7 +67,26 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode>((ref) {
           );
           return;
         }
-        await service.appendToSeries(seriesId, episodeCoordinate);
+        final result = await service.appendToSeries(
+          seriesId,
+          episodeCoordinate,
+        );
+        switch (result) {
+          case SeriesAppendSeriesUnavailable() ||
+              SeriesAppendInvalidEpisode() ||
+              SeriesAppendUnauthenticated():
+            // The list service logs only SeriesAppendFailed.
+            Log.warning(
+              'Episode $episodeCoordinate was not added to series $seriesId '
+              '(${result.runtimeType})',
+              category: LogCategory.video,
+            );
+          case SeriesEpisodeAppended() ||
+              SeriesEpisodeAppendedLocally() ||
+              SeriesEpisodeAlreadyInSeries() ||
+              SeriesAppendFailed():
+            break;
+        }
       });
 });
 

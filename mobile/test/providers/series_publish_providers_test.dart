@@ -10,6 +10,7 @@ import 'package:models/models.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
 
@@ -87,6 +88,66 @@ void main() {
         container.read(appendSeriesEpisodeProvider)(seriesId, episode),
         completes,
       );
+    });
+
+    group('logs an append the list service refused', () {
+      late LogCaptureService logCapture;
+
+      setUp(() async {
+        logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+        addTearDown(logCapture.clearAllLogs);
+      });
+
+      List<LogEntry> refusals() => logCapture
+          .getRecentLogs()
+          .where((entry) => entry.message.startsWith('Episode $episode'))
+          .toList();
+
+      for (final (refusal, label) in [
+        (const SeriesAppendSeriesUnavailable(), 'series unavailable'),
+        (const SeriesAppendInvalidEpisode(), 'invalid episode'),
+        (const SeriesAppendUnauthenticated(), 'signed out'),
+      ]) {
+        test('when the result is $label', () async {
+          when(
+            () => service.appendToSeries(any(), any()),
+          ).thenAnswer((_) async => refusal);
+          final container = containerWith(_ListsState(service));
+
+          await container.read(appendSeriesEpisodeProvider)(seriesId, episode);
+
+          final logged = refusals();
+          expect(logged, hasLength(1));
+          expect(logged.single.level, equals(LogLevel.warning));
+          expect(
+            logged.single.message,
+            equals(
+              'Episode $episode was not added to series $seriesId '
+              '(${refusal.runtimeType})',
+            ),
+          );
+        });
+      }
+
+      test('not when the episode was appended', () async {
+        final series = CuratedList(
+          id: 'series-d-tag',
+          name: 'Kitchen',
+          pubkey: creator,
+          videoEventIds: [episode],
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        when(
+          () => service.appendToSeries(any(), any()),
+        ).thenAnswer((_) async => SeriesEpisodeAppended(series));
+        final container = containerWith(_ListsState(service));
+
+        await container.read(appendSeriesEpisodeProvider)(seriesId, episode);
+
+        expect(refusals(), isEmpty);
+      });
     });
   });
 }
