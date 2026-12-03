@@ -193,6 +193,12 @@ class VideoPublishService {
     );
   }
 
+  /// Reports [progress] of [draftId], or of the series it is a part of.
+  void _progress({required String draftId, required double progress}) {
+    final shown = _seriesParts.progressOf(draftId, progress);
+    onProgressChanged(draftId: shown.draftId, progress: shown.progress);
+  }
+
   /// Tracks the current background upload ID.
   String? _backgroundUploadId;
 
