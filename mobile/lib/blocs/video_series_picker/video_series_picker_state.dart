@@ -8,10 +8,12 @@ import 'package:openvine/models/video_series_selection.dart';
 
 /// Whether the creator's series can be offered.
 enum VideoSeriesPickerStatus {
-  /// The creator's series are listed in [VideoSeriesPickerState.series].
+  /// The account's lists are followed, and
+  /// [VideoSeriesPickerState.series] lists the creator's series among them:
+  /// none while they load, or if they failed to load.
   ready,
 
-  /// The account's lists are not loaded, so no series can be offered.
+  /// No account or list service, so no series can be offered.
   unavailable,
 }
 

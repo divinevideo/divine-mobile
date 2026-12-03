@@ -116,6 +116,38 @@ void main() {
         expect(cubit.state.series, isEmpty);
       });
 
+      test('offers nothing from lists that failed to load', () {
+        lists = [list('mine')];
+        when(
+          () => service.initializationError,
+        ).thenReturn(StateError('lists unreadable'));
+
+        final cubit = VideoSeriesPickerCubit(
+          service: service,
+          ownerPubkey: owner,
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.series, isEmpty);
+      });
+
+      test('clears the series when the lists fail to load', () {
+        lists = [list('mine')];
+        final cubit = VideoSeriesPickerCubit(
+          service: service,
+          ownerPubkey: owner,
+        );
+        addTearDown(cubit.close);
+        expect(cubit.state.series.map((list) => list.id), ['mine']);
+
+        when(
+          () => service.initializationError,
+        ).thenReturn(StateError('lists unreadable'));
+        listener!();
+
+        expect(cubit.state.series, isEmpty);
+      });
+
       test('offers nothing without the account lists', () {
         final cubit = VideoSeriesPickerCubit(service: null, ownerPubkey: owner);
         addTearDown(cubit.close);

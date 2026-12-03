@@ -43,7 +43,11 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
     String? owner,
   ) {
     if (service == null || owner == null || owner.isEmpty) return const [];
-    if (!service.isCurrentSession) return const [];
+    // Lists that failed to load are not offered: a post into one of them
+    // would be tagged into a series the append can never reach.
+    if (!service.isCurrentSession || service.initializationError != null) {
+      return const [];
+    }
     return service.myLists
         .where(
           (list) => list.isSeries && list.isPublic && list.pubkey == owner,
