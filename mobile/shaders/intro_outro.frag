@@ -3,12 +3,17 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of five looks, whose structure `uShape` sets. 0 fades it to
-// a colour from black to white, 1 closes a circle on it with an edge from hard
-// to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
-// curtains in from the sides with three to twelve folds each, and 4 blurs it
-// slightly to heavily. The native effect works out the amount from the time
-// since the effect started; the tile animates it.
+// `uAmount` in one of nine looks, whose structure `uShape` sets. 0 fades it to
+// a colour from black to white, 1 closes a shape on it (a circle, a heart, a
+// star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard to
+// soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
+// curtains in from the sides with three to twelve folds each, 4 blurs it
+// slightly to heavily, 5 switches it off like an old TV, squashing it into a
+// glowing line and then a dot, with a thin to wide glow, 6 is a film leader
+// counting down 3, 2, 1 (an intro only), clean to worn, 7 breaks it into
+// black blocks, square to thin slices, and 8 pixelates it into blocks, fine to
+// coarse. The native effect works out the amount from the time since the
+// effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -24,6 +29,23 @@
 // tops lie in the shadow of the stage opening. The blur's taps lie on a
 // golden-angle spiral, each turned from the one before by the golden angle,
 // whose cosine and sine are the constants.
+//
+// Every shape grows from its middle until the disc it holds around its middle,
+// `inner` units in radius, covers the frame. The TV's picture squashes to a
+// line `lineHalf` either side of the middle, which shrinks to a dot `dotHalf`
+// across and fades. Its corners only round off as it squashes, so the frame
+// keeps its own at the start of an outro, and it only brightens once it is
+// thin, so it never lights up much of the frame.
+// The countdown counts on the clock, `uProgress`, a third of the window per
+// number, and cuts to the picture as the window ends; its sweep darkens what it
+// passed only slightly, so the leader does not flash as it starts over. Its
+// grain, dust, scratches and flicker change 24 times a second, `uTime`, and
+// grow with the wear. A glitch block goes black once, in an order the `order`
+// hash sets, and jumps sideways and splits its colours 12 times a second
+// shortly before. The hash is Dave Hoskins' "hash without sine" with 3.33 in
+// place of its 33.33. The heart, the star, the triangle and the hexagon are
+// Inigo Quilez's `sdHeart`, `sdStar5`, `sdEquilateralTriangle` and
+// `sdHexagon`, and the digits are strokes with round ends.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -36,13 +58,24 @@ uniform float uAmount;
 // The structure of the look, 0 to 1: the slider.
 uniform float uShape;
 
-// The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus.
+// The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
+// 6 countdown, 7 glitch, 8 pixelate.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain trails behind its top, 0 at rest:
 // up to about 0.8 while it closes and -0.8 while it opens, swinging a little
 // the other way near the end.
 uniform float uSwing;
+
+// How far through its window the effect is, 0 to 1, not eased.
+uniform float uProgress;
+
+// Seconds since the effect started, up to the end of its window.
+uniform float uTime;
+
+// The shape the circle look opens and closes in: 0 circle, 1 heart, 2 star,
+// 3 triangle, 4 diamond, 5 hexagon.
+uniform float uIris;
 
 uniform sampler2D uTexture;
 
@@ -51,6 +84,124 @@ out vec4 fragColor;
 vec3 tap(vec2 q) {
   q = clamp(q, vec2(0.5), uSize - 0.5);
   return texture(uTexture, vec2(q.x, uSize.y - q.y) / uSize).rgb;
+}
+
+float hash1(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 3.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+vec3 hash3(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  q += dot(q, q.yxz + 3.33);
+  return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+// Signed distance to a box of half-size b around the origin.
+float box(vec2 p, vec2 b) {
+  vec2 q = abs(p) - b;
+  return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0);
+}
+
+// Signed distance to a heart with its tip at the origin, one unit tall.
+float heart(vec2 p) {
+  p.x = abs(p.x);
+  if (p.y + p.x > 1.0) {
+    return length(p - vec2(0.25, 0.75)) - 0.353553;
+  }
+  vec2 a = p - vec2(0.0, 1.0);
+  vec2 b = p - 0.5 * max(p.x + p.y, 0.0);
+  return sqrt(min(dot(a, a), dot(b, b))) * sign(p.x - p.y);
+}
+
+// Signed distance to a five-pointed star around the origin, a point up, with
+// its points 1 out and its inner corners 0.455 of the way there, as the mask
+// editor's star.
+float star(vec2 p) {
+  vec2 k1 = vec2(0.809017, -0.587785);
+  vec2 k2 = vec2(-0.809017, -0.587785);
+  p.x = abs(p.x);
+  p -= 2.0 * max(dot(k1, p), 0.0) * k1;
+  p -= 2.0 * max(dot(k2, p), 0.0) * k2;
+  p.x = abs(p.x);
+  p.y -= 1.0;
+  vec2 ba = 0.455 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0);
+  float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y);
+}
+
+// Signed distance to an equilateral triangle around its middle, a corner up,
+// with sides 2 long.
+float triangle(vec2 p) {
+  p.x = abs(p.x) - 1.0;
+  p.y = p.y + 0.57735027;
+  if (p.x + 1.7320508 * p.y > 0.0) {
+    p = vec2(p.x - 1.7320508 * p.y, -1.7320508 * p.x - p.y) / 2.0;
+  }
+  p.x -= clamp(p.x, -2.0, 0.0);
+  return -length(p) * sign(p.y);
+}
+
+// Signed distance to a regular hexagon around the origin, a corner up, its
+// sides 1 from the middle.
+float hexagon(vec2 p) {
+  vec2 k = vec2(-0.8660254, 0.5);
+  p = abs(p.yx);
+  p -= 2.0 * min(dot(k, p), 0.0) * k;
+  p -= vec2(clamp(p.x, -0.57735027, 0.57735027), 1.0);
+  return length(p) * sign(p.y);
+}
+
+// Signed distance to the shape `iris` the circle look opens and closes in,
+// around the origin, a unit or so across.
+float irisShape(vec2 q, float iris) {
+  if (iris < 0.5) return length(q) - 1.0;
+  if (iris < 1.5) return heart(q + vec2(0.0, 0.55));
+  if (iris < 2.5) return star(q);
+  if (iris < 3.5) return triangle(q);
+  if (iris < 4.5) return box(vec2(q.x + q.y, q.y - q.x) * 0.70710678, vec2(0.70710678));
+  return hexagon(q);
+}
+
+// Distance to the segment from a to b.
+float segment(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+// Distance to an arc of radius r around o, centred on the direction whose
+// cosine and sine are m, reaching as far to either side as the angle whose
+// sine and cosine are e.
+float arc(vec2 p, vec2 o, float r, vec2 m, vec2 e) {
+  vec2 q = p - o;
+  q = vec2(abs(q.x * m.y - q.y * m.x), q.x * m.x + q.y * m.y);
+  return e.y * q.x > e.x * q.y ? length(q - e * r) : abs(length(q) - r);
+}
+
+// Signed distance to the digit n, 1 to 3, one unit tall around the origin,
+// drawn in strokes 0.15 wide.
+float digit(vec2 p, float n) {
+  float d;
+  if (n < 1.5) {
+    d = min(
+      min(segment(p, vec2(0.04, -0.425), vec2(0.04, 0.425)),
+          segment(p, vec2(0.04, 0.425), vec2(-0.14, 0.27))),
+      segment(p, vec2(-0.16, -0.425), vec2(0.24, -0.425)));
+  } else if (n < 2.5) {
+    d = min(
+      min(arc(p, vec2(0.0, 0.2), 0.225, vec2(0.4617486, 0.8870108), vec2(0.9990482, -0.0436194)),
+          segment(p, vec2(0.19485571, 0.0875), vec2(-0.22, -0.425))),
+      segment(p, vec2(-0.22, -0.425), vec2(0.24, -0.425)));
+  } else {
+    d = min(
+      min(arc(p, vec2(-0.01, 0.235), 0.19, vec2(0.8660254, 0.5), vec2(0.8660254, -0.5)),
+          arc(p, vec2(0.0, -0.195), 0.23, vec2(0.8660254, -0.5), vec2(0.8660254, -0.5))),
+      segment(p, vec2(-0.07, 0.04), vec2(0.0, 0.04)));
+  }
+  return d - 0.075;
 }
 
 void main() {
@@ -68,9 +219,12 @@ void main() {
     color = mix(tap(p), vec3(uShape), k);
   } else if (uStyle < 1.5) {
     float soft = 1.0 + 0.3 * s * uShape;
-    float reach = length(c) + soft;
+    float inner = -irisShape(vec2(0.0), uIris);
+    float reach = (length(c) + soft) / inner;
     float r = reach - (reach + soft) * k;
-    color = tap(p) * smoothstep(-0.5 * soft, 0.5 * soft, r - length(p - c));
+    float size = max(r, 0.001);
+    float d = size * irisShape((p - c) / size, uIris) - min(r, 0.0);
+    color = tap(p) * smoothstep(-0.5 * soft, 0.5 * soft, -d);
   } else if (uStyle < 2.5) {
     float band = uSize.y / (1.0 + floor(7.0 * uShape + 0.5));
     float y = p.y - band * floor(p.y / band);
@@ -101,7 +255,7 @@ void main() {
     vec3 velvet = (vec3(0.52, 0.03, 0.06) * diffuse + vec3(0.4, 0.09, 0.1) * sheen) * light;
     float shade = 1.0 - 0.55 * min(reach / (0.04 * s), 1.0) * exp(min(inset, 0.0) / (0.04 * s));
     color = mix(tap(p) * shade * (1.0 - 0.2 * k), velvet, cloth);
-  } else {
+  } else if (uStyle < 4.5) {
     float radius = (0.01 + 0.05 * uShape) * s * k;
     vec3 sum = vec3(0.0);
     vec2 dir = vec2(1.0, 0.0);
@@ -111,6 +265,87 @@ void main() {
       dir = vec2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
     }
     color = sum / 48.0;
+  } else if (uStyle < 5.5) {
+    float lineHalf = max(1.0, 0.003 * s);
+    float dotHalf = max(1.5, 0.012 * s);
+    float a = clamp(k / 0.45, 0.0, 1.0);
+    float b = clamp((k - 0.45) / 0.35, 0.0, 1.0);
+    float gone = clamp((k - 0.8) / 0.2, 0.0, 1.0);
+    float tall = (1.0 - a) * (1.0 - a);
+    float wide = (1.0 - b) * (1.0 - b);
+    vec2 extent = vec2(dotHalf + (c.x - dotHalf) * wide, lineHalf + (c.y - lineHalf) * tall + (dotHalf - lineHalf) * b) * (1.0 - 0.5 * gone);
+    float corner = min(min(extent.x, extent.y), dotHalf * a);
+    float d = box(p - c, extent - corner) - corner;
+    float inside = clamp(0.5 - d, 0.0, 1.0);
+    float heat = (1.0 - tall) * (1.0 - tall);
+    heat *= heat;
+    heat *= heat;
+    vec3 picture = tap(c + (p - c) * c / extent);
+    vec3 hot = mix(picture * (1.0 + 1.5 * heat), vec3(1.0), heat * heat);
+    float glow = 0.7 * heat * exp(-max(d, 0.0) / ((0.01 + 0.09 * uShape) * s));
+    color = (min(hot, vec3(1.0)) * inside + vec3(0.8, 0.9, 1.0) * glow * (1.0 - inside)) * (1.0 - gone);
+  } else if (uStyle < 6.5) {
+    float wear = uShape;
+    float count = min(floor(uProgress * 3.0), 2.0);
+    float sweep = uProgress * 3.0 - count;
+    vec2 d = p - c;
+    float r = length(d);
+    float turned = atan(d.x, d.y + 0.0001);
+    turned += turned < 0.0 ? 6.2831853 : 0.0;
+    float hand = sweep * 6.2831853;
+    float swept = clamp((hand - turned) * r + 0.5, 0.0, 1.0) * clamp(turned * r + 0.5, 0.0, 1.0);
+    vec2 pointer = vec2(sin(hand), cos(hand));
+    float beam = dot(d, pointer) > 0.0 ? abs(d.x * pointer.y - d.y * pointer.x) : r;
+    float tone = 0.58 - 0.08 * swept;
+    tone *= 1.0 - 0.35 * (r / length(c)) * (r / length(c));
+    tone = mix(tone, 0.12, clamp(0.003 * s + 0.5 - abs(d.x), 0.0, 1.0));
+    tone = mix(tone, 0.12, clamp(0.003 * s + 0.5 - abs(d.y), 0.0, 1.0));
+    tone = mix(tone, 0.2, clamp(0.004 * s + 0.5 - beam, 0.0, 1.0));
+    tone = mix(tone, 0.92, clamp(0.006 * s + 0.5 - abs(r - 0.3 * s), 0.0, 1.0));
+    tone = mix(tone, 0.92, clamp(0.006 * s + 0.5 - abs(r - 0.36 * s), 0.0, 1.0));
+    float tall = 0.36 * s;
+    tone = mix(tone, 0.08, clamp(0.5 - digit(d / tall, 3.0 - count) * tall, 0.0, 1.0));
+    float film = floor(uTime * 24.0);
+    vec2 cell = floor(p / (0.04 * s));
+    vec3 speck = hash3(cell + film * vec2(7.0, 3.0));
+    vec2 spot = (cell + 0.2 + 0.6 * speck.xy) * 0.04 * s;
+    float dust = speck.z > 1.0 - 0.02 * wear ? clamp(0.004 * s + 0.5 - length(p - spot), 0.0, 1.0) : 0.0;
+    tone = mix(tone, 0.05, dust);
+    vec3 line = hash3(vec2(floor(uTime * 6.0), 5.0));
+    float scratch = line.x > 1.0 - 0.6 * wear ? clamp(0.0015 * s + 0.5 - abs(p.x - line.y * uSize.x), 0.0, 1.0) : 0.0;
+    tone = mix(tone, 0.85, 0.7 * scratch);
+    tone += 0.12 * wear * (hash1(p + film * vec2(37.0, 17.0)) - 0.5);
+    tone *= 1.0 + 0.04 * wear * (hash1(vec2(film, 11.0)) - 0.5);
+    color = clamp(tone * mix(vec3(1.0), vec3(1.07, 0.97, 0.8), wear), 0.0, 1.0);
+  } else if (uStyle < 7.5) {
+    vec2 block = s * vec2(0.12 + 0.38 * uShape, 0.12 - 0.085 * uShape);
+    vec2 cell = floor(p / block);
+    float order = hash1(cell + vec2(17.0, 31.0));
+    float hit = clamp(1.0 - (order - k) / 0.3, 0.0, 1.0) * clamp(6.0 * k, 0.0, 1.0);
+    float jumps = floor(uTime * 12.0);
+    vec3 h = hash3(cell * vec2(1.0, 7.0) + jumps * vec2(13.0, 5.0));
+    float shift = step(0.45, h.x) * (h.y - 0.5) * 0.8 * block.x * hit;
+    float band = floor(p.y / (0.02 * s));
+    vec3 tear = hash3(vec2(band, jumps + 50.0));
+    shift += step(0.9, tear.x) * (tear.y - 0.5) * 0.12 * s * 4.0 * k * (1.0 - k);
+    vec2 q = p + vec2(shift, 0.0);
+    float split = 0.02 * s * hit * (h.z + 0.25);
+    color = vec3(tap(q + vec2(split, 0.0)).r, tap(q).g, tap(q - vec2(split, 0.0)).b) * step(k, order);
+  } else {
+    float coarse = floor(10.0 * k + 0.5) / 10.0;
+    float size = pow(s / (40.0 - 36.0 * uShape), coarse);
+    if (size < 1.5) {
+      color = tap(p);
+    } else {
+      vec2 centre = c + floor((p - c) / size + 0.5) * size;
+      vec3 sum = vec3(0.0);
+      for (int i = 0; i < 4; i++) {
+        for (int j = 0; j < 4; j++) {
+          sum += tap(centre + (vec2(float(i), float(j)) - 1.5) * 0.25 * size);
+        }
+      }
+      color = sum / 16.0;
+    }
   }
   fragColor = vec4(color, 1.0);
 }

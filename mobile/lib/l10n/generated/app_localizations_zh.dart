@@ -9468,6 +9468,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => '模糊强度';
 
   @override
+  String get videoEditorEffectShapeTvGlow => '辉光大小';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => '胶片磨损';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => '方块形状，从方块到条带';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => '像素大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -9496,6 +9508,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => '失焦';
+
+  @override
+  String get videoEditorEffectTvOn => '电视开机';
+
+  @override
+  String get videoEditorEffectTvOff => '电视关机';
+
+  @override
+  String get videoEditorEffectCountdown => '倒计时';
+
+  @override
+  String get videoEditorEffectGlitchIn => '故障进场';
+
+  @override
+  String get videoEditorEffectGlitchOut => '故障退场';
+
+  @override
+  String get videoEditorEffectPixelateIn => '像素化进场';
+
+  @override
+  String get videoEditorEffectPixelateOut => '像素化退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -9824,6 +9857,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => '柔和度';
+
+  @override
+  String get videoEditorEffectSettingShape => '形状';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

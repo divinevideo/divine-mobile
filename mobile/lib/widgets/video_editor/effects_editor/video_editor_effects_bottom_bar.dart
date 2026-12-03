@@ -956,7 +956,11 @@ ShaderTile? shaderTileOf(
   ),
   _ when type.introOutroLook != null => (
     asset: _introOutroShader,
-    values: introOutroTileValues(type, amount: _introOutroStillAmount),
+    values: introOutroTileValues(
+      type,
+      amount: _introOutroStillAmount,
+      progress: _introOutroStillAmount,
+    ),
   ),
   _ => null,
 };
@@ -965,22 +969,35 @@ ShaderTile? shaderTileOf(
 /// `IntroOutroVideoEffect` runs.
 const _introOutroShader = 'shaders/intro_outro.frag';
 
-/// How far a still intro or outro tile is covered: halfway, as where reduced
-/// motion stops it from playing.
+/// How far a still intro or outro tile is covered, and how far through its
+/// effect it is: halfway, as where reduced motion stops it from playing. A
+/// countdown stands at its 2.
 const _introOutroStillAmount = 0.5;
 
-/// The uniforms of the intro or outro [type]'s tile, covered by [amount]:
-/// how far it is covered, the structure of its look at the look's starting
-/// intensity, the look, which the shader branches on, and how far a moving
-/// curtain's bottom trails behind, [swing] (see [introOutroSwing]).
+/// The uniforms of the intro or outro [type]'s tile, covered by [amount]
+/// [progress] of the way through its effect: how far it is covered, the
+/// structure of its look at the look's starting intensity, the look, which
+/// the shader branches on, how far a moving curtain's bottom trails behind,
+/// [swing] (see [introOutroSwing]), [progress] itself, the seconds the tile
+/// has played its effect for, and a circle, the shape the circle look starts
+/// in.
 @visibleForTesting
 List<double> introOutroTileValues(
   EditorEffectType type, {
   required double amount,
+  required double progress,
   double swing = 0,
 }) {
   final look = type.introOutroLook!;
-  return [amount, look.startingIntensity, look.index.toDouble(), swing];
+  return [
+    amount,
+    look.startingIntensity,
+    look.index.toDouble(),
+    swing,
+    progress,
+    progress * _introOutroTilePlay,
+    IrisShape.circle.index.toDouble(),
+  ];
 }
 
 /// How far through its effect an intro or outro tile is, [loopValue] of the
@@ -1059,6 +1076,7 @@ class _IntroOutroTileState extends State<IntroOutroTile>
                   values: introOutroTileValues(
                     widget.type,
                     amount: introOutroCoverage(progress, ending: ending),
+                    progress: progress,
                     swing: introOutroSwing(progress, ending: ending),
                   ),
                 ),
@@ -1316,6 +1334,13 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroCurtainVideoEffectId => context.l10n.videoEditorEffectCurtainClose,
     introFocusVideoEffectId => context.l10n.videoEditorEffectFocusIn,
     outroFocusVideoEffectId => context.l10n.videoEditorEffectFocusOut,
+    introTvVideoEffectId => context.l10n.videoEditorEffectTvOn,
+    outroTvVideoEffectId => context.l10n.videoEditorEffectTvOff,
+    introCountdownVideoEffectId => context.l10n.videoEditorEffectCountdown,
+    introGlitchVideoEffectId => context.l10n.videoEditorEffectGlitchIn,
+    outroGlitchVideoEffectId => context.l10n.videoEditorEffectGlitchOut,
+    introPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateIn,
+    outroPixelateVideoEffectId => context.l10n.videoEditorEffectPixelateOut,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

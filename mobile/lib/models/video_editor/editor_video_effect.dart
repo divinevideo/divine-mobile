@@ -246,7 +246,8 @@ const crossStitchVideoEffectId = 'divine.crossStitch';
 const bricksVideoEffectId = 'divine.bricks';
 
 /// The ids Divine's intros and outros are registered under with
-/// pro_video_editor, an intro and an outro for each look, all drawn by the
+/// pro_video_editor, an intro and an outro for each look but the countdown,
+/// which only has an intro (see [IntroOutroLook.hasOutro]), all drawn by the
 /// native `IntroOutroVideoEffect` on Android, iOS and macOS.
 ///
 /// An intro reveals the picture over its window and an outro covers it, so a
@@ -263,9 +264,21 @@ const introCurtainVideoEffectId = 'divine.introCurtain';
 const outroCurtainVideoEffectId = 'divine.outroCurtain';
 const introFocusVideoEffectId = 'divine.introFocus';
 const outroFocusVideoEffectId = 'divine.outroFocus';
+const introTvVideoEffectId = 'divine.introTv';
+const outroTvVideoEffectId = 'divine.outroTv';
+const introCountdownVideoEffectId = 'divine.introCountdown';
+const introGlitchVideoEffectId = 'divine.introGlitch';
+const outroGlitchVideoEffectId = 'divine.outroGlitch';
+const introPixelateVideoEffectId = 'divine.introPixelate';
+const outroPixelateVideoEffectId = 'divine.outroPixelate';
 
-/// How long a new intro or outro lasts; the timeline can trim it.
+/// How long a new intro or outro lasts, except a countdown (see
+/// [countdownEffectDuration]); the timeline can trim it.
 const introOutroEffectDuration = Duration(seconds: 1);
+
+/// How long a new countdown lasts: half a second for each of its three
+/// numbers. The timeline can trim it.
+const countdownEffectDuration = Duration(milliseconds: 1500);
 
 /// The ids Divine's colour-graded looks are registered under with
 /// pro_video_editor, one per look, all drawn by the native `LookVideoEffect`
@@ -376,10 +389,12 @@ enum EditorEffectPlacement {
   /// Over the whole video.
   wholeVideo,
 
-  /// At the start of the video, for [introOutroEffectDuration]: an intro.
+  /// At the start of the video, for [IntroOutroLook.startingDuration]: an
+  /// intro.
   opening,
 
-  /// At the end of the video, for [introOutroEffectDuration]: an outro.
+  /// At the end of the video, for [IntroOutroLook.startingDuration]: an
+  /// outro.
   ending,
 }
 
@@ -394,7 +409,8 @@ enum IntroOutroLook {
   /// To and from a colour: black at 0, through grey, to white at 1.
   fade,
 
-  /// A circle around the middle, with a hard edge at 0 and a soft one at 1.
+  /// A shape around the middle, with a hard edge at 0 and a soft one at 1: a
+  /// circle unless its setting picks another (see [IrisShape]).
   circle,
 
   /// Black bars closing from the edges of bands: one band at 0, the classic
@@ -406,18 +422,66 @@ enum IntroOutroLook {
   curtain,
 
   /// A blur, slight at 0 and heavy at 1.
-  focus;
+  focus,
+
+  /// An old TV switching on or off: the picture opens out of a bright line,
+  /// which grows out of a dot, or squashes into one, which shrinks into a dot
+  /// and fades. The line glows thinly at 0 and widely at 1.
+  tv,
+
+  /// A film leader counting down 3, 2, 1 before the picture starts: an intro
+  /// only (see [hasOutro]). Clean grey film at 0, sepia with dust, scratches
+  /// and flicker at 1.
+  countdown,
+
+  /// The picture breaking into black blocks, which jump and split their
+  /// colours as they go: squares at 0, thin slices at 1.
+  glitch,
+
+  /// The picture sharpening out of coarse pixels or dissolving into them, in
+  /// steps: still 40 blocks across its shorter side at 0, only 4 at 1.
+  pixelate;
 
   /// The intensity a newly picked intro or outro of this look starts at:
-  /// black, a slightly soft circle, the classic two bars, medium folds and a
-  /// medium blur.
+  /// black, a slightly soft circle, the classic two bars, medium folds, a
+  /// medium blur, a slight glow, half-worn film, half-sliced blocks and
+  /// medium pixels.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
     cinema => 0,
     curtain => 0.4,
     focus => 0.5,
+    tv => 0.3,
+    countdown => 0.5,
+    glitch => 0.5,
+    pixelate => 0.5,
   };
+
+  /// Whether this look has an outro as well as an intro: every one but the
+  /// countdown, which counts down to the picture and has nothing to count
+  /// down to at the end of the video.
+  bool get hasOutro => this != countdown;
+
+  /// How long a new intro or outro of this look lasts: a second, and a
+  /// countdown half a second for each number.
+  Duration get startingDuration =>
+      this == countdown ? countdownEffectDuration : introOutroEffectDuration;
+}
+
+/// The shape the circle look opens and closes in, stored with the effect
+/// under [EffectSettingKeys.iris]; the index is what the shader branches on.
+/// One saved without it, before there were shapes, is a circle.
+///
+/// The mask editor's shapes (see `editorMaskShapes`) but the rectangle, the
+/// speech bubble and the linear edge.
+enum IrisShape {
+  circle,
+  heart,
+  star,
+  triangle,
+  diamond,
+  hexagon,
 }
 
 /// What an editor effect looks like: one of pro_video_editor's built-in
@@ -770,6 +834,36 @@ class EditorEffectType {
   /// Focus out: the picture blurs away.
   static const outroFocus = EditorEffectType.custom(outroFocusVideoEffectId);
 
+  /// TV on: a bright dot stretches into a line, which opens into the
+  /// picture, like an old TV switching on.
+  static const introTv = EditorEffectType.custom(introTvVideoEffectId);
+
+  /// TV off: the picture squashes into a bright line, which shrinks into a
+  /// dot and fades, like an old TV switching off.
+  static const outroTv = EditorEffectType.custom(outroTvVideoEffectId);
+
+  /// Countdown: a film leader counts down 3, 2, 1, then cuts to the picture.
+  /// An intro only.
+  static const introCountdown = EditorEffectType.custom(
+    introCountdownVideoEffectId,
+  );
+
+  /// Glitch in: black blocks break away from the picture.
+  static const introGlitch = EditorEffectType.custom(introGlitchVideoEffectId);
+
+  /// Glitch out: the picture breaks into black blocks.
+  static const outroGlitch = EditorEffectType.custom(outroGlitchVideoEffectId);
+
+  /// Pixelate in: the picture sharpens out of coarse pixels.
+  static const introPixelate = EditorEffectType.custom(
+    introPixelateVideoEffectId,
+  );
+
+  /// Pixelate out: the picture dissolves into coarse pixels.
+  static const outroPixelate = EditorEffectType.custom(
+    outroPixelateVideoEffectId,
+  );
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
@@ -860,6 +954,13 @@ class EditorEffectType {
     outroCurtain,
     introFocus,
     outroFocus,
+    introTv,
+    outroTv,
+    introCountdown,
+    introGlitch,
+    outroGlitch,
+    introPixelate,
+    outroPixelate,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -1006,12 +1107,19 @@ class EditorEffectType {
     introCircleVideoEffectId ||
     introCinemaVideoEffectId ||
     introCurtainVideoEffectId ||
-    introFocusVideoEffectId => EditorEffectPlacement.opening,
+    introFocusVideoEffectId ||
+    introTvVideoEffectId ||
+    introCountdownVideoEffectId ||
+    introGlitchVideoEffectId ||
+    introPixelateVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
     outroCurtainVideoEffectId ||
-    outroFocusVideoEffectId => EditorEffectPlacement.ending,
+    outroFocusVideoEffectId ||
+    outroTvVideoEffectId ||
+    outroGlitchVideoEffectId ||
+    outroPixelateVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -1052,6 +1160,12 @@ class EditorEffectType {
     introCurtainVideoEffectId ||
     outroCurtainVideoEffectId => IntroOutroLook.curtain,
     introFocusVideoEffectId || outroFocusVideoEffectId => IntroOutroLook.focus,
+    introTvVideoEffectId || outroTvVideoEffectId => IntroOutroLook.tv,
+    introCountdownVideoEffectId => IntroOutroLook.countdown,
+    introGlitchVideoEffectId ||
+    outroGlitchVideoEffectId => IntroOutroLook.glitch,
+    introPixelateVideoEffectId ||
+    outroPixelateVideoEffectId => IntroOutroLook.pixelate,
     _ => null,
   };
 
@@ -2124,10 +2238,10 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// ends at [timelineEnd] on it.
 ///
 /// An effect over the whole video has neither a start nor an end. An intro
-/// lasts [introOutroEffectDuration] from the start of the video, an outro as
-/// long up to its end; neither is longer than the video. An outro stays open
-/// at its end, so it reaches the end of the video; without a [timelineEnd],
-/// it is placed over the whole video.
+/// lasts its look's [IntroOutroLook.startingDuration] from the start of the
+/// video, an outro as long up to its end; neither is longer than the video.
+/// An outro stays open at its end, so it reaches the end of the video;
+/// without a [timelineEnd], it is placed over the whole video.
 ({Duration? startTime, Duration? endTime}) defaultVideoEffectWindow(
   EditorEffectType type, {
   Duration? timelineEnd,
@@ -2135,19 +2249,19 @@ double introOutroSwing(double progress, {required bool ending}) {
   final videoEnd = timelineEnd != null && timelineEnd > Duration.zero
       ? timelineEnd
       : null;
+  final duration =
+      type.introOutroLook?.startingDuration ?? introOutroEffectDuration;
   switch (type.placement) {
     case EditorEffectPlacement.wholeVideo:
       return (startTime: null, endTime: null);
     case EditorEffectPlacement.opening:
       return (
         startTime: Duration.zero,
-        endTime: videoEnd == null || videoEnd > introOutroEffectDuration
-            ? introOutroEffectDuration
-            : videoEnd,
+        endTime: videoEnd == null || videoEnd > duration ? duration : videoEnd,
       );
     case EditorEffectPlacement.ending:
       if (videoEnd == null) return (startTime: null, endTime: null);
-      final start = videoEnd - introOutroEffectDuration;
+      final start = videoEnd - duration;
       return (
         startTime: start.isNegative ? Duration.zero : start,
         endTime: null,

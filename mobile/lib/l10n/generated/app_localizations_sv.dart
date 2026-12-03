@@ -10035,6 +10035,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Oskärpans styrka';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Glödens storlek';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Filmslitage';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Blockform, kvadrater till remsor';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Pixelstorlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10063,6 +10076,27 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Skärpa ut';
+
+  @override
+  String get videoEditorEffectTvOn => 'Tv på';
+
+  @override
+  String get videoEditorEffectTvOff => 'Tv av';
+
+  @override
+  String get videoEditorEffectCountdown => 'Nedräkning';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch in';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch ut';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixla in';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixla ut';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';
@@ -10394,6 +10428,9 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Mjukhet';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Form';
 
   @override
   String get videoEditorEffectSettingStrength => 'Styrka';

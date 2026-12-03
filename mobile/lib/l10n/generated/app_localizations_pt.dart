@@ -10131,6 +10131,19 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Intensidade do desfoque';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Tamanho do brilho';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Desgaste do filme';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Forma dos blocos, de quadrados a faixas';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Tamanho do pixel';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade de entrada';
 
   @override
@@ -10159,6 +10172,27 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Desfocar';
+
+  @override
+  String get videoEditorEffectTvOn => 'Ligar TV';
+
+  @override
+  String get videoEditorEffectTvOff => 'Desligar TV';
+
+  @override
+  String get videoEditorEffectCountdown => 'Contagem regressiva';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch de entrada';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch de saída';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixelado de entrada';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixelado de saída';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -10490,6 +10524,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Suavidade';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Forma';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensidade';

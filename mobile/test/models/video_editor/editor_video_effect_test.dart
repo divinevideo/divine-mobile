@@ -2301,7 +2301,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(87));
+      expect(custom, hasLength(94));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2670,6 +2670,10 @@ void main() {
         EditorEffectType.introCinema,
         EditorEffectType.introCurtain,
         EditorEffectType.introFocus,
+        EditorEffectType.introTv,
+        EditorEffectType.introCountdown,
+        EditorEffectType.introGlitch,
+        EditorEffectType.introPixelate,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2677,21 +2681,49 @@ void main() {
         EditorEffectType.outroCinema,
         EditorEffectType.outroCurtain,
         EditorEffectType.outroFocus,
+        EditorEffectType.outroTv,
+        EditorEffectType.outroGlitch,
+        EditorEffectType.outroPixelate,
       ]);
+      expect(
+        EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
+        IntroOutroLook.values,
+      );
+      expect(
+        EditorEffectCategory.outro.types.map((type) => type.introOutroLook),
+        IntroOutroLook.values.where((look) => look.hasOutro),
+      );
       for (final category in [
         EditorEffectCategory.intro,
         EditorEffectCategory.outro,
       ]) {
-        expect(
-          category.types.map((type) => type.introOutroLook),
-          IntroOutroLook.values,
-          reason: category.name,
-        );
         for (final type in category.types) {
           expect(type.supportsOnBeat, isFalse, reason: type.name);
           expect(type.isFlashing, isFalse, reason: type.name);
           expect(EditorEffectType.byName(type.name), type, reason: type.name);
         }
+      }
+    });
+
+    test('gives every look an outro but the countdown, which counts down to '
+        'the picture and lasts half a second longer', () {
+      for (final look in IntroOutroLook.values) {
+        final countdown = look == IntroOutroLook.countdown;
+        expect(look.hasOutro, !countdown, reason: look.name);
+        expect(
+          look.startingDuration,
+          countdown ? countdownEffectDuration : introOutroEffectDuration,
+          reason: look.name,
+        );
+        expect(
+          EditorEffectType.values.where(
+            (type) =>
+                type.introOutroLook == look &&
+                type.placement == EditorEffectPlacement.ending,
+          ),
+          hasLength(countdown ? 0 : 1),
+          reason: look.name,
+        );
       }
     });
 
@@ -2838,6 +2870,10 @@ void main() {
         EditorEffectType.introCinema,
         EditorEffectType.introCurtain,
         EditorEffectType.introFocus,
+        EditorEffectType.introTv,
+        EditorEffectType.introCountdown,
+        EditorEffectType.introGlitch,
+        EditorEffectType.introPixelate,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2845,6 +2881,9 @@ void main() {
         EditorEffectType.outroCinema,
         EditorEffectType.outroCurtain,
         EditorEffectType.outroFocus,
+        EditorEffectType.outroTv,
+        EditorEffectType.outroGlitch,
+        EditorEffectType.outroPixelate,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2935,6 +2974,25 @@ void main() {
       expect(
         defaultVideoEffectWindow(EditorEffectType.introFade, timelineEnd: end),
         (startTime: Duration.zero, endTime: introOutroEffectDuration),
+      );
+    });
+
+    test('places the countdown over the first second and a half, half a '
+        'second for each number, within a shorter video', () {
+      expect(countdownEffectDuration, const Duration(milliseconds: 1500));
+      expect(
+        defaultVideoEffectWindow(
+          EditorEffectType.introCountdown,
+          timelineEnd: end,
+        ),
+        (startTime: Duration.zero, endTime: countdownEffectDuration),
+      );
+      expect(
+        defaultVideoEffectWindow(
+          EditorEffectType.introCountdown,
+          timelineEnd: const Duration(milliseconds: 1200),
+        ),
+        (startTime: Duration.zero, endTime: const Duration(milliseconds: 1200)),
       );
     });
 

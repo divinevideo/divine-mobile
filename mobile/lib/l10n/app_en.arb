@@ -7733,6 +7733,22 @@
   "@videoEditorEffectShapeFocusBlur": {
     "description": "Screen reader label of the slider while a focus intro or outro is picked: it sets how blurred the picture gets."
   },
+  "videoEditorEffectShapeTvGlow": "Glow size",
+  "@videoEditorEffectShapeTvGlow": {
+    "description": "Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads."
+  },
+  "videoEditorEffectShapeCountdownWear": "Film wear",
+  "@videoEditorEffectShapeCountdownWear": {
+    "description": "Screen reader label of the slider while the countdown intro is picked: it sets how worn the old film looks, from clean to scratched, dusty, grainy and tinted."
+  },
+  "videoEditorEffectShapeGlitchBlocks": "Block shape, squares to slices",
+  "@videoEditorEffectShapeGlitchBlocks": {
+    "description": "Screen reader label of the slider while a glitch intro or outro is picked: it sets the shape of the blocks the picture breaks into, squares at the bottom of the slider, wide thin slices at the top."
+  },
+  "videoEditorEffectShapePixelateSize": "Pixel size",
+  "@videoEditorEffectShapePixelateSize": {
+    "description": "Screen reader label of the slider while a pixelate intro or outro is picked: it sets how large the pixels get."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -7772,6 +7788,34 @@
   "videoEditorEffectFocusOut": "Focus Out",
   "@videoEditorEffectFocusOut": {
     "description": "Name of an outro effect in the video effects picker: the picture goes out of focus and blurs away at the end of the video."
+  },
+  "videoEditorEffectTvOn": "TV On",
+  "@videoEditorEffectTvOn": {
+    "description": "Name of an intro effect in the video effects picker: the picture opens out of a bright line across a black screen at the start of the video, like an old TV switching on."
+  },
+  "videoEditorEffectTvOff": "TV Off",
+  "@videoEditorEffectTvOff": {
+    "description": "Name of an outro effect in the video effects picker: the picture squashes into a bright line, then a dot, and goes dark at the end of the video, like an old TV switching off."
+  },
+  "videoEditorEffectCountdown": "Countdown",
+  "@videoEditorEffectCountdown": {
+    "description": "Name of an intro effect in the video effects picker: an old film leader counts down 3, 2, 1 before the video starts. It has no outro."
+  },
+  "videoEditorEffectGlitchIn": "Glitch In",
+  "@videoEditorEffectGlitchIn": {
+    "description": "Name of an intro effect in the video effects picker: the picture glitches in out of black, block by block, at the start of the video."
+  },
+  "videoEditorEffectGlitchOut": "Glitch Out",
+  "@videoEditorEffectGlitchOut": {
+    "description": "Name of an outro effect in the video effects picker: the picture breaks into jumping blocks that go black at the end of the video."
+  },
+  "videoEditorEffectPixelateIn": "Pixelate In",
+  "@videoEditorEffectPixelateIn": {
+    "description": "Name of an intro effect in the video effects picker: the picture sharpens out of coarse pixels at the start of the video."
+  },
+  "videoEditorEffectPixelateOut": "Pixelate Out",
+  "@videoEditorEffectPixelateOut": {
+    "description": "Name of an outro effect in the video effects picker: the picture dissolves into coarse pixels at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -8216,6 +8260,10 @@
   "videoEditorEffectSettingSoftness": "Softness",
   "@videoEditorEffectSettingSoftness": {
     "description": "Slider label in the Color Splash video effect's settings: how gently the colours at the edge of the kept range fade into black and white, rather than stopping sharply."
+  },
+  "videoEditorEffectSettingShape": "Shape",
+  "@videoEditorEffectSettingShape": {
+    "description": "Setting label in the circle intro and outro's settings: which shape the picture opens or closes in, such as a circle, a heart or a star."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {

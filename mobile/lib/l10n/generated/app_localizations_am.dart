@@ -9809,6 +9809,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'የብዥታ መጠን';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'የፍካት መጠን';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'የፊልም እርጅና';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => 'የብሎክ ቅርጽ፣ ከካሬ እስከ ቁራጭ';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'የፒክሰል መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -9837,6 +9849,27 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'ወደ ብዥታ';
+
+  @override
+  String get videoEditorEffectTvOn => 'ቲቪ ማብራት';
+
+  @override
+  String get videoEditorEffectTvOff => 'ቲቪ ማጥፋት';
+
+  @override
+  String get videoEditorEffectCountdown => 'የኋሊት ቆጠራ';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'ግሊች መግቢያ';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'ግሊች መውጫ';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'ፒክሰሌት መግቢያ';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'ፒክሰሌት መውጫ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
@@ -10165,6 +10198,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'ልስላሴ';
+
+  @override
+  String get videoEditorEffectSettingShape => 'ቅርጽ';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

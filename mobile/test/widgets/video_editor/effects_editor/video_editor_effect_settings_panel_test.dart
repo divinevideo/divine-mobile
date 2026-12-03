@@ -348,6 +348,42 @@ void main() {
       });
     });
 
+    group('circle shape', () {
+      testWidgets('offers the mask shapes and opens the circle in the one '
+          'picked', (tester) async {
+        await pumpPanel(tester, EditorEffectType.outroCircle);
+        for (final label in [
+          l10n.videoEditorShapeMaskCircle,
+          l10n.videoEditorShapeMaskHeart,
+          l10n.videoEditorShapeMaskStar,
+          l10n.videoEditorShapeMaskTriangle,
+          l10n.videoEditorShapeMaskDiamond,
+          l10n.videoEditorShapeMaskHexagon,
+        ]) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        final heart = find.text(l10n.videoEditorShapeMaskHeart);
+
+        await scrollUntilTappable(tester, heart, 50);
+        await tester.tap(heart);
+        await tester.pump();
+
+        expect(
+          cubit.state.selection?.custom?.params[EffectSettingKeys.iris],
+          IrisShape.heart.index,
+        );
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(
+              '${l10n.videoEditorEffectSettingShape}: '
+              '${l10n.videoEditorShapeMaskHeart}',
+            ),
+          ),
+          isSemantics(isSelected: true, isButton: true),
+        );
+      });
+    });
+
     group('movement', () {
       testWidgets('offers a tunnel its speed, except on the beat, and which '
           'way it zooms', (tester) async {

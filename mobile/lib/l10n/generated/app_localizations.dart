@@ -16893,6 +16893,30 @@ abstract class AppLocalizations {
   /// **'Blur strength'**
   String get videoEditorEffectShapeFocusBlur;
 
+  /// Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow size'**
+  String get videoEditorEffectShapeTvGlow;
+
+  /// Screen reader label of the slider while the countdown intro is picked: it sets how worn the old film looks, from clean to scratched, dusty, grainy and tinted.
+  ///
+  /// In en, this message translates to:
+  /// **'Film wear'**
+  String get videoEditorEffectShapeCountdownWear;
+
+  /// Screen reader label of the slider while a glitch intro or outro is picked: it sets the shape of the blocks the picture breaks into, squares at the bottom of the slider, wide thin slices at the top.
+  ///
+  /// In en, this message translates to:
+  /// **'Block shape, squares to slices'**
+  String get videoEditorEffectShapeGlitchBlocks;
+
+  /// Screen reader label of the slider while a pixelate intro or outro is picked: it sets how large the pixels get.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel size'**
+  String get videoEditorEffectShapePixelateSize;
+
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
   /// In en, this message translates to:
@@ -16952,6 +16976,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Focus Out'**
   String get videoEditorEffectFocusOut;
+
+  /// Name of an intro effect in the video effects picker: the picture opens out of a bright line across a black screen at the start of the video, like an old TV switching on.
+  ///
+  /// In en, this message translates to:
+  /// **'TV On'**
+  String get videoEditorEffectTvOn;
+
+  /// Name of an outro effect in the video effects picker: the picture squashes into a bright line, then a dot, and goes dark at the end of the video, like an old TV switching off.
+  ///
+  /// In en, this message translates to:
+  /// **'TV Off'**
+  String get videoEditorEffectTvOff;
+
+  /// Name of an intro effect in the video effects picker: an old film leader counts down 3, 2, 1 before the video starts. It has no outro.
+  ///
+  /// In en, this message translates to:
+  /// **'Countdown'**
+  String get videoEditorEffectCountdown;
+
+  /// Name of an intro effect in the video effects picker: the picture glitches in out of black, block by block, at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Glitch In'**
+  String get videoEditorEffectGlitchIn;
+
+  /// Name of an outro effect in the video effects picker: the picture breaks into jumping blocks that go black at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Glitch Out'**
+  String get videoEditorEffectGlitchOut;
+
+  /// Name of an intro effect in the video effects picker: the picture sharpens out of coarse pixels at the start of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixelate In'**
+  String get videoEditorEffectPixelateIn;
+
+  /// Name of an outro effect in the video effects picker: the picture dissolves into coarse pixels at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixelate Out'**
+  String get videoEditorEffectPixelateOut;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -17588,6 +17654,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Softness'**
   String get videoEditorEffectSettingSoftness;
+
+  /// Setting label in the circle intro and outro's settings: which shape the picture opens or closes in, such as a circle, a heart or a star.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get videoEditorEffectSettingShape;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///

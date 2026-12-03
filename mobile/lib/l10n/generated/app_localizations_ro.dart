@@ -10256,6 +10256,19 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Intensitatea estompării';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Mărimea strălucirii';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Uzura peliculei';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Forma blocurilor, de la pătrate la fâșii';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Mărimea pixelilor';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -10284,6 +10297,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Defocalizare';
+
+  @override
+  String get videoEditorEffectTvOn => 'Pornire TV';
+
+  @override
+  String get videoEditorEffectTvOff => 'Oprire TV';
+
+  @override
+  String get videoEditorEffectCountdown => 'Numărătoare inversă';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch la intrare';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch la ieșire';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixelare la intrare';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixelare la ieșire';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -10615,6 +10649,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Estompare';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Formă';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';

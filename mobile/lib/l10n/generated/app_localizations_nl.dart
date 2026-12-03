@@ -10085,6 +10085,19 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Sterkte van de vervaging';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Grootte van de gloed';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Slijtage van de film';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Blokvorm, vierkanten tot stroken';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Pixelgrootte';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -10113,6 +10126,27 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Vervagen';
+
+  @override
+  String get videoEditorEffectTvOn => 'Tv aan';
+
+  @override
+  String get videoEditorEffectTvOff => 'Tv uit';
+
+  @override
+  String get videoEditorEffectCountdown => 'Aftellen';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Glitch in';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Glitch uit';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Pixels in';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Pixels uit';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -10443,6 +10477,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Zachtheid';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Vorm';
 
   @override
   String get videoEditorEffectSettingStrength => 'Sterkte';

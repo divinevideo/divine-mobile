@@ -9560,6 +9560,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'ぼかしの強さ';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'グローの大きさ';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'フィルムの傷み';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks => 'ブロックの形（正方形から細い帯）';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'ピクセルの大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -9588,6 +9600,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'フォーカスアウト';
+
+  @override
+  String get videoEditorEffectTvOn => 'テレビオン';
+
+  @override
+  String get videoEditorEffectTvOff => 'テレビオフ';
+
+  @override
+  String get videoEditorEffectCountdown => 'カウントダウン';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'グリッチイン';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'グリッチアウト';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'モザイクイン';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'モザイクアウト';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -9916,6 +9949,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'ぼかし';
+
+  @override
+  String get videoEditorEffectSettingShape => '図形';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';

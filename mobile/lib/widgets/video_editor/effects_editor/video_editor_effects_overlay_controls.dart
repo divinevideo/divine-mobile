@@ -215,6 +215,11 @@ class _IntensitySlider extends StatelessWidget {
             IntroOutroLook.cinema => l10n.videoEditorEffectShapeCinemaBars,
             IntroOutroLook.curtain => l10n.videoEditorEffectShapeCurtainFolds,
             IntroOutroLook.focus => l10n.videoEditorEffectShapeFocusBlur,
+            IntroOutroLook.tv => l10n.videoEditorEffectShapeTvGlow,
+            IntroOutroLook.countdown =>
+              l10n.videoEditorEffectShapeCountdownWear,
+            IntroOutroLook.glitch => l10n.videoEditorEffectShapeGlitchBlocks,
+            IntroOutroLook.pixelate => l10n.videoEditorEffectShapePixelateSize,
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,

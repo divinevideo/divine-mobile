@@ -10126,6 +10126,19 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeFocusBlur => 'Сила на размазването';
 
   @override
+  String get videoEditorEffectShapeTvGlow => 'Размер на сиянието';
+
+  @override
+  String get videoEditorEffectShapeCountdownWear => 'Износване на лентата';
+
+  @override
+  String get videoEditorEffectShapeGlitchBlocks =>
+      'Форма на блоковете, от квадрати до ивици';
+
+  @override
+  String get videoEditorEffectShapePixelateSize => 'Размер на пикселите';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -10154,6 +10167,27 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectFocusOut => 'Разфокусиране';
+
+  @override
+  String get videoEditorEffectTvOn => 'Включване на ТВ';
+
+  @override
+  String get videoEditorEffectTvOff => 'Изключване на ТВ';
+
+  @override
+  String get videoEditorEffectCountdown => 'Обратно броене';
+
+  @override
+  String get videoEditorEffectGlitchIn => 'Глич в началото';
+
+  @override
+  String get videoEditorEffectGlitchOut => 'Глич в края';
+
+  @override
+  String get videoEditorEffectPixelateIn => 'Пикселизация в началото';
+
+  @override
+  String get videoEditorEffectPixelateOut => 'Пикселизация в края';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';
@@ -10485,6 +10519,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Мекота';
+
+  @override
+  String get videoEditorEffectSettingShape => 'Форма';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';

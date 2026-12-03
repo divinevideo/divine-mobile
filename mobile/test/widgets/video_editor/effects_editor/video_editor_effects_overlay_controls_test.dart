@@ -217,6 +217,12 @@ void main() {
           EditorEffectType.outroCurtain:
               l10n.videoEditorEffectShapeCurtainFolds,
           EditorEffectType.introFocus: l10n.videoEditorEffectShapeFocusBlur,
+          EditorEffectType.outroTv: l10n.videoEditorEffectShapeTvGlow,
+          EditorEffectType.introCountdown:
+              l10n.videoEditorEffectShapeCountdownWear,
+          EditorEffectType.outroGlitch: l10n.videoEditorEffectShapeGlitchBlocks,
+          EditorEffectType.introPixelate:
+              l10n.videoEditorEffectShapePixelateSize,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

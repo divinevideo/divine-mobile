@@ -667,9 +667,10 @@ void main() {
         41 / 255,
         15 / 255,
       ]);
-      // One shader draws every intro and outro: halfway covered, at its
-      // look's starting structure, the look told apart by its third value,
-      // which an intro shares with the outro of the same look.
+      // One shader draws every intro and outro: halfway covered and halfway
+      // through, at its look's starting structure, the look told apart by
+      // its third value, which an intro shares with the outro of the same
+      // look; 0.6 seconds in, of the 1.2 a tile plays for; and a circle.
       for (final type in EditorEffectType.values.where((t) => t.isIntroOutro)) {
         final look = type.introOutroLook!;
         final tile = shaderTileOf(type)!;
@@ -679,15 +680,35 @@ void main() {
           look.startingIntensity,
           look.index.toDouble(),
           0.0,
+          0.5,
+          0.6,
+          IrisShape.circle.index.toDouble(),
         ], reason: type.name);
       }
       expect(
         introOutroTileValues(
           EditorEffectType.outroCurtain,
           amount: 0.8,
+          progress: 0.25,
           swing: 0.3,
         ),
-        [0.8, IntroOutroLook.curtain.startingIntensity, 3.0, 0.3],
+        [0.8, IntroOutroLook.curtain.startingIntensity, 3.0, 0.3, 0.25, 0.3, 0],
+      );
+      expect(
+        introOutroTileValues(
+          EditorEffectType.introCountdown,
+          amount: 0.2,
+          progress: 0.9,
+        ),
+        [
+          0.2,
+          IntroOutroLook.countdown.startingIntensity,
+          6.0,
+          0.0,
+          0.9,
+          1.08,
+          0,
+        ],
       );
       // The lightning tile fills the shader's four vec4 uniforms: how bright
       // the flash and the bolt are, then the shape of the first bolt; then

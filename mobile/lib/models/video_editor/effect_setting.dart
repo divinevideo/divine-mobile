@@ -84,6 +84,7 @@ enum EffectSettingLabel {
   darkShade,
   range,
   softness,
+  shape,
 
   /// The adjustments of a colour filter.
   brightness,
@@ -106,6 +107,15 @@ enum EffectSettingLabel {
   /// The options of [colors].
   originalColors,
   singleColor,
+
+  /// The options of [shape]: which shape the circle intro or outro opens or
+  /// closes in.
+  circle,
+  heart,
+  star,
+  triangle,
+  diamond,
+  hexagon,
 
   /// The options of the time warp's [direction]: which way across the picture
   /// leads further back in time.
