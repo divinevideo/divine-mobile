@@ -3406,9 +3406,6 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       });
 
-      Uint8List makeJpegBytes() =>
-          img.encodeJpg(img.Image(width: 2, height: 2));
-
       void arrangeAuth() {
         when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
         when(
@@ -3445,7 +3442,7 @@ void main() {
           when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -3493,7 +3490,7 @@ void main() {
 
           final progress = <double>[];
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
             filename: 'avatar.jpg',
             onProgress: progress.add,
@@ -3545,7 +3542,7 @@ void main() {
         ).thenAnswer((_) async => mockResponse);
 
         final result = await service.uploadImageBytes(
-          bytes: makeJpegBytes(),
+          bytes: _validJpegBytes(),
           nostrPubkey: _testPublicKey,
         );
 
@@ -3623,7 +3620,7 @@ void main() {
           );
         });
 
-        final bytes = makeJpegBytes();
+        final bytes = _validJpegBytes();
         final result = await service.uploadImageBytes(
           bytes: bytes,
           nostrPubkey: _testPublicKey,
@@ -3695,7 +3692,7 @@ void main() {
           ).thenThrow(StateError('boom'));
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -5797,7 +5794,7 @@ void main() {
           });
 
           final result = await service.uploadImageBytes(
-            bytes: img.encodeJpg(img.Image(width: 2, height: 2)),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
             filename: 'thumbnail.jpg',
             allowResumable: false,
