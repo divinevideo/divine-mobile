@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -4624,6 +4625,7 @@ void main() {
       final creator = testPubkeyFromSeed(1);
       final series = '30005:$creator:9c1d4e2a-series';
       late List<String> steps;
+      late List<Object?> titles;
       late List<(String, String)> appended;
       late VideoPublishService seriesService;
       late Object? signedSeries;
@@ -4668,6 +4670,7 @@ void main() {
           ),
         ).thenAnswer((invocation) async {
           steps.add('publish');
+          titles.add(invocation.namedArguments[#title]);
           signedSeries = invocation.namedArguments[#seriesCoordinate];
           if (!published) return false;
           final onPublished =
@@ -4687,6 +4690,7 @@ void main() {
 
       setUp(() {
         steps = [];
+        titles = [];
         appended = [];
         _setupSuccessfulPublish(
           mockAuthService: mockAuthService,

@@ -65,6 +65,8 @@ import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/animated_stickers_missing_sheet.dart';
@@ -235,6 +237,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? ref.read(collabRoomServiceProvider).markPosted
           : null,
       appendToSeries: ref.read(appendSeriesEpisodeProvider),
+      cutSeriesPart: const SeriesPartCutter().cut,
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
       onProgressChanged: ({required String draftId, required double progress}) {
@@ -329,6 +332,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     final backgroundPublishBloc = context.read<BackgroundPublishBloc>();
 
     for (final draft in pendingDrafts) {
+      // A part of a series lives only while it publishes. One left behind by
+      // an interrupted series goes; the series itself is surfaced, and its
+      // retry cuts the part again (#8105).
+      if (isSeriesPartDraft(draft)) {
+        await _draftService.deleteDraft(draft.id);
+        continue;
+      }
+
       // Check if video file still exists before attempting resume
       // Stop-motion drafts have no rendered video until publish, so there is
       // no file to verify here — skip the existence check for them.
