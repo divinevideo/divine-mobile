@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -1094,15 +1095,18 @@ void main() {
                 .setMockMethodCallHandler(channel, null);
             await directory.delete(recursive: true);
           });
-          final file = File('${directory.path}/image.png');
-          await file.writeAsBytes([0x89, 0x50, 0x4e, 0x47]);
+          final file = File('${directory.path}/image.jpg');
+          final original = img.encodeJpg(img.Image(width: 2, height: 2));
+          await file.writeAsBytes(original);
           when(
             () => picker.pickImage(source: ImageSource.gallery),
           ).thenAnswer((_) async => XFile(file.path));
           when(picker.pickMultiImage)
               .thenAnswer((_) async => [XFile(file.path)]);
+          var nativeCalls = 0;
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
               .setMockMethodCallHandler(channel, (_) async {
+                nativeCalls++;
                 throw PlatformException(code: 'STRIP_FAILED');
               });
 
@@ -1111,8 +1115,9 @@ void main() {
             picker,
           );
 
+          expect(nativeCalls, 1);
           expect(result, isEmpty);
-          expect(file.existsSync(), isTrue);
+          expect(await file.readAsBytes(), original);
         },
       );
     }
