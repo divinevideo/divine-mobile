@@ -175,20 +175,30 @@ class _VideoMetadataFormFieldsState
         !isReply && ref.watch(collabRoomPostProvider) == null;
     // A series and a post time are not offered together: an episode is
     // added to its series when it goes out, and a scheduled post is signed
-    // long before that (#8105).
-    final hasSeries = ref.watch(
-      videoEditorProvider.select((state) => state.seriesSelection != null),
+    // long before that (#8105). While series are off, a series the draft
+    // kept is not published, so it does not take the post time away. A draft
+    // that holds both, set while series were off, shows both, so either can
+    // be cleared: publishing refuses the pair.
+    final seriesEnabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.videoSeries),
     );
+    final hasSeries =
+        seriesEnabled &&
+        ref.watch(
+          videoEditorProvider.select((state) => state.seriesSelection != null),
+        );
     final hasPostTime = ref.watch(
       videoEditorProvider.select((state) => state.scheduledAt != null),
     );
     final showSchedule =
-        widget.enableSchedule && isStandalonePost && !hasSeries;
+        widget.enableSchedule &&
+        isStandalonePost &&
+        (hasPostTime || !hasSeries);
     final showSeries =
         widget.enableSeries &&
         isStandalonePost &&
-        !hasPostTime &&
-        ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries));
+        seriesEnabled &&
+        (hasSeries || !hasPostTime);
 
     return Padding(
       padding: const .symmetric(horizontal: 16),

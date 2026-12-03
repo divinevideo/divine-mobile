@@ -354,6 +354,37 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets('shows both for a draft that holds both, so either can be '
+          'cleared', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            videoSeriesEnabled: true,
+            state: VideoEditorProviderState(
+              seriesSelection: series,
+              scheduledAt: DateTime.utc(2030, 1, 1, 9),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('keeps the post time for a series kept while the feature is '
+          'off', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(state: VideoEditorProviderState(seriesSelection: series)),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoMetadataScheduleLabel), findsOneWidget);
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
     });
 
     testWidgets('hides tags section when enableTags is false', (tester) async {
