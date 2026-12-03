@@ -56,6 +56,7 @@ class VideoEditorEffectsState extends Equatable {
     this.beatStatus = VideoEditorBeatStatus.idle,
     this.timelineEnd,
     this.dateStamp,
+    this.emojiImages = const {},
   });
 
   /// The effects committed to the editor history, in the order they combine,
@@ -220,7 +221,12 @@ class VideoEditorEffectsState extends Equatable {
         type,
         type == selectedType ? settingValues : const {},
         dateStamp: dateStamp,
+        emojiImages: emojiImages,
       );
+
+  /// The pictures drawn of emoji in this editor, by emoji, which a new emoji
+  /// setting takes its picture from; see [EffectEmojiSetting].
+  final Map<String, String> emojiImages;
 
   /// Whether any effect, committed or picked, fires on the beat, so the beats
   /// are needed.
@@ -312,6 +318,7 @@ class VideoEditorEffectsState extends Equatable {
     VideoEditorBeatStatus? beatStatus,
     Duration? timelineEnd,
     DateStampDefaults? dateStamp,
+    Map<String, String>? emojiImages,
   }) {
     return VideoEditorEffectsState(
       applied: applied ?? this.applied,
@@ -332,6 +339,7 @@ class VideoEditorEffectsState extends Equatable {
       beatStatus: beatStatus ?? this.beatStatus,
       timelineEnd: timelineEnd ?? this.timelineEnd,
       dateStamp: dateStamp ?? this.dateStamp,
+      emojiImages: emojiImages ?? this.emojiImages,
     );
   }
 
@@ -353,5 +361,6 @@ class VideoEditorEffectsState extends Equatable {
     beatStatus,
     timelineEnd,
     dateStamp,
+    emojiImages,
   ];
 }

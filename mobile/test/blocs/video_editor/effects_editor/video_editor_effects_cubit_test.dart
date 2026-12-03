@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -790,24 +791,22 @@ void main() {
       });
 
       test(
-        'keeps the timing for an effect that starts from the same one, '
-        'and only whether it repeats for one that starts from another',
+        'starts another hit effect at its own timing',
         () async {
           final cubit = buildCubit()
             ..startEditing()
             ..selectType(EditorEffectType.shockwave);
           slow.toParams().forEach(cubit.setSetting);
-          cubit.selectType(EditorEffectType.subwoofer);
           expect(
-            timingOf(EditorEffectType.subwoofer, cubit.state.selectedSettings),
+            timingOf(EditorEffectType.shockwave, cubit.state.selectedSettings),
             slow,
           );
 
-          cubit.selectType(EditorEffectType.plasma);
+          cubit.selectType(EditorEffectType.subwoofer);
 
           expect(
-            timingOf(EditorEffectType.plasma, cubit.state.selectedSettings),
-            EditorEffectType.plasma.hitTiming!.copyWith(repeats: false),
+            timingOf(EditorEffectType.subwoofer, cubit.state.selectedSettings),
+            EditorEffectType.subwoofer.hitTiming,
           );
           await cubit.close();
         },
@@ -923,25 +922,22 @@ void main() {
         await cubit.close();
       });
 
-      test('keeps a setting for an effect with the very same one, and drops '
-          'the others', () async {
+      test('starts another effect at its default settings and off the beat, '
+          'and keeps them when the same effect is picked again', () async {
         final cubit = buildCubit()
           ..startEditing()
           ..selectType(EditorEffectType.shockwave)
           ..setSetting(EffectSettingKeys.centerX, 0.2)
-          ..setSetting(EffectSettingKeys.fringe, 0)
-          ..selectType(EditorEffectType.plasma)
-          ..setSetting(EffectSettingKeys.color, 0xFF00FF00);
-        expect(cubit.state.settingValues, {
-          EffectSettingKeys.centerX: 0.2,
-          EffectSettingKeys.color: 0xFF00FF00,
-        });
-
-        cubit.selectType(EditorEffectType.energyWave);
+          ..setOnBeat(onBeat: true)
+          ..selectType(EditorEffectType.shockwave);
         expect(cubit.state.settingValues, {EffectSettingKeys.centerX: 0.2});
+        expect(cubit.state.onBeat, isTrue);
 
-        cubit.selectType(EditorEffectType.echo);
+        // The energy wave has the very same centre setting, and still starts
+        // at its default.
+        cubit.selectType(EditorEffectType.energyWave);
         expect(cubit.state.settingValues, isEmpty);
+        expect(cubit.state.onBeat, isFalse);
         await cubit.close();
       });
 
@@ -1000,6 +996,104 @@ void main() {
           await cubit.close();
         },
       );
+    });
+
+    group('emoji rain', () {
+      const emojiKey = EffectSettingKeys.emoji;
+
+      test('draws the default emoji once the editor opens, which a new emoji '
+          'rain starts with, and draws each emoji only once', () async {
+        final drawn = <String>[];
+        final cubit = VideoEditorEffectsCubit(
+          createId: () => 'new',
+          drawEmoji: (emoji) async {
+            drawn.add(emoji);
+            return 'picture of $emoji';
+          },
+        )..startEditing();
+        await pumpEventQueue();
+        cubit.selectType(EditorEffectType.emojiRain);
+
+        expect(cubit.state.selectedSettings[emojiKey], {
+          'text': EffectEmojiSetting.defaultEmoji,
+          'image': 'picture of ${EffectEmojiSetting.defaultEmoji}',
+        });
+
+        cubit
+          ..cancel()
+          ..startEditing();
+        await pumpEventQueue();
+        expect(drawn, [EffectEmojiSetting.defaultEmoji]);
+        await cubit.close();
+      });
+
+      test('picks an emoji with its picture, a later pick winning over one '
+          'still being drawn', () async {
+        final drawing = <String, Completer<String?>>{};
+        final cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) => (drawing[emoji] = Completer<String?>()).future,
+        )..startEditing();
+        cubit.selectType(EditorEffectType.emojiRain);
+
+        final first = cubit.pickEmoji(emojiKey, '🍕');
+        final second = cubit.pickEmoji(emojiKey, '🔥');
+        drawing['🔥']!.complete('fire');
+        await second;
+        drawing['🍕']!.complete('pizza');
+        await first;
+
+        expect(cubit.state.settingValues[emojiKey], {
+          'text': '🔥',
+          'image': 'fire',
+        });
+        expect(cubit.state.emojiImages, containsPair('🍕', 'pizza'));
+        await cubit.close();
+      });
+
+      test(
+        'keeps a picked emoji it could not draw, without a picture',
+        () async {
+          final cubit = VideoEditorEffectsCubit(
+            drawEmoji: (emoji) async => throw Exception('no emoji font'),
+          )..startEditing();
+          cubit.selectType(EditorEffectType.emojiRain);
+
+          await cubit.pickEmoji(emojiKey, '🌸');
+
+          expect(cubit.state.settingValues[emojiKey], {'text': '🌸'});
+          await cubit.close();
+        },
+      );
+
+      test('ignores an emoji for an effect without an emoji setting', () async {
+        final cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) async => 'picture',
+        )..startEditing();
+        cubit.selectType(EditorEffectType.snow);
+
+        await cubit.pickEmoji(emojiKey, '🌸');
+
+        expect(cubit.state.settingValues, isEmpty);
+        await cubit.close();
+      });
+
+      test('confirming an untouched emoji rain keeps its history entry, '
+          'emoji and all', () async {
+        final committed = EditorVideoEffect.of(
+          id: 'rain',
+          type: EditorEffectType.emojiRain,
+          intensity: 0.6,
+          settings: {
+            emojiKey: EffectEmojiSetting.valueOf('🍕', image: 'cGl6emE='),
+          },
+        );
+        final cubit = buildCubit()
+          ..syncApplied([committed])
+          ..startEditing(effectId: committed.id);
+
+        expect(cubit.confirm().effects.single, same(committed));
+        await cubit.close();
+      });
     });
 
     group('date stamp', () {

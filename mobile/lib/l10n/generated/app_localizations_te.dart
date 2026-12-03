@@ -10127,6 +10127,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectBalloons => 'బెలూన్లు';
 
   @override
+  String get videoEditorEffectEmojiRain => 'ఎమోజీ వర్షం';
+
+  @override
+  String get videoEditorEffectFireworks => 'బాణసంచా';
+
+  @override
+  String get videoEditorEffectFog => 'పొగమంచు';
+
+  @override
+  String get videoEditorEffectButterflies => 'సీతాకోకచిలుకలు';
+
+  @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
 
   @override
@@ -10705,6 +10717,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'ఆకారం';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'ఎమోజీ';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'మరిన్ని ఎమోజీలు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';

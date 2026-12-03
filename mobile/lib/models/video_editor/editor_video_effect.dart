@@ -103,6 +103,15 @@ const firefliesVideoEffectId = 'divine.fireflies';
 const embersVideoEffectId = 'divine.embers';
 const moneyVideoEffectId = 'divine.money';
 const balloonsVideoEffectId = 'divine.balloons';
+const fireworksVideoEffectId = 'divine.fireworks';
+const fogVideoEffectId = 'divine.fog';
+const butterfliesVideoEffectId = 'divine.butterflies';
+
+/// The id Divine's emoji rain is registered under with pro_video_editor, by
+/// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
+/// other particles it reads a picture, the emoji the creator picked; see
+/// `EffectEmojiSetting`.
+const emojiRainVideoEffectId = 'divine.emojiRain';
 
 /// The id Divine's tilt-shift is registered under with pro_video_editor, by
 /// the native `TiltShiftVideoEffect` on Android, iOS and macOS.
@@ -651,6 +660,23 @@ class EditorEffectType {
   /// Balloons: balloons on strings swing as they rise.
   static const balloons = EditorEffectType.custom(balloonsVideoEffectId);
 
+  /// Fireworks: rockets climb and burst into sparks that spread, fall and
+  /// fade, all the time or on the beat. The bursts light only the sky around
+  /// them, so they do not flash; all the time they burst no more than three
+  /// times a second, and on the beat they keep a third of a second apart
+  /// (see [_partyLightVideoEffectIds]).
+  static const fireworks = EditorEffectType.custom(fireworksVideoEffectId);
+
+  /// Fog: soft fog drifts across the picture, thicker low down.
+  static const fog = EditorEffectType.custom(fogVideoEffectId);
+
+  /// Butterflies: butterflies flutter across the picture.
+  static const butterflies = EditorEffectType.custom(butterfliesVideoEffectId);
+
+  /// Emoji rain: an emoji the creator picks falls, or floats up, over the
+  /// picture.
+  static const emojiRain = EditorEffectType.custom(emojiRainVideoEffectId);
+
   /// Tilt-shift: the top and bottom of the picture blur, so the scene looks
   /// like a miniature.
   static const tiltShift = EditorEffectType.custom(tiltShiftVideoEffectId);
@@ -918,9 +944,12 @@ class EditorEffectType {
     policeLights,
     snow,
     rain,
+    fog,
     leaves,
     blossoms,
+    butterflies,
     confetti,
+    emojiRain,
     money,
     stars,
     balloons,
@@ -928,6 +957,7 @@ class EditorEffectType {
     bubbles,
     notes,
     sparkles,
+    fireworks,
     bokeh,
     fireflies,
     embers,
@@ -1016,7 +1046,8 @@ class EditorEffectType {
   /// subwoofer, the blasts, the time split, lightning and the police lights
   /// have a hit, the stutter holds frames for a moment after each beat, the
   /// tunnels take one step deeper on each beat, disco and laser change colour
-  /// and direction on each beat, and shattered glass breaks anew on each beat;
+  /// and direction on each beat, shattered glass breaks anew on each beat,
+  /// and a firework bursts on each beat;
   /// the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
@@ -1033,7 +1064,8 @@ class EditorEffectType {
             customId == discoVideoEffectId ||
             customId == laserVideoEffectId ||
             customId == lightningVideoEffectId ||
-            customId == policeLightsVideoEffectId;
+            customId == policeLightsVideoEffectId ||
+            customId == fireworksVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
   /// [EditorEffectCategory.time] effects. See
@@ -1124,7 +1156,11 @@ class EditorEffectType {
       sparklesVideoEffectId ||
       bokehVideoEffectId ||
       firefliesVideoEffectId ||
-      embersVideoEffectId => EditorEffectCategory.particles,
+      embersVideoEffectId ||
+      fireworksVideoEffectId ||
+      fogVideoEffectId ||
+      butterfliesVideoEffectId ||
+      emojiRainVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId => EditorEffectCategory.looks,
       final id? when lookTableAssets.containsKey(id) =>
         EditorEffectCategory.looks,
@@ -1669,9 +1705,9 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]). One on the
 /// beat also gets the times it fires at, under [EditorVideoEffect.beatsParam]:
 /// the [beats] of the exported video that fall in its window, as microseconds
-/// after its start. Disco, laser and shattered glass skip beats closer than
-/// [minimumFlashGap] to the one before, as flashing effects do; see
-/// [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
+/// after its start. Disco, laser, the fireworks and shattered glass skip
+/// beats closer than [minimumFlashGap] to the one before, as flashing effects
+/// do; see [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
@@ -1891,14 +1927,19 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   return {...effect.params, EditorVideoEffect.beatsParam: offsets};
 }
 
-/// The custom effects whose lights change colour and turn round on every beat.
+/// The custom effects whose lights change colour and turn round on every beat,
+/// and the fireworks, which burst on every beat.
 ///
-/// They are not flashing, but on a fast song a change on every beat would
-/// light parts of the picture up and down more than three times a second, so
-/// they keep their beats [minimumFlashGap] apart, as flashing effects do.
+/// They are not flashing: disco and laser move their lights over the
+/// picture, and a firework lights only the sky right around its burst, well
+/// under a quarter of the picture. But on a fast song a change or a burst on
+/// every beat would light parts of the picture up and down more than three
+/// times a second, so they keep their beats [minimumFlashGap] apart, as
+/// flashing effects do.
 const Set<String> _partyLightVideoEffectIds = {
   discoVideoEffectId,
   laserVideoEffectId,
+  fireworksVideoEffectId,
 };
 
 /// The custom effects on the beat that keep their beats [minimumFlashGap]

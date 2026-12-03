@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Tristate;
 
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoDatePicker, DatePickerDateOrder;
@@ -13,10 +14,12 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show EmojiEditor;
 import 'package:pro_video_editor/pro_video_editor.dart'
     show EditorVideo, VideoEffectParams, VideoEffectType;
 
@@ -576,6 +579,79 @@ void main() {
           expect(find.text(label), findsOneWidget, reason: label);
         }
         expect(find.byType(VideoEditorColorRow), findsNWidgets(2));
+      });
+    });
+
+    group('emoji rain', () {
+      setUp(() async {
+        await cubit.close();
+        cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) async => 'picture of $emoji',
+        )..startEditing();
+      });
+
+      Finder chip(String emoji) => find.bySemanticsLabel(
+        '${l10n.videoEditorEffectSettingEmoji}: $emoji',
+      );
+
+      testWidgets('picks an emoji from its row, with the picture drawn of it', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+        expect(
+          tester
+              .getSemantics(chip(EffectEmojiSetting.defaultEmoji))
+              .flagsCollection
+              .isSelected,
+          Tristate.isTrue,
+        );
+
+        await tester.tap(chip('🍕'));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.settingValues[EffectSettingKeys.emoji], {
+          'text': '🍕',
+          'image': 'picture of 🍕',
+        });
+        expect(
+          tester.getSemantics(chip('🍕')).flagsCollection.isSelected,
+          Tristate.isTrue,
+        );
+      });
+
+      testWidgets('shows an emoji picked from the full picker first in its '
+          'row', (tester) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+        expect(chip('🦄'), findsNothing);
+
+        await cubit.pickEmoji(EffectSettingKeys.emoji, '🦄');
+        await tester.pumpAndSettle();
+
+        final row = [
+          for (final emoji in ['🦄', EffectEmojiSetting.defaultEmoji])
+            tester.getRect(chip(emoji)).left,
+        ];
+        expect(row.first, lessThan(row.last));
+      });
+
+      testWidgets('opens the full emoji picker from the end of its row', (
+        tester,
+      ) async {
+        await pumpPanel(tester, EditorEffectType.emojiRain);
+
+        final more = find.bySemanticsLabel(
+          l10n.videoEditorEffectSettingMoreEmoji,
+        );
+        await scrollUntilTappable(
+          tester,
+          more,
+          50,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(EmojiEditor), findsOneWidget);
       });
     });
 

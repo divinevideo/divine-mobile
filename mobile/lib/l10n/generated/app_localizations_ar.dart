@@ -9878,6 +9878,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectBalloons => 'بالونات';
 
   @override
+  String get videoEditorEffectEmojiRain => 'مطر الإيموجي';
+
+  @override
+  String get videoEditorEffectFireworks => 'ألعاب نارية';
+
+  @override
+  String get videoEditorEffectFog => 'ضباب';
+
+  @override
+  String get videoEditorEffectButterflies => 'فراشات';
+
+  @override
   String get videoEditorEffectTiltShift => 'منظر مصغّر';
 
   @override
@@ -10458,6 +10470,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingShape => 'الشكل';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'إيموجي';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'المزيد من الإيموجي';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';

@@ -154,6 +154,49 @@ void main() {
     });
   });
 
+  group(EffectEmojiSetting, () {
+    const emoji = EffectEmojiSetting(
+      key: 'emoji',
+      label: EffectSettingLabel.emoji,
+    );
+
+    test('reads an emoji and its picture, as JSON gives them back', () {
+      expect(
+        emoji.read(<String, dynamic>{'text': '🍕', 'image': 'iVBORw0KGgo='}),
+        {'text': '🍕', 'image': 'iVBORw0KGgo='},
+      );
+    });
+
+    test('drops an empty or unreadable picture but keeps the emoji', () {
+      expect(emoji.read({'text': '🍕', 'image': ''}), {'text': '🍕'});
+      expect(emoji.read({'text': '🍕', 'image': 12}), {'text': '🍕'});
+    });
+
+    test('falls back to the default for a value without an emoji', () {
+      for (final param in [
+        null,
+        '🍕',
+        42,
+        <String, Object>{'image': 'iVBORw0KGgo='},
+        <String, Object>{'text': ''},
+      ]) {
+        expect(emoji.read(param), emoji.defaultParam, reason: '$param');
+      }
+    });
+
+    test('reads the text of a stored value, or the default emoji', () {
+      expect(
+        EffectEmojiSetting.textOf(EffectEmojiSetting.valueOf('🌸')),
+        '🌸',
+      );
+      expect(
+        EffectEmojiSetting.textOf(<String, dynamic>{'text': '🔥'}),
+        '🔥',
+      );
+      expect(EffectEmojiSetting.textOf(7), EffectEmojiSetting.defaultEmoji);
+    });
+  });
+
   group('isShown', () {
     test('shows always without a condition, and otherwise as it says', () {
       const always = EffectShuffleSetting(
