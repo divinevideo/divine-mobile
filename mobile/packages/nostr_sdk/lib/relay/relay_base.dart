@@ -103,6 +103,12 @@ class RelayBase extends Relay {
         // Explicitly set connected status here since the stream listener
         // may not have processed the state change yet when we return
         relayStatus.connected = ClientConnected.connected;
+      } else {
+        relayStatus.connected = switch (_connectionManager!.state) {
+          ConnectionState.connected => ClientConnected.connected,
+          ConnectionState.connecting => ClientConnected.connecting,
+          ConnectionState.disconnected => ClientConnected.disconnect,
+        };
       }
 
       _isConnecting = false;

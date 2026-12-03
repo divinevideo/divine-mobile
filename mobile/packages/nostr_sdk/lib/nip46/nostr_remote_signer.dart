@@ -456,6 +456,7 @@ class NostrRemoteSigner extends NostrSigner {
         relay.isSocketConnecting ||
         relay.relayStatus.connected != ClientConnected.connected ||
         relay.connectionGeneration != generation ||
+        _readyGenerations[relay] != generation ||
         request.sentGenerations[relay] == generation) {
       return;
     }

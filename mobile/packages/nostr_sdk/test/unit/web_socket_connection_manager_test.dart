@@ -1006,6 +1006,119 @@ void main() {
         }, initialTime: DateTime.utc(2000));
       });
 
+      test('an immediate drop after self-heal reconnect does not lose its '
+          'retry guard to the prior loop', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+              retryInitialConnection: true,
+            ),
+          );
+          var connects = 0;
+          final stateSub = m.stateStream.listen((state) {
+            if (state == ConnectionState.connected) {
+              connects++;
+              if (connects == 2) {
+                // Drop Socket 2 immediately on connect, before Loop 1's
+                // whenComplete runs.
+                factory.shouldFail = true;
+                factory.lastChannel!.simulateClose();
+              }
+            }
+          });
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(connects, 1);
+
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 120));
+            expect(connects, 2);
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // Loop 1's whenComplete must not have cleared Loop 2's guard.
+            bool? extra;
+            unawaited(m.connect().then((value) => extra = value));
+            async.flushMicrotasks();
+            expect(extra, isFalse);
+
+            factory.shouldFail = false;
+            async.elapse(const Duration(milliseconds: 120));
+            expect(connects, 3);
+            expect(m.state, equals(ConnectionState.connected));
+          } finally {
+            unawaited(stateSub.cancel());
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test('a sleeping self-heal loop exits after send() reconnects and drops '
+          'again', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 3,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 400),
+              retryInitialConnection: true,
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(factory.createdChannels, hasLength(1));
+
+            // Socket 1 drops at t=0; attempt 1 fails at t=100 ms, then Loop 1
+            // sleeps 200 ms until t=300 ms.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 120));
+            expect(factory.createdChannels, hasLength(1));
+
+            // At t=120 ms, send() runs an on-demand reconnect (100 ms delay)
+            // and connects Socket 2 at t=220 ms.
+            factory.shouldFail = false;
+            bool? sent;
+            unawaited(m.send('wake').then((value) => sent = value));
+            async.elapse(const Duration(milliseconds: 110));
+            expect(sent, isTrue);
+            expect(factory.createdChannels, hasLength(2));
+
+            // At t=230 ms, Socket 2 drops so Loop 2 sleeps 100 ms until t=330.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.flushMicrotasks();
+
+            // Advance to t=310 ms (past Loop 1's wake at t=300 ms, before
+            // Loop 2's wake at t=330 ms): superseded Loop 1 must exit without
+            // dialing or clearing Loop 2's token.
+            factory.shouldFail = false;
+            async.elapse(const Duration(milliseconds: 80));
+            expect(factory.createdChannels, hasLength(2));
+
+            bool? extra;
+            unawaited(m.connect().then((value) => extra = value));
+            async.flushMicrotasks();
+            expect(extra, isFalse);
+
+            // At t=330 ms, Loop 2 wakes and connects Socket 3.
+            async.elapse(const Duration(milliseconds: 40));
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(3));
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
       test('idle drops spend the self-heal budget even after inbound '
           'traffic', () {
         fakeAsync((async) {

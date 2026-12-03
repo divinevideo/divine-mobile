@@ -439,6 +439,99 @@ void main() {
         expect(await pending, equals(userPub));
       });
 
+      test('stops flushing pending requests on EOSE when socket drops and '
+          'redials mid-flush before onConnected bumps generation', () async {
+        final bunkerPriv = generatePrivateKey();
+        final bunkerPub = getPublicKey(bunkerPriv);
+        final userPub = getPublicKey(generatePrivateKey());
+        late _ControllableRelay relay;
+        final signer = NostrRemoteSigner(
+          RelayMode.baseMode,
+          NostrRemoteSignerInfo(
+            remoteSignerPubkey: bunkerPub,
+            relays: const ['wss://controllable.example'],
+            nsec: Nip19.encodePrivateKey(generatePrivateKey()),
+          ),
+          relayFactory: (url, status) =>
+              relay = _ControllableRelay(url, status),
+        );
+        addTearDown(signer.close);
+
+        await signer.connect(sendConnectRequest: false);
+        final firstGeneration = relay.connectionGeneration;
+        final subId = relay.sentReqs.single[1] as String;
+
+        // Queue two requests before Socket 1's EOSE so _onSubscriptionReady
+        // flushes [R1, R2] in a loop.
+        final firstPending = signer.sendAndWaitForResult(
+          NostrRemoteRequest('get_public_key', []),
+          timeout: 5,
+        );
+        final secondPending = signer.sendAndWaitForResult(
+          NostrRemoteRequest('get_public_key', []),
+          timeout: 5,
+        );
+        await _until(() => signer.callbacks.length == 2);
+
+        // While R1's send() is awaiting on Socket 1, Socket 1 drops and
+        // Socket 2 reaches connected inside doConnect() before
+        // Relay.onConnected() bumps connectionGeneration or writes REQ.
+        final reachedConnected = Completer<void>();
+        final releaseDoConnect = Completer<void>();
+        late Future<String?> redial;
+        relay.beforeSendEvent = () async {
+          relay.beforeSendEvent = null;
+          relay.relayStatus.connected = ClientConnected.disconnect;
+          relay.relayStatusCallback?.call();
+          relay
+            ..onDoConnectMarkedConnected = reachedConnected
+            ..holdDoConnectAfterConnected = releaseDoConnect;
+          redial = signer.connect(sendConnectRequest: false);
+          await reachedConnected.future;
+          expect(relay.relayStatus.connected, ClientConnected.connected);
+          expect(relay.connectionGeneration, firstGeneration);
+        };
+
+        await signer.onMessage(relay, ['EOSE', subId]);
+
+        // R1 was recorded as written on Socket 1; R2 must NOT have been
+        // written onto Socket 2 ahead of its REQ / EOSE.
+        expect(relay.sentEvents, hasLength(1));
+
+        releaseDoConnect.complete();
+        await redial;
+        await _until(() => relay.sentReqs.length == 2);
+        expect(relay.sentEvents, hasLength(1));
+
+        // Once Socket 2's EOSE arrives, both R1 and R2 flush once on Socket 2.
+        await signer.onMessage(relay, ['EOSE', subId]);
+        await _until(() => relay.sentEvents.length == 3);
+        expect(relay.sentFrames.map((f) => f.first), [
+          'REQ',
+          'EVENT',
+          'REQ',
+          'EVENT',
+          'EVENT',
+        ]);
+
+        final socket2Events = relay.sentEvents.skip(1).toList();
+        final socket2Ids = socket2Events
+            .map((frame) => (frame[1] as Map<String, dynamic>)['id'])
+            .toSet();
+        expect(socket2Ids, hasLength(2));
+
+        for (final frame in socket2Events) {
+          final reply = await buildBunkerReply(
+            bunkerPriv,
+            userPub,
+            frame[1] as Map<String, dynamic>,
+          );
+          await signer.onMessage(relay, ['EVENT', subId, reply.toJson()]);
+        }
+        expect(await firstPending, equals(userPub));
+        expect(await secondPending, equals(userPub));
+      });
+
       test(
         'redials when a direct write fails during disconnect status lag',
         () async {
@@ -549,6 +642,7 @@ class _ControllableRelay extends Relay {
 
   int connectCalls = 0;
   bool failNextSend = false;
+  Future<void> Function()? beforeSendEvent;
   Completer<void>? onDoConnectMarkedConnected;
   Completer<void>? holdDoConnectAfterConnected;
 
@@ -592,6 +686,12 @@ class _ControllableRelay extends Relay {
     if (failNextSend) {
       failNextSend = false;
       return false;
+    }
+    if (message.isNotEmpty && message.first == 'EVENT') {
+      final hook = beforeSendEvent;
+      if (hook != null) {
+        await hook();
+      }
     }
     sentFrames.add(message);
     return true;
