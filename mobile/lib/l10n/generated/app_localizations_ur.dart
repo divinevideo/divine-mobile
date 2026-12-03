@@ -17965,4 +17965,14 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'دیکھنا جاری رکھیں';
+
+  @override
+  String get settingsSearchHint => 'ترتیبات میں تلاش کریں';
+
+  @override
+  String get settingsSearchNoResults =>
+      'کوئی ترتیب نہیں ملی۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get settingsSearchAppearanceKeywords => 'تھیم تاریک موڈ روشن موڈ رنگ';
 }

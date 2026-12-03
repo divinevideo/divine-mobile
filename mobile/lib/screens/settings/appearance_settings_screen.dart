@@ -6,6 +6,8 @@ import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 
 class AppearanceSettingsScreen extends StatelessWidget {
   static const routeName = 'appearance-settings';
@@ -22,7 +24,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         onBackPressed: context.pop,
       ),
       body: BlocBuilder<AppearanceCubit, AppearanceMode>(
-        builder: (context, mode) => ListView(
+        builder: (context, mode) => SettingsSearchList(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
@@ -33,20 +35,35 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 ),
               ),
             ),
-            _ModeTile(
-              title: context.l10n.appearanceSettingsSystem,
-              value: AppearanceMode.system,
-              selected: mode,
+            SettingsSearchTarget(
+              id: SettingsSearchItem.appearanceSettingsSystem.name,
+              child: _ModeTile(
+                title: SettingsSearchItem.appearanceSettingsSystem.title(
+                  context.l10n,
+                ),
+                value: AppearanceMode.system,
+                selected: mode,
+              ),
             ),
-            _ModeTile(
-              title: context.l10n.appearanceSettingsLight,
-              value: AppearanceMode.light,
-              selected: mode,
+            SettingsSearchTarget(
+              id: SettingsSearchItem.appearanceSettingsLight.name,
+              child: _ModeTile(
+                title: SettingsSearchItem.appearanceSettingsLight.title(
+                  context.l10n,
+                ),
+                value: AppearanceMode.light,
+                selected: mode,
+              ),
             ),
-            _ModeTile(
-              title: context.l10n.appearanceSettingsDark,
-              value: AppearanceMode.dark,
-              selected: mode,
+            SettingsSearchTarget(
+              id: SettingsSearchItem.appearanceSettingsDark.name,
+              child: _ModeTile(
+                title: SettingsSearchItem.appearanceSettingsDark.title(
+                  context.l10n,
+                ),
+                value: AppearanceMode.dark,
+                selected: mode,
+              ),
             ),
           ],
         ),

@@ -6865,5 +6865,8 @@
   "findPeopleEmpty": "今のところ他のおすすめはありません。ユーザーを検索してみてください。",
   "findPeopleDismiss": "おすすめを非表示",
   "findPeopleLoadMore": "もっと読み込む",
-  "findPeopleContinueWatching": "視聴を続ける"
+  "findPeopleContinueWatching": "視聴を続ける",
+  "settingsSearchHint": "設定を検索",
+  "settingsSearchNoResults": "設定が見つかりません。別の言葉を試してください。",
+  "settingsSearchAppearanceKeywords": "テーマ ダークモード ライトモード 色"
 }

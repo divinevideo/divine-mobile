@@ -112,7 +112,12 @@ void main() {
         tester,
         discordTitle,
         200,
-        scrollable: find.byType(Scrollable),
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       final discordTile = find.widgetWithText(
         DivineListTile,

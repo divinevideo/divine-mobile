@@ -13,6 +13,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -45,7 +47,7 @@ class PrivacySettingsScreen extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
-          child: ListView(
+          child: SettingsSearchList(
             children: [
               DivineSectionHeader(context.l10n.privacySettingsAnalyticsSection),
               Padding(
@@ -60,7 +62,9 @@ class PrivacySettingsScreen extends StatelessWidget {
               const _AnalyticsConsentToggle(),
               DivineListTile(
                 icon: DivineIconName.shieldCheck,
-                title: context.l10n.settingsContentSafetyTitle,
+                title: SettingsSearchItem.settingsContentSafetyTitle.title(
+                  context.l10n,
+                ),
                 onTap: () => context.push(SafetySettingsScreen.path),
               ),
             ],
@@ -115,18 +119,24 @@ class _AnalyticsConsentTile extends StatelessWidget {
             SnackBar(content: Text(context.l10n.privacySettingsSaveFailed)),
           );
       },
-      child: DivineSwitchTile(
-        leadingIcon: DivineIconName.trendUp,
-        title: context.l10n.privacySettingsShareUsage,
-        subtitle: context.l10n.privacySettingsShareUsageSubtitle,
-        value: state.isEnabled,
-        // Disabled until the stored answer is known: a consent control must not
-        // accept a flip away from a value the user has not been shown. Also
-        // while a write is in flight, so a second flip cannot land on top of an
-        // answer that has not come back yet.
-        onChanged: isReady && !isSaving
-            ? (value) => context.read<AnalyticsConsentCubit>().setEnabled(value)
-            : null,
+      child: SettingsSearchTarget(
+        id: SettingsSearchItem.privacySettingsShareUsage.name,
+        child: DivineSwitchTile(
+          leadingIcon: DivineIconName.trendUp,
+          title: SettingsSearchItem.privacySettingsShareUsage.title(
+            context.l10n,
+          ),
+          subtitle: context.l10n.privacySettingsShareUsageSubtitle,
+          value: state.isEnabled,
+          // Disabled until the stored answer is known: a consent control must not
+          // accept a flip away from a value the user has not been shown. Also
+          // while a write is in flight, so a second flip cannot land on top of an
+          // answer that has not come back yet.
+          onChanged: isReady && !isSaving
+              ? (value) =>
+                    context.read<AnalyticsConsentCubit>().setEnabled(value)
+              : null,
+        ),
       ),
     );
   }

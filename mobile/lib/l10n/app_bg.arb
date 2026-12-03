@@ -6982,5 +6982,8 @@
   "findPeopleEmpty": "Засега няма повече предложения. Потърси някого.",
   "findPeopleDismiss": "Скрий предложението",
   "findPeopleLoadMore": "Зареди още",
-  "findPeopleContinueWatching": "Продължи да гледаш"
+  "findPeopleContinueWatching": "Продължи да гледаш",
+  "settingsSearchHint": "Търси в настройките",
+  "settingsSearchNoResults": "Няма намерени настройки. Пробвай друга дума.",
+  "settingsSearchAppearanceKeywords": "тема тъмен режим светъл режим цветове"
 }

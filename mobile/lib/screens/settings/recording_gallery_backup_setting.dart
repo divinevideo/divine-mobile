@@ -10,6 +10,8 @@ import 'package:openvine/blocs/recording_gallery_backup/recording_gallery_backup
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -81,13 +83,16 @@ class _RecordingGalleryBackupTile extends StatelessWidget {
     final isEnabled = context.select(
       (RecordingGalleryBackupCubit cubit) => cubit.state.isEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.images,
-      title: context.l10n.settingsBackUpRecordings,
-      subtitle: context.l10n.settingsBackUpRecordingsSubtitle,
-      value: isEnabled,
-      onChanged: (value) =>
-          context.read<RecordingGalleryBackupCubit>().setEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.settingsBackUpRecordings.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.images,
+        title: SettingsSearchItem.settingsBackUpRecordings.title(context.l10n),
+        subtitle: context.l10n.settingsBackUpRecordingsSubtitle,
+        value: isEnabled,
+        onChanged: (value) =>
+            context.read<RecordingGalleryBackupCubit>().setEnabled(value),
+      ),
     );
   }
 }

@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/front_camera_mirror/front_camera_mirror_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/preferences_providers.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 
 /// Opt-in mirrored recording for the front camera.
 ///
@@ -35,13 +37,16 @@ class _MirrorFrontCameraTile extends StatelessWidget {
     final isEnabled = context.select(
       (FrontCameraMirrorCubit cubit) => cubit.state.isEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.flipHorizontal,
-      title: context.l10n.settingsMirrorFrontCamera,
-      subtitle: context.l10n.settingsMirrorFrontCameraSubtitle,
-      value: isEnabled,
-      onChanged: (value) =>
-          context.read<FrontCameraMirrorCubit>().setEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.settingsMirrorFrontCamera.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.flipHorizontal,
+        title: SettingsSearchItem.settingsMirrorFrontCamera.title(context.l10n),
+        subtitle: context.l10n.settingsMirrorFrontCameraSubtitle,
+        value: isEnabled,
+        onChanged: (value) =>
+            context.read<FrontCameraMirrorCubit>().setEnabled(value),
+      ),
     );
   }
 }

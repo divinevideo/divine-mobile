@@ -2,22 +2,15 @@
 // ABOUTME: Reuses the existing controls so moving them does not change stored preferences.
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/l10n/l10n.dart';
-import 'package:openvine/models/auth_state.dart';
-import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/crossposting_providers.dart';
-import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/apps/apps_directory_screen.dart';
 import 'package:openvine/screens/apps/apps_permissions_screen.dart';
@@ -36,9 +29,11 @@ import 'package:openvine/screens/settings/mirror_front_camera_setting.dart';
 import 'package:openvine/screens/settings/monetization_links_settings_screen.dart';
 import 'package:openvine/screens/settings/recording_gallery_backup_setting.dart';
 import 'package:openvine/screens/settings/remix_setting.dart';
+import 'package:openvine/screens/settings/search/settings_search_availability.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
-import 'package:openvine/utils/nostr_apps_platform_support.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -63,7 +58,7 @@ class _SettingsCategoryScaffold extends StatelessWidget {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 600),
-        child: ListView(children: children),
+        child: SettingsSearchList(children: children),
       ),
     ),
   );
@@ -86,7 +81,9 @@ class ViewingSettingsScreen extends StatelessWidget {
       const StatsVisibilitySettings(),
       DivineListTile(
         icon: DivineIconName.funnelSimple,
-        title: context.l10n.contentPreferencesContentFilters,
+        title: SettingsSearchItem.contentPreferencesContentFilters.title(
+          context.l10n,
+        ),
         subtitle: context.l10n.contentPreferencesContentFiltersSubtitle,
         onTap: () => context.push(ContentFiltersScreen.path),
       ),
@@ -102,22 +99,26 @@ class CreatingSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isAuthenticated =
-        ref.watch(currentAuthStateProvider) == AuthState.authenticated;
-    final blueskyEnabled = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.blueskyPublishing),
+    final isAuthenticated = ref.watch(
+      settingsSearchRequirementProvider(
+        SettingsSearchRequirement.authenticated,
+      ),
     );
-    final crosspostingEnabled =
-        ref.watch(crosspostingAvailabilityProvider) !=
-        CrosspostingAvailability.unavailable;
+    final blueskyEnabled = ref.watch(
+      settingsSearchRequirementProvider(SettingsSearchRequirement.bluesky),
+    );
+    final crosspostingEnabled = ref.watch(
+      settingsSearchRequirementProvider(SettingsSearchRequirement.crossposting),
+    );
+    final mobileControls = ref.watch(
+      settingsSearchRequirementProvider(SettingsSearchRequirement.mobile),
+    );
     return _SettingsCategoryScaffold(
       title: context.l10n.settingsCreateShareTitle,
       children: [
         DivineSectionHeader(context.l10n.generalSettingsSectionCreating),
         const HoldToRecordSetting(),
-        if (!kIsWeb &&
-            (defaultTargetPlatform == TargetPlatform.iOS ||
-                defaultTargetPlatform == TargetPlatform.android)) ...[
+        if (mobileControls) ...[
           const MirrorFrontCameraSetting(),
           const MusicModeSetting(),
         ],
@@ -126,44 +127,47 @@ class CreatingSettingsScreen extends ConsumerWidget {
         if (isAuthenticated) const RemixSetting(),
         // Android and iOS only, like the gallery import that brings the
         // copies back.
-        if (!kIsWeb &&
-            (defaultTargetPlatform == TargetPlatform.iOS ||
-                defaultTargetPlatform == TargetPlatform.android))
-          const RecordingGalleryBackupSetting(),
+        if (mobileControls) const RecordingGalleryBackupSetting(),
         if (crosspostingEnabled || blueskyEnabled)
           DivineSectionHeader(context.l10n.generalSettingsSectionIntegrations),
         if (crosspostingEnabled)
           DivineListTile(
             icon: DivineIconName.shareNetwork,
-            title: context.l10n.settingsCrosspostingTitle,
+            title: SettingsSearchItem.settingsCrosspostingTitle.title(
+              context.l10n,
+            ),
             subtitle: context.l10n.settingsCrosspostingSubtitle,
             onTap: () => context.push(CrosspostingSettingsScreen.path),
           ),
         if (blueskyEnabled)
           DivineListTile(
             icon: DivineIconName.shareNetwork,
-            title: context.l10n.settingsBlueskyPublishing,
+            title: SettingsSearchItem.settingsBlueskyPublishing.title(
+              context.l10n,
+            ),
             subtitle: context.l10n.settingsBlueskyPublishingSubtitle,
             onTap: () => context.push(BlueskySettingsScreen.path),
           ),
         DivineSectionHeader(context.l10n.settingsCreatorToolsSection),
         DivineListTile(
           icon: DivineIconName.trendUp,
-          title: context.l10n.settingsCreatorAnalytics,
+          title: SettingsSearchItem.settingsCreatorAnalytics.title(
+            context.l10n,
+          ),
           onTap: () => context.push(CreatorAnalyticsScreen.path),
         ),
         DivineListTile(
           icon: DivineIconName.sealCheck,
-          title: context.l10n.settingsBadgesTitle,
+          title: SettingsSearchItem.settingsBadgesTitle.title(context.l10n),
           subtitle: context.l10n.settingsBadgesSubtitle,
           onTap: () => context.push(BadgesScreen.path),
         ),
         if (isAuthenticated)
           DivineListTile(
             icon: DivineIconName.heart,
-            title: usesAppleAppStoreTipPolicy
-                ? context.l10n.monetizationTipsSettingsTitle
-                : context.l10n.monetizationSettingsTitle,
+            title: SettingsSearchItem.monetizationSettingsTitle.title(
+              context.l10n,
+            ),
             subtitle: usesAppleAppStoreTipPolicy
                 ? context.l10n.monetizationTipsSettingsSubtitle
                 : context.l10n.monetizationSettingsSubtitle,
@@ -184,7 +188,9 @@ class AppPreferencesSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isDeveloperMode = ref.watch(isDeveloperModeEnabledProvider);
+    final isDeveloperMode = ref.watch(
+      settingsSearchRequirementProvider(SettingsSearchRequirement.developer),
+    );
     return _SettingsCategoryScaffold(
       title: context.l10n.settingsAppPreferencesTitle,
       children: [
@@ -192,19 +198,21 @@ class AppPreferencesSettingsScreen extends ConsumerWidget {
         const AppLanguageSetting(),
         DivineListTile(
           icon: DivineIconName.sun,
-          title: context.l10n.appearanceSettingsTitle,
+          title: SettingsSearchItem.appearanceSettingsTitle.title(context.l10n),
           subtitle: context.l10n.appearanceSettingsSubtitle,
           onTap: () => context.push(AppearanceSettingsScreen.path),
         ),
         DivineListTile(
           icon: DivineIconName.stackSimple,
-          title: context.l10n.settingsStorageTitle,
+          title: SettingsSearchItem.settingsStorageTitle.title(context.l10n),
           onTap: () => context.push(StorageManagementPage.path),
         ),
         DivineSectionHeader(context.l10n.settingsAdvancedSection),
         DivineListTile(
           icon: DivineIconName.bracketsAngle,
-          title: context.l10n.settingsExperimentalFeatures,
+          title: SettingsSearchItem.settingsExperimentalFeatures.title(
+            context.l10n,
+          ),
           subtitle: context.l10n.settingsExperimentalFeaturesSubtitle,
           semanticIdentifier: SemanticIds.settingsExperimentalFeaturesRow,
           onTap: () => context.push(FeatureFlagScreen.path),
@@ -212,7 +220,9 @@ class AppPreferencesSettingsScreen extends ConsumerWidget {
         if (isDeveloperMode)
           DivineListTile(
             icon: DivineIconName.bracketsAngle,
-            title: context.l10n.settingsDeveloperOptions,
+            title: SettingsSearchItem.settingsDeveloperOptions.title(
+              context.l10n,
+            ),
             subtitle: context.l10n.settingsDeveloperOptionsSubtitle,
             onTap: () => context.push(DeveloperOptionsScreen.path),
           ),
@@ -221,40 +231,49 @@ class AppPreferencesSettingsScreen extends ConsumerWidget {
   }
 }
 
-class ConnectionsSettingsScreen extends StatelessWidget {
+class ConnectionsSettingsScreen extends ConsumerWidget {
   const ConnectionsSettingsScreen({super.key});
 
   static const routeName = 'settings-connections';
   static const String path = RoutePaths.settingsConnections;
 
   @override
-  Widget build(BuildContext context) => _SettingsCategoryScaffold(
-    title: context.l10n.settingsConnectionsTitle,
-    children: [
-      DivineSectionHeader(context.l10n.generalSettingsSectionIntegrations),
-      if (nostrAppsSandboxSupported)
-        DivineListTile(
-          icon: DivineIconName.graph,
-          title: context.l10n.settingsIntegratedApps,
-          subtitle: context.l10n.settingsIntegratedAppsSubtitle,
-          onTap: () => context.push(AppsDirectoryScreen.path),
-        ),
-      DivineListTile(
-        icon: DivineIconName.shieldCheck,
-        title: context.l10n.settingsIntegrationPermissions,
-        subtitle: context.l10n.settingsIntegrationPermissionsSubtitle,
-        onTap: () => context.push(AppsPermissionsScreen.path),
-      ),
-      DivineSectionHeader(context.l10n.settingsNostrNetworkSection),
-      DivineListTile(
-        icon: DivineIconName.graph,
-        title: context.l10n.settingsNostrSettings,
-        subtitle: context.l10n.nostrSettingsIntro,
-        semanticIdentifier: SemanticIds.settingsNostrRow,
-        onTap: () => context.push(RoutePaths.settingsNostrNetwork),
-      ),
-    ],
-  );
+  Widget build(BuildContext context, WidgetRef ref) =>
+      _SettingsCategoryScaffold(
+        title: context.l10n.settingsConnectionsTitle,
+        children: [
+          DivineSectionHeader(context.l10n.generalSettingsSectionIntegrations),
+          if (ref.watch(
+            settingsSearchRequirementProvider(
+              SettingsSearchRequirement.sandbox,
+            ),
+          ))
+            DivineListTile(
+              icon: DivineIconName.graph,
+              title: SettingsSearchItem.settingsIntegratedApps.title(
+                context.l10n,
+              ),
+              subtitle: context.l10n.settingsIntegratedAppsSubtitle,
+              onTap: () => context.push(AppsDirectoryScreen.path),
+            ),
+          DivineListTile(
+            icon: DivineIconName.shieldCheck,
+            title: SettingsSearchItem.settingsIntegrationPermissions.title(
+              context.l10n,
+            ),
+            subtitle: context.l10n.settingsIntegrationPermissionsSubtitle,
+            onTap: () => context.push(AppsPermissionsScreen.path),
+          ),
+          DivineSectionHeader(context.l10n.settingsNostrNetworkSection),
+          DivineListTile(
+            icon: DivineIconName.graph,
+            title: SettingsSearchItem.settingsNostrSettings.title(context.l10n),
+            subtitle: context.l10n.nostrSettingsIntro,
+            semanticIdentifier: SemanticIds.settingsNostrRow,
+            onTap: () => context.push(RoutePaths.settingsNostrNetwork),
+          ),
+        ],
+      );
 }
 
 class HelpAboutSettingsScreen extends StatelessWidget {
@@ -269,21 +288,24 @@ class HelpAboutSettingsScreen extends StatelessWidget {
     children: [
       DivineListTile(
         icon: DivineIconName.question,
-        title: context.l10n.settingsSupportCenter,
+        title: SettingsSearchItem.settingsSupportCenter.title(context.l10n),
         onTap: () => context.push(SupportCenterScreen.path),
       ),
       DivineSectionHeader(context.l10n.settingsAboutDivineSection),
-      DivineListTile(
-        icon: DivineIconName.shareNetwork,
-        title: context.l10n.settingsShareDivine,
-        onTap: () => showShareSheet(
-          context,
-          ShareParams(text: AppConstants.downloadUrl),
+      SettingsSearchTarget(
+        id: SettingsSearchItem.settingsShareDivine.name,
+        child: DivineListTile(
+          icon: DivineIconName.shareNetwork,
+          title: SettingsSearchItem.settingsShareDivine.title(context.l10n),
+          onTap: () => showShareSheet(
+            context,
+            ShareParams(text: AppConstants.downloadUrl),
+          ),
         ),
       ),
       DivineListTile(
         icon: DivineIconName.globe,
-        title: context.l10n.settingsLegal,
+        title: SettingsSearchItem.settingsLegal.title(context.l10n),
         onTap: () => context.push(LegalScreen.path),
       ),
       FutureBuilder<PackageInfo>(

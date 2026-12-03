@@ -18171,4 +18171,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Weiterschauen';
+
+  @override
+  String get settingsSearchHint => 'Einstellungen durchsuchen';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Keine Einstellungen gefunden. Versuch ein anderes Wort.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'Thema Design Dunkelmodus Hellmodus Farben';
 }

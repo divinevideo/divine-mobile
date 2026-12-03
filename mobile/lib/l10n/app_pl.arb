@@ -6865,5 +6865,8 @@
   "findPeopleEmpty": "Na razie nie ma więcej propozycji. Spróbuj kogoś wyszukać.",
   "findPeopleDismiss": "Odrzuć propozycję",
   "findPeopleLoadMore": "Wczytaj więcej",
-  "findPeopleContinueWatching": "Oglądaj dalej"
+  "findPeopleContinueWatching": "Oglądaj dalej",
+  "settingsSearchHint": "Szukaj w ustawieniach",
+  "settingsSearchNoResults": "Nie znaleziono ustawień. Spróbuj innego słowa.",
+  "settingsSearchAppearanceKeywords": "motyw tryb ciemny tryb jasny kolory"
 }

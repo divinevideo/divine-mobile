@@ -18303,4 +18303,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Continuă vizionarea';
+
+  @override
+  String get settingsSearchHint => 'Caută în setări';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Nu am găsit setări. Încearcă alt cuvânt.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'temă mod întunecat mod luminos culori';
 }

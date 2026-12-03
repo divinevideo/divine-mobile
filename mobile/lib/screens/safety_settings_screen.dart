@@ -14,6 +14,8 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/dead_image_hosts.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -113,7 +115,7 @@ class SafetySettingsView extends StatelessWidget {
               if (state.status == SafetySettingsStatus.loading) {
                 return const Center(child: BrandedLoadingIndicator(size: 60));
               }
-              return ListView(
+              return SettingsSearchList(
                 children: [
                   DivineSectionHeader(
                     context.l10n.safetySettingsAgeVerification,
@@ -127,7 +129,12 @@ class SafetySettingsView extends StatelessWidget {
                   const _PeopleIFollowProviderTile(),
                   const _CustomLabelersSection(),
                   const _BlurDmVideoPreviewsTile(),
-                  DivineSectionHeader(context.l10n.safetySettingsBlockedUsers),
+                  SettingsSearchTarget(
+                    id: SettingsSearchItem.safetySettingsBlockedUsers.name,
+                    child: DivineSectionHeader(
+                      context.l10n.safetySettingsBlockedUsers,
+                    ),
+                  ),
                   const _BlockedUsersSection(),
                 ],
               );
@@ -150,16 +157,21 @@ class _AgeVerificationTile extends StatelessWidget {
     final isLocked = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isAdultContentLocked,
     );
-    return DivineCheckboxTile(
-      title: context.l10n.safetySettingsAgeConfirmation,
-      subtitle: isLocked
-          ? context.l10n.safetySettingsAgeLockedForMinor
-          : context.l10n.safetySettingsAgeRequired,
-      value: !isLocked && isAgeVerified,
-      onChanged: isLocked
-          ? null
-          : (value) =>
-                context.read<SafetySettingsCubit>().setAgeVerified(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsAgeConfirmation.name,
+      child: DivineCheckboxTile(
+        title: SettingsSearchItem.safetySettingsAgeConfirmation.title(
+          context.l10n,
+        ),
+        subtitle: isLocked
+            ? context.l10n.safetySettingsAgeLockedForMinor
+            : context.l10n.safetySettingsAgeRequired,
+        value: !isLocked && isAgeVerified,
+        onChanged: isLocked
+            ? null
+            : (value) =>
+                  context.read<SafetySettingsCubit>().setAgeVerified(value),
+      ),
     );
   }
 }
@@ -172,13 +184,18 @@ class _DivineHostedOnlyTile extends StatelessWidget {
     final showDivineHostedOnly = context.select(
       (SafetySettingsCubit cubit) => cubit.state.showDivineHostedOnly,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.sealCheck,
-      title: context.l10n.safetySettingsShowDivineHostedOnly,
-      subtitle: context.l10n.safetySettingsShowDivineHostedOnlySubtitle,
-      value: showDivineHostedOnly,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setShowDivineHostedOnly(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsShowDivineHostedOnly.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.sealCheck,
+        title: SettingsSearchItem.safetySettingsShowDivineHostedOnly.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsShowDivineHostedOnlySubtitle,
+        value: showDivineHostedOnly,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setShowDivineHostedOnly(value),
+      ),
     );
   }
 }
@@ -191,13 +208,18 @@ class _VerifiedOnlyTile extends StatelessWidget {
     final showVerifiedOnly = context.select(
       (SafetySettingsCubit cubit) => cubit.state.showVerifiedOnly,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.sealCheck,
-      title: context.l10n.safetySettingsShowVerifiedOnly,
-      subtitle: context.l10n.safetySettingsShowVerifiedOnlySubtitle,
-      value: showVerifiedOnly,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setShowVerifiedOnly(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsShowVerifiedOnly.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.sealCheck,
+        title: SettingsSearchItem.safetySettingsShowVerifiedOnly.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsShowVerifiedOnlySubtitle,
+        value: showVerifiedOnly,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setShowVerifiedOnly(value),
+      ),
     );
   }
 }
@@ -226,13 +248,18 @@ class _PeopleIFollowProviderTile extends StatelessWidget {
     final isEnabled = context.select(
       (SafetySettingsCubit cubit) => cubit.state.isPeopleIFollowEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.users,
-      title: context.l10n.safetySettingsPeopleIFollow,
-      subtitle: context.l10n.safetySettingsPeopleIFollowSubtitle,
-      value: isEnabled,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setPeopleIFollowEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsPeopleIFollow.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.users,
+        title: SettingsSearchItem.safetySettingsPeopleIFollow.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsPeopleIFollowSubtitle,
+        value: isEnabled,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setPeopleIFollowEnabled(value),
+      ),
     );
   }
 }
@@ -245,13 +272,18 @@ class _BlurDmVideoPreviewsTile extends StatelessWidget {
     final blurDmVideoPreviews = context.select(
       (SafetySettingsCubit cubit) => cubit.state.blurDmVideoPreviews,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.eyeSlash,
-      title: context.l10n.safetySettingsBlurDmVideoPreviews,
-      subtitle: context.l10n.safetySettingsBlurDmVideoPreviewsSubtitle,
-      value: blurDmVideoPreviews,
-      onChanged: (value) =>
-          context.read<SafetySettingsCubit>().setBlurDmVideoPreviews(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.safetySettingsBlurDmVideoPreviews.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.eyeSlash,
+        title: SettingsSearchItem.safetySettingsBlurDmVideoPreviews.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.safetySettingsBlurDmVideoPreviewsSubtitle,
+        value: blurDmVideoPreviews,
+        onChanged: (value) =>
+            context.read<SafetySettingsCubit>().setBlurDmVideoPreviews(value),
+      ),
     );
   }
 }
@@ -267,24 +299,29 @@ class _CustomLabelersSection extends StatelessWidget {
     return Column(
       children: [
         ...customLabelers.map((pubkey) => _CustomLabelerTile(pubkey: pubkey)),
-        ListTile(
-          leading: DivineIcon(
-            icon: DivineIconName.plus,
-            color: context.vineColors.disabled,
-          ),
-          title: Text(
-            context.l10n.safetySettingsAddCustomLabelerListTitle,
-            style: VineTheme.bodyLargeFont(
-              color: context.vineColors.primaryText,
+        SettingsSearchTarget(
+          id: SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.name,
+          child: ListTile(
+            leading: DivineIcon(
+              icon: DivineIconName.plus,
+              color: context.vineColors.disabled,
             ),
-          ),
-          subtitle: Text(
-            context.l10n.safetySettingsAddCustomLabelerListSubtitle,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.secondaryText,
+            title: Text(
+              SettingsSearchItem.safetySettingsAddCustomLabelerListTitle.title(
+                context.l10n,
+              ),
+              style: VineTheme.bodyLargeFont(
+                color: context.vineColors.primaryText,
+              ),
             ),
+            subtitle: Text(
+              context.l10n.safetySettingsAddCustomLabelerListSubtitle,
+              style: VineTheme.bodyMediumFont(
+                color: context.vineColors.secondaryText,
+              ),
+            ),
+            onTap: () => _showAddLabelerDialog(context),
           ),
-          onTap: () => _showAddLabelerDialog(context),
         ),
       ],
     );

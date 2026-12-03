@@ -8158,5 +8158,8 @@
   "findPeopleEmpty": "فی الحال مزید تجاویز نہیں ہیں۔ کسی کو تلاش کر کے دیکھیں۔",
   "findPeopleDismiss": "تجویز ہٹائیں",
   "findPeopleLoadMore": "مزید لوڈ کریں",
-  "findPeopleContinueWatching": "دیکھنا جاری رکھیں"
+  "findPeopleContinueWatching": "دیکھنا جاری رکھیں",
+  "settingsSearchHint": "ترتیبات میں تلاش کریں",
+  "settingsSearchNoResults": "کوئی ترتیب نہیں ملی۔ کوئی اور لفظ آزمائیں۔",
+  "settingsSearchAppearanceKeywords": "تھیم تاریک موڈ روشن موڈ رنگ"
 }

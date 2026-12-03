@@ -18007,4 +18007,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get settingsSearchHint => 'ابحث في الإعدادات';
+
+  @override
+  String get settingsSearchNoResults => 'لم نعثر على إعدادات. جرّب كلمة أخرى.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'سمة مظهر وضع داكن وضع فاتح ألوان';
 }

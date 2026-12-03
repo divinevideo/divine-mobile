@@ -17150,4 +17150,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => '視聴を続ける';
+
+  @override
+  String get settingsSearchHint => '設定を検索';
+
+  @override
+  String get settingsSearchNoResults => '設定が見つかりません。別の言葉を試してください。';
+
+  @override
+  String get settingsSearchAppearanceKeywords => 'テーマ ダークモード ライトモード 色';
 }

@@ -6918,5 +6918,8 @@
   "findPeopleEmpty": "አሁን ተጨማሪ ጥቆማዎች የሉም። አንድ ሰው ለመፈለግ ይሞክሩ።",
   "findPeopleDismiss": "ጥቆማውን አስወግድ",
   "findPeopleLoadMore": "ተጨማሪ ጫን",
-  "findPeopleContinueWatching": "መመልከትዎን ይቀጥሉ"
+  "findPeopleContinueWatching": "መመልከትዎን ይቀጥሉ",
+  "settingsSearchHint": "ቅንብሮችን ፈልግ",
+  "settingsSearchNoResults": "ምንም ቅንብሮች አልተገኙም። ሌላ ቃል ሞክር።",
+  "settingsSearchAppearanceKeywords": "ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች"
 }

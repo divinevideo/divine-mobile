@@ -18247,4 +18247,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Continuer à regarder';
+
+  @override
+  String get settingsSearchHint => 'Rechercher dans les paramètres';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Aucun paramètre trouvé. Essaie un autre mot.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'thème mode sombre mode clair couleurs';
 }

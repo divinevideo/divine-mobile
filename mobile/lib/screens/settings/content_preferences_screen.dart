@@ -18,6 +18,8 @@ import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
 import 'package:openvine/screens/settings/account_content_labels_tile.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -71,7 +73,7 @@ class _ContentFiltersTile extends StatelessWidget {
         color: context.vineColors.accentPositive,
       ),
       title: Text(
-        context.l10n.contentPreferencesContentFilters,
+        SettingsSearchItem.contentPreferencesContentFilters.title(context.l10n),
         style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
       ),
       subtitle: Text(
@@ -125,24 +127,31 @@ class _ContentLanguageSettingTile extends StatelessWidget {
             displayName,
           );
 
-    return ListTile(
-      leading: DivineIcon(
-        icon: DivineIconName.globe,
-        color: context.vineColors.accentPositive,
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesContentLanguage.name,
+      child: ListTile(
+        leading: DivineIcon(
+          icon: DivineIconName.globe,
+          color: context.vineColors.accentPositive,
+        ),
+        title: Text(
+          SettingsSearchItem.contentPreferencesContentLanguage.title(
+            context.l10n,
+          ),
+          style: VineTheme.titleMediumFont(
+            color: context.vineColors.primaryText,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
+        ),
+        trailing: DivineIcon(
+          icon: DivineIconName.caretRight,
+          color: context.vineColors.mutedText,
+        ),
+        onTap: () => _showLanguagePicker(context),
       ),
-      title: Text(
-        context.l10n.contentPreferencesContentLanguage,
-        style: VineTheme.titleMediumFont(color: context.vineColors.primaryText),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: VineTheme.bodyMediumFont(color: context.vineColors.mutedText),
-      ),
-      trailing: DivineIcon(
-        icon: DivineIconName.caretRight,
-        color: context.vineColors.mutedText,
-      ),
-      onTap: () => _showLanguagePicker(context),
     );
   }
 
@@ -281,7 +290,9 @@ class _AudioSharingToggleTile extends StatelessWidget {
     );
     return DivineSwitchTile(
       leadingIcon: DivineIconName.musicNote,
-      title: context.l10n.contentPreferencesAudioSharing,
+      title: SettingsSearchItem.contentPreferencesAudioSharing.title(
+        context.l10n,
+      ),
       subtitle: context.l10n.contentPreferencesAudioSharingSubtitle,
       value: isEnabled,
       onChanged: (value) => context.read<AudioSharingCubit>().setEnabled(value),
@@ -315,12 +326,17 @@ class _MusicModeSettingTile extends StatelessWidget {
     final isEnabled = context.select(
       (MusicModeCubit cubit) => cubit.state.isEnabled,
     );
-    return DivineSwitchTile(
-      leadingIcon: DivineIconName.waveform,
-      title: context.l10n.contentPreferencesMusicMode,
-      subtitle: context.l10n.contentPreferencesMusicModeSubtitle,
-      value: isEnabled,
-      onChanged: (value) => context.read<MusicModeCubit>().setEnabled(value),
+    return SettingsSearchTarget(
+      id: SettingsSearchItem.contentPreferencesMusicMode.name,
+      child: DivineSwitchTile(
+        leadingIcon: DivineIconName.waveform,
+        title: SettingsSearchItem.contentPreferencesMusicMode.title(
+          context.l10n,
+        ),
+        subtitle: context.l10n.contentPreferencesMusicModeSubtitle,
+        value: isEnabled,
+        onChanged: (value) => context.read<MusicModeCubit>().setEnabled(value),
+      ),
     );
   }
 }

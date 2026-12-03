@@ -6865,5 +6865,8 @@
   "findPeopleEmpty": "Plus de suggestions pour le moment. Essaie de rechercher quelqu’un.",
   "findPeopleDismiss": "Masquer la suggestion",
   "findPeopleLoadMore": "Afficher plus",
-  "findPeopleContinueWatching": "Continuer à regarder"
+  "findPeopleContinueWatching": "Continuer à regarder",
+  "settingsSearchHint": "Rechercher dans les paramètres",
+  "settingsSearchNoResults": "Aucun paramètre trouvé. Essaie un autre mot.",
+  "settingsSearchAppearanceKeywords": "thème mode sombre mode clair couleurs"
 }

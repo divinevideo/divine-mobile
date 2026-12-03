@@ -18116,4 +18116,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Magpatuloy sa panonood';
+
+  @override
+  String get settingsSearchHint => 'Maghanap sa mga setting';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Walang nahanap na setting. Subukan ang ibang salita.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'tema madilim na mode maliwanag na mode mga kulay';
 }

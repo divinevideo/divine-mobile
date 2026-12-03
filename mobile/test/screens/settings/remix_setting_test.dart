@@ -12,6 +12,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/settings/remix_setting.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -210,6 +212,29 @@ void main() {
           find.widgetWithText(DivineButton, l10n.commonRetry),
           findsOneWidget,
         );
+      });
+    });
+
+    group('search', () {
+      testWidgets('is one search target from loading to loaded', (
+        tester,
+      ) async {
+        final read = Completer<FreshProfileRead>();
+        stubRead(() => read.future);
+        final target = find.byWidgetPredicate(
+          (widget) =>
+              widget is SettingsSearchTarget &&
+              widget.id == SettingsSearchItem.remixSettingAllowTitle.name,
+        );
+
+        await pumpSetting(tester, settle: false);
+        expect(target, findsOneWidget);
+        final loading = tester.state(target);
+
+        read.complete((profile: _profile(), conclusive: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSwitch), findsOneWidget);
+        expect(tester.state(target), same(loading));
       });
     });
 

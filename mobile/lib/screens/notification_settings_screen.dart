@@ -17,6 +17,8 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -112,7 +114,7 @@ class NotificationSettingsView extends StatelessWidget {
                 builder: (context, state) {
                   final cubit = context.read<NotificationSettingsCubit>();
                   final prefs = state.preferences;
-                  return ListView(
+                  return SettingsSearchList(
                     padding: .fromLTRB(
                       16,
                       16,
@@ -124,123 +126,176 @@ class NotificationSettingsView extends StatelessWidget {
                         context.l10n.notificationSettingsTypes,
                         padding: const EdgeInsets.only(bottom: 8),
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.heart,
-                        iconColor: VineTheme.likeRed,
-                        title: context.l10n.notificationSettingsLikes,
-                        subtitle:
-                            context.l10n.notificationSettingsLikesSubtitle,
-                        value: prefs.likesEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.likesEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem.notificationSettingsLikes.name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.heart,
+                          iconColor: VineTheme.likeRed,
+                          title: SettingsSearchItem.notificationSettingsLikes
+                              .title(context.l10n),
+                          subtitle:
+                              context.l10n.notificationSettingsLikesSubtitle,
+                          value: prefs.likesEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.likesEnabled,
+                            value,
+                          ),
                         ),
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.chat,
-                        iconColor: VineTheme.commentBlue,
-                        title: context.l10n.notificationSettingsComments,
-                        subtitle:
-                            context.l10n.notificationSettingsCommentsSubtitle,
-                        value: prefs.commentsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.commentsEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem
+                            .notificationSettingsComments
+                            .name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.chat,
+                          iconColor: VineTheme.commentBlue,
+                          title: SettingsSearchItem.notificationSettingsComments
+                              .title(context.l10n),
+                          subtitle:
+                              context.l10n.notificationSettingsCommentsSubtitle,
+                          value: prefs.commentsEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.commentsEnabled,
+                            value,
+                          ),
                         ),
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.user,
-                        iconColor: VineTheme.vineGreen,
-                        title: context.l10n.notificationSettingsFollows,
-                        subtitle:
-                            context.l10n.notificationSettingsFollowsSubtitle,
-                        value: prefs.followsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.followsEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem.notificationSettingsFollows.name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.user,
+                          iconColor: VineTheme.vineGreen,
+                          title: SettingsSearchItem.notificationSettingsFollows
+                              .title(context.l10n),
+                          subtitle:
+                              context.l10n.notificationSettingsFollowsSubtitle,
+                          value: prefs.followsEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.followsEnabled,
+                            value,
+                          ),
                         ),
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.chat,
-                        iconColor: VineTheme.warning,
-                        title: context.l10n.notificationSettingsMentions,
-                        subtitle:
-                            context.l10n.notificationSettingsMentionsSubtitle,
-                        value: prefs.mentionsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.mentionsEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem
+                            .notificationSettingsMentions
+                            .name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.chat,
+                          iconColor: VineTheme.warning,
+                          title: SettingsSearchItem.notificationSettingsMentions
+                              .title(context.l10n),
+                          subtitle:
+                              context.l10n.notificationSettingsMentionsSubtitle,
+                          value: prefs.mentionsEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.mentionsEnabled,
+                            value,
+                          ),
                         ),
                       ),
-                      _NotificationCard(
-                        icon: DivineIconName.repeat,
-                        iconColor: VineTheme.vineGreenDark,
-                        title: context.l10n.notificationSettingsReposts,
-                        subtitle:
-                            context.l10n.notificationSettingsRepostsSubtitle,
-                        value: prefs.repostsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.repostsEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem.notificationSettingsReposts.name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.repeat,
+                          iconColor: VineTheme.vineGreenDark,
+                          title: SettingsSearchItem.notificationSettingsReposts
+                              .title(context.l10n),
+                          subtitle:
+                              context.l10n.notificationSettingsRepostsSubtitle,
+                          value: prefs.repostsEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.repostsEnabled,
+                            value,
+                          ),
                         ),
                       ),
                       if (showDirectMessages)
-                        _NotificationCard(
-                          icon: DivineIconName.envelopeSimple,
-                          iconColor: VineTheme.vineGreen,
-                          title:
-                              context.l10n.notificationSettingsDirectMessages,
-                          subtitle: context
-                              .l10n
-                              .notificationSettingsDirectMessagesSubtitle,
-                          value: prefs.directMessagesEnabled,
-                          onChanged: (value) => cubit.setPreference(
-                            NotificationPreference.directMessagesEnabled,
-                            value,
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsDirectMessages
+                              .name,
+                          child: _NotificationCard(
+                            icon: DivineIconName.envelopeSimple,
+                            iconColor: VineTheme.vineGreen,
+                            title: SettingsSearchItem
+                                .notificationSettingsDirectMessages
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsDirectMessagesSubtitle,
+                            value: prefs.directMessagesEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.directMessagesEnabled,
+                              value,
+                            ),
                           ),
                         ),
                       if (showNewPosts)
-                        _NotificationCard(
-                          icon: DivineIconName.bellSimple,
-                          iconColor: VineTheme.vineGreen,
-                          title: context.l10n.notificationSettingsNewPosts,
-                          subtitle:
-                              context.l10n.notificationSettingsNewPostsSubtitle,
-                          value: prefs.newPostsEnabled,
-                          onChanged: (value) => cubit.setPreference(
-                            NotificationPreference.newPostsEnabled,
-                            value,
+                        SettingsSearchTarget(
+                          id: SettingsSearchItem
+                              .notificationSettingsNewPosts
+                              .name,
+                          child: _NotificationCard(
+                            icon: DivineIconName.bellSimple,
+                            iconColor: VineTheme.vineGreen,
+                            title: SettingsSearchItem
+                                .notificationSettingsNewPosts
+                                .title(context.l10n),
+                            subtitle: context
+                                .l10n
+                                .notificationSettingsNewPostsSubtitle,
+                            value: prefs.newPostsEnabled,
+                            onChanged: (value) => cubit.setPreference(
+                              NotificationPreference.newPostsEnabled,
+                              value,
+                            ),
                           ),
                         ),
-                      _NotificationCard(
-                        icon: DivineIconName.bellSimple,
-                        iconColor: VineTheme.vineGreen,
-                        title: context.l10n.notificationSettingsCampaigns,
-                        subtitle:
-                            context.l10n.notificationSettingsCampaignsSubtitle,
-                        value: prefs.campaignsEnabled,
-                        onChanged: (value) => cubit.setPreference(
-                          NotificationPreference.campaignsEnabled,
-                          value,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem
+                            .notificationSettingsCampaigns
+                            .name,
+                        child: _NotificationCard(
+                          icon: DivineIconName.bellSimple,
+                          iconColor: VineTheme.vineGreen,
+                          title: SettingsSearchItem
+                              .notificationSettingsCampaigns
+                              .title(context.l10n),
+                          subtitle: context
+                              .l10n
+                              .notificationSettingsCampaignsSubtitle,
+                          value: prefs.campaignsEnabled,
+                          onChanged: (value) => cubit.setPreference(
+                            NotificationPreference.campaignsEnabled,
+                            value,
+                          ),
                         ),
                       ),
                       DivineSectionHeader(
                         context.l10n.notificationSettingsActions,
                         padding: const EdgeInsets.only(top: 24, bottom: 8),
                       ),
-                      _ActionCard(
-                        icon: DivineIconName.checkCircle,
-                        iconColor: VineTheme.vineGreenDark,
-                        title: context.l10n.notificationSettingsMarkAllAsRead,
-                        subtitle: context
-                            .l10n
-                            .notificationSettingsMarkAllAsReadSubtitle,
-                        isBusy:
-                            state.markAllAsReadStatus ==
-                            MarkAllAsReadStatus.inProgress,
-                        onTap: state.canMarkAllAsRead
-                            ? cubit.markAllAsRead
-                            : null,
+                      SettingsSearchTarget(
+                        id: SettingsSearchItem
+                            .notificationSettingsMarkAllAsRead
+                            .name,
+                        child: _ActionCard(
+                          icon: DivineIconName.checkCircle,
+                          iconColor: VineTheme.vineGreenDark,
+                          title: SettingsSearchItem
+                              .notificationSettingsMarkAllAsRead
+                              .title(context.l10n),
+                          subtitle: context
+                              .l10n
+                              .notificationSettingsMarkAllAsReadSubtitle,
+                          isBusy:
+                              state.markAllAsReadStatus ==
+                              MarkAllAsReadStatus.inProgress,
+                          onTap: state.canMarkAllAsRead
+                              ? cubit.markAllAsRead
+                              : null,
+                        ),
                       ),
                       const SizedBox(height: 24),
                       const _InfoCard(),

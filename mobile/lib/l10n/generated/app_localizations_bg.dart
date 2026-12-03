@@ -18119,4 +18119,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get findPeopleContinueWatching => 'Продължи да гледаш';
+
+  @override
+  String get settingsSearchHint => 'Търси в настройките';
+
+  @override
+  String get settingsSearchNoResults =>
+      'Няма намерени настройки. Пробвай друга дума.';
+
+  @override
+  String get settingsSearchAppearanceKeywords =>
+      'тема тъмен режим светъл режим цветове';
 }

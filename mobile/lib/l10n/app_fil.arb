@@ -5902,5 +5902,8 @@
   "findPeopleEmpty": "Wala nang mungkahi ngayon. Subukang maghanap ng isang tao.",
   "findPeopleDismiss": "Alisin ang mungkahi",
   "findPeopleLoadMore": "Mag-load pa",
-  "findPeopleContinueWatching": "Magpatuloy sa panonood"
+  "findPeopleContinueWatching": "Magpatuloy sa panonood",
+  "settingsSearchHint": "Maghanap sa mga setting",
+  "settingsSearchNoResults": "Walang nahanap na setting. Subukan ang ibang salita.",
+  "settingsSearchAppearanceKeywords": "tema madilim na mode maliwanag na mode mga kulay"
 }

@@ -10,6 +10,8 @@ import 'package:openvine/blocs/remix_settings/remix_settings_state.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -80,28 +82,36 @@ class RemixSettingView extends StatelessWidget {
             DivineSnackbarContainer.snackBar(message, error: true),
           );
       },
-      // The switch defaults to on, so showing it before the stored answer is
-      // read would tell a creator who blocked remixing that it is allowed.
-      child: switch (state.loadStatus) {
-        RemixSettingsLoadStatus.ready => DivineSwitchTile(
-          leadingIcon: DivineIconName.filmSlate,
-          title: context.l10n.remixSettingAllowTitle,
-          subtitle: context.l10n.remixSettingAllowSubtitle,
-          value: state.allowVideoReuse,
-          // Disabled while a publish is in flight, so a second flip cannot
-          // land on an unconfirmed one.
-          onChanged: state.canEdit
-              ? (value) =>
-                    context.read<RemixSettingsCubit>().setAllowVideoReuse(value)
-              : null,
-        ),
-        RemixSettingsLoadStatus.failure => const _RemixSettingLoadFailure(),
-        RemixSettingsLoadStatus.loading => const _RemixSettingLoading(),
-        // No account or profile repository yet, so no read has started. A
-        // spinner here would turn forever; the row appears once the provider
-        // re-keys the cubit with something to read.
-        RemixSettingsLoadStatus.initial => const SizedBox.shrink(),
-      },
+      // One target across load states, so a row still loading is revealed and
+      // the highlight carries on when it loads instead of firing again.
+      child: SettingsSearchTarget(
+        id: SettingsSearchItem.remixSettingAllowTitle.name,
+        // The switch defaults to on, so showing it before the stored answer is
+        // read would tell a creator who blocked remixing that it is allowed.
+        child: switch (state.loadStatus) {
+          RemixSettingsLoadStatus.ready => DivineSwitchTile(
+            leadingIcon: DivineIconName.filmSlate,
+            title: SettingsSearchItem.remixSettingAllowTitle.title(
+              context.l10n,
+            ),
+            subtitle: context.l10n.remixSettingAllowSubtitle,
+            value: state.allowVideoReuse,
+            // Disabled while a publish is in flight, so a second flip cannot
+            // land on an unconfirmed one.
+            onChanged: state.canEdit
+                ? (value) => context
+                      .read<RemixSettingsCubit>()
+                      .setAllowVideoReuse(value)
+                : null,
+          ),
+          RemixSettingsLoadStatus.failure => const _RemixSettingLoadFailure(),
+          RemixSettingsLoadStatus.loading => const _RemixSettingLoading(),
+          // No account or profile repository yet, so no read has started. A
+          // spinner here would turn forever; the row appears once the provider
+          // re-keys the cubit with something to read.
+          RemixSettingsLoadStatus.initial => const SizedBox.shrink(),
+        },
+      ),
     );
   }
 }

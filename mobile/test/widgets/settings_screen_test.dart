@@ -459,7 +459,12 @@ void main() {
     testWidgets('renders task-based navigation tiles', (tester) async {
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       for (final title in [
         l10n.settingsAccountTitle,
         l10n.settingsWhatYouSeeTitle,
@@ -491,7 +496,12 @@ void main() {
       await tester.pumpWidget(buildSubject(goRouter: mockGoRouter));
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       for (final (id, path) in [
         (SemanticIds.settingsAccountRow, RoutePaths.settingsAccount),
         (
@@ -533,7 +543,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text(l10n.supporterTitle),
@@ -560,7 +575,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       for (final title in [
         l10n.nostrSettingsKeyManagement,
         l10n.nostrSettingsMoveAccount,
@@ -587,7 +607,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       for (final id in [
         SemanticIds.settingsKeyManagementRow,
         SemanticIds.settingsRemoveKeysRow,
@@ -651,7 +676,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text('Integration Permissions'),
@@ -713,7 +743,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text(l10n.settingsIntegratedApps),
@@ -743,7 +778,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text(l10n.settingsBadgesTitle),
@@ -775,7 +815,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text(l10n.monetizationSettingsTitle),
@@ -805,7 +850,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final scrollable = find.byType(Scrollable);
+      final scrollable = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
       await scrollUntilTappable(
         tester,
         find.text(l10n.settingsBadgesTitle),
@@ -981,6 +1031,12 @@ void main() {
         await tester.scrollUntilVisible(
           find.text(l10n.settingsCreateShareTitle),
           200,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
         );
         expect(find.text(l10n.settingsCreateShareTitle), findsOneWidget);
         expect(find.text('Bluesky Publishing'), findsNothing);
@@ -1194,7 +1250,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.settingsDeveloperOptions),
@@ -1266,7 +1327,12 @@ void main() {
         await environmentService.enableDeveloperMode();
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await tester.scrollUntilVisible(
           find.text(l10n.settingsDeveloperOptions),
           200,
@@ -1307,7 +1373,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.accountStatusTitle),
@@ -1336,7 +1407,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.accountStatusTitle),
@@ -1365,7 +1441,12 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.settingsDiscordTitle),
@@ -1399,7 +1480,12 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.settingsDiscordTitle),
@@ -1429,7 +1515,12 @@ void main() {
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
-        final scrollable = find.byType(Scrollable);
+        final scrollable = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await scrollUntilTappable(
           tester,
           find.text(l10n.settingsDiscordTitle),

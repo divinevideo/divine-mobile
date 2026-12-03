@@ -6865,5 +6865,8 @@
   "findPeopleEmpty": "Im Moment keine weiteren Vorschläge. Suche nach jemandem.",
   "findPeopleDismiss": "Vorschlag ausblenden",
   "findPeopleLoadMore": "Mehr laden",
-  "findPeopleContinueWatching": "Weiterschauen"
+  "findPeopleContinueWatching": "Weiterschauen",
+  "settingsSearchHint": "Einstellungen durchsuchen",
+  "settingsSearchNoResults": "Keine Einstellungen gefunden. Versuch ein anderes Wort.",
+  "settingsSearchAppearanceKeywords": "Thema Design Dunkelmodus Hellmodus Farben"
 }

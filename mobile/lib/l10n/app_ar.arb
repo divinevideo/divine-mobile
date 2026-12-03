@@ -6865,5 +6865,8 @@
   "findPeopleEmpty": "لا توجد اقتراحات أخرى الآن. جرّب البحث عن شخص.",
   "findPeopleDismiss": "إخفاء الاقتراح",
   "findPeopleLoadMore": "تحميل المزيد",
-  "findPeopleContinueWatching": "متابعة المشاهدة"
+  "findPeopleContinueWatching": "متابعة المشاهدة",
+  "settingsSearchHint": "ابحث في الإعدادات",
+  "settingsSearchNoResults": "لم نعثر على إعدادات. جرّب كلمة أخرى.",
+  "settingsSearchAppearanceKeywords": "سمة مظهر وضع داكن وضع فاتح ألوان"
 }

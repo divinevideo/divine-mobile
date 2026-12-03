@@ -14,6 +14,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
+import 'package:openvine/screens/settings/search/settings_search_item.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/bug_report_dialog.dart';
@@ -67,14 +68,14 @@ class SupportCenterScreen extends ConsumerWidget {
               if (isAuthenticated)
                 SupportTile(
                   icon: DivineIconName.warningCircle,
-                  title: l10n.supportReportBug,
+                  title: SettingsSearchItem.supportReportBug.title(l10n),
                   subtitle: l10n.supportReportBugSubtitle,
                   onTap: () => _showBugReport(context, userPubkey),
                 ),
               if (isAuthenticated)
                 SupportTile(
                   icon: DivineIconName.sparkle,
-                  title: l10n.supportRequestFeature,
+                  title: SettingsSearchItem.supportRequestFeature.title(l10n),
                   subtitle: l10n.supportRequestFeatureSubtitle,
                   onTap: () => _showFeatureRequest(context),
                 ),
