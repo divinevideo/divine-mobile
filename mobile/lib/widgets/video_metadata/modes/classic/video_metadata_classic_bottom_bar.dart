@@ -21,6 +21,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     // Retry is offered by a snack bar that can outlive this screen.
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
+    if (ref.read(videoEditorProvider).isPosting) return;
+    notifier.setPosting(value: true);
     try {
       // A new series is created before the gallery copy, so a retry after
       // it failed does not copy the video twice.
@@ -36,6 +38,8 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
         context,
         onRetry: () => _onPost(context, ref),
       );
+    } finally {
+      notifier.setPosting(value: false);
     }
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,6 +203,62 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
     });
 
+    testWidgets('a second tap while the post is going out does nothing', (
+      tester,
+    ) async {
+      final steps = <String>[];
+      when(() => mockGallerySaveService.saveVideoToGallery(any())).thenAnswer((
+        _,
+      ) async {
+        steps.add('gallery');
+        return const GallerySaveSuccess();
+      });
+      final creation = Completer<void>();
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => steps.add('post'),
+        onCreateRequestedSeries: () => steps.add('series'),
+        seriesCreation: creation,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      final done = find.text(l10n.videoMetadataClassicDoneButton);
+      await tester.tap(done);
+      await tester.pump();
+      await tester.tap(done);
+      await tester.pump();
+      creation.complete();
+      await tester.pumpAndSettle();
+
+      expect(steps, ['series', 'gallery', 'post']);
+    });
+
     testWidgets('Retry does nothing once the bar is gone', (tester) async {
       final steps = <String>[];
       final mockNotifier = _MockVideoEditorNotifier(
@@ -305,6 +363,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     this.onPostVideo,
     this.onCreateRequestedSeries,
     this.seriesFailures = 0,
+    this.seriesCreation,
   });
 
   final VideoEditorProviderState _state;
@@ -314,9 +373,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   int seriesFailures;
   final VoidCallback? onCreateRequestedSeries;
 
+  /// Holds the series creation open until it completes.
+  final Completer<void>? seriesCreation;
+
   @override
   Future<void> createRequestedSeries() async {
     onCreateRequestedSeries?.call();
+    await seriesCreation?.future;
     if (seriesFailures > 0) {
       seriesFailures--;
       throw const VideoSeriesNotCreatedException();
