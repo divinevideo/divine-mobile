@@ -226,6 +226,11 @@ class VideoPublishService {
     if (draft.collabRoomId != null && draft.scheduledAt != null) {
       return const PublishError(PublishErrorKind.scheduleRejected);
     }
+    // A timed post is signed now and handed to the outbox, so it would carry
+    // its series tag without ever being added to the series (#8105).
+    if (draft.seriesSelection != null && draft.scheduledAt != null) {
+      return const PublishError(PublishErrorKind.scheduleRejected);
+    }
     // An account switch while the upload was in flight leaves the previous
     // account's draft reachable from this session. Publishing it would sign the
     // video with the wrong identity, and the `publishing` save below would

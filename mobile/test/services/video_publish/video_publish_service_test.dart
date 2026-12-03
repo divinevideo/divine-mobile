@@ -4083,6 +4083,36 @@ void main() {
         },
       );
 
+      test('refuses a timed post into a series', () async {
+        final creator = testPubkeyFromSeed(1);
+        when(() => mockAuthService.currentPublicKeyHex).thenReturn(creator);
+        stubScheduledSigning();
+        final draft = _createTestDraft().copyWith(
+          seriesSelection: ExistingVideoSeries('30005:$creator:series-d-tag'),
+          scheduledAt: publishAt,
+          skipUpdateLastModified: true,
+        );
+
+        final result = await scheduledService().publishVideo(draft: draft);
+
+        expect(
+          result,
+          isA<PublishError>().having(
+            (e) => e.kind,
+            'kind',
+            PublishErrorKind.scheduleRejected,
+          ),
+        );
+        verifyNever(
+          () => repository.enqueue(
+            event: any(named: 'event'),
+            draftId: any(named: 'draftId'),
+            uploadId: any(named: 'uploadId'),
+            expireAfterSecs: any(named: 'expireAfterSecs'),
+          ),
+        );
+      });
+
       test(
         'refuses to post a timed draft now when no outbox is wired',
         () async {
