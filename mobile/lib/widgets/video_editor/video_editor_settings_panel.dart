@@ -502,7 +502,7 @@ class _EmojiControl extends StatelessWidget {
                   child: Text(
                     emoji,
                     maxLines: 1,
-                    style: VineTheme.titleMediumFont(),
+                    style: VineTheme.titleMediumFont(color: colors.onSurface),
                   ),
                 ),
               ),
