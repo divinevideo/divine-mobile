@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "تجاهل تغييرات الغلاف",
   "videoMetadataEditCoverConfirmSemanticLabel": "استخدام الإطار المحدد كغلاف للفيديو",
   "videoMetadataEditCoverStripSemanticLabel": "التنقل عبر الفيديو لاختيار إطار الغلاف",
+  "videoMetadataSeriesPartsHint": "يُنشر كل جزء كفيديو مستقل ضمن سلسلة. امنح كل جزء عنوانًا ووصفًا وغلافًا.",
+  "videoMetadataSeriesPartLabel": "الجزء {number}",
+  "videoMetadataSeriesPartSemanticLabel": "الجزء {number} من {count}",
   "userPickerRemoveSelectionSemantics": "إزالة {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

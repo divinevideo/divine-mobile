@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
@@ -90,12 +91,17 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
 
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
   /// of effects on the beat come from, and the day its first clip was
-  /// recorded on, which a new date stamp shows.
+  /// recorded on, which a new date stamp shows. The video stops at
+  /// [maxOutputDuration].
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
     final videoEnd = timelineMap.loopPoint;
     final recordedAt = clips.firstOrNull?.recordedAt;
     emit(

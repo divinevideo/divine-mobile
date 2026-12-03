@@ -392,6 +392,17 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
     _timelineOverlayBloc = TimelineOverlayBloc();
 
+    // Where the export stops: a 60s recording, or a restored draft of one,
+    // edits a minute. Followed for the session, since a draft restore and a
+    // trip back to the camera both set it after the editor opens.
+    ref.listenManual(
+      clipManagerProvider.select((state) => state.maxOutputDuration),
+      (_, maxOutputDuration) => _clipEditorBloc.add(
+        ClipEditorMaxOutputDurationChanged(maxOutputDuration),
+      ),
+      fireImmediately: true,
+    );
+
     // For non-draft flows clips are already available.
     final initialClips = ref.read(clipManagerProvider).clips;
     if (initialClips.isNotEmpty) {
@@ -1355,6 +1366,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       sound: result,
       audioDuration: Duration(milliseconds: (durationSecs * 1000).toInt()),
       clipDuration: _clipEditorBloc.state.totalDuration,
+      maxDuration: _clipEditorBloc.state.maxOutputDuration,
     );
 
     result = result.copyWith(
@@ -1385,14 +1397,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Takes are laid back-to-back: the first starts at the beginning and each
   /// subsequent take starts where the previous one ended, or back at the
   /// beginning once the previous one reached the end, clamped to the clip
-  /// length (at most [VideoEditorConstants.maxDuration]). All takes are
+  /// length (at most [ClipEditorState.maxOutputDuration]). All takes are
   /// committed in a single history entry so one undo removes them together.
   Future<void> _openVoiceOver({required VideoEditorMainBloc mainBloc}) async {
     await stepAsideCollabRoomPartCall(ref);
     if (!mounted) return;
     final availableDuration = resolveVoiceOverAvailableDuration(
       clipDuration: _clipEditorBloc.state.totalDuration,
-      maxDuration: VideoEditorConstants.maxDuration,
+      maxDuration: _clipEditorBloc.state.maxOutputDuration,
     );
 
     // Count voice-over already on the timeline so the take numbering continues
@@ -1531,7 +1543,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     if (editor == null) return;
 
     final clipDuration = _clipEditorBloc.state.totalDuration;
-    const maxDuration = VideoEditorConstants.maxDuration;
+    final maxDuration = _clipEditorBloc.state.maxOutputDuration;
     final healed = editor.stateManager.audioTracks.map((track) {
       final secs = resolved[track.id];
       if (secs == null) return track;

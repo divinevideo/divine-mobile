@@ -20,6 +20,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -210,6 +211,116 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(mockNotifier.lastDescription, equals('A description'));
+    });
+
+    group('series part', () {
+      final state = VideoEditorProviderState(
+        title: 'Summit day',
+        description: 'The whole climb',
+        seriesParts: const {
+          1: VideoSeriesPartDetails(title: 'The climb'),
+          2: VideoSeriesPartDetails(description: 'Made it'),
+        },
+      );
+
+      Future<_MockVideoEditorNotifier> pumpPart(
+        WidgetTester tester,
+        ValueNotifier<int> partIndex,
+      ) async {
+        final notifier = _MockVideoEditorNotifier(state);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(createMockAuthService()),
+              videoEditorProvider.overrideWith(() => notifier),
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(false),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: partIndex,
+                    builder: (_, index, _) =>
+                        VideoMetadataFormFields(seriesPartIndex: index),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return notifier;
+      }
+
+      Finder field(String label) => find.byWidgetPredicate(
+        (w) => w is DivineTextField && w.labelText == label,
+      );
+
+      String textOf(WidgetTester tester, String label) =>
+          tester.widget<DivineTextField>(field(label)).controller!.text;
+
+      testWidgets('shows the text of the open part', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(textOf(tester, 'Title'), equals('The climb'));
+        expect(textOf(tester, 'Description'), isEmpty);
+
+        partIndex.value = 2;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), isEmpty);
+        expect(textOf(tester, 'Description'), equals('Made it'));
+
+        partIndex.value = 0;
+        await tester.pumpAndSettle();
+        expect(textOf(tester, 'Title'), equals('Summit day'));
+        expect(textOf(tester, 'Description'), equals('The whole climb'));
+      });
+
+      testWidgets("shows the first part's text in an empty field without "
+          'focus', (tester) async {
+        double hintOpacity(String hint) => tester
+            .widget<AnimatedOpacity>(
+              find
+                  .ancestor(
+                    of: find.text(hint),
+                    matching: find.byType(AnimatedOpacity),
+                  )
+                  .first,
+            )
+            .opacity;
+        final partIndex = ValueNotifier(2);
+        addTearDown(partIndex.dispose);
+        await pumpPart(tester, partIndex);
+
+        expect(hintOpacity('Summit day'), equals(1));
+
+        partIndex.value = 1;
+        await tester.pumpAndSettle();
+        expect(hintOpacity('The whole climb'), equals(1));
+      });
+
+      testWidgets('writes a later part, not the post', (tester) async {
+        final partIndex = ValueNotifier(1);
+        addTearDown(partIndex.dispose);
+        final notifier = await pumpPart(tester, partIndex);
+
+        await tester.enterText(field('Title'), 'The scramble');
+        await tester.enterText(field('Description'), 'Hands needed');
+        await tester.pumpAndSettle();
+
+        expect(
+          notifier.seriesPartEdits,
+          equals([(1, 'The scramble', null), (1, null, 'Hands needed')]),
+        );
+        expect(notifier.lastTitle, isNull);
+        expect(notifier.lastDescription, isNull);
+      });
     });
 
     group('post time tile (#3538)', () {
@@ -1093,6 +1204,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   void updateMetadata({String? title, String? description, Set<String>? tags}) {
     if (title != null) lastTitle = title;
     if (description != null) lastDescription = description;
+  }
+
+  final seriesPartEdits = <(int, String?, String?)>[];
+
+  @override
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    seriesPartEdits.add((index, title, description));
   }
 
   @override

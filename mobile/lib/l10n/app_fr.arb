@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Ignorer les modifications de la couverture",
   "videoMetadataEditCoverConfirmSemanticLabel": "Utiliser l’image sélectionnée comme couverture vidéo",
   "videoMetadataEditCoverStripSemanticLabel": "Faire défiler la vidéo pour sélectionner l'image de couverture",
+  "videoMetadataSeriesPartsHint": "Chaque partie est publiée comme une vidéo à part dans une série. Donne à chacune un titre, une légende et une couverture.",
+  "videoMetadataSeriesPartLabel": "Partie {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Partie {number} sur {count}",
   "userPickerRemoveSelectionSemantics": "Retirer {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -15038,6 +15038,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Durch Video scrollen, um Cover-Frame auszuwählen';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Jeder Teil erscheint als eigenes Video in einer Serie. Gib jedem Teil einen Titel, eine Beschreibung und ein Cover.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Teil $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Teil $number von $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tags suchen oder hinzufügen';
 
   @override

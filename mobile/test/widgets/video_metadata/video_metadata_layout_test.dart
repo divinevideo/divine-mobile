@@ -13,6 +13,7 @@ const _previewKey = Key('preview');
 const _sidePreviewKey = Key('side-preview');
 const _detailsKey = Key('details');
 const _bottomBarKey = Key('bottom-bar');
+const _headerKey = Key('header');
 
 void main() {
   group(VideoMetadataLayout, () {
@@ -21,6 +22,7 @@ void main() {
       required Size window,
       bool largeScreenLayout = true,
       FakeViewPadding padding = FakeViewPadding.zero,
+      Widget? header,
       List<Widget> details = const [SizedBox(key: _detailsKey, height: 300)],
       Widget bottomBar = const SizedBox(
         key: _bottomBarKey,
@@ -49,6 +51,7 @@ void main() {
               textDirection: TextDirection.ltr,
               child: AdaptiveLayoutScope(
                 child: VideoMetadataLayout(
+                  header: header,
                   preview: const SizedBox(key: _previewKey, height: 200),
                   sidePreview: (maxSize) =>
                       SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
@@ -109,6 +112,38 @@ void main() {
         expect(
           rectOf(tester, _bottomBarKey).left,
           equals(paneWidth),
+        );
+      });
+
+      testWidgets('leads with the header above the preview on a phone', (
+        tester,
+      ) async {
+        await pumpLayout(
+          tester,
+          window: const Size(402, 874),
+          header: const SizedBox(key: _headerKey, height: 80),
+        );
+
+        expect(rectOf(tester, _headerKey).top, equals(0));
+        expect(
+          rectOf(tester, _headerKey).bottom,
+          lessThanOrEqualTo(rectOf(tester, _previewKey).top),
+        );
+      });
+
+      testWidgets('puts the header above the details beside the preview pane '
+          'in a wide landscape window', (tester) async {
+        await pumpLayout(
+          tester,
+          window: const Size(1194, 834),
+          header: const SizedBox(key: _headerKey, height: 80),
+        );
+
+        final header = rectOf(tester, _headerKey);
+        expect(header.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
+        expect(
+          header.bottom,
+          lessThanOrEqualTo(rectOf(tester, _detailsKey).top),
         );
       });
 

@@ -14773,6 +14773,20 @@ class AppLocalizationsId extends AppLocalizations {
       'Gulir video untuk memilih bingkai sampul';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Setiap bagian diposting sebagai video tersendiri dalam satu seri. Beri setiap bagian judul, keterangan, dan sampul.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Bagian $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Bagian $number dari $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';
 
   @override

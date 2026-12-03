@@ -36,6 +36,7 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
     this.enableAudioReuse = true,
     this.enableVideoReply = true,
     this.enableCaptionMentionAutocomplete = true,
+    this.seriesPartIndex = 0,
   });
 
   final bool enableIdeas;
@@ -58,6 +59,11 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableVideoReply;
   final bool enableCaptionMentionAutocomplete;
 
+  /// The part of a 60s recording whose title and description the form
+  /// edits. Every part after the first has its own, shown over the first
+  /// part's as a hint; the other fields apply to the whole series.
+  final int seriesPartIndex;
+
   @override
   ConsumerState<VideoMetadataFormFields> createState() =>
       _VideoMetadataFormFieldsState();
@@ -70,15 +76,51 @@ class _VideoMetadataFormFieldsState
   final _titleFocusNode = FocusNode();
   final _descriptionFocusNode = FocusNode();
 
+  bool get _editsLaterPart => widget.seriesPartIndex > 0;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final editorState = ref.read(videoEditorProvider);
+      _fillTextFields();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant VideoMetadataFormFields oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seriesPartIndex != widget.seriesPartIndex) {
+      _fillTextFields();
+    }
+  }
+
+  /// Shows the title and description of the part the form edits.
+  void _fillTextFields() {
+    final editorState = ref.read(videoEditorProvider);
+    if (_editsLaterPart) {
+      final part = editorState.seriesParts[widget.seriesPartIndex];
+      _titleController.text = part?.title ?? '';
+      _descriptionController.text = part?.description ?? '';
+    } else {
       _titleController.text = editorState.title;
       _descriptionController.text = editorState.description;
-    });
+    }
+  }
+
+  void _onTitleChanged(String value) {
+    final notifier = ref.read(videoEditorProvider.notifier);
+    if (_editsLaterPart) {
+      notifier.updateSeriesPart(widget.seriesPartIndex, title: value);
+    } else {
+      notifier.updateMetadata(title: value);
+    }
+  }
+
+  void _onLaterPartDescriptionChanged(String value) {
+    ref
+        .read(videoEditorProvider.notifier)
+        .updateSeriesPart(widget.seriesPartIndex, description: value);
   }
 
   @override
@@ -160,9 +202,19 @@ class _VideoMetadataFormFieldsState
     );
     // Gated here rather than with FeatureFlagWidget: an empty child would
     // still take a `spacing` gap and double the space above the tags.
+    // Ideas fill in the post's own text, which is the first part's.
     final showIdeas =
         widget.enableIdeas &&
+        !_editsLaterPart &&
         ref.watch(isFeatureEnabledProvider(FeatureFlag.publishingIdeas));
+    // A later part without its own text posts with the first part's.
+    final firstPartText = _editsLaterPart
+        ? ref.watch(
+            videoEditorProvider.select(
+              (state) => (title: state.title, description: state.description),
+            ),
+          )
+        : null;
     // Gated for the same reason: most posts credit nobody else.
     final showClipCredits = VideoMetadataClipCredits.creditedCreators(
       ref,
@@ -214,16 +266,16 @@ class _VideoMetadataFormFieldsState
             child: DivineTextField(
               controller: _titleController,
               labelText: context.l10n.videoMetadataTitleLabel,
+              hintText: firstPartText?.title,
+              floatingLabelBehavior: (firstPartText?.title.isNotEmpty ?? false)
+                  ? .always
+                  : null,
               focusNode: _titleFocusNode,
               textInputAction: .next,
               primaryWhenFilled: true,
               minLines: 1,
               maxLines: 5,
-              onChanged: (value) {
-                ref
-                    .read(videoEditorProvider.notifier)
-                    .updateMetadata(title: value);
-              },
+              onChanged: _onTitleChanged,
               onSubmitted: (_) => _descriptionFocusNode.requestFocus(),
             ),
           ),
@@ -233,8 +285,13 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
+              // Mentions are recorded against the post's own description.
               enableMentionAutocomplete:
-                  widget.enableCaptionMentionAutocomplete,
+                  widget.enableCaptionMentionAutocomplete && !_editsLaterPart,
+              hintText: firstPartText?.description,
+              onChanged: _editsLaterPart
+                  ? _onLaterPartDescriptionChanged
+                  : null,
             ),
           ),
 

@@ -14027,6 +14027,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '拖动进度选择封面帧';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      '每个部分都会作为系列中的独立视频发布。为每个部分设置标题、说明和封面。';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return '第 $number 部分';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return '第 $number 部分，共 $count 部分';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';
 
   @override

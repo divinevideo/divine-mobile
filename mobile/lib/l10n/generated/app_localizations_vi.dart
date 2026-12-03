@@ -14822,6 +14822,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tua video để chọn khung hình làm ảnh bìa';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Mỗi phần được đăng thành một video riêng trong một loạt. Hãy đặt tiêu đề, chú thích và ảnh bìa cho từng phần.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Phần $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Phần $number/$count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';
 
   @override

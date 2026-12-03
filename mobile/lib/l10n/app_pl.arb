@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Odrzuć zmiany okładki",
   "videoMetadataEditCoverConfirmSemanticLabel": "Użyj wybranej klatki jako okładki filmu",
   "videoMetadataEditCoverStripSemanticLabel": "Przewijaj wideo, aby wybrać klatkę okładki",
+  "videoMetadataSeriesPartsHint": "Każda część trafia do serii jako osobny film. Nadaj każdej tytuł, opis i okładkę.",
+  "videoMetadataSeriesPartLabel": "Część {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Część {number} z {count}",
   "userPickerRemoveSelectionSemantics": "Usuń {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -281,6 +281,7 @@ void _commitBoomerang(
       clips: state.clips,
       timelineMarkers: markers,
       replacedClipIds: replacedClipIds,
+      maxOutputDuration: state.maxOutputDuration,
     );
   } else {
     editor.setClipState(
@@ -738,6 +739,7 @@ void _commitLengtheningInsert(
     previousClips: previousClips,
     clips: state.clips,
     timelineMarkers: markers,
+    maxOutputDuration: state.maxOutputDuration,
   );
 }
 
@@ -898,6 +900,7 @@ class _DetachedClipReattachResultListener extends StatelessWidget {
       clips: state.clips,
       layerId: result.layerId,
       timelineMarkers: rebasedMarkers,
+      maxOutputDuration: state.maxOutputDuration,
     );
   }
 }
@@ -1108,6 +1111,7 @@ class _ClipLibraryImportResultListener extends StatelessWidget {
           previousClips: previousClips,
           clips: state.clips,
           addedAudioTracks: audioTracks,
+          maxOutputDuration: state.maxOutputDuration,
         );
         // A library clip recorded with the color mask carries the key it was
         // recorded with, still unbaked.
@@ -1238,6 +1242,7 @@ class _ClipStylePasteResultListener extends StatelessWidget {
       previousClips: previousClips,
       clips: clips,
       timelineMarkers: rebasedMarkers,
+      maxOutputDuration: context.read<ClipEditorBloc>().state.maxOutputDuration,
     );
   }
 }

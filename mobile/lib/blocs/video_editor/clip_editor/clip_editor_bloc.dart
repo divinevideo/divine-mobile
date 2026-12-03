@@ -292,6 +292,10 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
        super(const ClipEditorState()) {
     // Clip data
     on<ClipEditorInitialized>(_onInitialized);
+    on<ClipEditorMaxOutputDurationChanged>(
+      (event, emit) =>
+          emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
+    );
     on<ClipEditorClipRemoved>(_onClipRemoved);
     on<ClipEditorClipInserted>(_onClipInserted);
     on<ClipEditorClipUpdated>(_onClipUpdated);
@@ -624,6 +628,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         before,
         event.result,
         operationId: event.operationId,
+        maxOutputDuration: state.maxOutputDuration,
       );
       emit(
         state.copyWith(
@@ -2593,13 +2598,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
   /// Whether footage that plays for [playback] would outgrow the export as a
   /// boomerang, which plays it twice; reports it when it would.
   ///
-  /// The export stops at [VideoEditorConstants.maxDuration], so the way back
-  /// would be cut off.
+  /// The export stops at [ClipEditorState.maxOutputDuration], so the way
+  /// back would be cut off.
   bool _rejectTooLongBoomerang(
     Duration playback,
     Emitter<ClipEditorState> emit,
   ) {
-    const maxDuration = VideoEditorConstants.maxDuration;
+    final maxDuration = state.maxOutputDuration;
     if (playback * 2 <= maxDuration) return false;
     emit(
       state.copyWith(

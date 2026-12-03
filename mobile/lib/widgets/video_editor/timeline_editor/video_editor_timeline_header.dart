@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
@@ -41,7 +40,13 @@ class VideoEditorTimelineHeader extends StatelessWidget {
     // mapped onto it — so the header reflects the final video, not the
     // editing space. The timeline layout itself stays on the editor axis.
     final clips = context.select((ClipEditorBloc b) => b.state.clips);
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
 
     return Padding(
       padding: _padding,
@@ -273,7 +278,7 @@ class _TimeDisplay extends StatelessWidget {
         final outputPosition = timelineMap.editorToOutput(position);
         final isOver =
             outputPosition.inMilliseconds >
-            VideoEditorConstants.maxDuration.inMilliseconds;
+            timelineMap.maxOutputDuration.inMilliseconds;
         final positionText = TextSpan(
           text: TimeFormatter.formatCompactDuration(outputPosition),
           style: isOver

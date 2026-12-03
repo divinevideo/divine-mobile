@@ -15102,6 +15102,20 @@ class AppLocalizationsFr extends AppLocalizations {
       'Faire défiler la vidéo pour sélectionner l\'image de couverture';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Chaque partie est publiée comme une vidéo à part dans une série. Donne à chacune un titre, une légende et une couverture.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Partie $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Partie $number sur $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Rechercher ou ajouter des tags';
 

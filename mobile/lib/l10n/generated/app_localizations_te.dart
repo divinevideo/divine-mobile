@@ -15210,6 +15210,20 @@ class AppLocalizationsTe extends AppLocalizations {
       'కవర్ ఫ్రేమ్‌ని ఎంచుకోవడానికి వీడియో ద్వారా చూడండి';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'ప్రతి భాగం ఒక సిరీస్‌లో ప్రత్యేక వీడియోగా పోస్ట్ అవుతుంది. ప్రతి భాగానికి శీర్షిక, క్యాప్షన్, కవర్ ఇవ్వండి.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'భాగం $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return '$countలో భాగం $number';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'ట్యాగ్‌లను శోధించండి లేదా జోడించండి';
 

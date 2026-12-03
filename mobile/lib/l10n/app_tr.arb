@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Kapak değişikliklerini iptal et",
   "videoMetadataEditCoverConfirmSemanticLabel": "Seçili kareyi video kapağı olarak kullan",
   "videoMetadataEditCoverStripSemanticLabel": "Kapak karesi seçmek için videoda gezin",
+  "videoMetadataSeriesPartsHint": "Her bölüm bir serideki ayrı bir video olarak paylaşılır. Her birine başlık, açıklama ve kapak ver.",
+  "videoMetadataSeriesPartLabel": "Bölüm {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Bölüm {number}/{count}",
   "userPickerRemoveSelectionSemantics": "{name} kaldır",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

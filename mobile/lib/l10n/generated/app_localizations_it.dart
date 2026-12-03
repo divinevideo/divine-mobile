@@ -15065,6 +15065,20 @@ class AppLocalizationsIt extends AppLocalizations {
       'Scorri il video per selezionare il fotogramma di copertina';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Ogni parte viene pubblicata come video a sé in una serie. Dai a ciascuna un titolo, una didascalia e una copertina.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Parte $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Parte $number di $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cerca o aggiungi tag';
 
   @override

@@ -14526,6 +14526,20 @@ class AppLocalizationsAm extends AppLocalizations {
       'የሽፋን ፍሬም ለመምረጥ በቪዲዮው ውስጥ ፈልግ';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'እያንዳንዱ ክፍል በተከታታይ ውስጥ እንደ የራሱ ቪዲዮ ይለጠፋል። ለእያንዳንዱ ርዕስ፣ መግለጫ እና ሽፋን ስጥ።';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'ክፍል $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'ክፍል $number ከ$count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'መለያዎችን ይፈልጉ ወይም ያክሉ';
 
   @override

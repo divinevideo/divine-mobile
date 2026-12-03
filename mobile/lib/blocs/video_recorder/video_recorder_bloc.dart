@@ -340,6 +340,7 @@ class VideoRecorderBloc
     on<VideoRecorderEditorNavigationStarted>(_onEditorNavigationStarted);
     on<VideoRecorderEditorNavigationEnded>(_onEditorNavigationEnded);
     on<VideoRecorderRecorderModeSet>(_onRecorderModeSet);
+    on<VideoRecorderSessionModeRestored>(_onSessionModeRestored);
     on<VideoRecorderTimerCycled>(_onTimerCycled);
     on<VideoRecorderResetRequested>(_onResetRequested);
     on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
@@ -723,19 +724,28 @@ class VideoRecorderBloc
       // the mode field (plus its grid default) — routing through
       // _applyRecorderMode would clear the clip manager (the composition being
       // edited).
-      emit(
-        state.copyWith(
-          recorderMode: VideoRecorderMode.stopMotion,
-          showGridLines: _gridLinesEnabledFor(VideoRecorderMode.stopMotion),
-          timerDuration: _timerDurationCarriedTo(VideoRecorderMode.stopMotion),
-        ),
-      );
+      _showModeOfSession(emit, VideoRecorderMode.stopMotion);
+    } else if (event.fromEditor &&
+        state.recorderMode != VideoRecorderMode.sixtySeconds &&
+        _readClipManager().postsAsSeries) {
+      // Opened over a 60s session to add more footage: film against its
+      // minute rather than a single video's 6.3 seconds.
+      _showModeOfSession(emit, VideoRecorderMode.sixtySeconds);
     } else {
       // The recorder kept its mode, so the switch above did not apply that
       // mode's remembered grid choice. A recorder opened on the default mode
       // would otherwise start without its grid.
       emit(
         state.copyWith(showGridLines: _gridLinesEnabledFor(state.recorderMode)),
+      );
+    }
+
+    // A plain open films against its mode's budget, whatever length an
+    // earlier session left the clip manager at. One opened from the editor
+    // keeps the session it was opened over.
+    if (!event.fromEditor && state.recorderMode.recordsVideo) {
+      _readClipManager().setMaxOutputDuration(
+        state.recorderMode.maxOutputDuration,
       );
     }
 
@@ -2704,10 +2714,44 @@ class VideoRecorderBloc
       }
     }
 
+    // Upload films nothing, so a peek at it keeps the session's length.
+    if (mode.recordsVideo) {
+      _readClipManager().setMaxOutputDuration(mode.maxOutputDuration);
+    }
+
     Log.debug(
       '🎬 Recorder mode changed to: ${mode.name}',
       name: 'VideoRecorderBloc',
       category: LogCategory.video,
+    );
+  }
+
+  /// Shows [mode] for a session whose clips are already in the clip manager,
+  /// without the clear a switch through [_applyRecorderMode] makes.
+  void _showModeOfSession(
+    Emitter<VideoRecorderBlocState> emit,
+    VideoRecorderMode mode,
+  ) {
+    emit(
+      state.copyWith(
+        recorderMode: mode,
+        showGridLines: _gridLinesEnabledFor(mode),
+        timerDuration: _timerDurationCarriedTo(mode),
+      ),
+    );
+  }
+
+  Future<void> _onSessionModeRestored(
+    VideoRecorderSessionModeRestored event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) async {
+    if (event.mode == state.recorderMode || !event.mode.recordsVideo) return;
+    _showModeOfSession(emit, event.mode);
+    // Later re-inits this session, returning from the editor or the library,
+    // land on the restored mode rather than switching away and clearing it.
+    await _readSharedPreferences().setString(
+      VideoRecorderMode.persistenceKey,
+      event.mode.name,
     );
   }
 

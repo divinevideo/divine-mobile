@@ -14955,6 +14955,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Seek through video to select cover frame';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Every part posts as its own video in a series. Give each one a title, caption and cover.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Part $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Part $number of $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Search or add tags';
 
   @override

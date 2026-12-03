@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Ignorera omslagsändringar",
   "videoMetadataEditCoverConfirmSemanticLabel": "Använd vald bildruta som videoomslag",
   "videoMetadataEditCoverStripSemanticLabel": "Sök igenom videon för att välja omslagsbild",
+  "videoMetadataSeriesPartsHint": "Varje del publiceras som en egen video i en serie. Ge varje del en titel, bildtext och omslag.",
+  "videoMetadataSeriesPartLabel": "Del {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Del {number} av {count}",
   "userPickerRemoveSelectionSemantics": "Ta bort {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

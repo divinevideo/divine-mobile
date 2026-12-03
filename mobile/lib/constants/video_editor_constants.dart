@@ -139,7 +139,19 @@ class VideoEditorConstants {
   static const bool enableTagLimit = false;
 
   /// Maximum recording duration for videos.
+  ///
+  /// Also the longest a single post plays: a longer 60s recording goes out
+  /// as a series of parts this long, see [seriesMaxDuration].
   static const maxDuration = Duration(seconds: 6, milliseconds: 300);
+
+  /// The longest recording the 60s mode takes. It is posted as a series
+  /// whose episodes are its [maxDuration] parts, the last one shorter.
+  static const seriesMaxDuration = Duration(seconds: 60);
+
+  /// The shortest last part a series keeps on its own; a shorter one joins
+  /// the part before it. Short enough that the joined part stays within the
+  /// feed's 7 s playback cap.
+  static const seriesMinPartDuration = Duration(milliseconds: 500);
 
   /// The most a stabilized clip zooms in to hide the borders that steadying
   /// exposes (#9847). Design asked for 10–15 %; where a clip would need more,

@@ -15008,6 +15008,20 @@ class AppLocalizationsPt extends AppLocalizations {
       'Percorra o vídeo para selecionar o quadro de capa';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Cada parte é publicada como um vídeo próprio numa série. Dê a cada uma um título, legenda e capa.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Parte $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Parte $number de $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Pesquisar ou adicionar tags';
 
   @override

@@ -12,6 +12,8 @@ import 'package:openvine/constants/video_editor_timeline_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/widgets/video_editor/stop_motion/stop_motion_frame_commands.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_stop_motion_frame_strip.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_editor_timeline_clip_strip.dart';
@@ -56,6 +58,7 @@ class VideoEditorTimelineBody extends StatelessWidget {
     this.onOverlayItemTapped,
     this.onOverlayDragStarted,
     this.onOverlayDragEnded,
+    this.maxOutputDuration = VideoEditorConstants.maxDuration,
   });
 
   final Duration totalDuration;
@@ -93,6 +96,10 @@ class VideoEditorTimelineBody extends StatelessWidget {
   final VoidCallback? onOverlayDragEnded;
   final ValueNotifier<Duration> playheadPosition;
 
+  /// Where the export stops: past it the timeline is struck out, and a 60s
+  /// recording marks where it is cut into the parts it is posted as.
+  final Duration maxOutputDuration;
+
   @override
   Widget build(BuildContext context) {
     final (isReordering) = context.select(
@@ -115,7 +122,7 @@ class VideoEditorTimelineBody extends StatelessWidget {
         : 0.0;
 
     final showMaxDurationOverlays =
-        !isReordering && totalDuration > VideoEditorConstants.maxDuration;
+        !isReordering && totalDuration > maxOutputDuration;
     final compositionPadding = EdgeInsets.symmetric(horizontal: scrollPadding);
 
     // Where the composition stops being usable. Deliberately not
@@ -123,9 +130,7 @@ class VideoEditorTimelineBody extends StatelessWidget {
     // which totalWidth does not, so it would shift this edge.
     final maxDurationEdge =
         scrollPadding +
-        VideoEditorConstants.maxDuration.inMilliseconds /
-            1000 *
-            pixelsPerSecond;
+        maxOutputDuration.inMilliseconds / 1000 * pixelsPerSecond;
 
     // Every row below carries compositionPadding, so the Stack is exactly as
     // wide as the horizontal scroll content and the overlays' `right: 0`
@@ -278,7 +283,100 @@ class VideoEditorTimelineBody extends StatelessWidget {
             child: const SizedBox.expand(),
           ),
         ),
+        if (maxOutputDuration > VideoEditorConstants.maxDuration)
+          _SeriesCutMarkers(
+            clips: clips,
+            maxOutputDuration: maxOutputDuration,
+            scrollPadding: scrollPadding,
+            pixelsPerSecond: pixelsPerSecond,
+            visible: !isReordering,
+          ),
       ],
+    );
+  }
+}
+
+/// Marks where a 60s recording is cut into the parts it is posted as: a line
+/// down the timeline with scissors on the ruler at every cut.
+class _SeriesCutMarkers extends StatelessWidget {
+  const _SeriesCutMarkers({
+    required this.clips,
+    required this.maxOutputDuration,
+    required this.scrollPadding,
+    required this.pixelsPerSecond,
+    required this.visible,
+  });
+
+  final List<DivineVideoClip> clips;
+  final Duration maxOutputDuration;
+  final double scrollPadding;
+  final double pixelsPerSecond;
+  final bool visible;
+
+  static const double _lineWidth = 2;
+  static const double _badgeSize = 20;
+  static const double _iconSize = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
+    // The parts are cut from the rendered video, so each cut is placed on
+    // the editor timeline where that moment of the video plays.
+    final cuts = [
+      for (final part in videoSeriesPartWindows(
+        timelineMap.loopPoint,
+      ).skip(1))
+        scrollPadding +
+            timelineMap.outputToEditor(part.start).inMicroseconds /
+                Duration.microsecondsPerSecond *
+                pixelsPerSecond,
+    ];
+    final color = context.vineColors.accentBrand;
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: Visibility(
+            visible: visible && cuts.isNotEmpty,
+            child: Stack(
+              clipBehavior: .none,
+              children: [
+                for (final x in cuts) ...[
+                  Positioned(
+                    left: x - _lineWidth / 2,
+                    top: 0,
+                    bottom: 0,
+                    width: _lineWidth,
+                    child: ColoredBox(color: color),
+                  ),
+                  Positioned(
+                    left: x - _badgeSize / 2,
+                    top: (TimelineConstants.rulerHeight - _badgeSize) / 2,
+                    width: _badgeSize,
+                    height: _badgeSize,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: context.vineColors.surfaceContainerHigh,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: color),
+                      ),
+                      child: Center(
+                        child: DivineIcon(
+                          icon: .scissors,
+                          size: _iconSize,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

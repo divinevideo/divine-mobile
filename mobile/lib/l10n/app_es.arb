@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Descartar cambios de portada",
   "videoMetadataEditCoverConfirmSemanticLabel": "Usar el fotograma seleccionado como portada del vídeo",
   "videoMetadataEditCoverStripSemanticLabel": "Desliza el video para seleccionar el fotograma de portada",
+  "videoMetadataSeriesPartsHint": "Cada parte se publica como un video propio dentro de una serie. Dale a cada una su título, descripción y portada.",
+  "videoMetadataSeriesPartLabel": "Parte {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Parte {number} de {count}",
   "userPickerRemoveSelectionSemantics": "Eliminar a {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

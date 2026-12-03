@@ -33,6 +33,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -2867,6 +2868,50 @@ void main() {
 
       expect(draft.clips, hasLength(1));
       expect(draft.id, equals('test-draft'));
+    });
+
+    group('series parts', () {
+      test('carries the minute and the later parts of a 60s recording', () {
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        container.read(videoEditorProvider.notifier)
+          ..updateSeriesPart(1, title: '  The climb ')
+          ..updateSeriesPart(1, description: 'Almost there')
+          ..updateSeriesPartCover(2, const Duration(seconds: 13));
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(
+          draft.maxOutputDuration,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+        expect(
+          draft.seriesParts,
+          equals(const {
+            1: VideoSeriesPartDetails(
+              title: 'The climb',
+              description: 'Almost there',
+            ),
+            2: VideoSeriesPartDetails(coverTimestamp: Duration(seconds: 13)),
+          }),
+        );
+      });
+
+      test('leaves the parts out of a single post', () {
+        container
+            .read(videoEditorProvider.notifier)
+            .updateSeriesPart(1, title: 'The climb');
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.maxOutputDuration, isNull);
+        expect(draft.seriesParts, isEmpty);
+      });
     });
 
     group('audio reuse', () {

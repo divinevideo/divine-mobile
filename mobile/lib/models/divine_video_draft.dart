@@ -12,6 +12,7 @@ import 'package:models/models.dart'
         ClipSourceCredit,
         InspiredByInfo,
         NativeProofData;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
@@ -21,6 +22,7 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/editor_state_history_compaction.dart';
@@ -79,6 +81,8 @@ class DivineVideoDraft {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     this.seriesSelection,
+    this.maxOutputDuration,
+    this.seriesParts = const {},
   });
 
   factory DivineVideoDraft.create({
@@ -112,6 +116,8 @@ class DivineVideoDraft {
     String? customThumbnailPath,
     ChallengeRecordingContext? challengeContext,
     VideoSeriesSelection? seriesSelection,
+    Duration? maxOutputDuration,
+    Map<int, VideoSeriesPartDetails> seriesParts = const {},
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -149,6 +155,8 @@ class DivineVideoDraft {
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
       seriesSelection: seriesSelection,
+      maxOutputDuration: maxOutputDuration,
+      seriesParts: seriesParts,
     );
   }
 
@@ -311,6 +319,11 @@ class DivineVideoDraft {
       thumbnailTimestamp: json['thumbnailTimestamp'] != null
           ? Duration(milliseconds: json['thumbnailTimestamp'] as int)
           : null,
+      maxOutputDuration: switch (json['maxOutputDurationMs']) {
+        final int ms when ms > 0 => Duration(milliseconds: ms),
+        _ => null,
+      },
+      seriesParts: videoSeriesPartsFromJson(json['seriesParts']),
       customThumbnailPath: resolvePath(
         json['customThumbnailPath'] as String?,
         documentsPath,
@@ -482,6 +495,20 @@ class DivineVideoDraft {
   /// The series the video is published into, or null for none (#8105).
   final VideoSeriesSelection? seriesSelection;
 
+  /// The longest video this draft renders, when it is a 60s recording that
+  /// posts as a series of parts; `null` for a single video of at most
+  /// [VideoEditorConstants.maxDuration].
+  final Duration? maxOutputDuration;
+
+  /// Whether this draft posts as a series of parts rather than one video.
+  bool get postsAsSeries =>
+      maxOutputDuration != null &&
+      maxOutputDuration! > VideoEditorConstants.maxDuration;
+
+  /// What the user set for the parts after the first, keyed by part index;
+  /// see [VideoSeriesPartDetails].
+  final Map<int, VideoSeriesPartDetails> seriesParts;
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -550,6 +577,8 @@ class DivineVideoDraft {
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
     Object? seriesSelection = _sentinel,
+    Duration? maxOutputDuration,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -620,6 +649,8 @@ class DivineVideoDraft {
     seriesSelection: seriesSelection == _sentinel
         ? this.seriesSelection
         : seriesSelection as VideoSeriesSelection?,
+    maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+    seriesParts: seriesParts ?? this.seriesParts,
   );
 
   static const _sentinel = Object();
@@ -684,6 +715,8 @@ class DivineVideoDraft {
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
       seriesSelection: seriesSelection,
+      maxOutputDuration: maxOutputDuration,
+      seriesParts: seriesParts,
     );
   }
 
@@ -760,6 +793,11 @@ class DivineVideoDraft {
     if (customThumbnailPath != null)
       'customThumbnailPath': p.basename(customThumbnailPath!),
     if (seriesSelection != null) 'series': seriesSelection!.toJson(),
+    if (maxOutputDuration != null)
+      'maxOutputDurationMs': maxOutputDuration!.inMilliseconds,
+    if (videoSeriesPartsToJson(seriesParts) case final parts
+        when parts.isNotEmpty)
+      'seriesParts': parts,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);
@@ -845,5 +883,6 @@ class DivineVideoDraft {
           inspiredByNpubs.isNotEmpty ||
           clipSourceCredits.isNotEmpty ||
           expireTime != null ||
-          seriesSelection != null);
+          seriesSelection != null ||
+          seriesParts.isNotEmpty);
 }

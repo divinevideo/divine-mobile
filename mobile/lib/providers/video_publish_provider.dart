@@ -686,6 +686,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             parameters: parameters,
             editorStateHistory: draft.editorStateHistory,
             taskId: draft.id,
+            maxOutputDuration:
+                draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
           );
         } on VideoRenderFailedException catch (error) {
           // `setError` alone is invisible here: nothing on screen reads the

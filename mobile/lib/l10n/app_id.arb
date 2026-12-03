@@ -4677,6 +4677,9 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Buang perubahan sampul",
   "videoMetadataEditCoverConfirmSemanticLabel": "Gunakan bingkai yang dipilih sebagai sampul video",
   "videoMetadataEditCoverStripSemanticLabel": "Gulir video untuk memilih bingkai sampul",
+  "videoMetadataSeriesPartsHint": "Setiap bagian diposting sebagai video tersendiri dalam satu seri. Beri setiap bagian judul, keterangan, dan sampul.",
+  "videoMetadataSeriesPartLabel": "Bagian {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Bagian {number} dari {count}",
   "userPickerRemoveSelectionSemantics": "Hapus {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

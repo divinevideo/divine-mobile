@@ -12303,6 +12303,31 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Discard cover changes",
   "videoMetadataEditCoverConfirmSemanticLabel": "Use selected frame as video cover",
   "videoMetadataEditCoverStripSemanticLabel": "Seek through video to select cover frame",
+  "videoMetadataSeriesPartsHint": "Every part posts as its own video in a series. Give each one a title, caption and cover.",
+  "@videoMetadataSeriesPartsHint": {
+    "description": "Shown above the part tabs on the post details screen of a 60-second recording, which is posted as a series of short videos."
+  },
+  "videoMetadataSeriesPartLabel": "Part {number}",
+  "@videoMetadataSeriesPartLabel": {
+    "description": "Tab label for one part of a 60-second recording posted as a series. The number is the part's position, not a quantity, so it is passed already formatted.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "videoMetadataSeriesPartSemanticLabel": "Part {number} of {count}",
+  "@videoMetadataSeriesPartSemanticLabel": {
+    "description": "Screen reader label of a part tab, for example 'Part 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "videoMetadataTagsPickerSearchHint": "Search or add tags",
   "videoMetadataTagsPickerEmptyHint": "Add tags to help people discover your video",
   "videoMetadataTagsPickerNoResults": "No matching tags",

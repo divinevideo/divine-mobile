@@ -241,6 +241,9 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
       (VideoEditorMainBloc b) =>
           b.state.isSubEditorOpen || b.state.isCanvasFullscreen,
     );
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
     // Anything added during a loop suggestion would be saved with the
     // previewed trim.
     final showEditingTools =
@@ -269,6 +272,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             return VideoEditorTimelineInteractiveBody(
               playheadPosition: _playheadPosition,
               totalDuration: displayDuration,
+              maxOutputDuration: maxOutputDuration,
               formatPosition: (pos) {
                 final totalSeconds = pos.inMilliseconds / 1000.0;
                 final minutes = totalSeconds ~/ 60;
@@ -661,6 +665,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
         previousClips: _clipTrimStartClips ?? clipEditorBloc.state.clips,
         clips: clipEditorBloc.state.clips,
         timelineMarkers: rebasedMarkers,
+        maxOutputDuration: clipEditorBloc.state.maxOutputDuration,
       );
       _clipTrimStartClips = null;
       _clipTrimStartMarkers = null;

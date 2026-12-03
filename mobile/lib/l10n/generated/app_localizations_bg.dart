@@ -15001,6 +15001,20 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превърти видеото, за да избереш кадър за корица';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Всяка част се публикува като отделно видео в поредица. Дай на всяка заглавие, описание и корица.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Част $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Част $number от $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Търсене или добавяне на тагове';
 

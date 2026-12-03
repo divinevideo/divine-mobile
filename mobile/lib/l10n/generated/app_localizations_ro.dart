@@ -15159,6 +15159,20 @@ class AppLocalizationsRo extends AppLocalizations {
       'Parcurge videoclipul pentru a selecta cadrul copertei';
 
   @override
+  String get videoMetadataSeriesPartsHint =>
+      'Fiecare parte se publică drept videoclip separat într-o serie. Dă-i fiecăreia un titlu, o descriere și o copertă.';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Partea $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Partea $number din $count';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Caută sau adaugă etichete';
 
   @override
