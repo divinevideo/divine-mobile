@@ -2638,10 +2638,14 @@ final class ShaderVideoEffectTests: XCTestCase {
     let countdownCases: [(Bool, Double, Double)] = [
       (false, 0.0, 0.2), (false, 0.5, 0.75), (false, 1.0, 1.4),
     ]
+    // At the moments above the TV is only its bright line, so two more catch
+    // it while it squashes and stretches the picture.
+    let tvCases: [(Bool, Double, Double)] = cases + [(true, 0.3, 0.4), (false, 0.3, 0.9)]
     for style in IntroOutroVideoEffect.Style.allCases {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
+      let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
-        for (ending, shape, seconds) in style == .countdown ? countdownCases : cases {
+        for (ending, shape, seconds) in moments {
           let difference = introOutroDifference(
             style: style, ending: ending, shape: shape, seconds: seconds, iris: iris)
           // The bars' and the curtains' edges are a pixel wide, as are the
