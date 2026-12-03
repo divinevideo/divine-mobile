@@ -128,6 +128,10 @@ enum PublishErrorKind {
   /// the editor lets it post; retrying fails the same way.
   rsvpStickerRestricted,
 
+  /// The draft's combined title, description, and hashtags exceed the 64 KiB
+  /// UTF-8 metadata budget. The user must shorten the metadata before posting.
+  metadataLimitReached,
+
   /// Unclassified failure — generic "try again" copy.
   generic,
 }

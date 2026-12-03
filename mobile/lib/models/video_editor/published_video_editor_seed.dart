@@ -14,8 +14,11 @@ import 'package:openvine/utils/npub_hex.dart';
 VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
   // The sound credit line is the publisher's, not part of the caption;
   // the update service puts it back on save.
-  final content = stripSoundCredit(stripInspiredByAttribution(video.content));
-  final title = video.title ?? '';
+  // Measure the same text that VideoMetadataUpdateService writes on save.
+  final content = stripSoundCredit(
+    stripInspiredByAttribution(video.content),
+  ).trim();
+  final title = (video.title ?? '').trim();
   // Older events can carry mixed-case or over-long tags, and caption
   // hashtag extraction compares against normalized ones.
   final tags = HashtagExtractor.normalizeHashtags(video.hashtags).toSet();

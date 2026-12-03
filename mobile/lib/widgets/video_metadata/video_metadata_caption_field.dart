@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/caption_mentions/caption_mentions_cubit.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/caption_mention.dart';
@@ -108,28 +106,36 @@ class _CaptionFieldView extends ConsumerWidget {
     );
   }
 
+  MentionInsertion? _allowedInsertion(WidgetRef ref, String displayName) {
+    final insertion = applyMentionSelection(
+      text: controller.text,
+      cursor: controller.selection.baseOffset,
+      display: displayName,
+    );
+    if (insertion == null) return null;
+    final fits = ref
+        .read(videoEditorProvider.notifier)
+        .fitsMetadataLimit(description: insertion.text);
+    return fits ? insertion : null;
+  }
+
   void _onSuggestionSelected(
     BuildContext context,
     WidgetRef ref,
     String pubkey,
     String displayName,
   ) {
-    final insertion = applyMentionSelection(
-      text: controller.text,
-      cursor: controller.selection.baseOffset,
-      display: displayName,
-    );
+    final insertion = _allowedInsertion(ref, displayName);
     if (insertion == null) return;
-    if (insertion.text.characters.length >
-        VideoEditorConstants.descriptionLimit) {
+
+    final notifier = ref.read(videoEditorProvider.notifier);
+    notifier.updateMetadata(description: insertion.text);
+    if (ref.read(videoEditorProvider).metadataLimitReached) {
       return;
     }
 
     controller.text = insertion.text;
     controller.selection = TextSelection.collapsed(offset: insertion.selection);
-
-    final notifier = ref.read(videoEditorProvider.notifier)
-      ..updateMetadata(description: insertion.text);
     notifier.recordCaptionMention(
       CaptionMention(
         display: displayName,
@@ -142,71 +148,28 @@ class _CaptionFieldView extends ConsumerWidget {
     context.read<CaptionMentionsCubit>().clear();
   }
 
-  bool _canSelectSuggestion(String displayName) {
-    final insertion = applyMentionSelection(
-      text: controller.text,
-      cursor: controller.selection.baseOffset,
-      display: displayName,
-    );
-    return insertion != null &&
-        insertion.text.characters.length <=
-            VideoEditorConstants.descriptionLimit;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
       children: [
-        Stack(
-          children: [
-            DivineTextField(
-              controller: controller,
-              labelText: context.l10n.videoMetadataDescriptionLabel,
-              focusNode: focusNode,
-              keyboardType: .multiline,
-              textInputAction: .newline,
-              primaryWhenFilled: true,
-              minLines: 1,
-              maxLines: 10,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(
-                  VideoEditorConstants.descriptionLimit,
-                ),
-              ],
-              onChanged: (value) => _onChanged(context, ref, value),
-            ),
-            Positioned(
-              // Align the counter to the field's content padding so a
-              // future tweak to [DivineTextField.defaultContentPadding]
-              // keeps it in sync. The -1 nudges the baseline up to match
-              // the floating label.
-              top: DivineTextField.defaultContentPadding.top - 1,
-              right: DivineTextField.defaultContentPadding.right,
-              child: ValueListenableBuilder(
-                valueListenable: controller,
-                builder: (context, value, child) {
-                  return AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: controller.text.isNotEmpty
-                        ? Text(
-                            '${controller.text.length}/'
-                            '${VideoEditorConstants.descriptionLimit}',
-                            style: VineTheme.labelSmallFont(
-                              color: context.vineColors.onSurfaceMuted,
-                            ),
-                          )
-                        : const SizedBox.shrink(),
-                  );
-                },
-              ),
-            ),
-          ],
+        DivineTextField(
+          controller: controller,
+          labelText: context.l10n.videoMetadataDescriptionLabel,
+          focusNode: focusNode,
+          keyboardType: .multiline,
+          textInputAction: .newline,
+          primaryWhenFilled: true,
+          minLines: 1,
+          maxLines: 10,
+          onChanged: (value) => _onChanged(context, ref, value),
         ),
         if (enableMentionAutocomplete)
           _CaptionMentionSuggestions(
-            canSelect: _canSelectSuggestion,
+            controller: controller,
+            canSelect: (displayName) =>
+                _allowedInsertion(ref, displayName) != null,
             onSelect: (pubkey, displayName) =>
                 _onSuggestionSelected(context, ref, pubkey, displayName),
           ),
@@ -221,10 +184,12 @@ class _CaptionFieldView extends ConsumerWidget {
 /// away from it; an inline list stays put and pushes the fields below down.
 class _CaptionMentionSuggestions extends StatelessWidget {
   const _CaptionMentionSuggestions({
+    required this.controller,
     required this.canSelect,
     required this.onSelect,
   });
 
+  final TextEditingController controller;
   final bool Function(String displayName) canSelect;
   final void Function(String pubkey, String displayName) onSelect;
 
@@ -237,10 +202,15 @@ class _CaptionMentionSuggestions extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: MentionOverlay(
-        suggestions: suggestions,
-        canSelect: canSelect,
-        onSelect: onSelect,
+      // Text outside the query can change the byte budget while the
+      // suggestions stay the same.
+      child: ValueListenableBuilder(
+        valueListenable: controller,
+        builder: (context, value, child) => MentionOverlay(
+          suggestions: suggestions,
+          canSelect: canSelect,
+          onSelect: onSelect,
+        ),
       ),
     );
   }

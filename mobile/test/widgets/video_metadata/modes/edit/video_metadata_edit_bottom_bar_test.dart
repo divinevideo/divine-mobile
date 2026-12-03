@@ -24,8 +24,13 @@ class _MockVideoMetadataUpdateService extends Mock
     implements VideoMetadataUpdateService {}
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
+  _MockVideoEditorNotifier([VideoEditorProviderState? initialState])
+    : _initialState = initialState ?? VideoEditorProviderState();
+
+  final VideoEditorProviderState _initialState;
+
   @override
-  VideoEditorProviderState build() => VideoEditorProviderState();
+  VideoEditorProviderState build() => _initialState;
 }
 
 class _MockContentDeletionService extends Mock
@@ -57,12 +62,15 @@ void main() {
       MockGoRouter goRouter, {
       ValueChanged<VideoEvent>? onVideoUpdated,
       VideoMetadataUpdateService? updateService,
+      VideoEditorProviderState? initialEditorState,
       List<Override> additionalOverrides = const [],
     }) {
       return ProviderScope(
         overrides: [
           ...additionalOverrides,
-          videoEditorProvider.overrideWith(_MockVideoEditorNotifier.new),
+          videoEditorProvider.overrideWith(
+            () => _MockVideoEditorNotifier(initialEditorState),
+          ),
           if (updateService != null)
             videoMetadataUpdateServiceProvider.overrideWithValue(
               updateService,
@@ -223,5 +231,43 @@ void main() {
         ),
       ).called(2);
     });
+
+    testWidgets(
+      'disables Update when metadataLimitReached is true and skips updateVideo',
+      (tester) async {
+        final mockGoRouter = MockGoRouter();
+        final updateService = _MockVideoMetadataUpdateService();
+
+        await tester.pumpWidget(
+          buildSubject(
+            mockGoRouter,
+            updateService: updateService,
+            initialEditorState: VideoEditorProviderState(
+              metadataLimitReached: true,
+            ),
+          ),
+        );
+
+        final updateButton = tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.shareMenuUpdate),
+        );
+        expect(updateButton.onPressed, isNull);
+
+        await tester.tap(find.text(l10n.shareMenuUpdate));
+        await tester.pump();
+
+        verifyNever(
+          () => updateService.updateVideo(
+            originalVideo: any(named: 'originalVideo'),
+            editorBaseline: any(named: 'editorBaseline'),
+            editorState: any(named: 'editorState'),
+            newThumbnailFile: any(named: 'newThumbnailFile'),
+            initialCollaboratorPubkeys: any(
+              named: 'initialCollaboratorPubkeys',
+            ),
+          ),
+        );
+      },
+    );
   });
 }

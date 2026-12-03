@@ -30,6 +30,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
@@ -480,33 +481,26 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     triggerAutosave();
   }
 
-  /// Update video metadata (title, description, tags).
+  /// Resolves normalized metadata fields, extracted hashtags, and combined
+  /// UTF-8 byte size without mutating state.
   ///
-  /// Validates and enforces the 64KB size limit. Rejects updates that exceed
-  /// the limit and sets metadataLimitReached flag.
-  ///
-  /// Automatically extracts hashtags from title and description.
-  /// A hashtag is detected when followed by a non-alphanumeric character
-  /// or at end of string (e.g., "#hot ", "#hot", "text #hot.").
-  void updateMetadata({String? title, String? description, Set<String>? tags}) {
-    Log.debug(
-      '📝 Updated video metadata',
-      name: 'VideoEditorNotifier',
-      category: .video,
-    );
-
+  /// Shared by [updateMetadata] and [fitsMetadataLimit] so pre-checks use the
+  /// exact same trimming, hashtag extraction, and tag-limit rules as writes.
+  ({
+    String title,
+    String description,
+    Set<String> tags,
+    Set<String> captionTags,
+    int totalBytes,
+  })
+  _resolveMetadata({String? title, String? description, Set<String>? tags}) {
     // Use raw values for hashtag extraction (before trim)
     final rawTitle = title ?? state.title;
     final rawDescription = description ?? state.description;
 
-    // Trim for storage (but after hashtag extraction). Truncate by
-    // grapheme clusters via `characters` so we never split inside a
-    // surrogate pair or combining sequence (emoji, flags, etc.).
+    // Trim for storage (after hashtag extraction).
     final cleanedTitle = rawTitle.trim();
-    final trimmedDescription = rawDescription.trim();
-    final cleanedDescription = trimmedDescription.characters
-        .take(VideoEditorConstants.descriptionLimit)
-        .toString();
+    final cleanedDescription = rawDescription.trim();
 
     // Only extract hashtags when text changes, not when tags are manually edited
     final Set<String> requestedTags;
@@ -548,7 +542,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     // so a new tag never takes the place of one the video had.
     final existingTags = HashtagExtractor.normalizeHashtags(state.tags).toSet();
     final allTags = requestedTags.intersection(existingTags);
-    final stickerTags = state.stickerCredits.hashtags;
+    final stickerCredits = state.stickerCredits;
+    final stickerTags = stickerCredits.hashtags;
     final publishedTags = state.publishedTags;
     final addedTags = requestedTags.difference(existingTags);
     for (final tag in [
@@ -564,37 +559,85 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
-    // Calculate total size in bytes (UTF-8 encoded)
-    // Calculate total size
-    const maxBytes = 64 * 1024; // 64KB
-    final titleBytes = utf8.encode(cleanedTitle).length;
-    final descriptionBytes = utf8.encode(cleanedDescription).length;
-    final tagsBytes = allTags.isEmpty
-        ? 0
-        : allTags.fold<int>(0, (sum, tag) => sum + utf8.encode(tag).length);
-    final totalBytes = titleBytes + descriptionBytes + tagsBytes;
+    final effectiveTags = stickerTags.isEmpty
+        ? allTags
+        : stickerCredits.hashtagsWith(allTags);
+    final totalBytes = metadataUtf8ByteLength(
+      title: cleanedTitle,
+      description: cleanedDescription,
+      tags: effectiveTags,
+    );
 
-    // Check if limit is exceeded
-    if (totalBytes > maxBytes) {
-      Log.warning(
-        '⚠️ Metadata exceeds 64KB limit ($totalBytes bytes) - update rejected',
-        name: 'VideoEditorNotifier',
-        category: .video,
-      );
-      state = state.copyWith(metadataLimitReached: true);
-      return;
-    }
-
-    // Update metadata if within limit
-    state = state.copyWith(
+    return (
       title: cleanedTitle,
       description: cleanedDescription,
       tags: allTags,
       captionTags: captionTags.intersection(allTags),
-      metadataLimitReached: false,
+      totalBytes: totalBytes,
+    );
+  }
+
+  /// Returns whether applying [title], [description], and/or [tags] stays
+  /// within [VideoEditorConstants.maxMetadataBytes], using the same trimming
+  /// and hashtag-extraction rules as [updateMetadata].
+  bool fitsMetadataLimit({
+    String? title,
+    String? description,
+    Set<String>? tags,
+  }) =>
+      _resolveMetadata(
+        title: title,
+        description: description,
+        tags: tags,
+      ).totalBytes <=
+      VideoEditorConstants.maxMetadataBytes;
+
+  /// Update video metadata (title, description, tags).
+  ///
+  /// Keeps state synchronized with the visible inputs while validating the
+  /// 64KB combined UTF-8 byte budget. When the budget is exceeded,
+  /// [VideoEditorProviderState.metadataLimitReached] is set to `true` (which
+  /// disables publishing/updating and shows the warning banner). Local drafts
+  /// (both autosave and explicit [saveAsDraft]) intentionally retain the
+  /// in-progress text so users do not lose work before trimming it back under
+  /// 64KB; restoring a draft recomputes the same 64KB bound and keeps publish
+  /// blocked until shortened.
+  ///
+  /// Automatically extracts hashtags from title and description.
+  /// A hashtag is detected when followed by a non-alphanumeric character
+  /// or at end of string (e.g., "#hot ", "#hot", "text #hot.").
+  void updateMetadata({String? title, String? description, Set<String>? tags}) {
+    Log.debug(
+      '📝 Updated video metadata',
+      name: 'VideoEditorNotifier',
+      category: .video,
+    );
+
+    final resolved = _resolveMetadata(
+      title: title,
+      description: description,
+      tags: tags,
+    );
+    final limitReached =
+        resolved.totalBytes > VideoEditorConstants.maxMetadataBytes;
+
+    if (limitReached) {
+      Log.warning(
+        '⚠️ Metadata exceeds 64KB limit (${resolved.totalBytes} bytes)',
+        name: 'VideoEditorNotifier',
+        category: .video,
+      );
+    }
+
+    state = state.copyWith(
+      title: resolved.title,
+      description: resolved.description,
+      tags: resolved.tags,
+      captionTags: resolved.captionTags,
+      metadataLimitReached: limitReached,
       captionMentions: pruneCaptionMentions(
         state.captionMentions,
-        cleanedDescription,
+        resolved.description,
       ),
     );
 
@@ -1486,6 +1529,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       draft.hashtags,
     ).toSet();
 
+    // VideoEditorProviderState.copyWith recomputes metadataLimitReached from
+    // the restored title, description, tags, and sticker credits together.
     state = state.copyWith(
       title: draft.title,
       description: draft.description,

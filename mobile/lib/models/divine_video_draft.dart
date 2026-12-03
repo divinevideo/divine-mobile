@@ -378,21 +378,8 @@ class DivineVideoDraft {
   /// Throws whatever [ImportStateHistory.fromMap] throws for a history it
   /// cannot read, such as a [TypeError]; a post must not go out without the
   /// tags its stickers show.
-  SocialStickerCredits get stickerCredits {
-    if (editorStateHistory.isEmpty) return const SocialStickerCredits();
-    final history = ImportStateHistory.fromMap(
-      editorStateHistory,
-      configs: ImportEditorConfigs(
-        // The stickers are read from the layers' meta, never drawn.
-        widgetLoader: (id, {meta}) => const SizedBox(),
-      ),
-    );
-    final position = history.editorPosition;
-    if (position < 0 || position >= history.stateHistory.length) {
-      return const SocialStickerCredits();
-    }
-    return SocialStickerCredits.of(history.stateHistory[position].layers);
-  }
+  SocialStickerCredits get stickerCredits =>
+      SocialStickerCredits.fromEditorHistory(editorStateHistory);
 
   /// The final rendered clip ready for publishing.
   /// Cached to avoid re-rendering when no changes are made.

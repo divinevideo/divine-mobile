@@ -23,6 +23,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
@@ -1222,6 +1223,128 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets(
+        'blocks publishing a draft whose metadata exceeds 64KB without '
+        'rendering',
+        (tester) async {
+          final container = await pumpHarness(tester);
+          var renderCalls = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                draft().copyWith(
+                  description:
+                      'x' * (VideoEditorConstants.maxMetadataBytes + 64),
+                ),
+              );
+          await tester.pump();
+
+          final expectedMessage = lookupAppLocalizations(
+            const Locale('en'),
+          ).videoMetadataLimitReachedWarning;
+          expect(renderCalls, isZero);
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.error,
+          );
+          expect(
+            container.read(videoPublishProvider).errorMessage,
+            expectedMessage,
+          );
+          expect(
+            find.widgetWithText(SnackBar, expectedMessage),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'blocks publishing a 64KB draft whose distinct sticker hashtag pushes '
+        'metadata past 64KB without rendering',
+        (tester) async {
+          final container = await pumpHarness(tester);
+          var renderCalls = 0;
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          const sticker = SocialStickerData(
+            kind: SocialStickerKind.hashtag,
+            hashtag: 'summer',
+          );
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                draft().copyWith(
+                  title: '',
+                  description: 'x' * VideoEditorConstants.maxMetadataBytes,
+                  hashtags: const {},
+                  editorStateHistory: {
+                    'version': '6.5.0',
+                    'position': 0,
+                    'references': {
+                      'sticker-1': {
+                        'id': 'sticker-1',
+                        'type': 'widget',
+                        'exportConfigs': {
+                          'id': 'sticker-1',
+                          'meta': sticker.toMeta(),
+                        },
+                      },
+                    },
+                    'history': [
+                      {
+                        'layers': [
+                          {'id': 'sticker-1'},
+                        ],
+                      },
+                    ],
+                  },
+                ),
+              );
+          await tester.pump();
+
+          final expectedMessage = lookupAppLocalizations(
+            const Locale('en'),
+          ).videoMetadataLimitReachedWarning;
+          expect(renderCalls, isZero);
+          expect(
+            container.read(videoPublishProvider).publishState,
+            VideoPublishState.error,
+          );
+          expect(
+            find.widgetWithText(SnackBar, expectedMessage),
+            findsOneWidget,
+          );
+        },
+      );
     },
   );
 }

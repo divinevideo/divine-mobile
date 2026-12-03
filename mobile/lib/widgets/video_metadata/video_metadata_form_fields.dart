@@ -87,9 +87,26 @@ class _VideoMetadataFormFieldsState
     final notifier = ref.read(videoEditorProvider.notifier);
     final changeTitle = field != IdeaField.description;
     final changeDescription = field != IdeaField.title;
+    final nextTitle = changeTitle ? idea.title : null;
+    final nextDescription = changeDescription ? idea.description : null;
+    if (!notifier.fitsMetadataLimit(
+      title: nextTitle,
+      description: nextDescription,
+      tags: before.tags,
+    )) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoMetadataLimitReachedWarning,
+            error: true,
+          ),
+        );
+      return;
+    }
     notifier.updateMetadata(
-      title: changeTitle ? idea.title : null,
-      description: changeDescription ? idea.description : null,
+      title: nextTitle,
+      description: nextDescription,
       tags: before.tags,
     );
     final applied = ref.read(videoEditorProvider);

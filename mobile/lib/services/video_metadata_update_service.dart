@@ -4,7 +4,6 @@
 import 'dart:io';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
-import 'package:characters/characters.dart';
 import 'package:collection/collection.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
@@ -19,6 +18,7 @@ import 'package:nostr_sdk/nip92/imeta_tag.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -337,6 +337,12 @@ class VideoMetadataUpdateService {
           'User not authenticated',
         );
       }
+      if (editorState.metadataLimitReached) {
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Metadata exceeds 64KB limit',
+        );
+      }
 
       var latest = await newestVideoRevision(
         _readLatestRevision,
@@ -435,6 +441,19 @@ class VideoMetadataUpdateService {
           'Concurrent edits exceed the hashtag limit',
         );
       }
+      final title = edits.title.trim();
+      final description = edits.description.trim();
+      if (exceedsMetadataByteLimit(
+        title: title,
+        description: description,
+        tags: mergedHashtags,
+      )) {
+        if (ownsEdit()) _showNewestRevision(latest, video);
+        throw const _VideoUpdateException(
+          VideoMetadataUpdateError.metadataLimitReached,
+          'Merged metadata exceeds 64KB limit',
+        );
+      }
       bool isPromotedMentionPTag(List<String> tag) {
         if (tag.length < 4 ||
             tag.first != 'p' ||
@@ -473,21 +492,20 @@ class VideoMetadataUpdateService {
       // Always written, even empty: the relay rejects a video event with no
       // `title` tag, and first publish writes `["title", ""]` for untitled
       // videos.
-      tags.add(['title', edits.title.trim()]);
+      tags.add(['title', title]);
 
       // Other clients can publish a summary distinct from the caption.
       final signedSummaries = originalTags
           .where((tag) => tag.firstOrNull == 'summary')
           .toList();
-      final summary = edits.description.trim();
       if (edits.description == latestEditorState.description &&
           signedSummaries.isNotEmpty) {
         tags.addAll(signedSummaries);
-      } else if (summary.isNotEmpty) {
+      } else if (description.isNotEmpty) {
         tags.add([
           'summary',
           withSoundCreditLines(
-            summary,
+            description,
             video.soundCredits.map((credit) => credit.line),
           ),
         ]);
@@ -591,7 +609,7 @@ class VideoMetadataUpdateService {
       // published; the editor never showed them.
       final content = withInspiredByContentReference(
         withSoundCreditLines(
-          edits.description.trim(),
+          description,
           video.soundCredits.map((credit) => credit.line),
         ),
         edits.inspiredByNpubs,
@@ -790,23 +808,15 @@ VideoEditorProviderState _rebaseEdits(
       const DeepCollectionEquality().equals(field(edited), field(opened))
       ? field(latest)
       : field(edited);
-  // Any metadata change makes the editor store the title and caption trimmed,
-  // and the caption cut to the description limit. When another device changed
-  // the text, a value that differs from the seed only by that was not edited
-  // here, so the newer text wins.
-  String pickText(
-    String Function(VideoEditorProviderState state) field, {
-    int? limit,
-  }) {
+  // Any metadata change makes the editor store the title and caption trimmed.
+  // When another device changed the text, a value that differs from the seed
+  // only by trimming was not edited here, so the newer text wins.
+  String pickText(String Function(VideoEditorProviderState state) field) {
     final seeded = field(opened);
     final value = field(edited);
     if (value == seeded) return field(latest);
     if (field(latest) == seeded) return value;
-    final trimmed = seeded.trim();
-    final normalized = limit == null
-        ? trimmed
-        : trimmed.characters.take(limit).toString();
-    return value == normalized ? field(latest) : value;
+    return value == seeded.trim() ? field(latest) : value;
   }
 
   Set<T> applySetEdits<T>(
@@ -821,10 +831,7 @@ VideoEditorProviderState _rebaseEdits(
   final inspiredByVideo = pick((state) => state.inspiredByVideo);
   return edited.copyWith(
     title: pickText((state) => state.title),
-    description: pickText(
-      (state) => state.description,
-      limit: VideoEditorConstants.descriptionLimit,
-    ),
+    description: pickText((state) => state.description),
     tags: applySetEdits((state) => state.tags),
     contentWarnings: applySetEdits((state) => state.contentWarnings),
     collaboratorPubkeys: applySetEdits((state) => state.collaboratorPubkeys),

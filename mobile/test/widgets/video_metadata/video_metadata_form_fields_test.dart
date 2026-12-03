@@ -15,11 +15,15 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/publishing_ideas/publishing_ideas.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_bottom_bar.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_caption_field.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_clip_credits.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_collaborators_input.dart';
@@ -30,6 +34,8 @@ import 'package:openvine/widgets/video_metadata/video_metadata_inspired_by_input
 import 'package:openvine/widgets/video_metadata/video_metadata_tags_selector.dart';
 
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:publishing_suggestions/publishing_suggestions.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
@@ -37,6 +43,7 @@ void main() {
   group(VideoMetadataFormFields, () {
     Widget buildWidget({
       VideoEditorProviderState? state,
+      VideoEditorNotifier? editor,
       bool enableTags = true,
       bool enableExpiration = true,
       bool enableContentWarning = true,
@@ -55,14 +62,17 @@ void main() {
             createMockAuthService(currentPublicKeyHex: _viewer),
           ),
           videoEditorProvider.overrideWith(
-            () => _MockVideoEditorNotifier(
-              state ?? VideoEditorProviderState(),
-              clipCredits: clipCredits,
-            ),
+            () =>
+                editor ??
+                _MockVideoEditorNotifier(
+                  state ?? VideoEditorProviderState(),
+                  clipCredits: clipCredits,
+                ),
           ),
           isFeatureEnabledProvider(
             FeatureFlag.publishingIdeas,
           ).overrideWithValue(publishingIdeasEnabled),
+          clipManagerProvider.overrideWith(_IdeasClipManager.new),
           videoReplyContextProvider.overrideWith(
             () => _TestVideoReplyContextNotifier(replyContext),
           ),
@@ -276,6 +286,46 @@ void main() {
       },
     );
 
+    testWidgets(
+      'explains why an idea that exceeds the byte budget was rejected',
+      (tester) async {
+        final description = 'x' * (VideoEditorConstants.maxMetadataBytes - 1);
+        final editor = _RealMetadataVideoEditorNotifier(
+          VideoEditorProviderState(title: 'a', description: description),
+        );
+        await tester.pumpWidget(
+          buildWidget(
+            editor: editor,
+            enableIdeas: true,
+            publishingIdeasEnabled: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final idea = tester.widget<PublishingIdeas>(
+          find.byType(PublishingIdeas),
+        );
+        idea.onApply(
+          const PublishingIdea(title: 'too long', description: ''),
+          IdeaField.title,
+        );
+        await tester.pump();
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.widgetWithText(SnackBar, l10n.videoMetadataLimitReachedWarning),
+          findsOneWidget,
+        );
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(VideoMetadataFormFields)),
+        );
+        final state = container.read(videoEditorProvider);
+        expect(state.title, 'a');
+        expect(state.description, description);
+        expect(state.metadataLimitReached, isFalse);
+      },
+    );
+
     testWidgets('shows MetadataLimitWarningBanner when present', (
       tester,
     ) async {
@@ -303,6 +353,223 @@ void main() {
         findsNothing,
       );
     });
+
+    testWidgets(
+      'keeps warning visible and description synced when title changes after '
+      'an over-64KB caption paste',
+      (tester) async {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              _RealMetadataVideoEditorNotifier.new,
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(
+                    enableCaptionMentionAutocomplete: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final titleField = find.byType(TextField).at(0);
+        final descriptionField = find.byType(TextField).at(1);
+
+        await tester.enterText(descriptionField, 'old caption');
+        await tester.pump();
+        expect(
+          container.read(videoEditorProvider).description,
+          'old caption',
+        );
+
+        final overLimitCaption = 'x' * ((64 * 1024) + 50);
+        await tester.enterText(descriptionField, overLimitCaption);
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Editing the title must not falsely clear the 64KB warning or revert
+        // to the prior accepted caption.
+        await tester.enterText(titleField, 'updated title');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isTrue,
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          overLimitCaption,
+        );
+
+        // Shortening back within 64KB clears the banner and keeps both fields
+        // synchronized.
+        await tester.enterText(descriptionField, 'trimmed caption');
+        await tester.pump();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(
+          container.read(videoEditorProvider).metadataLimitReached,
+          isFalse,
+        );
+        expect(
+          container.read(videoEditorProvider).title,
+          'updated title',
+        );
+        expect(
+          container.read(videoEditorProvider).description,
+          'trimmed caption',
+        );
+
+        // Flush autosave debounce timer.
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+
+    testWidgets(
+      'keeps warning visible and Post disabled for a restored over-64KB draft '
+      'until the description is shortened',
+      (tester) async {
+        final overLimitCaption =
+            'x' * (VideoEditorConstants.maxMetadataBytes + 64);
+        final restoredState = VideoEditorProviderState(
+          title: 'Restored draft',
+          description: overLimitCaption,
+          finalRenderedClip: DivineVideoClip(
+            id: 'rendered-clip',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .square,
+            originalAspectRatio: 9 / 16,
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(
+              createMockAuthService(currentPublicKeyHex: _viewer),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _RealMetadataVideoEditorNotifier(restoredState),
+            ),
+            isFeatureEnabledProvider(
+              FeatureFlag.publishingIdeas,
+            ).overrideWithValue(false),
+            videoReplyContextProvider.overrideWith(
+              () => _TestVideoReplyContextNotifier(null),
+            ),
+            collabRoomPostProvider.overrideWith(
+              () => _TestCollabRoomPostNotifier(null),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: VideoMetadataFormFields(
+                    enableCaptionMentionAutocomplete: false,
+                  ),
+                ),
+                bottomNavigationBar: VideoMetadataClassicBottomBar(),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsOneWidget,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isFalse);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          lessThan(1),
+        );
+
+        final descriptionField = find.byType(TextField).at(1);
+        await tester.enterText(descriptionField, 'shortened caption');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('64KB limit reached. Remove some content to continue.'),
+          findsNothing,
+        );
+        expect(container.read(videoEditorProvider).isValidToPost, isTrue);
+        expect(
+          tester
+              .widget<AnimatedOpacity>(
+                find
+                    .descendant(
+                      of: find.byType(VideoMetadataClassicBottomBar),
+                      matching: find.byType(AnimatedOpacity),
+                    )
+                    .first,
+              )
+              .opacity,
+          equals(1.0),
+        );
+      },
+    );
 
     testWidgets('reply visibility toggle updates shareReplyToFeed', (
       tester,
@@ -692,6 +959,24 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     lastAllowVideoReuse = allowVideoReuse;
     state = state.copyWith(allowVideoReuse: allowVideoReuse);
   }
+}
+
+class _RealMetadataVideoEditorNotifier extends VideoEditorNotifier {
+  _RealMetadataVideoEditorNotifier([VideoEditorProviderState? initialState])
+    : _initialState = initialState ?? VideoEditorProviderState();
+
+  final VideoEditorProviderState _initialState;
+
+  @override
+  VideoEditorProviderState build() => _initialState;
+
+  @override
+  void triggerAutosave() {}
+}
+
+class _IdeasClipManager extends ClipManagerNotifier {
+  @override
+  ClipManagerState build() => ClipManagerState();
 }
 
 class _TestCollabRoomPostNotifier extends CollabRoomPostNotifier {

@@ -4,6 +4,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -270,29 +271,117 @@ void main() {
         await flushAutosaveDebounce(tester);
       });
 
-      testWidgets('disables a picked mention that would exceed the limit', (
-        tester,
-      ) async {
-        final container = await pumpField(tester);
-        final caption = '${List.filled(997, 'a').join()}@OG';
+      testWidgets(
+        'allows descriptions longer than 1,000 characters without a character '
+        'limit counter',
+        (tester) async {
+          final container = await pumpField(tester);
+          final longCaption = 'a' * 1_500;
 
-        await tester.enterText(find.byType(TextField).first, caption);
-        await tester.pumpAndSettle();
+          await tester.enterText(find.byType(TextField).first, longCaption);
+          await tester.pumpAndSettle();
 
-        final suggestion = find.ancestor(
-          of: find.text('OG-AB'),
-          matching: find.byType(InkWell),
-        );
-        expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+          expect(controller.text, equals(longCaption));
+          expect(container.read(videoEditorProvider).description, longCaption);
+          expect(find.textContaining('/1000'), findsNothing);
+          await flushAutosaveDebounce(tester);
+        },
+      );
 
-        await tester.tap(find.text('OG-AB'));
-        await tester.pumpAndSettle();
+      testWidgets(
+        'disables a picked mention that would exceed the 64KB metadata limit',
+        (tester) async {
+          final container = await pumpField(tester);
+          final caption =
+              '${'a' * (VideoEditorConstants.maxMetadataBytes - 3)}@OG';
 
-        expect(controller.text, caption);
-        expect(container.read(videoEditorProvider).description, caption);
-        expect(container.read(videoEditorProvider).captionMentions, isEmpty);
-        await flushAutosaveDebounce(tester);
-      });
+          await tester.enterText(find.byType(TextField).first, caption);
+          await tester.pumpAndSettle();
+
+          final suggestion = find.ancestor(
+            of: find.text('OG-AB'),
+            matching: find.byType(InkWell),
+          );
+          expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+
+          await tester.tap(find.text('OG-AB'));
+          await tester.pumpAndSettle();
+
+          expect(controller.text, caption);
+          expect(container.read(videoEditorProvider).description, caption);
+          expect(container.read(videoEditorProvider).captionMentions, isEmpty);
+          await flushAutosaveDebounce(tester);
+        },
+      );
+
+      testWidgets(
+        'disables a picked mention whose extracted hashtag pushes metadata '
+        'past 64KB',
+        (tester) async {
+          when(
+            () => profileRepository.getCachedProfiles(
+              pubkeys: any(named: 'pubkeys'),
+            ),
+          ).thenAnswer((_) async => [_profile(_ogab, 'OG #tag')]);
+
+          final container = await pumpField(tester);
+          // Replacing "@OG" (3 bytes) with "@OG #tag" (8 bytes trimmed) adds
+          // 5 bytes to description — which alone fits in 6 bytes of headroom —
+          // plus 3 bytes for the extracted "tag" hashtag (8 total > 6).
+          final caption =
+              '${'a' * (VideoEditorConstants.maxMetadataBytes - 9)}@OG';
+
+          await tester.enterText(find.byType(TextField).first, caption);
+          await tester.pumpAndSettle();
+
+          final suggestion = find.ancestor(
+            of: find.text('OG #tag'),
+            matching: find.byType(InkWell),
+          );
+          expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+
+          await tester.tap(find.text('OG #tag'));
+          await tester.pumpAndSettle();
+
+          expect(controller.text, caption);
+          expect(container.read(videoEditorProvider).description, caption);
+          expect(container.read(videoEditorProvider).captionMentions, isEmpty);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          await flushAutosaveDebounce(tester);
+        },
+      );
+
+      testWidgets(
+        'reenables a suggestion when shortening text outside the same query',
+        (tester) async {
+          final container = await pumpField(tester);
+          final field = find.byType(TextField).first;
+          final suggestion = find.ancestor(
+            of: find.text('OG-AB'),
+            matching: find.byType(InkWell),
+          );
+          final prefix = 'a' * (VideoEditorConstants.maxMetadataBytes - 3);
+
+          await tester.enterText(field, '$prefix@OG');
+          await tester.pumpAndSettle();
+          expect(tester.widget<InkWell>(suggestion).onTap, isNull);
+
+          final shortened = prefix.substring(3);
+          await tester.enterText(field, '$shortened@OG');
+          await tester.pumpAndSettle();
+          expect(tester.widget<InkWell>(suggestion).onTap, isNotNull);
+          await tester.tap(suggestion);
+          await tester.pumpAndSettle();
+
+          final state = container.read(videoEditorProvider);
+          expect(state.description, '$shortened@OG-AB');
+          expect(state.captionMentions.single.pubkey, _ogab);
+          await flushAutosaveDebounce(tester);
+        },
+      );
 
       testWidgets('does not search when autocomplete is disabled', (
         tester,

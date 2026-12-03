@@ -11,6 +11,7 @@ import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -25,6 +26,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -350,57 +352,174 @@ void main() {
       });
     });
 
-    group('updateMetadata description trimming', () {
+    group('updateMetadata description trimming and 64KB byte limit', () {
       test(
-        'truncates description by grapheme clusters without splitting emoji',
+        'preserves descriptions longer than 1,000 characters within the 64KB '
+        'limit',
         () {
           final notifier = container.read(videoEditorProvider.notifier);
 
-          // Build a description that exceeds descriptionLimit by repeating a
-          // multi-code-unit emoji ("🎉" is one grapheme but 2 UTF-16 code
-          // units). Naive substring on UTF-16 code units would split the
-          // surrogate pair at the boundary and produce an invalid string.
           const emoji = '🎉';
-          final longDescription =
-              emoji * (VideoEditorConstants.descriptionLimit + 10);
+          final longDescription = emoji * 1_500;
 
           notifier.updateMetadata(description: longDescription);
-          final stored = container.read(videoEditorProvider).description;
+          final state = container.read(videoEditorProvider);
 
-          expect(
-            stored.characters.length,
-            VideoEditorConstants.descriptionLimit,
-            reason: 'should be truncated to limit measured in graphemes',
-          );
-          // The truncated string must remain composed of full emoji
-          // graphemes — i.e. its UTF-16 code-unit length must be exactly
-          // 2 * descriptionLimit (each emoji = 2 code units).
-          expect(
-            stored.length,
-            VideoEditorConstants.descriptionLimit * 2,
-            reason: 'no surrogate pair was split mid-character',
-          );
-          expect(
-            stored.characters.every((g) => g == emoji),
-            isTrue,
-            reason: 'every grapheme is the original emoji',
-          );
+          expect(state.metadataLimitReached, isFalse);
+          expect(state.description, equals(longDescription));
+          expect(state.description.characters.length, 1_500);
         },
       );
 
-      test('preserves descriptions shorter than the limit verbatim', () {
+      test('preserves short descriptions verbatim', () {
         final notifier = container.read(videoEditorProvider.notifier);
 
         notifier.updateMetadata(description: 'short text');
         expect(container.read(videoEditorProvider).description, 'short text');
       });
 
-      test('trims whitespace before applying the grapheme limit', () {
+      test('trims surrounding whitespace', () {
         final notifier = container.read(videoEditorProvider.notifier);
 
         notifier.updateMetadata(description: '   hello world   ');
         expect(container.read(videoEditorProvider).description, 'hello world');
       });
+
+      test(
+        'keeps over-64KB description synchronized across subsequent title/tag '
+        'edits and recovers once shortened',
+        () {
+          final notifier = container.read(videoEditorProvider.notifier);
+          final atLimit = 'a' * VideoEditorConstants.maxMetadataBytes;
+          final overLimit = 'b' * (VideoEditorConstants.maxMetadataBytes + 100);
+
+          notifier.updateMetadata(description: 'old caption');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+
+          notifier.updateMetadata(description: atLimit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          expect(container.read(videoEditorProvider).description, atLimit);
+
+          // Over-limit caption stays in state so subsequent title or tag edits
+          // still evaluate the actual visible caption instead of reverting to
+          // an older accepted value and falsely clearing metadataLimitReached.
+          notifier.updateMetadata(description: overLimit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(container.read(videoEditorProvider).description, overLimit);
+
+          notifier.updateMetadata(title: 'edited title');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(
+            container.read(videoEditorProvider).title,
+            'edited title',
+          );
+          expect(container.read(videoEditorProvider).description, overLimit);
+
+          notifier.updateMetadata(tags: const {'vine'});
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+          expect(container.read(videoEditorProvider).description, overLimit);
+
+          notifier.updateMetadata(description: 'shorter');
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+          expect(container.read(videoEditorProvider).title, 'edited title');
+          expect(container.read(videoEditorProvider).description, 'shorter');
+        },
+      );
+
+      test(
+        'fitsMetadataLimit accounts for hashtags extracted from description',
+        () {
+          final notifier = container.read(videoEditorProvider.notifier);
+          // 6 bytes remain before 64KB; " #abc" adds 5 bytes to description
+          // plus 3 bytes for the extracted tag "abc".
+          final base = 'a' * (VideoEditorConstants.maxMetadataBytes - 6);
+          notifier.updateMetadata(description: base);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+
+          // Plain 5-byte suffix fits within 64KB.
+          expect(
+            notifier.fitsMetadataLimit(description: '$base hello'),
+            isTrue,
+          );
+          // Same 5-byte text with a hashtag (" #abc" = 5 description bytes +
+          // 3 extracted tag bytes) exceeds 64KB.
+          expect(
+            notifier.fitsMetadataLimit(description: '$base #abc'),
+            isFalse,
+          );
+        },
+      );
+
+      test(
+        'counts distinct sticker hashtags against the 64KB budget in editor '
+        'state, updateMetadata, and fitsMetadataLimit without dropping text',
+        () {
+          final notifier = container.read(videoEditorProvider.notifier);
+          final exactLimit = 'a' * VideoEditorConstants.maxMetadataBytes;
+
+          notifier.updateMetadata(description: exactLimit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+
+          // Adding a distinct Hashtag sticker ("summer" = 6 bytes) pushes
+          // combined metadata over 64KB while preserving the caption text.
+          const sticker = SocialStickerData(
+            kind: SocialStickerKind.hashtag,
+            hashtag: 'summer',
+          );
+          final stickerLayer = WidgetLayer(
+            widget: const SizedBox(),
+            exportConfigs: WidgetLayerExportConfigs(
+              id: 'sticker-1',
+              meta: sticker.toMeta(),
+            ),
+          );
+          notifier.updateEditorEditingParameters(
+            CompleteParameters.fromMap(const {}).copyWith(
+              layers: [stickerLayer],
+            ),
+          );
+
+          final overState = container.read(videoEditorProvider);
+          expect(overState.description, exactLimit);
+          expect(overState.metadataLimitReached, isTrue);
+          expect(notifier.fitsMetadataLimit(description: exactLimit), isFalse);
+
+          // Shortening by 6 bytes brings caption + sticker hashtag back to
+          // exactly 64KB and clears the warning.
+          final trimmedToFit =
+              'a' * (VideoEditorConstants.maxMetadataBytes - 6);
+          expect(notifier.fitsMetadataLimit(description: trimmedToFit), isTrue);
+          notifier.updateMetadata(description: trimmedToFit);
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isFalse,
+          );
+        },
+      );
     });
 
     group('caption mentions', () {
@@ -4029,6 +4148,200 @@ void main() {
               ),
             );
           });
+        },
+      );
+
+      test(
+        'saves over-64KB draft for editing, keeps Post blocked after restore '
+        'in a fresh editor, and clears once shortened',
+        () async {
+          final renderedPath = '${tempDir.path}/rendered_over_limit.mp4';
+          await File(renderedPath).writeAsBytes(const [0]);
+          final overLimitDescription =
+              'x' * (VideoEditorConstants.maxMetadataBytes + 128);
+          final savedById = <String, DivineVideoDraft>{};
+
+          when(
+            () => mockDraftStorage.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenAnswer((invocation) async {
+            final saved =
+                invocation.positionalArguments.first as DivineVideoDraft;
+            savedById[saved.id] = saved;
+          });
+          when(() => mockDraftStorage.deleteAutosavedDraft()).thenAnswer(
+            (_) async => true,
+          );
+          when(() => mockDraftStorage.getDraftById(any())).thenAnswer(
+            (invocation) async =>
+                savedById[invocation.positionalArguments.first as String],
+          );
+
+          final clip = DivineVideoClip(
+            id: 'clip-1',
+            video: EditorVideo.file(clipVideoPath),
+            thumbnailPath: clipThumbnailPath,
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          );
+          final renderedClip = DivineVideoClip(
+            id: 'rendered-1',
+            video: EditorVideo.file(renderedPath),
+            thumbnailPath: clipThumbnailPath,
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          );
+
+          // 1. Authoring session pastes an over-64KB caption and explicitly
+          // saves a local draft for later editing.
+          container.read(clipManagerProvider.notifier).replaceClips(
+            [clip],
+            autosave: false,
+          );
+          final authorNotifier = container.read(videoEditorProvider.notifier)
+            ..setDraftId('draft-over-limit')
+            ..updateMetadata(
+              title: 'Draft title',
+              description: overLimitDescription,
+            );
+          expect(
+            container.read(videoEditorProvider).metadataLimitReached,
+            isTrue,
+          );
+
+          final outcome = await authorNotifier.saveAsDraft();
+          expect(outcome, DraftSaveOutcome.saved);
+
+          final savedDraft = savedById['draft-over-limit'];
+          expect(savedDraft, isNotNull);
+          expect(savedDraft!.description, overLimitDescription);
+
+          // Attach a current rendered clip so only the 64KB bound blocks Post
+          // after restore.
+          savedById['draft-over-limit'] = savedDraft.copyWith(
+            finalRenderedClip: renderedClip,
+          );
+
+          // 2. Fresh editor restores the over-64KB draft.
+          SharedPreferences.setMockInitialValues({});
+          final freshPrefs = await SharedPreferences.getInstance();
+          final freshContainer = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(freshPrefs),
+              draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
+              authServiceProvider.overrideWithValue(mockAuthService),
+            ],
+          );
+          addTearDown(freshContainer.dispose);
+
+          final freshNotifier = freshContainer.read(
+            videoEditorProvider.notifier,
+          );
+          expect(
+            await freshNotifier.restoreDraft('draft-over-limit'),
+            isTrue,
+          );
+
+          final restoredState = freshContainer.read(videoEditorProvider);
+          expect(restoredState.description, overLimitDescription);
+          expect(restoredState.finalRenderedClip, isNotNull);
+          expect(restoredState.metadataLimitReached, isTrue);
+          expect(restoredState.isValidToPost, isFalse);
+
+          // 3. Shortening back under 64KB clears the limit and re-enables Post.
+          freshNotifier.updateMetadata(description: 'shortened caption');
+          final recoveredState = freshContainer.read(videoEditorProvider);
+          expect(recoveredState.metadataLimitReached, isFalse);
+          expect(recoveredState.isValidToPost, isTrue);
+        },
+      );
+
+      test(
+        'marks metadataLimitReached on restore when caption plus Add Yours '
+        'sticker hashtag in editorStateHistory exceeds 64KB',
+        () async {
+          final renderedPath = '${tempDir.path}/rendered_sticker_limit.mp4';
+          await File(renderedPath).writeAsBytes(const [0]);
+          final exactLimitCaption = 'x' * VideoEditorConstants.maxMetadataBytes;
+          const sticker = SocialStickerData(
+            kind: SocialStickerKind.addYours,
+            prompt: 'Show your desk',
+            hashtag: 'desksetup',
+          );
+          final draft = DivineVideoDraft.create(
+            id: 'draft-sticker-limit',
+            clips: [
+              DivineVideoClip(
+                id: 'clip-1',
+                video: EditorVideo.file(clipVideoPath),
+                thumbnailPath: clipThumbnailPath,
+                duration: const Duration(seconds: 3),
+                recordedAt: DateTime.now(),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+              ),
+            ],
+            title: '',
+            description: exactLimitCaption,
+            hashtags: const {},
+            selectedApproach: 'video',
+            editorStateHistory: {
+              'version': '6.5.0',
+              'position': 0,
+              'references': {
+                'sticker-1': {
+                  'id': 'sticker-1',
+                  'type': 'widget',
+                  'exportConfigs': {
+                    'id': 'sticker-1',
+                    'meta': sticker.toMeta(),
+                  },
+                },
+              },
+              'history': [
+                {
+                  'layers': [
+                    {'id': 'sticker-1'},
+                  ],
+                },
+              ],
+            },
+            finalRenderedClip: DivineVideoClip(
+              id: 'rendered-1',
+              video: EditorVideo.file(renderedPath),
+              thumbnailPath: clipThumbnailPath,
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime.now(),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          );
+          when(
+            () => mockDraftStorage.getDraftById('draft-sticker-limit'),
+          ).thenAnswer((_) async => draft);
+
+          final notifier = container.read(videoEditorProvider.notifier);
+          expect(await notifier.restoreDraft('draft-sticker-limit'), isTrue);
+
+          final restoredState = container.read(videoEditorProvider);
+          expect(restoredState.description, exactLimitCaption);
+          expect(restoredState.stickerCredits.hashtags, {'desksetup'});
+          expect(restoredState.metadataLimitReached, isTrue);
+          expect(restoredState.isValidToPost, isFalse);
+
+          notifier.updateMetadata(
+            description: 'x' * (VideoEditorConstants.maxMetadataBytes - 9),
+          );
+          final recoveredState = container.read(videoEditorProvider);
+          expect(recoveredState.metadataLimitReached, isFalse);
+          expect(recoveredState.isValidToPost, isTrue);
         },
       );
     });

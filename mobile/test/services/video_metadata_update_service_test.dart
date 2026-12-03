@@ -8,7 +8,6 @@ import 'dart:io';
 import 'dart:ui' show Locale;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
-import 'package:characters/characters.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
@@ -17,11 +16,11 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show generatePrivateKey, getPublicKey;
 import 'package:nostr_sdk/utils/nostr_timestamp.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -1582,10 +1581,8 @@ void main() {
         );
       });
 
-      // The editor stores the title and caption trimmed, and the caption cut
-      // to its limit, once any metadata field changes. Text that differs from
-      // the opened copy only by that was not edited, so a newer value from
-      // another device must win.
+      // The editor trims title and caption when a metadata field changes.
+      // Trimming alone must leave the other device's newer text intact.
       test('keeps a newer title and caption when this edit only trimmed '
           'them', () async {
         relaysHold(
@@ -1621,54 +1618,45 @@ void main() {
         expect(capturedTags, contains(equals(['t', 'fromthisedit'])));
       });
 
-      test('keeps a newer caption when this edit only cut the opened one to '
-          'the limit', () async {
-        relaysHold(newerRevision(content: 'Caption from the other device'));
-        // One character but several code units each, so a cut by code unit
-        // would not match the editor's.
-        final longCaption =
-            '👍🏽' * (VideoEditorConstants.descriptionLimit + 1);
-        final opened = _testVideo(content: longCaption);
+      test(
+        'allows a rebased edit that fits after trimming the newer title',
+        () async {
+          final opened = _testVideo(title: 'a');
+          relaysHold(newerRevision(title: 'b  '));
+          final caption = 'x' * (maxVideoMetadataBytes - 1);
 
-        final result = await service.updateVideo(
-          originalVideo: opened,
-          editorState: editorStateFromPublishedVideo(opened).copyWith(
-            description: longCaption.characters
-                .take(VideoEditorConstants.descriptionLimit)
-                .toString(),
-            tags: const {'fromthisedit'},
-          ),
-          initialCollaboratorPubkeys: const {},
-        );
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
 
-        expect(result, isA<VideoUpdateSuccess>());
-        expect(
-          capturedTags,
-          contains(equals(['summary', 'Caption from the other device'])),
-        );
-      });
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(['title', 'b'])));
+          expect(capturedTags, contains(equals(['summary', caption])));
+        },
+      );
 
       test(
-        'publishes the cut caption when no other device changed it',
+        'preserves a caption longer than 1,000 characters without truncating '
+        'when no other device changed it',
         () async {
-          final longCaption = 'x' * (VideoEditorConstants.descriptionLimit + 1);
+          final longCaption = '👍🏽' * 1_500;
           relaysHold(newerRevision(content: longCaption));
           final opened = _testVideo(content: longCaption);
-          final cut = longCaption.substring(
-            0,
-            VideoEditorConstants.descriptionLimit,
-          );
 
           final result = await service.updateVideo(
             originalVideo: opened,
             editorState: editorStateFromPublishedVideo(
               opened,
-            ).copyWith(description: cut),
+            ).copyWith(tags: const {'fromthisedit'}),
             initialCollaboratorPubkeys: const {},
           );
 
           expect(result, isA<VideoUpdateSuccess>());
-          expect(capturedTags, contains(equals(['summary', cut])));
+          expect(capturedTags, contains(equals(['summary', longCaption])));
         },
       );
 
@@ -3530,6 +3518,95 @@ void main() {
         expect(result, isA<VideoUpdateSuccess>());
         expect(inspiredByPTags(), isEmpty);
       });
+    });
+
+    group('64KB metadata size limit', () {
+      test(
+        'returns metadataLimitReached without signing or publishing when '
+        'editor metadata exceeds 64KB',
+        () async {
+          final overLimit = 'x' * (maxVideoMetadataBytes + 1);
+          final result = await service.updateVideo(
+            originalVideo: _testVideo(),
+            editorState: VideoEditorProviderState(description: overLimit),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(
+            result,
+            isA<VideoUpdateFailure>().having(
+              (f) => f.reason,
+              'reason',
+              VideoMetadataUpdateError.metadataLimitReached,
+            ),
+          );
+          verifyNever(
+            () => mockAuthService.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
+        },
+      );
+
+      test(
+        'returns metadataLimitReached when concurrent rebase pushes combined '
+        'metadata past 64KB',
+        () async {
+          final opened = _testVideo(
+            title: 'Short title',
+            content: 'Short description',
+            eventCreatedAt: 1757385263,
+          );
+          final halfLimit = 'a' * ((maxVideoMetadataBytes ~/ 2) + 64);
+          // Another device updated the title to >32KB while this device updated
+          // the description to >32KB; each edit fits alone, but their merge
+          // exceeds 64KB.
+          final newer = _testVideo(
+            title: halfLimit,
+            content: 'Short description',
+            eventCreatedAt: 1757385300,
+          );
+          when(
+            () => mockVideosRepository.fetchLatestVideoRevision(
+              any(),
+              notOlderThan: any(named: 'notOlderThan'),
+            ),
+          ).thenAnswer(
+            (_) async => LatestVideoRevisionFound(relayRevisionOf(newer)),
+          );
+
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: VideoEditorProviderState(
+              title: 'Short title',
+              description: halfLimit,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(
+            result,
+            isA<VideoUpdateFailure>().having(
+              (f) => f.reason,
+              'reason',
+              VideoMetadataUpdateError.metadataLimitReached,
+            ),
+          );
+          verifyNever(
+            () => mockAuthService.createAndSignEvent(
+              kind: any(named: 'kind'),
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          );
+          verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
+        },
+      );
     });
   });
 }

@@ -9,6 +9,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
@@ -42,7 +43,7 @@ class VideoEditorProviderState {
     this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
-    this.metadataLimitReached = false,
+    bool metadataLimitReached = false,
     this.finalRenderedClip,
     this.editorStateHistory = const {},
     this.editorEditingParameters,
@@ -58,7 +59,8 @@ class VideoEditorProviderState {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     GlobalKey? deleteButtonKey,
-  }) : deleteButtonKey = deleteButtonKey ?? GlobalKey();
+  }) : _reportedMetadataLimitReached = metadataLimitReached,
+       deleteButtonKey = deleteButtonKey ?? GlobalKey();
 
   /// Whether a long-running operation (e.g., export, processing) is in
   /// progress.
@@ -161,8 +163,16 @@ class VideoEditorProviderState {
   /// When the post should go live (UTC), or null to post right away.
   final DateTime? scheduledAt;
 
-  /// Whether the 64KB metadata limit was reached during the last update.
-  final bool metadataLimitReached;
+  final bool _reportedMetadataLimitReached;
+
+  /// Whether the title, caption, and hashtags exceed the combined byte budget.
+  late final bool metadataLimitReached =
+      _reportedMetadataLimitReached ||
+      exceedsMetadataByteLimit(
+        title: title,
+        description: description,
+        tags: _metadataTagsForLimit(tags: tags, stickerCredits: stickerCredits),
+      );
 
   /// The final rendered clip after all editing and processing operations are
   /// complete.
@@ -206,9 +216,35 @@ class VideoEditorProviderState {
   }
 
   /// What the social stickers on the video add to the post, as of the last
-  /// time the editor handed over its layers.
-  SocialStickerCredits get stickerCredits =>
-      SocialStickerCredits.of(editorEditingParameters?.layers ?? const []);
+  /// time the editor handed over its layers (falling back to the persisted
+  /// [editorStateHistory] when a restored draft has layers there but no
+  /// completed [editorEditingParameters] yet).
+  late final SocialStickerCredits stickerCredits = _resolveStickerCredits(
+    editorEditingParameters: editorEditingParameters,
+    editorStateHistory: editorStateHistory,
+  );
+
+  static SocialStickerCredits _resolveStickerCredits({
+    required CompleteParameters? editorEditingParameters,
+    required Map<String, dynamic> editorStateHistory,
+  }) {
+    final paramLayers = editorEditingParameters?.layers ?? const [];
+    if (paramLayers.isNotEmpty) {
+      return SocialStickerCredits.of(paramLayers);
+    }
+    try {
+      return SocialStickerCredits.fromEditorHistory(editorStateHistory);
+    } catch (_) {
+      return const SocialStickerCredits();
+    }
+  }
+
+  static Iterable<String> _metadataTagsForLimit({
+    required Set<String> tags,
+    required SocialStickerCredits stickerCredits,
+  }) => stickerCredits.hashtags.isEmpty
+      ? tags
+      : stickerCredits.hashtagsWith(tags);
 
   /// Whether [selectedSound] was recorded against in the recorder and should
   /// be seeded into the editor timeline as a concrete audio track.
@@ -394,6 +430,21 @@ class VideoEditorProviderState {
     // A produced or invalidated clip always ends the failed state.
     final nextRenderFailed =
         !clearFinalRenderedClip && (renderFailed ?? this.renderFailed);
+    final nextTitle = title ?? this.title;
+    final nextDescription = description ?? this.description;
+    final nextTags = tags ?? this.tags;
+    final nextEditorStateHistory =
+        editorStateHistory ?? this.editorStateHistory;
+    final nextEditorEditingParameters = clearEditorEditingParameters
+        ? null
+        : editorEditingParameters ?? this.editorEditingParameters;
+    final metadataChanged =
+        title != null ||
+        description != null ||
+        tags != null ||
+        editorStateHistory != null ||
+        editorEditingParameters != null ||
+        clearEditorEditingParameters;
     return VideoEditorProviderState(
       isProcessing: isProcessing ?? this.isProcessing,
       renderFailed: nextRenderFailed,
@@ -415,21 +466,21 @@ class VideoEditorProviderState {
           : (audioShareAttribution ?? this.audioShareAttribution),
       shareReplyToFeed: shareReplyToFeed ?? this.shareReplyToFeed,
       deleteButtonKey: deleteButtonKey ?? this.deleteButtonKey,
-      title: title ?? this.title,
-      description: description ?? this.description,
-      tags: tags ?? this.tags,
+      title: nextTitle,
+      description: nextDescription,
+      tags: nextTags,
       publishedTags: publishedTags,
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
-      metadataLimitReached: metadataLimitReached ?? this.metadataLimitReached,
+      metadataLimitReached:
+          metadataLimitReached ??
+          (!metadataChanged && _reportedMetadataLimitReached),
       finalRenderedClip: clearFinalRenderedClip
           ? null
           : (finalRenderedClip ?? this.finalRenderedClip),
-      editorStateHistory: editorStateHistory ?? this.editorStateHistory,
-      editorEditingParameters: clearEditorEditingParameters
-          ? null
-          : editorEditingParameters ?? this.editorEditingParameters,
+      editorStateHistory: nextEditorStateHistory,
+      editorEditingParameters: nextEditorEditingParameters,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       inspiredByVideo: clearInspiredByVideo
           ? null

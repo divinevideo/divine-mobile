@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/publish_error_kind_l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_reply_context.dart';
@@ -487,6 +489,31 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     // Read before the first await: the failure copy below is still needed
     // once an account switch has disposed this notifier.
     final sharedPreferences = ref.read(sharedPreferencesProvider);
+
+    Iterable<String> canonicalHashtags;
+    try {
+      canonicalHashtags = draft.stickerCredits.hashtagsWith(draft.hashtags);
+    } catch (_) {
+      // Corrupt overlay history is handled by the overlay-restore gate below
+      // and by VideoPublishService (_stickerCreditsOf -> overlaysUnavailable).
+      canonicalHashtags = HashtagExtractor.normalizeVideoHashtags(
+        draft.hashtags,
+      );
+    }
+    if (exceedsMetadataByteLimit(
+      title: draft.title,
+      description: draft.description,
+      tags: canonicalHashtags,
+    )) {
+      final l10n = currentAppL10n(sharedPreferences);
+      final message = l10n.publishErrorMessage(
+        PublishErrorKind.metadataLimitReached,
+      );
+      setError(message);
+      _showPublishError(message);
+      return;
+    }
+
     _inFlightSourceDraftIds.add(sourceDraftId);
     state = state.copyWith(publishState: .preparing);
     final creationTracker = ref.read(creationAnalyticsTrackerProvider);
