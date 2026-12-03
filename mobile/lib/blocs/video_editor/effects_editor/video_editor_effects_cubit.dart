@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/extensions/effect_shape_mask.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
@@ -95,15 +96,20 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// of effects on the beat come from, and the day its first clip was
   /// recorded on, which a new date stamp shows.
   ///
-  /// The beats run through every clip, as the preview plays them, also past
+  /// The export stops at [maxOutputDuration]. The beats run through every
+  /// clip, as the preview plays them, also past
   /// where the export stops, and fall where the export's do before it (see
   /// [VideoEditorBeatInput]). An outro is placed against where the export
   /// stops and closes there.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
     final previewEnd = timelineMap.outputDuration;
     final exportEnd = timelineMap.loopPoint;
     final recordedAt = clips.firstOrNull?.recordedAt;

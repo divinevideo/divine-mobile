@@ -188,6 +188,9 @@ class VideoEditorRenderService {
   /// The cover is taken from the rendered video at [coverTimestamp], or at
   /// the default moment when none is given.
   ///
+  /// The output stops at [maxOutputDuration]: one video's
+  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+  ///
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.
   ///
@@ -205,6 +208,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final render = _renderVideoToClip(
       clips: clips,
@@ -213,6 +217,7 @@ class VideoEditorRenderService {
       taskId: taskId,
       coverTimestamp: coverTimestamp,
       recorder: recorder,
+      maxOutputDuration: maxOutputDuration,
     );
     final effectiveTaskId = taskId ?? (clips.isEmpty ? null : clips.first.id);
 
@@ -234,6 +239,7 @@ class VideoEditorRenderService {
     String? taskId,
     Duration? coverTimestamp,
     VideoGenerationRecorder? recorder,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) async {
     if (renderVideoToClipOverride != null) {
       return renderVideoToClipOverride!(
@@ -304,6 +310,7 @@ class VideoEditorRenderService {
           usePersistentStorage: true,
           parameters: parameters,
           taskId: effectiveTaskId,
+          maxOutputDuration: maxOutputDuration,
           reportEveryFailure: true,
         ),
       );
@@ -915,7 +922,10 @@ class VideoEditorRenderService {
     // [maxOutputDuration]. Audio windows are clamped to it below so a short
     // stop-motion export muxed with a full-length song can't produce an mp4
     // whose audio outlives its video (which freezes the last frame on iOS).
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration ?? VideoEditorConstants.maxDuration,
+    );
     final videoContentDuration =
         maxOutputDuration != null &&
             maxOutputDuration < timelineMap.outputDuration

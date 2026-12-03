@@ -112,6 +112,26 @@ void main() {
       await cubit.close();
     });
 
+    test(
+      'normalizes sound levels against the session export duration',
+      () async {
+        final long = mutedClip.copyWith(duration: const Duration(seconds: 10));
+        final single = buildCubit()
+          ..syncSources(sounds: [music], clips: [long]);
+        final minute = buildCubit()
+          ..syncSources(
+            sounds: [music],
+            clips: [long],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          );
+        addTearDown(single.close);
+        addTearDown(minute.close);
+
+        expect(single.state.input?.exportEnd, VideoEditorConstants.maxDuration);
+        expect(minute.state.input?.exportEnd, const Duration(seconds: 10));
+      },
+    );
+
     test('reads nothing until a visualizer is on the canvas', () async {
       final reads = <AudioExtractConfigs>[];
       final cubit = buildCubit(reads: reads)

@@ -20,7 +20,6 @@ import 'package:models/models.dart'
 import 'package:openvine/blocs/saved_sounds/saved_sounds_bloc.dart';
 import 'package:openvine/blocs/song_catalog/song_catalog_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/divine_sound_extensions.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
@@ -32,6 +31,7 @@ import 'package:openvine/models/sound_cover.dart';
 import 'package:openvine/observability/sound_picker_telemetry.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/song_catalog_providers.dart';
@@ -1010,9 +1010,10 @@ class _AudioSelectionBottomSheetState
       }
     }
 
+    // A 60s recording plays up to a minute of the sound.
+    final maxDuration = ref.read(clipManagerProvider).maxOutputDuration;
     if (sound.duration == null ||
-        sound.duration! >
-            (VideoEditorConstants.maxDuration.inMilliseconds / 1000.0)) {
+        sound.duration! > (maxDuration.inMilliseconds / 1000.0)) {
       final timingResult = await Navigator.of(context).push<AudioTimingResult>(
         PageRouteBuilder(
           settings: const RouteSettings(name: 'audio_timing'),
@@ -1024,6 +1025,7 @@ class _AudioSelectionBottomSheetState
             sound: sound,
             enableDeleteButton: false,
             enableLoopLength: widget.enableLoopLength,
+            maxDuration: maxDuration,
           ),
         ),
       );

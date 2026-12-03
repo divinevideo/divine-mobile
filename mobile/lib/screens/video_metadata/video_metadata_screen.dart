@@ -228,8 +228,10 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
           // navigation pushes this route without a mode query. A restored
           // draft uses the capture stack even when upload is the persisted
           // recorder mode. A Together room's video is put together from its
-          // parts and posted from here like a capture.
+          // parts and posted from here like a capture. A 60s recording posts
+          // from the capture stack too, which then edits each part.
           .capture ||
+          .sixtySeconds ||
           .stopMotion ||
           .together ||
           .upload => const VideoMetadataCaptureStack(),

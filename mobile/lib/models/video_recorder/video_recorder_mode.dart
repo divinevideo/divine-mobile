@@ -1,10 +1,14 @@
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_recorder/video_recorder_timer_duration.dart';
 
 /// Recorder modes, declared in the mode wheel's left-to-right order.
 ///
 /// [capture] is the leftmost entry and the default; [upload] sits at the far
 /// right.
+///
+/// [sixtySeconds] films like [capture] for up to a minute. The post goes out
+/// as a series whose episodes are the recording's 6.3 second parts.
 ///
 /// [together] and [upload] are tabs that record nothing themselves: Together
 /// starts a room where up to four people each film their own part of a
@@ -13,6 +17,7 @@ enum VideoRecorderMode {
   capture,
   stopMotion,
   together,
+  sixtySeconds,
   classic,
   upload;
 
@@ -35,6 +40,7 @@ enum VideoRecorderMode {
   String get label => switch (this) {
     .upload => 'Upload',
     .capture => 'Capture',
+    .sixtySeconds => '60s',
     .stopMotion => 'Stop Motion',
     .classic => 'Classic',
     .together => 'Together',
@@ -47,6 +53,7 @@ enum VideoRecorderMode {
     .upload => false,
     .together => false,
     .capture => true,
+    .sixtySeconds => true,
     .stopMotion => true,
     .classic => true,
   };
@@ -54,6 +61,9 @@ enum VideoRecorderMode {
   bool get hasRecordingLimit => switch (this) {
     .upload => false,
     .capture => false,
+    // A minute is the whole budget: the take stops when it runs out, as
+    // Classic's does at 6.3 seconds.
+    .sixtySeconds => true,
     .stopMotion => false,
     .classic => true,
     .together => false,
@@ -62,6 +72,7 @@ enum VideoRecorderMode {
   bool get hasVideoEditor => switch (this) {
     .upload => false,
     .capture => true,
+    .sixtySeconds => true,
     .stopMotion => true,
     .classic => false,
     .together => false,
@@ -70,6 +81,7 @@ enum VideoRecorderMode {
   bool get supportGridLines => switch (this) {
     .upload => false,
     .capture => true,
+    .sixtySeconds => true,
     .stopMotion => true,
     .classic => true,
     .together => false,
@@ -80,6 +92,7 @@ enum VideoRecorderMode {
   bool get supportsGhostFrame => switch (this) {
     .upload => false,
     .capture => true,
+    .sixtySeconds => true,
     .stopMotion => true,
     .classic => true,
     .together => false,
@@ -94,6 +107,7 @@ enum VideoRecorderMode {
   List<TimerDuration> get timerDurations => switch (this) {
     .upload => const [],
     .capture => _delayedStartDurations,
+    .sixtySeconds => _delayedStartDurations,
     .stopMotion => const [.off, .three, .five, .ten],
     .classic => const [],
     .together => const [],
@@ -111,6 +125,7 @@ enum VideoRecorderMode {
   bool get supportsVideoStabilization => switch (this) {
     .upload => false,
     .capture => true,
+    .sixtySeconds => true,
     .stopMotion => false,
     .classic => false,
     .together => false,
@@ -122,6 +137,7 @@ enum VideoRecorderMode {
   bool get supportsDualCamera => switch (this) {
     .upload => false,
     .capture => true,
+    .sixtySeconds => true,
     // Stills come from the photo output, which dual capture does not run.
     .stopMotion => false,
     // Classic renders straight to a post and never opens the editor.
@@ -132,6 +148,7 @@ enum VideoRecorderMode {
   model.AspectRatio get defaultAspectRatio => switch (this) {
     .upload => .vertical,
     .capture => .vertical,
+    .sixtySeconds => .vertical,
     .stopMotion => .vertical,
     .classic => .square,
     .together => .vertical,
@@ -145,9 +162,25 @@ enum VideoRecorderMode {
   ///
   /// The recording itself is the raw camera footage. The key is baked into
   /// the clip afterwards.
-  bool get supportsChromaKey => this == capture;
+  bool get supportsChromaKey => this == capture || this == sixtySeconds;
 
   /// Whether the mode offers a sound to record against, played while the take
   /// runs.
-  bool get supportsSound => this == capture;
+  bool get supportsSound => this == capture || this == sixtySeconds;
+
+  /// The longest the recorded clips may run together, and so the longest
+  /// video the editor renders.
+  ///
+  /// [sixtySeconds] allows [VideoEditorConstants.seriesMaxDuration]; when
+  /// posted, the video is cut into parts of [VideoEditorConstants.maxDuration]
+  /// that go out as the episodes of a series. Every other mode makes a single
+  /// video of at most [VideoEditorConstants.maxDuration].
+  Duration get maxOutputDuration => switch (this) {
+    .sixtySeconds => VideoEditorConstants.seriesMaxDuration,
+    .capture ||
+    .stopMotion ||
+    .together ||
+    .classic ||
+    .upload => VideoEditorConstants.maxDuration,
+  };
 }

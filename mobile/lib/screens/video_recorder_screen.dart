@@ -938,7 +938,8 @@ class _VideoRecorderScaffold extends StatelessWidget {
                       (VideoRecorderBloc b) => b.state.recorderMode,
                     )) {
                       .upload => const VideoRecorderUploadStack(),
-                      .capture => VideoRecorderCaptureStack(
+                      // 60s films like capture against a minute's budget.
+                      .capture || .sixtySeconds => VideoRecorderCaptureStack(
                         fromEditor: fromEditor,
                       ),
                       // Stop-motion reuses the capture stack — each shutter

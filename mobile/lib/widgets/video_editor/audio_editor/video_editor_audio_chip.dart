@@ -20,11 +20,17 @@ class VideoEditorAudioChip extends StatelessWidget {
     this.onSelectionStarted,
     this.onSelectionEnded,
     this.onLockedTap,
+    this.maxDuration = VideoEditorConstants.maxDuration,
     super.key,
   });
 
   /// The currently selected sound, or null if none selected.
   final AudioEvent? selectedSound;
+
+  /// The longest the video plays, which the timing screen selects that much
+  /// of a sound for: one video's [VideoEditorConstants.maxDuration], or a 60s
+  /// recording's minute.
+  final Duration maxDuration;
 
   /// Called when the sound selection changes.
   ///
@@ -74,8 +80,10 @@ class VideoEditorAudioChip extends StatelessWidget {
           settings: const RouteSettings(name: 'audio_timing'),
           opaque: false,
           barrierColor: VineTheme.transparent,
-          pageBuilder: (_, _, _) =>
-              VideoAudioEditorTimingScreen(sound: previousSound!),
+          pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
+            sound: previousSound!,
+            maxDuration: maxDuration,
+          ),
         ),
       );
 

@@ -527,7 +527,10 @@ class _FadingOutSoundContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final outputEnd = context.select(
-      (ClipEditorBloc bloc) => renderedAudioEnd(bloc.state.clips),
+      (ClipEditorBloc bloc) => renderedAudioEnd(
+        bloc.state.clips,
+        maxOutputDuration: bloc.state.maxOutputDuration,
+      ),
     );
     final end = fadedSoundEnd(
       startTime: item.startTime,

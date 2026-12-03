@@ -354,6 +354,18 @@ final class VideoRecorderRecorderModeSet extends VideoRecorderEvent {
   List<Object?> get props => [mode, keepAutosavedDraft];
 }
 
+/// Shows [mode] for a session restored with its clips, such as an autosaved
+/// 60s recording, keeping the clips a [VideoRecorderRecorderModeSet] switch
+/// would clear.
+final class VideoRecorderSessionModeRestored extends VideoRecorderEvent {
+  const VideoRecorderSessionModeRestored(this.mode);
+
+  final VideoRecorderMode mode;
+
+  @override
+  List<Object?> get props => [mode];
+}
+
 /// Moves the timer to the next of the mode's
 /// [VideoRecorderMode.timerDurations], wrapping back to off.
 final class VideoRecorderTimerCycled extends VideoRecorderEvent {

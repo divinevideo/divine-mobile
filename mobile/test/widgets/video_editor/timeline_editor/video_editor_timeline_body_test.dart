@@ -71,6 +71,7 @@ void main() {
       ValueNotifier<Duration>? playheadPosition,
       double pixelsPerSecond = 80,
       double totalWidth = 960,
+      Duration maxOutputDuration = VideoEditorConstants.maxDuration,
     }) async {
       when(
         () => mainBloc.state,
@@ -109,6 +110,7 @@ void main() {
                 trimmingClipId: trimmingClipId,
                 onTrimChanged: onTrimChanged,
                 playheadPosition: playhead,
+                maxOutputDuration: maxOutputDuration,
               ),
             ),
           ),
@@ -322,6 +324,73 @@ void main() {
         findsOneWidget,
       );
       expect(dimOverlayFinder, findsOneWidget);
+    });
+
+    group('on a 60s recording', () {
+      const minute = VideoEditorConstants.seriesMaxDuration;
+      final scissors = find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == .scissors,
+      );
+
+      testWidgets('strikes nothing out before the minute ends', (
+        tester,
+      ) async {
+        await pumpBody(tester, maxOutputDuration: minute);
+
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is CustomPaint &&
+                widget.painter.runtimeType.toString() ==
+                    '_TimelineOutsideAreaPainter',
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('marks where it is cut into the parts it is posted as', (
+        tester,
+      ) async {
+        await pumpBody(
+          tester,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+          maxOutputDuration: minute,
+        );
+
+        // Parts end at 6.3 s and 12.6 s; the last runs on to 15 s.
+        expect(scissors, findsNWidgets(2));
+      });
+
+      testWidgets('marks no cuts while the clips are reordered', (
+        tester,
+      ) async {
+        await pumpBody(
+          tester,
+          isReordering: true,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+          maxOutputDuration: minute,
+        );
+
+        expect(scissors, findsNothing);
+      });
+
+      testWidgets('marks no cuts on a single video', (tester) async {
+        await pumpBody(
+          tester,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+        );
+
+        expect(scissors, findsNothing);
+      });
     });
 
     testWidgets('hides outside-area overlays when reordering', (tester) async {

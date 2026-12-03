@@ -204,6 +204,65 @@ void main() {
       });
     });
 
+    group('setMaxOutputDuration', () {
+      const series = CollabRoomPartContext(
+        roomId: '0123456789abcdef0123456789abcdef',
+        cellAspectRatio: 9 / 16,
+        partLength: Duration(seconds: 2),
+      );
+
+      test('records and renders a minute for a 60s session', () {
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+        final state = container.read(clipManagerProvider);
+        expect(state.maxOutputDuration, VideoEditorConstants.seriesMaxDuration);
+        expect(state.durationLimit, VideoEditorConstants.seriesMaxDuration);
+        expect(state.postsAsSeries, isTrue);
+      });
+
+      test('goes back to a single post', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setMaxOutputDuration(VideoEditorConstants.maxDuration);
+
+        final state = container.read(clipManagerProvider);
+        expect(state.durationLimit, VideoEditorConstants.maxDuration);
+        expect(state.postsAsSeries, isFalse);
+      });
+
+      test('keeps a room part to its own length', () {
+        final parts = container.read(collabRoomPartProvider.notifier)
+          ..set(series);
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          const Duration(seconds: 2),
+        );
+
+        parts.finish(expected: series);
+        expect(
+          container.read(clipManagerProvider).durationLimit,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+      });
+
+      test('keeps the minute when the clips are cleared', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..clearClips();
+
+        expect(
+          container.read(clipManagerProvider).maxOutputDuration,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+      });
+    });
+
     group('resetRecording', () {
       for (final clearWholeSession in [false, true]) {
         test(

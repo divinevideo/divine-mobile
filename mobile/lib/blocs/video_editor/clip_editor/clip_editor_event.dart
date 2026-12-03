@@ -24,6 +24,17 @@ class ClipEditorInitialized extends ClipEditorEvent {
   List<Object?> get props => [clips];
 }
 
+/// The session's export now stops at [maxOutputDuration]: a 60s recording
+/// edits a minute, posted as a series of parts.
+class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
+  const ClipEditorMaxOutputDurationChanged(this.maxOutputDuration);
+
+  final Duration maxOutputDuration;
+
+  @override
+  List<Object?> get props => [maxOutputDuration];
+}
+
 /// Remove a clip by its ID.
 class ClipEditorClipRemoved extends ClipEditorEvent {
   const ClipEditorClipRemoved(this.clipId);

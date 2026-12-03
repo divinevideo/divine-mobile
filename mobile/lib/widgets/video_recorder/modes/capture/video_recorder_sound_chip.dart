@@ -30,6 +30,10 @@ class VideoRecorderSoundChip extends ConsumerWidget {
       videoEditorProvider.select((s) => s.selectedSound),
     );
     final hasClips = ref.watch(clipManagerProvider.select((s) => s.hasClips));
+    // A 60s recording plays a minute of the sound, not one post's worth.
+    final maxDuration = ref.watch(
+      clipManagerProvider.select((s) => s.maxOutputDuration),
+    );
 
     if (hasClips && selectedSound == null) return const SizedBox.shrink();
 
@@ -41,6 +45,7 @@ class VideoRecorderSoundChip extends ConsumerWidget {
     return Flexible(
       child: VideoEditorAudioChip(
         selectedSound: selectedSound,
+        maxDuration: maxDuration,
         onSoundChanged: (sound) => ref
             .read(videoEditorProvider.notifier)
             .selectRecorderAudioTrack(sound),

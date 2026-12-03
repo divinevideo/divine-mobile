@@ -1,16 +1,21 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
+import 'package:openvine/widgets/video_metadata/video_metadata_series_part_tabs.dart';
 
 /// Video clip preview widget with thumbnail and play button.
 ///
@@ -28,12 +33,16 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
   /// The height of the preview above the form.
   static const double defaultHeight = 200;
 
-  /// Opens the cover selection screen.
+  /// Opens the cover selection screen, for the open [part] of a 60s
+  /// recording if there is one.
   Future<void> _openCoverEditor(
     BuildContext context,
+    WidgetRef ref,
     DivineVideoClip clip,
+    _OpenPart? part,
   ) async {
     FocusManager.instance.primaryFocus?.unfocus();
+    final laterPartIndex = part != null && part.index > 0 ? part.index : null;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final duration = reduceMotion
         ? Duration.zero
@@ -44,7 +53,17 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
         settings: const RouteSettings(name: 'video_metadata_cover'),
         transitionDuration: duration,
         reverseTransitionDuration: duration,
-        pageBuilder: (_, _, _) => VideoMetadataCoverScreen(clip: clip),
+        pageBuilder: (_, _, _) => VideoMetadataCoverScreen(
+          clip: laterPartIndex == null
+              ? clip
+              : clip.copyWith(thumbnailTimestamp: part!.coverTimestamp),
+          window: part?.window,
+          onCoverSelected: laterPartIndex == null
+              ? null
+              : (timestamp) => ref
+                    .read(videoEditorProvider.notifier)
+                    .updateSeriesPartCover(laterPartIndex, timestamp),
+        ),
         transitionsBuilder: (_, animation, _, child) {
           if (reduceMotion) return child;
           return FadeTransition(opacity: animation, child: child);
@@ -70,6 +89,7 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
     );
     final clip = state.finalRenderedClip ?? clips.first;
     final isReady = state.finalRenderedClip != null;
+    final part = _openPart(context, ref);
 
     final aspectRatio = clip.targetAspectRatio.value;
     final maxSize = this.maxSize;
@@ -97,8 +117,12 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                 label: context.l10n.videoMetadataOpenPreviewSemanticLabel,
                 child: GestureDetector(
                   onTap: isReady
-                      ? () =>
-                            _openCoverEditor(context, state.finalRenderedClip!)
+                      ? () => _openCoverEditor(
+                          context,
+                          ref,
+                          state.finalRenderedClip!,
+                          part,
+                        )
                       : null,
                   child: Stack(
                     children: [
@@ -113,7 +137,13 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                               ),
 
                           duration: const Duration(milliseconds: 150),
-                          child: clip.thumbnailPath != null
+                          child: part != null && part.index > 0
+                              ? _LaterPartCover(
+                                  key: ValueKey(part.index),
+                                  part: part,
+                                  clip: clip,
+                                )
+                              : clip.thumbnailPath != null
                               ? // Video thumbnail image
                                 VideoMetadataCapturePreviewThumbnail(clip: clip)
                               : // Fallback placeholder
@@ -146,7 +176,9 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                                 context.l10n.videoMetadataEditCoverTitle,
                             onPressed: () => _openCoverEditor(
                               context,
+                              ref,
                               state.finalRenderedClip!,
+                              part,
                             ),
                           ),
                         ),
@@ -160,5 +192,94 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// The part of a 60s recording the metadata screen has open, and the frame
+/// it shows as its cover.
+class _OpenPart {
+  const _OpenPart({
+    required this.index,
+    required this.window,
+    required this.coverTimestamp,
+  });
+
+  final int index;
+  final VideoSeriesPartWindow window;
+  final Duration coverTimestamp;
+}
+
+/// The open part when the rendered video posts as a series, else null.
+_OpenPart? _openPart(BuildContext context, WidgetRef ref) {
+  final windows = videoSeriesPartWindowsOf(ref);
+  if (windows.length < 2) return null;
+  final activeIndex = context.select(
+    (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
+  );
+  final index = activeIndex < windows.length ? activeIndex : 0;
+  final window = windows[index];
+  final picked = ref.watch(
+    videoEditorProvider.select(
+      (state) => index == 0
+          ? state.thumbnailTimestamp
+          : state.seriesParts[index]?.coverTimestamp,
+    ),
+  );
+  return _OpenPart(
+    index: index,
+    window: window,
+    coverTimestamp: window.clamp(picked ?? window.defaultCoverTimestamp),
+  );
+}
+
+/// The cover of a part after the first, read from the rendered video.
+class _LaterPartCover extends StatefulWidget {
+  const _LaterPartCover({required this.part, required this.clip, super.key});
+
+  final _OpenPart part;
+  final DivineVideoClip clip;
+
+  @override
+  State<_LaterPartCover> createState() => _LaterPartCoverState();
+}
+
+class _LaterPartCoverState extends State<_LaterPartCover> {
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LaterPartCover oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.part.coverTimestamp != widget.part.coverTimestamp ||
+        oldWidget.clip.video?.file?.path != widget.clip.video?.file?.path) {
+      _load();
+    }
+  }
+
+  void _load() {
+    final videoPath = widget.clip.video?.file?.path;
+    if (videoPath == null) return;
+    unawaited(
+      context.read<VideoSeriesPartsCubit>().loadCover(
+        index: widget.part.index,
+        videoPath: videoPath,
+        timestamp: widget.part.coverTimestamp,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bytes = context.select(
+      (VideoSeriesPartsCubit cubit) =>
+          cubit.state.covers[widget.part.index]?.bytes,
+    );
+    if (bytes == null) {
+      return ColoredBox(color: context.vineColors.onSurfaceMuted);
+    }
+    return Image.memory(bytes, fit: .cover, gaplessPlayback: true);
   }
 }
