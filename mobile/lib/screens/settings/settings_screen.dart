@@ -455,17 +455,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     _AccountHeader(
                       onSwitchAccount: _handleSwitchAccount,
                       accountSwitchingEnabled: accountSwitchingEnabled,
-                     ),
-                     if (authService.isAnonymous && registeredKeyConflict != null)
-                       DivineListTile(
-                         icon: DivineIconName.signIn,
-                         title: context.l10n.authSignInButton,
-                           subtitle: context.l10n.authRegisteredKeyRecoveryDescription,
-                         onTap: () => context.push(
-                           const LoginOptionsRouteData(recovery: 'true').location,
-                         ),
-                       )
-                     else if (authService.isAnonymous)
+                    ),
+                    if (authService.isAnonymous &&
+                        registeredKeyConflict != null)
+                      DivineListTile(
+                        icon: DivineIconName.signIn,
+                        title: context.l10n.authSignInButton,
+                        subtitle:
+                            context.l10n.authRegisteredKeyRecoveryDescription,
+                        onTap: () => context.push(
+                          const LoginOptionsRouteData(recovery: 'true')
+                              .location,
+                        ),
+                      )
+                    else if (authService.isAnonymous)
                       DivineListTile(
                         icon: DivineIconName.shieldCheck,
                         title: context.l10n.settingsSecureAccount,
