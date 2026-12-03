@@ -2233,6 +2233,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 
   @override
+  String get videoSeriesScheduled =>
+      'تُنشر الحلقات فورًا، لذا لا يمكن تحديد وقت نشر لهذه الحلقة. انشرها الآن أو أزلها من السلسلة.';
+
+  @override
   String get videoMetadataSeriesLabel => 'السلسلة';
 
   @override

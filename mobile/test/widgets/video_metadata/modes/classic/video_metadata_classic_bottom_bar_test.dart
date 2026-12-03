@@ -259,6 +259,64 @@ void main() {
       expect(steps, ['series', 'gallery', 'post']);
     });
 
+    testWidgets('explains why an episode cannot have a post time', (
+      tester,
+    ) async {
+      final steps = <String>[];
+      when(() => mockGallerySaveService.saveVideoToGallery(any())).thenAnswer((
+        _,
+      ) async {
+        steps.add('gallery');
+        return const GallerySaveSuccess();
+      });
+      final mockNotifier = _MockVideoEditorNotifier(
+        VideoEditorProviderState(
+          title: 'Test',
+          finalRenderedClip: DivineVideoClip(
+            id: 'test',
+            video: EditorVideo.file('test.mp4'),
+            duration: const Duration(seconds: 5),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 9 / 16,
+          ),
+        ),
+        onPostVideo: () => steps.add('post'),
+        onCreateRequestedSeries: () => steps.add('series'),
+        seriesScheduled: true,
+      );
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(() => mockNotifier),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text(l10n.videoMetadataClassicDoneButton));
+      await tester.pumpAndSettle();
+
+      // Nothing is copied or posted, and a retry would be refused again.
+      expect(steps, ['series']);
+      expect(find.text(l10n.videoSeriesScheduled), findsOneWidget);
+      expect(find.text(l10n.commonRetry), findsNothing);
+
+      await tester.tap(find.text(l10n.videoMetadataClassicDoneButton));
+      await tester.pumpAndSettle();
+
+      expect(steps, ['series', 'series']);
+    });
+
     testWidgets('Retry does nothing once the bar is gone', (tester) async {
       final steps = <String>[];
       final mockNotifier = _MockVideoEditorNotifier(
@@ -363,6 +421,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     this.onPostVideo,
     this.onCreateRequestedSeries,
     this.seriesFailures = 0,
+    this.seriesScheduled = false,
     this.seriesCreation,
   });
 
@@ -371,6 +430,9 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
 
   /// How many more times creating the requested series fails.
   int seriesFailures;
+
+  /// Whether the post has both a series and a post time.
+  final bool seriesScheduled;
   final VoidCallback? onCreateRequestedSeries;
 
   /// Holds the series creation open until it completes.
@@ -380,6 +442,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   Future<void> createRequestedSeries() async {
     onCreateRequestedSeries?.call();
     await seriesCreation?.future;
+    if (seriesScheduled) throw const VideoSeriesScheduledException();
     if (seriesFailures > 0) {
       seriesFailures--;
       throw const VideoSeriesNotCreatedException();

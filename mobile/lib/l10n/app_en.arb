@@ -1666,6 +1666,10 @@
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."
   },
+  "videoSeriesScheduled": "Episodes go out right away, so this one can't have a post time. Post it now or take it out of the series.",
+  "@videoSeriesScheduled": {
+    "description": "Shown when a post would go out as a series episode and also has a post time. Nothing was posted: an episode joins its series when it goes out, so the creator clears the post time or the series."
+  },
   "videoMetadataSeriesLabel": "Series",
   "@videoMetadataSeriesLabel": {
     "description": "Label of the field on a new post's details screen that picks the series the video is posted into."

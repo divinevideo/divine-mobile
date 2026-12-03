@@ -5959,6 +5959,57 @@ void main() {
       expect(requests, [requested]);
     });
 
+    group('with a post time', () {
+      final postTime = DateTime.utc(2030, 1, 1, 9);
+
+      test('refuses a new series before creating it', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(requested)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesScheduledException>()),
+        );
+        expect(requests, isEmpty);
+        expect(container.read(videoEditorProvider).seriesSelection, requested);
+      });
+
+      test('refuses an existing series', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(created)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesScheduledException>()),
+        );
+      });
+
+      test('lets a post with no series through', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(notifier.createRequestedSeries(), completes);
+      });
+
+      test('lets a kept series through while series are off', () async {
+        final container = await containerFor(seriesEnabled: false);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(created)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(notifier.createRequestedSeries(), completes);
+      });
+    });
+
     test('creates nothing for an existing series or for none', () async {
       final container = await containerFor();
       final notifier = container.read(videoEditorProvider.notifier);

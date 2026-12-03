@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "第{episode}話",
   "videoSeriesEpisodeBadgeSemanticLabel": "第{episode}話",
   "videoSeriesNotCreated": "シリーズを作成できませんでした。接続を確認して、もう一度お試しください。",
+  "videoSeriesScheduled": "エピソードはすぐに公開されるため、投稿時間は設定できません。今すぐ投稿するか、シリーズから外してください。",
   "videoMetadataSeriesLabel": "シリーズ",
   "videoMetadataSelectSeriesSemanticLabel": "シリーズを選択",
   "videoMetadataSeriesNone": "なし",

@@ -2265,6 +2265,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Folgen gehen sofort raus, deshalb kann diese keine Post-Zeit haben. Poste sie jetzt oder nimm sie aus der Serie.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override

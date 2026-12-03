@@ -2074,6 +2074,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
+  String get videoSeriesScheduled => '剧集会立即发布，因此这一集不能设置发布时间。请现在发布，或将其从系列中移除。';
+
+  @override
   String get videoMetadataSeriesLabel => '系列';
 
   @override

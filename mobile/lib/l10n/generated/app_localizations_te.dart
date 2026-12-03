@@ -2277,6 +2277,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get videoSeriesScheduled =>
+      'ఎపిసోడ్‌లు వెంటనే పోస్ట్ అవుతాయి, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. ఇప్పుడే పోస్ట్ చేయండి లేదా సిరీస్ నుండి తీసివేయండి.';
+
+  @override
   String get videoMetadataSeriesLabel => 'సిరీస్';
 
   @override

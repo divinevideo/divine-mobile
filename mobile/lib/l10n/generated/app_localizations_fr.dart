@@ -2275,6 +2275,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de créer ta série. Vérifie ta connexion et réessaie.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Les épisodes sont publiés tout de suite, donc celui-ci ne peut pas avoir d\'heure de publication. Publie-le maintenant ou retire-le de la série.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Série';
 
   @override

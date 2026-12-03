@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "ክፍል {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "ክፍል {episode}",
   "videoSeriesNotCreated": "ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
+  "videoSeriesScheduled": "ክፍሎች ወዲያውኑ ይለጠፋሉ፣ ስለዚህ ይህ ክፍል የመለጠፊያ ሰዓት ሊኖረው አይችልም። አሁን ይለጥፉት ወይም ከተከታታዩ ያስወግዱት።",
   "videoMetadataSeriesLabel": "ተከታታይ",
   "videoMetadataSelectSeriesSemanticLabel": "ተከታታይ ይምረጡ",
   "videoMetadataSeriesNone": "ምንም",

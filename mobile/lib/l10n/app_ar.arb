@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "الحلقة {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "الحلقة {episode}",
   "videoSeriesNotCreated": "تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.",
+  "videoSeriesScheduled": "تُنشر الحلقات فورًا، لذا لا يمكن تحديد وقت نشر لهذه الحلقة. انشرها الآن أو أزلها من السلسلة.",
   "videoMetadataSeriesLabel": "السلسلة",
   "videoMetadataSelectSeriesSemanticLabel": "اختيار سلسلة",
   "videoMetadataSeriesNone": "بلا",

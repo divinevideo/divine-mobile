@@ -3755,6 +3755,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create your series. Check your connection and try again.'**
   String get videoSeriesNotCreated;
 
+  /// Shown when a post would go out as a series episode and also has a post time. Nothing was posted: an episode joins its series when it goes out, so the creator clears the post time or the series.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes go out right away, so this one can\'t have a post time. Post it now or take it out of the series.'**
+  String get videoSeriesScheduled;
+
   /// Label of the field on a new post's details screen that picks the series the video is posted into.
   ///
   /// In en, this message translates to:

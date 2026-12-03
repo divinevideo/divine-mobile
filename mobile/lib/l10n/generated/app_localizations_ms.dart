@@ -2210,6 +2210,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Siri';
 
   @override

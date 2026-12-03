@@ -566,11 +566,28 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
 
+      // An episode is added to its series when it goes out, so it cannot
+      // wait for a post time. Refused here, before anything renders or the
+      // screen moves on, so the creator sees why (#8105). The provider is
+      // null while series are off, when a kept series is not published.
+      final createSeries = ref.read(createSeriesForPublishProvider);
+      if (draft.seriesSelection != null &&
+          draft.scheduledAt != null &&
+          createSeries != null) {
+        final message = currentAppL10n(sharedPreferences).videoSeriesScheduled;
+        setError(message);
+        _showPublishError(message);
+        await creationTracker.publishFailed(
+          publishAttempt,
+          reason: 'series_scheduled',
+        );
+        return;
+      }
+
       // A draft posted from the library can still ask for a new series. It
       // is created before anything renders, and the draft is saved pointing
       // at it, so a retry after it was created reuses it (#8105). While
       // series are off it is not created, and the video goes out in none.
-      final createSeries = ref.read(createSeriesForPublishProvider);
       if (draft.seriesSelection case final NewVideoSeries series
           when createSeries != null) {
         final created = await createSeries(series);

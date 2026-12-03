@@ -2247,6 +2247,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Afleveringen gaan meteen online, dus deze kan geen plaatstijd hebben. Plaats hem nu of haal hem uit de serie.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override

@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "Ep. {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Episodul {episode}",
   "videoSeriesNotCreated": "Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.",
+  "videoSeriesScheduled": "Episoadele apar imediat, așa că acesta nu poate avea o oră a postării. Publică-l acum sau scoate-l din serie.",
   "videoMetadataSeriesLabel": "Serie",
   "videoMetadataSelectSeriesSemanticLabel": "Alege o serie",
   "videoMetadataSeriesNone": "Niciunul",

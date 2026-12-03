@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "قسط {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "قسط {episode}",
   "videoSeriesNotCreated": "آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "videoSeriesScheduled": "اقساط فوراً پوسٹ ہوتی ہیں، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ ابھی پوسٹ کریں یا اسے سیریز سے نکال دیں۔",
   "videoMetadataSeriesLabel": "سیریز",
   "videoMetadataSelectSeriesSemanticLabel": "سیریز منتخب کریں",
   "videoMetadataSeriesNone": "کوئی نہیں",

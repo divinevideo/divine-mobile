@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "Еп. {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Епизод {episode}",
   "videoSeriesNotCreated": "Поредицата не можа да се създаде. Провери връзката си и опитай пак.",
+  "videoSeriesScheduled": "Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.",
   "videoMetadataSeriesLabel": "Поредица",
   "videoMetadataSelectSeriesSemanticLabel": "Избери поредица",
   "videoMetadataSeriesNone": "Няма",

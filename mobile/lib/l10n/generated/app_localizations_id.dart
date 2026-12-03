@@ -2164,6 +2164,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Episode langsung tayang, jadi yang ini tidak bisa punya waktu posting. Posting sekarang atau keluarkan dari seri.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Seri';
 
   @override

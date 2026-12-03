@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Episode {episode}",
   "videoSeriesNotCreated": "Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.",
+  "videoSeriesScheduled": "Episode langsung tayang, jadi yang ini tidak bisa punya waktu posting. Posting sekarang atau keluarkan dari seri.",
   "videoMetadataSeriesLabel": "Seri",
   "videoMetadataSelectSeriesSemanticLabel": "Pilih seri",
   "videoMetadataSeriesNone": "Tidak ada",

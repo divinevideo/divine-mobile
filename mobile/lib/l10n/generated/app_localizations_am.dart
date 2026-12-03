@@ -2179,6 +2179,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
   @override
+  String get videoSeriesScheduled =>
+      'ክፍሎች ወዲያውኑ ይለጠፋሉ፣ ስለዚህ ይህ ክፍል የመለጠፊያ ሰዓት ሊኖረው አይችልም። አሁን ይለጥፉት ወይም ከተከታታዩ ያስወግዱት።';
+
+  @override
   String get videoMetadataSeriesLabel => 'ተከታታይ';
 
   @override

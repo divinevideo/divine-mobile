@@ -2213,6 +2213,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// * [StateError] if no rendered clip exists or the state is not
   ///   [VideoEditorProviderState.isValidToPost].
+  /// * [VideoSeriesScheduledException] if the post would join a series and
+  ///   also has a post time. Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2267,12 +2269,22 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// (#8105). A tap while it runs waits for the same creation. While series
   /// are off nothing is created, and the post goes out in no series.
   ///
-  /// Throws [VideoSeriesNotCreatedException] if the series was not created
-  /// and saved, or this editor was disposed meanwhile.
+  /// Throws:
+  ///
+  /// * [VideoSeriesScheduledException] if the post would join a series and
+  ///   also has a post time, before anything is created.
+  /// * [VideoSeriesNotCreatedException] if the series was not created
+  ///   and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
-    if (requested is! NewVideoSeries || createSeries == null) return;
+    // Null while series are off: a kept series is then not published, so it
+    // does not stand in the way of a post time.
+    if (createSeries == null || requested == null) return;
+    if (state.scheduledAt != null) {
+      throw const VideoSeriesScheduledException();
+    }
+    if (requested is! NewVideoSeries) return;
     final created = await (_seriesCreation ??= createSeries(
       requested,
     ).whenComplete(() => _seriesCreation = null));

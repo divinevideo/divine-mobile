@@ -2262,6 +2262,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Поредица';
 
   @override

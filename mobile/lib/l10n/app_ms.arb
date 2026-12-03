@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Episod {episode}",
   "videoSeriesNotCreated": "Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.",
+  "videoSeriesScheduled": "Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.",
   "videoMetadataSeriesLabel": "Siri",
   "videoMetadataSelectSeriesSemanticLabel": "Pilih siri",
   "videoMetadataSeriesNone": "Tiada",

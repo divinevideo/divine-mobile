@@ -59,6 +59,7 @@
   "videoSeriesEpisodeBadge": "Ép. {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Épisode {episode}",
   "videoSeriesNotCreated": "Impossible de créer ta série. Vérifie ta connexion et réessaie.",
+  "videoSeriesScheduled": "Les épisodes sont publiés tout de suite, donc celui-ci ne peut pas avoir d'heure de publication. Publie-le maintenant ou retire-le de la série.",
   "videoMetadataSeriesLabel": "Série",
   "videoMetadataSelectSeriesSemanticLabel": "Choisir une série",
   "videoMetadataSeriesNone": "Aucun",

@@ -1050,6 +1050,111 @@ void main() {
         });
       });
 
+      group('a series episode with a post time', () {
+        final postTime = DateTime.utc(2030, 1, 1, 9);
+        final existing = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:existing-series-d-tag',
+        );
+
+        for (final (selection, label) in <(VideoSeriesSelection, String)>[
+          (const NewVideoSeries(name: 'Meet the neighbors'), 'a new series'),
+          (existing, 'an existing series'),
+        ]) {
+          testWidgets('renders nothing and says why for $label', (
+            tester,
+          ) async {
+            var renderCalls = 0;
+            final creations = <String>[];
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                creations.add(request.name);
+                return existing;
+              },
+            );
+            VideoEditorRenderService.renderVideoToClipOverride =
+                ({
+                  required clips,
+                  required editorStateHistory,
+                  parameters,
+                  taskId,
+                }) async {
+                  renderCalls++;
+                  throw const VideoRenderFailedException(
+                    VideoRenderFailureReason.nativeRender,
+                  );
+                };
+            final scheduled = draft().copyWith(
+              seriesSelection: selection,
+              scheduledAt: postTime,
+            );
+            expect(scheduled.scheduledAt, isNotNull);
+
+            final context = tester.element(find.byType(SizedBox));
+            await container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(context, scheduled);
+            await tester.pump();
+
+            final message = lookupAppLocalizations(
+              const Locale('en'),
+            ).videoSeriesScheduled;
+            expect(renderCalls, 0);
+            expect(creations, isEmpty);
+            verifyNever(
+              () =>
+                  container.read(draftStorageServiceProvider).saveDraft(any()),
+            );
+            expect(find.widgetWithText(SnackBar, message), findsOneWidget);
+            expect(
+              container.read(videoPublishProvider).errorMessage,
+              equals(message),
+            );
+          });
+        }
+
+        testWidgets('renders it for its post time while series are off', (
+          tester,
+        ) async {
+          var renderCalls = 0;
+          final container = await pumpHarness(tester, seriesEnabled: false);
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                // Stop the publish here; reaching the render is the point.
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                draft().copyWith(
+                  seriesSelection: existing,
+                  scheduledAt: postTime,
+                ),
+              );
+          await tester.pump();
+
+          expect(renderCalls, 1);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(const Locale('en')).videoSeriesScheduled,
+            ),
+            findsNothing,
+          );
+        });
+      });
+
       testWidgets('never signs the rendered video as a fresh capture', (
         tester,
       ) async {
