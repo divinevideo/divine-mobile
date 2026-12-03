@@ -1077,15 +1077,96 @@ void main() {
         expect(pool.isConnectionSuspended(url), isFalse);
 
         // A fresh drain cycle on the new socket still settles cleanly after a
-        // full authProbeWindow.
+        // full authProbeWindow without requiring unrelated inbound traffic.
         final drained = pool.connectionStatusChanges.firstWhere(
           pool.isConnectionSuspended,
         );
-        channel.simulateMessage(jsonEncode(['NOTICE', 'check']));
         expect(await drained, url);
         expect(channel.isClosed, isTrue);
       },
     );
+
+    for (final replaceSocket in [false, true]) {
+      test('preserves FIFO order when E2 fails on a broken socket while E1 is '
+          'retained for AUTH retry (replaceSocket: $replaceSocket)', () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        RelayBase makeRelay(String address) =>
+            RelayBase(address, RelayStatus(address), channelFactory: factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          makeRelay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final old = makeRelay(url);
+        expect(await pool.add(old), isTrue);
+        await pumpEventQueue();
+
+        final firstId = '1' * 64;
+        final secondId = '2' * 64;
+
+        // E1 succeeds on the live unauthenticated socket and is retained in
+        // _sentFramesForAuthRetry while awaiting OK/AUTH.
+        expect(
+          await pool.send([
+            'EVENT',
+            {'id': firstId},
+          ]),
+          isTrue,
+        );
+        expect(old.hasSentFramesForAuthRetry, isTrue);
+
+        // Break the underlying sink so E2's write throws inside _doSend,
+        // enqueuing ConnectionState.disconnected while returning false.
+        await factory.lastChannel!.sink.close();
+        expect(
+          await pool.send([
+            'EVENT',
+            {'id': secondId},
+          ]),
+          isFalse,
+        );
+        await pumpEventQueue();
+
+        expect(old.pendingMessages, isEmpty);
+        expect(
+          old.pendingAuthedMessages
+              .map((frame) => (frame[1] as Map<String, dynamic>)['id'])
+              .toList(),
+          [firstId, secondId],
+        );
+
+        late final RelayBase active;
+        if (replaceSocket) {
+          final replacement = makeRelay(url);
+          pool
+            ..transferQueuedPublishesTo(replacement)
+            ..remove(url);
+          expect(await pool.add(replacement, autoSubscribe: true), isTrue);
+          active = replacement;
+        } else {
+          pool.reconnect();
+          active = old;
+        }
+        await pumpEventQueue();
+
+        final recoveredChannel = factory.lastChannel!;
+        List<String> sentEventIds() => recoveredChannel.sentMessages
+            .map((raw) => jsonDecode(raw) as List<dynamic>)
+            .where((frame) => frame.first == 'EVENT')
+            .map((frame) => (frame[1] as Map<String, dynamic>)['id'] as String)
+            .toList();
+
+        expect(sentEventIds(), [firstId]);
+        recoveredChannel.simulateMessage(jsonEncode(['OK', firstId, true, '']));
+        await pumpEventQueue();
+        expect(sentEventIds(), [firstId, secondId]);
+        expect(active.pendingMessages, isEmpty);
+        expect(active.pendingAuthedMessages, isEmpty);
+      });
+    }
 
     for (final requiresAuth in [false, true]) {
       test('skips a suspended socket on no-deadline fan-out '

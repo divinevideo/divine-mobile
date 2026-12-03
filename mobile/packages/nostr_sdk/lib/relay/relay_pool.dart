@@ -1132,6 +1132,17 @@ class RelayPool {
     if (toPrepend.isNotEmpty) {
       relay.pendingAuthedMessages.insertAll(0, toPrepend);
     }
+    if (relay.pendingAuthedMessages.isNotEmpty &&
+        relay.pendingMessages.isNotEmpty) {
+      relay.pendingMessages.removeWhere((frame) {
+        if (frame.firstOrNull != 'EVENT') return false;
+        final id = _eventIdFromFrame(frame);
+        if (id == null || existingIds.add(id)) {
+          relay.pendingAuthedMessages.add(frame);
+        }
+        return true;
+      });
+    }
   }
 
   void _armAuthProbeTimer(Relay relay) {
@@ -2425,7 +2436,9 @@ class RelayPool {
           relay.pendingAuthedMessages.isNotEmpty) {
         unawaited(_probePendingAuthedPublish(relay));
       }
-      if (relay.relayStatus.connected == ClientConnected.disconnect) {
+      if (relay.relayStatus.connected == ClientConnected.disconnect ||
+          (relay.relayStatus.connected == ClientConnected.connected &&
+              !relay.hasConnectionWork)) {
         _finishBackgroundDrain(relay);
       }
     };
@@ -4573,6 +4586,41 @@ class RelayPool {
           if (result) {
             _retainForAuthRetry(relay, message, deadline);
             _retainUntilAnswered(relay, message, deadline);
+          } else if (deadline == null &&
+              message.firstOrNull == 'EVENT' &&
+              !relay.relayStatus.authed &&
+              (relay.relayStatus.alwaysAuth ||
+                  relay.pendingAuthedMessages.isNotEmpty ||
+                  relay.hasSentFramesForAuthRetry ||
+                  _authProbeSendsInFlight.contains(relay) ||
+                  _authProbeTimers.containsKey(relay))) {
+            // If this write failed while older unauthenticated EVENTs are
+            // retained or carried behind AUTH, move it from pendingMessages
+            // to the tail of pendingAuthedMessages so it cannot jump ahead
+            // on reconnect or replacement.
+            final eventId = _eventIdFromFrame(message);
+            var removedFromPending = false;
+            relay.pendingMessages.removeWhere((frame) {
+              final matches =
+                  identical(frame, message) ||
+                  (eventId != null && _eventIdFromFrame(frame) == eventId);
+              if (matches) removedFromPending = true;
+              return matches;
+            });
+            if (removedFromPending) {
+              final alreadyQueued =
+                  eventId != null &&
+                  relay.pendingAuthedMessages.any(
+                    (frame) => _eventIdFromFrame(frame) == eventId,
+                  );
+              if (!alreadyQueued) {
+                relay.pendingAuthedMessages.add(message);
+              }
+              if (relay.relayStatus.connected == ClientConnected.connected &&
+                  !relay.relayStatus.alwaysAuth) {
+                unawaited(_probePendingAuthedPublish(relay));
+              }
+            }
           }
           if (result ||
               timedOut ||
