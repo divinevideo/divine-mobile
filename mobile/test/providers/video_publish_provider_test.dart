@@ -697,6 +697,93 @@ void main() {
     });
   });
 
+  group('VideoPublishNotifier publishVideo series', () {
+    setUpAll(() {
+      registerFallbackValue(_FakeDivineVideoDraft());
+      registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
+    });
+
+    testWidgets('hands the publish the series append', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final draftStorage = _MockDraftStorageService();
+      when(() => draftStorage.saveDraft(any())).thenAnswer((_) async {});
+      // The publish service's first await; holding it keeps the publish from
+      // going further than building the service.
+      final ownershipCheck = Completer<bool>();
+      addTearDown(() {
+        if (!ownershipCheck.isCompleted) ownershipCheck.complete(true);
+      });
+      when(
+        () => draftStorage.isDraftOwnedByAnotherAccount(any()),
+      ).thenAnswer((_) => ownershipCheck.future);
+
+      final authService = _MockAuthService();
+      when(() => authService.currentNpub).thenReturn(null);
+
+      final backgroundPublishBloc = _MockBackgroundPublishBloc();
+      when(
+        () => backgroundPublishBloc.stream,
+      ).thenAnswer((_) => const Stream.empty());
+
+      var appendReads = 0;
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          draftStorageServiceProvider.overrideWithValue(draftStorage),
+          authServiceProvider.overrideWithValue(authService),
+          uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+          videoEventPublisherProvider.overrideWithValue(
+            _MockVideoEventPublisher(),
+          ),
+          blossomUploadServiceProvider.overrideWithValue(
+            _MockBlossomUploadService(),
+          ),
+          profileRepositoryProvider.overrideWithValue(null),
+          dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
+          languagePreferenceServiceProvider.overrideWithValue(
+            _MockLanguagePreferenceService(),
+          ),
+          scheduledPostsRepositoryProvider.overrideWithValue(null),
+          appendSeriesEpisodeProvider.overrideWith((ref) {
+            appendReads++;
+            return (seriesId, episodeCoordinate) async {};
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: BlocProvider<BackgroundPublishBloc>.value(
+            value: backgroundPublishBloc,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: SizedBox(),
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(SizedBox));
+      unawaited(
+        container
+            .read(videoPublishProvider.notifier)
+            .publishVideo(context, _renderedDraft()),
+      );
+      await tester.pump();
+
+      verify(
+        () => backgroundPublishBloc.add(
+          any(that: isA<BackgroundPublishRequested>()),
+        ),
+      ).called(1);
+      expect(appendReads, equals(1));
+    });
+  });
+
   // #5203 hid Post for drafts with no cached render because publishing one
   // shipped the raw recording without its editor layers. Publish now renders
   // on demand instead, so these tests pin that the render actually happens and

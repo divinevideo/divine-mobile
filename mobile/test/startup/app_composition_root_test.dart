@@ -43,6 +43,7 @@ import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sound_requests_providers.dart';
@@ -202,6 +203,55 @@ void main() {
         expect(service!.scheduledPostsRepository, same(repository));
       },
     );
+
+    testWidgets('gives a retried publish the series append', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      var appendReads = 0;
+      VideoPublishService? service;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            scheduledPostsRepositoryProvider.overrideWithValue(null),
+            layerRasterizerProvider.overrideWithValue(_MockLayerRasterizer()),
+            uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+            authServiceProvider.overrideWithValue(_MockAuthService()),
+            videoEventPublisherProvider.overrideWithValue(
+              _MockVideoEventPublisher(),
+            ),
+            blossomUploadServiceProvider.overrideWithValue(
+              _MockBlossomUploadService(),
+            ),
+            draftStorageServiceProvider.overrideWithValue(
+              _MockDraftStorageService(),
+            ),
+            profileRepositoryProvider.overrideWithValue(null),
+            dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            performanceMonitoringServiceProvider.overrideWithValue(
+              _MockPerformanceMonitoringService(),
+            ),
+            appendSeriesEpisodeProvider.overrideWith((ref) {
+              appendReads++;
+              return (seriesId, episodeCoordinate) async {};
+            }),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              service = createBackgroundPublishService(
+                ref,
+                onProgress: ({required draftId, required progress}) {},
+              );
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+
+      expect(service, isNotNull);
+      expect(appendReads, equals(1));
+    });
   });
 
   group(AppCompositionRoot, () {
