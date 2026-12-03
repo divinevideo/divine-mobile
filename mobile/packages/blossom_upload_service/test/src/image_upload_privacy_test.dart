@@ -213,14 +213,14 @@ void main() {
 
     test('uses the sanitized PNG file content type and hash', () async {
       final file = File('${directory.path}/image.png');
-      final pixels = img.encodePng(img.Image(width: 2, height: 2));
-      await file.writeAsBytes(pixels);
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async {
-            final arguments = call.arguments as Map;
-            await File(arguments['outputPath'] as String).writeAsBytes(pixels);
-            return null;
-          });
+      final original = img.encodePng(
+        img.Image(
+          width: 2,
+          height: 2,
+          textData: {'Comment': 'synthetic-private-marker'},
+        ),
+      );
+      await file.writeAsBytes(original);
 
       final result = await service.uploadImage(
         imageFile: file,
@@ -239,7 +239,10 @@ void main() {
               ).captured.single
               as Options;
       expect(options.headers!['Content-Type'], 'image/png');
-      expect(result.videoId, HashUtil.sha256Hash(await file.readAsBytes()));
+      final cleaned = await file.readAsBytes();
+      expect(img.decodePng(cleaned)!.textData, isNull);
+      expect(result.videoId, HashUtil.sha256Hash(cleaned));
+      expect(result.videoId, isNot(HashUtil.sha256Hash(original)));
     });
 
     for (final filename in ['image.jpg', 'image.png', 'image.bin']) {

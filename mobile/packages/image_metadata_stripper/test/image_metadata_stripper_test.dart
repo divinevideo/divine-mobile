@@ -170,21 +170,12 @@ void main() {
         final imageFile = File('${tempDir.path}/photo.png');
         await imageFile.writeAsBytes(_pngBytes());
 
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, (call) async {
-              calls.add(call);
-              final args = call.arguments as Map;
-              final outputPath = args['outputPath'] as String;
-              await File(outputPath).writeAsBytes([0x89, 0x50, 0x4E, 0x47]);
-              return null;
-            });
-
-        final result = await ImageMetadataStripper.stripMetadataInPlace(
+        final result = await ImageMetadataStripper.stripMetadataInPlaceOrThrow(
           imageFile,
         );
 
         expect(result.path, equals(imageFile.path));
-        expect(result.existsSync(), isTrue);
+        expect(img.decodePng(await result.readAsBytes()), isNotNull);
       });
 
       test('returns original file when stripMetadata throws', () async {
