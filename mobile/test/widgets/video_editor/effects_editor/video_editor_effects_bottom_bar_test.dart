@@ -122,9 +122,11 @@ void main() {
     int highlightedTab(WidgetTester tester) =>
         tester.widget<TabBar>(find.byType(TabBar)).controller!.index;
 
-    /// The Favorites tab comes first, before the categories.
+    /// A Favorites tab comes first, before the categories, once there is a
+    /// favorite.
     bool isTabHighlighted(WidgetTester tester, EditorEffectCategory category) =>
-        highlightedTab(tester) == 1 + category.index;
+        highlightedTab(tester) ==
+        (shortcuts.state.favorites.isEmpty ? 0 : 1) + category.index;
 
     bool isFavoritesTabHighlighted(WidgetTester tester) =>
         highlightedTab(tester) == 0;
@@ -268,7 +270,10 @@ void main() {
 
       await tester.drag(grid(), const Offset(0, 5000));
       await tester.pumpAndSettle();
-      expect(isFavoritesTabHighlighted(tester), isTrue);
+      expect(
+        isTabHighlighted(tester, EditorEffectCategory.values.first),
+        isTrue,
+      );
     });
 
     testWidgets('scrolling the grid highlights the section at its top, and '
@@ -296,7 +301,10 @@ void main() {
 
       await tester.drag(grid(), const Offset(0, 2000));
       await tester.pumpAndSettle();
-      expect(isFavoritesTabHighlighted(tester), isTrue);
+      expect(
+        isTabHighlighted(tester, EditorEffectCategory.values.first),
+        isTrue,
+      );
       expect(isTabHighlighted(tester, EditorEffectCategory.glitch), isFalse);
       expect(tabsCastShadow(tester), isFalse);
     });
@@ -319,9 +327,8 @@ void main() {
         if (current != highlighted.last) highlighted.add(current);
       }
 
-      // Favorites, then every category.
       expect(highlighted, [
-        for (var tab = 0; tab <= EditorEffectCategory.values.length; tab++) tab,
+        for (var tab = 0; tab < EditorEffectCategory.values.length; tab++) tab,
       ]);
     });
 
@@ -477,26 +484,39 @@ void main() {
             widget is DivineIcon && widget.icon == DivineIconName.starFill,
       );
 
-      testWidgets('lead with a Favorites tab, which says how to add an effect '
-          'while there is none', (tester) async {
+      testWidgets('show no Favorites tab or section while there is no '
+          'favorite', (tester) async {
         usePhoneSize(tester);
         await tester.pumpWidget(buildWidget());
 
-        final favoritesTab = tester.getRect(
-          tabLabel(l10n.videoEditorEffectCategoryFavorites),
-        );
+        expect(tabLabel(l10n.videoEditorEffectCategoryFavorites), findsNothing);
+        expect(title(l10n.videoEditorEffectCategoryFavorites), findsNothing);
+        expect(find.text(l10n.videoEditorEffectCategoryRecent), findsNothing);
+        expect(highlightedTab(tester), 0);
+        expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+      });
+
+      testWidgets('lead with a Favorites tab once there is a favorite', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await shortcuts.toggleFavorite(vhs);
+        await tester.pumpWidget(buildWidget());
+
         expect(
-          favoritesTab.right,
+          tester
+              .getRect(tabLabel(l10n.videoEditorEffectCategoryFavorites))
+              .right,
           lessThanOrEqualTo(
             tester.getRect(tab(EditorEffectCategory.retro)).left,
           ),
         );
         expect(isFavoritesTabHighlighted(tester), isTrue);
-        final hint = tester.getRect(
-          find.text(l10n.videoEditorEffectFavoritesEmpty),
+        final favoriteTile = tester.getRect(
+          tile(l10n.videoEditorEffectVhs).first,
         );
         expect(
-          hint.top,
+          favoriteTile.top,
           greaterThanOrEqualTo(
             tester
                 .getRect(title(l10n.videoEditorEffectCategoryFavorites))
@@ -504,12 +524,11 @@ void main() {
           ),
         );
         expect(
-          hint.bottom,
+          favoriteTile.bottom,
           lessThanOrEqualTo(
             tester.getRect(header(EditorEffectCategory.retro)).top,
           ),
         );
-        expect(find.text(l10n.videoEditorEffectCategoryRecent), findsNothing);
       });
 
       testWidgets('show the effects used last in one row over the favorites, '
@@ -521,6 +540,7 @@ void main() {
         for (final type in used.reversed) {
           await shortcuts.recordUse(type);
         }
+        await shortcuts.toggleFavorite(vhs);
         await tester.pumpWidget(buildWidget());
         final context = tester.element(
           find.byType(VideoEditorEffectsBottomBar),
@@ -550,6 +570,22 @@ void main() {
         expect(isFavoritesTabHighlighted(tester), isTrue);
       });
 
+      testWidgets("show the effects used last under the first category's "
+          'tab while there is no favorite', (tester) async {
+        usePhoneSize(tester);
+        await shortcuts.recordUse(EditorEffectType.fisheye);
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          tester.getRect(title(l10n.videoEditorEffectCategoryRecent)).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(header(EditorEffectCategory.retro)).top,
+          ),
+        );
+        expect(tabLabel(l10n.videoEditorEffectCategoryRecent), findsNothing);
+        expect(highlightedTab(tester), 0);
+      });
+
       testWidgets('picking a favorite leaves the grid where it is, though the '
           'effect is built further down in its category too', (tester) async {
         usePhoneSize(tester);
@@ -577,6 +613,9 @@ void main() {
 
         await shortcuts.toggleFavorite(hidden);
         await tester.pumpAndSettle();
+        // The new Favorites section opened above the grid; scroll up to it.
+        await tester.drag(grid(), const Offset(0, 2000));
+        await tester.pumpAndSettle();
         await tester.tap(tile(videoEffectLabel(context, hidden)));
         await tester.pumpAndSettle();
 
@@ -587,30 +626,65 @@ void main() {
         );
       });
 
-      testWidgets('pressing and holding a tile stars its effect, and doing it '
-          'again unstars it, said aloud each time', (tester) async {
+      testWidgets('pressing and holding a tile stars its effect under a new '
+          'Favorites tab, and doing it again unstars it, with a snack bar '
+          'each time and the tile where it was', (tester) async {
         usePhoneSize(tester);
         await tester.pumpWidget(buildWidget());
+        final added = l10n.videoEditorEffectAddedToFavorites(
+          l10n.videoEditorEffectVhs,
+        );
+        final removed = l10n.videoEditorEffectRemovedFromFavorites(
+          l10n.videoEditorEffectVhs,
+        );
+        final before = tester.getRect(tile(l10n.videoEditorEffectVhs));
 
         await tester.longPress(tile(l10n.videoEditorEffectVhs));
         await tester.pumpAndSettle();
 
         expect(shortcuts.state.favorites, const [vhs]);
-        expect(tile(l10n.videoEditorEffectVhs), findsNWidgets(2));
-        expect(favoriteBadges(), findsNWidgets(2));
-        expect(find.text(l10n.videoEditorEffectFavoritesEmpty), findsNothing);
-        expect(tester.takeAnnouncements().map((a) => a.message), [
-          l10n.videoEditorEffectAddedToFavorites(l10n.videoEditorEffectVhs),
-        ]);
+        expect(tester.getRect(tile(l10n.videoEditorEffectVhs).last), before);
+        expect(
+          tabLabel(l10n.videoEditorEffectCategoryFavorites),
+          findsOneWidget,
+        );
+        expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+        expect(favoriteBadges(), findsWidgets);
+        expect(find.text(added), findsOneWidget);
 
-        await tester.longPress(tile(l10n.videoEditorEffectVhs).first);
+        await tester.longPress(tile(l10n.videoEditorEffectVhs).last);
         await tester.pumpAndSettle();
 
         expect(shortcuts.state.favorites, isEmpty);
+        expect(tester.getRect(tile(l10n.videoEditorEffectVhs)), before);
+        expect(tabLabel(l10n.videoEditorEffectCategoryFavorites), findsNothing);
         expect(favoriteBadges(), findsNothing);
-        expect(tester.takeAnnouncements().map((a) => a.message), [
-          l10n.videoEditorEffectRemovedFromFavorites(l10n.videoEditorEffectVhs),
+        expect(find.text(removed), findsOneWidget);
+        expect(find.text(added), findsNothing);
+      });
+
+      testWidgets('starring an effect further down keeps the grid and its '
+          'tab where they were', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await tapTab(tester, EditorEffectCategory.light);
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final label = videoEffectLabel(
+          context,
+          EditorEffectCategory.light.types[1],
+        );
+        final before = tester.getRect(tile(label));
+
+        await tester.longPress(tile(label));
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.favorites, [
+          EditorEffectCategory.light.types[1],
         ]);
+        expect(tester.getRect(tile(label).last), before);
+        expect(isTabHighlighted(tester, EditorEffectCategory.light), isTrue);
       });
     });
 

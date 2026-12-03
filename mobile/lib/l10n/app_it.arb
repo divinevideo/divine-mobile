@@ -2927,7 +2927,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Preferiti",
   "videoEditorEffectCategoryRecent": "Recenti",
-  "videoEditorEffectFavoritesEmpty": "Scegli un effetto e tocca la stella, oppure tieni premuto un effetto, per tenerlo qui.",
   "videoEditorEffectAddToFavorites": "Aggiungi {effect} ai preferiti",
   "videoEditorEffectRemoveFromFavorites": "Rimuovi {effect} dai preferiti",
   "videoEditorEffectAddedToFavorites": "{effect} aggiunto ai preferiti",

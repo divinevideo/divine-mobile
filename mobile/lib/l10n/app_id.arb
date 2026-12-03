@@ -2863,7 +2863,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Favorit",
   "videoEditorEffectCategoryRecent": "Terbaru",
-  "videoEditorEffectFavoritesEmpty": "Pilih efek lalu ketuk bintangnya, atau tekan lama efek apa pun, untuk menyimpannya di sini.",
   "videoEditorEffectAddToFavorites": "Tambahkan {effect} ke favorit",
   "videoEditorEffectRemoveFromFavorites": "Hapus {effect} dari favorit",
   "videoEditorEffectAddedToFavorites": "{effect} ditambahkan ke favorit",

@@ -5794,7 +5794,6 @@
   "videoEditorEffectCategoryOutro": "అవుట్రో",
   "videoEditorEffectCategoryFavorites": "ఇష్టమైనవి",
   "videoEditorEffectCategoryRecent": "ఇటీవలివి",
-  "videoEditorEffectFavoritesEmpty": "ఎఫెక్ట్‌ను ఇక్కడ ఉంచుకోవడానికి, దాన్ని ఎంచుకుని నక్షత్రాన్ని ట్యాప్ చేయండి లేదా ఏదైనా ఎఫెక్ట్‌ను నొక్కి పట్టుకోండి.",
   "videoEditorEffectAddToFavorites": "{effect}ను ఇష్టమైనవాటికి జోడించండి",
   "videoEditorEffectRemoveFromFavorites": "{effect}ను ఇష్టమైనవాటి నుండి తీసివేయండి",
   "videoEditorEffectAddedToFavorites": "{effect} ఇష్టమైనవాటికి జోడించబడింది",

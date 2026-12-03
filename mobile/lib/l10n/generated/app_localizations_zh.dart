@@ -9562,9 +9562,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => '最近使用';
 
   @override
-  String get videoEditorEffectFavoritesEmpty => '选中一个特效后点星标，或长按任意特效，就能把它放在这里。';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '将$effect加入收藏';
   }

@@ -10052,10 +10052,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Bir efekt seç ve yıldıza dokun ya da herhangi bir efekte basılı tut, burada dursun.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Favorilere ekle: $effect';
   }

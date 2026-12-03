@@ -10135,10 +10135,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Terkini';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Pilih kesan dan ketik bintang, atau tekan lama mana-mana kesan, untuk menyimpannya di sini.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Tambah $effect ke kegemaran';
   }

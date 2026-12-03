@@ -2927,7 +2927,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Favorieten",
   "videoEditorEffectCategoryRecent": "Recent",
-  "videoEditorEffectFavoritesEmpty": "Kies een effect en tik op de ster, of houd een effect ingedrukt, om het hier te bewaren.",
   "videoEditorEffectAddToFavorites": "{effect} toevoegen aan favorieten",
   "videoEditorEffectRemoveFromFavorites": "{effect} verwijderen uit favorieten",
   "videoEditorEffectAddedToFavorites": "{effect} toegevoegd aan favorieten",

@@ -10354,10 +10354,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Recente';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Alege un efect și atinge steaua sau ține apăsat orice efect ca să-l păstrezi aici.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Adaugă $effect la favorite';
   }

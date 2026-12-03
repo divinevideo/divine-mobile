@@ -2927,7 +2927,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Favoriter",
   "videoEditorEffectCategoryRecent": "Senaste",
-  "videoEditorEffectFavoritesEmpty": "Välj en effekt och tryck på stjärnan, eller håll in en effekt, för att spara den här.",
   "videoEditorEffectAddToFavorites": "Lägg till {effect} i favoriter",
   "videoEditorEffectRemoveFromFavorites": "Ta bort {effect} från favoriter",
   "videoEditorEffectAddedToFavorites": "{effect} har lagts till i favoriter",

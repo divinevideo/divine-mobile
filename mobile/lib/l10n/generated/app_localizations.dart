@@ -17055,12 +17055,6 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get videoEditorEffectCategoryRecent;
 
-  /// Shown under the Favorites title of the video effects picker while the creator has no favourite effects: how to add one. The star is a button shown while an effect is picked.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick an effect and tap the star, or press and hold any effect, to keep it here.'**
-  String get videoEditorEffectFavoritesEmpty;
-
   /// Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.
   ///
   /// In en, this message translates to:
@@ -17073,13 +17067,13 @@ abstract class AppLocalizations {
   /// **'Remove {effect} from favorites'**
   String videoEditorEffectRemoveFromFavorites(String effect);
 
-  /// Read out by screen readers after pressing and holding an effect's tile added it to the favourites of the video effects picker.
+  /// Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.
   ///
   /// In en, this message translates to:
   /// **'{effect} added to favorites'**
   String videoEditorEffectAddedToFavorites(String effect);
 
-  /// Read out by screen readers after pressing and holding a favourite effect's tile took it out of the favourites of the video effects picker.
+  /// Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.
   ///
   /// In en, this message translates to:
   /// **'{effect} removed from favorites'**

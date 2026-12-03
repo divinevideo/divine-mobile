@@ -23,6 +23,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// and among the favourites. Picking it there leaves the grid where it is:
 /// only the tile the user touched is pulled into view.
 ///
+/// Sections can come and go while the picker is shown, and the tabs with
+/// them: the section the grid was showing stays where it was on screen, so
+/// the tile under the user's finger does not move.
+///
 /// The picker reaches down under the system navigation bar, so the grid
 /// scrolls on behind it; the editor must not pad it for the navigation bar.
 class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
@@ -34,7 +38,6 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
     this.initialCategory,
     this.sectionsWithoutTab = const {},
     this.singleRowSections = const {},
-    this.emptyLabel,
     super.key,
   });
 
@@ -49,7 +52,8 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
   static TextScaler _textScalerOf(BuildContext context) =>
       MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25);
 
-  /// The items of each category, in picker order; one tab per key.
+  /// The items of each category, in picker order; one tab per key. Every
+  /// section holds at least one item.
   final Map<C, List<T>> sections;
 
   /// The localized name of a category, on its tab and over its section.
@@ -70,17 +74,10 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
   /// Sections with no tab of their own: they are titled in the grid like the
   /// others, but belong to the tab of the next section that has one, which
   /// scrolls to the first of them. Leave the last section a tab.
-  ///
-  /// The tabs must stay the same while the picker is shown; a section without
-  /// a tab can come and go.
   final Set<C> sectionsWithoutTab;
 
   /// Sections that show only as many of their first items as fit in one row.
   final Set<C> singleRowSections;
-
-  /// The text an empty section shows in place of its tiles, in the height of
-  /// one row of them; without it the row stays blank.
-  final String Function(BuildContext context, C category)? emptyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +134,7 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
 
   /// The section whose tile the user last put a finger on, if any: a pick
   /// pulls only that section's tile into view.
-  int? _touchedSection;
+  C? _touchedSection;
 
   /// Whether scrolling moves the tab highlight. A jump to a section, from a
   /// tab tap or on opening at [VideoEditorCategoryPicker.initialCategory],
@@ -150,9 +147,16 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   /// on it.
   bool _scrolledUnder = false;
 
+  /// Whether the grid is being moved to keep its sections in place, which
+  /// must not move the tab highlight; see [didUpdateWidget].
+  bool _keepingInPlace = false;
+
   /// Set by [build], from the text size and width it lays out at, and read
   /// by [_onScroll] and [_scrollGridTo] in between.
   late _GridLayout _layout;
+
+  /// The width [build] last laid the grid out across.
+  double? _width;
 
   List<C> get _categories => widget.picker.sections.keys.toList();
 
@@ -185,11 +189,83 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   }
 
   @override
+  void didUpdateWidget(_CategoryPicker<C, T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final width = _width;
+    if (width == null) return;
+    final old = oldWidget.picker;
+    final oldCategories = old.sections.keys.toList();
+    final oldTab = tabController.index;
+    final oldLayout = _layout;
+    _layout = _layoutOf(context, width);
+    if (_touchedSection case final touched?
+        when !widget.picker.sections.containsKey(touched)) {
+      _touchedSection = null;
+    }
+    final categories = _categories;
+    // The tab that was highlighted stays so, or the one the grid is kept at
+    // when its section went away.
+    final keptCategory =
+        oldCategories[_SectionTabs([
+          for (final category in oldCategories)
+            !old.sectionsWithoutTab.contains(category),
+        ]).sectionOf(oldTab)];
+    if (!_gridController.hasClients) {
+      syncTabController(
+        index: categories.contains(keptCategory)
+            ? _tabs.tabOf(categories.indexOf(keptCategory))
+            : null,
+      );
+      return;
+    }
+    final pixels = _gridController.position.pixels;
+    final (anchor, past) = oldLayout.anchorAt(pixels);
+    // The section the grid shows, or the first after it that is still there.
+    final kept = oldCategories
+        .skip(anchor)
+        .where(categories.contains)
+        .firstOrNull;
+    final target = kept == null
+        ? pixels
+        : _layout.offsetOf(categories.indexOf(kept)) +
+              (kept == oldCategories[anchor] ? past : 0);
+    syncTabController(
+      index: _tabs.tabOf(
+        categories.indexOf(
+          categories.contains(keptCategory)
+              ? keptCategory
+              : kept ?? categories.first,
+        ),
+      ),
+    );
+    if (target == pixels) return;
+    _keepingInPlace = true;
+    _gridController.jumpTo(max(0, target));
+    _keepingInPlace = false;
+  }
+
+  @override
   void dispose() {
     _gridController
       ..removeListener(_onScroll)
       ..dispose();
     super.dispose();
+  }
+
+  /// How the sections lay out across [width] at the text size of [context].
+  _GridLayout _layoutOf(BuildContext context, double width) {
+    final picker = widget.picker;
+    return _GridLayout(
+      _PickerMetrics(MediaQuery.textScalerOf(context), context.vineColors),
+      sectionLengths: [
+        for (final items in picker.sections.values) items.length,
+      ],
+      singleRow: [
+        for (final category in _categories)
+          picker.singleRowSections.contains(category),
+      ],
+      width: width,
+    );
   }
 
   void _onScroll() {
@@ -199,7 +275,7 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     if (scrolledUnder != _scrolledUnder) {
       setState(() => _scrolledUnder = scrolledUnder);
     }
-    if (!_followScroll) return;
+    if (!_followScroll || _keepingInPlace) return;
     final index = _tabs.tabOf(
       _layout.sectionAt(position.pixels, maxOffset: position.maxScrollExtent),
     );
@@ -243,17 +319,8 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     return LayoutBuilder(
       builder: (context, constraints) {
         final categories = _categories;
-        _layout = _GridLayout(
-          metrics,
-          sectionLengths: [
-            for (final items in picker.sections.values) items.length,
-          ],
-          singleRow: [
-            for (final category in categories)
-              picker.singleRowSections.contains(category),
-          ],
-          width: constraints.maxWidth,
-        );
+        _width = constraints.maxWidth;
+        _layout = _layoutOf(context, constraints.maxWidth);
         final tabs = _tabs;
         return SizedBox(
           height: metrics.barExtent + bottomInset,
@@ -271,8 +338,11 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                   child: CustomScrollView(
                     controller: _gridController,
                     slivers: [
+                      // Keyed, so a section that comes or goes above keeps
+                      // the others' tiles, and the state they hold.
                       for (final (index, category) in categories.indexed) ...[
                         SliverToBoxAdapter(
+                          key: ValueKey(('title', category)),
                           child: SizedBox(
                             height: metrics.headerExtentOf(index),
                             child: _SectionHeader(
@@ -281,51 +351,40 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                             ),
                           ),
                         ),
-                        if (_layout.itemCountOf(index) == 0)
-                          SliverToBoxAdapter(
-                            child: SizedBox(
-                              height: metrics.rowExtent,
-                              child: _EmptySection(
-                                label: picker.emptyLabel?.call(
-                                  context,
-                                  category,
+                        SliverPadding(
+                          key: ValueKey(('items', category)),
+                          padding: const .symmetric(horizontal: _gridPadding),
+                          sliver: SliverGrid.builder(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: _layout.columns,
+                                  mainAxisExtent: metrics.rowExtent,
+                                  mainAxisSpacing: _rowSpacing,
+                                  crossAxisSpacing: _columnSpacing,
                                 ),
-                              ),
-                            ),
-                          )
-                        else
-                          SliverPadding(
-                            padding: const .symmetric(horizontal: _gridPadding),
-                            sliver: SliverGrid.builder(
-                              gridDelegate:
-                                  SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: _layout.columns,
-                                    mainAxisExtent: metrics.rowExtent,
-                                    mainAxisSpacing: _rowSpacing,
-                                    crossAxisSpacing: _columnSpacing,
+                            itemCount: _layout.itemCountOf(index),
+                            itemBuilder: (context, itemIndex) {
+                              final item =
+                                  picker.sections[category]![itemIndex];
+                              final isSelected = picker.isSelected(item);
+                              return Listener(
+                                onPointerDown: (_) =>
+                                    _touchedSection = category,
+                                child: _RevealWhenSelected(
+                                  isSelected: isSelected,
+                                  mayReveal:
+                                      _touchedSection == null ||
+                                      _touchedSection == category,
+                                  child: picker.tileBuilder(
+                                    context,
+                                    item,
+                                    isSelected,
                                   ),
-                              itemCount: _layout.itemCountOf(index),
-                              itemBuilder: (context, itemIndex) {
-                                final item =
-                                    picker.sections[category]![itemIndex];
-                                final isSelected = picker.isSelected(item);
-                                return Listener(
-                                  onPointerDown: (_) => _touchedSection = index,
-                                  child: _RevealWhenSelected(
-                                    isSelected: isSelected,
-                                    mayReveal:
-                                        _touchedSection == null ||
-                                        _touchedSection == index,
-                                    child: picker.tileBuilder(
-                                      context,
-                                      item,
-                                      isSelected,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
+                                ),
+                              );
+                            },
                           ),
+                        ),
                       ],
                       // The last row can scroll clear of the navigation bar.
                       SliverPadding(
@@ -497,8 +556,7 @@ class _SectionTabs {
 /// items each shows, and the scroll offset that shows each section's title
 /// at the top.
 ///
-/// A section in a [singleRow] shows only the items that fit in one row, and
-/// an empty section keeps the height of one row.
+/// A section in a [singleRow] shows only the items that fit in one row.
 class _GridLayout {
   factory _GridLayout(
     _PickerMetrics metrics, {
@@ -519,9 +577,10 @@ class _GridLayout {
     var offset = 0.0;
     for (final (index, length) in sectionLengths.indexed) {
       titleOffsets.add(index == 0 ? 0 : offset + gapAboveTitle);
+      assert(length > 0, 'Every section of the picker holds an item.');
       final shown = singleRow[index] ? min(length, columns) : length;
       itemCounts.add(shown);
-      final rows = max(1, (shown / columns).ceil());
+      final rows = (shown / columns).ceil();
       offset +=
           metrics.headerExtentOf(index) +
           rows * metrics.rowExtent +
@@ -546,6 +605,17 @@ class _GridLayout {
   /// Where a tab scrolls the grid to: the title of the section at [index] at
   /// the top.
   double offsetOf(int index) => _titleOffsets[index];
+
+  /// The section at [offset], by where its title reaches the top, and how
+  /// far past that [offset] is: what keeps the grid in place when a section
+  /// above it comes or goes.
+  (int, double) anchorAt(double offset) {
+    var section = 0;
+    for (final (index, start) in _titleOffsets.indexed) {
+      if (start <= offset) section = index;
+    }
+    return (section, offset - _titleOffsets[section]);
+  }
 
   /// The index of the section whose title has scrolled to the top of the
   /// grid at [offset], in a grid that scrolls up to [maxOffset].
@@ -594,33 +664,6 @@ class _SectionHeader extends StatelessWidget {
             maxLines: 1,
             overflow: .ellipsis,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The text an empty section shows in place of its tiles.
-class _EmptySection extends StatelessWidget {
-  const _EmptySection({required this.label});
-
-  final String? label;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = this.label;
-    if (label == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const .symmetric(horizontal: _gridPadding),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(
-          label,
-          style: VineTheme.bodySmallFont(
-            color: context.vineColors.onSurfaceMuted,
-          ),
-          maxLines: 3,
-          overflow: .ellipsis,
         ),
       ),
     );

@@ -2863,7 +2863,6 @@
   "videoEditorEffectCategoryOutro": "Çıkış",
   "videoEditorEffectCategoryFavorites": "Favoriler",
   "videoEditorEffectCategoryRecent": "Son kullanılanlar",
-  "videoEditorEffectFavoritesEmpty": "Bir efekt seç ve yıldıza dokun ya da herhangi bir efekte basılı tut, burada dursun.",
   "videoEditorEffectAddToFavorites": "Favorilere ekle: {effect}",
   "videoEditorEffectRemoveFromFavorites": "Favorilerden çıkar: {effect}",
   "videoEditorEffectAddedToFavorites": "Favorilere eklendi: {effect}",

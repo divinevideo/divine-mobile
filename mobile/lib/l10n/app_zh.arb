@@ -5007,7 +5007,6 @@
   "videoEditorEffectCategoryOutro": "结尾",
   "videoEditorEffectCategoryFavorites": "收藏",
   "videoEditorEffectCategoryRecent": "最近使用",
-  "videoEditorEffectFavoritesEmpty": "选中一个特效后点星标，或长按任意特效，就能把它放在这里。",
   "videoEditorEffectAddToFavorites": "将{effect}加入收藏",
   "videoEditorEffectRemoveFromFavorites": "将{effect}移出收藏",
   "videoEditorEffectAddedToFavorites": "已将{effect}加入收藏",

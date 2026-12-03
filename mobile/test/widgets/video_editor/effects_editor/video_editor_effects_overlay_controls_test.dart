@@ -402,12 +402,17 @@ void main() {
         expect(find.bySemanticsLabel(addLabel), findsNothing);
       });
 
-      testWidgets('stars the picked effect, and unstars it again', (
-        tester,
-      ) async {
+      testWidgets('stars the picked effect, and unstars it again, with a '
+          'snack bar each time', (tester) async {
         cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
+        final added = l10n.videoEditorEffectAddedToFavorites(
+          l10n.videoEditorEffectVhs,
+        );
+        final removed = l10n.videoEditorEffectRemovedFromFavorites(
+          l10n.videoEditorEffectVhs,
+        );
 
         await tester.tap(find.bySemanticsLabel(addLabel));
         await tester.pumpAndSettle();
@@ -415,11 +420,14 @@ void main() {
           EditorEffectType.builtIn(VideoEffectType.vhs),
         ]);
         expect(find.bySemanticsLabel(addLabel), findsNothing);
+        expect(find.text(added), findsOneWidget);
 
         await tester.tap(find.bySemanticsLabel(removeLabel));
         await tester.pumpAndSettle();
         expect(shortcuts.state.favorites, isEmpty);
         expect(find.bySemanticsLabel(addLabel), findsOneWidget);
+        expect(find.text(removed), findsOneWidget);
+        expect(find.text(added), findsNothing);
       });
 
       testWidgets('is a full-size tap target on the left, across from the '

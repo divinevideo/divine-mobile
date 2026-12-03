@@ -2409,7 +2409,6 @@
   "videoEditorEffectCategoryOutro": "아웃트로",
   "videoEditorEffectCategoryFavorites": "즐겨찾기",
   "videoEditorEffectCategoryRecent": "최근 사용",
-  "videoEditorEffectFavoritesEmpty": "효과를 고르고 별을 탭하거나 효과를 길게 누르면 여기에 담겨요.",
   "videoEditorEffectAddToFavorites": "{effect} 즐겨찾기에 추가",
   "videoEditorEffectRemoveFromFavorites": "{effect} 즐겨찾기에서 삭제",
   "videoEditorEffectAddedToFavorites": "{effect} 즐겨찾기에 추가됨",

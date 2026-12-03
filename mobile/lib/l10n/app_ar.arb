@@ -2856,7 +2856,6 @@
   "videoEditorEffectCategoryOutro": "خاتمة",
   "videoEditorEffectCategoryFavorites": "المفضلة",
   "videoEditorEffectCategoryRecent": "المستخدمة مؤخرًا",
-  "videoEditorEffectFavoritesEmpty": "يمكن إضافة أي تأثير هنا باختياره ثم الضغط على النجمة، أو بالضغط عليه مطولًا.",
   "videoEditorEffectAddToFavorites": "إضافة {effect} إلى المفضلة",
   "videoEditorEffectRemoveFromFavorites": "إزالة {effect} من المفضلة",
   "videoEditorEffectAddedToFavorites": "تمت إضافة {effect} إلى المفضلة",

@@ -10223,10 +10223,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Скорошни';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Избери ефект и докосни звездата или задръж който и да е ефект, за да го запазиш тук.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Добави $effect към любими';
   }

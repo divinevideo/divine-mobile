@@ -10229,10 +10229,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Recentes';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Escolha um efeito e toque na estrela, ou segure qualquer efeito, para guardá-lo aqui.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Adicionar $effect aos favoritos';
   }

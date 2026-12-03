@@ -2228,7 +2228,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Favorites",
   "videoEditorEffectCategoryRecent": "Recent",
-  "videoEditorEffectFavoritesEmpty": "Pumili ng effect at i-tap ang star, o pindutin nang matagal ang kahit anong effect, para ma-save dito.",
   "videoEditorEffectAddToFavorites": "Idagdag ang {effect} sa favorites",
   "videoEditorEffectRemoveFromFavorites": "Tanggalin ang {effect} sa favorites",
   "videoEditorEffectAddedToFavorites": "Naidagdag ang {effect} sa favorites",

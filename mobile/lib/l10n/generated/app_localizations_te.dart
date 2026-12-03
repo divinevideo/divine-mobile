@@ -10399,10 +10399,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'ఇటీవలివి';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'ఎఫెక్ట్‌ను ఇక్కడ ఉంచుకోవడానికి, దాన్ని ఎంచుకుని నక్షత్రాన్ని ట్యాప్ చేయండి లేదా ఏదైనా ఎఫెక్ట్‌ను నొక్కి పట్టుకోండి.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '$effectను ఇష్టమైనవాటికి జోడించండి';
   }

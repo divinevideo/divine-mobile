@@ -10086,10 +10086,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Gần đây';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Chọn một hiệu ứng rồi chạm vào ngôi sao, hoặc nhấn giữ bất kỳ hiệu ứng nào, để lưu ở đây.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Thêm $effect vào yêu thích';
   }

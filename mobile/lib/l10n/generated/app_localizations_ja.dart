@@ -9656,10 +9656,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => '最近使ったもの';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'エフェクトを選んで星をタップするか、エフェクトを長押しすると、ここに追加されます。';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '$effectをお気に入りに追加';
   }

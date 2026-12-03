@@ -17,6 +17,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_snack_bar.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart'
     show videoEffectLabel;
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -209,7 +210,8 @@ class _SettingsButton extends StatelessWidget {
 }
 
 /// Stars the picked effect, so the effects picker shows it under Favorites,
-/// or takes it out of the favourites; only while an effect is picked.
+/// or takes it out of the favourites, with the feedback of
+/// [toggleFavoriteEffect]; only while an effect is picked.
 class _FavoriteButton extends StatelessWidget {
   const _FavoriteButton();
 
@@ -226,17 +228,15 @@ class _FavoriteButton extends StatelessWidget {
     final label = isFavorite
         ? context.l10n.videoEditorEffectRemoveFromFavorites(name)
         : context.l10n.videoEditorEffectAddToFavorites(name);
-    return DivineIconButton(
-      icon: isFavorite ? .starFill : .star,
-      type: isFavorite ? .primary : .secondary,
-      size: .small,
-      tooltip: label,
-      semanticLabel: label,
-      onPressed: () => runDetached(
-        context.read<EffectShortcutsCubit>().toggleFavorite(type),
-        'toggle a favourite effect',
-        logName: 'VideoEditorEffectsOverlayControls',
-        category: LogCategory.video,
+    return FavoritePop(
+      isFavorite: isFavorite,
+      child: DivineIconButton(
+        icon: isFavorite ? .starFill : .star,
+        type: isFavorite ? .primary : .secondary,
+        size: .small,
+        tooltip: label,
+        semanticLabel: label,
+        onPressed: () => toggleFavoriteEffect(context, type, label: name),
       ),
     );
   }

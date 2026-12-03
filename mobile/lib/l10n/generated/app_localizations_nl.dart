@@ -10183,10 +10183,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Recent';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Kies een effect en tik op de ster, of houd een effect ingedrukt, om het hier te bewaren.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '$effect toevoegen aan favorieten';
   }

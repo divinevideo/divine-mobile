@@ -10134,10 +10134,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'حالیہ';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'کوئی ایفیکٹ چنیں اور ستارے پر ٹیپ کریں، یا کسی بھی ایفیکٹ کو دبا کر رکھیں، تاکہ وہ یہاں محفوظ ہو جائے۔';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '$effect کو پسندیدہ میں شامل کریں';
   }

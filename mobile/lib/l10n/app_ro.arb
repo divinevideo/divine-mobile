@@ -2927,7 +2927,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Favorite",
   "videoEditorEffectCategoryRecent": "Recente",
-  "videoEditorEffectFavoritesEmpty": "Alege un efect și atinge steaua sau ține apăsat orice efect ca să-l păstrezi aici.",
   "videoEditorEffectAddToFavorites": "Adaugă {effect} la favorite",
   "videoEditorEffectRemoveFromFavorites": "Elimină {effect} din favorite",
   "videoEditorEffectAddedToFavorites": "{effect} a fost adăugat la favorite",

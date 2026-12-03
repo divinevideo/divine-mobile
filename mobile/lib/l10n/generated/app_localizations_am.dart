@@ -9907,10 +9907,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'የቅርብ ጊዜ';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'እዚህ ለማስቀመጥ ኢፌክት መርጠው ኮከቡን ይንኩ፣ ወይም ማንኛውንም ኢፌክት ተጭነው ይያዙ።';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return '$effectን ወደ ተወዳጆች ያክሉ';
   }

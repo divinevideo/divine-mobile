@@ -3169,7 +3169,6 @@
   "videoEditorEffectCategoryOutro": "Край",
   "videoEditorEffectCategoryFavorites": "Любими",
   "videoEditorEffectCategoryRecent": "Скорошни",
-  "videoEditorEffectFavoritesEmpty": "Избери ефект и докосни звездата или задръж който и да е ефект, за да го запазиш тук.",
   "videoEditorEffectAddToFavorites": "Добави {effect} към любими",
   "videoEditorEffectRemoveFromFavorites": "Премахни {effect} от любими",
   "videoEditorEffectAddedToFavorites": "{effect} е добавен към любими",

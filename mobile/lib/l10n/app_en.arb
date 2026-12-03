@@ -7870,10 +7870,6 @@
   "@videoEditorEffectCategoryRecent": {
     "description": "Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab."
   },
-  "videoEditorEffectFavoritesEmpty": "Pick an effect and tap the star, or press and hold any effect, to keep it here.",
-  "@videoEditorEffectFavoritesEmpty": {
-    "description": "Shown under the Favorites title of the video effects picker while the creator has no favourite effects: how to add one. The star is a button shown while an effect is picked."
-  },
   "videoEditorEffectAddToFavorites": "Add {effect} to favorites",
   "@videoEditorEffectAddToFavorites": {
     "description": "Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.",
@@ -7896,7 +7892,7 @@
   },
   "videoEditorEffectAddedToFavorites": "{effect} added to favorites",
   "@videoEditorEffectAddedToFavorites": {
-    "description": "Read out by screen readers after pressing and holding an effect's tile added it to the favourites of the video effects picker.",
+    "description": "Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -7906,7 +7902,7 @@
   },
   "videoEditorEffectRemovedFromFavorites": "{effect} removed from favorites",
   "@videoEditorEffectRemovedFromFavorites": {
-    "description": "Read out by screen readers after pressing and holding a favourite effect's tile took it out of the favourites of the video effects picker.",
+    "description": "Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.",
     "placeholders": {
       "effect": {
         "type": "String",

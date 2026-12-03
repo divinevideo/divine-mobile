@@ -10133,10 +10133,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectCategoryRecent => 'Senaste';
 
   @override
-  String get videoEditorEffectFavoritesEmpty =>
-      'Välj en effekt och tryck på stjärnan, eller håll in en effekt, för att spara den här.';
-
-  @override
   String videoEditorEffectAddToFavorites(String effect) {
     return 'Lägg till $effect i favoriter';
   }

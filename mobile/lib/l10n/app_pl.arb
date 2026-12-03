@@ -2927,7 +2927,6 @@
   "videoEditorEffectCategoryOutro": "Outro",
   "videoEditorEffectCategoryFavorites": "Ulubione",
   "videoEditorEffectCategoryRecent": "Ostatnie",
-  "videoEditorEffectFavoritesEmpty": "Wybierz efekt i dotknij gwiazdki albo przytrzymaj dowolny efekt, żeby go tu zachować.",
   "videoEditorEffectAddToFavorites": "Dodaj {effect} do ulubionych",
   "videoEditorEffectRemoveFromFavorites": "Usuń {effect} z ulubionych",
   "videoEditorEffectAddedToFavorites": "Dodano {effect} do ulubionych",

@@ -3559,7 +3559,6 @@
   "videoEditorEffectCategoryOutro": "መዝጊያ",
   "videoEditorEffectCategoryFavorites": "ተወዳጆች",
   "videoEditorEffectCategoryRecent": "የቅርብ ጊዜ",
-  "videoEditorEffectFavoritesEmpty": "እዚህ ለማስቀመጥ ኢፌክት መርጠው ኮከቡን ይንኩ፣ ወይም ማንኛውንም ኢፌክት ተጭነው ይያዙ።",
   "videoEditorEffectAddToFavorites": "{effect}ን ወደ ተወዳጆች ያክሉ",
   "videoEditorEffectRemoveFromFavorites": "{effect}ን ከተወዳጆች ያስወግዱ",
   "videoEditorEffectAddedToFavorites": "{effect} ወደ ተወዳጆች ታክሏል",
