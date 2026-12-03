@@ -17,8 +17,9 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 /// `layoutOffset`, causing follow-on paint and hit-test failures.
 ///
 /// Clamping prevents the out-of-range crash and preserves a non-null
-/// `layoutOffset`; a clamped child may temporarily share a column on that frame
-/// until subsequent positioning runs.
+/// `layoutOffset`. A clamped child can share a column with another child for as
+/// long as it stays live: a restored leading child keeps its clamped column
+/// until it is recycled.
 class SafeRenderSliverMasonryGrid extends RenderSliverMasonryGrid {
   /// Creates a guarded masonry sliver render object.
   SafeRenderSliverMasonryGrid({
