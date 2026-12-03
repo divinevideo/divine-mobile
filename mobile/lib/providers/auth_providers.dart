@@ -95,6 +95,7 @@ SecureKeycastStorage secureKeycastStorage(Ref ref) =>
 PendingVerificationService pendingVerificationService(Ref ref) =>
     PendingVerificationService(
       ref.watch(flutterSecureStorageProvider),
+      ref.watch(sharedPreferencesProvider),
       storageQueue: ref.watch(pendingVerificationStorageQueueProvider),
     );
 

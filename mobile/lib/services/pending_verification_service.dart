@@ -2,9 +2,11 @@
 // ABOUTME: Enables auto-login when app is cold-started via email verification deep link
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Data class representing pending email verification credentials
@@ -61,12 +63,20 @@ class PendingVerificationStorageQueue {
 /// instead of requiring the user to log in manually.
 class PendingVerificationService {
   PendingVerificationService(
-    this._storage, {
+    this._storage,
+    this._preferences, {
     PendingVerificationStorageQueue? storageQueue,
   }) : _storageQueue = storageQueue ?? PendingVerificationStorageQueue();
 
   final FlutterSecureStorage _storage;
+  final SharedPreferences _preferences;
   final PendingVerificationStorageQueue _storageQueue;
+
+  static const _committedSlotKey = 'pending_verification_committed_slot';
+  // Device-wide verification survives account-container replacement.
+  static const List<String> deviceScopedPrefsKeys = [_committedSlotKey];
+  static const _slotA = 'pending_verification_record_a';
+  static const _slotB = 'pending_verification_record_b';
 
   static const _keyDeviceCode = 'pending_verification_device_code';
   static const _keyVerifier = 'pending_verification_verifier';
@@ -81,8 +91,11 @@ class PendingVerificationService {
   /// Save pending verification data to secure storage.
   ///
   /// Call this after successful registration when email verification is required.
-  /// An activation-scoped save is discarded if that activation retires during
-  /// native writes. Callers must recheck the activation before navigating.
+  /// Writes an inactive slot first, leaving the committed record untouched.
+  /// Publication is the synchronous preferences-cache update after the native
+  /// write and the final activation check, with no suspension between them.
+  /// Later retirement does not revoke a completed publication: the record must
+  /// still survive a restart. Callers recheck activation before navigating.
   Future<void> save({
     required String deviceCode,
     required String verifier,
@@ -93,21 +106,26 @@ class PendingVerificationService {
     try {
       if (isCurrentActivation?.call() == false) return;
       final createdAt = DateTime.now().toIso8601String();
-      var retired = false;
-      try {
-        await Future.wait([
-          _storage.write(key: _keyDeviceCode, value: deviceCode),
-          _storage.write(key: _keyVerifier, value: verifier),
-          _storage.write(key: _keyEmail, value: email),
-          _storage.write(key: _keyCreatedAt, value: createdAt),
-          _storage.delete(key: _retiredInviteCodeKey),
-          _storage.write(key: _keyOwnerPublicKeyHex, value: ownerPublicKeyHex),
-        ]);
-      } finally {
-        retired = isCurrentActivation?.call() == false;
-        if (retired) await _deletePendingData();
+      final slot = _preferences.getString(_committedSlotKey) == _slotA
+          ? _slotB
+          : _slotA;
+      await _storage.write(
+        key: slot,
+        value: jsonEncode({
+          'deviceCode': deviceCode,
+          'verifier': verifier,
+          'email': email,
+          'createdAt': createdAt,
+          'ownerPublicKeyHex': ownerPublicKeyHex,
+        }),
+      );
+      if (isCurrentActivation?.call() == false) return;
+      // Only a non-secret slot name goes into preferences. The complete
+      // credential tuple is already durable before this commit point.
+      if (!await _preferences.setString(_committedSlotKey, slot)) {
+        throw StateError('Pending verification publication failed');
       }
-      if (retired) return;
+      await _removeRetiredInvite();
       Log.info(
         'Saved pending verification for ${redactEmailForLogs(email)}',
         name: 'PendingVerificationService',
@@ -129,22 +147,31 @@ class PendingVerificationService {
   /// or data has expired (after the 24h verify window).
   Future<PendingVerification?> load() => _storageQueue.run(() async {
     try {
-      final results = await Future.wait([
-        _storage.read(key: _keyDeviceCode),
-        _storage.read(key: _keyVerifier),
-        _storage.read(key: _keyEmail),
-        _storage.read(key: _keyCreatedAt),
-        _storage.read(key: _keyOwnerPublicKeyHex),
-      ]);
-
-      try {
-        await _storage.delete(key: _retiredInviteCodeKey);
-      } catch (e) {
-        Log.warning(
-          'Failed to remove retired pending-verification invite data: $e',
-          name: 'PendingVerificationService',
-          category: LogCategory.auth,
-        );
+      await _removeRetiredInvite();
+      final slot = _preferences.getString(_committedSlotKey);
+      if (slot != null && slot != _slotA && slot != _slotB) return null;
+      final List<String?> results;
+      if (slot == null) {
+        // Existing installs retain their original record until a new one
+        // commits or clear publishes the explicit empty marker.
+        results = await Future.wait([
+          _storage.read(key: _keyDeviceCode),
+          _storage.read(key: _keyVerifier),
+          _storage.read(key: _keyEmail),
+          _storage.read(key: _keyCreatedAt),
+          _storage.read(key: _keyOwnerPublicKeyHex),
+        ]);
+      } else {
+        final raw = await _storage.read(key: slot);
+        if (raw == null) return null;
+        final record = jsonDecode(raw) as Map<String, dynamic>;
+        results = [
+          record['deviceCode'] as String?,
+          record['verifier'] as String?,
+          record['email'] as String?,
+          record['createdAt'] as String?,
+          record['ownerPublicKeyHex'] as String?,
+        ];
       }
 
       final deviceCode = results[0];
@@ -193,7 +220,7 @@ class PendingVerificationService {
       return pending;
     } catch (e) {
       Log.error(
-        'Failed to load pending verification: $e',
+        'Failed to load pending verification (${e.runtimeType})',
         name: 'PendingVerificationService',
         category: LogCategory.auth,
       );
@@ -208,8 +235,22 @@ class PendingVerificationService {
   /// verify via email link later.
   Future<void> clear() => _storageQueue.run(_clearNow);
 
+  Future<void> _removeRetiredInvite() async {
+    try {
+      await _storage.delete(key: _retiredInviteCodeKey);
+    } catch (e) {
+      Log.warning(
+        'Failed to remove retired pending-verification invite data: $e',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
+    }
+  }
+
   Future<void> _deletePendingData() async {
     await Future.wait([
+      _storage.delete(key: _slotA),
+      _storage.delete(key: _slotB),
       _storage.delete(key: _keyDeviceCode),
       _storage.delete(key: _keyVerifier),
       _storage.delete(key: _keyEmail),
@@ -221,6 +262,9 @@ class PendingVerificationService {
 
   Future<void> _clearNow() async {
     try {
+      if (!await _preferences.setString(_committedSlotKey, 'none')) {
+        throw StateError('Pending verification clear publication failed');
+      }
       await _deletePendingData();
       Log.info(
         'Cleared pending verification',
@@ -237,13 +281,6 @@ class PendingVerificationService {
     }
   }
 
-  /// Check if there is pending verification data without loading it.
-  Future<bool> hasPending() => _storageQueue.run(() async {
-    try {
-      final deviceCode = await _storage.read(key: _keyDeviceCode);
-      return deviceCode != null;
-    } catch (e) {
-      return false;
-    }
-  });
+  /// Whether a complete, committed and unexpired verification can be restored.
+  Future<bool> hasPending() async => await load() != null;
 }
