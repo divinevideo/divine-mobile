@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:divine_desktop_video_editor/src/media_worker_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import 'helpers/fixtures.dart';
 
@@ -691,6 +692,7 @@ void main() {
         final subscription = client.progress.listen((event) {
           values.add(event.value);
         });
+        final logsBefore = LogCaptureService().getRecentLogs().length;
         final result = await client.execute(
           'render',
           {},
@@ -704,6 +706,16 @@ void main() {
         expect(result, 'committed');
         expect(values, [0.25, 1.0]);
         expect(cleanupErrors, hasLength(1));
+        final logged = LogCaptureService()
+            .getRecentLogs()
+            .sublist(logsBefore)
+            .where(
+              (entry) =>
+                  entry.name == 'divine_desktop_video_editor' &&
+                  entry.level == LogLevel.warning &&
+                  entry.message.contains('cleanup failed after 3 attempts'),
+            );
+        expect(logged, isNotEmpty);
       },
     );
 

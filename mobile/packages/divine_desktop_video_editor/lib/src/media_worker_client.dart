@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer' as developer;
 import 'dart:io';
+
+import 'package:unified_logger/unified_logger.dart';
 
 /// An installed media helper and its fixed launch configuration.
 class MediaWorkerCommand {
@@ -289,11 +290,11 @@ class MediaWorkerClient {
         return;
       } on FileSystemException catch (error, stackTrace) {
         if (attempt == 2) {
-          developer.log(
+          Log.warning(
             'Desktop media temporary directory cleanup failed after 3 '
             'attempts: ${error.message}',
             name: 'divine_desktop_video_editor',
-            level: 900,
+            category: LogCategory.video,
             error: error.osError,
             stackTrace: stackTrace,
           );

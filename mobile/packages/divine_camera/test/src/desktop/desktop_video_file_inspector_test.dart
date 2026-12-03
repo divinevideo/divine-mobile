@@ -129,6 +129,45 @@ void main() {
       },
     );
 
+    test(
+      'still sanitizes decoder error log if capture file is deleted mid-read',
+      () async {
+        final logsBefore = LogCaptureService().getRecentLogs().length;
+        native.deferMetadata = true;
+        final reading = inspector.inspect(file.path);
+        final rejected = expectLater(
+          reading,
+          throwsA(
+            isA<CameraException>().having(
+              (error) => error.code,
+              'code',
+              'inspection_failed',
+            ),
+          ),
+        );
+        await native.openEntered.future;
+        await file.delete();
+        native.emitDecoderMessage(
+          'Failed to open ${file.path}: missing codec vp9',
+        );
+        await rejected;
+
+        final newLogs = LogCaptureService().getRecentLogs().sublist(logsBefore);
+        final matching = newLogs.where(
+          (entry) =>
+              entry.name == 'divine_camera' &&
+              entry.level == LogLevel.warning &&
+              entry.message.contains('missing codec vp9'),
+        );
+        expect(matching, isNotEmpty);
+        final logged = matching.last.message;
+        expect(logged, isNot(contains(directory.path)));
+        expect(logged, isNot(contains(file.path)));
+        expect(logged, isNot(contains('take.mp4')));
+        expect(native.disposedByOwner, isTrue);
+      },
+    );
+
     test('waits past placeholder and incomplete video tracks', () async {
       native.deferMetadata = true;
       final reading = inspector.inspect(file.path);

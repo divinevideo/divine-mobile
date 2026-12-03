@@ -67,6 +67,15 @@ def main():
                    str(sdk / 'bin/cache/flutter_tools.snapshot')]
     with tempfile.TemporaryDirectory(prefix='divine-plugin-native-') as temporary:
         root = Path(temporary)
+        for dependency in ['unified_logger', 'logging_types']:
+            dep_source = PACKAGE.parent / dependency
+            dep_target = root / dependency
+            shutil.copytree(dep_source / 'lib', dep_target / 'lib')
+            (dep_target / 'pubspec.yaml').write_text(
+                (dep_source / 'pubspec.yaml').read_text(encoding='utf-8')
+                .replace('resolution: workspace\n', ''),
+                encoding='utf-8',
+            )
         plugin = root / 'plugin'
         plugin.mkdir()
         for name in ['lib', 'native', 'linux', 'windows']:
@@ -74,7 +83,7 @@ def main():
             if source.exists():
                 shutil.copytree(source, plugin / name)
         # Resolve this isolated build outside the app's larger pub workspace.
-        (plugin / 'pubspec.yaml').write_text((PACKAGE / 'pubspec.yaml').read_text()
+        (plugin / 'pubspec.yaml').write_text((PACKAGE / 'pubspec.yaml').read_text(encoding='utf-8')
             .replace('resolution: workspace\n', ''), encoding='utf-8')
         if args.worker:
             shutil.copytree(PACKAGE / 'test', plugin / 'test')
