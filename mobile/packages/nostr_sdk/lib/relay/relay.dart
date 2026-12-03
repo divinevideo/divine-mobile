@@ -314,8 +314,10 @@ abstract class Relay {
           skipReconnect: true,
         );
         if (!result) {
-          if (eventId != null) takeSentFrame(eventId);
-          pendingMessages.add(message);
+          final reclaimed = eventId == null || takeSentFrame(eventId) != null;
+          if (reclaimed && !_hasPendingAuthedEvent(eventId)) {
+            pendingMessages.add(message);
+          }
           log("message send fail onConnected");
         } else {
           log(
@@ -323,8 +325,10 @@ abstract class Relay {
           );
         }
       } catch (e) {
-        if (eventId != null) takeSentFrame(eventId);
-        pendingMessages.add(message);
+        final reclaimed = eventId == null || takeSentFrame(eventId) != null;
+        if (reclaimed && !_hasPendingAuthedEvent(eventId)) {
+          pendingMessages.add(message);
+        }
         log("message send exception onConnected");
         log('$e');
       }
@@ -333,6 +337,10 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - replay complete, remaining pending messages=${pendingMessages.length}',
     );
   }
+
+  bool _hasPendingAuthedEvent(String? eventId) =>
+      eventId != null &&
+      pendingAuthedMessages.any((frame) => _extractEventId(frame) == eventId);
 
   bool _isReqNaming(List<dynamic> message, Set<String> ids) =>
       message.length > 1 && message[0] == 'REQ' && ids.contains(message[1]);

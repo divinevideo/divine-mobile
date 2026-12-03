@@ -1180,6 +1180,33 @@ class RelayPool {
           remaining.add(frame);
           return true;
         });
+        final priorSentIds = <String>{};
+        void restoreTail(List<List<dynamic>> tail) {
+          if (!identical(_relays[relay.url], relay) ||
+              relay.relayStatus.authed ||
+              _authRejected.contains(relay.url)) {
+            return;
+          }
+          final existingIds = <String>{
+            for (final frame in relay.pendingAuthedMessages)
+              if (_eventIdFromFrame(frame) case final id?) id,
+          };
+          final toRestore = <List<dynamic>>[];
+          for (final frame in tail) {
+            final id = _eventIdFromFrame(frame);
+            if (id != null && !existingIds.add(id)) continue;
+            toRestore.add(frame);
+          }
+          if (toRestore.isEmpty) return;
+          var insertAt = 0;
+          while (insertAt < relay.pendingAuthedMessages.length) {
+            final id = _eventIdFromFrame(relay.pendingAuthedMessages[insertAt]);
+            if (id == null || !priorSentIds.contains(id)) break;
+            insertAt++;
+          }
+          relay.pendingAuthedMessages.insertAll(insertAt, toRestore);
+        }
+
         _authProbeSendsInFlight.add(relay);
         try {
           for (var i = 0; i < remaining.length; i++) {
@@ -1187,15 +1214,11 @@ class RelayPool {
             if (_closed ||
                 !identical(_relays[relay.url], relay) ||
                 relay.relayStatus.connected != ClientConnected.connected) {
-              if (identical(_relays[relay.url], relay) &&
-                  !relay.relayStatus.authed &&
-                  !_authRejected.contains(relay.url)) {
-                relay.pendingAuthedMessages.insertAll(0, remaining.sublist(i));
-              }
+              restoreTail(remaining.sublist(i));
               break;
             }
             if (relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) {
-              relay.pendingAuthedMessages.insertAll(0, remaining.sublist(i));
+              restoreTail(remaining.sublist(i));
               break;
             }
             final eventId = _eventIdFromFrame(frame);
@@ -1220,17 +1243,30 @@ class RelayPool {
               );
             }
             if (!sent) {
-              if (eventId != null) relay.takeSentFrame(eventId);
-              if (identical(_relays[relay.url], relay) &&
-                  !relay.relayStatus.authed &&
-                  !_authRejected.contains(relay.url)) {
-                relay.pendingAuthedMessages.insertAll(0, remaining.sublist(i));
+              final reclaimed =
+                  eventId == null || relay.takeSentFrame(eventId) != null;
+              if (!reclaimed) {
+                priorSentIds.add(eventId);
               }
+              restoreTail(remaining.sublist(reclaimed ? i : i + 1));
               break;
             }
+            if (eventId != null) priorSentIds.add(eventId);
           }
         } finally {
           _authProbeSendsInFlight.remove(relay);
+        }
+        if (identical(_relays[relay.url], relay) &&
+            relay.relayStatus.writeAccess &&
+            relay.relayStatus.connected == ClientConnected.connected &&
+            !relay.relayStatus.alwaysAuth &&
+            !relay.relayStatus.authed &&
+            !_authRejected.contains(relay.url) &&
+            relay.pendingAuthedMessages.any(
+              (frame) => frame.firstOrNull == 'EVENT',
+            )) {
+          unawaited(_probePendingAuthedPublish(relay));
+          return;
         }
       }
     }
@@ -1293,6 +1329,7 @@ class RelayPool {
     } finally {
       if (sent &&
           identical(_relays[relay.url], relay) &&
+          relay.relayStatus.writeAccess &&
           relay.relayStatus.connected == ClientConnected.connected &&
           !relay.relayStatus.authed &&
           !relay.relayStatus.alwaysAuth &&
@@ -1308,8 +1345,16 @@ class RelayPool {
           advanceNext = true;
         }
       } else if (!sent) {
-        if (probeId != null) relay.takeSentFrame(probeId);
-        if (identical(_relays[relay.url], relay) &&
+        final reclaimed =
+            probeId == null || relay.takeSentFrame(probeId) != null;
+        final alreadyQueued =
+            probeId != null &&
+            relay.pendingAuthedMessages.any(
+              (frame) => _eventIdFromFrame(frame) == probeId,
+            );
+        if (reclaimed &&
+            !alreadyQueued &&
+            identical(_relays[relay.url], relay) &&
             !relay.relayStatus.authed &&
             !_authRejected.contains(relay.url)) {
           final restoreIndex = probeIndex <= relay.pendingAuthedMessages.length
@@ -2352,6 +2397,8 @@ class RelayPool {
       // fresh connection re-challenges from scratch. Carrying either marker
       // across a transition would let a relay that swallowed our AUTH event
       // read as "handshake outstanding" for the rest of the session.
+      _backgroundPendingAuthDeadlines.remove(relay);
+      _backgroundAuthDrains.remove(relay)?.cancel();
       _authHandshakeStartedAt.remove(relay.url);
       _authChallenge.remove(relay.url);
       _authGateClosed.remove(relay.url);
@@ -3552,6 +3599,8 @@ class RelayPool {
         _authChallenge[relay.url] = challenge;
         relay.relayStatus.alwaysAuth = true;
         _cancelAuthProbeTimer(relay);
+        _backgroundPendingAuthDeadlines.remove(relay);
+        _backgroundAuthDrains.remove(relay)?.cancel();
         // Marks the handshake outstanding before the async signing below, so
         // queries parked behind this gate keep waiting instead of reading the
         // signing gap as "nothing is coming". See [_canStillSettleQuery].
@@ -4425,7 +4474,8 @@ class RelayPool {
         // pendingAuthedMessages instead of queueing them into pendingMessages.
         final hasCarriedAuthWork =
             relay.pendingAuthedMessages.isNotEmpty ||
-            _authProbeSendsInFlight.contains(relay);
+            _authProbeSendsInFlight.contains(relay) ||
+            _authProbeTimers.containsKey(relay);
         final parkBehindPendingAuth =
             deadline == null && !relay.relayStatus.authed && hasCarriedAuthWork;
         if ((relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) ||
@@ -5044,6 +5094,9 @@ class RelayPool {
     }
     if (identical(_relays[relay.url], relay)) {
       _removeBackgroundDrain(relay);
+      if (relay.pendingAuthedMessages.isEmpty && authStarted == null) {
+        relay.drainSentFramesForAuthRetry();
+      }
       if (_suspendedRelayUrls.add(relay.url)) unawaited(relay.disconnect());
     } else if (identical(_tempRelays[relay.url], relay) &&
         !relay.hasSubscription()) {

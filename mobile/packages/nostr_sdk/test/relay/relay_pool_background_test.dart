@@ -912,6 +912,111 @@ void main() {
       expect(relay.pendingAuthedMessages, isEmpty);
     });
 
+    test(
+      'does not duplicate a carried probe when the socket disconnects mid-send',
+      () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        final relay = _ControlledProbeRelay(
+          url,
+          factory,
+          pauseFirstEventSend: true,
+        );
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          (_) => relay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool;
+        final firstId = '1' * 64;
+        final secondId = '2' * 64;
+        relay.pendingAuthedMessages.addAll([
+          [
+            'EVENT',
+            {'id': firstId},
+          ],
+          [
+            'EVENT',
+            {'id': secondId},
+          ],
+        ]);
+
+        expect(await pool.add(relay, autoSubscribe: true), isTrue);
+        await relay.firstEventSendStarted.future;
+
+        // Socket drops while await relay.send(firstId) is still suspended;
+        // _prependRetainedAuthFrames moves firstId back to pendingAuthedMessages.
+        await relay.disconnect();
+        await pumpEventQueue();
+        expect(relay.hasSentFramesForAuthRetry, isFalse);
+
+        // Now the in-flight send resolves false; it must NOT re-insert a
+        // duplicate copy of firstId.
+        relay.firstEventSendResult.complete(false);
+        await pumpEventQueue();
+
+        expect(
+          relay.pendingAuthedMessages
+              .map((frame) => (frame[1] as Map<String, dynamic>)['id'])
+              .toList(),
+          [firstId, secondId],
+        );
+        expect(relay.hasSentFramesForAuthRetry, isFalse);
+      },
+    );
+
+    test(
+      'resets the pending-AUTH drain deadline across an in-place reconnect',
+      () async {
+        const url = 'wss://spare.example.com';
+        final factory = FakeWebSocketChannelFactory();
+        RelayBase makeRelay(String url) =>
+            RelayBase(url, RelayStatus(url), channelFactory: factory);
+        final nostr = Nostr(
+          LocalNostrSigner('01'.padLeft(64, '0')),
+          [],
+          makeRelay,
+        );
+        addTearDown(nostr.close);
+        final pool = nostr.relayPool
+          ..authProbeWindow = const Duration(milliseconds: 80);
+        final relay = makeRelay(url);
+        expect(await pool.add(relay), isTrue);
+        await pumpEventQueue();
+        relay.relayStatus.alwaysAuth = true;
+        relay.pendingAuthedMessages.add([
+          'EVENT',
+          {'id': 'a' * 64},
+        ]);
+
+        final channel = factory.lastChannel!;
+        pool.suspendIdleConnections(retainUrls: {});
+        expect(channel.isClosed, isFalse);
+
+        // Wait past half of the first authProbeWindow, then simulate an
+        // in-place connection transition so the stale deadline and timer reset.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        relay.relayStatusCallback?.call();
+        await pumpEventQueue();
+
+        // Past the original 80ms deadline, the reconnected socket is NOT
+        // closed immediately by the stale timer.
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(channel.isClosed, isFalse);
+        expect(pool.isConnectionSuspended(url), isFalse);
+
+        // A fresh drain cycle on the new socket still settles cleanly after a
+        // full authProbeWindow.
+        final drained = pool.connectionStatusChanges.firstWhere(
+          pool.isConnectionSuspended,
+        );
+        channel.simulateMessage(jsonEncode(['NOTICE', 'check']));
+        expect(await drained, url);
+        expect(channel.isClosed, isTrue);
+      },
+    );
+
     for (final requiresAuth in [false, true]) {
       test('skips a suspended socket on no-deadline fan-out '
           '(alwaysAuth: $requiresAuth)', () async {
