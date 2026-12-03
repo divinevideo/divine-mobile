@@ -166,6 +166,79 @@ final class WebKitContentControllerIntegrationTests: XCTestCase {
   }
 }
 
+/// The held exposure, focus and white balance locks wait until a newly
+/// configured camera has metered. A frame of the previous camera arriving
+/// during a rapid change must never settle the new one, or its locks would
+/// hold the values it started with (#11722).
+final class MeteringSettleGateTests: XCTestCase {
+  private var gate = MeteringSettleGate(minFrames: 3, maxFrames: 60)
+
+  override func setUp() {
+    super.setUp()
+    gate = MeteringSettleGate(minFrames: 3, maxFrames: 60)
+  }
+
+  /// Feeds `count` frames and returns the last ticket issued.
+  private func frames(_ count: Int, device: String = "wide", adjusting: Bool = false) -> Int? {
+    var ticket: Int?
+    for _ in 0..<count {
+      ticket = gate.onFrame(deviceID: device, isAdjusting: adjusting) ?? ticket
+    }
+    return ticket
+  }
+
+  func testIsSettledBeforeAnyBind() {
+    XCTAssertTrue(gate.isSettled)
+  }
+
+  func testSettledFramesSettleTheBindOnceTheFirstFramesPassed() throws {
+    gate.bind(deviceID: "wide")
+
+    XCTAssertNil(frames(2))
+    let ticket = try XCTUnwrap(frames(1))
+
+    XCTAssertTrue(gate.settle(ticket))
+    XCTAssertTrue(gate.isSettled)
+  }
+
+  func testAdjustingFramesSettleOnlyAfterTheMaximum() {
+    gate.bind(deviceID: "wide")
+
+    XCTAssertNil(frames(59, adjusting: true))
+
+    XCTAssertNotNil(frames(1, adjusting: true))
+  }
+
+  func testATicketForAnEarlierBindDoesNotSettleARapidRebind() throws {
+    gate.bind(deviceID: "wide")
+    let oldTicket = try XCTUnwrap(frames(3))
+
+    gate.bind(deviceID: "front")
+
+    XCTAssertFalse(gate.settle(oldTicket))
+    XCTAssertFalse(gate.isSettled)
+  }
+
+  func testALateFrameOfThePreviousDeviceDoesNotAdvanceTheNewBind() throws {
+    gate.bind(deviceID: "wide")
+    _ = frames(2)
+    gate.bind(deviceID: "front")
+
+    XCTAssertNil(frames(5, device: "wide"), "the old device's frames keep arriving")
+
+    XCTAssertNil(frames(2, device: "front"))
+    let ticket = try XCTUnwrap(frames(1, device: "front"))
+    XCTAssertTrue(gate.settle(ticket))
+  }
+
+  func testATicketIsIssuedOncePerBind() {
+    gate.bind(deviceID: "wide")
+    XCTAssertNotNil(frames(3))
+
+    XCTAssertNil(frames(5))
+  }
+}
+
 /// Native coverage for the divine_camera foreground-scoping state machine that
 /// fixes #6090 (a "Recording" media control lingering on the Lock Screen after
 /// the app was backgrounded with the camera open).
