@@ -112,7 +112,8 @@ class SoundReusePublicationException implements Exception {
 }
 
 /// Exception thrown when the new series a post was to go out in was not
-/// confirmed as created on this device (#8105).
+/// confirmed as created on this device, or the editor closed while it was
+/// being created (#8105).
 ///
 /// The video was not uploaded or published. A relay may still hold the
 /// series, when this device could not save it or the relay answered too late,
