@@ -1,0 +1,378 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
+
+class _MockDraftStorageService extends Mock implements DraftStorageService {}
+
+final _series = ExistingVideoSeries('30005:${'a' * 64}:hikes', name: 'Hikes');
+
+DivineVideoClip _clip(String id, Duration duration) => DivineVideoClip(
+  id: id,
+  video: EditorVideo.file('/tmp/$id.mp4'),
+  duration: duration,
+  recordedAt: DateTime(2025),
+  originalAspectRatio: 9 / 16,
+  targetAspectRatio: .vertical,
+);
+
+/// A 20 s recording: four parts, the last 1.1 s long.
+DivineVideoDraft _seriesDraft({
+  Duration? thumbnailTimestamp,
+  Map<int, VideoSeriesPartDetails> seriesParts = const {},
+  int seriesPartsPublished = 0,
+  bool rendered = true,
+}) => DivineVideoDraft(
+  id: 'publish_1',
+  clips: [_clip('clip_1', const Duration(seconds: 20))],
+  title: 'Summit day',
+  description: 'The whole climb',
+  hashtags: const {},
+  selectedApproach: 'camera',
+  createdAt: DateTime(2025),
+  lastModified: DateTime(2025),
+  publishStatus: PublishStatus.publishing,
+  publishAttempts: 1,
+  sourceDraftId: 'draft_1',
+  customThumbnailPath: '/tmp/cover.jpg',
+  thumbnailTimestamp: thumbnailTimestamp,
+  finalRenderedClip: rendered
+      ? _clip('render', const Duration(seconds: 20))
+      : null,
+  seriesSelection: _series,
+  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+  seriesParts: seriesParts,
+  seriesPartsPublished: seriesPartsPublished,
+);
+
+const _windows = [
+  VideoSeriesPartWindow(
+    start: Duration.zero,
+    end: Duration(milliseconds: 6300),
+  ),
+  VideoSeriesPartWindow(
+    start: Duration(milliseconds: 6300),
+    end: Duration(milliseconds: 12600),
+  ),
+];
+
+SeriesPartVideo _video(String partId, {String? proof}) => (
+  clip: _clip(partId, const Duration(milliseconds: 6300)),
+  proofManifestJson: proof,
+);
+
+void main() {
+  group('seriesPartDraftId', () {
+    test('numbers the parts from one after the series draft', () {
+      expect(seriesPartDraftId('publish_1', 0), 'publish_1_part1');
+      expect(seriesPartDraftId('publish_1', 9), 'publish_1_part10');
+    });
+  });
+
+  group('isSeriesPartDraft', () {
+    test('recognizes the draft of a part of its series', () {
+      final part = _seriesDraft().copyWith(
+        id: seriesPartDraftId('publish_1', 2),
+        sourceDraftId: 'publish_1',
+      );
+
+      expect(isSeriesPartDraft(part), isTrue);
+    });
+
+    test('rejects a post of its own', () {
+      expect(isSeriesPartDraft(_seriesDraft()), isFalse);
+      expect(
+        isSeriesPartDraft(
+          _seriesDraft().copyWith(id: 'publish_1_partly', sourceDraftId: 'x'),
+        ),
+        isFalse,
+      );
+      expect(
+        isSeriesPartDraft(
+          _seriesDraft().copyWith(
+            id: 'publish_1_part2',
+            sourceDraftId: 'publish_9',
+          ),
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('seriesPartDraft', () {
+    test('posts the first part as the post itself', () {
+      final series = _seriesDraft(
+        thumbnailTimestamp: const Duration(milliseconds: 2000),
+      );
+
+      final part = seriesPartDraft(
+        series,
+        index: 0,
+        window: _windows[0],
+        video: _video('publish_1_part1', proof: '{"videoHash":"a"}'),
+      );
+
+      expect(part.id, 'publish_1_part1');
+      expect(part.title, 'Summit day');
+      expect(part.description, 'The whole climb');
+      expect(part.thumbnailTimestamp, const Duration(milliseconds: 2000));
+      expect(part.customThumbnailPath, '/tmp/cover.jpg');
+      expect(part.finalRenderedClip?.id, 'publish_1_part1');
+      expect(part.proofManifestJson, '{"videoHash":"a"}');
+      expect(part.seriesSelection, _series);
+      expect(part.sourceDraftId, 'publish_1');
+      expect(part.postsAsSeries, isFalse);
+      expect(part.hasStaleFinalRender, isFalse);
+    });
+
+    test('gives a later part its own text and a cover in its own video', () {
+      final series = _seriesDraft(
+        seriesParts: const {
+          1: VideoSeriesPartDetails(
+            title: 'The ridge',
+            description: 'Wind picks up',
+            coverTimestamp: Duration(milliseconds: 9000),
+          ),
+        },
+      );
+
+      final part = seriesPartDraft(
+        series,
+        index: 1,
+        window: _windows[1],
+        video: _video('publish_1_part2'),
+      );
+
+      expect(part.title, 'The ridge');
+      expect(part.description, 'Wind picks up');
+      expect(part.thumbnailTimestamp, const Duration(milliseconds: 2700));
+      expect(part.customThumbnailPath, isNull);
+      expect(part.proofManifestJson, isNull);
+    });
+
+    test("falls back to the first part's text and a default cover", () {
+      final series = _seriesDraft(
+        seriesParts: const {1: VideoSeriesPartDetails()},
+      );
+
+      final part = seriesPartDraft(
+        series,
+        index: 1,
+        window: _windows[1],
+        video: _video('publish_1_part2'),
+      );
+
+      expect(part.title, 'Summit day');
+      expect(part.description, 'The whole climb');
+      expect(
+        part.thumbnailTimestamp,
+        _windows[1].defaultCoverTimestamp - _windows[1].start,
+      );
+    });
+  });
+
+  group(SeriesPartsPublish, () {
+    late _MockDraftStorageService drafts;
+    late List<(VideoSeriesPartWindow, String)> cuts;
+
+    setUpAll(() => registerFallbackValue(_seriesDraft()));
+
+    setUp(() {
+      drafts = _MockDraftStorageService();
+      cuts = [];
+      when(
+        () => drafts.isDraftOwnedByAnotherAccount(any()),
+      ).thenAnswer((_) async => false);
+      when(() => drafts.getDraftById(any())).thenAnswer((_) async => null);
+      when(() => drafts.saveDraft(any())).thenAnswer((_) async {});
+      when(() => drafts.deleteDraft(any())).thenAnswer((_) async {});
+    });
+
+    SeriesPartsPublish publisher() => SeriesPartsPublish(
+      drafts: drafts,
+      cut: (series, window, partId) async {
+        cuts.add((window, partId));
+        return _video(partId);
+      },
+    );
+
+    group('publish', () {
+      test('publishes every part in order, each in its own video', () async {
+        final published = <DivineVideoDraft>[];
+
+        final result = await publisher().publish(_seriesDraft(), (part) async {
+          published.add(part);
+          return PublishSuccess(stableId: part.id);
+        });
+
+        expect(published.map((part) => part.id), [
+          'publish_1_part1',
+          'publish_1_part2',
+          'publish_1_part3',
+          'publish_1_part4',
+        ]);
+        expect(cuts.map((cut) => cut.$1), [
+          ..._windows,
+          const VideoSeriesPartWindow(
+            start: Duration(milliseconds: 12600),
+            end: Duration(milliseconds: 18900),
+          ),
+          const VideoSeriesPartWindow(
+            start: Duration(milliseconds: 18900),
+            end: Duration(seconds: 20),
+          ),
+        ]);
+        expect(
+          published.map((part) => part.finalRenderedClip?.id),
+          published.map((part) => part.id),
+        );
+        expect(result, const PublishSuccess(stableId: 'publish_1_part1'));
+        for (final part in published) {
+          verify(() => drafts.deleteDraft(part.id)).called(1);
+        }
+      });
+
+      test('counts each part out as soon as it is published', () async {
+        await publisher().publish(
+          _seriesDraft(),
+          (part) async => const PublishSuccess(),
+        );
+
+        final saved = verify(() => drafts.saveDraft(captureAny())).captured;
+        expect(
+          saved.map(
+            (draft) => (draft as DivineVideoDraft).seriesPartsPublished,
+          ),
+          [1, 2, 3, 4],
+        );
+      });
+
+      test('stops at a failed part, keeping the parts before it', () async {
+        final published = <String>[];
+
+        final result = await publisher().publish(_seriesDraft(), (part) async {
+          published.add(part.id);
+          return part.id == 'publish_1_part2'
+              ? const PublishError(PublishErrorKind.serverUnreachable)
+              : const PublishSuccess();
+        });
+
+        expect(result, const PublishError(PublishErrorKind.serverUnreachable));
+        expect(published, ['publish_1_part1', 'publish_1_part2']);
+        final saved = verify(() => drafts.saveDraft(captureAny())).captured;
+        expect(saved.map((d) => (d as DivineVideoDraft).seriesPartsPublished), [
+          1,
+        ]);
+        verify(() => drafts.deleteDraft('publish_1_part2')).called(1);
+      });
+
+      test('goes on after the parts the saved draft counts as out', () async {
+        when(
+          () => drafts.getDraftById('publish_1'),
+        ).thenAnswer((_) async => _seriesDraft(seriesPartsPublished: 2));
+        final published = <String>[];
+
+        await publisher().publish(_seriesDraft(), (part) async {
+          published.add(part.id);
+          return const PublishSuccess();
+        });
+
+        expect(published, ['publish_1_part3', 'publish_1_part4']);
+      });
+
+      test("reports a part's progress as its share of the series", () async {
+        final series = publisher();
+        final shown = <({String draftId, double progress})>[];
+
+        await series.publish(_seriesDraft(), (part) async {
+          shown.add(series.progressOf(part.id, 0.5));
+          return const PublishSuccess();
+        });
+
+        expect(shown.map((p) => p.draftId).toSet(), {'publish_1'});
+        expect(shown.map((p) => p.progress), [0.125, 0.375, 0.625, 0.875]);
+        expect(
+          series.progressOf('publish_1_part1', 0.5),
+          (draftId: 'publish_1_part1', progress: 0.5),
+        );
+      });
+
+      test('refuses a series draft of another account', () async {
+        when(
+          () => drafts.isDraftOwnedByAnotherAccount('publish_1'),
+        ).thenAnswer((_) async => true);
+
+        final result = await publisher().publish(
+          _seriesDraft(),
+          (part) async => fail('published ${part.id}'),
+        );
+
+        expect(result, const PublishError(PublishErrorKind.accountChanged));
+        expect(cuts, isEmpty);
+      });
+
+      test('fails a series without a render or a way to cut it', () async {
+        final withoutRender = await publisher().publish(
+          _seriesDraft(rendered: false),
+          (part) async => fail('published ${part.id}'),
+        );
+        final withoutCutter = await SeriesPartsPublish(drafts: drafts).publish(
+          _seriesDraft(),
+          (part) async => fail('published ${part.id}'),
+        );
+
+        expect(withoutRender, const PublishError(PublishErrorKind.generic));
+        expect(withoutCutter, const PublishError(PublishErrorKind.generic));
+      });
+
+      test('tells a cut that ran out of storage apart', () async {
+        final result =
+            await SeriesPartsPublish(
+              drafts: drafts,
+              cut: (_, _, _) async => throw const VideoRenderFailedException(
+                VideoRenderFailureReason.insufficientStorage,
+              ),
+            ).publish(
+              _seriesDraft(),
+              (part) async => fail('published ${part.id}'),
+            );
+
+        expect(result, const PublishError(PublishErrorKind.lowStorage));
+        verifyNever(() => drafts.saveDraft(any()));
+      });
+
+      test('deletes the cut file of a part that saved no draft', () async {
+        final dir = await Directory.systemTemp.createTemp('series_part');
+        addTearDown(() => dir.delete(recursive: true));
+        final cutFile = File('${dir.path}/publish_1_part1.mp4')
+          ..writeAsStringSync('video');
+
+        await SeriesPartsPublish(
+          drafts: drafts,
+          cut: (_, _, partId) async => (
+            clip: _clip(partId, const Duration(seconds: 6)).copyWith(
+              video: EditorVideo.file(cutFile.path),
+            ),
+            proofManifestJson: null,
+          ),
+        ).publish(
+          _seriesDraft(),
+          (part) async => const PublishError(PublishErrorKind.accountChanged),
+        );
+
+        expect(cutFile.existsSync(), isFalse);
+      });
+    });
+  });
+}
