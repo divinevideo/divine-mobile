@@ -1803,6 +1803,8 @@ class CameraController: NSObject {
         // A single-lens camera reports `.unsupported`, and setting a
         // behavior on it raises an Objective-C exception.
         guard device.primaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
+        // Also when locking fails: the log then shows the switches it let through.
+        observeActiveLens(of: device)
         do {
             try device.lockForConfiguration()
             device.setPrimaryConstituentDeviceSwitchingBehavior(
@@ -1818,7 +1820,6 @@ class CameraController: NSObject {
             return
         }
         DivineCameraLog.shared.debug("Lens switching restricted to zoom changes", name: "DivineCamera.Lens")
-        observeActiveLens(of: device)
     }
 
     /// Logs every lens change of a multi-lens camera, so a report of the
