@@ -296,14 +296,17 @@ void main() {
     });
 
     group('getMyFollowerCount', () {
-      test('asks no source for a count '
-          'while the owner key is not cached yet', () async {
-        stubOwnerKeyNotYetCached();
+      test(
+        'returns zero without querying when the signer has no key',
+        () async {
+          stubOwnerKeyNotYetCached();
 
-        await repository.getMyFollowerCount();
+          final count = await repository.getMyFollowerCount();
 
-        expect(repository.followerCountRequests, isEmpty);
-      });
+          expect(count, isZero);
+          expect(repository.followerCountRequests, isEmpty);
+        },
+      );
     });
 
     group('streamMyFollowers', () {
