@@ -40,7 +40,10 @@ class VideoEditorEffectsOverlayControls extends StatelessWidget {
     );
     return BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
       listenWhen: (previous, current) =>
-          current.isEditing && previous.selectedType != current.selectedType,
+          current.isEditing &&
+          (previous.selectedType != current.selectedType ||
+              ((current.selectedType?.isIntroOutro ?? false) &&
+                  previous.settingValues != current.settingValues)),
       listener: _showIntroOutro,
       child: Stack(
         fit: .expand,
@@ -93,6 +96,11 @@ class VideoEditorEffectsOverlayControls extends StatelessWidget {
   /// Moves the playhead to where a picked intro or outro plays, which may be
   /// seconds away from it; see
   /// [VideoEditorEffectsState.introOutroPreviewPosition].
+  ///
+  /// It moves there when the intro or outro is picked, and again once its
+  /// slider is let go or one of its settings changes, so the change shows
+  /// right away rather than when the video next loops round to it. Dragging
+  /// the slider leaves the playhead alone.
   static void _showIntroOutro(
     BuildContext context,
     VideoEditorEffectsState state,
@@ -223,6 +231,10 @@ class _IntensitySlider extends StatelessWidget {
             null => null,
           },
           onChanged: context.read<VideoEditorEffectsCubit>().setIntensity,
+          onChangeEnd: (_) => VideoEditorEffectsOverlayControls._showIntroOutro(
+            context,
+            context.read<VideoEditorEffectsCubit>().state,
+          ),
         ),
       ),
     );
