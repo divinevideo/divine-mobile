@@ -8,6 +8,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 const _testPubkey =
     'abc123def456789012345678901234567890123456789012345678901234abcd';
@@ -309,6 +310,25 @@ void main() {
           ..['series'] = {'coordinate': 'not-an-address'};
 
         expect(DivineVideoDraft.fromJson(json, '/tmp').seriesSelection, isNull);
+      });
+
+      test('logs a damaged series it reads as none', () async {
+        final logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+        addTearDown(logCapture.clearAllLogs);
+        final draft = _createDraft();
+        final json = draft.toJson()
+          ..['series'] = {'coordinate': 'not-an-address'};
+
+        DivineVideoDraft.fromJson(json, '/tmp');
+
+        final logged = logCapture
+            .getRecentLogs()
+            .where((entry) => entry.message.contains('has a series it cannot'))
+            .toList();
+        expect(logged, hasLength(1));
+        expect(logged.single.level, equals(LogLevel.warning));
+        expect(logged.single.message, contains(draft.id));
       });
 
       test('copyWith keeps, replaces and clears the series', () {

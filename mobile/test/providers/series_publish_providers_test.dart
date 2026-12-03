@@ -198,6 +198,23 @@ void main() {
       );
     });
 
+    test('logs the address of the series it created', () async {
+      final logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+      addTearDown(logCapture.clearAllLogs);
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)(request);
+
+      expect(
+        logCapture.getRecentLogs().map((entry) => entry.message),
+        contains(
+          'Created series 30005:$creator:series-d-tag for a new episode',
+        ),
+      );
+    });
+
     test('creates the series with the name and description', () async {
       stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
       final container = containerWith(_ListsState(service));

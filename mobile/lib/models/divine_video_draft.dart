@@ -196,6 +196,17 @@ class DivineVideoDraft {
       );
     }
 
+    final seriesJson = json['series'];
+    final seriesSelection = VideoSeriesSelection.fromJson(seriesJson);
+    if (seriesJson != null && seriesSelection == null) {
+      Log.warning(
+        'Draft ${json['id']} has a series it cannot read, so it publishes in '
+        'none: $seriesJson',
+        name: 'VineDraft',
+        category: LogCategory.video,
+      );
+    }
+
     return DivineVideoDraft(
       id: json['id'] as String,
       clips: clips,
@@ -305,7 +316,7 @@ class DivineVideoDraft {
         documentsPath,
         useOriginalPath: useOriginalPath,
       ),
-      seriesSelection: VideoSeriesSelection.fromJson(json['series']),
+      seriesSelection: seriesSelection,
     );
   }
 

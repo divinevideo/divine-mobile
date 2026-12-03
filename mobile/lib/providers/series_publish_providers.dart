@@ -44,10 +44,15 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish>((ref) {
       return null;
     }
     if (result case SeriesCreated(:final series) when series.pubkey != null) {
-      return ExistingVideoSeries(
+      final created = ExistingVideoSeries(
         '30005:${series.pubkey}:${series.id}',
         name: series.name,
       );
+      Log.info(
+        'Created series ${created.coordinate} for a new episode',
+        category: LogCategory.video,
+      );
+      return created;
     }
     Log.warning(
       'A new series was not created (${result.runtimeType})',
