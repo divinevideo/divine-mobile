@@ -110,6 +110,7 @@ void main() {
         return const QueryResult(
           events: <Event>[],
           endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
           confirmedExhaustive: true,
         );
       });
@@ -147,6 +148,36 @@ void main() {
     }
 
     group('watchMyFollowingCached', () {
+      test(
+        'preserves the owner cache when no relay can answer at startup',
+        () async {
+          stubOwnerKeyOnlyFromSigner();
+          const key = '$_ownerPubkey:my_following';
+          final cached = FollowingSnapshot(pubkeys: ['d' * 64], count: 1);
+          await dao.write(key: key, payload: cached.toJson());
+          when(
+            () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+          ).thenAnswer(
+            (_) async =>
+                const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+          );
+
+          final settled = await _settle(repository.watchMyFollowingCached());
+
+          expect(settled.results, hasLength(1));
+          expect(settled.results.single.isLive, isFalse);
+          expect(settled.results.single.data.pubkeys, cached.pubkeys);
+          expect(settled.errors, [
+            isA<Exception>().having(
+              (error) => error.toString(),
+              'reason',
+              contains('noRelay'),
+            ),
+          ]);
+          expect(dao.rawRead(key), cached.toJson());
+        },
+      );
+
       test(
         'does not read or write the account-less ":my_following" entry '
         'while the owner key is not cached yet',

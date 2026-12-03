@@ -1010,13 +1010,47 @@ class FollowRepository {
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
     final events = await _nostrClient
         .queryEvents([
-          Filter(authors: [pubkey], kinds: const [3], limit: 1),
+          Filter(
+            authors: [pubkey],
+            kinds: const [EventKind.contactList],
+            limit: 1,
+          ),
         ])
         .timeout(_fetchFollowersTimeout);
 
+    return _followingSnapshot(events.firstOrNull, pubkey);
+  }
+
+  /// Refreshes the own-following cache for the resolved [owner]. An
+  /// inconclusive empty response leaves the cached list available.
+  @visibleForOverriding
+  Future<FollowingSnapshot> fetchMyFollowingSnapshot(String owner) async {
+    final result = await _nostrClient
+        .readEvents([
+          Filter(
+            authors: [owner],
+            kinds: const [EventKind.contactList],
+            limit: 1,
+          ),
+        ], requireAllRelaysSettled: true)
+        .timeout(_fetchFollowersTimeout);
+    if (result.events.isEmpty &&
+        (!result.isComplete ||
+            result.answeredNetworkRelayCount == 0 ||
+            result.unsentNetworkRelayCount > 0 ||
+            result.hasCapEvidence)) {
+      throw Exception(
+        'Following list refresh did not get a conclusive answer from relays '
+        '(${result.endedBy.name})',
+      );
+    }
+    return _followingSnapshot(result.events.firstOrNull, owner);
+  }
+
+  FollowingSnapshot _followingSnapshot(Event? event, String pubkey) {
     final following = <String>[];
-    if (events.isNotEmpty) {
-      for (final tag in events.first.tags) {
+    if (event != null) {
+      for (final tag in event.tags) {
         if (tag.isNotEmpty && tag[0] == 'p' && tag.length > 1) {
           final followedPubkey = tag[1];
           if (!following.contains(followedPubkey)) {
@@ -1152,7 +1186,9 @@ class FollowRepository {
   /// Cache-backed stream of the current user's following list.
   ///
   /// Emits a [CacheResult.cached] if disk-cached data exists, then a single
-  /// [CacheResult.live] once the network fetch resolves.
+  /// [CacheResult.live] once the network fetch resolves. If no contact list
+  /// arrives and the relay response is inconclusive, emits an error and
+  /// preserves the cached snapshot.
   ///
   /// Uses [CacheSync.watchOne] rather than [CacheSync.watchStream] for the
   /// same reason as [watchMyFollowersCached]: [watchMyFollowing] emits from
@@ -1176,7 +1212,7 @@ class FollowRepository {
     if (owner == null) throw const _OwnerUnavailableException();
     yield* CacheSync.watchOne<FollowingSnapshot>(
       key: _myFollowingCacheKey(owner),
-      fetch: () => getOthersFollowing(owner),
+      fetch: () => fetchMyFollowingSnapshot(owner),
       fromJson: FollowingSnapshot.fromJson,
       toJson: (s) => s.toJson(),
       ttl: _profileListCacheTtl,

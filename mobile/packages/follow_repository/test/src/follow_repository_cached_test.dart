@@ -78,6 +78,7 @@ class _TestableFollowRepository extends FollowRepository {
 
   int getFollowersCallCount = 0;
   int getMyFollowersCallCount = 0;
+  int fetchMyFollowingSnapshotCallCount = 0;
   int getOthersFollowingCallCount = 0;
 
   @override
@@ -136,6 +137,12 @@ class _TestableFollowRepository extends FollowRepository {
   @override
   Future<int> getFollowerCount(String pubkey) async =>
       othersFollowerCountResult;
+
+  @override
+  Future<FollowingSnapshot> fetchMyFollowingSnapshot(String owner) async {
+    fetchMyFollowingSnapshotCallCount++;
+    return othersFollowingResult;
+  }
 
   @override
   Future<FollowingSnapshot> getOthersFollowing(String pubkey) async {
@@ -318,7 +325,7 @@ void main() {
       expect(dao.lastTtl, const Duration(seconds: 30));
     });
 
-    test('emits live result from a fresh getOthersFollowing fetch, '
+    test('emits live result from a fresh own-following fetch, '
         'NOT from the watchMyFollowing BehaviorSubject replay', () async {
       final repo = _TestableFollowRepository(
         nostrClient: mockNostrClient,
@@ -340,7 +347,7 @@ void main() {
       expect(events, hasLength(1));
       expect(events[0].isLive, isTrue);
       expect(events[0].data.pubkeys, ['network']);
-      expect(repo.getOthersFollowingCallCount, 1);
+      expect(repo.fetchMyFollowingSnapshotCallCount, 1);
     });
 
     test('emits cached (stale) then live (fresh) — proves CacheSync owns '
@@ -372,10 +379,10 @@ void main() {
       expect(events[0].isLive, isFalse);
       expect(events[0].data.pubkeys, ['disk']);
       expect(events[1].isLive, isTrue);
-      // Must be ['network'] from getOthersFollowing(), NOT
+      // Must be ['network'] from fetchMyFollowingSnapshot(), NOT
       // ['in_memory_replay'] from the BehaviorSubject.
       expect(events[1].data.pubkeys, ['network']);
-      expect(repo.getOthersFollowingCallCount, 1);
+      expect(repo.fetchMyFollowingSnapshotCallCount, 1);
     });
 
     test('uses current-user scoped cache key', () async {
