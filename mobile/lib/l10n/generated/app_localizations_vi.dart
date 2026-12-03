@@ -2194,6 +2194,63 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Các tập được đăng ngay, nên tập này không thể đặt giờ đăng. Hãy đăng ngay bây giờ hoặc bỏ nó khỏi loạt video.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Loạt video';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Chọn loạt video';
+
+  @override
+  String get videoMetadataSeriesNone => 'Không có';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · đăng thành tập $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Loạt video chưa đặt tên';
+
+  @override
+  String get videoSeriesPickerTitle => 'Thêm vào loạt video';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tập',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'video này sẽ là tập $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'sẽ là tập $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Không thuộc loạt video nào';
+
+  @override
+  String get videoSeriesNewSeries => 'Loạt video mới';
+
+  @override
+  String get videoSeriesNameLabel => 'Tên loạt video';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

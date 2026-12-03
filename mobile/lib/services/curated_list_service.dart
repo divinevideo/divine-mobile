@@ -463,21 +463,15 @@ class CuratedListService extends ChangeNotifier {
     );
   }
 
-  /// Creates an empty public series named [name] (#8105).
+  /// Creates an empty public series named [name] and described by
+  /// [description] (#8105).
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
-  Future<SeriesCreationResult> createSeries(String name) async {
-    if (!_authService.isAuthenticated ||
-        _authService.currentPublicKeyHex?.isNotEmpty != true) {
-      return const SeriesCreationUnauthenticated();
-    }
-    return _serializeListOperation(
-      _createListOperationId,
-      () => _createSeries(name),
-      cancelled: const SeriesCreationFailed(),
-    );
-  }
+  Future<SeriesCreationResult> createSeries(
+    String name, {
+    String? description,
+  }) => _queueSeriesCreation(name, description);
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]

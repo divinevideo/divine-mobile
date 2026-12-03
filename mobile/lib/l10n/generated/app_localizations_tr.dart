@@ -2163,6 +2163,64 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Bölümler hemen yayınlanır, bu yüzden bu bölümün paylaşım saati olamaz. Şimdi paylaş ya da seriden çıkar.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Seri';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Seri seç';
+
+  @override
+  String get videoMetadataSeriesNone => 'Yok';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · $episode. bölüm olarak paylaşılır';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Adsız seri';
+
+  @override
+  String get videoSeriesPickerTitle => 'Seriye ekle';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count bölüm',
+      one: '$count bölüm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'bu video $episode. bölüm olur';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return '$episode. bölüm olurdu';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Seri yok';
+
+  @override
+  String get videoSeriesNewSeries => 'Yeni seri';
+
+  @override
+  String get videoSeriesNameLabel => 'Seri adı';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

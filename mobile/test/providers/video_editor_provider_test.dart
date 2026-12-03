@@ -11,14 +11,17 @@ import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show BuildContext, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -28,11 +31,14 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -56,6 +62,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../packages/challenges_repository/test/synthetic.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockDraftStorageService extends Mock implements DraftStorageService {}
@@ -123,6 +130,44 @@ class _RecordingPerformanceMonitor extends PerformanceMonitoringService {
     traces.add(trace);
     return trace;
   }
+}
+
+/// An editor session already rendered and ready to post into [series].
+class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
+  _ReadyToPostEditorNotifier(this.series);
+
+  final VideoSeriesSelection series;
+
+  @override
+  VideoEditorProviderState build() {
+    super.build();
+    return VideoEditorProviderState(
+      title: 'Episode',
+      seriesSelection: series,
+      finalRenderedClip: DivineVideoClip(
+        id: 'rendered',
+        video: EditorVideo.file('/docs/rendered.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      ),
+    );
+  }
+}
+
+/// Records the drafts it is asked to publish instead of publishing them.
+class _RecordingVideoPublishNotifier extends VideoPublishNotifier {
+  final List<DivineVideoDraft> published = [];
+
+  @override
+  VideoPublishProviderState build() => const VideoPublishProviderState();
+
+  @override
+  Future<void> publishVideo(
+    BuildContext context,
+    DivineVideoDraft requestedDraft,
+  ) async => published.add(requestedDraft);
 }
 
 void main() {
@@ -599,6 +644,40 @@ void main() {
             .getActiveDraft();
 
         expect(draft.captionMentions, equals([alice]));
+      });
+    });
+
+    group('setSeriesSelection', () {
+      final series = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(1)}:series-dtag',
+      );
+
+      test('hands the chosen series to the draft it publishes', () {
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(series);
+
+        expect(container.read(videoEditorProvider).seriesSelection, series);
+        expect(notifier.getActiveDraft().seriesSelection, series);
+        expect(
+          notifier.getActiveDraft(isAutosave: true).seriesSelection,
+          series,
+        );
+      });
+
+      test('replaces the series and clears it with null', () {
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(series)
+          ..setSeriesSelection(const NewVideoSeries(name: 'Shower thoughts'));
+
+        expect(
+          container.read(videoEditorProvider).seriesSelection,
+          const NewVideoSeries(name: 'Shower thoughts'),
+        );
+
+        notifier.setSeriesSelection(null);
+
+        expect(container.read(videoEditorProvider).seriesSelection, isNull);
+        expect(notifier.getActiveDraft().seriesSelection, isNull);
       });
     });
 
@@ -3439,6 +3518,59 @@ void main() {
         },
       );
 
+      group('series', () {
+        DivineVideoDraft draftWith(VideoSeriesSelection? series) =>
+            DivineVideoDraft.create(
+              id: 'draft-series',
+              clips: [
+                DivineVideoClip(
+                  id: 'present',
+                  video: EditorVideo.file(clipVideoPath),
+                  thumbnailPath: clipThumbnailPath,
+                  duration: const Duration(seconds: 3),
+                  recordedAt: DateTime.now(),
+                  targetAspectRatio: .vertical,
+                  originalAspectRatio: 9 / 16,
+                ),
+              ],
+              title: 'Episode',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'video',
+              seriesSelection: series,
+            );
+
+        test('restores the series the draft was saved with', () async {
+          const series = NewVideoSeries(
+            name: 'Meet the neighbors',
+            description: 'One neighbor a day.',
+          );
+          when(
+            () => mockDraftStorage.getDraftById('draft-series'),
+          ).thenAnswer((_) async => draftWith(series));
+
+          final restored = await container
+              .read(videoEditorProvider.notifier)
+              .restoreDraft('draft-series');
+
+          expect(restored, isTrue);
+          expect(container.read(videoEditorProvider).seriesSelection, series);
+        });
+
+        test('drops a series chosen earlier when the draft has none', () async {
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..setSeriesSelection(const NewVideoSeries(name: 'Earlier'));
+          when(
+            () => mockDraftStorage.getDraftById('draft-series'),
+          ).thenAnswer((_) async => draftWith(null));
+
+          final restored = await notifier.restoreDraft('draft-series');
+
+          expect(restored, isTrue);
+          expect(container.read(videoEditorProvider).seriesSelection, isNull);
+        });
+      });
+
       group('reply context', () {
         const replyContext = VideoReplyContext(
           rootEventId: '1111111111111111111111111111111111111111111111111111111111111111',
@@ -5651,6 +5783,323 @@ void main() {
     });
   });
 
+  group('createRequestedSeries', () {
+    late _MockDraftStorageService mockDraftStorage;
+    late AppDatabase database;
+    late List<DivineVideoDraft> savedDrafts;
+    late List<NewVideoSeries> requests;
+    late Completer<ExistingVideoSeries?> creation;
+    final created = ExistingVideoSeries(
+      '30005:${testPubkeyFromSeed(1)}:new-series-d-tag',
+    );
+    const requested = NewVideoSeries(
+      name: 'Meet the neighbors',
+      description: 'One neighbor a day.',
+    );
+
+    setUpAll(() {
+      registerFallbackValue(
+        DivineVideoDraft.create(
+          id: 'fallback',
+          clips: const [],
+          title: '',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+        ),
+      );
+      registerFallbackValue(DraftOwnedFilesMemo());
+    });
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      mockDraftStorage = _MockDraftStorageService();
+      database = AppDatabase.test(NativeDatabase.memory());
+      savedDrafts = [];
+      requests = [];
+      creation = Completer();
+      when(
+        () => mockDraftStorage.saveDraft(
+          any(),
+          deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+          ownedFilesMemo: any(named: 'ownedFilesMemo'),
+        ),
+      ).thenAnswer((invocation) async {
+        savedDrafts.add(
+          invocation.positionalArguments.single as DivineVideoDraft,
+        );
+      });
+    });
+
+    tearDown(() async {
+      if (!creation.isCompleted) creation.complete(null);
+      await database.close();
+    });
+
+    Future<ProviderContainer> containerFor({
+      VideoEditorNotifier Function()? editor,
+      VideoPublishNotifier Function()? publish,
+      bool seriesEnabled = true,
+    }) async {
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
+          databaseProvider.overrideWithValue(database),
+          if (seriesEnabled)
+            createSeriesForPublishProvider.overrideWithValue((request) {
+              requests.add(request);
+              return creation.future;
+            })
+          else
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
+          if (editor != null) videoEditorProvider.overrideWith(editor),
+          if (publish != null) videoPublishProvider.overrideWith(publish),
+        ],
+      );
+      addTearDown(container.dispose);
+      // A session ready to post keeps its render; adding a clip would drop it.
+      if (editor == null) {
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/path/to/video.mp4'),
+              targetAspectRatio: AspectRatio.square,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 6),
+            );
+      }
+      return container;
+    }
+
+    test(
+      'creates the series and points the post and its autosave at it',
+      () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(requested);
+
+        final creating = notifier.createRequestedSeries();
+        creation.complete(created);
+        await creating;
+
+        expect(requests, [requested]);
+        expect(container.read(videoEditorProvider).seriesSelection, created);
+        expect(savedDrafts.last.seriesSelection, created);
+      },
+    );
+
+    test('throws and keeps the request when it was not created', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final creating = notifier.createRequestedSeries();
+      creation.complete(null);
+
+      await expectLater(
+        creating,
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+      expect(container.read(videoEditorProvider).seriesSelection, requested);
+    });
+
+    test('a second tap while it runs waits for the same creation', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final first = notifier.createRequestedSeries();
+      final second = notifier.createRequestedSeries();
+      creation.complete(created);
+      await (first, second).wait;
+
+      expect(requests, hasLength(1));
+      expect(container.read(videoEditorProvider).seriesSelection, created);
+    });
+
+    test('trying again after it was not created asks again', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final failed = notifier.createRequestedSeries();
+      creation.complete(null);
+      await expectLater(
+        failed,
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+
+      creation = Completer();
+      final retry = notifier.createRequestedSeries();
+      creation.complete(created);
+      await retry;
+
+      expect(requests, [requested, requested]);
+      expect(container.read(videoEditorProvider).seriesSelection, created);
+    });
+
+    test('throws when the editor is gone before the series is made', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final creating = notifier.createRequestedSeries();
+      container.dispose();
+      creation.complete(created);
+
+      await expectLater(
+        creating,
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+      expect(requests, [requested]);
+    });
+
+    group('with a post time', () {
+      final postTime = DateTime.utc(2030, 1, 1, 9);
+
+      test('refuses a new series before creating it', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(requested)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesScheduledException>()),
+        );
+        expect(requests, isEmpty);
+        expect(container.read(videoEditorProvider).seriesSelection, requested);
+      });
+
+      test('refuses an existing series', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(created)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(
+          notifier.createRequestedSeries(),
+          throwsA(isA<VideoSeriesScheduledException>()),
+        );
+      });
+
+      test('lets a post with no series through', () async {
+        final container = await containerFor();
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(notifier.createRequestedSeries(), completes);
+      });
+
+      test('lets a kept series through while series are off', () async {
+        final container = await containerFor(seriesEnabled: false);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..setSeriesSelection(created)
+          ..setScheduledAt(postTime);
+        expect(container.read(videoEditorProvider).scheduledAt, isNotNull);
+
+        await expectLater(notifier.createRequestedSeries(), completes);
+      });
+    });
+
+    test('creates nothing for an existing series or for none', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier);
+
+      await notifier.createRequestedSeries();
+      notifier.setSeriesSelection(created);
+      await notifier.createRequestedSeries();
+
+      expect(requests, isEmpty);
+    });
+
+    testWidgets('postVideo publishes only once the series exists, into it', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final publish = _RecordingVideoPublishNotifier();
+
+      await tester.runAsync(() async {
+        final container = await containerFor(
+          editor: () => _ReadyToPostEditorNotifier(requested),
+          publish: () => publish,
+        );
+        final posting = container
+            .read(videoEditorProvider.notifier)
+            .postVideo(context);
+        await pumpEventQueue();
+
+        expect(requests, [requested]);
+        expect(publish.published, isEmpty);
+
+        creation.complete(created);
+        await posting;
+      });
+
+      expect(publish.published, hasLength(1));
+      expect(publish.published.single.seriesSelection, created);
+    });
+
+    testWidgets('postVideo publishes nothing when the series was not created', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final publish = _RecordingVideoPublishNotifier();
+
+      await tester.runAsync(() async {
+        final container = await containerFor(
+          editor: () => _ReadyToPostEditorNotifier(requested),
+          publish: () => publish,
+        );
+        final posting = container
+            .read(videoEditorProvider.notifier)
+            .postVideo(context);
+        creation.complete(null);
+
+        await expectLater(
+          posting,
+          throwsA(isA<VideoSeriesNotCreatedException>()),
+        );
+      });
+
+      expect(publish.published, isEmpty);
+    });
+
+    testWidgets(
+      'postVideo publishes without creating it while series are off',
+      (
+        tester,
+      ) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final publish = _RecordingVideoPublishNotifier();
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(requested),
+            publish: () => publish,
+            seriesEnabled: false,
+          );
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        // Kept for the next time series are on; the publish ignores it.
+        expect(publish.published.single.seriesSelection, requested);
+      },
+    );
+  });
+
   group('autosaveChanges', () {
     late _MockDraftStorageService mockDraftStorage;
     late AppDatabase database;
@@ -5755,6 +6204,23 @@ void main() {
       await waiting;
 
       expect(savedDrafts.last.title, 'Written later');
+    });
+
+    test('writes the chosen series into the autosave', () async {
+      final series = ExistingVideoSeries(
+        '30005:${testPubkeyFromSeed(2)}:series-dtag',
+      );
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(series);
+
+      // Choosing a series schedules an autosave; flushing writes it now.
+      final saving = notifier.flushPendingAutosave();
+      await pumpEventQueue();
+      writes.single.complete();
+
+      expect(await saving, isTrue);
+      expect(savedDrafts.single.id, VideoEditorConstants.autoSaveId);
+      expect(savedDrafts.single.seriesSelection, series);
     });
 
     test('hands every autosave the same owned-files memo', () async {

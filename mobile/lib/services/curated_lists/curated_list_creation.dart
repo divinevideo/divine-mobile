@@ -37,23 +37,48 @@ final class SeriesCreationFailed extends SeriesCreationResult {
 }
 
 extension _CuratedListCreation on CuratedListService {
+  /// Queues [CuratedListService.createSeries] behind other list creations.
+  Future<SeriesCreationResult> _queueSeriesCreation(
+    String name,
+    String? description,
+  ) async {
+    if (!_authService.isAuthenticated ||
+        _authService.currentPublicKeyHex?.isNotEmpty != true) {
+      return const SeriesCreationUnauthenticated();
+    }
+    return _serializeListOperation(
+      CuratedListService._createListOperationId,
+      () => _createSeries(name, description),
+      cancelled: const SeriesCreationFailed(),
+    );
+  }
+
   /// A series is an empty, public, manually ordered list carrying the series
   /// marker. Its random coordinate can be published without reading relays
   /// first or replacing a list created on another device at the same time.
-  Future<SeriesCreationResult> _createSeries(String name) async {
+  Future<SeriesCreationResult> _createSeries(
+    String name,
+    String? description,
+  ) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
     final listId = const Uuid().v4();
     return _serializeListOperation(
       // The new series' authorScopedId, which its later operations queue on.
       '$owner:$listId',
-      () => _createAndPublishSeries(name, owner: owner, listId: listId),
+      () => _createAndPublishSeries(
+        name,
+        description: description,
+        owner: owner,
+        listId: listId,
+      ),
       cancelled: const SeriesCreationFailed(),
     );
   }
 
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
+    required String? description,
     required String owner,
     required String listId,
   }) async {
@@ -64,6 +89,7 @@ extension _CuratedListCreation on CuratedListService {
     final series = CuratedList(
       id: listId,
       name: name,
+      description: description,
       videoEventIds: const [],
       pubkey: owner,
       createdAt: now,
@@ -133,7 +159,9 @@ extension _CuratedListCreation on CuratedListService {
     const equality = DeepCollectionEquality();
     return event.kind == 30005 &&
         event.createdAt == createdAt &&
-        event.content == 'Curated video list: ${series.name}' &&
+        // The content signList writes for a public list.
+        event.content ==
+            (series.description ?? 'Curated video list: ${series.name}') &&
         (equality.equals(event.tags, tags) ||
             equality.equals(event.tags, [...tags, Nip89ClientTag.tag])) &&
         event.isValid &&

@@ -2250,6 +2250,65 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Não foi possível criar sua série. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Os episódios saem na hora, então este não pode ter horário de publicação. Publique agora ou tire-o da série.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Série';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Escolher uma série';
+
+  @override
+  String get videoMetadataSeriesNone => 'Nenhum';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · publicado como Ep. $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Série sem título';
+
+  @override
+  String get videoSeriesPickerTitle => 'Adicionar a uma série';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episódios',
+      many: '$count de episódios',
+      one: '$count episódio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'este vídeo vira o Ep. $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'seria o Ep. $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Sem série';
+
+  @override
+  String get videoSeriesNewSeries => 'Nova série';
+
+  @override
+  String get videoSeriesNameLabel => 'Nome da série';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

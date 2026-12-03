@@ -13,6 +13,7 @@ import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 /// Immutable state model for the video editor.
@@ -43,6 +44,7 @@ class VideoEditorProviderState {
     this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
+    this.seriesSelection,
     bool metadataLimitReached = false,
     this.finalRenderedClip,
     this.editorStateHistory = const {},
@@ -162,6 +164,9 @@ class VideoEditorProviderState {
 
   /// When the post should go live (UTC), or null to post right away.
   final DateTime? scheduledAt;
+
+  /// The series the post is published into, or null for none (#8105).
+  final VideoSeriesSelection? seriesSelection;
 
   final bool _reportedMetadataLimitReached;
 
@@ -394,6 +399,8 @@ class VideoEditorProviderState {
     VideoMetadataExpiration? expiration,
     DateTime? scheduledAt,
     bool clearScheduledAt = false,
+    VideoSeriesSelection? seriesSelection,
+    bool clearSeriesSelection = false,
     bool? metadataLimitReached,
     DivineVideoClip? finalRenderedClip,
     bool clearFinalRenderedClip = false,
@@ -473,6 +480,9 @@ class VideoEditorProviderState {
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),
+      seriesSelection: clearSeriesSelection
+          ? null
+          : (seriesSelection ?? this.seriesSelection),
       metadataLimitReached:
           metadataLimitReached ??
           (!metadataChanged && _reportedMetadataLimitReached),

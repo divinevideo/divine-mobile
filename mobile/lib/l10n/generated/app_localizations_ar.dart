@@ -2229,6 +2229,68 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'تُنشر الحلقات فورًا، لذا لا يمكن تحديد وقت نشر لهذه الحلقة. انشرها الآن أو أزلها من السلسلة.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'السلسلة';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'اختيار سلسلة';
+
+  @override
+  String get videoMetadataSeriesNone => 'بلا';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · يُنشر بوصفه الحلقة $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'سلسلة بلا عنوان';
+
+  @override
+  String get videoSeriesPickerTitle => 'الإضافة إلى سلسلة';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حلقة',
+      many: '$count حلقة',
+      few: '$count حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: 'لا حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'يصبح هذا الفيديو الحلقة $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'ستكون الحلقة $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'بلا سلسلة';
+
+  @override
+  String get videoSeriesNewSeries => 'سلسلة جديدة';
+
+  @override
+  String get videoSeriesNameLabel => 'اسم السلسلة';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -103,6 +103,18 @@ void main() {
       expect(FeatureFlag.concordChat.audience, FeatureFlagAudience.internal);
     });
 
+    test('videoSeries is internal and off by default', () {
+      expect(FeatureFlag.videoSeries.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.videoSeries),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.videoSeries),
+        'FF_VIDEO_SERIES',
+      );
+    });
+
     test('confirmationSignIn is internal and off by default', () {
       expect(
         FeatureFlag.confirmationSignIn.audience,

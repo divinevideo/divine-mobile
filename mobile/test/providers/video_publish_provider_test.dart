@@ -15,6 +15,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/publish_error_kind_l10n.dart';
 import 'package:openvine/models/add_yours_context.dart';
@@ -26,11 +28,13 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/video_publish_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/navigator_keys.dart';
@@ -52,6 +56,8 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 class MockProfileRepository extends Mock implements ProfileRepository {}
 
@@ -693,6 +699,93 @@ void main() {
     });
   });
 
+  group('VideoPublishNotifier publishVideo series', () {
+    setUpAll(() {
+      registerFallbackValue(_FakeDivineVideoDraft());
+      registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
+    });
+
+    testWidgets('hands the publish the series append', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final draftStorage = _MockDraftStorageService();
+      when(() => draftStorage.saveDraft(any())).thenAnswer((_) async {});
+      // The publish service's first await; holding it keeps the publish from
+      // going further than building the service.
+      final ownershipCheck = Completer<bool>();
+      addTearDown(() {
+        if (!ownershipCheck.isCompleted) ownershipCheck.complete(true);
+      });
+      when(
+        () => draftStorage.isDraftOwnedByAnotherAccount(any()),
+      ).thenAnswer((_) => ownershipCheck.future);
+
+      final authService = _MockAuthService();
+      when(() => authService.currentNpub).thenReturn(null);
+
+      final backgroundPublishBloc = _MockBackgroundPublishBloc();
+      when(
+        () => backgroundPublishBloc.stream,
+      ).thenAnswer((_) => const Stream.empty());
+
+      var appendReads = 0;
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          draftStorageServiceProvider.overrideWithValue(draftStorage),
+          authServiceProvider.overrideWithValue(authService),
+          uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+          videoEventPublisherProvider.overrideWithValue(
+            _MockVideoEventPublisher(),
+          ),
+          blossomUploadServiceProvider.overrideWithValue(
+            _MockBlossomUploadService(),
+          ),
+          profileRepositoryProvider.overrideWithValue(null),
+          dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
+          languagePreferenceServiceProvider.overrideWithValue(
+            _MockLanguagePreferenceService(),
+          ),
+          scheduledPostsRepositoryProvider.overrideWithValue(null),
+          appendSeriesEpisodeProvider.overrideWith((ref) {
+            appendReads++;
+            return (seriesId, episodeCoordinate) async {};
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: BlocProvider<BackgroundPublishBloc>.value(
+            value: backgroundPublishBloc,
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: SizedBox(),
+            ),
+          ),
+        ),
+      );
+      final context = tester.element(find.byType(SizedBox));
+      unawaited(
+        container
+            .read(videoPublishProvider.notifier)
+            .publishVideo(context, _renderedDraft()),
+      );
+      await tester.pump();
+
+      verify(
+        () => backgroundPublishBloc.add(
+          any(that: isA<BackgroundPublishRequested>()),
+        ),
+      ).called(1);
+      expect(appendReads, equals(1));
+    });
+  });
+
   // #5203 hid Post for drafts with no cached render because publishing one
   // shipped the raw recording without its editor layers. Publish now renders
   // on demand instead, so these tests pin that the render actually happens and
@@ -748,6 +841,8 @@ void main() {
         LayerRasterizer? rasterizer,
         ClipManagerNotifier Function()? clipManager,
         C2paCreatorBindingFactory? bindingFactory,
+        CreateSeriesForPublish? createSeries,
+        bool? seriesEnabled,
       }) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -767,6 +862,12 @@ void main() {
               c2paCreatorBindingFactoryProvider.overrideWithValue(
                 bindingFactory,
               ),
+            if (createSeries != null)
+              createSeriesForPublishProvider.overrideWithValue(createSeries),
+            if (seriesEnabled != null)
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(seriesEnabled),
           ],
         );
         addTearDown(container.dispose);
@@ -816,6 +917,242 @@ void main() {
               'a lone clip used to skip the render and ship the raw recording, '
               'losing every layer plus trim, speed and volume',
         );
+      });
+
+      group('a draft that asks for a new series', () {
+        const requested = NewVideoSeries(name: 'Meet the neighbors');
+        final created = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:new-series-d-tag',
+        );
+
+        DivineVideoDraft seriesDraft() =>
+            draft().copyWith(seriesSelection: requested);
+
+        testWidgets(
+          'creates it before rendering and saves the draft pointing at it',
+          (tester) async {
+            final steps = <String>[];
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                steps.add('create ${request.name}');
+                return created;
+              },
+            );
+            VideoEditorRenderService.renderVideoToClipOverride =
+                ({
+                  required clips,
+                  required editorStateHistory,
+                  parameters,
+                  taskId,
+                }) async {
+                  steps.add('render');
+                  // Stop the publish here; the order is the assertion.
+                  throw const VideoRenderFailedException(
+                    VideoRenderFailureReason.nativeRender,
+                  );
+                };
+
+            final context = tester.element(find.byType(SizedBox));
+            await container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(context, seriesDraft());
+
+            expect(steps, ['create Meet the neighbors', 'render']);
+            final saved = verify(
+              () => container
+                  .read(draftStorageServiceProvider)
+                  .saveDraft(
+                    captureAny(),
+                  ),
+            ).captured.cast<DivineVideoDraft>();
+            expect(saved.first.id, 'draft_1');
+            expect(saved.first.seriesSelection, created);
+          },
+        );
+
+        testWidgets('renders nothing and says why when it was not created', (
+          tester,
+        ) async {
+          var renderCalls = 0;
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async => null,
+          );
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, seriesDraft());
+          await tester.pump();
+
+          expect(renderCalls, 0);
+          verifyNever(
+            () => container.read(draftStorageServiceProvider).saveDraft(any()),
+          );
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('renders it without creating the series while series '
+            'are off', (tester) async {
+          var renderCalls = 0;
+          final container = await pumpHarness(tester, seriesEnabled: false);
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                // Stop the publish here; reaching the render is the point.
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, seriesDraft());
+          await tester.pump();
+
+          expect(renderCalls, 1);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsNothing,
+          );
+        });
+      });
+
+      group('a series episode with a post time', () {
+        final postTime = DateTime.utc(2030, 1, 1, 9);
+        final existing = ExistingVideoSeries(
+          '30005:${testPubkeyFromSeed(1)}:existing-series-d-tag',
+        );
+
+        for (final (selection, label) in <(VideoSeriesSelection, String)>[
+          (const NewVideoSeries(name: 'Meet the neighbors'), 'a new series'),
+          (existing, 'an existing series'),
+        ]) {
+          testWidgets('renders nothing and says why for $label', (
+            tester,
+          ) async {
+            var renderCalls = 0;
+            final creations = <String>[];
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                creations.add(request.name);
+                return existing;
+              },
+            );
+            VideoEditorRenderService.renderVideoToClipOverride =
+                ({
+                  required clips,
+                  required editorStateHistory,
+                  parameters,
+                  taskId,
+                }) async {
+                  renderCalls++;
+                  throw const VideoRenderFailedException(
+                    VideoRenderFailureReason.nativeRender,
+                  );
+                };
+            final scheduled = draft().copyWith(
+              seriesSelection: selection,
+              scheduledAt: postTime,
+            );
+            expect(scheduled.scheduledAt, isNotNull);
+
+            final context = tester.element(find.byType(SizedBox));
+            await container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(context, scheduled);
+            await tester.pump();
+
+            final message = lookupAppLocalizations(
+              const Locale('en'),
+            ).videoSeriesScheduled;
+            expect(renderCalls, 0);
+            expect(creations, isEmpty);
+            verifyNever(
+              () =>
+                  container.read(draftStorageServiceProvider).saveDraft(any()),
+            );
+            expect(find.widgetWithText(SnackBar, message), findsOneWidget);
+            expect(
+              container.read(videoPublishProvider).errorMessage,
+              equals(message),
+            );
+          });
+        }
+
+        testWidgets('renders it for its post time while series are off', (
+          tester,
+        ) async {
+          var renderCalls = 0;
+          final container = await pumpHarness(tester, seriesEnabled: false);
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                // Stop the publish here; reaching the render is the point.
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                draft().copyWith(
+                  seriesSelection: existing,
+                  scheduledAt: postTime,
+                ),
+              );
+          await tester.pump();
+
+          expect(renderCalls, 1);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(const Locale('en')).videoSeriesScheduled,
+            ),
+            findsNothing,
+          );
+        });
       });
 
       testWidgets('never signs the rendered video as a fresh capture', (

@@ -110,3 +110,31 @@ class SoundReusePublicationException implements Exception {
   @override
   String toString() => 'SoundReusePublicationException: $message';
 }
+
+/// Exception thrown when the new series a post was to go out in was not
+/// confirmed as created on this device, or the editor closed while it was
+/// being created (#8105).
+///
+/// The video was not uploaded or published. A relay may still hold the
+/// series, when this device could not save it or the relay answered too late,
+/// so trying again can create a second one.
+class VideoSeriesNotCreatedException implements Exception {
+  const VideoSeriesNotCreatedException();
+
+  @override
+  String toString() => 'VideoSeriesNotCreatedException';
+}
+
+/// Exception thrown when a post would go out as a series episode and also has
+/// a post time (#8105).
+///
+/// An episode is added to its series when it goes out, and a scheduled post is
+/// signed long before that, so the two cannot be combined. Nothing was
+/// created, uploaded or published; clearing the post time or the series lets
+/// it post.
+class VideoSeriesScheduledException implements Exception {
+  const VideoSeriesScheduledException();
+
+  @override
+  String toString() => 'VideoSeriesScheduledException';
+}

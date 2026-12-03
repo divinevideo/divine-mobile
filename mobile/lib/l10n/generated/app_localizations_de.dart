@@ -2261,6 +2261,64 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Folgen gehen sofort raus, deshalb kann diese keine Post-Zeit haben. Poste sie jetzt oder nimm sie aus der Serie.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Serie';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Serie auswählen';
+
+  @override
+  String get videoMetadataSeriesNone => 'Keine';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · erscheint als Folge $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Serie ohne Titel';
+
+  @override
+  String get videoSeriesPickerTitle => 'Zu einer Serie hinzufügen';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Folgen',
+      one: '$count Folge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'dieses Video wird Folge $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'wäre Folge $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Keine Serie';
+
+  @override
+  String get videoSeriesNewSeries => 'Neue Serie';
+
+  @override
+  String get videoSeriesNameLabel => 'Name der Serie';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

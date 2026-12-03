@@ -2226,6 +2226,64 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Agad na lumalabas ang mga episode, kaya hindi puwedeng may oras ng post ito. I-post na ngayon o alisin sa series.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Series';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Pumili ng series';
+
+  @override
+  String get videoMetadataSeriesNone => 'Wala';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · ipo-post bilang Ep $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Series na walang pamagat';
+
+  @override
+  String get videoSeriesPickerTitle => 'Idagdag sa series';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count na episode',
+      one: '$count episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'magiging Ep $episode ang video na ito';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'magiging Ep $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Walang series';
+
+  @override
+  String get videoSeriesNewSeries => 'Bagong series';
+
+  @override
+  String get videoSeriesNameLabel => 'Pangalan ng series';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

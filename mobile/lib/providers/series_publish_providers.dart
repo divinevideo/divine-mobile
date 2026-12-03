@@ -1,0 +1,129 @@
+// ABOUTME: Hands the publish flow the series steps it runs through the
+// ABOUTME: account's lists, while series are on: create one, add an episode.
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Creates the series [request] names and returns it, or null when it was
+/// not created.
+typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
+  NewVideoSeries request,
+);
+
+/// Creates the new series a publish asks for, before its first episode is
+/// uploaded and signed (#8105).
+///
+/// A series counts as created only once a relay accepted it and this device
+/// saved it, so a video is never signed into a series no one can see.
+///
+/// Null while [FeatureFlag.videoSeries] is off: a series a draft chose while
+/// it was on is not created, and the video posts outside any series.
+final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
+  ref,
+) {
+  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+    return null;
+  }
+  return (request) async {
+    final SeriesCreationResult result;
+    try {
+      result = await _withListService(
+        ref,
+        (service) async =>
+            await service?.createSeries(
+              request.name,
+              description: request.description,
+            ) ??
+            const SeriesCreationFailed(),
+      );
+    } on Object catch (error, stackTrace) {
+      // Loading the lists or creating the series threw; treat the series as
+      // not created.
+      Log.error(
+        'Creating a new series failed',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+    if (result case SeriesCreated(:final series) when series.pubkey != null) {
+      final created = ExistingVideoSeries(
+        '30005:${series.pubkey}:${series.id}',
+        name: series.name,
+      );
+      Log.info(
+        'Created series ${created.coordinate} for a new episode',
+        category: LogCategory.video,
+      );
+      return created;
+    }
+    Log.warning(
+      'A new series was not created (${result.runtimeType})',
+      category: LogCategory.video,
+    );
+    return null;
+  };
+});
+
+/// Adds a published video to the end of its creator's series (#8105).
+///
+/// Null while [FeatureFlag.videoSeries] is off, so a publish signs no series
+/// into the video and adds it to none (see [PublishedSeriesEpisode]).
+final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
+  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+    return null;
+  }
+  return (seriesId, episodeCoordinate) =>
+      _withListService<void>(ref, (service) async {
+        if (service == null) {
+          Log.warning(
+            'No list service to add $episodeCoordinate to series $seriesId',
+            category: LogCategory.video,
+          );
+          return;
+        }
+        final result = await service.appendToSeries(
+          seriesId,
+          episodeCoordinate,
+        );
+        switch (result) {
+          case SeriesAppendSeriesUnavailable() ||
+              SeriesAppendInvalidEpisode() ||
+              SeriesAppendUnauthenticated():
+            // The list service logs only SeriesAppendFailed.
+            Log.warning(
+              'Episode $episodeCoordinate was not added to series $seriesId '
+              '(${result.runtimeType})',
+              category: LogCategory.video,
+            );
+          case SeriesEpisodeAppended() ||
+              SeriesEpisodeAppendedLocally() ||
+              SeriesEpisodeAlreadyInSeries() ||
+              SeriesAppendFailed():
+            break;
+        }
+      });
+});
+
+/// Runs [use] with the signed-in account's list service once its lists have
+/// loaded, holding them while it runs: a publish outlives the screens that
+/// keep them alive, and the list service is disposed with them.
+Future<T> _withListService<T>(
+  Ref ref,
+  Future<T> Function(CuratedListService? service) use,
+) async {
+  final lists = ref.listen(curatedListsStateProvider, (_, _) {});
+  try {
+    await ref.read(curatedListsStateProvider.future);
+    return await use(ref.read(curatedListsStateProvider.notifier).service);
+  } finally {
+    lists.close();
+  }
+}

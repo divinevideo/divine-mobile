@@ -28,6 +28,7 @@ class ListPickerRow extends StatelessWidget {
     required this.meta,
     required this.isSelected,
     required this.onTap,
+    this.metaMaxLines = 1,
     super.key,
   });
 
@@ -39,6 +40,9 @@ class ListPickerRow extends StatelessWidget {
 
   /// The line under the name.
   final String meta;
+
+  /// How many lines [meta] may wrap to before it is cut short.
+  final int metaMaxLines;
 
   /// Whether the list is picked.
   final bool isSelected;
@@ -83,7 +87,7 @@ class ListPickerRow extends StatelessWidget {
                       ),
                       Text(
                         meta,
-                        maxLines: 1,
+                        maxLines: metaMaxLines,
                         overflow: TextOverflow.ellipsis,
                         style: VineTheme.bodyMediumFont(
                           color: colors.onSurfaceVariant,

@@ -6,6 +6,7 @@ import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 const _testPubkey =
@@ -234,6 +235,15 @@ void main() {
         expect(draft.hasBeenEdited, isTrue);
       });
 
+      test('returns true when a series is chosen', () {
+        final draft = _minimalDraft().copyWith(
+          seriesSelection: const NewVideoSeries(name: 'Shower thoughts'),
+          skipUpdateLastModified: true,
+        );
+
+        expect(draft.hasBeenEdited, isTrue);
+      });
+
       test('returns false when allowAudioReuse is true only', () {
         final draft = DivineVideoDraft(
           id: 'draft_1',
@@ -301,6 +311,9 @@ void main() {
             title: 'S',
           ),
           contentWarning: 'nsfw',
+          seriesSelection: const ExistingVideoSeries(
+            '30005:$_testPubkey:series-dtag',
+          ),
         );
 
         final actualKeys = fullyPopulated.toJson().keys.toSet();
@@ -319,6 +332,7 @@ void main() {
           'inspiredByVideo',
           'inspiredByNpubs',
           'expireTime',
+          'series',
         };
 
         // Fields intentionally excluded from hasBeenEdited:

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
@@ -13,6 +14,8 @@ import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
 import 'package:openvine/widgets/video_metadata/scheduled_time_format.dart';
+import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
+import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar.dart';
 
 /// Bottom bar with "Save for Later" and "Post" buttons for video metadata.
 ///
@@ -110,14 +113,29 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
   }
 
   Future<void> _onPost(BuildContext context, WidgetRef ref) async {
+    // Retry is offered by a snack bar that can outlive this screen.
+    if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     if (ref.read(videoEditorProvider).isPosting) return;
     notifier.setPosting(value: true);
     try {
+      // A new series is created before the gallery copy, so a retry after
+      // it failed does not copy the video twice.
+      await notifier.createRequestedSeries();
+      if (!context.mounted) return;
       await saveToGallery(context, ref);
       if (!context.mounted) return;
 
       await notifier.postVideo(context);
+    } on VideoSeriesScheduledException {
+      if (!context.mounted) return;
+      showVideoSeriesScheduledSnackBar(context);
+    } on VideoSeriesNotCreatedException {
+      if (!context.mounted) return;
+      showVideoSeriesNotCreatedSnackBar(
+        context,
+        onRetry: () => _onPost(context, ref),
+      );
     } finally {
       notifier.setPosting(value: false);
     }

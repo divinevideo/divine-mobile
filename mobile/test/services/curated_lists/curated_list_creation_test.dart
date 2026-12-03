@@ -202,6 +202,28 @@ void main() {
         expect(published.id, equals((result as SeriesCreated).series.id));
       });
 
+      test('publishes and keeps the description it is given', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Road trip',
+          description: 'Six seconds a day across the country.',
+        );
+
+        final series = (result as SeriesCreated).series;
+        expect(
+          series.description,
+          equals('Six seconds a day across the country.'),
+        );
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(
+          published.description,
+          equals('Six seconds a day across the country.'),
+        );
+        expect(published.isSeries, isTrue);
+      });
+
       test('keeps no series when every relay rejects the send', () async {
         answerPublishes(rejectedOutcome);
         final service = await buildService();

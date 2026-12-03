@@ -22,6 +22,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -409,7 +410,13 @@ void main() {
       test(
         'encrypted project round trips, opens in the editor, edits and returns',
         () async {
-          final original = makeDraft();
+          // The sender's series is theirs; the copy must not post into it.
+          final original = makeDraft().copyWith(
+            seriesSelection: const ExistingVideoSeries(
+              '30005:$_sender:their-series',
+            ),
+            skipUpdateLastModified: true,
+          );
           expect(displayedText(original), 'Original caption');
           await senderStorage.saveDraft(original);
           final project = await transfer.exportDraft(
@@ -431,6 +438,7 @@ void main() {
           expect(opened.publishStatus, PublishStatus.draft);
           expect(opened.collaboratorPubkeys, isEmpty);
           expect(opened.scheduledAt, isNull);
+          expect(opened.seriesSelection, isNull);
           expect(opened.clips.first.recordingSha256, isNull);
           expect(opened.clips.first.sourceCredits.first.authorPubkey, _sender);
           expect(opened.clips.first.trimStart, const Duration(seconds: 1));

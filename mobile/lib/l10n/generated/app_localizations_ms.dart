@@ -2206,6 +2206,63 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get videoSeriesScheduled =>
+      'Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.';
+
+  @override
+  String get videoMetadataSeriesLabel => 'Siri';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'Pilih siri';
+
+  @override
+  String get videoMetadataSeriesNone => 'Tiada';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · disiarkan sebagai Ep $episode';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'Siri tanpa tajuk';
+
+  @override
+  String get videoSeriesPickerTitle => 'Tambah ke siri';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'video ini menjadi Ep $episode';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'akan menjadi Ep $episode';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'Tiada siri';
+
+  @override
+  String get videoSeriesNewSeries => 'Siri baharu';
+
+  @override
+  String get videoSeriesNameLabel => 'Nama siri';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

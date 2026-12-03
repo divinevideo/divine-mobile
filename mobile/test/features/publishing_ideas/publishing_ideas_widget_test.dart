@@ -70,6 +70,8 @@ Future<void> _pumpForm(
         clipManagerProvider.overrideWith(_Clips.new),
         isFeatureEnabledProvider(FeatureFlag.publishingIdeas)
             .overrideWithValue(true),
+        isFeatureEnabledProvider(FeatureFlag.videoSeries)
+            .overrideWithValue(false),
         publishingSuggestionsRepositoryProvider.overrideWithValue(
           SuggestionsRepository(
             client: client ?? _UnavailableClient(),

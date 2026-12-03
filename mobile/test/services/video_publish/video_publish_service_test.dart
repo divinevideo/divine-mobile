@@ -23,6 +23,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
@@ -3816,6 +3817,7 @@ void main() {
             inspiredByRelayUrl: any(named: 'inspiredByRelayUrl'),
             inspiredByNpubs: any(named: 'inspiredByNpubs'),
             clipSourceCredits: any(named: 'clipSourceCredits'),
+            seriesCoordinate: captureAny(named: 'seriesCoordinate'),
             selectedAudio: any(named: 'selectedAudio'),
             audioShareAttribution: any(named: 'audioShareAttribution'),
             selectedAudioEventId: any(named: 'selectedAudioEventId'),
@@ -3834,7 +3836,11 @@ void main() {
             onScheduledEventSigned: any(named: 'onScheduledEventSigned'),
           ),
         ).captured;
-        return {#expirationTimestamp: captured[0], #scheduledAt: captured[1]};
+        return {
+          #expirationTimestamp: captured[0],
+          #seriesCoordinate: captured[1],
+          #scheduledAt: captured[2],
+        };
       }
 
       setUp(() {
@@ -4081,6 +4087,36 @@ void main() {
           verifyNever(() => repository.submit(any()));
         },
       );
+
+      test('schedules a timed post outside a series kept while series are '
+          'off', () async {
+        final creator = testPubkeyFromSeed(1);
+        when(() => mockAuthService.currentPublicKeyHex).thenReturn(creator);
+        final signed = stubScheduledSigning();
+        when(
+          () => repository.submit(signed.id),
+        ).thenAnswer((_) async => const ScheduledPostSubmitResult.submitted());
+        final draft = _createTestDraft().copyWith(
+          seriesSelection: ExistingVideoSeries('30005:$creator:series-d-tag'),
+          scheduledAt: publishAt,
+          skipUpdateLastModified: true,
+        );
+
+        final result = await scheduledService().publishVideo(draft: draft);
+
+        expect(result, isA<PublishScheduled>());
+        final arguments = capturedPublishArguments();
+        expect(arguments[#scheduledAt], publishAt);
+        expect(arguments[#seriesCoordinate], isNull);
+        verify(
+          () => repository.enqueue(
+            event: signed,
+            draftId: draft.id,
+            uploadId: any(named: 'uploadId'),
+            expireAfterSecs: any(named: 'expireAfterSecs'),
+          ),
+        ).called(1);
+      });
 
       test(
         'refuses to post a timed draft now when no outbox is wired',
@@ -4421,6 +4457,320 @@ void main() {
           expect(result, isA<PublishSuccess>());
         },
       );
+    });
+
+    group('series', () {
+      final creator = testPubkeyFromSeed(1);
+      final series = '30005:$creator:9c1d4e2a-series';
+      late List<String> steps;
+      late List<(String, String)> appended;
+      late VideoPublishService seriesService;
+      late Object? signedSeries;
+
+      /// Stubs the Nostr publish to report [published], handing back an
+      /// event for `episode-d-tag` when it succeeds.
+      void stubPublish({bool published = true}) {
+        signedSeries = null;
+        when(
+          () => mockVideoEventPublisher.publishVideoEvent(
+            allowVideoReuse: any(named: 'allowVideoReuse'),
+            upload: any(named: 'upload'),
+            title: any(named: 'title'),
+            description: any(named: 'description'),
+            hashtags: any(named: 'hashtags'),
+            expirationTimestamp: any(named: 'expirationTimestamp'),
+            allowAudioReuse: any(named: 'allowAudioReuse'),
+            collaboratorPubkeys: any(named: 'collaboratorPubkeys'),
+            mentionedPubkeys: any(named: 'mentionedPubkeys'),
+            linkUrls: any(named: 'linkUrls'),
+            stickerRegions: any(named: 'stickerRegions'),
+            inspiredByAddressableId: any(named: 'inspiredByAddressableId'),
+            inspiredByRelayUrl: any(named: 'inspiredByRelayUrl'),
+            inspiredByNpubs: any(named: 'inspiredByNpubs'),
+            clipSourceCredits: any(named: 'clipSourceCredits'),
+            seriesCoordinate: any(named: 'seriesCoordinate'),
+            selectedAudio: any(named: 'selectedAudio'),
+            creditedSounds: any(named: 'creditedSounds'),
+            audioShareAttribution: any(named: 'audioShareAttribution'),
+            selectedAudioEventId: any(named: 'selectedAudioEventId'),
+            selectedAudioRelay: any(named: 'selectedAudioRelay'),
+            language: any(named: 'language'),
+            contentWarning: any(named: 'contentWarning'),
+            thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+            replyContext: any(named: 'replyContext'),
+            addReplyToFeed: any(named: 'addReplyToFeed'),
+            textTrackRefs: any(named: 'textTrackRefs'),
+            textTrackLang: any(named: 'textTrackLang'),
+            onEventSigned: any(named: 'onEventSigned'),
+            onPublishedEvent: any(named: 'onPublishedEvent'),
+            onAudioReuseDegraded: any(named: 'onAudioReuseDegraded'),
+          ),
+        ).thenAnswer((invocation) async {
+          steps.add('publish');
+          signedSeries = invocation.namedArguments[#seriesCoordinate];
+          if (!published) return false;
+          final onPublished =
+              invocation.namedArguments[#onPublishedEvent]
+                  as void Function(Event)?;
+          onPublished?.call(
+            Event(creator, 34236, [
+              ['d', 'episode-d-tag'],
+            ], 'Episode'),
+          );
+          return true;
+        });
+      }
+
+      DivineVideoDraft draftIn(VideoSeriesSelection selection) =>
+          _createTestDraft().copyWith(seriesSelection: selection);
+
+      setUp(() {
+        steps = [];
+        appended = [];
+        _setupSuccessfulPublish(
+          mockAuthService: mockAuthService,
+          mockUploadManager: mockUploadManager,
+          mockDraftService: mockDraftService,
+          mockVideoEventPublisher: mockVideoEventPublisher,
+        );
+        when(() => mockAuthService.currentPublicKeyHex).thenReturn(creator);
+        when(
+          () => mockBlossomService.getBlossomServer(),
+        ).thenAnswer((_) async => 'https://media.divine.video');
+        stubPublish();
+        seriesService = VideoPublishService(
+          isDmRestricted: () => false,
+          draftMaterializer: mockDraftMaterializer,
+          uploadManager: mockUploadManager,
+          authService: mockAuthService,
+          videoEventPublisher: mockVideoEventPublisher,
+          blossomService: mockBlossomService,
+          draftService: mockDraftService,
+          onProgressChanged: ({required draftId, required progress}) {},
+          appendToSeries: (seriesId, episode) async {
+            steps.add('append');
+            appended.add((seriesId, episode));
+          },
+        );
+      });
+
+      test('signs the chosen series into the video', () async {
+        final result = await seriesService.publishVideo(
+          draft: draftIn(ExistingVideoSeries(series)),
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(signedSeries, series);
+      });
+
+      test(
+        'refuses a series another account owns as a generic error',
+        () async {
+          // Hex digits spell HTTP statuses; the refusal must not read as one.
+          final owner = [
+            for (var seed = 2; seed < 1000; seed++) testPubkeyFromSeed(seed),
+          ].firstWhere((pubkey) => pubkey.contains('404'));
+
+          final result = await seriesService.publishVideo(
+            draft: draftIn(ExistingVideoSeries('30005:$owner:their-series')),
+          );
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (e) => e.kind,
+              'kind',
+              PublishErrorKind.generic,
+            ),
+          );
+          expect(steps, isEmpty);
+        },
+      );
+
+      test('signs no series for a video outside any series', () async {
+        final result = await seriesService.publishVideo(
+          draft: _createTestDraft(),
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(steps, ['publish']);
+        expect(signedSeries, isNull);
+        expect(appended, isEmpty);
+      });
+
+      test('appends the published video once, after it is out', () async {
+        final result = await seriesService.publishVideo(
+          draft: draftIn(ExistingVideoSeries(series)),
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(steps, ['publish', 'append']);
+        expect(appended, [
+          ('$creator:9c1d4e2a-series', '34236:$creator:episode-d-tag'),
+        ]);
+      });
+
+      test('appends nothing when the video was not published', () async {
+        stubPublish(published: false);
+
+        final result = await seriesService.publishVideo(
+          draft: draftIn(ExistingVideoSeries(series)),
+        );
+
+        expect(result, isA<PublishError>());
+        expect(steps, ['publish']);
+        expect(appended, isEmpty);
+      });
+
+      test(
+        'reports the video published when its series append fails',
+        () async {
+          final failingAppend = VideoPublishService(
+            isDmRestricted: () => false,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            onProgressChanged: ({required draftId, required progress}) {},
+            appendToSeries: (seriesId, episode) async {
+              steps.add('append');
+              throw StateError('series cache unavailable');
+            },
+          );
+
+          final result = await failingAppend.publishVideo(
+            draft: draftIn(ExistingVideoSeries(series)),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, ['publish', 'append']);
+        },
+      );
+
+      test(
+        'does not publish again or append again for a published draft',
+        () async {
+          final published = draftIn(
+            ExistingVideoSeries(series),
+          ).copyWith(publishStatus: PublishStatus.published);
+
+          final result = await seriesService.publishVideo(draft: published);
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, isEmpty);
+        },
+      );
+
+      test(
+        'refuses a new series that was not created, before uploading',
+        () async {
+          final result = await seriesService.publishVideo(
+            draft: draftIn(const NewVideoSeries(name: 'Shower thoughts')),
+          );
+
+          expect(result, isA<PublishError>());
+          expect(steps, isEmpty);
+          verifyNever(
+            () => mockUploadManager.startUpload(
+              videoFile: any(named: 'videoFile'),
+              nostrPubkey: any(named: 'nostrPubkey'),
+              title: any(named: 'title'),
+              description: any(named: 'description'),
+              hashtags: any(named: 'hashtags'),
+              videoWidth: any(named: 'videoWidth'),
+              videoHeight: any(named: 'videoHeight'),
+              videoDuration: any(named: 'videoDuration'),
+              proofManifestJson: any(named: 'proofManifestJson'),
+              thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+              onProgress: any(named: 'onProgress'),
+            ),
+          );
+        },
+      );
+
+      test('refuses a series another account owns', () async {
+        final result = await seriesService.publishVideo(
+          draft: draftIn(
+            ExistingVideoSeries('30005:${testPubkeyFromSeed(2)}:theirs'),
+          ),
+        );
+
+        expect(result, isA<PublishError>());
+        expect(steps, isEmpty);
+        expect(appended, isEmpty);
+      });
+
+      test('refuses a series with a post time, before uploading', () async {
+        final result = await seriesService.publishVideo(
+          draft: draftIn(ExistingVideoSeries(series)).copyWith(
+            scheduledAt: DateTime.now().add(const Duration(days: 1)),
+          ),
+        );
+
+        expect(
+          result,
+          isA<PublishError>().having(
+            (error) => error.kind,
+            'kind',
+            PublishErrorKind.scheduleRejected,
+          ),
+        );
+        expect(steps, isEmpty);
+        verifyNever(
+          () => mockUploadManager.startUpload(
+            videoFile: any(named: 'videoFile'),
+            nostrPubkey: any(named: 'nostrPubkey'),
+            title: any(named: 'title'),
+            description: any(named: 'description'),
+            hashtags: any(named: 'hashtags'),
+            videoWidth: any(named: 'videoWidth'),
+            videoHeight: any(named: 'videoHeight'),
+            videoDuration: any(named: 'videoDuration'),
+            proofManifestJson: any(named: 'proofManifestJson'),
+            thumbnailTimestamp: any(named: 'thumbnailTimestamp'),
+            onProgress: any(named: 'onProgress'),
+          ),
+        );
+      });
+
+      group('while series are off', () {
+        late VideoPublishService offService;
+
+        setUp(() {
+          offService = VideoPublishService(
+            isDmRestricted: () => false,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            onProgressChanged: ({required draftId, required progress}) {},
+          );
+        });
+
+        test('publishes a video outside the series it chose', () async {
+          final result = await offService.publishVideo(
+            draft: draftIn(ExistingVideoSeries(series)),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, ['publish']);
+          expect(signedSeries, isNull);
+        });
+
+        test('publishes a video whose new series was never created', () async {
+          final result = await offService.publishVideo(
+            draft: draftIn(const NewVideoSeries(name: 'Shower thoughts')),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, ['publish']);
+          expect(signedSeries, isNull);
+        });
+      });
     });
   });
 }

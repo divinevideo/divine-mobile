@@ -1,0 +1,318 @@
+// ABOUTME: Tests the series steps the publish flow is handed: creating a new
+// ABOUTME: series and adding an episode, both through the account's lists.
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
+import 'package:openvine/services/curated_list_service.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+import '../helpers/test_pubkeys.dart';
+
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+class _ListsState extends CuratedListsState {
+  _ListsState(this.currentService, {this.buildGate, this.buildError});
+
+  final CuratedListService? currentService;
+  final Completer<void>? buildGate;
+  final Object? buildError;
+
+  @override
+  CuratedListService? get service => currentService;
+
+  @override
+  Future<List<CuratedList>> build() async {
+    await buildGate?.future;
+    if (buildError case final error?) throw error;
+    return const [];
+  }
+}
+
+void main() {
+  final creator = testPubkeyFromSeed(1);
+  final seriesId = '$creator:9c1d4e2a-series';
+  final episode = '34236:$creator:episode-d-tag';
+
+  late _MockCuratedListService service;
+
+  setUp(() {
+    service = _MockCuratedListService();
+    when(
+      () => service.appendToSeries(any(), any()),
+    ).thenAnswer((_) async => const SeriesAppendFailed());
+  });
+
+  ProviderContainer containerWith(
+    _ListsState lists, {
+    bool seriesEnabled = true,
+  }) {
+    final container = ProviderContainer(
+      overrides: [
+        curatedListsStateProvider.overrideWith(() => lists),
+        isFeatureEnabledProvider(
+          FeatureFlag.videoSeries,
+        ).overrideWithValue(seriesEnabled),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  group('while series are off', () {
+    test('creates no series', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesEnabled: false,
+      );
+
+      expect(container.read(createSeriesForPublishProvider), isNull);
+    });
+
+    test('adds no episode', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesEnabled: false,
+      );
+
+      expect(container.read(appendSeriesEpisodeProvider), isNull);
+    });
+  });
+
+  group('appendSeriesEpisodeProvider', () {
+    test('adds the episode through the signed-in list service', () async {
+      final container = containerWith(_ListsState(service));
+
+      await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
+
+      verify(() => service.appendToSeries(seriesId, episode)).called(1);
+    });
+
+    test('waits for the lists to load before appending', () async {
+      final gate = Completer<void>();
+      final container = containerWith(_ListsState(service, buildGate: gate));
+
+      final appending = container.read(appendSeriesEpisodeProvider)!(
+        seriesId,
+        episode,
+      );
+      await pumpEventQueue();
+
+      verifyNever(() => service.appendToSeries(any(), any()));
+
+      gate.complete();
+      await appending;
+
+      verify(() => service.appendToSeries(seriesId, episode)).called(1);
+    });
+
+    test('completes without a list service to append through', () async {
+      final container = containerWith(_ListsState(null));
+
+      await expectLater(
+        container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
+        completes,
+      );
+    });
+
+    group('logs an append the list service refused', () {
+      late LogCaptureService logCapture;
+
+      setUp(() async {
+        logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+        addTearDown(logCapture.clearAllLogs);
+      });
+
+      List<LogEntry> refusals() => logCapture
+          .getRecentLogs()
+          .where((entry) => entry.message.startsWith('Episode $episode'))
+          .toList();
+
+      for (final (refusal, label) in [
+        (const SeriesAppendSeriesUnavailable(), 'series unavailable'),
+        (const SeriesAppendInvalidEpisode(), 'invalid episode'),
+        (const SeriesAppendUnauthenticated(), 'signed out'),
+      ]) {
+        test('when the result is $label', () async {
+          when(
+            () => service.appendToSeries(any(), any()),
+          ).thenAnswer((_) async => refusal);
+          final container = containerWith(_ListsState(service));
+
+          await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
+
+          final logged = refusals();
+          expect(logged, hasLength(1));
+          expect(logged.single.level, equals(LogLevel.warning));
+          expect(
+            logged.single.message,
+            equals(
+              'Episode $episode was not added to series $seriesId '
+              '(${refusal.runtimeType})',
+            ),
+          );
+        });
+      }
+
+      test('not when the episode was appended', () async {
+        final series = CuratedList(
+          id: 'series-d-tag',
+          name: 'Kitchen',
+          pubkey: creator,
+          videoEventIds: [episode],
+          createdAt: DateTime(2026),
+          updatedAt: DateTime(2026),
+        );
+        when(
+          () => service.appendToSeries(any(), any()),
+        ).thenAnswer((_) async => SeriesEpisodeAppended(series));
+        final container = containerWith(_ListsState(service));
+
+        await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
+
+        expect(refusals(), isEmpty);
+      });
+    });
+  });
+
+  group('createSeriesForPublishProvider', () {
+    const request = NewVideoSeries(
+      name: 'Kitchen diaries',
+      description: 'One recipe a week',
+    );
+
+    CuratedList createdSeries({String? pubkey}) => CuratedList(
+      id: 'series-d-tag',
+      name: request.name,
+      description: request.description,
+      pubkey: pubkey,
+      videoEventIds: const [],
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    void stubCreation(SeriesCreationResult result) {
+      when(
+        () => service.createSeries(
+          any(),
+          description: any(named: 'description'),
+        ),
+      ).thenAnswer((_) async => result);
+    }
+
+    test('returns the created series by its full address', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      final created = await container.read(createSeriesForPublishProvider)!(
+        request,
+      );
+
+      expect(
+        created,
+        equals(
+          ExistingVideoSeries(
+            '30005:$creator:series-d-tag',
+            name: request.name,
+          ),
+        ),
+      );
+    });
+
+    test('logs the address of the series it created', () async {
+      final logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+      addTearDown(logCapture.clearAllLogs);
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)!(request);
+
+      expect(
+        logCapture.getRecentLogs().map((entry) => entry.message),
+        contains(
+          'Created series 30005:$creator:series-d-tag for a new episode',
+        ),
+      );
+    });
+
+    test('creates the series with the name and description', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)!(request);
+
+      verify(
+        () => service.createSeries(
+          request.name,
+          description: request.description,
+        ),
+      ).called(1);
+    });
+
+    for (final (refusal, label) in [
+      (const SeriesCreationRejected(), 'no relay accepted it'),
+      (const SeriesCreationFailed(), 'it could not be saved'),
+      (const SeriesCreationUnauthenticated(), 'no account is signed in'),
+    ]) {
+      test('returns null when $label', () async {
+        stubCreation(refusal);
+        final container = containerWith(_ListsState(service));
+
+        final created = await container.read(createSeriesForPublishProvider)!(
+          request,
+        );
+
+        expect(created, isNull);
+      });
+    }
+
+    test('returns null for a created series with no owner', () async {
+      stubCreation(SeriesCreated(createdSeries()));
+      final container = containerWith(_ListsState(service));
+
+      final created = await container.read(createSeriesForPublishProvider)!(
+        request,
+      );
+
+      expect(created, isNull);
+    });
+
+    test('returns null without a list service to create through', () async {
+      final container = containerWith(_ListsState(null));
+
+      final created = await container.read(createSeriesForPublishProvider)!(
+        request,
+      );
+
+      expect(created, isNull);
+    });
+
+    test('returns null when the lists fail to load', () async {
+      final container = containerWith(
+        _ListsState(service, buildError: StateError('lists unavailable')),
+      );
+
+      final created = await container.read(createSeriesForPublishProvider)!(
+        request,
+      );
+
+      expect(created, isNull);
+      verifyNever(
+        () => service.createSeries(
+          any(),
+          description: any(named: 'description'),
+        ),
+      );
+    });
+  });
+}

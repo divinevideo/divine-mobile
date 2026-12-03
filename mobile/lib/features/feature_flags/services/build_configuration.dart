@@ -102,6 +102,9 @@ class BuildConfiguration {
           'FF_LARGE_SCREEN_LAYOUT',
           defaultValue: true,
         );
+      case FeatureFlag.videoSeries:
+        // Default OFF until posting into a series is ready to ship (#11402).
+        return const bool.fromEnvironment('FF_VIDEO_SERIES');
     }
   }
 
@@ -160,6 +163,8 @@ class BuildConfiguration {
         return 'FF_MINOR_CONSENT_IN_APP_RECORDING';
       case FeatureFlag.largeScreenLayout:
         return 'FF_LARGE_SCREEN_LAYOUT';
+      case FeatureFlag.videoSeries:
+        return 'FF_VIDEO_SERIES';
     }
   }
 }

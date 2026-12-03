@@ -2175,6 +2175,64 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoSeriesNotCreated =>
+      'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get videoSeriesScheduled =>
+      'ክፍሎች ወዲያውኑ ይለጠፋሉ፣ ስለዚህ ይህ ክፍል የመለጠፊያ ሰዓት ሊኖረው አይችልም። አሁን ይለጥፉት ወይም ከተከታታዩ ያስወግዱት።';
+
+  @override
+  String get videoMetadataSeriesLabel => 'ተከታታይ';
+
+  @override
+  String get videoMetadataSelectSeriesSemanticLabel => 'ተከታታይ ይምረጡ';
+
+  @override
+  String get videoMetadataSeriesNone => 'ምንም';
+
+  @override
+  String videoMetadataSeriesValue(String seriesName, String episode) {
+    return '$seriesName · እንደ ክፍል $episode ይለጠፋል';
+  }
+
+  @override
+  String get videoMetadataSeriesUnnamed => 'ስም የሌለው ተከታታይ';
+
+  @override
+  String get videoSeriesPickerTitle => 'ወደ ተከታታይ ያክሉ';
+
+  @override
+  String videoSeriesPickerEpisodeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክፍሎች',
+      one: '$count ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String videoSeriesPickerBecomesEpisode(String episode) {
+    return 'ይህ ቪዲዮ ክፍል $episode ይሆናል';
+  }
+
+  @override
+  String videoSeriesPickerWouldBeEpisode(String episode) {
+    return 'ክፍል $episode ይሆናል';
+  }
+
+  @override
+  String get videoSeriesPickerNoSeries => 'ተከታታይ የለም';
+
+  @override
+  String get videoSeriesNewSeries => 'አዲስ ተከታታይ';
+
+  @override
+  String get videoSeriesNameLabel => 'የተከታታዩ ስም';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the pure video-event tag builders: reply threading, text
-// ABOUTME: tracks, descriptive metadata, creator credits and linked pages
+// ABOUTME: tracks, metadata, creator credits, linked pages and series
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
@@ -8,12 +8,16 @@ import 'package:models/models.dart'
         VideoEvent,
         VideoStickerKind,
         VideoStickerRegion,
-        videoLinkTagMarker;
+        videoLinkTagMarker,
+        videoSeriesTagMarker;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
+import 'package:poll_repository/poll_repository.dart' show PollKind;
+
+import '../../helpers/test_pubkeys.dart';
 
 const _self =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -331,6 +335,57 @@ void main() {
       addVideoStickerTags(tags, [region]);
 
       expect(tags, equals([region.toTag()]));
+    });
+  });
+
+  group('addVideoSeriesTag', () {
+    final creator = testPubkeyFromSeed(1);
+    final series = '30005:$creator:9c1d4e2a-series';
+
+    test('adds the marked series address', () {
+      final tags = <List<String>>[];
+
+      addVideoSeriesTag(tags, series);
+
+      expect(tags, [
+        ['a', series, '', videoSeriesTagMarker],
+      ]);
+    });
+
+    test('adds nothing for a video outside any series', () {
+      final tags = <List<String>>[
+        ['d', 'video-d-tag'],
+      ];
+
+      addVideoSeriesTag(tags, null);
+
+      expect(tags, [
+        ['d', 'video-d-tag'],
+      ]);
+    });
+
+    test('is read back as the series the video is an episode of', () {
+      final tags = <List<String>>[
+        ['d', 'video-d-tag'],
+        ['url', 'https://media.example/video.mp4'],
+        // Another `a` tag on the same video, as Inspired By writes one.
+        ['a', '34236:${testPubkeyFromSeed(2)}:other-video', '', 'mention'],
+      ];
+      addVideoSeriesTag(tags, series);
+
+      final video = VideoEvent.fromNostrEvent(
+        Event(creator, 34236, tags, 'Episode', createdAt: 1778120201),
+      );
+
+      expect(video.seriesCoordinate, series);
+    });
+  });
+
+  group('videoStickerKindOf', () {
+    test('shows each kind of poll with its own sticker', () {
+      expect(videoStickerKindOf(PollKind.poll), VideoStickerKind.poll);
+      expect(videoStickerKindOf(PollKind.quiz), VideoStickerKind.quiz);
+      expect(videoStickerKindOf(PollKind.slider), VideoStickerKind.slider);
     });
   });
 
