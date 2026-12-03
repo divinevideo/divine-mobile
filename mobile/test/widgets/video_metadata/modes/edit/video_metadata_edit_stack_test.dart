@@ -58,6 +58,21 @@ void main() {
       );
       expect(form.enableCaptionMentionAutocomplete, isFalse);
     });
+
+    testWidgets('offers no Series field for a published video', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+
+      await tester.pumpWidget(_buildSubject(preferences));
+      await tester.pump();
+
+      final form = tester.widget<VideoMetadataFormFields>(
+        find.byType(VideoMetadataFormFields),
+      );
+      expect(form.enableSeries, isFalse);
+    });
   });
 }
 

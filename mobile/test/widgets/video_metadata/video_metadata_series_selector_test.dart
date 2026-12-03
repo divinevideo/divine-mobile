@@ -258,6 +258,30 @@ void main() {
         expect(seriesOf(container), isNull);
       });
 
+      testWidgets('keeps a new series asked for on reopening the sheet', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          current: const NewVideoSeries(name: 'Road trip'),
+        );
+        await openSheet(tester);
+
+        expect(find.text('Road trip'), findsOneWidget);
+        expect(
+          find.text(
+            '${l10n.videoSeriesNewSeries} · '
+            '${l10n.videoSeriesPickerBecomesEpisode('1')}',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(seriesOf(container), const NewVideoSeries(name: 'Road trip'));
+      });
+
       testWidgets('keeps the open sheet working when the lists load', (
         tester,
       ) async {
