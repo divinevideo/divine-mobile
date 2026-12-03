@@ -38,13 +38,15 @@ void main() {
     });
 
     test('skips single-lens cameras, where setting a behavior raises', () {
-      expect(
-        restrictLensSwitching,
-        contains(
-          'guard device.primaryConstituentDeviceSwitchingBehavior '
-          '!= .unsupported else { return }',
-        ),
+      final guarded = restrictLensSwitching.indexOf(
+        'guard device.primaryConstituentDeviceSwitchingBehavior '
+        '!= .unsupported else { return }',
       );
+      final restricted = restrictLensSwitching.indexOf(
+        'setPrimaryConstituentDeviceSwitchingBehavior(',
+      );
+      expect(guarded, greaterThan(-1));
+      expect(restricted, greaterThan(guarded));
     });
 
     test('applies to every camera the auto lens switch opens', () {
