@@ -465,7 +465,7 @@ class DivineVideoClip {
   /// records the clip's look as placed, so it stays editable and the set
   /// follows the clip on the timeline. Like [secondaryCamera] it belongs to
   /// this take: a split or duplicate is another clip and drops it. The set
-  /// already placed keeps covering both halves of a split, but not a
+  /// already placed keeps covering both halves of a split, and grows over a
   /// duplicate.
   final CaptureLook? captureLook;
 

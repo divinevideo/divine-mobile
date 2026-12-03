@@ -3004,7 +3004,11 @@ class VideoRecorderBloc
     if (state.isLowLightBoostEnabled) {
       await _setLowLightBoost(emit, enabled: false);
     }
-    emit(state.copyWith(captureLook: const CaptureLook()));
+    // A mode without the Look section leaves the look for the modes that
+    // show it.
+    if (state.offersCaptureLook) {
+      emit(state.copyWith(captureLook: const CaptureLook()));
+    }
     await _applyPictureSettings(emit, const CameraPictureSettings());
   }
 

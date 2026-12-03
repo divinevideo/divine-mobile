@@ -187,14 +187,62 @@ void main() {
       expect(followed, isEmpty);
     });
 
-    test('stays put once its takes are pulled apart', () {
+    test('splits into a set per stretch once its takes are pulled apart', () {
       final followed = captureLookTuneSetsFollowingClips(
         placed,
         clips: [_clip('a', 2), _clip('c', 2), _clip('b', 2)],
+        newSetId: () => 'tail',
+      );
+
+      // The clip moved in between gets no look, and both takes keep it.
+      final bySet = TuneSet.groupBySet(followed);
+      expect(bySet.keys, ['look', 'tail']);
+      expect(
+        windows(bySet['look']!),
+        everyElement((Duration.zero, const Duration(seconds: 2))),
+      );
+      expect(
+        windows(bySet['tail']!),
+        everyElement((const Duration(seconds: 4), const Duration(seconds: 6))),
+      );
+      expect(CaptureLookAnchor.of(bySet['tail']!.first)!.clipIds, ['b']);
+      expect(bySet['tail']!.map((tune) => tune.value), [
+        for (final tune in placed) tune.value,
+      ]);
+    });
+
+    test('stays put once one of its takes is split', () {
+      // A split gives the pieces new ids.
+      final followed = captureLookTuneSetsFollowingClips(
+        placed,
+        clips: [_clip('a1', 1), _clip('a2', 1), _clip('b', 2), _clip('c', 2)],
       );
 
       expect(windows(followed), windows(placed));
       expect(followed.map(CaptureLookAnchor.of), everyElement(isNull));
+    });
+
+    test('covers a copy of one of its takes', () {
+      final followed = captureLookTuneSetsFollowingClips(
+        placed,
+        clips: [
+          _clip('a', 2),
+          _clip('a_copy', 2),
+          _clip('b', 2),
+          _clip('c', 2),
+        ],
+        copiedClipIds: {'a_copy': 'a'},
+      );
+
+      expect(
+        windows(followed),
+        everyElement((Duration.zero, const Duration(seconds: 6))),
+      );
+      expect(CaptureLookAnchor.of(followed.first)!.clipIds, [
+        'a',
+        'a_copy',
+        'b',
+      ]);
     });
 
     test('stays where the creator moved it', () {

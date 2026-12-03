@@ -417,8 +417,9 @@ final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
 }
 
 /// Puts every value on the camera settings page back to its default: the
-/// picture settings to auto, the look to none, the level and the low-light
-/// boost off, and the microphone back to the camera's pick.
+/// picture settings to auto, the look to none where the page shows it, the
+/// level and the low-light boost off, and the microphone back to the
+/// camera's pick.
 final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
   const VideoRecorderCameraSettingsReset();
 }

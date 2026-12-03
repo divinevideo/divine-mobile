@@ -522,10 +522,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<AudioEvent> audioTracks,
     List<Duration>? timelineMarkers,
     List<Layer>? layers,
+    Map<String, String> copiedClipIds = const {},
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
-      tuneAdjustments: _tunesFollowing(clips),
+      tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
         VideoEditorConstants.audioStateHistoryKey: audioTracks
@@ -564,13 +565,15 @@ extension VideoEditorExtensions on ProImageEditorState {
   ///
   /// [replacedClipIds] are clips the edit rendered into new files under the
   /// same ids; sounds anchored to them are released rather than rebased (see
-  /// [releaseAudioAnchors]).
+  /// [releaseAudioAnchors]). [copiedClipIds] maps each clip the edit
+  /// duplicated to its source; see [setClipState].
   void setLengthenedClipState({
     required List<DivineVideoClip> previousClips,
     required List<DivineVideoClip> clips,
     List<AudioEvent> addedAudioTracks = const [],
     List<Duration>? timelineMarkers,
     Set<String> replacedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
   }) {
     final currentTracks = stateManager.audioTracks;
     final grownTracks = _grownAudioTracks(
@@ -589,12 +592,17 @@ extension VideoEditorExtensions on ProImageEditorState {
 
     if (identical(grownTracks, currentTracks) && addedAudioTracks.isEmpty) {
       if (layers == null) {
-        setClipState(clips, timelineMarkers: timelineMarkers);
+        setClipState(
+          clips,
+          timelineMarkers: timelineMarkers,
+          copiedClipIds: copiedClipIds,
+        );
       } else {
         setClipStateWithLayers(
           clips: clips,
           layers: layers,
           timelineMarkers: timelineMarkers,
+          copiedClipIds: copiedClipIds,
         );
       }
       return;
@@ -604,6 +612,7 @@ extension VideoEditorExtensions on ProImageEditorState {
       audioTracks: [...grownTracks, ...addedAudioTracks],
       timelineMarkers: timelineMarkers,
       layers: layers,
+      copiedClipIds: copiedClipIds,
     );
   }
 
@@ -676,10 +685,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<DivineVideoClip> clips,
     required List<Layer> layers,
     List<Duration>? timelineMarkers,
+    Map<String, String> copiedClipIds = const {},
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
-      tuneAdjustments: _tunesFollowing(clips),
+      tuneAdjustments: _tunesFollowing(clips, copiedClipIds: copiedClipIds),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
     setState(() {});
@@ -767,13 +777,15 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [releaseAudioAnchors]). [removedClipIds] are clips the edit deleted; the
   /// picture-in-picture layers following them go with them, and an Adjust
   /// set made from a recorded look drops them and goes only with its last
-  /// take.
+  /// take. [copiedClipIds] maps each clip the edit duplicated to its source;
+  /// an Adjust set made from the source's recorded look covers the copy too.
   void setClipState(
     List<DivineVideoClip> clips, {
     bool skipUpdateHistory = false,
     List<Duration>? timelineMarkers,
     Set<String> replacedClipIds = const {},
     Set<String> removedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
   }) {
     final serialized = clips.map((c) => c.toJson()).toList();
 
@@ -802,7 +814,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     if (!skipUpdateHistory) {
       addHistory(
         layers: _layersFollowing(clips, removedClipIds: removedClipIds),
-        tuneAdjustments: _tunesFollowing(clips, removedClipIds: removedClipIds),
+        tuneAdjustments: _tunesFollowing(
+          clips,
+          removedClipIds: removedClipIds,
+          copiedClipIds: copiedClipIds,
+        ),
         meta: meta,
       );
     } else {
@@ -850,12 +866,14 @@ extension VideoEditorExtensions on ProImageEditorState {
   List<TuneAdjustmentMatrix>? _tunesFollowing(
     List<DivineVideoClip> clips, {
     Set<String> removedClipIds = const {},
+    Map<String, String> copiedClipIds = const {},
   }) {
     final current = stateManager.activeTuneAdjustments;
     final followed = captureLookTuneSetsFollowingClips(
       current,
       clips: clips,
       removedClipIds: removedClipIds,
+      copiedClipIds: copiedClipIds,
     );
     return identical(followed, current) ? null : followed;
   }

@@ -330,6 +330,33 @@ void main() {
           () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, false),
         ).called(1);
       });
+
+      test('keeps the look in a mode that does not show it', () async {
+        when(
+          () => camera.setPictureSettings(const CameraPictureSettings()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        const look = CaptureLook(contrast: 0.2);
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+            pictureSettings: _locked,
+            pictureCapabilities: _capabilities,
+            captureLook: look,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsReset());
+        await pumpEventQueue();
+
+        // Back in capture mode, the look is as it was set.
+        expect(bloc.state.pictureSettings, const CameraPictureSettings());
+        expect(bloc.state.captureLook, look);
+      });
     });
 
     group(VideoRecorderCaptureLookChanged, () {
