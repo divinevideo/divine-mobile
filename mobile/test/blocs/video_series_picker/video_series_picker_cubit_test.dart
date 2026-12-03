@@ -103,6 +103,19 @@ void main() {
         expect(cubit.state.series.map((list) => list.id), ['new']);
       });
 
+      test("offers nothing from an ended session's lists", () {
+        lists = [list('mine')];
+        when(() => service.isCurrentSession).thenReturn(false);
+
+        final cubit = VideoSeriesPickerCubit(
+          service: service,
+          ownerPubkey: owner,
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.series, isEmpty);
+      });
+
       test('offers nothing without the account lists', () {
         final cubit = VideoSeriesPickerCubit(service: null, ownerPubkey: owner);
         addTearDown(cubit.close);
@@ -170,6 +183,13 @@ void main() {
           ),
           (name: 'Road trip', episode: 1),
         );
+      });
+
+      test('is null for no series', () {
+        const state = VideoSeriesPickerState(
+          status: VideoSeriesPickerStatus.ready,
+        );
+
         expect(state.postAs(null), isNull);
       });
     });

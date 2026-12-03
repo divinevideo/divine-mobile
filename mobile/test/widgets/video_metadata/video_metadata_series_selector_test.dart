@@ -157,6 +157,22 @@ void main() {
         );
       });
 
+      testWidgets('says Unnamed for a series known by address alone', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:gone'),
+        );
+
+        expect(
+          find.text(
+            l10n.videoMetadataSeriesValue(l10n.videoMetadataSeriesUnnamed, '1'),
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('starts a new series at its first episode', (tester) async {
         await pumpField(
           tester,

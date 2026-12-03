@@ -189,7 +189,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text(l10n.videoMetadataClassicDoneButton));
       await tester.pumpAndSettle();
 
       // Nothing is copied or posted while the series does not exist.

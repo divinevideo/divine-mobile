@@ -5935,6 +5935,22 @@ void main() {
       expect(container.read(videoEditorProvider).seriesSelection, created);
     });
 
+    test('throws when the editor is gone before the series is made', () async {
+      final container = await containerFor();
+      final notifier = container.read(videoEditorProvider.notifier)
+        ..setSeriesSelection(requested);
+
+      final creating = notifier.createRequestedSeries();
+      container.dispose();
+      creation.complete(created);
+
+      await expectLater(
+        creating,
+        throwsA(isA<VideoSeriesNotCreatedException>()),
+      );
+      expect(requests, [requested]);
+    });
+
     test('creates nothing for an existing series or for none', () async {
       final container = await containerFor();
       final notifier = container.read(videoEditorProvider.notifier);

@@ -304,19 +304,21 @@ void main() {
         expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
       });
 
-      testWidgets('hides for a video reply and a Together post', (
-        tester,
-      ) async {
+      testWidgets('hides for a video reply', (tester) async {
         await tester.pumpWidget(
           buildWidget(videoSeriesEnabled: true, replyContext: replyContext),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
 
+        expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
+      });
+
+      testWidgets('hides for a Together post', (tester) async {
         await tester.pumpWidget(
           buildWidget(videoSeriesEnabled: true, collabRoomId: 'f' * 32),
         );
         await tester.pumpAndSettle();
+
         expect(find.byType(VideoMetadataSeriesSelector), findsNothing);
       });
 
