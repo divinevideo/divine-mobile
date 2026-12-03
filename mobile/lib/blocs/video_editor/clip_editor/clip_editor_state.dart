@@ -10,6 +10,7 @@ part of 'clip_editor_bloc.dart';
 class ClipEditorState extends Equatable {
   const ClipEditorState({
     this.clips = const [],
+    this.maxOutputDuration = VideoEditorConstants.maxDuration,
     this.currentClipIndex = 0,
     this.splitPosition = Duration.zero,
     this.isEditing = false,
@@ -89,6 +90,11 @@ class ClipEditorState extends Equatable {
 
   /// Local copy of clips managed by this editor session.
   final List<DivineVideoClip> clips;
+
+  /// Where the export of this session stops: one video's
+  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute, which
+  /// is posted as a series of parts.
+  final Duration maxOutputDuration;
 
   /// Index of the currently active/selected clip (0-based).
   final int currentClipIndex;
@@ -556,6 +562,7 @@ class ClipEditorState extends Equatable {
   /// Creates a copy with the given fields replaced.
   ClipEditorState copyWith({
     List<DivineVideoClip>? clips,
+    Duration? maxOutputDuration,
     int? currentClipIndex,
     Duration? splitPosition,
     bool? isEditing,
@@ -657,6 +664,7 @@ class ClipEditorState extends Equatable {
   }) {
     return ClipEditorState(
       clips: clips ?? this.clips,
+      maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
       currentClipIndex: currentClipIndex ?? this.currentClipIndex,
       splitPosition: splitPosition ?? this.splitPosition,
       isEditing: isEditing ?? this.isEditing,
@@ -808,6 +816,7 @@ class ClipEditorState extends Equatable {
   @override
   List<Object?> get props => [
     clips,
+    maxOutputDuration,
     currentClipIndex,
     splitPosition,
     isEditing,
@@ -1007,7 +1016,7 @@ final class ClipBoomerangSuccess extends ClipBoomerangResult {
   final bool bounced;
 }
 
-/// The footage would play longer than [VideoEditorConstants.maxDuration] as
+/// The footage would play longer than [ClipEditorState.maxOutputDuration] as
 /// a boomerang, so nothing was rendered: the export would cut the way back
 /// off. [maxSourceDuration] is the longest footage that still fits.
 final class ClipBoomerangTooLong extends ClipBoomerangResult {

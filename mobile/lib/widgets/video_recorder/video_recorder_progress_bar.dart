@@ -112,3 +112,90 @@ class VideoRecorderProgressBarLabel extends StatelessWidget {
     );
   }
 }
+
+/// A 60s recording's budget bar: one short bar per part the post is cut
+/// into, so the creator sees where each episode starts while filming.
+///
+/// Each part fills in turn as [recorded] grows; the last part is shorter
+/// when [limit] is not a whole number of [partLength]s. Laid out like
+/// [VideoRecorderProgressBar], with [label] below the parts.
+class VideoRecorderPartsProgressBar extends StatelessWidget {
+  const VideoRecorderPartsProgressBar({
+    required this.recorded,
+    required this.limit,
+    required this.partLength,
+    required this.label,
+    super.key,
+  });
+
+  /// How much has been filmed, the take in progress included.
+  final Duration recorded;
+
+  /// The most the recording may run.
+  final Duration limit;
+
+  /// How long each part of the post plays.
+  final Duration partLength;
+
+  /// Text rendered below the parts.
+  final String label;
+
+  /// Gap between two parts.
+  static const double partGap = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final partMs = partLength.inMilliseconds;
+    final limitMs = limit.inMilliseconds;
+    final recordedMs = recorded.inMilliseconds;
+    return RepaintBoundary(
+      child: Column(
+        mainAxisSize: .min,
+        spacing: 14,
+        children: [
+          Row(
+            spacing: partGap,
+            children: [
+              for (var startMs = 0; startMs < limitMs; startMs += partMs)
+                Flexible(
+                  flex: (limitMs - startMs).clamp(0, partMs),
+                  child: _PartBar(
+                    fill:
+                        ((recordedMs - startMs) /
+                                (limitMs - startMs).clamp(1, partMs))
+                            .clamp(0.0, 1.0),
+                  ),
+                ),
+            ],
+          ),
+          VideoRecorderProgressBarLabel(label),
+        ],
+      ),
+    );
+  }
+}
+
+class _PartBar extends StatelessWidget {
+  const _PartBar({required this.fill});
+
+  /// How much of the part is filmed, from 0 to 1.
+  final double fill;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 4,
+      decoration: BoxDecoration(
+        borderRadius: .circular(2),
+        color: VineTheme.onSurfaceDisabled,
+      ),
+      clipBehavior: .antiAlias,
+      alignment: AlignmentDirectional.centerStart,
+      child: FractionallySizedBox(
+        widthFactor: fill,
+        heightFactor: 1,
+        child: const ColoredBox(color: VineTheme.primary),
+      ),
+    );
+  }
+}

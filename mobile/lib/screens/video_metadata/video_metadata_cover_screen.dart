@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -37,9 +38,15 @@ class VideoMetadataCoverScreen extends ConsumerStatefulWidget {
   ///
   /// [thumbnailUrl] is shown as a placeholder while the video player
   /// initialises. Pass the existing cover URL in the edit flow.
+  ///
+  /// With a [window], only frames of that part of a 60s recording are
+  /// offered, and [DivineVideoClip.thumbnailTimestamp] of [clip] is where in
+  /// the whole video the strip starts.
   const VideoMetadataCoverScreen({
     required this.clip,
     this.thumbnailUrl,
+    this.window,
+    this.onCoverSelected,
     super.key,
   });
 
@@ -48,6 +55,13 @@ class VideoMetadataCoverScreen extends ConsumerStatefulWidget {
 
   /// Optional thumbnail URL shown while the player is not yet ready.
   final String? thumbnailUrl;
+
+  /// The part of the video to pick from, or null for all of it.
+  final VideoSeriesPartWindow? window;
+
+  /// Takes the picked frame, as a position in the whole video, instead of
+  /// setting it as the post's cover. Called for a draft video only.
+  final ValueChanged<Duration>? onCoverSelected;
 
   @override
   ConsumerState<VideoMetadataCoverScreen> createState() =>
@@ -84,10 +98,24 @@ class _VideoMetadataCoverScreenState
   Duration? _pendingSeekPosition;
   int _seekEpoch = 0;
 
+  /// Where the offered frames start in the video file.
+  Duration get _windowStart => widget.window?.start ?? Duration.zero;
+
+  /// [duration] cut to the window's length, if there is one.
+  Duration _withinWindow(Duration duration) {
+    final window = widget.window;
+    if (window == null) return duration;
+    final available = duration - window.start;
+    return available < window.duration ? available : window.duration;
+  }
+
   @override
   void initState() {
     super.initState();
-    _selectedPosition = widget.clip.thumbnailTimestamp;
+    final window = widget.window;
+    _selectedPosition = window == null
+        ? widget.clip.thumbnailTimestamp
+        : window.clamp(widget.clip.thumbnailTimestamp) - window.start;
     runDetached(
       _initializePlayer(),
       'initialize cover preview player',
@@ -108,13 +136,13 @@ class _VideoMetadataCoverScreenState
       final metadata = await ProVideoEditor.instance.getMetadata(
         EditorVideo.file(localPath),
       );
-      _videoDuration = metadata.duration;
+      _videoDuration = _withinWindow(metadata.duration);
     } catch (_) {
       // Nothing left to load, but the cursor still works and confirm retries
       // the download. runDetached logs the failure and reports defects.
       if (mounted) {
         setState(() {
-          _videoDuration = widget.clip.duration;
+          _videoDuration = _withinWindow(widget.clip.duration);
           _playerInitFailed = true;
         });
       }
@@ -137,8 +165,16 @@ class _VideoMetadataCoverScreenState
       // the selected one. Loading-then-seeking renders frame 0 first, which
       // flashed the wrong frame for the length of the seek right after the
       // hero landed.
+      // A window plays only its part, so positions on the player's timeline
+      // are window-local like _selectedPosition.
       await controller.setClips(
-        [VideoClip.file(localPath)],
+        [
+          VideoClip.file(
+            localPath,
+            start: _windowStart,
+            end: widget.window?.end,
+          ),
+        ],
         startPosition: _selectedPosition,
       );
       // Unmounting during the await leaves the controller unreachable but
@@ -200,12 +236,14 @@ class _VideoMetadataCoverScreenState
       slotCount,
       // (i + 0.5) targets the slot's midpoint so the priority frame is
       // visually centered in the thumbnail.
-      (i) => Duration(
-        milliseconds: ((i + 0.5) * durationMs / slotCount).round().clamp(
-          0,
-          durationMs,
-        ),
-      ),
+      (i) =>
+          _windowStart +
+          Duration(
+            milliseconds: ((i + 0.5) * durationMs / slotCount).round().clamp(
+              0,
+              durationMs,
+            ),
+          ),
     );
 
     // thumbsPerSecond drives how many density thumbnails the service adds
@@ -225,6 +263,7 @@ class _VideoMetadataCoverScreenState
             _stripHeight * pixelRatio,
           ),
           thumbsPerSecond: thumbsPerSecond,
+          startOffset: _windowStart,
           priorityTimestamps: slotTimestamps,
         ).listen(
           (thumbnails) {
@@ -232,7 +271,16 @@ class _VideoMetadataCoverScreenState
               _allStripThumbnailPaths.add(t.path);
             }
             if (mounted) {
-              setState(() => _stripThumbnails = thumbnails);
+              setState(
+                () => _stripThumbnails = [
+                  // The strip lays frames out in window-local time.
+                  for (final t in thumbnails)
+                    StripThumbnail(
+                      path: t.path,
+                      timestamp: t.timestamp - _windowStart,
+                    ),
+                ],
+              );
             }
           },
           // A mid-stream extraction failure is already logged by the
@@ -293,11 +341,16 @@ class _VideoMetadataCoverScreenState
         if (mounted) Navigator.of(context).pop();
         return;
       }
-      final videoPath = await video.safeFilePath();
-      if (videoPath.isNotEmpty) {
+      if (widget.onCoverSelected case final onCoverSelected?) {
+        // The caller keeps the position and reads the frame when it needs
+        // it, so no cover file is written here.
+        onCoverSelected(_windowStart + _selectedPosition);
+        didSucceed = true;
+      } else if (await video.safeFilePath() case final videoPath
+          when videoPath.isNotEmpty) {
         final result = await VideoThumbnailService.extractThumbnail(
           videoPath: videoPath,
-          targetTimestamp: _selectedPosition,
+          targetTimestamp: _windowStart + _selectedPosition,
         );
         if (result != null && mounted) {
           if (video.networkUrl != null) {

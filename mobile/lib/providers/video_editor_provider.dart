@@ -36,6 +36,7 @@ import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata/schedule_time_policy.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -963,6 +964,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       challengeContext: _challengeContext,
       shareReplyToFeed: state.shareReplyToFeed,
       seriesSelection: state.seriesSelection,
+      maxOutputDuration: _clipManager.postsAsSeries
+          ? _clipManager.maxOutputDuration
+          : null,
+      seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
     );
   }
 
@@ -1621,13 +1626,20 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       clearThumbnailTimestamp: draft.thumbnailTimestamp == null,
       customThumbnailPath: draft.customThumbnailPath,
       clearCustomThumbnailPath: draft.customThumbnailPath == null,
+      seriesParts: draft.seriesParts,
     );
 
     // Restoring is read-only: don't autosave here. An autosave would bump the
     // draft's lastModified (reordering it to the top of the drafts list as if
     // freshly saved) and invalidate/delete the finalRenderedClip we just
     // restored above — mutating a draft the user only opened to view (#5956).
-    _clipManager.replaceClips(clipsWithThumbnails, autosave: false);
+    // A 60s draft reopens with its minute, so the editor renders all of it
+    // and the post goes out as a series again.
+    _clipManager
+      ..setMaxOutputDuration(
+        draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
+      )
+      ..replaceClips(clipsWithThumbnails, autosave: false);
     if (clipsWithThumbnails.isEmpty) {
       Log.warning(
         '⚠️ Draft restored with no clips',
@@ -1791,6 +1803,41 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         category: .video,
       );
     }
+  }
+
+  /// Sets the title or description of a later part of a 60s recording.
+  ///
+  /// [index] counts from zero and must be past the first part, whose text is
+  /// the post's own ([updateMetadata]). Empty text falls back to the first
+  /// part's when the series is posted.
+  void updateSeriesPart(int index, {String? title, String? description}) {
+    assert(index > 0, 'The first part uses updateMetadata');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    final next = current.copyWith(
+      title: title?.trim(),
+      description: description?.trim(),
+    );
+    if (next == current) return;
+    state = state.copyWith(seriesParts: {...state.seriesParts, index: next});
+    triggerAutosave();
+  }
+
+  /// Sets the cover of a later part of a 60s recording to the frame at
+  /// [timestamp] in the whole rendered video.
+  void updateSeriesPartCover(int index, Duration timestamp) {
+    assert(index > 0, 'The first part uses updateCover');
+    final current = state.seriesParts[index] ?? const VideoSeriesPartDetails();
+    state = state.copyWith(
+      seriesParts: {
+        ...state.seriesParts,
+        index: current.copyWith(coverTimestamp: timestamp),
+      },
+    );
+    runProviderDetached(
+      autosaveChanges(),
+      'autosave the updated series part cover',
+      logName: 'VideoEditorNotifier',
+    );
   }
 
   // === RENDERING & PUBLISHING ===
@@ -1966,6 +2013,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         parameters: parameters,
         editorStateHistory: editorStateHistory,
         taskId: renderDraftId,
+        maxOutputDuration: clipManager.maxOutputDuration,
         coverTimestamp: coverTimestamp,
         recorder: trace,
       );

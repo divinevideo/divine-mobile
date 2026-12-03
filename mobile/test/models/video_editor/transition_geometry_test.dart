@@ -955,5 +955,39 @@ void main() {
         expect(showsFlashTransition(clips), isTrue);
       });
     });
+
+    group('on a 60s recording', () {
+      const minute = VideoEditorConstants.seriesMaxDuration;
+
+      test('loops where the minute ends, or the video before it', () {
+        final short = [clip('a', ms(10000)), clip('b', ms(5000))];
+        final long = [clip('a', ms(50000)), clip('b', ms(20000))];
+
+        expect(TransitionTimelineMap.fromClips(short).loopPoint, ms(6300));
+        expect(
+          TransitionTimelineMap.fromClips(
+            short,
+            maxOutputDuration: minute,
+          ).loopPoint,
+          ms(15000),
+        );
+        expect(
+          TransitionTimelineMap.fromClips(
+            long,
+            maxOutputDuration: minute,
+          ).loopPoint,
+          minute,
+        );
+      });
+
+      test('tells maps of the same clips apart by where they stop', () {
+        final clips = [clip('a', ms(10000))];
+
+        expect(
+          TransitionTimelineMap.fromClips(clips, maxOutputDuration: minute),
+          isNot(TransitionTimelineMap.fromClips(clips)),
+        );
+      });
+    });
   });
 }

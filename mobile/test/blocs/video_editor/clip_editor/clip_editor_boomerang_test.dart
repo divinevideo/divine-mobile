@@ -8,6 +8,7 @@ import 'dart:ui';
 import 'package:bloc/bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
@@ -343,6 +344,28 @@ void main() {
           ),
         );
         expect(state.clips.single.video!.file!.path, '/documents/clip.mp4');
+      });
+
+      test('bounces footage a 60s recording has room for', () async {
+        var rendered = false;
+        final bloc = seeded(
+          [_clip(trimStart: Duration.zero, trimEnd: Duration.zero)],
+          renderBoomerang: ({required sourceClip, required renderId}) {
+            rendered = true;
+            return _fakeBoomerang(sourceClip: sourceClip, renderId: renderId);
+          },
+        );
+        bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        );
+        await pumpEventQueue();
+
+        final state = await toggle(bloc);
+
+        expect(rendered, isTrue);
+        expect(state.lastBoomerangResult, isA<ClipBoomerangSuccess>());
       });
 
       test('waits for a recorded green screen to bake', () async {
