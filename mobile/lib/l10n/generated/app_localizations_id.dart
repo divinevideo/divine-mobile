@@ -10033,6 +10033,36 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favorit';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Terbaru';
+
+  @override
+  String get videoEditorEffectFavoritesEmpty =>
+      'Pilih efek lalu ketuk bintangnya, atau tekan lama efek apa pun, untuk menyimpannya di sini.';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Tambahkan $effect ke favorit';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Hapus $effect dari favorit';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect ditambahkan ke favorit';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect dihapus dari favorit';
+  }
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Warna Fade, Hitam ke Putih';
 
   @override

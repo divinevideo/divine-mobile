@@ -19,6 +19,10 @@ import 'package:unified_logger/unified_logger.dart';
 /// grid to its section, as `VideoEditorFontList` does. Given an
 /// [initialCategory], the grid starts at that category's section.
 ///
+/// An item can be in more than one section, as an effect is in its category
+/// and among the favourites. Picking it there leaves the grid where it is:
+/// only the tile the user touched is pulled into view.
+///
 /// The picker reaches down under the system navigation bar, so the grid
 /// scrolls on behind it; the editor must not pad it for the navigation bar.
 class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
@@ -28,6 +32,9 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
     required this.isSelected,
     required this.tileBuilder,
     this.initialCategory,
+    this.sectionsWithoutTab = const {},
+    this.singleRowSections = const {},
+    this.emptyLabel,
     super.key,
   });
 
@@ -59,6 +66,21 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
   /// The category the grid opens at. Only read when the picker is first
   /// built.
   final C? initialCategory;
+
+  /// Sections with no tab of their own: they are titled in the grid like the
+  /// others, but belong to the tab of the next section that has one, which
+  /// scrolls to the first of them. Leave the last section a tab.
+  ///
+  /// The tabs must stay the same while the picker is shown; a section without
+  /// a tab can come and go.
+  final Set<C> sectionsWithoutTab;
+
+  /// Sections that show only as many of their first items as fit in one row.
+  final Set<C> singleRowSections;
+
+  /// The text an empty section shows in place of its tiles, in the height of
+  /// one row of them; without it the row stays blank.
+  final String Function(BuildContext context, C category)? emptyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -107,9 +129,15 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
 
   /// The tab of the category the grid opens at, if any.
   late final int? _initialIndex = switch (widget.picker.initialCategory) {
-    final category? => _categories.indexOf(category),
-    null => null,
+    final category? when _categories.contains(category) => _tabs.tabOf(
+      _categories.indexOf(category),
+    ),
+    _ => null,
   };
+
+  /// The section whose tile the user last put a finger on, if any: a pick
+  /// pulls only that section's tile into view.
+  int? _touchedSection;
 
   /// Whether scrolling moves the tab highlight. A jump to a section, from a
   /// tab tap or on opening at [VideoEditorCategoryPicker.initialCategory],
@@ -128,8 +156,13 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
 
   List<C> get _categories => widget.picker.sections.keys.toList();
 
+  _SectionTabs get _tabs => _SectionTabs([
+    for (final category in _categories)
+      !widget.picker.sectionsWithoutTab.contains(category),
+  ]);
+
   @override
-  int get tabCount => widget.picker.sections.length;
+  int get tabCount => _tabs.count;
 
   @override
   int get initialTabIndex => _initialIndex ?? 0;
@@ -167,18 +200,18 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
       setState(() => _scrolledUnder = scrolledUnder);
     }
     if (!_followScroll) return;
-    final index = _layout.sectionAt(
-      position.pixels,
-      maxOffset: position.maxScrollExtent,
+    final index = _tabs.tabOf(
+      _layout.sectionAt(position.pixels, maxOffset: position.maxScrollExtent),
     );
     if (tabController.index != index) tabController.animateTo(index);
   }
 
+  /// Scrolls the grid to the first section of the tab at [index].
   void _scrollGridTo(int index, {required bool animate}) {
     _followScroll = false;
     if (!_gridController.hasClients) return;
     final target = min(
-      _layout.offsetOf(index),
+      _layout.offsetOf(_tabs.firstSectionOf(index)),
       _gridController.position.maxScrollExtent,
     );
     if (!animate || context.reduceMotion) {
@@ -209,14 +242,19 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     // narrower than the screen.
     return LayoutBuilder(
       builder: (context, constraints) {
+        final categories = _categories;
         _layout = _GridLayout(
           metrics,
           sectionLengths: [
             for (final items in picker.sections.values) items.length,
           ],
+          singleRow: [
+            for (final category in categories)
+              picker.singleRowSections.contains(category),
+          ],
           width: constraints.maxWidth,
         );
-        final categories = _categories;
+        final tabs = _tabs;
         return SizedBox(
           height: metrics.barExtent + bottomInset,
           child: Stack(
@@ -243,32 +281,51 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                             ),
                           ),
                         ),
-                        SliverPadding(
-                          padding: const .symmetric(horizontal: _gridPadding),
-                          sliver: SliverGrid.builder(
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: _layout.columns,
-                                  mainAxisExtent: metrics.rowExtent,
-                                  mainAxisSpacing: _rowSpacing,
-                                  crossAxisSpacing: _columnSpacing,
-                                ),
-                            itemCount: picker.sections[category]!.length,
-                            itemBuilder: (context, itemIndex) {
-                              final item =
-                                  picker.sections[category]![itemIndex];
-                              final isSelected = picker.isSelected(item);
-                              return _RevealWhenSelected(
-                                isSelected: isSelected,
-                                child: picker.tileBuilder(
+                        if (_layout.itemCountOf(index) == 0)
+                          SliverToBoxAdapter(
+                            child: SizedBox(
+                              height: metrics.rowExtent,
+                              child: _EmptySection(
+                                label: picker.emptyLabel?.call(
                                   context,
-                                  item,
-                                  isSelected,
+                                  category,
                                 ),
-                              );
-                            },
+                              ),
+                            ),
+                          )
+                        else
+                          SliverPadding(
+                            padding: const .symmetric(horizontal: _gridPadding),
+                            sliver: SliverGrid.builder(
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: _layout.columns,
+                                    mainAxisExtent: metrics.rowExtent,
+                                    mainAxisSpacing: _rowSpacing,
+                                    crossAxisSpacing: _columnSpacing,
+                                  ),
+                              itemCount: _layout.itemCountOf(index),
+                              itemBuilder: (context, itemIndex) {
+                                final item =
+                                    picker.sections[category]![itemIndex];
+                                final isSelected = picker.isSelected(item);
+                                return Listener(
+                                  onPointerDown: (_) => _touchedSection = index,
+                                  child: _RevealWhenSelected(
+                                    isSelected: isSelected,
+                                    mayReveal:
+                                        _touchedSection == null ||
+                                        _touchedSection == index,
+                                    child: picker.tileBuilder(
+                                      context,
+                                      item,
+                                      isSelected,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
-                        ),
                       ],
                       // The last row can scroll clear of the navigation bar.
                       SliverPadding(
@@ -320,8 +377,11 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                     child: VideoEditorCategoryTabs(
                       controller: tabController,
                       labels: [
-                        for (final category in categories)
-                          picker.categoryLabel(context, category),
+                        for (var tab = 0; tab < tabs.count; tab++)
+                          picker.categoryLabel(
+                            context,
+                            categories[tabs.sectionOf(tab)],
+                          ),
                       ],
                       tabHeight: metrics.tabHeight,
                       highlightHeight: metrics.highlightHeight,
@@ -394,12 +454,56 @@ class _PickerMetrics {
   double get barExtent => tabsExtent + gridViewportExtent;
 }
 
-/// How the sections lay out across [width]: as many columns as fit, and the
-/// scroll offset that shows each section's title at the top.
+/// Which sections have a tab, and which tab each section is under: a section
+/// without one is under the tab of the next section that has one.
+class _SectionTabs {
+  /// [hasTab] says of each section, in order, whether it has a tab.
+  factory _SectionTabs(List<bool> hasTab) {
+    final tabSections = [
+      for (final (section, has) in hasTab.indexed)
+        if (has) section,
+    ];
+    assert(tabSections.isNotEmpty, 'The picker needs a tab.');
+    var tab = 0;
+    final tabOfSection = <int>[];
+    for (final has in hasTab) {
+      tabOfSection.add(min(tab, tabSections.length - 1));
+      if (has) tab++;
+    }
+    return _SectionTabs._(tabSections, tabOfSection);
+  }
+
+  const _SectionTabs._(this._tabSections, this._tabOfSection);
+
+  /// By tab index, the section whose tab it is.
+  final List<int> _tabSections;
+
+  /// By section index.
+  final List<int> _tabOfSection;
+
+  int get count => _tabSections.length;
+
+  /// The tab the section at [section] is under.
+  int tabOf(int section) => _tabOfSection[section];
+
+  /// The section the tab at [tab] is named after.
+  int sectionOf(int tab) => _tabSections[tab];
+
+  /// The first section under the tab at [tab], which it scrolls to.
+  int firstSectionOf(int tab) => _tabOfSection.indexOf(tab);
+}
+
+/// How the sections lay out across [width]: as many columns as fit, how many
+/// items each shows, and the scroll offset that shows each section's title
+/// at the top.
+///
+/// A section in a [singleRow] shows only the items that fit in one row, and
+/// an empty section keeps the height of one row.
 class _GridLayout {
   factory _GridLayout(
     _PickerMetrics metrics, {
     required List<int> sectionLengths,
+    required List<bool> singleRow,
     required double width,
   }) {
     final usable = width - 2 * _gridPadding;
@@ -411,24 +515,33 @@ class _GridLayout {
     // tabs, not where the gap above it starts.
     final gapAboveTitle = _headerPadding.top - _firstHeaderPadding.top;
     final titleOffsets = <double>[];
+    final itemCounts = <int>[];
     var offset = 0.0;
     for (final (index, length) in sectionLengths.indexed) {
       titleOffsets.add(index == 0 ? 0 : offset + gapAboveTitle);
-      final rows = (length / columns).ceil();
+      final shown = singleRow[index] ? min(length, columns) : length;
+      itemCounts.add(shown);
+      final rows = max(1, (shown / columns).ceil());
       offset +=
           metrics.headerExtentOf(index) +
           rows * metrics.rowExtent +
           (rows - 1) * _rowSpacing;
     }
-    return _GridLayout._(columns, titleOffsets);
+    return _GridLayout._(columns, titleOffsets, itemCounts);
   }
 
-  const _GridLayout._(this.columns, this._titleOffsets);
+  const _GridLayout._(this.columns, this._titleOffsets, this._itemCounts);
 
   final int columns;
 
   /// By section index.
   final List<double> _titleOffsets;
+
+  /// By section index.
+  final List<int> _itemCounts;
+
+  /// How many of its items the section at [index] shows.
+  int itemCountOf(int index) => _itemCounts[index];
 
   /// Where a tab scrolls the grid to: the title of the section at [index] at
   /// the top.
@@ -487,16 +600,51 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
+/// The text an empty section shows in place of its tiles.
+class _EmptySection extends StatelessWidget {
+  const _EmptySection({required this.label});
+
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    if (label == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const .symmetric(horizontal: _gridPadding),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          label,
+          style: VineTheme.bodySmallFont(
+            color: context.vineColors.onSurfaceMuted,
+          ),
+          maxLines: 3,
+          overflow: .ellipsis,
+        ),
+      ),
+    );
+  }
+}
+
 /// Scrolls [child] fully into view when it becomes selected, clear of the
 /// system navigation bar the grid scrolls on under, so a tile picked at the
 /// edge of the grid shows whole.
 ///
 /// Only on becoming selected: the grid builds lazily, so a picked tile is
 /// built again whenever it scrolls back in, and must not pull the grid then.
+/// And only a tile the grid shows, and that [mayReveal]: the same item in
+/// another section, or built ahead out of sight, becomes selected with it,
+/// and must not pull the grid away from the tile that was tapped.
 class _RevealWhenSelected extends StatefulWidget {
-  const _RevealWhenSelected({required this.isSelected, required this.child});
+  const _RevealWhenSelected({
+    required this.isSelected,
+    required this.mayReveal,
+    required this.child,
+  });
 
   final bool isSelected;
+  final bool mayReveal;
   final Widget child;
 
   @override
@@ -507,14 +655,26 @@ class _RevealWhenSelectedState extends State<_RevealWhenSelected> {
   @override
   void didUpdateWidget(_RevealWhenSelected oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isSelected && !oldWidget.isSelected) _reveal();
+    if (widget.isSelected && !oldWidget.isSelected && widget.mayReveal) {
+      _reveal();
+    }
   }
 
   void _reveal() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final tile = context.findRenderObject();
-      if (tile is! RenderBox) return;
+      final grid = Scrollable.maybeOf(context)?.context.findRenderObject();
+      if (tile is! RenderBox || grid is! RenderBox) return;
+      final shown = MatrixUtils.transformRect(
+        grid.getTransformTo(null),
+        Offset.zero & grid.size,
+      );
+      final rect = MatrixUtils.transformRect(
+        tile.getTransformTo(null),
+        Offset.zero & tile.size,
+      );
+      if (!shown.overlaps(rect)) return;
       final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
       // The grid scrolls only when an edge of this rect is cut off.
       tile.showOnScreen(
@@ -538,6 +698,8 @@ class VideoEditorCategoryPickerTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.preview,
+    this.onLongPress,
+    this.longPressHint,
     super.key,
   });
 
@@ -554,6 +716,12 @@ class VideoEditorCategoryPickerTile extends StatelessWidget {
   /// Picks the item.
   final VoidCallback onTap;
 
+  /// Called when the tile is pressed and held, if anything is.
+  final VoidCallback? onLongPress;
+
+  /// What pressing and holding the tile does, for screen readers.
+  final String? longPressHint;
+
   /// Fills the frame, inside its border.
   final Widget preview;
 
@@ -563,8 +731,10 @@ class VideoEditorCategoryPickerTile extends StatelessWidget {
       label: label,
       button: true,
       selected: isSelected,
+      onLongPressHint: longPressHint,
       child: GestureDetector(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Column(
           mainAxisAlignment: .end,
           spacing: _previewLabelGap,

@@ -10393,6 +10393,36 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'అవుట్రో';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'ఇష్టమైనవి';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'ఇటీవలివి';
+
+  @override
+  String get videoEditorEffectFavoritesEmpty =>
+      'ఎఫెక్ట్‌ను ఇక్కడ ఉంచుకోవడానికి, దాన్ని ఎంచుకుని నక్షత్రాన్ని ట్యాప్ చేయండి లేదా ఏదైనా ఎఫెక్ట్‌ను నొక్కి పట్టుకోండి.';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effectను ఇష్టమైనవాటికి జోడించండి';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effectను ఇష్టమైనవాటి నుండి తీసివేయండి';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect ఇష్టమైనవాటికి జోడించబడింది';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect ఇష్టమైనవాటి నుండి తీసివేయబడింది';
+  }
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'ఫేడ్ రంగు, నలుపు నుండి తెలుపు';
 
   @override

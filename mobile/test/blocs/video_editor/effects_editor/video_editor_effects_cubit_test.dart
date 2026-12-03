@@ -517,6 +517,46 @@ void main() {
         expect(cubit.state.applied, isEmpty);
       });
 
+      group('names the effect it put on the video, for the recent effects', () {
+        test('a new one', () {
+          final cubit = buildCubit()
+            ..startEditing()
+            ..selectType(EditorEffectType.swirl);
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, EditorEffectType.swirl);
+        });
+
+        test('the type an edited effect was switched to', () {
+          final cubit = buildCubit()
+            ..syncApplied(const [vhs])
+            ..startEditing(effectId: 'vhs')
+            ..selectType(EditorEffectType.swirl);
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, EditorEffectType.swirl);
+        });
+
+        test('none when an edited effect only changed its intensity', () {
+          final cubit = buildCubit()
+            ..syncApplied(const [vhs])
+            ..startEditing(effectId: 'vhs')
+            ..setIntensity(0.2);
+          addTearDown(cubit.close);
+
+          final result = cubit.confirm();
+          expect(result.effects.single.intensity, 0.2);
+          expect(result.used, isNull);
+        });
+
+        test('none when nothing was picked', () {
+          final cubit = buildCubit()..startEditing();
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, isNull);
+        });
+      });
+
       test('lets a new flashing effect replace another one in its window, '
           'and says so', () {
         const negative = EditorVideoEffect(

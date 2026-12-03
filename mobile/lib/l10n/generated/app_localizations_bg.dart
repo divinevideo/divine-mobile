@@ -10217,6 +10217,36 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Край';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Любими';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Скорошни';
+
+  @override
+  String get videoEditorEffectFavoritesEmpty =>
+      'Избери ефект и докосни звездата или задръж който и да е ефект, за да го запазиш тук.';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Добави $effect към любими';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Премахни $effect от любими';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect е добавен към любими';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect е премахнат от любими';
+  }
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Цвят на преливането, от черно към бяло';
 

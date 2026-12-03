@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
@@ -179,10 +181,16 @@ void main() {
                   create: (_) =>
                       LoopSuggestionCubit(repository: noMatchLoopRepository()),
                 ),
-              if (effectsCubit != null)
+              if (effectsCubit != null) ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
                 ),
+                BlocProvider(
+                  create: (_) => EffectShortcutsCubit(
+                    repository: EffectShortcutsRepository(prefs),
+                  ),
+                ),
+              ],
             ],
             child: MaterialApp(
               theme: theme,

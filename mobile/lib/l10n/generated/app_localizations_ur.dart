@@ -10128,6 +10128,36 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'اختتام';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'پسندیدہ';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'حالیہ';
+
+  @override
+  String get videoEditorEffectFavoritesEmpty =>
+      'کوئی ایفیکٹ چنیں اور ستارے پر ٹیپ کریں، یا کسی بھی ایفیکٹ کو دبا کر رکھیں، تاکہ وہ یہاں محفوظ ہو جائے۔';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effect کو پسندیدہ میں شامل کریں';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effect کو پسندیدہ سے ہٹائیں';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect پسندیدہ میں شامل ہو گیا';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect پسندیدہ سے ہٹا دیا گیا';
+  }
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'مدھم ہونے کا رنگ، سیاہ سے سفید';
 

@@ -3,18 +3,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show VideoEffect, VideoEffectType;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
@@ -45,8 +48,9 @@ void main() {
     late _MockVideoEditorMainBloc mainBloc;
     late _MockProImageEditorState editor;
     late VideoEditorEffectsCubit cubit;
+    late EffectShortcutsCubit shortcuts;
 
-    setUp(() {
+    setUp(() async {
       mainBloc = _MockVideoEditorMainBloc();
       when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
       editor = _MockProImageEditorState();
@@ -61,9 +65,18 @@ void main() {
         createId: () => 'effect-1',
         createSeed: () => 42,
       )..startEditing();
+      SharedPreferences.setMockInitialValues({});
+      shortcuts = EffectShortcutsCubit(
+        repository: EffectShortcutsRepository(
+          await SharedPreferences.getInstance(),
+        ),
+      );
     });
 
-    tearDown(() => cubit.close());
+    tearDown(() async {
+      await cubit.close();
+      await shortcuts.close();
+    });
 
     Widget buildWidget({
       double height = 600,
@@ -96,6 +109,7 @@ void main() {
             child: MultiBlocProvider(
               providers: [
                 BlocProvider<VideoEditorEffectsCubit>.value(value: cubit),
+                BlocProvider<EffectShortcutsCubit>.value(value: shortcuts),
                 BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
               ],
               child: SizedBox(
@@ -373,6 +387,62 @@ void main() {
       });
     });
 
+    group('favorite button', () {
+      final addLabel = l10n.videoEditorEffectAddToFavorites(
+        l10n.videoEditorEffectVhs,
+      );
+      final removeLabel = l10n.videoEditorEffectRemoveFromFavorites(
+        l10n.videoEditorEffectVhs,
+      );
+
+      testWidgets('is hidden while no effect is picked', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.bySemanticsLabel(addLabel), findsNothing);
+      });
+
+      testWidgets('stars the picked effect, and unstars it again', (
+        tester,
+      ) async {
+        cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel(addLabel));
+        await tester.pumpAndSettle();
+        expect(shortcuts.state.favorites, const [
+          EditorEffectType.builtIn(VideoEffectType.vhs),
+        ]);
+        expect(find.bySemanticsLabel(addLabel), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel(removeLabel));
+        await tester.pumpAndSettle();
+        expect(shortcuts.state.favorites, isEmpty);
+        expect(find.bySemanticsLabel(addLabel), findsOneWidget);
+      });
+
+      testWidgets('is a full-size tap target on the left, across from the '
+          'settings', (tester) async {
+        cubit.selectType(EditorEffectType.plasma);
+        await tester.pumpWidget(buildWidget(height: 380));
+        await tester.pumpAndSettle();
+
+        final star = tester.getRect(
+          find.bySemanticsLabel(
+            l10n.videoEditorEffectAddToFavorites(l10n.videoEditorEffectPlasma),
+          ),
+        );
+        final settings = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorEffectSettingsOpen),
+        );
+        expect(star.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(star.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(star.left, lessThanOrEqualTo(24));
+        expect(star.bottom, moreOrLessEquals(settings.bottom));
+      });
+    });
+
     group('at a large text size', () {
       // The preview left above the effects picker on a small phone, which
       // gets shorter as the picker grows with the text.
@@ -439,6 +509,20 @@ void main() {
         expect(cubit.state.isEditing, isFalse);
       });
 
+      testWidgets('done puts the effect it added first among the recent '
+          'effects', (tester) async {
+        cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.crt));
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel(doneLabel));
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.recent, const [
+          EditorEffectType.builtIn(VideoEffectType.crt),
+        ]);
+      });
+
       testWidgets('done explains when a flashing effect replaced another', (
         tester,
       ) async {
@@ -480,6 +564,8 @@ void main() {
         ).called(1);
         expect(cubit.state.isEditing, isFalse);
         expect(cubit.state.previewEffects, isEmpty);
+        await tester.pumpAndSettle();
+        expect(shortcuts.state.recent, isEmpty);
       });
     });
   });

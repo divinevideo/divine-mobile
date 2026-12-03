@@ -12,6 +12,7 @@ import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
@@ -69,6 +70,7 @@ import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
+import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/library_screen.dart';
@@ -1625,6 +1627,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           create: (_) => VideoEditorEffectsCubit(
             dateStampLayout: dateStampLayout,
             drawEmoji: emojiPictureOf,
+          ),
+        ),
+        // The preferences are opened once at startup and never replaced, so
+        // reading them once here cannot capture a stale instance.
+        BlocProvider(
+          create: (_) => EffectShortcutsCubit(
+            repository: EffectShortcutsRepository(
+              ref.read(sharedPreferencesProvider),
+            ),
           ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
