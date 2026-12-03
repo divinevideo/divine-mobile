@@ -140,20 +140,21 @@ void main() {
         expect(find.byType(VideoRecorderCaptureActions), findsOneWidget);
       });
 
-      testWidgets('renders eight buttons unfolded', (tester) async {
+      testWidgets('renders nine buttons unfolded', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
         // Flash, switch camera, aspect ratio, timer, ghost frame, grid,
-        // stabilization, and the button that folds the rail.
-        expect(find.byType(InkWell), findsNWidgets(8));
+        // stabilization, camera settings (for the look), and the button that
+        // folds the rail.
+        expect(find.byType(InkWell), findsNWidgets(9));
       });
 
       testWidgets('renders Tooltip for each button', (tester) async {
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
-        expect(find.byType(Tooltip), findsNWidgets(8));
+        expect(find.byType(Tooltip), findsNWidgets(9));
       });
 
       testWidgets('renders a baked icon for each button', (tester) async {
@@ -162,7 +163,7 @@ void main() {
 
         // Baked once instead of a colour-filtered SVG re-rasterized with
         // every camera frame.
-        expect(find.byType(ShadowedDivineIcon), findsNWidgets(8));
+        expect(find.byType(ShadowedDivineIcon), findsNWidgets(9));
       });
     });
 
@@ -420,6 +421,7 @@ void main() {
           SemanticIds.cameraDualCameraButton,
           SemanticIds.cameraStabilizationButton,
           SemanticIds.cameraColorMaskButton,
+          SemanticIds.cameraSettingsButton,
           SemanticIds.cameraRailOptionsButton,
         ]);
         // The framework does not keep equal keys in drawn order, and iOS read
@@ -978,7 +980,7 @@ void main() {
         isExposureLockSupported: true,
       );
 
-      testWidgets('is hidden when the camera supports no setting', (
+      testWidgets('is shown for the look when the camera has no setting', (
         tester,
       ) async {
         await tester.pumpWidget(buildWidget());
@@ -986,7 +988,7 @@ void main() {
 
         expect(
           findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
-          findsNothing,
+          findsOneWidget,
         );
       });
 

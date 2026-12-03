@@ -72,6 +72,7 @@ class EditorStateContents {
       if (clip.chromaKey != null || clip.captureChromaKey != null) {
         _bump(clipFeatures, 'chroma key');
       }
+      if (clip.captureLook != null) _bump(clipFeatures, 'capture look');
       if (clip.stabilization != null) _bump(clipFeatures, 'stabilized');
       if (clip.transition != null) _bump(clipFeatures, 'transition');
       if (clip.isFreezeFrame) _bump(clipFeatures, 'freeze');

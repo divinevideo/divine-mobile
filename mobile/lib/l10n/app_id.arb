@@ -3696,6 +3696,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Kunci white balance",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Menjaga warna tetap sama di setiap klip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Hanya dengan Otomatis",
+  "videoRecorderCameraSettingsLookSection": "Tampilan",
+  "videoRecorderCameraSettingsSharpenHint": "Terlihat di editor, bukan di jendela bidik",
   "videoRecorderCameraSettingsViewfinderSection": "Jendela bidik",
   "videoRecorderCameraSettingsLevelLabel": "Waterpas",
   "videoRecorderCameraSettingsLevelHint": "Menampilkan garis yang berubah hijau saat kamera lurus",

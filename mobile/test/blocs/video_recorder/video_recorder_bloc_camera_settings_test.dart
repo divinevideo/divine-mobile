@@ -1,5 +1,5 @@
 // ABOUTME: Tests the recorder's camera settings page state: opening and
-// ABOUTME: closing it, applying picture settings and the locks a tap releases.
+// ABOUTME: closing it, picture settings, the look and the locks a tap releases.
 
 import 'dart:async';
 
@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -158,8 +160,23 @@ void main() {
         expect(bloc.state.isCameraSettingsOpen, isTrue);
       });
 
-      test('stays closed when the camera supports no setting', () async {
+      test('opens for the look alone where an editor follows', () async {
+        stubRefresh(const CameraPictureCapabilities());
         final bloc = buildBloc(const VideoRecorderBlocState());
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+      });
+
+      test('stays closed when the camera supports no setting', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+          ),
+        );
         addTearDown(bloc.close);
 
         bloc.add(const VideoRecorderCameraSettingsOpened());
@@ -292,6 +309,7 @@ void main() {
             isLowLightBoostEnabled: true,
             pictureSettings: _locked,
             pictureCapabilities: _capabilities,
+            captureLook: CaptureLook(contrast: 0.2),
           ),
         );
         addTearDown(bloc.close);
@@ -303,6 +321,7 @@ void main() {
         expect(bloc.state.showLevel, isFalse);
         expect(bloc.state.isLowLightBoostEnabled, isFalse);
         expect(bloc.state.pictureSettings, const CameraPictureSettings());
+        expect(bloc.state.captureLook, const CaptureLook());
         expect(bloc.state.isCameraSettingsCustomized, isFalse);
         verify(
           () => prefs.setBool(VideoRecorderBloc.levelEnabledPrefsKey, false),
@@ -310,6 +329,41 @@ void main() {
         verify(
           () => prefs.setBool(VideoRecorderBloc.lowLightBoostPrefsKey, false),
         ).called(1);
+      });
+    });
+
+    group(VideoRecorderCaptureLookChanged, () {
+      const look = CaptureLook(contrast: 0.1, saturation: -0.2);
+
+      test('sets the look the next takes carry', () async {
+        final bloc = buildBloc(const VideoRecorderBlocState());
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureLookChanged(look));
+        await pumpEventQueue();
+
+        expect(bloc.state.activeCaptureLook, look);
+        expect(bloc.state.isCameraSettingsCustomized, isTrue);
+      });
+
+      test('keeps the look for a mode no editor follows', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.classic,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderCaptureLookChanged(look));
+        await pumpEventQueue();
+
+        expect(bloc.state.captureLook, look);
+        expect(bloc.state.activeCaptureLook, isNull);
+        expect(
+          bloc.state.isCameraSettingsCustomized,
+          isFalse,
+          reason: 'the page does not show the look here',
+        );
       });
     });
 

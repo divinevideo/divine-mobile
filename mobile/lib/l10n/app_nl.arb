@@ -2725,6 +2725,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Witbalans vergrendelen",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Houdt de kleuren gelijk van clip tot clip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Alleen met Automatisch",
+  "videoRecorderCameraSettingsLookSection": "Look",
+  "videoRecorderCameraSettingsSharpenHint": "Zichtbaar in de editor, niet in de zoeker",
   "videoRecorderCameraSettingsViewfinderSection": "Zoeker",
   "videoRecorderCameraSettingsLevelLabel": "Waterpas",
   "videoRecorderCameraSettingsLevelHint": "Toont een lijn die groen wordt als de camera recht staat",

@@ -3689,6 +3689,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "قفل توازن اللون الأبيض",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "يُبقي الألوان ثابتة من مقطع إلى آخر",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "يعمل مع الوضع التلقائي فقط",
+  "videoRecorderCameraSettingsLookSection": "المظهر",
+  "videoRecorderCameraSettingsSharpenHint": "يظهر في المحرّر، لا في المعاينة",
   "videoRecorderCameraSettingsViewfinderSection": "المعاينة",
   "videoRecorderCameraSettingsLevelLabel": "ميزان الاستواء",
   "videoRecorderCameraSettingsLevelHint": "يعرض خطًا يتحول إلى الأخضر عندما تكون الكاميرا مستقيمة",

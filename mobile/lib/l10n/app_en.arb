@@ -7140,6 +7140,14 @@
   "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
     "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
   },
+  "videoRecorderCameraSettingsLookSection": "Look",
+  "@videoRecorderCameraSettingsLookSection": {
+    "description": "Section header on the camera settings page above the contrast, saturation and sharpness sliders. They set how the clips look; each clip carries the values into the editor's Adjust tool instead of the camera processing the video."
+  },
+  "videoRecorderCameraSettingsSharpenHint": "Shows in the editor, not in the viewfinder",
+  "@videoRecorderCameraSettingsSharpenHint": {
+    "description": "Supporting line under the sharpness slider on the camera settings page. Unlike contrast and saturation, sharpness cannot be previewed on the live camera picture; it only shows once the clip is in the video editor."
+  },
   "videoRecorderCameraSettingsMicrophoneSection": "Microphone",
   "@videoRecorderCameraSettingsMicrophoneSection": {
     "description": "Section header on the camera settings page above the list of microphones the video can be recorded with."

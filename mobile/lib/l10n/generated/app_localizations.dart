@@ -15945,6 +15945,18 @@ abstract class AppLocalizations {
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
 
+  /// Section header on the camera settings page above the contrast, saturation and sharpness sliders. They set how the clips look; each clip carries the values into the editor's Adjust tool instead of the camera processing the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get videoRecorderCameraSettingsLookSection;
+
+  /// Supporting line under the sharpness slider on the camera settings page. Unlike contrast and saturation, sharpness cannot be previewed on the live camera picture; it only shows once the clip is in the video editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows in the editor, not in the viewfinder'**
+  String get videoRecorderCameraSettingsSharpenHint;
+
   /// Section header on the camera settings page above the list of microphones the video can be recorded with.
   ///
   /// In en, this message translates to:

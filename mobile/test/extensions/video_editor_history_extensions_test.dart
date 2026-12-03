@@ -232,5 +232,60 @@ void main() {
         expect(manager.placedSecondaryCameraTakeIds, {'a_second'});
       });
     });
+
+    group('adoptCaptureLookTuneSets', () {
+      const placedKey = VideoEditorConstants.placedCaptureLooksStateHistoryKey;
+
+      TuneAdjustmentMatrix member(String id) =>
+          TuneAdjustmentMatrix(id: id, value: 0.1, matrix: const []);
+
+      StateManager managerWith(List<EditorStateHistory> entries) =>
+          StateManager(onStateHistoryChange: null, activeBackgroundImage: null)
+            ..stateHistory = entries
+            ..historyPointer = entries.length - 1;
+
+      test('puts the set into every entry without adding one', () {
+        final manager = managerWith([
+          EditorStateHistory(),
+          EditorStateHistory(tuneAdjustments: [member('brightness')]),
+        ]);
+
+        manager.adoptCaptureLookTuneSets([member('contrast__look')], ['a']);
+
+        expect(manager.stateHistory, hasLength(2));
+        expect(manager.historyPointer, 1);
+        // Undo can no longer take the look away.
+        for (final entry in manager.stateHistory) {
+          expect(
+            entry.tuneAdjustments.map((tune) => tune.id),
+            contains('contrast__look'),
+          );
+        }
+        expect(manager.activeTuneAdjustments.map((tune) => tune.id), [
+          'brightness',
+          'contrast__look',
+        ]);
+      });
+
+      test('records the clips as placed in every entry', () {
+        final manager = managerWith([
+          EditorStateHistory(),
+          EditorStateHistory(
+            meta: const {
+              placedKey: ['a'],
+            },
+          ),
+        ]);
+
+        manager.adoptCaptureLookTuneSets([member('contrast__look')], ['b']);
+
+        expect(manager.placedCaptureLookClipIds, {'a', 'b'});
+        expect(manager.stateHistory.first.meta[placedKey], ['b']);
+        expect(
+          manager.stateHistory.last.meta[placedKey],
+          unorderedEquals(['a', 'b']),
+        );
+      });
+    });
   });
 }

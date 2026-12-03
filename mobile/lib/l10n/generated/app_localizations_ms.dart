@@ -9542,6 +9542,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Hanya dengan Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Gaya';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Kelihatan dalam penyunting, bukan dalam pemidang tilik';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

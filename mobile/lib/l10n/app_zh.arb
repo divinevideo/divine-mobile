@@ -4802,6 +4802,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "锁定白平衡",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "让每段片段的颜色保持一致",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "仅在自动模式下可用",
+  "videoRecorderCameraSettingsLookSection": "风格",
+  "videoRecorderCameraSettingsSharpenHint": "在编辑器中可见，取景器里看不到",
   "videoRecorderCameraSettingsViewfinderSection": "取景器",
   "videoRecorderCameraSettingsLevelLabel": "水平仪",
   "videoRecorderCameraSettingsLevelHint": "显示一条线，相机摆正时会变成绿色",

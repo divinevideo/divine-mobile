@@ -9458,6 +9458,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Yalnızca Otomatik ile';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Görünüm';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Vizörde değil, düzenleyicide görünür';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

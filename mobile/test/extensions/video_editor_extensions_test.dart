@@ -11,8 +11,10 @@ import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:pro_image_editor/features/main_editor/services/sizes_manager.dart'
     show SizesManager;
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -52,6 +54,10 @@ void main() {
     // No burned-in caption layers by default; setCaptionCueTimeline looks
     // here to keep a matching layer's timing in sync.
     when(() => editor.activeLayers).thenReturn(<Layer>[]);
+    // Clip edits move the Adjust sets made from recorded looks along.
+    when(
+      () => stateManager.activeTuneAdjustments,
+    ).thenReturn(<TuneAdjustmentMatrix>[]);
     when(
       () => editor.addHistory(
         layers: any(named: 'layers'),
@@ -555,6 +561,54 @@ void main() {
           capturedMeta()[VideoEditorConstants.timelineMarkersStateHistoryKey],
           [1000, 4000],
         );
+      });
+    });
+
+    group('with an Adjust set made from a recorded look', () {
+      late List<TuneAdjustmentMatrix> look;
+
+      setUp(() {
+        look = captureLookTuneSets(
+          clips: [
+            _clip('clip-1').copyWith(
+              captureLook: const CaptureLook(contrast: 0.2),
+            ),
+            _clip('clip-2'),
+          ],
+          newSetId: () => 'look',
+        ).single.members;
+        when(() => stateManager.activeTuneAdjustments).thenReturn(look);
+        when(() => stateManager.activeMeta).thenReturn({});
+      });
+
+      List<TuneAdjustmentMatrix>? writtenTunes() =>
+          verify(
+                () => editor.addHistory(
+                  layers: any(named: 'layers'),
+                  tuneAdjustments: captureAny(named: 'tuneAdjustments'),
+                  meta: any(named: 'meta'),
+                ),
+              ).captured.single
+              as List<TuneAdjustmentMatrix>?;
+
+      test('setClipState moves the set along with its take', () {
+        editor.setClipState([_clip('clip-2'), _clip('clip-1')]);
+
+        final tune = writtenTunes()!.single;
+        expect(tune.startTime, const Duration(seconds: 3));
+        expect(tune.endTime, const Duration(seconds: 6));
+      });
+
+      test('setClipState removes the set with its last take', () {
+        editor.setClipState([_clip('clip-2')], removedClipIds: {'clip-1'});
+
+        expect(writtenTunes(), isEmpty);
+      });
+
+      test('setClipState leaves the Adjust sets alone when nothing moved', () {
+        editor.setClipState([_clip('clip-1'), _clip('clip-2')]);
+
+        expect(writtenTunes(), isNull);
       });
     });
 

@@ -403,9 +403,22 @@ final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
   List<Object?> get props => [settings];
 }
 
+/// Sets the contrast, saturation and sharpness the takes recorded from now on
+/// carry into the editor; see [VideoRecorderBlocState.captureLook].
+///
+/// Sent on every slider tick while dragging; the latest one wins.
+final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
+  const VideoRecorderCaptureLookChanged(this.look);
+
+  final CaptureLook look;
+
+  @override
+  List<Object?> get props => [look];
+}
+
 /// Puts every value on the camera settings page back to its default: the
-/// picture settings to auto, the level and the low-light boost off, and the
-/// microphone back to the camera's pick.
+/// picture settings to auto, the look to none, the level and the low-light
+/// boost off, and the microphone back to the camera's pick.
 final class VideoRecorderCameraSettingsReset extends VideoRecorderEvent {
   const VideoRecorderCameraSettingsReset();
 }

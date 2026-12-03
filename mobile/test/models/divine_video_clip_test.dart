@@ -12,6 +12,7 @@ import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show LayerMask, LayerMaskShape;
@@ -818,6 +819,29 @@ void main() {
 
       expect(restored.captureChromaKey, isNull);
       expect(restored.id, 'c1');
+    });
+  });
+
+  group('DivineVideoClip.captureLook', () {
+    const look = CaptureLook(contrast: 0.1, saturation: -0.2, sharpness: 0.3);
+
+    test('round-trips through JSON and is absent without one', () {
+      final recorded = clip('/videos/clip.mp4').copyWith(captureLook: look);
+
+      final restored = DivineVideoClip.fromJson(recorded.toJson(), '/videos');
+
+      expect(restored.captureLook, look);
+      expect(
+        clip('/videos/clip.mp4').toJson().containsKey('captureLook'),
+        isFalse,
+      );
+    });
+
+    test('is dropped by a split or duplicate', () {
+      final recorded = clip('/videos/clip.mp4').copyWith(captureLook: look);
+
+      expect(recorded.copyWith(volume: 0.5).captureLook, look);
+      expect(recorded.copyWith(id: 'c2').captureLook, isNull);
     });
   });
 

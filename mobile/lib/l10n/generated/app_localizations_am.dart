@@ -9316,6 +9316,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'በራስ-ሰር ብቻ ይሰራል';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'ገጽታ';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'ማይክሮፎን';
 
   @override

@@ -9804,6 +9804,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'లుక్';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'వ్యూఫైండర్‌లో కాదు, ఎడిటర్‌లో కనిపిస్తుంది';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'మైక్రోఫోన్';
 
   @override

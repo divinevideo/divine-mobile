@@ -70,8 +70,9 @@ abstract class SemanticIds {
   static const String cameraStabilizationButton = 'camera_stabilization_button';
   static const String cameraColorMaskButton = 'camera_color_mask_button';
 
-  /// Opens the camera settings page: exposure, locks and white balance. Shown
-  /// once the rail is unfolded, when the active camera supports any of them.
+  /// Opens the camera settings page: exposure, locks, white balance and the
+  /// look. Shown once the rail is unfolded, in the modes that offer any of
+  /// them.
   static const String cameraSettingsButton = 'camera_settings_button';
 
   /// The exposure compensation slider on the camera settings page.
@@ -81,6 +82,18 @@ abstract class SemanticIds {
   /// The white balance slider on the camera settings page.
   static const String cameraSettingsWhiteBalanceSlider =
       'camera_settings_white_balance_slider';
+
+  /// The contrast slider in the look section of the camera settings page.
+  static const String cameraSettingsContrastSlider =
+      'camera_settings_contrast_slider';
+
+  /// The saturation slider in the look section of the camera settings page.
+  static const String cameraSettingsSaturationSlider =
+      'camera_settings_saturation_slider';
+
+  /// The sharpness slider in the look section of the camera settings page.
+  static const String cameraSettingsSharpnessSlider =
+      'camera_settings_sharpness_slider';
 
   /// Puts every camera setting back to auto.
   static const String cameraSettingsResetButton =

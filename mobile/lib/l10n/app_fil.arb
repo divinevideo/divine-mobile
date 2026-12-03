@@ -2039,6 +2039,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "I-lock ang white balance",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Pare-pareho ang kulay sa bawat clip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Gumagana lang sa Auto",
+  "videoRecorderCameraSettingsLookSection": "Look",
+  "videoRecorderCameraSettingsSharpenHint": "Makikita sa editor, hindi sa viewfinder",
   "videoRecorderCameraSettingsViewfinderSection": "Viewfinder",
   "videoRecorderCameraSettingsLevelLabel": "Level",
   "videoRecorderCameraSettingsLevelHint": "Nagpapakita ng linyang nagiging berde kapag tuwid ang camera",

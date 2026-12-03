@@ -12,7 +12,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_settings.dart';
 
 import '../../helpers/scroll.dart';
@@ -61,9 +64,13 @@ void main() {
       bool showLevel = false,
       List<CameraAudioInput> audioInputs = const [],
       String? selectedAudioInputId,
+      CaptureLook captureLook = const CaptureLook(),
+      VideoRecorderMode recorderMode = VideoRecorderMode.capture,
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
+          recorderMode: recorderMode,
+          captureLook: captureLook,
           isCameraSettingsOpen: isOpen,
           pictureSettings: settings,
           pictureCapabilities: capabilities,
@@ -112,6 +119,19 @@ void main() {
             .whereType<VideoRecorderPictureSettingsChanged>()
             .map((e) => e.settings)
             .toList();
+
+    List<CaptureLook> appliedLooks() =>
+        verify(
+              () => recorderBloc.add(captureAny()),
+            ).captured
+            .whereType<VideoRecorderCaptureLookChanged>()
+            .map((e) => e.look)
+            .toList();
+
+    Finder lookSlider(String identifier) => find.descendant(
+      of: find.bySemanticsIdentifier(identifier),
+      matching: find.byType(DivineSlider),
+    );
 
     group('renders', () {
       testWidgets('shows no page while closed', (tester) async {
@@ -167,7 +187,16 @@ void main() {
           find.text(l10n.videoRecorderCameraSettingsFocusLockLabel),
           findsOneWidget,
         );
-        expect(find.byType(DivineSlider), findsNothing);
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraSettingsExposureSlider),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(
+            SemanticIds.cameraSettingsWhiteBalanceSlider,
+          ),
+          findsNothing,
+        );
         expect(
           find.text(l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel),
           findsNothing,
@@ -265,6 +294,65 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.videoRecorderWhiteBalanceCloudy), findsOneWidget);
+      });
+
+      testWidgets('offers the look in a mode that opens the editor', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          lookSlider(SemanticIds.cameraSettingsSharpnessSlider),
+          100,
+        );
+
+        for (final text in [
+          l10n.videoRecorderCameraSettingsLookSection.toUpperCase(),
+          l10n.videoEditorTuneContrast,
+          l10n.videoEditorTuneSaturation,
+          l10n.videoEditorTuneSharpen,
+          l10n.videoRecorderCameraSettingsSharpenHint,
+        ]) {
+          expect(find.text(text), findsOneWidget, reason: text);
+        }
+      });
+
+      testWidgets('leaves out the look where no editor follows', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(recorderMode: VideoRecorderMode.classic),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoRecorderCameraSettingsLookSection.toUpperCase()),
+          findsNothing,
+        );
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraSettingsContrastSlider),
+          findsNothing,
+        );
+      });
+
+      testWidgets('shows the look as the editor Adjust bar does', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildWidget(
+            captureLook: const CaptureLook(contrast: 0.1, saturation: -0.25),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scrollUntilTappable(
+          tester,
+          lookSlider(SemanticIds.cameraSettingsSharpnessSlider),
+          100,
+        );
+
+        expect(find.text('+20'), findsOneWidget);
+        expect(find.text('−50'), findsOneWidget);
       });
 
       testWidgets('hides the recorder controls while open', (tester) async {
@@ -476,6 +564,63 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(opacityOf(tester, lock), 1);
+      });
+
+      testWidgets('dragging contrast previews it alone over the camera', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final contrast = lookSlider(SemanticIds.cameraSettingsContrastSlider);
+        await scrollUntilTappable(tester, contrast, 100);
+        final lock = find.text(
+          l10n.videoRecorderCameraSettingsWhiteBalanceLockLabel,
+        );
+
+        final gesture = await tester.startGesture(tester.getCenter(contrast));
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, contrast), 1);
+        expect(opacityOf(tester, lock), 0);
+        expect(
+          appliedLooks().last.contrast,
+          greaterThan(0),
+          reason: 'dragging right adds contrast',
+        );
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(opacityOf(tester, lock), 1);
+      });
+
+      testWidgets('dragging sharpness keeps the page in place', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final sharpness = lookSlider(
+          SemanticIds.cameraSettingsSharpnessSlider,
+        );
+        await scrollUntilTappable(tester, sharpness, 100);
+        final contrast = lookSlider(SemanticIds.cameraSettingsContrastSlider);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(sharpness),
+        );
+        await gesture.moveBy(const Offset(80, 0));
+        await tester.pumpAndSettle();
+
+        expect(
+          opacityOf(tester, contrast),
+          1,
+          reason: 'the viewfinder cannot show sharpness',
+        );
+        expect(appliedLooks().last.sharpness, greaterThan(0));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
       });
     });
   });

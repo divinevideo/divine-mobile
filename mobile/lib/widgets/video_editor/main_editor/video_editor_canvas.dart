@@ -40,6 +40,7 @@ import 'package:openvine/models/video_editor/adjust_video_effect.dart';
 import 'package:openvine/models/video_editor/audio_fade.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/clip_history_direction.dart';
 import 'package:openvine/models/video_editor/clip_snapshot_sync_op.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
@@ -2798,6 +2799,47 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     await _onStateHistoryChange(scope, bloc);
   }
 
+  /// Places the Adjust sets of the looks the clips were recorded with that
+  /// this session's history does not hold yet.
+  ///
+  /// Like the picture-in-picture layers, the sets join the session's starting
+  /// state rather than arriving as an edit (see
+  /// `VideoEditorHistoryExtensions.adoptCaptureLookTuneSets`), and a session
+  /// that saves no edit saves no set either: the looks stay on their clips,
+  /// so the next session, or a post straight from the library, places them
+  /// again.
+  ///
+  /// Runs when the session opens and again whenever a clip with a look joins
+  /// it, from the camera or the clip picker.
+  void _placeCaptureLooks(VideoEditorScope scope, VideoEditorMainBloc bloc) {
+    final editor = scope.editor;
+    if (!mounted || editor == null) return;
+    final sets = captureLookTuneSets(
+      clips: ref.read(clipManagerProvider).clips,
+      newSetId: TuneSet.newId,
+      placedClipIds: editor.stateManager.placedCaptureLookClipIds,
+    );
+    if (sets.isEmpty) return;
+
+    editor.placeCaptureLookTuneSets(
+      [for (final set in sets) ...set.members],
+      [for (final set in sets) ...set.clipIds],
+    );
+    Log.info(
+      '🎨 Placed the recorded looks of '
+      '${sets.fold(0, (count, set) => count + set.clipIds.length)} clip(s) '
+      'as ${sets.length} Adjust set(s)',
+      name: 'VideoEditorCanvas',
+      category: LogCategory.video,
+    );
+    // Rewriting the history fires no history change: the timeline catches up
+    // and the rewritten history is saved here.
+    _runDetached(
+      _onStateHistoryChange(scope, bloc),
+      'save placed capture looks',
+    );
+  }
+
   /// Syncs the draw capabilities from the paint editor to the bloc.
   void _syncDrawCapabilities(VideoEditorScope scope, VideoEditorDrawBloc bloc) {
     final paintEditor = scope.paintEditor;
@@ -3109,6 +3151,28 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
           _placeSecondaryCameraTakes(scope, bloc),
           'place joined dual-camera takes',
         );
+      },
+    );
+
+    // So does a clip recorded with a look.
+    ref.listen<List<String>>(
+      clipManagerProvider.select(
+        (s) => [
+          for (final c in s.clips)
+            if (c.captureLook != null) c.id,
+        ],
+      ),
+      (previous, clipIds) {
+        final joined = clipIds.where((id) => !(previous ?? []).contains(id));
+        if (joined.isEmpty ||
+            !_isInitialized ||
+            !VideoEditorCanvas.canWriteHistory(
+              startsFromHistory: _initStateHistory != null,
+              isHistoryImported: _isHistoryImported,
+            )) {
+          return;
+        }
+        _placeCaptureLooks(scope, bloc);
       },
     );
 
@@ -3978,6 +4042,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   startsFromHistory: editorStateHistory.isNotEmpty,
                   isHistoryImported: _isHistoryImported,
                 )) {
+                  _placeCaptureLooks(scope, bloc);
                   _runDetached(
                     _placeSecondaryCameraTakes(scope, bloc),
                     'place dual-camera takes',
@@ -4021,6 +4086,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 InterruptedRenderMonitor.noteEditorPhase('historyImported');
                 // Before the view is ready, onAfterViewInit lifts them.
                 if (_isInitialized) {
+                  _placeCaptureLooks(scope, bloc);
                   _runDetached(
                     _placeSecondaryCameraTakes(scope, bloc),
                     'place dual-camera takes',

@@ -9539,6 +9539,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'Bara med Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Stil';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Syns i redigeraren, inte i sökaren';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

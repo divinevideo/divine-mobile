@@ -3356,6 +3356,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "የነጭ ሚዛን መቆለፊያ",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "ቀለሞቹን ከክሊፕ ወደ ክሊፕ አንድ አይነት ያደርጋል",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "በራስ-ሰር ብቻ ይሰራል",
+  "videoRecorderCameraSettingsLookSection": "ገጽታ",
+  "videoRecorderCameraSettingsSharpenHint": "በአራሚው ውስጥ ይታያል እንጂ በመመልከቻው ውስጥ አይደለም",
   "videoRecorderCameraSettingsViewfinderSection": "መመልከቻ",
   "videoRecorderCameraSettingsLevelLabel": "ውሃ ልክ",
   "videoRecorderCameraSettingsLevelHint": "ካሜራው ቀጥ ሲሆን አረንጓዴ የሚሆን መስመር ያሳያል",

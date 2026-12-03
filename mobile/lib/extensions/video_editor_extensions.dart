@@ -10,6 +10,7 @@ import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/models/video_editor/composition_duration.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
@@ -523,6 +524,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      tuneAdjustments: _tunesFollowing(clips),
       meta: {
         ..._clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
         VideoEditorConstants.audioStateHistoryKey: audioTracks
@@ -646,6 +648,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     addHistory(
       layers: followed == null ? null : [...followed, layer],
       newLayer: followed == null ? layer : null,
+      tuneAdjustments: _tunesFollowing(clips),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
     setState(() {});
@@ -665,6 +668,7 @@ extension VideoEditorExtensions on ProImageEditorState {
   }) {
     addHistory(
       layers: _layersFollowing(clips, layers: layers),
+      tuneAdjustments: _tunesFollowing(clips),
       meta: _clipHistoryMeta(clips, timelineMarkers: timelineMarkers),
     );
     setState(() {});
@@ -678,6 +682,17 @@ extension VideoEditorExtensions on ProImageEditorState {
     Iterable<String> takeIds,
   ) {
     stateManager.adoptSecondaryCameraLayers(layers, takeIds);
+    setState(() {});
+  }
+
+  /// Places [members], the Adjust sets made from the looks of the clips
+  /// [clipIds], in the session's starting state and shows them; see
+  /// [VideoEditorHistoryExtensions.adoptCaptureLookTuneSets].
+  void placeCaptureLookTuneSets(
+    List<TuneAdjustmentMatrix> members,
+    Iterable<String> clipIds,
+  ) {
+    stateManager.adoptCaptureLookTuneSets(members, clipIds);
     setState(() {});
   }
 
@@ -713,6 +728,7 @@ extension VideoEditorExtensions on ProImageEditorState {
           duration: compositionDuration(clips),
         ),
       ),
+      tuneAdjustments: _tunesFollowing(clips),
       meta: _clipHistoryMeta(
         clips,
         serializedAudio: identical(tracks, currentTracks)
@@ -734,7 +750,8 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// [replacedClipIds] are clips the edit rendered into new files under the
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [removedClipIds] are clips the edit deleted; the
-  /// picture-in-picture layers following them go with them.
+  /// picture-in-picture layers and the recorded looks' Adjust sets following
+  /// them go with them.
   void setClipState(
     List<DivineVideoClip> clips, {
     bool skipUpdateHistory = false,
@@ -769,6 +786,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     if (!skipUpdateHistory) {
       addHistory(
         layers: _layersFollowing(clips, removedClipIds: removedClipIds),
+        tuneAdjustments: _tunesFollowing(clips, removedClipIds: removedClipIds),
         meta: meta,
       );
     } else {
@@ -808,6 +826,22 @@ extension VideoEditorExtensions on ProImageEditorState {
     return layers == null
         ? LayerCopyManager().copyLayerList(followed)
         : followed;
+  }
+
+  /// The active Adjust sets with those made from a recorded look moved
+  /// along with their clips in [clips], or null when none moved, so the
+  /// entry keeps the active ones; see [captureLookTuneSetsFollowingClips].
+  List<TuneAdjustmentMatrix>? _tunesFollowing(
+    List<DivineVideoClip> clips, {
+    Set<String> removedClipIds = const {},
+  }) {
+    final current = stateManager.activeTuneAdjustments;
+    final followed = captureLookTuneSetsFollowingClips(
+      current,
+      clips: clips,
+      removedClipIds: removedClipIds,
+    );
+    return identical(followed, current) ? null : followed;
   }
 
   Map<String, dynamic> _clipHistoryMeta(

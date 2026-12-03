@@ -204,6 +204,7 @@ void main() {
       Map<String, dynamic> activeMeta = const {},
     }) {
       final stateManager = _MockStateManager();
+      when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
       when(() => overlayBloc.state).thenReturn(const TimelineOverlayState());
       when(
         () => overlayBloc.stream,
@@ -1276,6 +1277,7 @@ void main() {
 
         final editor = _MockProImageEditorState();
         final stateManager = _MockStateManager();
+        when(() => stateManager.activeTuneAdjustments).thenReturn(const []);
         final sizesManager = _MockSizesManager();
         final layerCapture = ValueNotifier<bool>(false);
         addTearDown(layerCapture.dispose);

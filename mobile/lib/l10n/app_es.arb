@@ -2733,6 +2733,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Bloquear balance de blancos",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Mantiene los mismos colores de un clip a otro",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Solo con Automático",
+  "videoRecorderCameraSettingsLookSection": "Estilo",
+  "videoRecorderCameraSettingsSharpenHint": "Se ve en el editor, no en el visor",
   "videoRecorderCameraSettingsViewfinderSection": "Visor",
   "videoRecorderCameraSettingsLevelLabel": "Nivel",
   "videoRecorderCameraSettingsLevelHint": "Muestra una línea que se pone verde cuando la cámara está recta",

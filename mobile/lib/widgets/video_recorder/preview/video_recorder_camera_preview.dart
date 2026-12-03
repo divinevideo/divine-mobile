@@ -223,12 +223,14 @@ class _CameraPreview extends StatelessWidget {
               // camera-rebuild remount of the enclosing Stack resets the switch
               // blur — it lives above [_StackItems], so its ramp-out plays over
               // the new frame.
-              _ChromaKeyViewfinder(
-                child: _TapToPickWhenAsked(
-                  onPatchPicked: onColorPatchPicked,
-                  child: VideoRecorderMobilePreview(
-                    key: ValueKey(textureId),
-                    enableTapToFocus: enableTapToFocus,
+              _CaptureLookViewfinder(
+                child: _ChromaKeyViewfinder(
+                  child: _TapToPickWhenAsked(
+                    onPatchPicked: onColorPatchPicked,
+                    child: VideoRecorderMobilePreview(
+                      key: ValueKey(textureId),
+                      enableTapToFocus: enableTapToFocus,
+                    ),
                   ),
                 ),
               ),
@@ -252,6 +254,40 @@ class _TapToPickWhenAsked extends StatelessWidget {
     final onPatchPicked = this.onPatchPicked;
     if (onPatchPicked == null) return child;
     return ChromaKeyTapToPick(onPatchPicked: onPatchPicked, child: child);
+  }
+}
+
+/// Previews the contrast and saturation of the recorder's look over the
+/// picture, and passes it through untouched while there is none.
+///
+/// Preview only, like the color mask: the recorder writes the raw camera
+/// frames, and the editor applies the look as an Adjust set. Wraps the keyed
+/// picture because the editor grades the keyed take, backdrop included. The
+/// second camera's window is left out, as the editor's Adjust leaves out the
+/// layer it becomes.
+class _CaptureLookViewfinder extends StatefulWidget {
+  const _CaptureLookViewfinder({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_CaptureLookViewfinder> createState() => _CaptureLookViewfinderState();
+}
+
+class _CaptureLookViewfinderState extends State<_CaptureLookViewfinder> {
+  /// Keeps the picture's state, such as a video backdrop's playback, when
+  /// the filter goes on or off around it.
+  final GlobalKey _childKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = context.select(
+      (VideoRecorderBloc b) => b.state.activeCaptureLook,
+    );
+    final child = KeyedSubtree(key: _childKey, child: widget.child);
+    final matrix = look?.previewMatrix;
+    if (matrix == null) return child;
+    return ColorFiltered(colorFilter: ColorFilter.matrix(matrix), child: child);
   }
 }
 

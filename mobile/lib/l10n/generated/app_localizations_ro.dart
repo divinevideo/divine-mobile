@@ -9756,6 +9756,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Doar cu Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Stil';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Se vede în editor, nu în vizor';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Microfon';
 
   @override

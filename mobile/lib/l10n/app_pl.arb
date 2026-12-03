@@ -2725,6 +2725,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Zablokuj balans bieli",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Utrzymuje te same kolory w każdym klipie",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Tylko w trybie Auto",
+  "videoRecorderCameraSettingsLookSection": "Styl",
+  "videoRecorderCameraSettingsSharpenHint": "Widać to w edytorze, nie w wizjerze",
   "videoRecorderCameraSettingsViewfinderSection": "Wizjer",
   "videoRecorderCameraSettingsLevelLabel": "Poziomica",
   "videoRecorderCameraSettingsLevelHint": "Pokazuje linię, która zmienia kolor na zielony, gdy aparat jest prosto",

@@ -9069,6 +9069,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '自動のときのみ使えます';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'ルック';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'ファインダーには出ないけど、エディタで反映されるよ';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'マイク';
 
   @override

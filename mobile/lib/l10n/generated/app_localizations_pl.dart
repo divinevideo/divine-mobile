@@ -9763,6 +9763,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Tylko w trybie Auto';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Styl';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Widać to w edytorze, nie w wizjerze';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

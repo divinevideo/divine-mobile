@@ -10,6 +10,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/capture_look_tune_sets.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/tune_editor/video_editor_tune_overlay_controls.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -198,6 +199,39 @@ void main() {
       expect(bySet['set-1']!.value, -0.3);
       expect(bySet['set-1']!.startTime, const Duration(seconds: 1));
       expect(bySet['set-1']!.endTime, const Duration(seconds: 4));
+    });
+
+    test('edit keeps a set made from a recorded look on its takes', () {
+      const anchor = {
+        'clipIds': ['take-1'],
+        'startMs': 0,
+        'endMs': 2000,
+      };
+      final look = TuneAdjustmentMatrix(
+        id: 'contrast__set-1',
+        value: 0.1,
+        matrix: const [],
+        startTime: Duration.zero,
+        endTime: const Duration(seconds: 2),
+        meta: const {
+          VideoEditorConstants.tuneSetIdMetaKey: 'set-1',
+          VideoEditorConstants.tuneKindMetaKey: 'contrast',
+          captureLookAnchorMetaKey: anchor,
+        },
+      );
+
+      final result = VideoEditorTuneOverlayControls.computeTuneSetCommit(
+        editorMatrix: [preset('contrast', 0.3), preset('saturation', 0.2)],
+        active: [look],
+        editingSetId: 'set-1',
+        newSetId: 'set-new',
+      )!;
+
+      expect(result, hasLength(2));
+      for (final member in result) {
+        expect(member.meta[captureLookAnchorMetaKey], anchor);
+        expect(setIdOf(member), 'set-1');
+      }
     });
 
     test('edit keeps the set at its original position in the list', () {

@@ -8976,6 +8976,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '仅在自动模式下可用';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => '风格';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint => '在编辑器中可见，取景器里看不到';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => '麦克风';
 
   @override

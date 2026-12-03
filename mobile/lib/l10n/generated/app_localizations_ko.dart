@@ -9088,6 +9088,12 @@ class AppLocalizationsKo extends AppLocalizations {
       '자동일 때만 사용할 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => '스타일';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint => '뷰파인더가 아닌 편집기에서 보여요';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => '마이크';
 
   @override

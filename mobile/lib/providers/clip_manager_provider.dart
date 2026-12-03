@@ -17,6 +17,7 @@ import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
@@ -374,6 +375,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
     ClipChromaKey? captureChromaKey,
+    CaptureLook? captureLook,
     VideoRecordingResult? secondaryRecording,
     Offset secondaryPipCenter = SecondaryCameraTake.defaultPipCenter,
     double secondaryPipScale = 1,
@@ -408,6 +410,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       processingCompleter: processingCompleter,
       lensMetadata: lensMetadata,
       captureChromaKey: captureChromaKey,
+      captureLook: captureLook,
       secondaryRecording: secondaryRecording,
       secondaryPipCenter: secondaryPipCenter,
       secondaryPipScale: secondaryPipScale,
@@ -489,6 +492,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     Completer<bool>? processingCompleter,
     CameraLensMetadata? lensMetadata,
     ClipChromaKey? captureChromaKey,
+    CaptureLook? captureLook,
     VideoRecordingResult? secondaryRecording,
     Offset secondaryPipCenter = SecondaryCameraTake.defaultPipCenter,
     double secondaryPipScale = 1,
@@ -506,6 +510,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       processingCompleter: processingCompleter,
       lensMetadata: lensMetadata,
       captureChromaKey: captureChromaKey,
+      captureLook: captureLook,
     );
     if (secondaryRecording != null) {
       clip = clip.copyWith(
@@ -621,6 +626,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     String? id,
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
   }) {
     // A new clip supersedes any pending undo from a previous tap.
     if (state.pendingDeletion != null) {
@@ -642,6 +648,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       targetAspectRatio: targetAspectRatio,
       originalAspectRatio: originalAspectRatio,
       lensMetadata: lensMetadata,
+      captureLook: captureLook,
     );
 
     _clips.add(clip);
@@ -1690,6 +1697,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     required Duration duration,
     String? thumbnailPath,
     CameraLensMetadata? lensMetadata,
+    CaptureLook? captureLook,
   }) {
     final clip = DivineVideoClip(
       id: id,
@@ -1700,6 +1708,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       targetAspectRatio: targetAspectRatio,
       originalAspectRatio: originalAspectRatio,
       lensMetadata: lensMetadata,
+      captureLook: captureLook,
     );
     return saveClipToLibrary(clip);
   }

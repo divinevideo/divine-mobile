@@ -10,6 +10,7 @@ import 'package:models/models.dart'
     show AspectRatio, AudioEvent, LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
+import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
@@ -17,6 +18,7 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
+import 'package:openvine/models/video_recorder/capture_look.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/layer_capture_resolution.dart';
@@ -311,6 +313,57 @@ void main() {
 
         expect(stub.capturedLayers, isNull, reason: 'nothing to rasterize');
         expect(parameters!.capturedLayers, isEmpty);
+      });
+    });
+
+    group('a take recorded with a look', () {
+      final lookClip = _clip().copyWith(
+        captureLook: const CaptureLook(contrast: 0.1, sharpness: 0.3),
+      );
+
+      test('gets its Adjust set when the editor never opened', () async {
+        final parameters = await service.buildForDraft(
+          _draft(clip: lookClip),
+        );
+
+        expect(
+          {
+            for (final tune in parameters!.tuneAdjustments)
+              tune.tuneKind: tune.value,
+          },
+          {CaptureLook.contrastKind: 0.1, CaptureLook.sharpnessKind: 0.3},
+          reason:
+              'the editor places the set when a session opens, so a draft '
+              'posted straight from the library had none',
+        );
+        for (final tune in parameters.tuneAdjustments) {
+          expect(tune.startTime, Duration.zero);
+          expect(tune.endTime, const Duration(seconds: 6));
+        }
+      });
+
+      test('keeps a set the creator removed removed', () async {
+        final parameters = await service.buildForDraft(
+          _draft(
+            clip: lookClip,
+            editorStateHistory: {
+              'position': 0,
+              'references': const <String, dynamic>{},
+              'history': [
+                {
+                  'layers': const <Object>[],
+                  'meta': {
+                    VideoEditorConstants.placedCaptureLooksStateHistoryKey: [
+                      'clip_1',
+                    ],
+                  },
+                },
+              ],
+            },
+          ),
+        );
+
+        expect(parameters!.tuneAdjustments, isEmpty);
       });
     });
 

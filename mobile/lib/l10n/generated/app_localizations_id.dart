@@ -9446,6 +9446,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Hanya dengan Otomatis';
 
   @override
+  String get videoRecorderCameraSettingsLookSection => 'Tampilan';
+
+  @override
+  String get videoRecorderCameraSettingsSharpenHint =>
+      'Terlihat di editor, bukan di jendela bidik';
+
+  @override
   String get videoRecorderCameraSettingsMicrophoneSection => 'Mikrofon';
 
   @override

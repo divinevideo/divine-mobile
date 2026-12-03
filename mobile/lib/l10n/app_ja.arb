@@ -3689,6 +3689,8 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "ホワイトバランスをロック",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "クリップ間で色味を一定に保ちます",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "自動のときのみ使えます",
+  "videoRecorderCameraSettingsLookSection": "ルック",
+  "videoRecorderCameraSettingsSharpenHint": "ファインダーには出ないけど、エディタで反映されるよ",
   "videoRecorderCameraSettingsViewfinderSection": "ファインダー",
   "videoRecorderCameraSettingsLevelLabel": "水準器",
   "videoRecorderCameraSettingsLevelHint": "カメラがまっすぐになると緑色に変わる線を表示します",

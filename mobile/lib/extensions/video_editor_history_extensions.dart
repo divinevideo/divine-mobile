@@ -185,6 +185,55 @@ extension VideoEditorHistoryExtensions on StateManager {
     }
     updateActiveItems();
   }
+
+  /// The ids of the clips whose recorded look any history entry records as
+  /// placed.
+  Set<String> get placedCaptureLookClipIds => {
+    for (final entry in stateHistory) ...placedCaptureLookClipIdsOf(entry.meta),
+  };
+
+  /// Adds [members], the Adjust sets made from the looks of the clips
+  /// [clipIds], to every history entry, and records those clips as placed in
+  /// each entry's metadata.
+  ///
+  /// Like [adoptSecondaryCameraLayers], this makes them part of the
+  /// session's starting state rather than an edit: undo never takes the look
+  /// away, and a session the creator has not touched is not treated as
+  /// edited. Later entries inherit the record, so a set the creator removed
+  /// stays removed when the editor opens again.
+  void adoptCaptureLookTuneSets(
+    List<TuneAdjustmentMatrix> members,
+    Iterable<String> clipIds,
+  ) {
+    for (var index = 0; index < stateHistory.length; index++) {
+      final entry = stateHistory[index];
+      replaceHistory(
+        entry.copyWith(
+          tuneAdjustments: [
+            ...entry.tuneAdjustments,
+            for (final member in members) member.copy(),
+          ],
+          meta: {
+            ...entry.meta,
+            VideoEditorConstants.placedCaptureLooksStateHistoryKey: {
+              ...placedCaptureLookClipIdsOf(entry.meta),
+              ...clipIds,
+            }.toList(),
+          },
+        ),
+        index: index,
+        skipUpdateActiveItems: true,
+      );
+    }
+    updateActiveItems();
+  }
+}
+
+/// The ids of the clips whose look a history entry's [meta] records as
+/// placed; see [VideoEditorHistoryExtensions.adoptCaptureLookTuneSets].
+Set<String> placedCaptureLookClipIdsOf(Map<String, dynamic> meta) {
+  final raw = meta[VideoEditorConstants.placedCaptureLooksStateHistoryKey];
+  return raw is List ? raw.whereType<String>().toSet() : const {};
 }
 
 /// The ids of the dual-camera takes a history entry's [meta] records as
