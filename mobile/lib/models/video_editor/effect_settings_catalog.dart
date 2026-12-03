@@ -134,6 +134,9 @@ abstract final class EffectSettingKeys {
   /// How many degrees beyond its range the colour splash's colour fades into
   /// black and white.
   static const softness = 'softness';
+
+  /// The emoji the emoji rain rains; see [EffectEmojiSetting].
+  static const emoji = 'emoji';
 }
 
 /// The settings of [type] beyond its intensity, in the order they show; empty
@@ -185,7 +188,11 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       firefliesVideoEffectId ||
       embersVideoEffectId ||
       moneyVideoEffectId ||
-      balloonsVideoEffectId => _particleSettings,
+      balloonsVideoEffectId ||
+      fireworksVideoEffectId ||
+      fogVideoEffectId ||
+      butterfliesVideoEffectId => _particleSettings,
+      emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
       camcorderVideoEffectId => _camcorderSettings,
@@ -233,8 +240,13 @@ EffectSettingValues effectSettingValuesOf(
   EditorEffectType type,
   Map<String, Object?> params, {
   DateStampDefaults? dateStamp,
+  Map<String, String> emojiImages = const {},
 }) {
-  final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
+  final starts = effectSettingStartsOf(
+    type,
+    dateStamp: dateStamp,
+    emojiImages: emojiImages,
+  );
   return {
     for (final setting in effectSettingsOf(type))
       setting.key: params.containsKey(setting.key)
@@ -246,10 +258,12 @@ EffectSettingValues effectSettingValuesOf(
 /// What each setting of a new effect of [type] starts at: its default,
 /// except that a date and how it is written start at [dateStamp]'s day and
 /// layout, the day the video was recorded in the creator's locale, when the
-/// editor knows them.
+/// editor knows them, and an emoji takes its picture from [emojiImages], the
+/// pictures the editor drew by emoji, once it has drawn it.
 EffectSettingValues effectSettingStartsOf(
   EditorEffectType type, {
   DateStampDefaults? dateStamp,
+  Map<String, String> emojiImages = const {},
 }) => {
   for (final setting in effectSettingsOf(type))
     setting.key: switch (setting) {
@@ -258,6 +272,10 @@ EffectSettingValues effectSettingStartsOf(
       ),
       EffectDateFormatSetting() when dateStamp != null =>
         dateStamp.layout.index,
+      EffectEmojiSetting() => EffectEmojiSetting.valueOf(
+        EffectEmojiSetting.defaultEmoji,
+        image: emojiImages[EffectEmojiSetting.defaultEmoji],
+      ),
       _ => setting.defaultParam,
     },
 };
@@ -868,6 +886,27 @@ const _particleSettings = <EffectSetting>[
     group: EffectSettingGroup.motion,
     defaultValue: 0,
     min: -1,
+  ),
+];
+
+/// The emoji rain's emoji, whether it falls or floats up, and the particles'
+/// size, speed and wind.
+const _emojiRainSettings = <EffectSetting>[
+  EffectEmojiSetting(
+    key: EffectSettingKeys.emoji,
+    label: EffectSettingLabel.emoji,
+    group: EffectSettingGroup.look,
+  ),
+  ..._particleSettings,
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.motion,
+    choices: [
+      (value: 1, label: EffectSettingLabel.down),
+      (value: -1, label: EffectSettingLabel.up),
+    ],
+    defaultValue: 1,
   ),
 ];
 

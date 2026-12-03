@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
@@ -1000,6 +1001,104 @@ void main() {
           await cubit.close();
         },
       );
+    });
+
+    group('emoji rain', () {
+      const emojiKey = EffectSettingKeys.emoji;
+
+      test('draws the default emoji once the editor opens, which a new emoji '
+          'rain starts with, and draws each emoji only once', () async {
+        final drawn = <String>[];
+        final cubit = VideoEditorEffectsCubit(
+          createId: () => 'new',
+          drawEmoji: (emoji) async {
+            drawn.add(emoji);
+            return 'picture of $emoji';
+          },
+        )..startEditing();
+        await pumpEventQueue();
+        cubit.selectType(EditorEffectType.emojiRain);
+
+        expect(cubit.state.selectedSettings[emojiKey], {
+          'text': EffectEmojiSetting.defaultEmoji,
+          'image': 'picture of ${EffectEmojiSetting.defaultEmoji}',
+        });
+
+        cubit
+          ..cancel()
+          ..startEditing();
+        await pumpEventQueue();
+        expect(drawn, [EffectEmojiSetting.defaultEmoji]);
+        await cubit.close();
+      });
+
+      test('picks an emoji with its picture, a later pick winning over one '
+          'still being drawn', () async {
+        final drawing = <String, Completer<String?>>{};
+        final cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) => (drawing[emoji] = Completer<String?>()).future,
+        )..startEditing();
+        cubit.selectType(EditorEffectType.emojiRain);
+
+        final first = cubit.pickEmoji(emojiKey, '🍕');
+        final second = cubit.pickEmoji(emojiKey, '🔥');
+        drawing['🔥']!.complete('fire');
+        await second;
+        drawing['🍕']!.complete('pizza');
+        await first;
+
+        expect(cubit.state.settingValues[emojiKey], {
+          'text': '🔥',
+          'image': 'fire',
+        });
+        expect(cubit.state.emojiImages, containsPair('🍕', 'pizza'));
+        await cubit.close();
+      });
+
+      test(
+        'keeps a picked emoji it could not draw, without a picture',
+        () async {
+          final cubit = VideoEditorEffectsCubit(
+            drawEmoji: (emoji) async => throw Exception('no emoji font'),
+          )..startEditing();
+          cubit.selectType(EditorEffectType.emojiRain);
+
+          await cubit.pickEmoji(emojiKey, '🌸');
+
+          expect(cubit.state.settingValues[emojiKey], {'text': '🌸'});
+          await cubit.close();
+        },
+      );
+
+      test('ignores an emoji for an effect without an emoji setting', () async {
+        final cubit = VideoEditorEffectsCubit(
+          drawEmoji: (emoji) async => 'picture',
+        )..startEditing();
+        cubit.selectType(EditorEffectType.snow);
+
+        await cubit.pickEmoji(emojiKey, '🌸');
+
+        expect(cubit.state.settingValues, isEmpty);
+        await cubit.close();
+      });
+
+      test('confirming an untouched emoji rain keeps its history entry, '
+          'emoji and all', () async {
+        final committed = EditorVideoEffect.of(
+          id: 'rain',
+          type: EditorEffectType.emojiRain,
+          intensity: 0.6,
+          settings: {
+            emojiKey: EffectEmojiSetting.valueOf('🍕', image: 'cGl6emE='),
+          },
+        );
+        final cubit = buildCubit()
+          ..syncApplied([committed])
+          ..startEditing(effectId: committed.id);
+
+        expect(cubit.confirm().effects.single, same(committed));
+        await cubit.close();
+      });
     });
 
     group('date stamp', () {

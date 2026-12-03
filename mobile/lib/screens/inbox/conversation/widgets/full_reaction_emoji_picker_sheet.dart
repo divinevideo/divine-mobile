@@ -1,12 +1,13 @@
-// ABOUTME: Full emoji picker bottom sheet for DM custom reactions. Wraps
-// ABOUTME: pro_image_editor's EmojiEditor in a Divine dark-styled sheet.
+// ABOUTME: Full emoji picker bottom sheet for DM custom reactions and the
+// ABOUTME: emoji rain effect. Wraps pro_image_editor's EmojiEditor in a sheet.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
-/// Bottom sheet that lets the user pick any emoji as a DM reaction.
+/// Bottom sheet that lets the user pick any emoji: as a DM reaction, or as
+/// the emoji the video editor's emoji rain rains.
 ///
 /// Wraps [EmojiEditor] from `pro_image_editor` — already a direct
 /// dependency for the video editor — so the full emoji set is available

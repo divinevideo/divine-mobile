@@ -9291,6 +9291,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectBalloons => '气球';
 
   @override
+  String get videoEditorEffectEmojiRain => '表情雨';
+
+  @override
+  String get videoEditorEffectFireworks => '烟花';
+
+  @override
+  String get videoEditorEffectFog => '雾';
+
+  @override
+  String get videoEditorEffectButterflies => '蝴蝶';
+
+  @override
   String get videoEditorEffectTiltShift => '移轴';
 
   @override
@@ -9824,6 +9836,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => '柔和度';
+
+  @override
+  String get videoEditorEffectSettingEmoji => '表情';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => '更多表情';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

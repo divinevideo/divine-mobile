@@ -4,7 +4,8 @@
 // The renderers draw the effects natively, with `ParticlesVideoEffect` on
 // Android, iOS and macOS. This is the same shader: three layers of grid cells
 // move with time, and each cell holds at most one particle placed by a hash of
-// the cell.
+// the cell. The fireworks and the fog have no cells: the renderers hand over
+// the bursts of the fireworks, and the fog is value noise drifting by.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. Sizes within a cell
@@ -27,7 +28,7 @@ uniform float uTime;
 
 // 0 snow, 1 confetti, 2 hearts, 3 sparkles, 4 rain, 5 leaves, 6 blossoms,
 // 7 bubbles, 8 bokeh, 9 notes, 10 stars, 11 fireflies, 12 embers, 13 money,
-// 14 balloons.
+// 14 balloons, 15 fireworks, 16 fog, 17 butterflies.
 uniform float uStyle;
 
 // How large the particles are, as a share of the default.
@@ -44,9 +45,26 @@ uniform float uWind;
 // leaves which cells hold a particle as it is, so none pops in or out.
 uniform float uFade;
 
+// The fireworks' bursts, two to each: how many seconds of its own since the
+// burst, negative while its rocket still rises, then the seed that places
+// and colours it. One older than kBurstLife, or younger than -kRocketRise,
+// draws nothing.
+uniform vec4 uBursts0;
+uniform vec4 uBursts1;
+uniform vec4 uBursts2;
+uniform vec4 uBursts3;
+
 uniform sampler2D uTexture;
 
 out vec4 fragColor;
+
+// How long a rocket rises before its burst, and how long the burst lasts.
+const float kRocketRise = 0.7;
+const float kBurstLife = 1.8;
+
+// How many sparks a burst throws, evenly around it: the 24 the firework
+// loops over.
+const float kSparks = 24.0;
 
 vec3 tap(vec2 q) {
   q = clamp(q, vec2(0.5), uSize - 0.5);
@@ -122,6 +140,11 @@ vec3 glow(vec3 color, vec3 light) {
   return 1.0 - (1.0 - color) * (1.0 - clamp(light, 0.0, 1.0));
 }
 
+// The pure hue h of the way round the colour wheel from red.
+vec3 hueOf(float h) {
+  return clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+}
+
 // Per style: the cell size, how fast and which way the cells move, how far a
 // particle sways and how many cells hold one. Snow is the default.
 vec4 lookOf(int style) {
@@ -139,6 +162,7 @@ vec4 lookOf(int style) {
   if (style == 12) return vec4(0.13, 0.35, 0.09, 0.55);
   if (style == 13) return vec4(0.2, -0.2, 0.1, 0.45);
   if (style == 14) return vec4(0.3, 0.1, 0.06, 0.35);
+  if (style == 17) return vec4(0.22, 0.04, 0.07, 0.4);
   return vec4(0.14, -0.22, 0.1, 0.75);
 }
 
@@ -330,6 +354,125 @@ vec3 balloon(vec3 color, vec2 d, vec3 g, float alpha, float t) {
   return mix(color, skin, alpha * 0.95 * (1.0 - smoothstep(-0.075, 0.075, body)));
 }
 
+// A butterfly fluttering along with its wings beating, turned towards where
+// it is heading, 1 to the right and -1 to the left, in orange, blue, yellow,
+// white or pink.
+vec3 butterfly(vec3 color, vec2 d, vec3 h, vec3 g, float alpha, float t, float heading) {
+  d.y -= 0.05 * sin(t * (2.0 + 2.0 * g.x) + 6.2832 * h.y);
+  vec2 u = turn(d, -heading * (0.7 + 0.2 * sin(t * (1.1 + g.z) + 6.2832 * g.x)));
+  float beat = abs(cos(t * (9.0 + 5.0 * g.y) + 6.2832 * h.x));
+  float open = 0.2 + 0.8 * beat;
+  vec2 w = vec2(abs(u.x) / open, u.y);
+  float fore = (length(turn(w - vec2(0.07, 0.035), 0.5) / vec2(0.075, 0.048)) - 1.0) * 0.048;
+  float hind = (length(turn(w - vec2(0.05, -0.04), -0.45) / vec2(0.05, 0.038)) - 1.0) * 0.038;
+  float wing = min(fore, hind) * open;
+  float body = segment(u, vec2(0.0, -0.06), vec2(0.0, 0.065)) - 0.011;
+  float pick = fract(g.z * 7.31);
+  vec3 tone = vec3(1.0, 0.55, 0.1);
+  tone = mix(tone, vec3(0.2, 0.55, 1.0), step(0.3, pick));
+  tone = mix(tone, vec3(1.0, 0.86, 0.25), step(0.5, pick));
+  tone = mix(tone, vec3(0.97, 0.97, 0.95), step(0.7, pick));
+  tone = mix(tone, vec3(1.0, 0.5, 0.75), step(0.85, pick));
+  vec3 rim = mix(vec3(0.08), vec3(0.45), step(0.7, pick) * (1.0 - step(0.85, pick)));
+  tone = mix(tone, rim, smoothstep(-0.018, -0.008, wing));
+  float spot = length(w - vec2(0.105, 0.05)) - 0.012;
+  tone = mix(tone, vec3(0.98), 1.0 - smoothstep(-0.004, 0.004, spot));
+  tone *= 0.65 + 0.35 * beat;
+  color = mix(color, tone, alpha * (1.0 - smoothstep(-0.012, 0.012, wing)));
+  return mix(color, vec3(0.12, 0.1, 0.08), alpha * (1.0 - smoothstep(-0.006, 0.006, body)));
+}
+
+// One firework [age] seconds after its burst, placed and coloured by [seed],
+// on a picture of [size] whose shorter side is s, [scale] times the default
+// size, in a [wind] from -1 to 1, t seconds into the effect: before the
+// burst its rocket rises from
+// below the picture, trailing light; after it, its sparks fly out, fall and
+// fade and drift with the wind, over a glow that never lights more than the
+// middle of the burst.
+vec3 firework(vec3 color, vec2 p, vec2 size, float s, float scale, float wind, float t, float age, float seed, float alpha) {
+  if (age < -kRocketRise || age >= kBurstLife) return color;
+  vec3 h = hash3(vec2(seed, 7.0));
+  vec3 k = hash3(vec2(seed, 13.0));
+  vec2 center = vec2((0.15 + 0.7 * h.x) * size.x, (0.55 + 0.3 * h.y) * size.y);
+  vec3 tint = mix(hueOf(k.x), vec3(1.0), 0.25);
+  vec3 second = fract(k.z * 7.31) > 0.5 ? mix(hueOf(k.y), vec3(1.0), 0.25) : tint;
+  float w = 0.004 * s * scale;
+  if (age < 0.0) {
+    float u = 1.0 + age / kRocketRise;
+    vec2 launch = vec2(center.x + (k.z - 0.5) * 0.25 * s, -0.05 * s);
+    vec2 head = mix(launch, center, 1.0 - (1.0 - u) * (1.0 - u));
+    vec2 way = normalize(center - launch);
+    float trail = s * (0.02 + 0.1 * (1.0 - u));
+    float d = segment(p, head - way * trail, head);
+    float back = clamp(dot(head - p, way) / trail, 0.0, 1.0);
+    float flicker = 0.75 + 0.25 * sin(t * 40.0 + seed * 3.0);
+    vec2 e = p - head;
+    float light = exp(-d * d / (w * w)) * (1.0 - back) + exp(-dot(e, e) / (9.0 * w * w));
+    return glow(color, vec3(1.0, 0.85, 0.6) * (light * flicker * alpha));
+  }
+  float spread = 1.0 - exp(-3.2 * age);
+  float reach = s * (0.15 + 0.08 * h.z) * scale;
+  float fade = 1.0 - age / kBurstLife;
+  fade *= fade;
+  vec2 q = p - center;
+  q += vec2(-0.1 * wind * age, 0.09 * scale * age * age) * s;
+  float streak = 0.07 * s * scale;
+  float bound = reach + 4.0 * w;
+  vec3 light = vec3(0.0);
+  if (dot(q, q) < bound * bound) {
+    for (int j = 0; j < 24; j++) {
+      float n = float(j);
+      vec3 r = hash3(vec2(seed * 0.37 + 0.5, n));
+      float angle = (n + 0.5 + 0.7 * (r.x - 0.5)) * 6.2832 / kSparks;
+      vec2 way = vec2(cos(angle), sin(angle));
+      float far = reach * spread * (0.65 + 0.35 * r.y);
+      float trail = max(min(streak, far), 0.001);
+      float along = dot(q, way);
+      float across = abs(q.x * way.y - q.y * way.x);
+      float back = clamp((far - along) / trail, 0.0, 1.0);
+      float d = length(vec2(across, max(along - far, 0.0) + max(far - trail - along, 0.0)));
+      float twinkle = age > 1.1 ? 0.5 + 0.5 * sin(t * 30.0 + n * 2.1 + seed) : 1.0;
+      float spark = exp(-d * d / (w * w)) * (1.0 - 0.8 * back) * twinkle;
+      light += mix(r.z > 0.5 ? second : tint, vec3(1.0), 0.6 * (1.0 - back)) * spark;
+    }
+  }
+  float bloom = min(reach, 0.2 * s);
+  float halo = 0.3 * exp(-6.0 * age) * exp(-dot(q, q) / (bloom * bloom * 0.4));
+  return glow(color, (light * fade + tint * halo) * alpha);
+}
+
+// Value noise: a random value at each corner of the unit grid, smoothly
+// blended between them.
+float noise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash3(i).x;
+  float b = hash3(i + vec2(1.0, 0.0)).x;
+  float c = hash3(i + vec2(0.0, 1.0)).x;
+  float e = hash3(i + vec2(1.0, 1.0)).x;
+  return mix(mix(a, b, u.x), mix(c, e, u.x), u.y);
+}
+
+// Three octaves of [noise], from 0 to 1.
+float clouds(vec2 x) {
+  return 0.5 * noise(x) + 0.3 * noise(2.03 * x + vec2(5.2, 1.3)) + 0.2 * noise(4.01 * x + vec2(1.7, 9.2));
+}
+
+// Fog in two banks drifting [drift] shorter sides s a second over a picture
+// [height] high, the far one slower, thicker towards the bottom, its swirls
+// [scale] times the default size: [thickness] of it at most, and a fifth of
+// that where the banks thin out.
+vec3 fog(vec3 color, vec2 p, float height, float s, float scale, float t, float drift, float thickness) {
+  float unit = s * 0.5 * scale;
+  vec2 q = p / unit;
+  vec2 shift = vec2(drift, 0.01) * t * s / unit;
+  float far = clouds(q - 0.6 * shift);
+  float near = clouds(0.6 * (q - shift) + vec2(17.0, 3.0));
+  float density = smoothstep(0.35, 0.8, 0.55 * far + 0.45 * near) * (1.0 - 0.45 * p.y / height);
+  return mix(color, vec3(0.85, 0.87, 0.9), 0.9 * thickness * (0.2 + 0.8 * density));
+}
+
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
@@ -339,8 +482,26 @@ void main() {
   vec3 color = tap(p);
   vec4 look = lookOf(style);
   // How fast the cells move sideways: the wind, and the slant of the rain and
-  // the petals.
-  float drift = (style == 4 ? 0.22 : (style == 6 ? 0.08 : 0.0)) * uSpeed + 0.3 * uWind;
+  // the petals, the fog's drift and the butterflies' flight.
+  float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : 0.0)));
+  float drift = base * uSpeed + 0.3 * uWind;
+  if (style == 15) {
+    float alpha = uIntensity * uFade * 1.4;
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.x, uBursts0.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.z, uBursts0.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts1.x, uBursts1.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts1.z, uBursts1.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts2.x, uBursts2.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts2.z, uBursts2.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.x, uBursts3.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.z, uBursts3.w, alpha);
+    fragColor = vec4(color, 1.0);
+    return;
+  }
+  if (style == 16) {
+    fragColor = vec4(fog(color, p, uSize.y, s, uScale, t, drift, uIntensity * uFade), 1.0);
+    return;
+  }
   float rise = look.y * uSpeed;
   vec2 fall = normalize(vec2(drift, rise));
   for (int k = 0; k < 3; k++) {
@@ -353,20 +514,25 @@ void main() {
     vec2 d = fract(q) - (0.25 + 0.5 * h.xy);
     d.x -= look.z * sin(t * (0.6 + 0.6 * g.x) + 6.2832 * g.y);
     float alpha = (0.55 + 0.45 * depth) * uFade;
-    if (style == 1) {
-      color = confetti(color, d, h, g, alpha, t);
-    } else if (style == 2) {
-      color = heartParticle(color, d, g, alpha, t);
-    } else if (style == 3) {
-      color = sparkle(color, d, g, alpha, t);
-    } else if (style == 4) {
-      color = raindrop(color, d, g, alpha, fall);
-    } else if (style == 5) {
-      color = leaf(color, d, h, g, alpha, t);
-    } else if (style == 6) {
-      color = petal(color, d, h, g, alpha, t);
-    } else if (style == 7) {
-      color = bubble(color, d, g, alpha, t);
+    // Two chains rather than one, which SkSL would find nested too deep.
+    if (style < 8) {
+      if (style == 1) {
+        color = confetti(color, d, h, g, alpha, t);
+      } else if (style == 2) {
+        color = heartParticle(color, d, g, alpha, t);
+      } else if (style == 3) {
+        color = sparkle(color, d, g, alpha, t);
+      } else if (style == 4) {
+        color = raindrop(color, d, g, alpha, fall);
+      } else if (style == 5) {
+        color = leaf(color, d, h, g, alpha, t);
+      } else if (style == 6) {
+        color = petal(color, d, h, g, alpha, t);
+      } else if (style == 7) {
+        color = bubble(color, d, g, alpha, t);
+      } else {
+        color = snowflake(color, d, g, alpha);
+      }
     } else if (style == 8) {
       color = bokeh(color, d, g, alpha, t);
     } else if (style == 9) {
@@ -381,6 +547,8 @@ void main() {
       color = banknote(color, d, h, g, alpha, t);
     } else if (style == 14) {
       color = balloon(color, d, g, alpha, t);
+    } else if (style == 17) {
+      color = butterfly(color, d, h, g, alpha, t, drift < 0.0 ? -1.0 : 1.0);
     } else {
       color = snowflake(color, d, g, alpha);
     }

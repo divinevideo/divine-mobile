@@ -9859,6 +9859,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectBalloons => 'غبارے';
 
   @override
+  String get videoEditorEffectEmojiRain => 'ایموجی کی بارش';
+
+  @override
+  String get videoEditorEffectFireworks => 'آتش بازی';
+
+  @override
+  String get videoEditorEffectFog => 'دھند';
+
+  @override
+  String get videoEditorEffectButterflies => 'تتلیاں';
+
+  @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
 
   @override
@@ -10396,6 +10408,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'نرمی';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'ایموجی';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'مزید ایموجی';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';

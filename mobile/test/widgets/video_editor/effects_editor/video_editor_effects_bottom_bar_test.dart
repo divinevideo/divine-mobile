@@ -166,6 +166,20 @@ void main() {
             : null;
         for (final type in category.types) {
           final label = videoEffectLabel(context, type);
+          if (!tester.any(tile(label)) ||
+              tester.getRect(tile(label)).center.dy > gridRect.bottom) {
+            // A section taller than the grid, as the particles' is on this
+            // phone, shows the rest of its effects as it scrolls on: it fills
+            // the grid down to its bottom.
+            expect(
+              next != null &&
+                  tester.any(next) &&
+                  tester.getRect(next).top < gridRect.bottom,
+              isFalse,
+              reason: label,
+            );
+            continue;
+          }
           final rect = tester.getRect(tile(label));
           expect(gridRect.contains(rect.center), isTrue, reason: label);
           expect(rect.top, greaterThanOrEqualTo(title.bottom), reason: label);
@@ -520,9 +534,29 @@ void main() {
           EditorEffectType.embers,
           EditorEffectType.money,
           EditorEffectType.balloons,
+          EditorEffectType.fireworks,
+          EditorEffectType.fog,
+          EditorEffectType.butterflies,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 15; style++) style],
+        [for (var style = 0; style < 18; style++) style],
       );
+      // After the size, speed, wind and fade come the fireworks' eight
+      // bursts, each an age and a seed: none for the other particles, and two
+      // bursts and a rising rocket for the fireworks.
+      const none = [-1000.0, 0.0];
+      expect(shaderTileOf(EditorEffectType.snow)!.values.skip(7), [
+        for (var slot = 0; slot < 8; slot++) ...none,
+      ]);
+      expect(shaderTileOf(EditorEffectType.fireworks)!.values.skip(7), [
+        0.35, 2.0, 0.9, 1.0, -0.3, 3.0, //
+        for (var slot = 3; slot < 8; slot++) ...none,
+      ]);
+      // The emoji rain has its own shader, as it reads the emoji's picture:
+      // full strength, three seconds in, the default size, speed and wind,
+      // falling, and no fade.
+      final emojiRain = shaderTileOf(EditorEffectType.emojiRain)!;
+      expect(emojiRain.asset, 'shaders/emoji_rain.frag');
+      expect(emojiRain.values, [1.0, 3.0, 1.0, 1.0, 0.0, 1.0, 1.0]);
       // One shader paints watercolour and oil, told apart by its second value.
       expect(
         [

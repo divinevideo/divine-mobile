@@ -9948,6 +9948,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectBalloons => 'Балони';
 
   @override
+  String get videoEditorEffectEmojiRain => 'Емоджи дъжд';
+
+  @override
+  String get videoEditorEffectFireworks => 'Фойерверки';
+
+  @override
+  String get videoEditorEffectFog => 'Мъгла';
+
+  @override
+  String get videoEditorEffectButterflies => 'Пеперуди';
+
+  @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
 
   @override
@@ -10485,6 +10497,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingSoftness => 'Мекота';
+
+  @override
+  String get videoEditorEffectSettingEmoji => 'Емоджи';
+
+  @override
+  String get videoEditorEffectSettingMoreEmoji => 'Още емоджи';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';

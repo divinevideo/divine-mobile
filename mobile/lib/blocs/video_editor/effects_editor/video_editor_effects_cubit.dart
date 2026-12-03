@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -35,15 +36,20 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   ///
   /// A new date stamp is written in [dateStampLayout], the creator's
   /// locale's, once [syncBeatSource] says which day the video was recorded on.
+  ///
+  /// [drawEmoji] draws the picture an emoji setting stores (see
+  /// [EffectEmojiSetting]); without it, an emoji rain draws no emoji.
   VideoEditorEffectsCubit({
     String Function()? createId,
     int Function()? createSeed,
     VideoEditorBeatResolver? beatResolver,
     DateStampLayout dateStampLayout = DateStampLayout.yearMonthDayDashes,
+    EmojiRasterizer? drawEmoji,
   }) : _createId = createId ?? _uniqueId,
        _createSeed = createSeed ?? _randomSeed,
        _beatResolver = beatResolver ?? VideoEditorBeatResolver(),
        _dateStampLayout = dateStampLayout,
+       _drawEmoji = drawEmoji,
        super(const VideoEditorEffectsState());
 
   /// The intensity an effect other than an intro or outro starts at when it
@@ -59,6 +65,11 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   final int Function() _createSeed;
   final VideoEditorBeatResolver _beatResolver;
   final DateStampLayout _dateStampLayout;
+  final EmojiRasterizer? _drawEmoji;
+
+  /// Counts the emoji picks, so a pick whose picture is still being drawn
+  /// gives way to a later one.
+  var _emojiPicks = 0;
 
   static const _uuid = Uuid();
 
@@ -115,6 +126,9 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   ///
   /// An unknown [effectId] adds a new effect. Pass [startedPlayback] when
   /// opening the editor started the video, so closing it can pause it again.
+  ///
+  /// It also has the picture of [EffectEmojiSetting.defaultEmoji] drawn, which
+  /// a new emoji rain starts with.
   void startEditing({String? effectId, bool startedPlayback = false}) {
     final current = state.applied.where((e) => e.id == effectId).firstOrNull;
     emit(
@@ -134,6 +148,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       ),
     );
     unawaited(_refreshBeats());
+    unawaited(_emojiPictureOf(EffectEmojiSetting.defaultEmoji));
   }
 
   /// Picks [type].
@@ -200,6 +215,52 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         }),
       ),
     );
+  }
+
+  /// Sets the emoji of the picked effect's [EffectEmojiSetting] under [key]
+  /// to [emoji], with the picture drawn of it, once that is drawn; a key the
+  /// picked effect has no emoji setting for changes nothing.
+  ///
+  /// A later pick, or picking another effect, wins over a pick whose picture
+  /// is still being drawn.
+  Future<void> pickEmoji(String key, String emoji) async {
+    final type = state.selectedType;
+    if (type == null || effectSettingOf(type, key) is! EffectEmojiSetting) {
+      return;
+    }
+    final pick = ++_emojiPicks;
+    final image = await _emojiPictureOf(emoji);
+    if (isClosed || pick != _emojiPicks || state.selectedType != type) return;
+    setSetting(key, EffectEmojiSetting.valueOf(emoji, image: image));
+  }
+
+  /// The picture of [emoji], drawn once and kept in
+  /// [VideoEditorEffectsState.emojiImages]; `null` when it cannot be drawn.
+  Future<String?> _emojiPictureOf(String emoji) async {
+    final kept = state.emojiImages[emoji];
+    final draw = _drawEmoji;
+    if (kept != null || draw == null) return kept;
+    final String? image;
+    try {
+      image = await draw(emoji);
+    } on Exception catch (error, stackTrace) {
+      Log.error(
+        'Could not draw the emoji for the emoji rain',
+        name: 'VideoEditorEffectsCubit',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+    if (image != null) {
+      emitIfOpen(
+        state.copyWith(
+          emojiImages: Map.unmodifiable({...state.emojiImages, emoji: image}),
+        ),
+      );
+    }
+    return image;
   }
 
   /// Puts the settings of the picked effect in [group] back to their
@@ -297,7 +358,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       if (entry.type == picked.type &&
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
-          mapEquals(
+          const DeepCollectionEquality().equals(
             settings,
             effectSettingValuesOf(entry.type, _paramsOf(entry)),
           )) {

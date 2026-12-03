@@ -1,6 +1,7 @@
 // ABOUTME: The settings of the picked video effect, shown in the effects
 // ABOUTME: editor's bottom bar in place of the effects picker.
 
+import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -123,13 +124,21 @@ class _SettingsGroup extends StatelessWidget {
     final dateStamp = context.select(
       (VideoEditorEffectsCubit c) => c.state.dateStamp,
     );
+    final emojiImages = context.select(
+      (VideoEditorEffectsCubit c) => c.state.emojiImages,
+    );
     if (type == null) return const SizedBox.shrink();
     final values = effectSettingValuesOf(
       type,
       overrides,
       dateStamp: dateStamp,
+      emojiImages: emojiImages,
     );
-    final starts = effectSettingStartsOf(type, dateStamp: dateStamp);
+    final starts = effectSettingStartsOf(
+      type,
+      dateStamp: dateStamp,
+      emojiImages: emojiImages,
+    );
     final settings = [
       for (final setting in effectSettingsOf(type))
         if (setting.group == group) setting,
@@ -140,7 +149,10 @@ class _SettingsGroup extends StatelessWidget {
     ];
     if (visible.isEmpty) return const SizedBox.shrink();
     final changed = settings.any(
-      (setting) => values[setting.key] != starts[setting.key],
+      (setting) => !const DeepCollectionEquality().equals(
+        values[setting.key],
+        starts[setting.key],
+      ),
     );
     final l10n = context.l10n;
     final cubit = context.read<VideoEditorEffectsCubit>();
@@ -154,6 +166,7 @@ class _SettingsGroup extends StatelessWidget {
       values: values,
       onChanged: cubit.setSetting,
       onShuffle: cubit.shuffle,
+      onPickEmoji: cubit.pickEmoji,
       onPickingFromPicture: (picking) =>
           cubit.setPickingFromPicture(picking: picking),
       resetLabel: switch (group) {

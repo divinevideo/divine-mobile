@@ -1353,8 +1353,9 @@ void main() {
           expect(params?[EditorVideoEffect.beatsParam], [2000000]);
         });
 
-        test('keeps the beats of disco and laser a third of a second apart, '
-            'and hits every beat with the zoom blur and the bass hits', () {
+        test('keeps the beats of disco, laser and the fireworks a third of a '
+            'second apart, and hits every beat with the zoom blur and the bass '
+            'hits', () {
           final beats = [ms(1150), ms(1000), ms(1300), ms(1450), ms(1650)];
           CustomVideoEffect onBeat(EditorEffectType type) =>
               EditorVideoEffect.of(
@@ -1364,7 +1365,11 @@ void main() {
                 onBeat: true,
               ).custom!;
 
-          for (final type in [EditorEffectType.disco, EditorEffectType.laser]) {
+          for (final type in [
+            EditorEffectType.disco,
+            EditorEffectType.laser,
+            EditorEffectType.fireworks,
+          ]) {
             expect(
               customVideoEffectRenderParams(
                 onBeat(type),
@@ -2301,7 +2306,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(87));
+      expect(custom, hasLength(91));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2317,8 +2322,8 @@ void main() {
 
     test('only the zoom blur, the spin blur, the shockwave, the subwoofer, the '
         'blasts, the time split, the stutter, the tunnels, disco, laser, '
-        'lightning and the police lights of the custom effects fire on the '
-        'beat', () {
+        'lightning, the police lights and the fireworks of the custom effects '
+        'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
         EditorEffectType.shockwave,
@@ -2334,6 +2339,7 @@ void main() {
         EditorEffectType.laser,
         EditorEffectType.lightning,
         EditorEffectType.policeLights,
+        EditorEffectType.fireworks,
       ]) {
         expect(type.supportsOnBeat, isTrue, reason: type.name);
       }
@@ -2354,6 +2360,9 @@ void main() {
         EditorEffectType.lightLeak,
         EditorEffectType.lensFlare,
         EditorEffectType.confetti,
+        EditorEffectType.fog,
+        EditorEffectType.butterflies,
+        EditorEffectType.emojiRain,
         EditorEffectType.comic,
       ]) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2597,6 +2606,38 @@ void main() {
         EditorEffectType.camcorder,
         EditorEffectType.handheld,
       ]);
+    });
+
+    test('lists the falling, floating and bursting particles under particles, '
+        'from the ones that fall to the ones that glow', () {
+      expect(EditorEffectCategory.particles.types, [
+        EditorEffectType.snow,
+        EditorEffectType.rain,
+        EditorEffectType.fog,
+        EditorEffectType.leaves,
+        EditorEffectType.blossoms,
+        EditorEffectType.butterflies,
+        EditorEffectType.confetti,
+        EditorEffectType.emojiRain,
+        EditorEffectType.money,
+        EditorEffectType.stars,
+        EditorEffectType.balloons,
+        EditorEffectType.hearts,
+        EditorEffectType.bubbles,
+        EditorEffectType.notes,
+        EditorEffectType.sparkles,
+        EditorEffectType.fireworks,
+        EditorEffectType.bokeh,
+        EditorEffectType.fireflies,
+        EditorEffectType.embers,
+      ]);
+    });
+
+    test('lets the fireworks burst without counting as flashing, so they '
+        'neither replace a flashing effect nor need the content warning', () {
+      expect(EditorEffectType.fireworks.isFlashing, isFalse);
+      expect(EditorEffectType.fireworks.exclusiveGroup, isNull);
+      expect(isFlashingCustomVideoEffect(fireworksVideoEffectId), isFalse);
     });
 
     test('plays the camcorder and the handheld screen all through their '

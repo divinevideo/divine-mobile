@@ -31,6 +31,7 @@ import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
 import co.openvine.app.videoeffects.EightBitVideoEffect
+import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
@@ -204,6 +205,7 @@ class MainActivity : FlutterFragmentActivity() {
         LensFlareVideoEffect.register()
         PoliceLightsVideoEffect.register()
         ParticlesVideoEffect.register()
+        EmojiRainVideoEffect.register()
         TiltShiftVideoEffect.register()
         SwirlVideoEffect.register()
         RippleVideoEffect.register()

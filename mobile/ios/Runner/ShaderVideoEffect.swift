@@ -115,8 +115,17 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
   /// converts nothing, and the image is made without a colour space, so Core
   /// Image converts nothing either.
   static func exactImage(at url: URL) -> CIImage? {
-    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-      let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+    CGImageSourceCreateWithURL(url as CFURL, nil).flatMap(exactImage)
+  }
+
+  /// Reads the PNG `data` into an image of exactly the values it holds, as
+  /// ``exactImage(at:)`` reads a file.
+  static func exactImage(data: Data) -> CIImage? {
+    CGImageSourceCreateWithData(data as CFData, nil).flatMap(exactImage)
+  }
+
+  private static func exactImage(_ source: CGImageSource) -> CIImage? {
+    guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
       let space = image.colorSpace,
       let context = CGContext(
         data: nil, width: image.width, height: image.height, bitsPerComponent: 8,

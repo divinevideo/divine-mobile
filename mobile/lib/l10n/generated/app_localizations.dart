@@ -16539,6 +16539,30 @@ abstract class AppLocalizations {
   /// **'Balloons'**
   String get videoEditorEffectBalloons;
 
+  /// Name of a video effect: an emoji the creator picks, such as a laughing face or a pizza, falls over the picture or floats up it, many times over, like rain.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji rain'**
+  String get videoEditorEffectEmojiRain;
+
+  /// Name of a video effect: rockets rise and burst into coloured sparks over the picture, all through the video or on the beat of the music.
+  ///
+  /// In en, this message translates to:
+  /// **'Fireworks'**
+  String get videoEditorEffectFireworks;
+
+  /// Name of a video effect: soft white fog drifts slowly across the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Fog'**
+  String get videoEditorEffectFog;
+
+  /// Name of a video effect: colourful butterflies flutter across the picture, flapping their wings.
+  ///
+  /// In en, this message translates to:
+  /// **'Butterflies'**
+  String get videoEditorEffectButterflies;
+
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
   /// In en, this message translates to:
@@ -17588,6 +17612,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Softness'**
   String get videoEditorEffectSettingSoftness;
+
+  /// Label of a row of emoji in the Emoji rain video effect's settings: which emoji rains down over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Emoji'**
+  String get videoEditorEffectSettingEmoji;
+
+  /// Accessibility label of the button at the end of the Emoji rain settings' row of emoji: opens the full emoji picker to pick any other emoji.
+  ///
+  /// In en, this message translates to:
+  /// **'More emoji'**
+  String get videoEditorEffectSettingMoreEmoji;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///
