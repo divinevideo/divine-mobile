@@ -102,6 +102,28 @@ void main() {
 
       expect(renderedAudioEnd(clips), equals(VideoEditorConstants.maxDuration));
     });
+
+    test('runs on to where a 60s recording stops', () {
+      final clips = [
+        clip('a', const Duration(seconds: 40)),
+        clip('b', const Duration(seconds: 30)),
+      ];
+
+      expect(
+        renderedAudioEnd(
+          clips.sublist(0, 1),
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ),
+        equals(const Duration(seconds: 40)),
+      );
+      expect(
+        renderedAudioEnd(
+          clips,
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ),
+        equals(VideoEditorConstants.seriesMaxDuration),
+      );
+    });
   });
 
   group('fadedSoundEnd', () {

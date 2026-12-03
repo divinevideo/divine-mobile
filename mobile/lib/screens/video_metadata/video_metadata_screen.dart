@@ -232,6 +232,7 @@ class _VideoMetadataScreenState extends ConsumerState<VideoMetadataScreen> {
             // recorder mode. A Together room's video is put together from its
             // parts and posted from here like a capture.
             .capture ||
+            .sixtySeconds ||
             .stopMotion ||
             .together ||
             .upload => const VideoMetadataCaptureStack(),

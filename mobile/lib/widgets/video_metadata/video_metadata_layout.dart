@@ -22,6 +22,7 @@ class VideoMetadataLayout extends StatefulWidget {
     required this.sidePreview,
     required this.details,
     required this.bottomBar,
+    this.header,
     this.padding = EdgeInsets.zero,
     super.key,
   });
@@ -37,6 +38,10 @@ class VideoMetadataLayout extends StatefulWidget {
 
   /// The actions at the bottom of the screen.
   final Widget bottomBar;
+
+  /// What leads the screen: above the preview on phones, and above the
+  /// details, beside the preview pane, in a wide landscape window.
+  final Widget? header;
 
   /// Padding of the scroll view the preview and details share on phones.
   final EdgeInsetsGeometry padding;
@@ -88,7 +93,11 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [widget.preview, details],
+                children: [
+                  ?widget.header,
+                  widget.preview,
+                  details,
+                ],
               ),
             ),
           ),
@@ -130,7 +139,14 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
                       padding: const EdgeInsets.only(
                         top: VideoMetadataLayout.previewPaneInset,
                       ),
-                      child: details,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ?widget.header,
+                          details,
+                        ],
+                      ),
                     ),
                   ),
                   bottomBar,
