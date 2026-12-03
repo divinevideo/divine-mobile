@@ -55,9 +55,23 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
   void _listsChanged() =>
       emitIfOpen(state.copyWith(series: _ownedSeries(_service, _owner)));
 
-  /// Starts the sheet's pick at [current], what the post goes out in now.
-  void sheetOpened(VideoSeriesSelection? current) =>
-      emit(state.copyWith(pick: current, clearPick: current == null));
+  /// Starts the sheet on its list of series, with the pick at [current],
+  /// what the post goes out in now.
+  void sheetOpened(VideoSeriesSelection? current) => emit(
+    state.copyWith(
+      pick: current,
+      clearPick: current == null,
+      page: VideoSeriesPickerPage.series,
+    ),
+  );
+
+  /// Turns the sheet to the form that names a new series.
+  void newSeriesOpened() =>
+      emit(state.copyWith(page: VideoSeriesPickerPage.newSeries));
+
+  /// Turns the sheet back to the list of series, with the pick as it was.
+  void newSeriesClosed() =>
+      emit(state.copyWith(page: VideoSeriesPickerPage.series));
 
   /// Picks [selection] on the sheet; null picks no series.
   void picked(VideoSeriesSelection? selection) =>

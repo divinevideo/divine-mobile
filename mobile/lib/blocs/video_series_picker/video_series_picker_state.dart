@@ -15,12 +15,22 @@ enum VideoSeriesPickerStatus {
   unavailable,
 }
 
+/// Which page of the series sheet is showing.
+enum VideoSeriesPickerPage {
+  /// The creator's series, to pick one of them.
+  series,
+
+  /// The form that names a new series.
+  newSeries,
+}
+
 /// The creator's series, and the pick the sheet holds until it is confirmed.
 class VideoSeriesPickerState extends Equatable {
   const VideoSeriesPickerState({
     required this.status,
     this.series = const [],
     this.pick,
+    this.page = VideoSeriesPickerPage.series,
   });
 
   final VideoSeriesPickerStatus status;
@@ -30,6 +40,9 @@ class VideoSeriesPickerState extends Equatable {
 
   /// What the sheet has picked; null picks no series.
   final VideoSeriesSelection? pick;
+
+  /// The page the sheet shows.
+  final VideoSeriesPickerPage page;
 
   /// The listed series at [coordinate] (`30005:<pubkey>:<d-tag>`), or null.
   CuratedList? seriesAt(String coordinate) =>
@@ -61,12 +74,14 @@ class VideoSeriesPickerState extends Equatable {
     List<CuratedList>? series,
     VideoSeriesSelection? pick,
     bool clearPick = false,
+    VideoSeriesPickerPage? page,
   }) => VideoSeriesPickerState(
     status: status ?? this.status,
     series: series ?? this.series,
     pick: clearPick ? null : (pick ?? this.pick),
+    page: page ?? this.page,
   );
 
   @override
-  List<Object?> get props => [status, series, pick];
+  List<Object?> get props => [status, series, pick, page];
 }

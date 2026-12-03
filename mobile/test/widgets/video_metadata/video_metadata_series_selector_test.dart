@@ -1,6 +1,7 @@
-// ABOUTME: Tests a new post's Series field and the sheets it opens: picking
+// ABOUTME: Tests a new post's Series field and the sheet it opens: picking
 // ABOUTME: one of the creator's series, no series, or naming a new one.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -258,9 +259,11 @@ void main() {
     });
 
     group('new series', () {
+      Finder newSeriesButton() =>
+          find.widgetWithText(DivineButton, l10n.videoSeriesNewSeries);
+
       Future<void> openForm(WidgetTester tester) async {
-        await openSheet(tester);
-        await tester.tap(find.text(l10n.videoSeriesNewSeries));
+        await tester.tap(newSeriesButton());
         await tester.pumpAndSettle();
       }
 
@@ -269,16 +272,93 @@ void main() {
             widget is TextField && widget.decoration?.labelText == label,
       );
 
-      testWidgets('needs a name before it can be confirmed', (tester) async {
-        final container = await pumpField(tester);
+      testWidgets('turns the same sheet to the form', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
         await openForm(tester);
 
+        // One sheet, now on its New series page, with no New series button.
+        expect(find.byType(VineBottomSheet), findsOneWidget);
+        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+        expect(find.text(l10n.videoSeriesNewSeries), findsOneWidget);
+        expect(newSeriesButton(), findsNothing);
         expect(field(l10n.videoSeriesNameLabel), findsOneWidget);
         expect(field(l10n.listDescriptionLabel), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.commonBack), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.commonClose), findsNothing);
+      });
+
+      testWidgets('goes back to the series with the pick unchanged', (
+        tester,
+      ) async {
+        final container = await pumpField(tester);
+        await openSheet(tester);
+        await tester.tap(find.text('Shower thoughts'));
+        await tester.pumpAndSettle();
+        await openForm(tester);
+
+        await tester.tap(find.bySemanticsLabel(l10n.commonBack));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoSeriesPickerTitle), findsOneWidget);
+        expect(newSeriesButton(), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+        expect(
+          seriesOf(container),
+          ExistingVideoSeries('30005:$owner:thoughts', name: 'Shower thoughts'),
+        );
+      });
+
+      testWidgets('goes back to the series on a back gesture', (tester) async {
+        final container = await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        // The sheet is still open, on its list of series.
+        expect(find.text(l10n.videoSeriesPickerTitle), findsOneWidget);
+        expect(field(l10n.videoSeriesNameLabel), findsNothing);
+        expect(seriesOf(container), isNull);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+      });
+
+      testWidgets('keeps what was typed when the form is opened again', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
+        await tester.pump();
+
+        await tester.tap(find.bySemanticsLabel(l10n.commonBack));
+        await tester.pumpAndSettle();
+        await openForm(tester);
+
+        expect(
+          tester
+              .widget<TextField>(field(l10n.videoSeriesNameLabel))
+              .controller
+              ?.text,
+          'Road trip',
+        );
+      });
+
+      testWidgets('needs a name before it can be confirmed', (tester) async {
+        final container = await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
 
         await tester.enterText(field(l10n.videoSeriesNameLabel), '   ');
         await tester.pump();
-        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
         await tester.pumpAndSettle();
 
         // A blank name keeps the form open and names no series.
@@ -288,6 +368,7 @@ void main() {
 
       testWidgets('posts into a new series named on the form', (tester) async {
         final container = await pumpField(tester);
+        await openSheet(tester);
         await openForm(tester);
 
         await tester.enterText(field(l10n.videoSeriesNameLabel), ' Road trip ');
@@ -296,10 +377,10 @@ void main() {
           'Six seconds a day across the country.',
         );
         await tester.pump();
-        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+        expect(find.byType(VineBottomSheet), findsNothing);
         expect(
           seriesOf(container),
           const NewVideoSeries(
@@ -315,11 +396,12 @@ void main() {
 
       testWidgets('creates nothing until the post goes out', (tester) async {
         await pumpField(tester);
+        await openSheet(tester);
         await openForm(tester);
 
         await tester.enterText(field(l10n.videoSeriesNameLabel), 'Road trip');
         await tester.pump();
-        await tester.tap(find.bySemanticsLabel(l10n.listDone).last);
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
         await tester.pumpAndSettle();
 
         verifyNever(

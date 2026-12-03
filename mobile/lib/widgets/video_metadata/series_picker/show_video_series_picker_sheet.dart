@@ -1,5 +1,5 @@
 // ABOUTME: The "Add to series" sheet a new post's Series field opens: the
-// ABOUTME: creator's series, "No series", and a button to start a new one.
+// ABOUTME: creator's series and "No series", then a page that names a new one.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,18 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/video_series_picker/new_video_series_form_cubit.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/list_providers.dart';
-import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_check_button.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_sheet_layout.dart';
 import 'package:openvine/widgets/list_picker_row.dart';
-import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_sheet.dart';
+import 'package:openvine/widgets/video_metadata/series_picker/new_video_series_form.dart';
 
 /// What the creator confirmed on the series sheet.
 final class VideoSeriesPicked {
@@ -31,35 +31,101 @@ final class VideoSeriesPicked {
 /// Shows the sheet that picks the series a new post goes out in, starting at
 /// [current]. Returns the pick once its check is tapped, or once a new series
 /// is named, and null when the sheet is closed without one.
+///
+/// The sheet has two pages: the creator's series, and the form that names a
+/// new one. Both share the sheet, so New series does not stack a second
+/// sheet on top of the first.
 Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   BuildContext context, {
   required VideoSeriesPickerCubit cubit,
   required VideoSeriesSelection? current,
-}) {
+}) async {
   cubit.sheetOpened(current);
-  final bodyKey = GlobalKey();
-  return context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(
-    title: Text(context.l10n.videoSeriesPickerTitle),
-    headerPadding: listInfoSheetHeaderPadding,
-    headerLeadingAction: DivineIconButton(
-      icon: DivineIconName.x,
-      type: DivineIconButtonType.secondary,
-      size: DivineIconButtonSize.small,
-      semanticLabel: context.l10n.commonClose,
-      // The body's context belongs to the sheet's own route, so the pop is
-      // skipped once that route is already on its way out.
-      onPressed: () => bodyKey.currentContext?.popModalIfMounted(),
-    ),
-    trailing: const _ConfirmButton(),
-    contentWrapper: (_, sheet) =>
-        BlocProvider<VideoSeriesPickerCubit>.value(value: cubit, child: sheet),
-    buildScrollBody: (scrollController) =>
-        _SeriesRows(key: bodyKey, scrollController: scrollController),
-    bottomInput: const _NewSeriesButton(),
-  );
+  final form = NewVideoSeriesFormCubit();
+  try {
+    return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(
+      title: const _SheetTitle(),
+      headerPadding: listInfoSheetHeaderPadding,
+      leading: const _LeadingButton(),
+      trailing: const _TrailingButton(),
+      contentWrapper: (_, sheet) => MultiBlocProvider(
+        providers: [
+          BlocProvider<VideoSeriesPickerCubit>.value(value: cubit),
+          BlocProvider<NewVideoSeriesFormCubit>.value(value: form),
+        ],
+        child: _BackToSeriesOnPop(child: sheet),
+      ),
+      buildScrollBody: (scrollController) =>
+          _SheetPages(scrollController: scrollController),
+    );
+  } finally {
+    await form.close();
+  }
 }
 
-/// The header's check: confirms the pick.
+/// The header's title: the sheet's own, or New series on the form.
+class _SheetTitle extends StatelessWidget {
+  const _SheetTitle();
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.page,
+    );
+    return Text(switch (page) {
+      VideoSeriesPickerPage.series => context.l10n.videoSeriesPickerTitle,
+      VideoSeriesPickerPage.newSeries => context.l10n.videoSeriesNewSeries,
+    });
+  }
+}
+
+/// The header's leading button: closes the sheet from the list of series,
+/// and goes back to that list from the New series form.
+class _LeadingButton extends StatelessWidget {
+  const _LeadingButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.page,
+    );
+    return switch (page) {
+      VideoSeriesPickerPage.series => DivineIconButton(
+        icon: DivineIconName.x,
+        type: DivineIconButtonType.secondary,
+        size: DivineIconButtonSize.small,
+        semanticLabel: context.l10n.commonClose,
+        onPressed: () => context.popModalIfMounted(),
+      ),
+      VideoSeriesPickerPage.newSeries => DivineIconButton(
+        icon: DivineIconName.caretLeft,
+        type: DivineIconButtonType.secondary,
+        size: DivineIconButtonSize.small,
+        semanticLabel: context.l10n.commonBack,
+        onPressed: () =>
+            context.read<VideoSeriesPickerCubit>().newSeriesClosed(),
+      ),
+    };
+  }
+}
+
+/// The header's check for the page showing.
+class _TrailingButton extends StatelessWidget {
+  const _TrailingButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.page,
+    );
+    return switch (page) {
+      VideoSeriesPickerPage.series => const _ConfirmButton(),
+      VideoSeriesPickerPage.newSeries => const _CreateButton(),
+    };
+  }
+}
+
+/// Confirms the pick made on the list of series.
 class _ConfirmButton extends StatelessWidget {
   const _ConfirmButton();
 
@@ -75,15 +141,105 @@ class _ConfirmButton extends StatelessWidget {
   }
 }
 
-/// Opens the New series form and confirms the series it names.
+/// Picks the series the New series form names, once it has a name. Nothing
+/// is created here; the series is created when the post goes out.
+class _CreateButton extends StatelessWidget {
+  const _CreateButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final series = context.select(
+      (NewVideoSeriesFormCubit form) => form.series,
+    );
+    return ListInfoCheckButton(
+      semanticLabel: context.l10n.listDone,
+      isSaving: false,
+      onPressed: series == null
+          ? null
+          : () => context.popModalIfMounted(VideoSeriesPicked(series)),
+    );
+  }
+}
+
+/// Sends a back gesture on the New series form to the list of series rather
+/// than closing the sheet.
+class _BackToSeriesOnPop extends StatelessWidget {
+  const _BackToSeriesOnPop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final onForm = context.select(
+      (VideoSeriesPickerCubit cubit) =>
+          cubit.state.page == VideoSeriesPickerPage.newSeries,
+    );
+    return PopScope(
+      canPop: !onForm,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.read<VideoSeriesPickerCubit>().newSeriesClosed();
+      },
+      child: child,
+    );
+  }
+}
+
+/// The sheet's two pages, at the sheet's full height.
+class _SheetPages extends StatelessWidget {
+  const _SheetPages({required this.scrollController});
+
+  final ScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final page = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.page,
+    );
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      child: switch (page) {
+        // Only the list drags the sheet: the two pages overlap while one
+        // fades into the other, and a scroll controller serves one view.
+        VideoSeriesPickerPage.series => _SeriesPage(
+          key: const ValueKey(VideoSeriesPickerPage.series),
+          scrollController: scrollController,
+        ),
+        VideoSeriesPickerPage.newSeries => const NewVideoSeriesForm(
+          key: ValueKey(VideoSeriesPickerPage.newSeries),
+        ),
+      },
+    );
+  }
+}
+
+/// The list of series, with New series pinned at the bottom.
+class _SeriesPage extends StatelessWidget {
+  const _SeriesPage({required this.scrollController, super.key});
+
+  final ScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(child: _SeriesRows(scrollController: scrollController)),
+        // The sheet's own footer would stay on the form too, so the list
+        // draws the same divider and footer itself.
+        Divider(height: 2, color: context.vineColors.surfaceContainer),
+        const VineKeyboardAwareFooter(
+          includeSafeArea: true,
+          child: _NewSeriesButton(),
+        ),
+      ],
+    );
+  }
+}
+
+/// Turns the sheet to the New series form.
 class _NewSeriesButton extends StatelessWidget {
   const _NewSeriesButton();
-
-  Future<void> _create(BuildContext context) async {
-    final created = await showNewVideoSeriesSheet(context);
-    if (created == null || !context.mounted) return;
-    context.popModalIfMounted(VideoSeriesPicked(created));
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,19 +250,15 @@ class _NewSeriesButton extends StatelessWidget {
         type: DivineButtonType.secondary,
         leadingIcon: DivineIconName.plus,
         expanded: true,
-        onPressed: () => runDetached(
-          _create(context),
-          'open the New series form',
-          logName: 'VideoSeriesPickerSheet',
-          category: LogCategory.ui,
-        ),
+        onPressed: () =>
+            context.read<VideoSeriesPickerCubit>().newSeriesOpened(),
       ),
     );
   }
 }
 
 class _SeriesRows extends ConsumerWidget {
-  const _SeriesRows({required this.scrollController, super.key});
+  const _SeriesRows({required this.scrollController});
 
   final ScrollController scrollController;
 

@@ -202,5 +202,63 @@ void main() {
         ],
       );
     });
+
+    group('pages', () {
+      final mine = ExistingVideoSeries('30005:$owner:mine');
+
+      blocTest<VideoSeriesPickerCubit, VideoSeriesPickerState>(
+        'turns to the New series form and back with the pick unchanged',
+        build: () =>
+            VideoSeriesPickerCubit(service: service, ownerPubkey: owner),
+        act: (cubit) => cubit
+          ..sheetOpened(mine)
+          ..newSeriesOpened()
+          ..newSeriesClosed(),
+        expect: () => [
+          isA<VideoSeriesPickerState>()
+              .having(
+                (state) => state.page,
+                'page',
+                VideoSeriesPickerPage.series,
+              )
+              .having((state) => state.pick, 'pick', mine),
+          isA<VideoSeriesPickerState>()
+              .having(
+                (state) => state.page,
+                'page',
+                VideoSeriesPickerPage.newSeries,
+              )
+              .having((state) => state.pick, 'pick', mine),
+          isA<VideoSeriesPickerState>()
+              .having(
+                (state) => state.page,
+                'page',
+                VideoSeriesPickerPage.series,
+              )
+              .having((state) => state.pick, 'pick', mine),
+        ],
+      );
+
+      blocTest<VideoSeriesPickerCubit, VideoSeriesPickerState>(
+        'opens the sheet on its list even if it was left on the form',
+        build: () =>
+            VideoSeriesPickerCubit(service: service, ownerPubkey: owner),
+        seed: () => VideoSeriesPickerState(
+          status: VideoSeriesPickerStatus.ready,
+          pick: mine,
+          page: VideoSeriesPickerPage.newSeries,
+        ),
+        act: (cubit) => cubit.sheetOpened(null),
+        expect: () => [
+          isA<VideoSeriesPickerState>()
+              .having(
+                (state) => state.page,
+                'page',
+                VideoSeriesPickerPage.series,
+              )
+              .having((state) => state.pick, 'pick', isNull),
+        ],
+      );
+    });
   });
 }
