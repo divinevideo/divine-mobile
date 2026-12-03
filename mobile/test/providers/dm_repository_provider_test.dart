@@ -271,8 +271,8 @@ void main() {
     });
 
     test(
-      'keeps credentials off a replacement client the session has not '
-      'marked ready',
+      'attaches credentials to the replacement client once its session '
+      'is ready',
       () async {
         // The session still holds the previous ready client while a
         // dependency rebuild has published an uninitialized replacement.
@@ -307,6 +307,30 @@ void main() {
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
           ),
         );
+
+        container
+            .read(nostrSessionProvider.notifier)
+            .update(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            );
+
+        expect(container.read(dmRepositoryProvider).isInitialized, isTrue);
+        expect(
+          container.read(dmReactionsRepositoryProvider).isInitialized,
+          isTrue,
+        );
+        await pumpEventQueue();
+        verify(
+          () => mockNostrClient.subscribe(
+            any(that: _readsGiftWraps),
+            subscriptionId: any(named: 'subscriptionId'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).called(1);
       },
     );
 
