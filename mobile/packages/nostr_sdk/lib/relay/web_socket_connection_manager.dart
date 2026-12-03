@@ -195,10 +195,12 @@ class WebSocketConnectionManager {
 
   // Unique token for the currently active background reconnect loop
   // (self-heal or retryInitialConnection). Only the loop holding this token
-  // may keep retrying or clear it; disconnect(), reconnect(), and a
-  // successful connect invalidate any earlier sleeping loop.
+  // may keep retrying or clear it; disconnect(), reconnect(), an explicit
+  // connect() superseding a sleeping self-heal, and a successful connect
+  // invalidate any earlier sleeping loop.
   int _nextRetryToken = 0;
   int? _activeRetryToken;
+  bool _activeRetryIsInitial = false;
 
   /// Self-heal reconnects attempted back-to-back after short-lived
   /// connections. Reset by a stable connection or an explicit connect, so
@@ -274,7 +276,8 @@ class WebSocketConnectionManager {
   /// Connect to the WebSocket server.
   ///
   /// Returns false without dialing while already connecting or while a
-  /// background reconnect loop is running.
+  /// [WebSocketConfig.retryInitialConnection] retry is running. If a self-heal
+  /// backoff is sleeping, this supersedes it and dials immediately.
   Future<bool> connect() async {
     if (_disposed) {
       log('Connect refused: $url - manager is disposed');
@@ -292,29 +295,36 @@ class WebSocketConnectionManager {
     }
 
     final generation = _disconnectGeneration;
-    if (_activeRetryToken != null) return false;
+    if (_activeRetryToken != null && _activeRetryIsInitial) return false;
+
+    // Supersede any sleeping self-heal backoff before starting an immediate
+    // dial so the sleeping loop exits on wake instead of racing this connect.
+    final hadSelfHeal = _activeRetryToken != null && !_activeRetryIsInitial;
+    _activeRetryToken = null;
+    _activeRetryIsInitial = false;
 
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
     final connected = await _doConnect();
     if (!connected &&
-        config.retryInitialConnection &&
+        (config.retryInitialConnection || hadSelfHeal) &&
         generation == _disconnectGeneration &&
         _shouldReconnect &&
         _state == ConnectionState.disconnected) {
-      _startBackgroundRetry();
+      _startBackgroundRetry(isInitial: config.retryInitialConnection);
     }
     return connected;
   }
 
-  void _startBackgroundRetry() {
-    if (_activeRetryToken != null) return;
+  void _startBackgroundRetry({required bool isInitial}) {
     final token = ++_nextRetryToken;
     _activeRetryToken = token;
+    _activeRetryIsInitial = isInitial;
     unawaited(
       _tryReconnect(retryToken: token).whenComplete(() {
         if (_activeRetryToken == token) {
           _activeRetryToken = null;
+          _activeRetryIsInitial = false;
         }
       }),
     );
@@ -379,6 +389,7 @@ class WebSocketConnectionManager {
       );
 
       _activeRetryToken = null;
+      _activeRetryIsInitial = false;
       _setState(ConnectionState.connected);
       _reconnectAttempts = 0;
       _receivedMessageOnThisConnection = false;
@@ -524,7 +535,7 @@ class WebSocketConnectionManager {
 
     // A receive-only socket (a live REQ with nothing left to send) never
     // reaches the on-demand reconnect in send(), so repair it here (#8992).
-    _startBackgroundRetry();
+    _startBackgroundRetry(isInitial: false);
   }
 
   /// Whether the connection that just closed proved stable enough to clear
@@ -550,6 +561,7 @@ class WebSocketConnectionManager {
     _shouldReconnect = false;
     _disconnectGeneration++;
     _activeRetryToken = null;
+    _activeRetryIsInitial = false;
     _stopHeartbeat();
 
     final closing = _closeChannel();
@@ -830,6 +842,7 @@ class WebSocketConnectionManager {
     resetReconnection();
     _disconnectGeneration++;
     _activeRetryToken = null;
+    _activeRetryIsInitial = false;
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
     // Neither resetReconnection nor _closeChannel touches the heartbeat, so
@@ -837,8 +850,9 @@ class WebSocketConnectionManager {
     // Timer.periodic running with nothing to beat on. disconnect() and
     // _handleDisconnect both stop it; this is the sibling that did not.
     _stopHeartbeat();
-    await _closeChannel();
+    final closing = _closeChannel();
     _setState(ConnectionState.disconnected);
+    await closing;
     return _doConnect();
   }
 

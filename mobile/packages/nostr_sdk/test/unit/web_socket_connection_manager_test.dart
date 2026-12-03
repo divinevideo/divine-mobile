@@ -954,8 +954,8 @@ void main() {
         },
       );
 
-      test('connect() while self-heal is waiting in backoff does not start a '
-          'second retry loop', () {
+      test('connect() while self-heal is waiting in backoff supersedes it '
+          'instead of running two retry loops', () {
         fakeAsync((async) {
           final factory = MockWebSocketChannelFactory();
           final m = guardedManager(
@@ -973,32 +973,40 @@ void main() {
             expect(m.state, equals(ConnectionState.connected));
             expect(factory.createdChannels, hasLength(1));
 
-            // Remote drop parks self-heal in its 100 ms backoff.
+            // Remote drop at t=0 parks self-heal Loop 1 until t=100 ms.
             factory.shouldFail = true;
             factory.lastChannel!.simulateClose();
             async.elapse(const Duration(milliseconds: 50));
 
-            // Explicit connect() mid-backoff must defer instead of spawning
-            // a competing retryInitialConnection loop.
+            // Explicit connect() at t=50 ms supersedes Loop 1, fails its own
+            // immediate dial, and starts retryInitialConnection Loop 2
+            // (waking at t=150 ms).
             bool? second;
             unawaited(m.connect().then((value) => second = value));
             async.flushMicrotasks();
             expect(second, isFalse);
 
-            // Let attempt 1 fail, then allow attempt 2 to succeed.
-            async.elapse(const Duration(milliseconds: 70));
-            expect(
-              logMessages.where((l) => l.contains('attempt 1/2')),
-              hasLength(1),
-            );
+            // A further connect() while Loop 2 is running defers.
             factory.shouldFail = false;
-            async.elapse(const Duration(milliseconds: 150));
+            bool? third;
+            unawaited(m.connect().then((value) => third = value));
+            async.flushMicrotasks();
+            expect(third, isFalse);
 
+            // Advance to t=120 ms (past superseded Loop 1's wake at t=100 ms,
+            // before Loop 2's wake at t=150 ms): Loop 1 must exit without
+            // dialing.
+            async.elapse(const Duration(milliseconds: 70));
+            expect(factory.createdChannels, hasLength(1));
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // At t=150 ms, Loop 2 wakes and connects Socket 2.
+            async.elapse(const Duration(milliseconds: 50));
             expect(m.state, equals(ConnectionState.connected));
             expect(factory.createdChannels, hasLength(2));
             expect(
               logMessages.where((l) => l.contains('attempt 2/2')),
-              hasLength(1),
+              isEmpty,
             );
           } finally {
             disposeInFake(async, m);
@@ -1007,7 +1015,7 @@ void main() {
       });
 
       test('an immediate drop after self-heal reconnect does not lose its '
-          'retry guard to the prior loop', () {
+          'retry loop to the prior loop', () {
         fakeAsync((async) {
           final factory = MockWebSocketChannelFactory();
           final m = guardedManager(
@@ -1026,7 +1034,6 @@ void main() {
               if (connects == 2) {
                 // Drop Socket 2 immediately on connect, before Loop 1's
                 // whenComplete runs.
-                factory.shouldFail = true;
                 factory.lastChannel!.simulateClose();
               }
             }
@@ -1041,16 +1048,12 @@ void main() {
             expect(connects, 2);
             expect(m.state, equals(ConnectionState.disconnected));
 
-            // Loop 1's whenComplete must not have cleared Loop 2's guard.
-            bool? extra;
-            unawaited(m.connect().then((value) => extra = value));
-            async.flushMicrotasks();
-            expect(extra, isFalse);
-
-            factory.shouldFail = false;
+            // Loop 1's whenComplete must not have invalidated Loop 2, so
+            // Loop 2 connects Socket 3 once after its 100 ms backoff.
             async.elapse(const Duration(milliseconds: 120));
             expect(connects, 3);
             expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(3));
           } finally {
             unawaited(stateSub.cancel());
             disposeInFake(async, m);
@@ -1093,21 +1096,15 @@ void main() {
             expect(factory.createdChannels, hasLength(2));
 
             // At t=230 ms, Socket 2 drops so Loop 2 sleeps 100 ms until t=330.
-            factory.shouldFail = true;
             factory.lastChannel!.simulateClose();
             async.flushMicrotasks();
 
             // Advance to t=310 ms (past Loop 1's wake at t=300 ms, before
             // Loop 2's wake at t=330 ms): superseded Loop 1 must exit without
-            // dialing or clearing Loop 2's token.
-            factory.shouldFail = false;
+            // dialing or invalidating Loop 2.
             async.elapse(const Duration(milliseconds: 80));
             expect(factory.createdChannels, hasLength(2));
-
-            bool? extra;
-            unawaited(m.connect().then((value) => extra = value));
-            async.flushMicrotasks();
-            expect(extra, isFalse);
+            expect(m.state, equals(ConnectionState.disconnected));
 
             // At t=330 ms, Loop 2 wakes and connects Socket 3.
             async.elapse(const Duration(milliseconds: 40));

@@ -245,36 +245,148 @@ void main() {
       expect(gatedFactory.lastChannel!.sentMessages, hasLength(1));
     });
 
-    test('disconnect during connect resumption makes doConnect return false '
-        'and keeps status disconnected', () async {
-      final readyGate = Completer<void>();
+    test(
+      'disconnect during connect resumption makes doConnect return false, '
+      'keeps status disconnected, and suppresses stale onConnected',
+      () async {
+        final readyGate = Completer<void>();
+        final gatedFactory = FakeWebSocketChannelFactory(
+          readyFutureFactory: () => readyGate.future,
+        );
+        final diagnostics = <RelayDiagnostic>[];
+        final observedStatuses = <int>[];
+        var disconnectedOnConnect = false;
+        late final RelayBase gatedRelay;
+        gatedRelay =
+            RelayBase(
+              relayUrl,
+              RelayStatus(relayUrl),
+              channelFactory: gatedFactory,
+              diagnosticsSink: (diagnostic) {
+                diagnostics.add(diagnostic);
+                if (!disconnectedOnConnect &&
+                    diagnostic.message == 'Connected to $relayUrl') {
+                  disconnectedOnConnect = true;
+                  unawaited(gatedRelay.disconnect());
+                }
+              },
+            )..saveSubscription(
+              Subscription(
+                [
+                  {
+                    'kinds': [24133],
+                  },
+                ],
+                (_) {},
+                id: 'inbox',
+              ),
+            );
+        gatedRelay.relayStatusCallback = () {
+          observedStatuses.add(gatedRelay.relayStatus.connected);
+        };
+        addTearDown(gatedRelay.dispose);
+
+        final connecting = gatedRelay.doConnect();
+        await pumpEventQueue();
+        readyGate.complete();
+
+        expect(await connecting, isFalse);
+        await pumpEventQueue();
+        expect(disconnectedOnConnect, isTrue);
+        expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
+        expect(gatedRelay.connectionGeneration, isZero);
+        expect(
+          diagnostics.where(
+            (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+          ),
+          isEmpty,
+        );
+        expect(gatedRelay.pendingMessages, isEmpty);
+        expect(observedStatuses, isNot(contains(ClientConnected.connected)));
+        expect(gatedFactory.lastChannel!.sentMessages, isEmpty);
+      },
+    );
+
+    test('forceReconnect during connect resumption does not replay onto the '
+        'closing socket before the replacement connects', () async {
+      final firstGate = Completer<void>();
+      final secondGate = Completer<void>();
+      var dials = 0;
       final gatedFactory = FakeWebSocketChannelFactory(
-        readyFutureFactory: () => readyGate.future,
+        readyFutureFactory: () =>
+            (++dials == 1 ? firstGate : secondGate).future,
       );
-      var disconnectedOnConnect = false;
+      final diagnostics = <RelayDiagnostic>[];
+      Future<bool>? forced;
       late final RelayBase gatedRelay;
-      gatedRelay = RelayBase(
-        relayUrl,
-        RelayStatus(relayUrl),
-        channelFactory: gatedFactory,
-        diagnosticsSink: (diagnostic) {
-          if (!disconnectedOnConnect &&
-              diagnostic.message == 'Connected to $relayUrl') {
-            disconnectedOnConnect = true;
-            unawaited(gatedRelay.disconnect());
-          }
-        },
+      gatedRelay =
+          RelayBase(
+            relayUrl,
+            RelayStatus(relayUrl),
+            channelFactory: gatedFactory,
+            diagnosticsSink: (diagnostic) {
+              diagnostics.add(diagnostic);
+              if (forced == null &&
+                  diagnostic.message == 'Connected to $relayUrl') {
+                forced = gatedRelay.forceReconnect();
+              }
+            },
+          )..saveSubscription(
+            Subscription(
+              [
+                {
+                  'kinds': [24133],
+                },
+              ],
+              (_) {},
+              id: 'inbox',
+            ),
+          );
+      addTearDown(() async {
+        await gatedRelay.disconnect();
+        gatedRelay.dispose();
+      });
+
+      final initial = gatedRelay.connect();
+      await pumpEventQueue();
+      expect(dials, 1);
+
+      // Complete socket 1's handshake so forceReconnect triggers before
+      // doConnect() resumes or stateStream delivers socket 1's connected event.
+      firstGate.complete();
+      expect(await initial, isFalse);
+      await pumpEventQueue();
+
+      expect(dials, 2);
+      final closingChannel = gatedFactory.createdChannels.first;
+      final replacementChannel = gatedFactory.createdChannels.last;
+      expect(
+        closingChannel.sentMessages,
+        isEmpty,
+        reason:
+            'stale connected event must not trigger onConnected on the '
+            'closing socket',
       );
-      addTearDown(gatedRelay.dispose);
+      expect(
+        diagnostics.where(
+          (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+        ),
+        isEmpty,
+      );
 
-      final connecting = gatedRelay.doConnect();
+      // Now let the replacement socket connect and verify exactly one replay.
+      secondGate.complete();
+      expect(await forced!, isTrue);
       await pumpEventQueue();
-      readyGate.complete();
 
-      expect(await connecting, isFalse);
-      await pumpEventQueue();
-      expect(disconnectedOnConnect, isTrue);
-      expect(gatedRelay.relayStatus.connected, ClientConnected.disconnect);
+      expect(closingChannel.sentMessages, isEmpty);
+      expect(replacementChannel.sentMessages, hasLength(1));
+      expect(
+        diagnostics.where(
+          (d) => d.site == RelayDiagnosticSite.subscriptionReplay,
+        ),
+        hasLength(1),
+      );
     });
   });
 }

@@ -184,11 +184,16 @@ class RelayBase extends Relay {
 
     // Listen for state changes
     _stateSubscription = _connectionManager!.stateStream.listen((state) {
+      if (_disposed) return;
+      final manager = _connectionManager;
       final wasDisconnected =
           relayStatus.connected != ClientConnected.connected;
 
       switch (state) {
         case ConnectionState.connected:
+          if (!(manager?.isConnected ?? false)) {
+            return;
+          }
           relayStatus.connected = ClientConnected.connected;
           // Flush pending messages on reconnection, but NOT during initial connect
           // (relay.connect() will call onConnected after doConnect returns)
@@ -201,6 +206,9 @@ class RelayBase extends Relay {
             onConnected(source: 'stateStream-reconnect');
           }
         case ConnectionState.connecting:
+          if (manager?.state != ConnectionState.connecting) {
+            return;
+          }
           relayStatus.connected = ClientConnected.connecting;
         case ConnectionState.disconnected:
           relayStatus.connected = ClientConnected.disconnect;
