@@ -80,14 +80,13 @@ void main() {
       });
 
       test(
-        'fails with a $CommentsRepositoryException, not a raw ArgumentError, '
-        'while the owner key is not cached yet',
+        'fails with a $PostCommentFailedException when the signer has no key',
         () async {
           stubOwnerKeyNotYetCached();
 
           await expectLater(
             postComment,
-            throwsA(isA<CommentsRepositoryException>()),
+            throwsA(isA<PostCommentFailedException>()),
           );
           verifyNever(() => nostrClient.publishEvent(any()));
         },
@@ -147,14 +146,13 @@ void main() {
       });
 
       test(
-        'fails with a $CommentsRepositoryException, not a raw ArgumentError, '
-        'while the owner key is not cached yet',
+        'fails with a $DeleteCommentFailedException when the signer has no key',
         () async {
           stubOwnerKeyNotYetCached();
 
           await expectLater(
             () => repository.deleteComment(commentId: _commentId),
-            throwsA(isA<CommentsRepositoryException>()),
+            throwsA(isA<DeleteCommentFailedException>()),
           );
           verifyNever(
             () => nostrClient.publishEventAwaitOk(
