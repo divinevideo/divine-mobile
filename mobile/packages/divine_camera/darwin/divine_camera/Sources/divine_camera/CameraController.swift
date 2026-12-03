@@ -1796,8 +1796,9 @@ class CameraController: NSObject {
     /// By default iOS also changes lenses on its own: when the subject comes
     /// closer than the main lens can focus, it moves to the ultra-wide and
     /// crops it to the same framing, and back when the subject moves away.
-    /// The picture jumps each time, also in the middle of a take. Close-ups
-    /// use the macro lens or 0.5x instead.
+    /// The picture jumps each time, also in the middle of a take. A zoom
+    /// change can still pick the ultra-wide for a close subject; otherwise a
+    /// close-up needs 0.5x.
     private func restrictLensSwitchingToZoom(device: AVCaptureDevice) {
         // A single-lens camera reports `.unsupported`, and setting a
         // behavior on it raises an Objective-C exception.
@@ -2128,8 +2129,8 @@ class CameraController: NSObject {
         DivineCameraLog.shared.debug("Camera aspect ratio (landscape): \(aspectRatio) from dimensions: \(dimensions.width)x\(dimensions.height)")
         #else
         if autoLensSwitchRequested {
-            // Set before the zoom range is read: a switching behavior can
-            // narrow it.
+            // Only `.locked` would narrow the zoom range read below;
+            // `.restricted` keeps it.
             restrictLensSwitchingToZoom(device: device)
             // Determine scale factor for virtual multi-camera devices.
             // builtInTripleCamera and builtInDualWideCamera include ultra-wide
