@@ -15,7 +15,7 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
 );
 
 /// Creates the new series a publish asks for, before its first episode is
-/// rendered or uploaded (#8105).
+/// uploaded and signed (#8105).
 ///
 /// A series counts as created only once a relay accepted it and this device
 /// saved it, so a video is never signed into a series no one can see.
@@ -33,7 +33,8 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish>((ref) {
             const SeriesCreationFailed(),
       );
     } on Object catch (error, stackTrace) {
-      // The lists could not load, so nothing was sent.
+      // Loading the lists or creating the series threw; treat the series as
+      // not created.
       Log.error(
         'Creating a new series failed',
         category: LogCategory.video,

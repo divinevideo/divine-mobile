@@ -39,7 +39,7 @@ class ListNameField extends StatelessWidget {
   /// Whether the field takes input.
   final bool enabled;
 
-  /// The field's label; a list's name by default.
+  /// The field's label; [AppLocalizations.listNameLabel] when null.
   final String? labelText;
 
   /// Whether the field takes focus as soon as it shows.

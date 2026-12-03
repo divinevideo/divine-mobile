@@ -29,8 +29,8 @@ final class VideoSeriesPicked {
 }
 
 /// Shows the sheet that picks the series a new post goes out in, starting at
-/// [current]. Returns the pick once its check is tapped, or once a new series
-/// is named, and null when the sheet is closed without one.
+/// [current]. Returns the pick once a page's check is tapped (the form's
+/// needs a name), and null when the sheet is closed without one.
 ///
 /// The sheet has two pages: the creator's series, and the form that names a
 /// new one. Both share the sheet, so New series does not stack a second

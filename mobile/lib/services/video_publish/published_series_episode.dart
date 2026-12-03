@@ -52,8 +52,8 @@ class PublishedSeriesEpisode {
   /// series. [pubkey] and [videoId] stand in for an event the publisher did
   /// not hand back.
   ///
-  /// Never throws: the video is out either way. A series no relay accepted
-  /// keeps the episode for its next sync.
+  /// Never throws: the video is out either way, so a failed append does not
+  /// fail the publish.
   Future<void> append(
     DivineVideoDraft draft,
     Event? event,

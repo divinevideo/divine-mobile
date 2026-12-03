@@ -49,7 +49,6 @@ class _SeriesTile extends ConsumerWidget {
   const _SeriesTile();
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
-    // Dismiss keyboard before showing bottom sheet
     FocusManager.instance.primaryFocus?.unfocus();
     final notifier = ref.read(videoEditorProvider.notifier);
     final picked = await showVideoSeriesPickerSheet(

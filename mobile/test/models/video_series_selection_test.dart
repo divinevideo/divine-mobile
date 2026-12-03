@@ -103,7 +103,7 @@ void main() {
         );
       });
 
-      test('compares an $ExistingVideoSeries by its address', () {
+      test('compares an $ExistingVideoSeries by its address and name', () {
         expect(
           ExistingVideoSeries(coordinate),
           ExistingVideoSeries(coordinate),

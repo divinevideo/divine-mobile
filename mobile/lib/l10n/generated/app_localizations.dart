@@ -3797,7 +3797,7 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} episode} other{{count} episodes}}'**
   String videoSeriesPickerEpisodeCount(int count);
 
-  /// On the picked row of the series sheet, after the episode count: which episode the video being posted becomes, such as 'this video becomes Ep 13'. episode is an already formatted number.
+  /// On the picked row of the series sheet, after the episode count, or after 'New series' on the row of a series that is created when the video goes out: which episode the video being posted becomes, such as 'this video becomes Ep 13'. episode is an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'this video becomes Ep {episode}'**
@@ -3815,7 +3815,7 @@ abstract class AppLocalizations {
   /// **'No series'**
   String get videoSeriesPickerNoSeries;
 
-  /// Button on the series sheet, and title of the form it opens, that start a new series for the video being posted.
+  /// Button on the series sheet, and title of the form it opens, that start a new series for the video being posted. Also the label on the sheet's row for a series that is created when the video goes out, before 'this video becomes Ep 1'.
   ///
   /// In en, this message translates to:
   /// **'New series'**

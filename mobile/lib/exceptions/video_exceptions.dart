@@ -111,11 +111,12 @@ class SoundReusePublicationException implements Exception {
   String toString() => 'SoundReusePublicationException: $message';
 }
 
-/// Exception thrown when the new series a post was to go out in could not be
-/// created (#8105).
+/// Exception thrown when the new series a post was to go out in was not
+/// confirmed as created on this device (#8105).
 ///
-/// Nothing was uploaded or published, so the post can be tried again as it
-/// is. A series no relay accepted is not kept on this device.
+/// The video was not uploaded or published. A relay may still hold the
+/// series, when this device could not save it or the relay answered too late,
+/// so trying again can create a second one.
 class VideoSeriesNotCreatedException implements Exception {
   const VideoSeriesNotCreatedException();
 

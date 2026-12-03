@@ -2207,14 +2207,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Requires [VideoEditorProviderState.finalRenderedClip] to be available.
   /// A new series the post asks for is created first, and the post then
-  /// points at it, so trying again never creates a second one (#8105).
+  /// points at it, so a retry after it was created reuses it (#8105).
   ///
   /// Throws:
   ///
   /// * [StateError] if no rendered clip exists or the state is not
   ///   [VideoEditorProviderState.isValidToPost].
-  /// * [VideoSeriesNotCreatedException] if the new series could not be
-  ///   created. Nothing was published.
+  /// * [VideoSeriesNotCreatedException] if the new series was not created
+  ///   and saved, or this editor was disposed meanwhile. Nothing was
+  ///   published.
   Future<void> postVideo(BuildContext context) async {
     if (state.finalRenderedClip == null) {
       Log.error(
@@ -2262,10 +2263,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }
 
   /// Creates the new series the post asks for, if any, then points the post
-  /// and its autosave at it, so trying again never creates a second one
+  /// and its autosave at it, so a retry after it was created reuses it
   /// (#8105). A tap while it runs waits for the same creation.
   ///
-  /// Throws [VideoSeriesNotCreatedException] if it was not created.
+  /// Throws [VideoSeriesNotCreatedException] if the series was not created
+  /// and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
     if (requested is! NewVideoSeries) return;

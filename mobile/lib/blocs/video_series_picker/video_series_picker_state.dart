@@ -50,6 +50,8 @@ class VideoSeriesPickerState extends Equatable {
 
   /// The name and episode number a post into [selection] would get, or null
   /// for no series. The name is null for a series whose name is not known.
+  /// For a series not listed, the episode is 1 and the name is the one it was
+  /// chosen by.
   ({String? name, int episode})? postAs(VideoSeriesSelection? selection) =>
       switch (selection) {
         null => null,

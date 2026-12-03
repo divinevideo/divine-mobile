@@ -369,7 +369,7 @@ void main() {
         ['d', 'video-d-tag'],
         ['url', 'https://media.example/video.mp4'],
         // Another `a` tag on the same video, as Inspired By writes one.
-        ['a', '34236:${testPubkeyFromSeed(2)}:other-video', ''],
+        ['a', '34236:${testPubkeyFromSeed(2)}:other-video', '', 'mention'],
       ];
       addVideoSeriesTag(tags, series);
 

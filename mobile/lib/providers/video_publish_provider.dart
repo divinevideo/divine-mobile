@@ -568,7 +568,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
       // A draft posted from the library can still ask for a new series. It
       // is created before anything renders, and the draft is saved pointing
-      // at it, so trying again never creates a second one (#8105).
+      // at it, so a retry after it was created reuses it (#8105).
       if (draft.seriesSelection case final NewVideoSeries series) {
         final created = await ref.read(createSeriesForPublishProvider)(series);
         if (created == null) {

@@ -43,12 +43,13 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; replies and Together posts hide it too.
+  /// video; replies and Together posts hide it too, and so does a series
+  /// (#8105).
   final bool enableSchedule;
 
   /// Whether the "Series" tile is offered, behind [FeatureFlag.videoSeries].
   /// Off when editing a published video; replies and Together posts hide it
-  /// too.
+  /// too, and so does a post time (#8105).
   final bool enableSeries;
   final bool enableContentWarning;
   final bool enableCollaborators;
