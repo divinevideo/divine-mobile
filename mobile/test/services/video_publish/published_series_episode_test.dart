@@ -25,7 +25,7 @@ void main() {
 
   group(PublishedSeriesEpisode, () {
     group('coordinateFor', () {
-      const episode = PublishedSeriesEpisode();
+      final episode = PublishedSeriesEpisode(append: (_, _) async {});
 
       test('returns null for a video outside any series', () {
         expect(episode.coordinateFor(draft(), creator), isNull);
@@ -134,10 +134,32 @@ void main() {
           completes,
         );
       });
+    });
 
-      test('does nothing without an append to call', () async {
+    group('while series are off', () {
+      const off = PublishedSeriesEpisode();
+
+      test('includes no video in a series', () {
+        expect(off.includes(draft(ExistingVideoSeries(series))), isFalse);
+      });
+
+      test('signs no series, not even a new one never created', () {
+        expect(
+          off.coordinateFor(draft(ExistingVideoSeries(series)), creator),
+          isNull,
+        );
+        expect(
+          off.coordinateFor(
+            draft(const NewVideoSeries(name: 'Shower thoughts')),
+            creator,
+          ),
+          isNull,
+        );
+      });
+
+      test('completes without an append to call', () async {
         await expectLater(
-          const PublishedSeriesEpisode().append(
+          off.append(
             draft(ExistingVideoSeries(series)),
             null,
             creator,
@@ -145,6 +167,22 @@ void main() {
           ),
           completes,
         );
+      });
+    });
+
+    group('includes', () {
+      final episode = PublishedSeriesEpisode(append: (_, _) async {});
+
+      test('includes a video in a series', () {
+        expect(episode.includes(draft(ExistingVideoSeries(series))), isTrue);
+        expect(
+          episode.includes(draft(const NewVideoSeries(name: 'Road trip'))),
+          isTrue,
+        );
+      });
+
+      test('does not include a video outside any series', () {
+        expect(episode.includes(draft()), isFalse);
       });
     });
   });

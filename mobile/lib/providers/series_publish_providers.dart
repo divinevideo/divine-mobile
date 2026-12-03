@@ -1,7 +1,9 @@
 // ABOUTME: Hands the publish flow the series steps it runs through the
-// ABOUTME: account's lists: create a new series, and add a published episode.
+// ABOUTME: account's lists, while series are on: create one, add an episode.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -19,7 +21,15 @@ typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
 ///
 /// A series counts as created only once a relay accepted it and this device
 /// saved it, so a video is never signed into a series no one can see.
-final createSeriesForPublishProvider = Provider<CreateSeriesForPublish>((ref) {
+///
+/// Null while [FeatureFlag.videoSeries] is off: a series a draft chose while
+/// it was on is not created, and the video posts outside any series.
+final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
+  ref,
+) {
+  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+    return null;
+  }
   return (request) async {
     final SeriesCreationResult result;
     try {
@@ -63,7 +73,13 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish>((ref) {
 });
 
 /// Adds a published video to the end of its creator's series (#8105).
-final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode>((ref) {
+///
+/// Null while [FeatureFlag.videoSeries] is off, so a publish signs no series
+/// into the video and adds it to none (see [PublishedSeriesEpisode]).
+final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
+  if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.videoSeries))) {
+    return null;
+  }
   return (seriesId, episodeCoordinate) =>
       _withListService<void>(ref, (service) async {
         if (service == null) {

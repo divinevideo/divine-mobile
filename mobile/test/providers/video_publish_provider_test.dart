@@ -15,6 +15,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/publish_error_kind_l10n.dart';
 import 'package:openvine/models/add_yours_context.dart';
@@ -840,6 +842,7 @@ void main() {
         ClipManagerNotifier Function()? clipManager,
         C2paCreatorBindingFactory? bindingFactory,
         CreateSeriesForPublish? createSeries,
+        bool? seriesEnabled,
       }) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -861,6 +864,10 @@ void main() {
               ),
             if (createSeries != null)
               createSeriesForPublishProvider.overrideWithValue(createSeries),
+            if (seriesEnabled != null)
+              isFeatureEnabledProvider(
+                FeatureFlag.videoSeries,
+              ).overrideWithValue(seriesEnabled),
           ],
         );
         addTearDown(container.dispose);
@@ -1003,6 +1010,42 @@ void main() {
               ).videoSeriesNotCreated,
             ),
             findsOneWidget,
+          );
+        });
+
+        testWidgets('renders it without creating the series while series '
+            'are off', (tester) async {
+          var renderCalls = 0;
+          final container = await pumpHarness(tester, seriesEnabled: false);
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async {
+                renderCalls++;
+                // Stop the publish here; reaching the render is the point.
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, seriesDraft());
+          await tester.pump();
+
+          expect(renderCalls, 1);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsNothing,
           );
         });
       });

@@ -2264,16 +2264,18 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
   /// Creates the new series the post asks for, if any, then points the post
   /// and its autosave at it, so a retry after it was created reuses it
-  /// (#8105). A tap while it runs waits for the same creation.
+  /// (#8105). A tap while it runs waits for the same creation. While series
+  /// are off nothing is created, and the post goes out in no series.
   ///
   /// Throws [VideoSeriesNotCreatedException] if the series was not created
   /// and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
-    if (requested is! NewVideoSeries) return;
-    final created = await (_seriesCreation ??= ref
-        .read(createSeriesForPublishProvider)(requested)
-        .whenComplete(() => _seriesCreation = null));
+    final createSeries = ref.read(createSeriesForPublishProvider);
+    if (requested is! NewVideoSeries || createSeries == null) return;
+    final created = await (_seriesCreation ??= createSeries(
+      requested,
+    ).whenComplete(() => _seriesCreation = null));
     if (created == null || !ref.mounted) {
       throw const VideoSeriesNotCreatedException();
     }

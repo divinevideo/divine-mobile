@@ -223,12 +223,11 @@ class VideoPublishService {
     required PublishTimeline timeline,
   }) async {
     var draft = originalDraft;
-    if (draft.collabRoomId != null && draft.scheduledAt != null) {
-      return const PublishError(PublishErrorKind.scheduleRejected);
-    }
-    // A timed post is signed now and handed to the outbox, so it would carry
-    // its series tag without ever being added to the series (#8105).
-    if (draft.seriesSelection != null && draft.scheduledAt != null) {
+    // Neither a Together post nor a series episode can wait: its room is told,
+    // and its series extended, when the video goes out. A timed post is signed
+    // now, so it would carry its series tag without ever being added (#8105).
+    if (draft.scheduledAt != null &&
+        (draft.collabRoomId != null || _seriesEpisode.includes(draft))) {
       return const PublishError(PublishErrorKind.scheduleRejected);
     }
     // An account switch while the upload was in flight leaves the previous

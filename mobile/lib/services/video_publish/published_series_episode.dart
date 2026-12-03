@@ -17,6 +17,9 @@ typedef AppendSeriesEpisode = Future<void> Function(
 
 /// The series part of a video publish: the series address signed into the
 /// video, and the append that makes the published video its next episode.
+///
+/// Without [append] series are off: every video goes out in no series, so
+/// none is signed into it and it is added to none.
 class PublishedSeriesEpisode {
   const PublishedSeriesEpisode({AppendSeriesEpisode? append})
     : _append = append;
@@ -28,13 +31,18 @@ class PublishedSeriesEpisode {
     dotAll: true,
   );
 
+  /// Whether [draft] goes out as an episode of a series.
+  bool includes(DivineVideoDraft draft) =>
+      _append != null && draft.seriesSelection != null;
+
   /// The address of the series [draft] goes out in, to sign into the video
-  /// [pubkey] publishes, or null when [draft] names none.
+  /// [pubkey] publishes, or null when it goes out in none.
   ///
   /// Throws a [StateError] for a new series that was not created yet, or a
   /// series [pubkey] does not own: a signed video cannot be moved into the
   /// series its creator chose afterwards.
   String? coordinateFor(DivineVideoDraft draft, String pubkey) {
+    if (!includes(draft)) return null;
     switch (draft.seriesSelection) {
       case null:
         return null;

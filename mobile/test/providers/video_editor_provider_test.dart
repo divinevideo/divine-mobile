@@ -20,6 +20,8 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -5837,6 +5839,7 @@ void main() {
     Future<ProviderContainer> containerFor({
       VideoEditorNotifier Function()? editor,
       VideoPublishNotifier Function()? publish,
+      bool seriesEnabled = true,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -5844,10 +5847,15 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
           databaseProvider.overrideWithValue(database),
-          createSeriesForPublishProvider.overrideWithValue((request) {
-            requests.add(request);
-            return creation.future;
-          }),
+          if (seriesEnabled)
+            createSeriesForPublishProvider.overrideWithValue((request) {
+              requests.add(request);
+              return creation.future;
+            })
+          else
+            isFeatureEnabledProvider(
+              FeatureFlag.videoSeries,
+            ).overrideWithValue(false),
           if (editor != null) videoEditorProvider.overrideWith(editor),
           if (publish != null) videoPublishProvider.overrideWith(publish),
         ],
@@ -6015,6 +6023,30 @@ void main() {
 
       expect(publish.published, isEmpty);
     });
+
+    testWidgets(
+      'postVideo publishes without creating it while series are off',
+      (
+        tester,
+      ) async {
+        await tester.pumpWidget(const SizedBox());
+        final context = tester.element(find.byType(SizedBox));
+        final publish = _RecordingVideoPublishNotifier();
+
+        await tester.runAsync(() async {
+          final container = await containerFor(
+            editor: () => _ReadyToPostEditorNotifier(requested),
+            publish: () => publish,
+            seriesEnabled: false,
+          );
+          await container.read(videoEditorProvider.notifier).postVideo(context);
+        });
+
+        expect(publish.published, hasLength(1));
+        // Kept for the next time series are on; the publish ignores it.
+        expect(publish.published.single.seriesSelection, requested);
+      },
+    );
   });
 
   group('autosaveChanges', () {

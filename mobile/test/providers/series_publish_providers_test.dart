@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
@@ -49,19 +51,47 @@ void main() {
     ).thenAnswer((_) async => const SeriesAppendFailed());
   });
 
-  ProviderContainer containerWith(_ListsState lists) {
+  ProviderContainer containerWith(
+    _ListsState lists, {
+    bool seriesEnabled = true,
+  }) {
     final container = ProviderContainer(
-      overrides: [curatedListsStateProvider.overrideWith(() => lists)],
+      overrides: [
+        curatedListsStateProvider.overrideWith(() => lists),
+        isFeatureEnabledProvider(
+          FeatureFlag.videoSeries,
+        ).overrideWithValue(seriesEnabled),
+      ],
     );
     addTearDown(container.dispose);
     return container;
   }
 
+  group('while series are off', () {
+    test('creates no series', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesEnabled: false,
+      );
+
+      expect(container.read(createSeriesForPublishProvider), isNull);
+    });
+
+    test('adds no episode', () {
+      final container = containerWith(
+        _ListsState(service),
+        seriesEnabled: false,
+      );
+
+      expect(container.read(appendSeriesEpisodeProvider), isNull);
+    });
+  });
+
   group('appendSeriesEpisodeProvider', () {
     test('adds the episode through the signed-in list service', () async {
       final container = containerWith(_ListsState(service));
 
-      await container.read(appendSeriesEpisodeProvider)(seriesId, episode);
+      await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
 
       verify(() => service.appendToSeries(seriesId, episode)).called(1);
     });
@@ -70,7 +100,7 @@ void main() {
       final gate = Completer<void>();
       final container = containerWith(_ListsState(service, buildGate: gate));
 
-      final appending = container.read(appendSeriesEpisodeProvider)(
+      final appending = container.read(appendSeriesEpisodeProvider)!(
         seriesId,
         episode,
       );
@@ -88,7 +118,7 @@ void main() {
       final container = containerWith(_ListsState(null));
 
       await expectLater(
-        container.read(appendSeriesEpisodeProvider)(seriesId, episode),
+        container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
         completes,
       );
     });
@@ -118,7 +148,7 @@ void main() {
           ).thenAnswer((_) async => refusal);
           final container = containerWith(_ListsState(service));
 
-          await container.read(appendSeriesEpisodeProvider)(seriesId, episode);
+          await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
 
           final logged = refusals();
           expect(logged, hasLength(1));
@@ -147,7 +177,7 @@ void main() {
         ).thenAnswer((_) async => SeriesEpisodeAppended(series));
         final container = containerWith(_ListsState(service));
 
-        await container.read(appendSeriesEpisodeProvider)(seriesId, episode);
+        await container.read(appendSeriesEpisodeProvider)!(seriesId, episode);
 
         expect(refusals(), isEmpty);
       });
@@ -183,7 +213,7 @@ void main() {
       stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
       final container = containerWith(_ListsState(service));
 
-      final created = await container.read(createSeriesForPublishProvider)(
+      final created = await container.read(createSeriesForPublishProvider)!(
         request,
       );
 
@@ -205,7 +235,7 @@ void main() {
       stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
       final container = containerWith(_ListsState(service));
 
-      await container.read(createSeriesForPublishProvider)(request);
+      await container.read(createSeriesForPublishProvider)!(request);
 
       expect(
         logCapture.getRecentLogs().map((entry) => entry.message),
@@ -219,7 +249,7 @@ void main() {
       stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
       final container = containerWith(_ListsState(service));
 
-      await container.read(createSeriesForPublishProvider)(request);
+      await container.read(createSeriesForPublishProvider)!(request);
 
       verify(
         () => service.createSeries(
@@ -238,7 +268,7 @@ void main() {
         stubCreation(refusal);
         final container = containerWith(_ListsState(service));
 
-        final created = await container.read(createSeriesForPublishProvider)(
+        final created = await container.read(createSeriesForPublishProvider)!(
           request,
         );
 
@@ -250,7 +280,7 @@ void main() {
       stubCreation(SeriesCreated(createdSeries()));
       final container = containerWith(_ListsState(service));
 
-      final created = await container.read(createSeriesForPublishProvider)(
+      final created = await container.read(createSeriesForPublishProvider)!(
         request,
       );
 
@@ -260,7 +290,7 @@ void main() {
     test('returns null without a list service to create through', () async {
       final container = containerWith(_ListsState(null));
 
-      final created = await container.read(createSeriesForPublishProvider)(
+      final created = await container.read(createSeriesForPublishProvider)!(
         request,
       );
 
@@ -272,7 +302,7 @@ void main() {
         _ListsState(service, buildError: StateError('lists unavailable')),
       );
 
-      final created = await container.read(createSeriesForPublishProvider)(
+      final created = await container.read(createSeriesForPublishProvider)!(
         request,
       );
 
