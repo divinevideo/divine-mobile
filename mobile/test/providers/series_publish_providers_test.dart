@@ -1,5 +1,5 @@
-// ABOUTME: Tests the append the publish flow is handed: it waits for the
-// ABOUTME: account's lists, then adds the episode through the list service.
+// ABOUTME: Tests the series steps the publish flow is handed: creating a new
+// ABOUTME: series and adding an episode, both through the account's lists.
 
 import 'dart:async';
 
@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -17,10 +18,11 @@ import '../helpers/test_pubkeys.dart';
 class _MockCuratedListService extends Mock implements CuratedListService {}
 
 class _ListsState extends CuratedListsState {
-  _ListsState(this.currentService, {this.buildGate});
+  _ListsState(this.currentService, {this.buildGate, this.buildError});
 
   final CuratedListService? currentService;
   final Completer<void>? buildGate;
+  final Object? buildError;
 
   @override
   CuratedListService? get service => currentService;
@@ -28,6 +30,7 @@ class _ListsState extends CuratedListsState {
   @override
   Future<List<CuratedList>> build() async {
     await buildGate?.future;
+    if (buildError case final error?) throw error;
     return const [];
   }
 }
@@ -148,6 +151,121 @@ void main() {
 
         expect(refusals(), isEmpty);
       });
+    });
+  });
+
+  group('createSeriesForPublishProvider', () {
+    const request = NewVideoSeries(
+      name: 'Kitchen diaries',
+      description: 'One recipe a week',
+    );
+
+    CuratedList createdSeries({String? pubkey}) => CuratedList(
+      id: 'series-d-tag',
+      name: request.name,
+      description: request.description,
+      pubkey: pubkey,
+      videoEventIds: const [],
+      createdAt: DateTime(2026),
+      updatedAt: DateTime(2026),
+    );
+
+    void stubCreation(SeriesCreationResult result) {
+      when(
+        () => service.createSeries(
+          any(),
+          description: any(named: 'description'),
+        ),
+      ).thenAnswer((_) async => result);
+    }
+
+    test('returns the created series by its full address', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      final created = await container.read(createSeriesForPublishProvider)(
+        request,
+      );
+
+      expect(
+        created,
+        equals(
+          ExistingVideoSeries(
+            '30005:$creator:series-d-tag',
+            name: request.name,
+          ),
+        ),
+      );
+    });
+
+    test('creates the series with the name and description', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)(request);
+
+      verify(
+        () => service.createSeries(
+          request.name,
+          description: request.description,
+        ),
+      ).called(1);
+    });
+
+    for (final (refusal, label) in [
+      (const SeriesCreationRejected(), 'no relay accepted it'),
+      (const SeriesCreationFailed(), 'it could not be saved'),
+      (const SeriesCreationUnauthenticated(), 'no account is signed in'),
+    ]) {
+      test('returns null when $label', () async {
+        stubCreation(refusal);
+        final container = containerWith(_ListsState(service));
+
+        final created = await container.read(createSeriesForPublishProvider)(
+          request,
+        );
+
+        expect(created, isNull);
+      });
+    }
+
+    test('returns null for a created series with no owner', () async {
+      stubCreation(SeriesCreated(createdSeries()));
+      final container = containerWith(_ListsState(service));
+
+      final created = await container.read(createSeriesForPublishProvider)(
+        request,
+      );
+
+      expect(created, isNull);
+    });
+
+    test('returns null without a list service to create through', () async {
+      final container = containerWith(_ListsState(null));
+
+      final created = await container.read(createSeriesForPublishProvider)(
+        request,
+      );
+
+      expect(created, isNull);
+    });
+
+    test('returns null when the lists fail to load', () async {
+      final container = containerWith(
+        _ListsState(service, buildError: StateError('lists unavailable')),
+      );
+
+      final created = await container.read(createSeriesForPublishProvider)(
+        request,
+      );
+
+      expect(created, isNull);
+      verifyNever(
+        () => service.createSeries(
+          any(),
+          description: any(named: 'description'),
+        ),
+      );
     });
   });
 }
