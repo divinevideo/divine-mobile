@@ -1508,6 +1508,55 @@ void main() {
         ]);
       });
 
+      test('gives an untrimmed intro switched to or from the countdown '
+          "the picked look's own window, and a trimmed one its own", () {
+        final fade = introOutro(
+          'intro',
+          EditorEffectType.introFade,
+          startTime: Duration.zero,
+          endTime: const Duration(seconds: 1),
+        );
+        final toCountdown = editing(applied: [fade], effectId: 'intro')
+          ..selectType(EditorEffectType.introCountdown);
+        // The preview already shows it there, in the middle of its window.
+        expect(
+          toCountdown.state.introOutroPreviewPosition(playing: false),
+          const Duration(milliseconds: 750),
+        );
+        expect(
+          toCountdown.confirm().effects.single.endTime,
+          const Duration(milliseconds: 1500),
+        );
+
+        final countdown = introOutro(
+          'intro',
+          EditorEffectType.introCountdown,
+          startTime: Duration.zero,
+          endTime: const Duration(milliseconds: 1500),
+        );
+        final toFade = editing(applied: [countdown], effectId: 'intro')
+          ..selectType(EditorEffectType.introFade);
+        expect(
+          toFade.confirm().effects.single.endTime,
+          const Duration(seconds: 1),
+        );
+
+        final trimmed = introOutro(
+          'intro',
+          EditorEffectType.introFade,
+          startTime: Duration.zero,
+          endTime: const Duration(milliseconds: 1200),
+        );
+        final trimmedToCountdown = editing(
+          applied: [trimmed],
+          effectId: 'intro',
+        )..selectType(EditorEffectType.introCountdown);
+        expect(
+          trimmedToCountdown.confirm().effects.single.endTime,
+          const Duration(milliseconds: 1200),
+        );
+      });
+
       test('moves an intro switched to an outro to the end of the '
           'video', () {
         final intro = introOutro(
