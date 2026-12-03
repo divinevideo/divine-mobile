@@ -9,8 +9,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
+class _PublicationStore extends InMemorySharedPreferencesStore {
+  _PublicationStore() : super.empty();
+
+  bool refuseNext = false;
+  bool throwOnRefusal = false;
+  bool failReads = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (refuseNext) {
+      refuseNext = false;
+      if (throwOnRefusal) throw StateError('synthetic publication failure');
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    if (failReads) throw StateError('synthetic read failure');
+    return super.getAll();
+  }
+}
 
 void main() {
   group(PendingVerification, () {
@@ -54,8 +79,10 @@ void main() {
     late Map<String, String> storedValues;
     late PendingVerificationService service;
     late SharedPreferences preferences;
+    late SharedPreferencesStorePlatform originalStore;
 
     setUp(() async {
+      originalStore = SharedPreferencesStorePlatform.instance;
       SharedPreferences.setMockInitialValues({});
       preferences = await SharedPreferences.getInstance();
       storage = _MockFlutterSecureStorage();
@@ -85,6 +112,104 @@ void main() {
       ) async {
         storedValues.remove(invocation.namedArguments[#key]! as String);
       });
+    });
+
+    tearDown(() {
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = originalStore;
+    });
+
+    for (final clear in [false, true]) {
+      for (final throwsError in [false, true]) {
+        test(
+          'failed ${clear ? 'clear' : 'save'} publication '
+          '(${throwsError ? 'error' : 'false'}) preserves the durable slot',
+          () async {
+            final platform = _PublicationStore()..throwOnRefusal = throwsError;
+            SharedPreferencesStorePlatform.instance = platform;
+            await service.save(
+              deviceCode: 'original',
+              verifier: 'original-verifier',
+              email: 'original@example.com',
+            );
+            platform.refuseNext = true;
+            if (clear) {
+              await service.clear();
+            } else {
+              await expectLater(
+                service.save(
+                  deviceCode: 'failed',
+                  verifier: 'failed-verifier',
+                  email: 'failed@example.com',
+                ),
+                throwsStateError,
+              );
+            }
+            expect(
+              (await platform
+                  .getAll())['flutter.pending_verification_committed_slot'],
+              'pending_verification_record_a',
+            );
+            expect((await service.load())?.deviceCode, 'original');
+            final entered = Completer<void>();
+            final release = Completer<void>();
+            var current = true;
+            when(
+              () => storage.write(
+                key: any(named: 'key'),
+                value: any(named: 'value'),
+              ),
+            ).thenAnswer((invocation) async {
+              final key = invocation.namedArguments[#key]! as String;
+              final value = invocation.namedArguments[#value]! as String;
+              entered.complete();
+              await release.future;
+              storedValues[key] = value;
+            });
+            final retiredSave = service.save(
+              deviceCode: 'retired',
+              verifier: 'retired-verifier',
+              email: 'retired@example.com',
+              isCurrentActivation: () => current,
+            );
+            await entered.future;
+            current = false;
+            release.complete();
+            await retiredSave;
+
+            expect((await service.load())?.deviceCode, 'original');
+            SharedPreferences.resetStatic();
+            final coldPreferences = await SharedPreferences.getInstance();
+            final cold = PendingVerificationService(storage, coldPreferences);
+            expect((await cold.load())?.deviceCode, 'original');
+          },
+        );
+      }
+    }
+
+    test('failed durable read prevents slot reuse and restoration', () async {
+      final platform = _PublicationStore();
+      SharedPreferencesStorePlatform.instance = platform;
+      await service.save(
+        deviceCode: 'original',
+        verifier: 'verifier',
+        email: 'original@example.com',
+      );
+      final before = Map<String, String>.of(storedValues);
+      expect(before, contains('pending_verification_record_a'));
+      platform.failReads = true;
+      await expectLater(
+        service.save(
+          deviceCode: 'unsafe',
+          verifier: 'verifier',
+          email: 'unsafe@example.com',
+        ),
+        throwsStateError,
+      );
+      expect(await service.load(), isNull);
+      expect(storedValues, before);
+      platform.failReads = false;
+      expect((await service.load())?.deviceCode, 'original');
     });
 
     test('discards a save retired during a native write', () async {

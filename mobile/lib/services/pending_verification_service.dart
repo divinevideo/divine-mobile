@@ -104,6 +104,10 @@ class PendingVerificationService {
     bool Function()? isCurrentActivation,
   }) => _storageQueue.run(() async {
     try {
+      // The legacy preferences setter mutates its cache even when native
+      // publication fails. Select the inactive slot only from durable evidence;
+      // a failed read stops this save before it can overwrite either slot.
+      await _preferences.reload();
       if (isCurrentActivation?.call() == false) return;
       final createdAt = DateTime.now().toIso8601String();
       final slot = _preferences.getString(_committedSlotKey) == _slotA
@@ -147,6 +151,8 @@ class PendingVerificationService {
   /// or data has expired (after the 24h verify window).
   Future<PendingVerification?> load() => _storageQueue.run(() async {
     try {
+      // Never restore a cache-only pointer from a failed save or clear.
+      await _preferences.reload();
       await _removeRetiredInvite();
       final slot = _preferences.getString(_committedSlotKey);
       if (slot != null && slot != _slotA && slot != _slotB) return null;
