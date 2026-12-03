@@ -548,6 +548,114 @@ void main() {
         expect(bloc.state.zoomLevel, closeTo(1.0, 0.02));
       });
 
+      test(
+        'snaps to 1.0 when one pinch update jumps across the detent',
+        () async {
+          when(
+            () => cameraService.setZoomLevel(any()),
+          ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.emit(const VideoRecorderBlocState(zoomLevel: 1.5));
+          bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+          await pumpEventQueue();
+          // 1.5 × 0.9 = 1.35, above the detent.
+          bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.9)));
+          await pumpEventQueue();
+          // 1.5 × 0.62 = 0.93: a fast pinch steps over the whole capture
+          // window in one pointer update and never lands inside it.
+          bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.62)));
+          await pumpEventQueue();
+
+          expect(bloc.state.snappedTo1x, isTrue);
+          expect(bloc.state.zoomLevel, equals(1.0));
+        },
+      );
+
+      test('keeps 1× locked while a slow pinch stays inside the detent '
+          'and releases it once the pinch leaves', () {
+        when(
+          () => cameraService.setZoomLevel(any()),
+        ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+        fakeAsync((async) {
+          final bloc = buildBloc();
+
+          void pinchTo(double scale) {
+            bloc.add(
+              VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: scale)),
+            );
+            async.flushMicrotasks();
+          }
+
+          bloc.emit(const VideoRecorderBlocState(zoomLevel: 1.5));
+          bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+          async.flushMicrotasks();
+          pinchTo(0.72); // 1.08×
+          pinchTo(0.70); // 1.05×: engages the detent.
+          expect(bloc.state.zoomLevel, equals(1.0));
+
+          // The fingers creep on past the hold time but stay in the detent.
+          async.elapse(const Duration(milliseconds: 400));
+          pinchTo(0.69); // 1.035×
+          // Released, the well would sit at about 1.008×, under the 0.01×
+          // the recorder sends, so zoomLevel alone cannot show the lock.
+          expect(bloc.state.snappedTo1x, isTrue);
+          expect(bloc.state.zoomLevel, equals(1.0));
+
+          pinchTo(0.6); // 0.9×: out of the detent.
+          expect(bloc.state.snappedTo1x, isFalse);
+          expect(bloc.state.zoomLevel, lessThan(0.98));
+
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('sends 1× on engaging the detent while an older zoom request is '
+          'still in flight', () async {
+        final pending = <double, Completer<double?>>{};
+        when(() => cameraService.setZoomLevel(any())).thenAnswer((inv) {
+          final value = inv.positionalArguments.first as double;
+          return (pending[value] = Completer<double?>()).future;
+        });
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        // Applied zoom stays at the default 1× while 1.35× is pending.
+        bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 1.35)));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.93)));
+        await pumpEventQueue();
+
+        expect(bloc.state.snappedTo1x, isTrue);
+        expect(pending.keys, containsAll(<double>[1.35, 1.0]));
+
+        pending[1.35]!.complete(1.35);
+        pending[1.0]!.complete(1.0);
+        await pumpEventQueue();
+
+        expect(bloc.state.zoomLevel, equals(1.0));
+      });
+
+      test('does not snap a pinch that starts at 1× and leaves it', () async {
+        when(
+          () => cameraService.setZoomLevel(any()),
+        ).thenAnswer((inv) async => inv.positionalArguments.first as double);
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        bloc.add(VideoRecorderScaleStarted(ScaleStartDetails()));
+        await pumpEventQueue();
+        bloc.add(VideoRecorderScaleUpdated(ScaleUpdateDetails(scale: 0.7)));
+        await pumpEventQueue();
+
+        expect(bloc.state.snappedTo1x, isFalse);
+        expect(bloc.state.zoomLevel, closeTo(0.7, 0.01));
+      });
+
       test('maps zoom multiplicatively as base × pinch scale', () async {
         when(
           () => cameraService.setZoomLevel(any()),

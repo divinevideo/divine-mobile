@@ -401,8 +401,9 @@ class VideoRecorderBlocState extends Equatable {
   /// Whether the zoom is currently locked at 1.0x via the snap detent.
   final bool snappedTo1x;
 
-  /// Last zoom value computed by the scale update handler, after damping
-  /// and the 1x snap — feeds the detent edge detector.
+  /// Last pinch target computed by the scale update handler, clamped to the
+  /// camera range but before damping and the 1x snap — feeds the detent's
+  /// crossing detector.
   final double lastRawZoom;
 
   /// Time the snap-to-1x detent engaged. Used to enforce the snap
