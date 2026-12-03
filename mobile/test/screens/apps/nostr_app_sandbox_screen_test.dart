@@ -3,10 +3,12 @@ import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -1079,6 +1081,46 @@ void main() {
     }
 
     Future<File> passthroughStripper(File imageFile) async => imageFile;
+
+    for (final mode in [FileSelectorMode.open, FileSelectorMode.openMultiple]) {
+      test(
+        'returns no URI on native stripping failure in $mode mode',
+        () async {
+          final directory = await Directory.systemTemp.createTemp(
+            'sandbox_image_privacy_',
+          );
+          const channel = MethodChannel('image_metadata_stripper');
+          addTearDown(() async {
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+                .setMockMethodCallHandler(channel, null);
+            await directory.delete(recursive: true);
+          });
+          final file = File('${directory.path}/image.jpg');
+          final original = img.encodeJpg(img.Image(width: 2, height: 2));
+          await file.writeAsBytes(original);
+          when(
+            () => picker.pickImage(source: ImageSource.gallery),
+          ).thenAnswer((_) async => XFile(file.path));
+          when(picker.pickMultiImage)
+              .thenAnswer((_) async => [XFile(file.path)]);
+          var nativeCalls = 0;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (_) async {
+                nativeCalls++;
+                throw PlatformException(code: 'STRIP_FAILED');
+              });
+
+          final result = await sandboxAndroidFileSelector(
+            params(mode: mode),
+            picker,
+          );
+
+          expect(nativeCalls, 1);
+          expect(result, isEmpty);
+          expect(await file.readAsBytes(), original);
+        },
+      );
+    }
 
     test('returns a file:// URI picked from the gallery', () async {
       when(() => picker.pickImage(source: ImageSource.gallery))

@@ -2757,11 +2757,13 @@ class BlossomUploadService {
   /// This uses the same Blossom BUD-01 protocol as video
   /// uploads but with image MIME type.
   ///
-  /// Native callers should prefer this entry point because
-  /// [ImageMetadataStripper.stripMetadataInPlace] dispatches to a
-  /// hardware-accelerated platform stripper. The web image path cannot use
+  /// File callers use [ImageMetadataStripper.stripMetadataInPlaceOrThrow],
+  /// with native processing where available and a fail-closed Dart path for
+  /// PNG or a missing platform plugin. The web image path cannot use
   /// `dart:io` `File` against an `image_picker` blob URL — it should call
   /// [uploadImageBytes] instead, which strips via the pure-Dart bytes API.
+  /// Returns failure without contacting servers when metadata removal fails.
+  /// The native output encoding determines the content type, not [mimeType].
   Future<BlossomUploadResult> uploadImage({
     required File imageFile,
     required String nostrPubkey,
@@ -2787,9 +2789,8 @@ class BlossomUploadService {
       // Strip EXIF metadata (GPS, device info) before uploading.
       // The stripper may rename the file (e.g. .avif -> .jpg)
       // so use the returned reference for all subsequent ops.
-      final strippedFile = await ImageMetadataStripper.stripMetadataInPlace(
-        imageFile,
-      );
+      final strippedFile =
+          await ImageMetadataStripper.stripMetadataInPlaceOrThrow(imageFile);
 
       // Calculate file hash for Blossom.
       // For images we load into memory for the hash
@@ -2810,7 +2811,9 @@ class BlossomUploadService {
         source: _FileUploadSource(strippedFile),
         fileHash: fileHash,
         fileSize: fileSize,
-        contentType: mimeType,
+        contentType: strippedFile.path.toLowerCase().endsWith('.png')
+            ? 'image/png'
+            : 'image/jpeg',
         maxAttempts: maxAttempts,
         allowResumable: allowResumable,
         onProgress: onProgress,
@@ -2843,9 +2846,10 @@ class BlossomUploadService {
   /// for a video thumbnail, belong here: writing them out first only adds a
   /// file write that can fail.
   ///
-  /// [filename] is used to pick the EXIF strategy (JPEG-direct vs PNG
-  /// re-encode vs generic decode→JPEG) and is sent to the resumable
-  /// init endpoint. Defaults to `upload.jpg` for unnamed payloads.
+  /// [filename] names the processed upload and defaults to `upload.jpg`.
+  /// Format detection uses the bytes. The output filename and content type
+  /// reflect the sanitized encoding, not the caller's [mimeType] hint.
+  /// Returns failure without contacting servers when metadata removal fails.
   ///
   /// [allowResumable] works as on [uploadImage]: false sends one PUT instead
   /// of the resumable handshake.
@@ -2870,10 +2874,11 @@ class BlossomUploadService {
 
       onProgress?.call(0.1);
 
-      final stripped = ImageMetadataStripper.stripMetadataBytes(
-        bytes: bytes,
-        filename: filename ?? 'upload.jpg',
-      );
+      final stripped =
+          await ImageMetadataStripper.stripMetadataBytesInBackground(
+            bytes: bytes,
+            filename: filename ?? 'upload.jpg',
+          );
       final processedBytes = stripped.bytes;
       final processedFilename = stripped.filename;
 
@@ -2896,7 +2901,9 @@ class BlossomUploadService {
         ),
         fileHash: fileHash,
         fileSize: fileSize,
-        contentType: mimeType,
+        contentType: processedFilename.toLowerCase().endsWith('.png')
+            ? 'image/png'
+            : 'image/jpeg',
         maxAttempts: maxAttempts,
         allowResumable: allowResumable,
         onProgress: onProgress,

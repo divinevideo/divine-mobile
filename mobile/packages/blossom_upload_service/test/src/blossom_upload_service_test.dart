@@ -4,10 +4,10 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
@@ -56,6 +56,28 @@ Uint8List _jpegBytesWithGps(String latitudeRef) {
   return img.injectJpgExif(jpgBytes, exif) ?? Uint8List.fromList(jpgBytes);
 }
 
+// Upload transport tests simulate successful native processing. Stripper
+// failures and the no-network guarantee live in image_upload_privacy_test.dart.
+Uint8List _validJpegBytes() => img.encodeJpg(img.Image(width: 2, height: 2));
+
+void _stubNativeImageStripper() {
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
+        const MethodChannel('image_metadata_stripper'),
+        (call) async {
+          final arguments = call.arguments as Map;
+          final input = File(arguments['inputPath'] as String);
+          if (img.decodeImage(await input.readAsBytes()) == null) {
+            throw const FormatException('Invalid synthetic native image');
+          }
+          await input.copy(
+            arguments['outputPath'] as String,
+          );
+          return null;
+        },
+      );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +85,14 @@ void main() {
     registerFallbackValue(Uri.parse('https://example.com'));
     registerFallbackValue(Options());
     registerFallbackValue(<String, String>{});
+  });
+
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          const MethodChannel('image_metadata_stripper'),
+          null,
+        );
   });
 
   group('BlossomUploadService', () {
@@ -3083,6 +3113,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3121,7 +3152,7 @@ void main() {
           'image_upload_fail_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -3154,6 +3185,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -3168,7 +3200,7 @@ void main() {
           'image_upload_classification_',
         );
         return File('${tempDir.path}/$name')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       void arrangeAuthenticated() {
@@ -3374,21 +3406,6 @@ void main() {
         SharedPreferences.setMockInitialValues({});
       });
 
-      // Minimal 2x2 JPEG produced by image_metadata_stripper test fixtures
-      // would couple the two packages; produce one inline so this test
-      // doesn't depend on stripping internals.
-      Uint8List makeJpegBytes() {
-        // SOI + APP0 (JFIF) + SOS-ish marker + EOI; the real round-trip
-        // doesn't need to be a valid JPEG because the stripper falls
-        // through to `decodeImage` and back to the original bytes.
-        return Uint8List.fromList([
-          0xFF, 0xD8, // SOI
-          0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, // APP0 JFIF
-          0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00,
-          0xFF, 0xD9, // EOI
-        ]);
-      }
-
       void arrangeAuth() {
         when(() => mockAuthProvider.isAuthenticated).thenReturn(true);
         when(
@@ -3425,7 +3442,7 @@ void main() {
           when(() => mockAuthProvider.isAuthenticated).thenReturn(false);
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -3473,7 +3490,7 @@ void main() {
 
           final progress = <double>[];
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
             filename: 'avatar.jpg',
             onProgress: progress.add,
@@ -3525,13 +3542,12 @@ void main() {
         ).thenAnswer((_) async => mockResponse);
 
         final result = await service.uploadImageBytes(
-          bytes: makeJpegBytes(),
+          bytes: _validJpegBytes(),
           nostrPubkey: _testPublicKey,
         );
 
         expect(result.success, isTrue);
-        // Default 'upload.jpg' lands in the JPEG branch of the stripper,
-        // so the upload still succeeds end-to-end.
+        // Unnamed valid image bytes still succeed end-to-end.
       });
 
       test('uploads bytes via resumable chunk flow on capable hosts', () async {
@@ -3604,7 +3620,7 @@ void main() {
           );
         });
 
-        final bytes = makeJpegBytes();
+        final bytes = _validJpegBytes();
         final result = await service.uploadImageBytes(
           bytes: bytes,
           nostrPubkey: _testPublicKey,
@@ -3676,7 +3692,7 @@ void main() {
           ).thenThrow(StateError('boom'));
 
           final result = await service.uploadImageBytes(
-            bytes: makeJpegBytes(),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
           );
 
@@ -5378,6 +5394,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -5401,7 +5418,7 @@ void main() {
           'image_success_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5465,7 +5482,7 @@ void main() {
             'image_resumable_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5538,7 +5555,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -5586,7 +5605,7 @@ void main() {
             'image_single_put_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // The server advertises resumable support...
           when(
@@ -5673,7 +5692,7 @@ void main() {
             'image_no_capability_probe_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           // Stubbed so a stray probe would surface as a verify failure rather
           // than a null-return crash.
@@ -5775,7 +5794,7 @@ void main() {
           });
 
           final result = await service.uploadImageBytes(
-            bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+            bytes: _validJpegBytes(),
             nostrPubkey: _testPublicKey,
             filename: 'thumbnail.jpg',
             allowResumable: false,
@@ -5815,7 +5834,7 @@ void main() {
             'image_resumable_init_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5898,7 +5917,7 @@ void main() {
             'image_resumable_result_fallback_test_',
           );
           final imageFile = File('${tempDir.path}/image.jpg')
-            ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+            ..writeAsBytesSync(_validJpegBytes());
 
           when(
             () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -5967,7 +5986,9 @@ void main() {
                 requestOptions: RequestOptions(path: '/sessions/up_image'),
                 statusCode: 204,
                 headers: Headers.fromMap({
-                  DivineUploadHeaders.uploadOffset: ['3'],
+                  DivineUploadHeaders.uploadOffset: [
+                    imageFile.lengthSync().toString(),
+                  ],
                 }),
               );
             }
@@ -6015,7 +6036,7 @@ void main() {
           'image_single_fallback_attempt_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6109,7 +6130,7 @@ void main() {
           'image_third_party_no_fallback_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6203,7 +6224,7 @@ void main() {
           'image_exc_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         when(
           () => mockDio.head<dynamic>(any(), options: any(named: 'options')),
@@ -6252,6 +6273,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         // No-op sleep: assertions in this group are about attempt counts and
         // final state, not backoff timing. Skipping the real 1s/2s waits cuts
@@ -6295,7 +6317,7 @@ void main() {
           'image_retry_test_${tag}_',
         );
         return File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
       }
 
       DioException dioBadResponse(int statusCode) => DioException(
@@ -6686,7 +6708,9 @@ void main() {
               requestOptions: RequestOptions(path: '/sessions/up_retry_dio'),
               statusCode: 204,
               headers: Headers.fromMap({
-                DivineUploadHeaders.uploadOffset: ['3'],
+                DivineUploadHeaders.uploadOffset: [
+                  imageFile.lengthSync().toString(),
+                ],
               }),
             ),
           );
@@ -6849,7 +6873,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_retry_timeout'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -7214,7 +7240,9 @@ void main() {
             requestOptions: RequestOptions(path: '/sessions/up_resumable_408'),
             statusCode: 204,
             headers: Headers.fromMap({
-              DivineUploadHeaders.uploadOffset: ['3'],
+              DivineUploadHeaders.uploadOffset: [
+                imageFile.lengthSync().toString(),
+              ],
             }),
           ),
         );
@@ -8111,6 +8139,7 @@ void main() {
       late _MockDio mockDio;
 
       setUp(() {
+        _stubNativeImageStripper();
         mockDio = _MockDio();
         service = BlossomUploadService(
           authProvider: mockAuthProvider,
@@ -8134,7 +8163,7 @@ void main() {
           'progress_409_test_',
         );
         final imageFile = File('${tempDir.path}/image.jpg')
-          ..writeAsBytesSync([0xFF, 0xD8, 0xFF]);
+          ..writeAsBytesSync(_validJpegBytes());
 
         // HEAD for capability (non-resumable)
         when(
