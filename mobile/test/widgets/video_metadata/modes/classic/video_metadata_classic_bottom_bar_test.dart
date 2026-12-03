@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +412,101 @@ void main() {
       );
 
       handle.dispose();
+    });
+
+    testWidgets('shows loading state and disables taps while posting', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      var postVideoCalled = false;
+      final postingState = VideoEditorProviderState(
+        title: 'Test Video',
+        isPosting: true,
+        finalRenderedClip: DivineVideoClip(
+          id: 'test-clip',
+          video: EditorVideo.file('test.mp4'),
+          duration: const Duration(seconds: 10),
+          recordedAt: DateTime.now(),
+          targetAspectRatio: models.AspectRatio.square,
+          originalAspectRatio: 9 / 16,
+        ),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            videoEditorProvider.overrideWith(
+              () => _MockVideoEditorNotifier(
+                postingState,
+                onPostVideo: () => postVideoCalled = true,
+              ),
+            ),
+            gallerySaveServiceProvider.overrideWith(
+              (ref) => mockGallerySaveService,
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      final button = tester.widget<DivineButton>(find.byType(DivineButton));
+      expect(button.isLoading, isTrue);
+      expect(button.onPressed, isNull);
+
+      final animatedOpacity = tester.widget<AnimatedOpacity>(
+        find.byType(AnimatedOpacity).first,
+      );
+      expect(animatedOpacity.opacity, equals(1.0));
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final semantics = tester.widget<Semantics>(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.identifier == 'post_button',
+        ),
+      );
+      expect(semantics.properties.enabled, isFalse);
+      expect(semantics.properties.onTap, isNull);
+      expect(
+        semantics.properties.hint,
+        equals(l10n.videoMetadataPostingVideoHint),
+      );
+
+      await tester.tap(find.byType(DivineButton), warnIfMissed: false);
+      await tester.pump();
+      expect(postVideoCalled, isFalse);
+
+      handle.dispose();
+    });
+
+    testWidgets('uses not-ready semantics hint when metadata is invalid', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final semantics = tester.widget<Semantics>(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.identifier == 'post_button',
+        ),
+      );
+      expect(semantics.properties.enabled, isFalse);
+      expect(
+        semantics.properties.hint,
+        equals(l10n.videoMetadataFormNotReadyHint),
+      );
     });
   });
 }
