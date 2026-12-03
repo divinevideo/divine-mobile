@@ -2263,6 +2263,40 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted حلقة',
+      many: '$formatted حلقة',
+      few: '$formatted حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: 'لا توجد حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'صفحة السلسلة';
+
+  @override
+  String get seriesSheetPlaying => 'قيد التشغيل';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'عرض كل الحلقات';
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

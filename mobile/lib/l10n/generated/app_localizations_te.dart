@@ -2307,6 +2307,36 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ఎపిసోడ్‌లు',
+      one: '$formatted ఎపిసోడ్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'సిరీస్ పేజీ';
+
+  @override
+  String get seriesSheetPlaying => 'ప్లే అవుతోంది';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

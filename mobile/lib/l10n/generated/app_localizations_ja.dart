@@ -2092,6 +2092,35 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted話',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'シリーズページ';
+
+  @override
+  String get seriesSheetPlaying => '再生中';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

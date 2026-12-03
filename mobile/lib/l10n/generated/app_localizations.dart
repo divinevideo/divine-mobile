@@ -3797,6 +3797,42 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
+  /// How many episodes a series has, before its creator's name in the series' episodes sheet; formatted is count as an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
+  String seriesSheetEpisodeCount(int count, String formatted);
+
+  /// Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.
+  ///
+  /// In en, this message translates to:
+  /// **'{episodes} · {author}'**
+  String seriesSheetSummary(String episodes, String author);
+
+  /// Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {loops}'**
+  String seriesSheetEpisodeMeta(String date, String loops);
+
+  /// Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series page'**
+  String get seriesSheetSeriesPage;
+
+  /// Beside the episode playing now, in a series' episodes sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get seriesSheetPlaying;
+
+  /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all episodes'**
+  String get seriesStripShowAllEpisodes;
+
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
   /// In en, this message translates to:

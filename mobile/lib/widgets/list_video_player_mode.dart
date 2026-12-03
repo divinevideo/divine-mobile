@@ -141,8 +141,11 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
         onBack: widget.onExit,
         bottomBarBuilder: series == null || lastSeenAt == null
             ? null
-            : (context, player) =>
-                  SeriesEpisodeStrip(series: series, player: player),
+            : (context, player) => SeriesEpisodeStrip(
+                series: series,
+                player: player,
+                onOpenSeries: widget.onExit,
+              ),
       );
       content = series == null || lastSeenAt == null
           ? player

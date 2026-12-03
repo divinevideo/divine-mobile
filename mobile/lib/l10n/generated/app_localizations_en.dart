@@ -2265,6 +2265,36 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episodes',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Series page';
+
+  @override
+  String get seriesSheetPlaying => 'Playing';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Show all episodes';
+
+  @override
   String get videoSeriesNotCreated =>
       'Couldn\'t create your series. Check your connection and try again.';
 

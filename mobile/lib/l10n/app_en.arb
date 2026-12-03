@@ -1719,6 +1719,54 @@
       }
     }
   },
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
+  "@seriesSheetEpisodeCount": {
+    "description": "How many episodes a series has, before its creator's name in the series' episodes sheet; formatted is count as an already formatted number.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "formatted": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSummary": "{episodes} · {author}",
+  "@seriesSheetSummary": {
+    "description": "Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "@seriesSheetEpisodeMeta": {
+    "description": "Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "loops": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSeriesPage": "Series page",
+  "@seriesSheetSeriesPage": {
+    "description": "Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes."
+  },
+  "seriesSheetPlaying": "Playing",
+  "@seriesSheetPlaying": {
+    "description": "Beside the episode playing now, in a series' episodes sheet."
+  },
+  "seriesStripShowAllEpisodes": "Show all episodes",
+  "@seriesStripShowAllEpisodes": {
+    "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."
+  },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."

@@ -2292,6 +2292,36 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted епизода',
+      one: '$formatted епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Страница на поредицата';
+
+  @override
+  String get seriesSheetPlaying => 'Възпроизвежда се';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

@@ -2262,6 +2262,36 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted اقساط',
+      one: '$formatted قسط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'سیریز کا صفحہ';
+
+  @override
+  String get seriesSheetPlaying => 'چل رہی ہے';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

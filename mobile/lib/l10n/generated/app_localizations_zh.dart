@@ -2105,6 +2105,36 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted 集',
+      one: '$formatted 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => '系列页面';
+
+  @override
+  String get seriesSheetPlaying => '正在播放';
+
+  @override
+  String get seriesStripShowAllEpisodes => '显示全部剧集';
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

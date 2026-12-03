@@ -2240,6 +2240,36 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episod',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Halaman siri';
+
+  @override
+  String get seriesSheetPlaying => 'Sedang dimainkan';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tunjukkan semua episod';
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

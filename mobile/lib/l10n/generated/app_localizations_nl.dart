@@ -2277,6 +2277,36 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted afleveringen',
+      one: '$formatted aflevering',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seriepagina';
+
+  @override
+  String get seriesSheetPlaying => 'Speelt af';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Alle afleveringen tonen';
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

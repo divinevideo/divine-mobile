@@ -2,6 +2,7 @@
 // ABOUTME: number and how much was watched, with a tap to jump to it.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/widgets/series/series_episodes_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -22,8 +24,18 @@ class SeriesEpisodeStrip extends StatefulWidget {
   const SeriesEpisodeStrip({
     required this.series,
     required this.player,
+    required this.onOpenSeries,
     super.key,
   });
+
+  /// Leaves the player for the series' page, from the episodes sheet.
+  final VoidCallback onOpenSeries;
+
+  /// How far up the strip is dragged before it opens the episodes sheet.
+  static const double openDragDistance = 24;
+
+  /// How fast an upward fling opens the episodes sheet, in points per second.
+  static const double openFlingVelocity = 300;
 
   /// The series whose episodes the strip shows.
   final CuratedList series;
@@ -53,6 +65,39 @@ class SeriesEpisodeStrip extends StatefulWidget {
 
 class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
   final _scrollController = ScrollController();
+
+  /// How far up the current vertical drag has gone.
+  double _dragDistance = 0;
+
+  /// Whether the episodes sheet is open, so one drag opens it once.
+  bool _isSheetOpen = false;
+
+  Future<void> _openSheet() async {
+    if (_isSheetOpen) return;
+    _isSheetOpen = true;
+    await SeriesEpisodesSheet.show(
+      context,
+      series: widget.series,
+      onJump: widget.player.jumpTo,
+      onOpenSeries: widget.onOpenSeries,
+    );
+    _isSheetOpen = false;
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    _dragDistance -= details.delta.dy;
+    if (_dragDistance >= SeriesEpisodeStrip.openDragDistance) {
+      _openSheet().ignore();
+    }
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if ((details.primaryVelocity ?? 0) <=
+        -SeriesEpisodeStrip.openFlingVelocity) {
+      _openSheet().ignore();
+    }
+    _dragDistance = 0;
+  }
 
   /// Whether episodes lie past the start edge, and past the end edge.
   ({bool start, bool end}) _overflow = (start: false, end: false);
@@ -146,51 +191,64 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) _scrollTo(state.currentSlotIndex!);
           }),
-      child: ColoredBox(
-        color: context.vineColors.surface,
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.only(
-            bottom: SeriesEpisodeStrip.minBottomPadding,
-          ),
-          child: Semantics(
-            container: true,
-            label: context.l10n.seriesStripLabel,
-            child: SizedBox(
-              height: SeriesEpisodeStrip.topPadding + DivineEpisodeThumb.height,
-              child: Stack(
-                children: [
-                  NotificationListener<Notification>(
-                    onNotification: _onScrollMetrics,
-                    child: ListView.separated(
-                      controller: _scrollController,
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsetsDirectional.only(
-                        start: SeriesEpisodeStrip.sidePadding,
-                        end: SeriesEpisodeStrip.sidePadding,
-                        top: SeriesEpisodeStrip.topPadding,
-                      ),
-                      itemCount: slots.length,
-                      separatorBuilder: (_, _) => const SizedBox(
-                        width:
-                            SeriesEpisodeStrip.pitch -
-                            DivineEpisodeThumb.minTouchWidth,
-                      ),
-                      itemBuilder: (context, index) => _EpisodeItem(
-                        slot: slots[index],
-                        onJump: widget.player.jumpTo,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: (_) => _dragDistance = 0,
+        onVerticalDragUpdate: _onDragUpdate,
+        onVerticalDragEnd: _onDragEnd,
+        child: ColoredBox(
+          color: context.vineColors.surface,
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(
+              bottom: SeriesEpisodeStrip.minBottomPadding,
+            ),
+            child: Semantics(
+              container: true,
+              label: context.l10n.seriesStripLabel,
+              customSemanticsActions: {
+                CustomSemanticsAction(
+                  label: context.l10n.seriesStripShowAllEpisodes,
+                ): () =>
+                    _openSheet().ignore(),
+              },
+              child: SizedBox(
+                height:
+                    SeriesEpisodeStrip.topPadding + DivineEpisodeThumb.height,
+                child: Stack(
+                  children: [
+                    NotificationListener<Notification>(
+                      onNotification: _onScrollMetrics,
+                      child: ListView.separated(
+                        controller: _scrollController,
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsetsDirectional.only(
+                          start: SeriesEpisodeStrip.sidePadding,
+                          end: SeriesEpisodeStrip.sidePadding,
+                          top: SeriesEpisodeStrip.topPadding,
+                        ),
+                        itemCount: slots.length,
+                        separatorBuilder: (_, _) => const SizedBox(
+                          width:
+                              SeriesEpisodeStrip.pitch -
+                              DivineEpisodeThumb.minTouchWidth,
+                        ),
+                        itemBuilder: (context, index) => _EpisodeItem(
+                          slot: slots[index],
+                          onJump: widget.player.jumpTo,
+                        ),
                       ),
                     ),
-                  ),
-                  _EdgeFade(
-                    edge: _Edge.start,
-                    isVisible: _overflow.start,
-                  ),
-                  _EdgeFade(
-                    edge: _Edge.end,
-                    isVisible: _overflow.end,
-                  ),
-                ],
+                    _EdgeFade(
+                      edge: _Edge.start,
+                      isVisible: _overflow.start,
+                    ),
+                    _EdgeFade(
+                      edge: _Edge.end,
+                      isVisible: _overflow.end,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

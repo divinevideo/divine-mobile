@@ -10,8 +10,10 @@ import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.d
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:openvine/widgets/series/series_episodes_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 
+import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
 final String _author = testPubkeyFromSeed(1);
@@ -49,12 +51,14 @@ void main() {
     late Map<String, DateTime> lastSeen;
     late ValueNotifier<PlaybackProgress?> progress;
     late List<int> jumps;
+    late int seriesOpenings;
     final l10n = lookupAppLocalizations(const Locale('en'));
 
     setUp(() {
       lastSeen = {};
       progress = ValueNotifier(null);
       jumps = [];
+      seriesOpenings = 0;
     });
 
     tearDown(() => progress.dispose());
@@ -64,10 +68,8 @@ void main() {
       required List<VideoEvent> videos,
       int currentIndex = 0,
     }) {
-      return MaterialApp(
+      return testMaterialApp(
         theme: VineTheme.theme,
-        localizationsDelegates: appLocalizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
@@ -79,6 +81,7 @@ void main() {
                 progress: progress,
                 child: SeriesEpisodeStrip(
                   series: series,
+                  onOpenSeries: () => seriesOpenings++,
                   player: FullscreenFeedBottomBarState(
                     videos: videos,
                     currentIndex: currentIndex,
@@ -279,6 +282,62 @@ void main() {
         await tester.tap(find.text('2'));
 
         expect(jumps, equals([1]));
+      });
+
+      testWidgets('opens every episode in a sheet when dragged up', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(3), videos: [_episode(1)]),
+        );
+
+        await tester.drag(
+          find.byType(SeriesEpisodeStrip),
+          const Offset(0, -80),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SeriesEpisodesSheet), findsOneWidget);
+        expect(find.text('Road trip'), findsOneWidget);
+      });
+
+      testWidgets('stays closed when dragged down', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(3), videos: [_episode(1)]),
+        );
+
+        await tester.drag(find.byType(SeriesEpisodeStrip), const Offset(0, 80));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
+        expect(find.byType(SeriesEpisodesSheet), findsNothing);
+      });
+
+      testWidgets('offers screen readers an action that opens the sheet', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(3), videos: [_episode(1)]),
+        );
+
+        final actions = tester
+            .widget<Semantics>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics &&
+                    widget.properties.customSemanticsActions != null,
+              ),
+            )
+            .properties
+            .customSemanticsActions!;
+        expect(
+          actions.keys.single.label,
+          equals(l10n.seriesStripShowAllEpisodes),
+        );
+        actions.values.single();
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SeriesEpisodesSheet), findsOneWidget);
       });
 
       testWidgets('moves the playing mark when the player moves on', (

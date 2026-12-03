@@ -2260,6 +2260,36 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episode',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Page ng series';
+
+  @override
+  String get seriesSheetPlaying => 'Nagpe-play';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

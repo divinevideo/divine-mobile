@@ -2209,6 +2209,36 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ክፍሎች',
+      one: '$formatted ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'የተከታታዩ ገጽ';
+
+  @override
+  String get seriesSheetPlaying => 'እየተጫወተ ነው';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
