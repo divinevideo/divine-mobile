@@ -243,7 +243,7 @@ final class PendingVerificationServiceProvider
 }
 
 String _$pendingVerificationServiceHash() =>
-    r'9b524b7d7fd20c98b2e0942e9ea6358419dc9dd4';
+    r'66b41a1956d1f118b6800b9ea3288da188bf321e';
 
 @ProviderFor(oauthClient)
 final oauthClientProvider = OauthClientProvider._();

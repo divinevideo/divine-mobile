@@ -22,6 +22,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/pending_verification_storage_queue_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -92,7 +93,10 @@ SecureKeycastStorage secureKeycastStorage(Ref ref) =>
 
 @Riverpod(keepAlive: true)
 PendingVerificationService pendingVerificationService(Ref ref) =>
-    PendingVerificationService(ref.watch(flutterSecureStorageProvider));
+    PendingVerificationService(
+      ref.watch(flutterSecureStorageProvider),
+      storageQueue: ref.watch(pendingVerificationStorageQueueProvider),
+    );
 
 @Riverpod(keepAlive: true)
 KeycastOAuth oauthClient(Ref ref) {
@@ -296,6 +300,7 @@ final _registeredKeyConflictStateProvider =
 class RegisteredKeyConflictNotifier extends Notifier<RegisteredKeyConflict?> {
   @override
   RegisteredKeyConflict? build() {
+    ref.watch(currentAccountActivationReceiptProvider);
     final authState = ref.watch(currentAuthStateProvider);
     final authService = ref.watch(authServiceProvider);
     final store = ref.watch(registeredKeyConflictStoreProvider);

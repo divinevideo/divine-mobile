@@ -1,6 +1,8 @@
 // ABOUTME: Service to persist pending email verification data across app restarts
 // ABOUTME: Enables auto-login when app is cold-started via email verification deep link
 
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -34,6 +36,23 @@ class PendingVerification {
       DateTime.now().difference(createdAt) > expirationDuration;
 }
 
+/// Serializes the device-wide pending-verification keyspace across containers.
+class PendingVerificationStorageQueue {
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> run<T>(Future<T> Function() operation) async {
+    final previous = _tail;
+    final finished = Completer<void>();
+    _tail = finished.future;
+    await previous;
+    try {
+      return await operation();
+    } finally {
+      finished.complete();
+    }
+  }
+}
+
 /// Service to persist and retrieve pending email verification data.
 ///
 /// When a user registers and needs to verify their email, we persist the
@@ -41,9 +60,13 @@ class PendingVerification {
 /// verification deep link, we can complete the OAuth flow automatically
 /// instead of requiring the user to log in manually.
 class PendingVerificationService {
-  PendingVerificationService(this._storage);
+  PendingVerificationService(
+    this._storage, {
+    PendingVerificationStorageQueue? storageQueue,
+  }) : _storageQueue = storageQueue ?? PendingVerificationStorageQueue();
 
   final FlutterSecureStorage _storage;
+  final PendingVerificationStorageQueue _storageQueue;
 
   static const _keyDeviceCode = 'pending_verification_device_code';
   static const _keyVerifier = 'pending_verification_verifier';
@@ -58,22 +81,33 @@ class PendingVerificationService {
   /// Save pending verification data to secure storage.
   ///
   /// Call this after successful registration when email verification is required.
+  /// An activation-scoped save is discarded if that activation retires during
+  /// native writes. Callers must recheck the activation before navigating.
   Future<void> save({
     required String deviceCode,
     required String verifier,
     required String email,
     String? ownerPublicKeyHex,
-  }) async {
+    bool Function()? isCurrentActivation,
+  }) => _storageQueue.run(() async {
     try {
+      if (isCurrentActivation?.call() == false) return;
       final createdAt = DateTime.now().toIso8601String();
-      await Future.wait([
-        _storage.write(key: _keyDeviceCode, value: deviceCode),
-        _storage.write(key: _keyVerifier, value: verifier),
-        _storage.write(key: _keyEmail, value: email),
-        _storage.write(key: _keyCreatedAt, value: createdAt),
-        _storage.delete(key: _retiredInviteCodeKey),
-        _storage.write(key: _keyOwnerPublicKeyHex, value: ownerPublicKeyHex),
-      ]);
+      var retired = false;
+      try {
+        await Future.wait([
+          _storage.write(key: _keyDeviceCode, value: deviceCode),
+          _storage.write(key: _keyVerifier, value: verifier),
+          _storage.write(key: _keyEmail, value: email),
+          _storage.write(key: _keyCreatedAt, value: createdAt),
+          _storage.delete(key: _retiredInviteCodeKey),
+          _storage.write(key: _keyOwnerPublicKeyHex, value: ownerPublicKeyHex),
+        ]);
+      } finally {
+        retired = isCurrentActivation?.call() == false;
+        if (retired) await _deletePendingData();
+      }
+      if (retired) return;
       Log.info(
         'Saved pending verification for ${redactEmailForLogs(email)}',
         name: 'PendingVerificationService',
@@ -87,13 +121,13 @@ class PendingVerificationService {
       );
       rethrow;
     }
-  }
+  });
 
   /// Load pending verification data from secure storage.
   ///
   /// Returns null if no pending verification exists, data is incomplete,
   /// or data has expired (after the 24h verify window).
-  Future<PendingVerification?> load() async {
+  Future<PendingVerification?> load() => _storageQueue.run(() async {
     try {
       final results = await Future.wait([
         _storage.read(key: _keyDeviceCode),
@@ -146,7 +180,7 @@ class PendingVerificationService {
           name: 'PendingVerificationService',
           category: LogCategory.auth,
         );
-        await clear();
+        await _clearNow();
         return null;
       }
 
@@ -165,23 +199,29 @@ class PendingVerificationService {
       );
       return null;
     }
-  }
+  });
 
   /// Clear pending verification data from secure storage.
   ///
   /// Call this after successful login or logout. Note: This is NOT called
   /// when user taps Cancel on the verification screen - they may still
   /// verify via email link later.
-  Future<void> clear() async {
+  Future<void> clear() => _storageQueue.run(_clearNow);
+
+  Future<void> _deletePendingData() async {
+    await Future.wait([
+      _storage.delete(key: _keyDeviceCode),
+      _storage.delete(key: _keyVerifier),
+      _storage.delete(key: _keyEmail),
+      _storage.delete(key: _keyCreatedAt),
+      _storage.delete(key: _retiredInviteCodeKey),
+      _storage.delete(key: _keyOwnerPublicKeyHex),
+    ]);
+  }
+
+  Future<void> _clearNow() async {
     try {
-      await Future.wait([
-        _storage.delete(key: _keyDeviceCode),
-        _storage.delete(key: _keyVerifier),
-        _storage.delete(key: _keyEmail),
-        _storage.delete(key: _keyCreatedAt),
-        _storage.delete(key: _retiredInviteCodeKey),
-        _storage.delete(key: _keyOwnerPublicKeyHex),
-      ]);
+      await _deletePendingData();
       Log.info(
         'Cleared pending verification',
         name: 'PendingVerificationService',
@@ -198,12 +238,12 @@ class PendingVerificationService {
   }
 
   /// Check if there is pending verification data without loading it.
-  Future<bool> hasPending() async {
+  Future<bool> hasPending() => _storageQueue.run(() async {
     try {
       final deviceCode = await _storage.read(key: _keyDeviceCode);
       return deviceCode != null;
     } catch (e) {
       return false;
     }
-  }
+  });
 }

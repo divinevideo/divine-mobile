@@ -36,7 +36,8 @@ bool authenticatedRedirectsFromAuthEntry(
   if (isAnonymous &&
       path == WelcomeScreen.loginOptionsPath &&
       (uri.queryParameters.containsKey(AuthQueryParameters.email) ||
-          uri.queryParameters[AuthQueryParameters.recovery] == 'true')) {
+          uri.queryParametersAll[AuthQueryParameters.recovery]?.singleOrNull ==
+              'true')) {
     return false;
   }
   return path == WelcomeScreen.path ||

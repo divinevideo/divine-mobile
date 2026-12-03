@@ -18,6 +18,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/following_prefetch_marker.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/nip07_service.dart';
@@ -528,12 +529,64 @@ void main() {
 
     Future<void> commitActivation(_MockAuthService authService) async {
       when(() => authService.isAuthenticated).thenReturn(true);
+      when(
+        () => authService.accountActivationChanges,
+      ).thenAnswer((_) => const Stream<AccountActivationReceipt?>.empty());
       SharedPreferences.setMockInitialValues({});
       await stubCommittedListAccount(
         auth: authService,
         preferences: await SharedPreferences.getInstance(),
       );
     }
+
+    test('clears cached recovery on activation-only retirement', () async {
+      final activationChanges =
+          StreamController<AccountActivationReceipt?>.broadcast(sync: true);
+      addTearDown(activationChanges.close);
+      final authService = _MockAuthService();
+      when(() => authService.authState).thenReturn(AuthState.authenticated);
+      when(() => authService.currentPublicKeyHex).thenReturn(pubkey);
+      when(
+        () => authService.authStateStream,
+      ).thenAnswer((_) => const Stream<AuthState>.empty());
+      await commitActivation(authService);
+      when(
+        () => authService.accountActivationChanges,
+      ).thenAnswer((_) => activationChanges.stream);
+      final container = ProviderContainer(
+        overrides: [authServiceProvider.overrideWithValue(authService)],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        registeredKeyConflictProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      final store = container.read(registeredKeyConflictStoreProvider);
+      final activation = authService.committedAccountActivationReceipt!;
+      store.record(expectedPubkeyHex: pubkey, expectedActivation: activation);
+      await pumpEventQueue();
+      expect(subscription.read()?.pubkeyHex, pubkey);
+
+      await AccountActivationCoordinator.forPreferences(
+        await SharedPreferences.getInstance(),
+      ).begin(
+        ownerPubkey: pubkey,
+        replaceLiveAccount: true,
+        isCurrent: () => true,
+      );
+      expect(activation.isCurrent, isFalse);
+      when(() => authService.committedAccountActivationReceipt)
+          .thenReturn(null);
+      activationChanges.add(null);
+      await pumpEventQueue();
+
+      expect(authService.authState, AuthState.authenticated);
+      expect(authService.isAuthenticated, isTrue);
+      expect(store.current, isNull);
+      expect(subscription.read(), isNull);
+    });
 
     test('publishes conflicts without rebuilding auth subscriptions', () async {
       final authStateController = StreamController<AuthState>.broadcast();

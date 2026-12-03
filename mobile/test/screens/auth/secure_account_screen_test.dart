@@ -19,6 +19,7 @@ import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
 import 'package:openvine/screens/auth/secure_account_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
@@ -31,7 +32,11 @@ import '../../helpers/test_provider_overrides.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
-class _MockAuthService extends Mock implements AuthService {}
+class _MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+}
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
@@ -375,6 +380,7 @@ void main() {
               verifier: any(named: 'verifier'),
               email: any(named: 'email'),
               ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
           ).thenAnswer((_) async {});
           when(() => mockPendingVerification.load()).thenAnswer(
@@ -470,6 +476,7 @@ void main() {
               verifier: 'test-verifier',
               email: 'test@example.com',
               ownerPublicKeyHex: automaticOwnerPublicKeyHex,
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
           ).called(1);
           final location = router.routeInformationProvider.value.uri.toString();
@@ -703,6 +710,7 @@ void main() {
             'Please log in instead or use a different key.',
         bool useRealStore = false,
         Future<(HeadlessRegisterResult, String)>? registrationResponse,
+        PendingVerificationService? pendingVerification,
       }) async {
         await setRegistrationTestSurface(tester);
         when(
@@ -739,6 +747,10 @@ void main() {
               path: '/support-center',
               builder: (_, _) => const Text('support-center-stub'),
             ),
+            GoRoute(
+              path: EmailVerificationScreen.path,
+              builder: (_, _) => const Text('verification-stub'),
+            ),
           ],
         );
 
@@ -748,6 +760,10 @@ void main() {
               ...getStandardTestOverrides(),
               oauthClientProvider.overrideWithValue(mockOAuth),
               authServiceProvider.overrideWithValue(mockAuthService),
+              if (pendingVerification != null)
+                pendingVerificationServiceProvider.overrideWithValue(
+                  pendingVerification,
+                ),
               if (!useRealStore)
                 registeredKeyConflictStoreProvider.overrideWithValue(
                   mockRegisteredKeyConflictStore,
@@ -963,6 +979,64 @@ void main() {
 
         expect(store.current, isNull);
         expect(container.read(registeredKeyConflictProvider), isNull);
+      });
+
+      testWidgets('does not navigate when activation retires during save', (
+        tester,
+      ) async {
+        final saveEntered = Completer<void>();
+        final saveFinished = Completer<void>();
+        bool Function()? saveIsCurrent;
+        when(
+          () => mockPendingVerification.save(
+            deviceCode: any(named: 'deviceCode'),
+            verifier: any(named: 'verifier'),
+            email: any(named: 'email'),
+            ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+            isCurrentActivation: any(named: 'isCurrentActivation'),
+          ),
+        ).thenAnswer((invocation) {
+          saveIsCurrent =
+              invocation.namedArguments[#isCurrentActivation]
+                  as bool Function()?;
+          saveEntered.complete();
+          return saveFinished.future;
+        });
+        final router = await pumpConflict(
+          tester,
+          pendingVerification: mockPendingVerification,
+          registrationResponse: Future.value((
+            HeadlessRegisterResult(
+              success: true,
+              pubkey: automaticOwnerPublicKeyHex,
+              verificationRequired: true,
+              deviceCode: 'held-device-code',
+              email: 'existing@example.com',
+            ),
+            'held-verifier',
+          )),
+        );
+        expect(saveEntered.isCompleted, isTrue);
+        expect(saveIsCurrent, isNotNull);
+        expect(saveIsCurrent!(), isTrue);
+        final activation = mockAuthService.committedAccountActivationReceipt!;
+        expect(activation.isCurrent, isTrue);
+        await tester.runAsync(() async {
+          await AccountActivationCoordinator.forPreferences(
+            await SharedPreferences.getInstance(),
+          ).begin(
+            ownerPubkey: automaticOwnerPublicKeyHex,
+            replaceLiveAccount: true,
+            isCurrent: () => true,
+          );
+        });
+        expect(activation.isCurrent, isFalse);
+        expect(saveIsCurrent!(), isFalse);
+        expect(mockAuthService.authState, AuthState.authenticated);
+        saveFinished.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(router.routeInformationProvider.value.uri.path, '/welcome');
       });
 
       testWidgets('editing the email clears the conflict for a fresh retry', (

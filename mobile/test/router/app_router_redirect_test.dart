@@ -320,6 +320,24 @@ void main() {
       },
     );
 
+    test('repeated recovery markers grant no anonymous exception', () async {
+      final container = await buildContainer();
+      for (final query in [
+        'recovery=false&recovery=true',
+        'recovery=true&recovery=false',
+        'recovery=true&recovery=true',
+      ]) {
+        expect(
+          appRouterRedirect(
+            container.read(_refProbeProvider),
+            stateFor('/welcome/login-options?$query'),
+          ),
+          VideoFeedPage.pathForIndex(0),
+          reason: query,
+        );
+      }
+    });
+
     test(
       'still bounces an anonymous authenticated user to the feed on plain '
       'login options with no recovery param',

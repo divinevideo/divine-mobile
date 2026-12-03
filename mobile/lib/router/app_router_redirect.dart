@@ -743,7 +743,10 @@ String? appRouterRedirect(Ref ref, GoRouterState state) {
     if (authService.isAnonymous &&
         location == WelcomeScreen.loginOptionsPath &&
         (state.uri.queryParameters.containsKey(AuthQueryParameters.email) ||
-            state.uri.queryParameters[AuthQueryParameters.recovery] ==
+            state
+                    .uri
+                    .queryParametersAll[AuthQueryParameters.recovery]
+                    ?.singleOrNull ==
                 'true')) {
       return deepLinkRewrite;
     }

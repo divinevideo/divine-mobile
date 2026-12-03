@@ -244,8 +244,9 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
             verifier: verifier,
             email: email,
             ownerPublicKeyHex: ownerPublicKeyHex,
+            isCurrentActivation: isCurrentActivation,
           );
-      if (!mounted) return;
+      if (!mounted || !isCurrentActivation()) return;
 
       TextInput.finishAutofillContext();
       context.go(pendingEmailVerificationLocation(email: email));
