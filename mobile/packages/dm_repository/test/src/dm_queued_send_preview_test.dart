@@ -300,6 +300,49 @@ void main() {
       expect((await inboxRow()).lastMessageContent, equals('see you at 8'));
     });
 
+    // The thread shows a failed send as "Failed to send", and the retry sweep
+    // keeps a send that ran out of retries in `failed` until a manual Resend.
+    test('gives the preview back when the send fails', () async {
+      await store('see you at 8', sender: peer, sentAt: 1700000000);
+      final send = await queueSend('on my way', createdAt: 1700000100);
+      expect((await inboxRow()).lastMessageContent, equals('on my way'));
+
+      await queue.markRecipientWrapStatus(
+        id: send.id,
+        status: OutgoingWrapStatus.failed,
+        lastError: 'No relay accepted the message',
+      );
+
+      expect((await inboxRow()).lastMessageContent, equals('see you at 8'));
+    });
+
+    test('leaves a request where it was when the reply fails', () async {
+      await store(
+        'love your loops',
+        sender: peer,
+        sentAt: 1700000000,
+        userHasSent: false,
+      );
+      final send = await queueSend('thank you!', createdAt: 1700000100);
+
+      await queue.markRecipientWrapStatus(
+        id: send.id,
+        status: OutgoingWrapStatus.failed,
+        lastError: 'No relay accepted the message',
+      );
+
+      final split = DmRepository.classifyPotentialRequests(
+        await repository.watchPotentialRequests().first,
+        userPubkey: owner,
+        isFollowing: (_) => false,
+      );
+      expect(split.followed, isEmpty);
+      expect(
+        split.requests.single.lastMessageContent,
+        equals('love your loops'),
+      );
+    });
+
     test(
       'shows a queued send over an earlier one relays confirmed after it',
       () async {

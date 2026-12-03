@@ -13076,8 +13076,9 @@ class DmRepository {
   ///
   /// A message the user has sent shows as its conversation's last message
   /// from the moment it is queued, as it does in the thread, and not only
-  /// once relays accept it. This holds for every conversation stream here;
-  /// one-shot reads such as [getConversations] return the stored rows.
+  /// once relays accept it. It stops showing if the send fails. This holds
+  /// for every conversation stream here; one-shot reads such as
+  /// [getConversations] return the stored rows.
   Stream<List<DmConversation>> watchConversations({int? limit}) {
     final owner = _ownerPubkey;
     if (owner == null) return Stream.value(const <DmConversation>[]);
@@ -13199,9 +13200,10 @@ class DmRepository {
   /// without pagination since the list is typically small and needed in full.
   /// [unreadOnly] narrows it as it does for [watchAcceptedConversations].
   ///
-  /// A row whose reply is queued carries that reply as its last message and
-  /// `currentUserHasSent`, as [watchConversations] describes, so
-  /// [classifyPotentialRequests] moves it out of Message requests at once.
+  /// A row whose reply is on its way carries that reply as its last message
+  /// and `currentUserHasSent`, as [watchConversations] describes, so
+  /// [classifyPotentialRequests] moves it out of Message requests at once. A
+  /// reply that fails leaves the row a request.
   Stream<List<DmConversation>> watchPotentialRequests({
     bool unreadOnly = false,
   }) {
@@ -13247,7 +13249,7 @@ class DmRepository {
   /// A conversation the user has sent in is never a request, so one that
   /// carries `currentUserHasSent` goes to the followed list whoever is in it.
   /// The stored rows here never do; [watchPotentialRequests] marks one while
-  /// the user's reply is queued, before relays accept it.
+  /// the user's reply is on its way, before relays accept it.
   static ({List<DmConversation> followed, List<DmConversation> requests})
   classifyPotentialRequests(
     List<DmConversation> potentialRequests, {
@@ -14391,14 +14393,15 @@ class DmRepository {
   ///
   /// Derived from the queue rather than stored, so nothing has to be undone:
   /// a send the sender cancels or the send policy discards leaves the queue,
-  /// and its preview goes with it. A send the policy refuses with its row
-  /// kept, or one stopped as a record, never goes out and is never shown (see
-  /// [_newestUnsentSends]).
+  /// and its preview goes with it. A send that failed, was refused by the
+  /// policy with its row kept, or was stopped as a record is not shown either
+  /// (see [_newestUnsentSends]): the tile has no delivery state, so it would
+  /// read as delivered.
   ///
   /// The row reads as it will once the send is persisted: the user has sent
   /// in it, so it is no longer a message request, and a dismissal is lifted.
-  /// Read state stays as stored, so a send that fails for good does not hide
-  /// an unread message from the badge.
+  /// Read state stays as stored, so a send that fails does not hide an unread
+  /// message from the badge.
   Future<List<DmConversation>> _withUnsentSends(
     List<ConversationRow> rows,
     Map<String, OutgoingDm> unsent,
@@ -14431,25 +14434,29 @@ class DmRepository {
     return _raisedToTheirPlace(conversations, raised);
   }
 
-  /// The newest text message still waiting to reach its recipient, per
+  /// The newest text message still on its way to its recipient, per
   /// conversation.
   ///
-  /// `pending` is in flight or queued for the retry sweep, and `failed` waits
-  /// for a retry; both show as bubbles in the thread. `sent` is already the
-  /// stored preview. `blocked` is a send the policy refused, kept only as the
-  /// sender's copy, and `cancelled` a delivery the sender stopped: neither
-  /// goes out, so neither is shown. Only text messages are queued.
+  /// Only `pending` is shown: a send in flight, or one no relay has answered
+  /// yet. `failed` reads "Failed to send" in the thread, whether or not the
+  /// retry sweep tries it again, and a send that ran out of retries stays
+  /// `failed` until a manual Resend: shown here, it would read as delivered.
+  /// `sent` is already the stored preview.
+  /// `blocked` is a send the policy refused, kept only as the sender's copy,
+  /// and `cancelled` a delivery the sender stopped. Only text messages are
+  /// queued.
   static Map<String, OutgoingDm> _newestUnsentSends(List<OutgoingDm> queued) {
     final newest = <String, OutgoingDm>{};
     for (final send in queued) {
       if (send.messageKind != EventKind.privateDirectMessage) continue;
-      final unsent = switch (send.recipientWrapStatus) {
-        OutgoingWrapStatus.pending || OutgoingWrapStatus.failed => true,
+      final onItsWay = switch (send.recipientWrapStatus) {
+        OutgoingWrapStatus.pending => true,
+        OutgoingWrapStatus.failed ||
         OutgoingWrapStatus.sent ||
         OutgoingWrapStatus.blocked ||
         OutgoingWrapStatus.cancelled => false,
       };
-      if (!unsent) continue;
+      if (!onItsWay) continue;
       final current = newest[send.conversationId];
       if (current == null ||
           send.createdAt > current.createdAt ||
@@ -14461,9 +14468,9 @@ class DmRepository {
     return newest;
   }
 
-  /// Whether [a] and [b] show the same send in every conversation. A retry
-  /// moves a row between `pending` and `failed` without changing what the
-  /// inbox shows, so it does not re-read the conversations.
+  /// Whether [a] and [b] show the same send in every conversation. Retry
+  /// bookkeeping (attempt time, retry count) rewrites a pending row without
+  /// changing what the inbox shows, so it does not re-read the conversations.
   static bool _sameUnsentSends(
     Map<String, OutgoingDm> a,
     Map<String, OutgoingDm> b,
