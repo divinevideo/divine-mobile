@@ -1041,61 +1041,67 @@ void main() {
       });
     }
 
-    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
-      testWidgets(
-        'an end swipe on the last hashtag video loads the next page on '
-        '$platform',
-        (tester) async {
-          final videos = createTestVideos(count: 2);
-          var loadMoreCalls = 0;
-          final videoService = createMockVideoEventService();
-          when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-          await tester.pumpWidget(
-            BlocProvider<VideoVolumeCubit>.value(
-              value: videoVolumeCubit,
-              child: testMaterialApp(
-                mockProfileRepository: mockProfileRepository,
-                mockNip05VerificationService: mockNip05VerificationService,
-                additionalOverrides: [
-                  pendingActionServiceProvider.overrideWithValue(null),
-                  videoEventServiceProvider.overrideWithValue(videoService),
-                ],
-                home: Theme(
-                  data: VineTheme.theme.copyWith(platform: platform),
-                  child: PooledFullscreenVideoFeedScreen(
-                    source: const HashtagViewSource('funny'),
-                    // Sources that never complete, like the hashtag cubit's:
-                    // a finished source stream ends the reel's pagination.
-                    feedRepository: StreamFeedRepository(
-                      videos: Stream.multi((source) => source.add(videos)),
-                      hasMore: Stream.multi((source) => source.add(true)),
-                      onLoadMore: () async => loadMoreCalls++,
+    for (final source in const <ViewSource>[
+      HashtagViewSource('funny'),
+      CategoryViewSource('animals'),
+    ]) {
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        testWidgets(
+          'an end swipe on the last ${source.runtimeType} video loads the next '
+          'page on $platform',
+          (tester) async {
+            final videos = createTestVideos(count: 2);
+            var loadMoreCalls = 0;
+            final videoService = createMockVideoEventService();
+            when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+            await tester.pumpWidget(
+              BlocProvider<VideoVolumeCubit>.value(
+                value: videoVolumeCubit,
+                child: testMaterialApp(
+                  mockProfileRepository: mockProfileRepository,
+                  mockNip05VerificationService: mockNip05VerificationService,
+                  additionalOverrides: [
+                    pendingActionServiceProvider.overrideWithValue(null),
+                    videoEventServiceProvider.overrideWithValue(videoService),
+                  ],
+                  home: Theme(
+                    data: VineTheme.theme.copyWith(platform: platform),
+                    child: PooledFullscreenVideoFeedScreen(
+                      source: source,
+                      // Sources that never complete, like the hashtag/category
+                      // blocs': a finished source stream ends the reel's
+                      // pagination.
+                      feedRepository: StreamFeedRepository(
+                        videos: Stream.multi((stream) => stream.add(videos)),
+                        hasMore: Stream.multi((stream) => stream.add(true)),
+                        onLoadMore: () async => loadMoreCalls++,
+                      ),
+                      initialIndex: 1,
                     ),
-                    initialIndex: 1,
                   ),
                 ),
               ),
-            ),
-          );
-          await tester.pump();
-          await tester.pump();
-          final bloc = tester
-              .element(find.byType(FullscreenFeedContent))
-              .read<FullscreenFeedBloc>();
-          expect(bloc.state.currentVideo, videos.last);
-          expect(loadMoreCalls, isZero);
+            );
+            await tester.pump();
+            await tester.pump();
+            final bloc = tester
+                .element(find.byType(FullscreenFeedContent))
+                .read<FullscreenFeedBloc>();
+            expect(bloc.state.currentVideo, videos.last);
+            expect(loadMoreCalls, isZero);
 
-          await tester.drag(
-            find.byType(InfiniteVideoFeed),
-            const Offset(0, -160),
-          );
-          await tester.pump();
+            await tester.drag(
+              find.byType(InfiniteVideoFeed),
+              const Offset(0, -160),
+            );
+            await tester.pump();
 
-          expect(loadMoreCalls, 1);
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump();
-        },
-      );
+            expect(loadMoreCalls, 1);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
     }
 
     testWidgets('traces its frames as the fullscreen feed', (tester) async {
@@ -1380,10 +1386,11 @@ void main() {
 
               verifyNever(discoveryRequest(repository));
               expect(nativeFeed(tester).videos, videos);
-              // Hashtag already paged on an end swipe before ranking existed.
+              // Hashtag and Category page their own source feed on an end swipe
+              // even when playback ranking is off.
               expect(
                 feedContent(tester).loadMoreOnEndSwipe,
-                source is HashtagViewSource,
+                source is HashtagViewSource || source is CategoryViewSource,
               );
               await tester.pumpWidget(const SizedBox.shrink());
               await tester.pump();
