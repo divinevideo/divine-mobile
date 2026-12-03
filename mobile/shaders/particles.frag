@@ -20,7 +20,9 @@
 // Engine-set: the size of the bound texture. Must be the first uniform.
 uniform vec2 uSize;
 
-// How many of the cells hold a particle, 0 to 1.
+// How many of the cells hold a particle, 0 to 1; for the fog how thick it is.
+// The fireworks take it in how many rockets go up at once, which the
+// renderers count into the bursts.
 uniform float uIntensity;
 
 // Seconds since the effect started.
@@ -53,6 +55,8 @@ uniform vec4 uBursts0;
 uniform vec4 uBursts1;
 uniform vec4 uBursts2;
 uniform vec4 uBursts3;
+uniform vec4 uBursts4;
+uniform vec4 uBursts5;
 
 uniform sampler2D uTexture;
 
@@ -162,7 +166,7 @@ vec4 lookOf(int style) {
   if (style == 12) return vec4(0.13, 0.35, 0.09, 0.55);
   if (style == 13) return vec4(0.2, -0.2, 0.1, 0.45);
   if (style == 14) return vec4(0.3, 0.1, 0.06, 0.35);
-  if (style == 17) return vec4(0.22, 0.04, 0.07, 0.4);
+  if (style == 17) return vec4(0.22, 0.04, 0.07, 0.8);
   return vec4(0.14, -0.22, 0.1, 0.75);
 }
 
@@ -486,7 +490,7 @@ void main() {
   float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : 0.0)));
   float drift = base * uSpeed + 0.3 * uWind;
   if (style == 15) {
-    float alpha = uIntensity * uFade * 1.4;
+    float alpha = uFade * 1.4;
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.x, uBursts0.y, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.z, uBursts0.w, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts1.x, uBursts1.y, alpha);
@@ -495,6 +499,10 @@ void main() {
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts2.z, uBursts2.w, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.x, uBursts3.y, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.z, uBursts3.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.x, uBursts4.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.z, uBursts4.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.x, uBursts5.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.z, uBursts5.w, alpha);
     fragColor = vec4(color, 1.0);
     return;
   }

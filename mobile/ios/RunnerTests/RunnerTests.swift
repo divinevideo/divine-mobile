@@ -2716,10 +2716,11 @@ final class ShaderVideoEffectTests: XCTestCase {
         }
         let difference = compare(effect, seconds: seconds, expected)
         // The GPU's sine drifts from the CPU's at large angles, which moves a
-        // few of the confetti's hard edges by a fraction of a pixel; a change
-        // to any particle's shape, place or colour moves far more.
+        // few of the hard edges of the confetti and the butterflies by a
+        // fraction of a pixel, by less than a tenth in colour; a change to any
+        // particle's shape, place or colour moves far more.
         XCTAssertLessThan(
-          difference.share, 0.002, "\(style), \(intensity), \(seconds) s, size \(scale)")
+          difference.share, 0.004, "\(style), \(intensity), \(seconds) s, size \(scale)")
       }
     }
   }
@@ -2732,28 +2733,76 @@ final class ShaderVideoEffectTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(spacing, 0.38 - 1e-9, "speed \(speed), burst \(k)")
       }
     }
+    // So little intensity that every launch sends up a single rocket.
+    let one = 1e-6
     // The first burst lands 0.448 s in, so its rocket is already rising.
-    let first = FireworksShow.at(seconds: 0, speed: 1, beatsUs: nil)
+    let first = FireworksShow.at(seconds: 0, speed: 1, intensity: one, beatsUs: nil)
     XCTAssertEqual(first[0], -0.448, accuracy: 1e-9)
     XCTAssertEqual(first[1], 0)
     XCTAssertEqual(first[2], FireworksShow.unused)
     // On the beat, the youngest first, at least as fast as real time.
     let beats: [Int64] = [0, 500_000, 1_000_000]
-    let slow = FireworksShow.at(seconds: 1.2, speed: 0.5, beatsUs: beats)
+    let slow = FireworksShow.at(seconds: 1.2, speed: 0.5, intensity: one, beatsUs: beats)
     for (got, want) in zip(slow.prefix(6), [0.2, 2, 0.7, 1, 1.2, 0]) {
       XCTAssertEqual(got, want, accuracy: 1e-9)
     }
     XCTAssertEqual(slow[6], FireworksShow.unused)
-    let fast = FireworksShow.at(seconds: 1.2, speed: 2, beatsUs: beats)
+    let fast = FireworksShow.at(seconds: 1.2, speed: 2, intensity: one, beatsUs: beats)
     for (got, want) in zip(fast.prefix(4), [0.4, 2, 1.4, 1]) {
       XCTAssertEqual(got, want, accuracy: 1e-9)
     }
     XCTAssertEqual(fast[4], FireworksShow.unused)
-    // No more show than the shader has slots for: the youngest eight.
+    // No more show than the shader has slots for: the youngest twelve.
     let crowded = FireworksShow.at(
-      seconds: 1.55, speed: 1, beatsUs: (0..<30).map { Int64($0) * 100_000 })
+      seconds: 1.55, speed: 1, intensity: one, beatsUs: (0..<30).map { Int64($0) * 100_000 })
     for slot in 0..<FireworksShow.slots {
       XCTAssertEqual(crowded[2 * slot + 1], Double(22 - slot))
+    }
+    // None at no intensity.
+    let none = FireworksShow.at(seconds: 3.2, speed: 1, intensity: 0, beatsUs: nil)
+    for slot in 0..<FireworksShow.slots {
+      XCTAssertEqual(none[2 * slot], FireworksShow.unused)
+    }
+  }
+
+  func testFireworksSendUpSalvosThatBurstTogetherAndNeverVanishMidAir() {
+    for intensity in [0, 0.25, 0.5, 0.75, 1] {
+      let rockets = (0..<1000).map { FireworksShow.rockets($0, intensity: intensity) }
+      XCTAssertTrue(rockets.allSatisfy { (1...3).contains($0) })
+      let average = Double(rockets.reduce(0, +)) / Double(rockets.count)
+      XCTAssertEqual(average, 1 + 2 * intensity, accuracy: 0.01, "intensity \(intensity)")
+    }
+    // At full intensity a launch sends three rockets up together, each with
+    // its own seed.
+    let salvo = FireworksShow.at(
+      seconds: FireworksShow.burstTime(3, speed: 1) + 0.25, speed: 1, intensity: 1, beatsUs: nil)
+    let seeds = (0..<FireworksShow.slots)
+      .filter { abs(salvo[2 * $0] - 0.25) < 1e-9 }
+      .map { salvo[2 * $0 + 1] }
+    XCTAssertEqual(seeds.sorted(), [3, 3.25, 3.5])
+    // A rocket once drawn stays drawn until it has faded, even where the
+    // launches crowd.
+    let beats = (0..<40).map { Int64($0) * 333_334 }
+    let shows: [(speed: Double, beatsUs: [Int64]?)] = [
+      (0.25, nil), (1, nil), (4, nil), (1, beats), (2.5, beats),
+    ]
+    for show in shows {
+      let pace = show.beatsUs == nil ? show.speed : max(show.speed, 1)
+      var seen: [Double: (seconds: Double, age: Double)] = [:]
+      for step in 0...600 {
+        let seconds = Double(step) * 0.02
+        let slots = FireworksShow.at(
+          seconds: seconds, speed: show.speed, intensity: 1, beatsUs: show.beatsUs)
+        var drawn: [Double: Double] = [:]
+        for slot in 0..<FireworksShow.slots where slots[2 * slot] != FireworksShow.unused {
+          drawn[slots[2 * slot + 1]] = slots[2 * slot]
+        }
+        for (seed, age) in drawn where seen[seed] == nil { seen[seed] = (seconds, age) }
+        for (seed, first) in seen
+        where first.age + (seconds - first.seconds) * pace < FireworksShow.burstLife - 1e-6 {
+          XCTAssertNotNil(drawn[seed], "speed \(show.speed), rocket \(seed) at \(seconds) s")
+        }
+      }
     }
   }
 
@@ -4424,7 +4473,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       case 12: (cell, speed, sway, density) = (0.13, 0.35, 0.09, 0.55)
       case 13: (cell, speed, sway, density) = (0.2, -0.2, 0.1, 0.45)
       case 14: (cell, speed, sway, density) = (0.3, 0.1, 0.06, 0.35)
-      case 17: (cell, speed, sway, density) = (0.22, 0.04, 0.07, 0.4)
+      case 17: (cell, speed, sway, density) = (0.22, 0.04, 0.07, 0.8)
       default: break
       }
       // How fast the cells move sideways, for the rain and petals the wind
@@ -4448,11 +4497,12 @@ final class ShaderVideoEffectTests: XCTestCase {
     let drift: Double = look.drift * speed + 0.3 * wind
     if look.style == 15 {
       // The fireworks have no cells: they burst when the effect schedules.
-      let bursts: [Double] = FireworksShow.at(seconds: t, speed: speed, beatsUs: nil)
+      let bursts: [Double] = FireworksShow.at(
+        seconds: t, speed: speed, intensity: intensity, beatsUs: nil)
       for slot in 0..<FireworksShow.slots {
         color = firework(
           color, px, py, s: s, scale: scale, wind: wind, seconds: t, age: bursts[2 * slot],
-          seed: bursts[2 * slot + 1], alpha: intensity * 1.4)
+          seed: bursts[2 * slot + 1], alpha: 1.4)
       }
       return color
     }
@@ -4573,18 +4623,18 @@ final class ShaderVideoEffectTests: XCTestCase {
     for k in 0..<3 {
       let layer = Double(k)
       let depth: Double = 0.55 + 0.225 * layer
-      let cell: Double = s * 0.32 * scale * depth
+      let cell: Double = s * 0.26 * scale * depth
       let qx: Double = (px - drift * depth * t * s) / cell + 0.37 * layer
       let qy: Double = (py - rise * depth * t * s) / cell
       let idx: Double = qx.rounded(.down) + 131 * layer
       let idy: Double = qy.rounded(.down) + 71 * layer
       let h: [Double] = hash3(idx, idy)
-      if h[2] >= 0.5 * intensity { continue }
+      if h[2] >= 0.9 * intensity { continue }
       let g: [Double] = hash3(idx + 17, idy + 17)
       let sway: Double = 0.08 * sin(t * (0.6 + 0.6 * g[0]) + 6.2832 * g[1])
-      let dx: Double = fract(qx) - (0.25 + 0.5 * h[0]) - sway
-      let dy: Double = fract(qy) - (0.25 + 0.5 * h[1])
-      let radius: Double = 0.09 + 0.03 * g[2]
+      let dx: Double = fract(qx) - (0.3 + 0.4 * h[0]) - sway
+      let dy: Double = fract(qy) - (0.3 + 0.4 * h[1])
+      let radius: Double = 0.11 + 0.03 * g[2]
       let r = turn(dx, dy, 0.35 * sin(t * (0.8 + 0.8 * g[0]) + 6.2832 * h[1]))
       let ux: Double = r.x / (2 * radius) + 0.5
       let uy: Double = r.y / (2 * radius) + 0.5

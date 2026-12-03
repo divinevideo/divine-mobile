@@ -161,14 +161,25 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// [VideoEditorEffectsState.leftIntensities]), or, as for the first pick,
   /// starts at [startingIntensityOf] it.
   ///
-  /// The settings the user set are kept where the new type has the very same
-  /// setting, with the same range and default, and dropped elsewhere.
+  /// Another effect starts with its own settings at their defaults and on the
+  /// beat switched off: what the user set for one effect rarely suits the
+  /// next. Picking the same effect again keeps them.
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
-    final settingValues = _carriedOver(state.settingValues, previous, type);
+    final another = previous != null && previous != type;
+    final EffectSettingValues settingValues = another
+        ? const {}
+        : state.settingValues;
+    final onBeat = !another && state.onBeat;
     if (previous != null && previous.introOutroLook == look) {
-      emit(state.copyWith(selectedType: type, settingValues: settingValues));
+      emit(
+        state.copyWith(
+          selectedType: type,
+          settingValues: settingValues,
+          onBeat: onBeat,
+        ),
+      );
     } else {
       final left = {
         ...state.leftIntensities,
@@ -180,6 +191,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           intensity: left[look] ?? startingIntensityOf(type),
           leftIntensities: Map.unmodifiable(left),
           settingValues: settingValues,
+          onBeat: onBeat,
         ),
       );
     }
@@ -188,8 +200,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
 
   /// Makes the picked effect fire on the beat, or play all through its window.
   ///
-  /// Kept for the next effect picked; it only applies to one that
-  /// [EditorEffectType.supportsOnBeat].
+  /// It only applies to an effect that [EditorEffectType.supportsOnBeat], and
+  /// picking another effect switches it off again.
   void setOnBeat({required bool onBeat}) {
     emit(state.copyWith(onBeat: onBeat));
     unawaited(_refreshBeats());
@@ -420,25 +432,6 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
 
   static Map<String, Object?> _paramsOf(EditorVideoEffect effect) =>
       effect.custom?.params ?? effect.effect!.params;
-
-  /// The [values] the user set for [from] that [to] has the very same setting
-  /// for: the same param, range and default.
-  static EffectSettingValues _carriedOver(
-    EffectSettingValues values,
-    EditorEffectType? from,
-    EditorEffectType to,
-  ) {
-    if (from == null || values.isEmpty) return const {};
-    final previous = {
-      for (final setting in effectSettingsOf(from)) setting.key: setting,
-    };
-    return Map.unmodifiable({
-      for (final setting in effectSettingsOf(to))
-        if (values[setting.key] case final value?
-            when identical(previous[setting.key], setting))
-          setting.key: value,
-    });
-  }
 
   /// Finds the beats when an effect needs them: right away when their music
   /// has been read before, and otherwise once it has been.

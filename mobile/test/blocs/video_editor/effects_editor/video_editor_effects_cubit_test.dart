@@ -791,24 +791,22 @@ void main() {
       });
 
       test(
-        'keeps the timing for an effect that starts from the same one, '
-        'and only whether it repeats for one that starts from another',
+        'starts another hit effect at its own timing',
         () async {
           final cubit = buildCubit()
             ..startEditing()
             ..selectType(EditorEffectType.shockwave);
           slow.toParams().forEach(cubit.setSetting);
-          cubit.selectType(EditorEffectType.subwoofer);
           expect(
-            timingOf(EditorEffectType.subwoofer, cubit.state.selectedSettings),
+            timingOf(EditorEffectType.shockwave, cubit.state.selectedSettings),
             slow,
           );
 
-          cubit.selectType(EditorEffectType.plasma);
+          cubit.selectType(EditorEffectType.subwoofer);
 
           expect(
-            timingOf(EditorEffectType.plasma, cubit.state.selectedSettings),
-            EditorEffectType.plasma.hitTiming!.copyWith(repeats: false),
+            timingOf(EditorEffectType.subwoofer, cubit.state.selectedSettings),
+            EditorEffectType.subwoofer.hitTiming,
           );
           await cubit.close();
         },
@@ -924,25 +922,22 @@ void main() {
         await cubit.close();
       });
 
-      test('keeps a setting for an effect with the very same one, and drops '
-          'the others', () async {
+      test('starts another effect at its default settings and off the beat, '
+          'and keeps them when the same effect is picked again', () async {
         final cubit = buildCubit()
           ..startEditing()
           ..selectType(EditorEffectType.shockwave)
           ..setSetting(EffectSettingKeys.centerX, 0.2)
-          ..setSetting(EffectSettingKeys.fringe, 0)
-          ..selectType(EditorEffectType.plasma)
-          ..setSetting(EffectSettingKeys.color, 0xFF00FF00);
-        expect(cubit.state.settingValues, {
-          EffectSettingKeys.centerX: 0.2,
-          EffectSettingKeys.color: 0xFF00FF00,
-        });
-
-        cubit.selectType(EditorEffectType.energyWave);
+          ..setOnBeat(onBeat: true)
+          ..selectType(EditorEffectType.shockwave);
         expect(cubit.state.settingValues, {EffectSettingKeys.centerX: 0.2});
+        expect(cubit.state.onBeat, isTrue);
 
-        cubit.selectType(EditorEffectType.echo);
+        // The energy wave has the very same centre setting, and still starts
+        // at its default.
+        cubit.selectType(EditorEffectType.energyWave);
         expect(cubit.state.settingValues, isEmpty);
+        expect(cubit.state.onBeat, isFalse);
         await cubit.close();
       });
 

@@ -27,8 +27,8 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * sideways, to the left below 0 and to the right above it). The particles move
  * with the time since the effect started, so they follow the same path in the
  * preview and in the export. For the fog `intensity` is how thick it is, and
- * for the fireworks how bright; their `beatsUs`, the beats since the effect
- * started, have a rocket burst on each beat.
+ * for the fireworks how many rockets go up at once; their `beatsUs`, the
+ * beats since the effect started, send rockets up on each beat.
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
  */
 class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) :
@@ -70,7 +70,12 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
 
     override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
         val bursts = if (style == Style.FIREWORKS) {
-            FireworksShow.at(effectTimeUs / 1_000_000.0, speed.toDouble(), beatsUs)
+            FireworksShow.at(
+                effectTimeUs / 1_000_000.0,
+                speed.toDouble(),
+                intensity.toDouble(),
+                beatsUs,
+            )
         } else {
             NO_BURSTS
         }
@@ -78,6 +83,8 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
         shader.setFloats("uBursts1", bursts.copyOfRange(4, 8))
         shader.setFloats("uBursts2", bursts.copyOfRange(8, 12))
         shader.setFloats("uBursts3", bursts.copyOfRange(12, 16))
+        shader.setFloats("uBursts4", bursts.copyOfRange(16, 20))
+        shader.setFloats("uBursts5", bursts.copyOfRange(20, 24))
         shader.setFloat("uIntensity", intensity)
         shader.setFloat("uTime", (effectTimeUs / 1_000_000.0).toFloat())
         shader.setFloat("uStyle", style.shaderValue)
@@ -89,7 +96,7 @@ class ParticlesVideoEffect(private val style: Style, params: Map<String, Any?>) 
 
     companion object {
         /** No bursts, for the styles other than the fireworks. */
-        private val NO_BURSTS = FireworksShow.at(0.0, 1.0, LongArray(0))
+        private val NO_BURSTS = FireworksShow.at(0.0, 1.0, 1.0, LongArray(0))
 
         /** Registers every style, each under its own id, for exports and for the editor preview. */
         fun register() {
@@ -118,6 +125,8 @@ uniform vec4 uBursts0;
 uniform vec4 uBursts1;
 uniform vec4 uBursts2;
 uniform vec4 uBursts3;
+uniform vec4 uBursts4;
+uniform vec4 uBursts5;
 
 const float kRocketRise = 0.7;
 const float kBurstLife = 1.8;
@@ -214,7 +223,7 @@ vec4 lookOf(int style) {
   if (style == 12) return vec4(0.13, 0.35, 0.09, 0.55);
   if (style == 13) return vec4(0.2, -0.2, 0.1, 0.45);
   if (style == 14) return vec4(0.3, 0.1, 0.06, 0.35);
-  if (style == 17) return vec4(0.22, 0.04, 0.07, 0.4);
+  if (style == 17) return vec4(0.22, 0.04, 0.07, 0.8);
   return vec4(0.14, -0.22, 0.1, 0.75);
 }
 
@@ -537,7 +546,7 @@ void main() {
   float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : 0.0)));
   float drift = base * uSpeed + 0.3 * uWind;
   if (style == 15) {
-    float alpha = uIntensity * uFade * 1.4;
+    float alpha = uFade * 1.4;
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.x, uBursts0.y, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.z, uBursts0.w, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts1.x, uBursts1.y, alpha);
@@ -546,6 +555,10 @@ void main() {
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts2.z, uBursts2.w, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.x, uBursts3.y, alpha);
     color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.z, uBursts3.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.x, uBursts4.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.z, uBursts4.w, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.x, uBursts5.y, alpha);
+    color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.z, uBursts5.w, alpha);
     gl_FragColor = vec4(color, 1.0);
     return;
   }

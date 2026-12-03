@@ -24,8 +24,8 @@ import pro_video_editor
 /// sideways, to the left below 0 and to the right above it). The particles move
 /// with the time since the effect started, so they follow the same path in the
 /// preview and in the export. For the fog `intensity` is how thick it is, and
-/// for the fireworks how bright; their `beatsUs`, the beats since the effect
-/// started, have a rocket burst on each beat.
+/// for the fireworks how many rockets go up at once; their `beatsUs`, the
+/// beats since the effect started, send rockets up on each beat.
 /// `fadeInUs`, `fadeOutUs` and `durationUs` fade the particles in and out.
 final class ParticlesVideoEffect: ShaderVideoEffect {
   /// What the particles are; the raw value is what the shader branches on.
@@ -115,8 +115,8 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
     let seconds = Double(effectTimeUs) / 1_000_000
     let bursts =
       style == .fireworks
-      ? FireworksShow.at(seconds: seconds, speed: speed, beatsUs: beatsUs)
-      : FireworksShow.at(seconds: 0, speed: 1, beatsUs: [])
+      ? FireworksShow.at(seconds: seconds, speed: speed, intensity: intensity, beatsUs: beatsUs)
+      : FireworksShow.at(seconds: 0, speed: 1, intensity: 1, beatsUs: [])
     return [intensity, seconds, style.rawValue, scale, speed, wind, fade, 0] + bursts
   }
 
@@ -225,7 +225,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       if (style == 12) return float4(0.13, 0.35, 0.09, 0.55);
       if (style == 13) return float4(0.2, -0.2, 0.1, 0.45);
       if (style == 14) return float4(0.3, 0.1, 0.06, 0.35);
-      if (style == 17) return float4(0.22, 0.04, 0.07, 0.4);
+      if (style == 17) return float4(0.22, 0.04, 0.07, 0.8);
       return float4(0.14, -0.22, 0.1, 0.75);
     }
 
@@ -555,6 +555,8 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       float4 uBursts1 = u[6];
       float4 uBursts2 = u[7];
       float4 uBursts3 = u[8];
+      float4 uBursts4 = u[9];
+      float4 uBursts5 = u[10];
       float2 p = pixelOf(u, gid, target.get_height());
       float s = min(uSize.x, uSize.y);
       float t = uTime;
@@ -566,7 +568,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : 0.0)));
       float drift = base * uSpeed + 0.3 * uWind;
       if (style == 15) {
-        float alpha = uIntensity * uFade * 1.4;
+        float alpha = uFade * 1.4;
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.x, uBursts0.y, alpha);
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts0.z, uBursts0.w, alpha);
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts1.x, uBursts1.y, alpha);
@@ -575,6 +577,10 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts2.z, uBursts2.w, alpha);
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.x, uBursts3.y, alpha);
         color = firework(color, p, uSize, s, uScale, uWind, t, uBursts3.z, uBursts3.w, alpha);
+        color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.x, uBursts4.y, alpha);
+        color = firework(color, p, uSize, s, uScale, uWind, t, uBursts4.z, uBursts4.w, alpha);
+        color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.x, uBursts5.y, alpha);
+        color = firework(color, p, uSize, s, uScale, uWind, t, uBursts5.z, uBursts5.w, alpha);
         target.write(float4(color, 1.0), gid);
         return;
       }
@@ -643,13 +649,21 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 /// how many seconds of its own have passed since it burst, negative while its
 /// rocket still rises, and the seed that places and colours it.
 ///
-/// All through, a rocket bursts every ``gap(speed:)`` seconds, a little early
-/// or late by ``burstTime(_:speed:)``, never closer than 0.38 s to the one
+/// All through, rockets go up every ``gap(speed:)`` seconds, a little early
+/// or late by ``burstTime(_:speed:)``, never closer than 0.38 s to the launch
 /// before: no more than three bursts a second, at any speed. A burst's own
-/// time runs `speed` times as fast as real time. On the beat, a rocket bursts
-/// on each beat, which the Dart editor keeps a third of a second apart, and a
-/// burst's own time runs at least as fast as real time, so no more than
-/// ``slots`` show at once.
+/// time runs `speed` times as fast as real time. On the beat, rockets go up on
+/// each beat, which the Dart editor keeps a third of a second apart, and a
+/// burst's own time runs at least as fast as real time.
+///
+/// Each launch sends up ``rockets(_:intensity:)`` rockets together, more the
+/// higher the intensity, one to three: they burst at the same moment, so a
+/// salvo is one flash, not several. The extra rockets get seeds of their own,
+/// ``salvoStep`` apart from the launch's, which places and colours them
+/// elsewhere: kept that close, the seeds stay small, as the GPU's sine needs
+/// them to. Where the launches crowd, as on a fast beat, a salvo is cut to its
+/// share of the ``slots``, so every rocket in the air is drawn until it has
+/// faded.
 ///
 /// The Android `FireworksShow` follows the same schedule, so the preview and
 /// the export burst alike on Android, iOS and macOS.
@@ -662,56 +676,106 @@ enum FireworksShow {
   static let burstLife = 1.8
 
   /// How many bursts the kernel draws at once.
-  static let slots = 8
+  static let slots = 12
 
   /// The age of an empty slot, which draws nothing.
   static let unused = -1000.0
 
+  /// How far apart the seeds of the rockets of one salvo are, short of the
+  /// next launch's.
+  static let salvoStep = 0.25
+
+  /// How many rockets a launch sends up at most.
+  private static let maxSalvo = 3
+
   /// How early or late each burst lands, in steps of 0.15 gaps, by its number.
   private static let jitter = [0.4, -0.7, 0.9, -0.2, 0.6, -1.0, 0.1]
 
-  /// Seconds between bursts at `speed` while they do not follow the beat.
+  /// Seconds between launches at `speed` while they do not follow the beat.
   static func gap(speed: Double) -> Double { max(0.8 / speed, 0.5) }
 
-  /// When the `k`th burst bursts at `speed` all through, in seconds into the
+  /// When the `k`th launch bursts at `speed` all through, in seconds into the
   /// effect.
   static func burstTime(_ k: Int, speed: Double) -> Double {
     (Double(k) + 0.5 + 0.15 * jitter[k % jitter.count]) * gap(speed: speed)
   }
 
-  /// The bursts showing `seconds` into the effect at `speed`: ``slots`` pairs
-  /// of age and seed, the youngest first, and ``unused`` ages in the slots
-  /// left over. They burst on `beatsUs`, microseconds into the effect, when
-  /// they are given, and every ``gap(speed:)`` seconds otherwise.
-  static func at(seconds: Double, speed: Double, beatsUs: [Int64]?) -> [Double] {
-    let pace = beatsUs == nil ? speed : max(speed, 1)
-    var bursts: [(time: Double, seed: Int)] = []
-    if let beatsUs {
-      for (index, us) in beatsUs.enumerated() {
-        bursts.append((Double(us) / 1_000_000, index))
-      }
-    } else {
-      let gap = gap(speed: speed)
-      let first = max(0, Int(((seconds - burstLife / pace) / gap).rounded(.down)) - 1)
-      let last = Int(((seconds + rocketRise / pace) / gap).rounded(.up)) + 1
-      for k in first...last {
-        bursts.append((burstTime(k, speed: speed), k))
-      }
-    }
-    let showing =
-      bursts
-      .map { (age: (seconds - $0.time) * pace, seed: $0.seed) }
-      .filter { $0.age >= -rocketRise && $0.age < burstLife }
-      .sorted { $0.age < $1.age }
-      .prefix(slots)
+  /// How many rockets the `k`th launch sends up at `intensity`, 0 to 1: one
+  /// to three, on average one and twice the intensity, spread evenly over the
+  /// launches by the golden ratio.
+  static func rockets(_ k: Int, intensity: Double) -> Int {
+    let spread = (Double(k) * 0.6180339887).truncatingRemainder(dividingBy: 1)
+    let extra = Int((2 * min(max(intensity, 0), 1) + spread).rounded(.down))
+    return 1 + min(extra, maxSalvo - 1)
+  }
+
+  /// The bursts showing `seconds` into the effect at `speed` and
+  /// `intensity`: ``slots`` pairs of age and seed, the youngest first, and
+  /// ``unused`` ages in the slots left over. Rockets go up on `beatsUs`,
+  /// microseconds into the effect, when they are given, and every
+  /// ``gap(speed:)`` seconds otherwise. None go up at no intensity.
+  static func at(seconds: Double, speed: Double, intensity: Double, beatsUs: [Int64]?)
+    -> [Double]
+  {
     var values = [Double](repeating: 0, count: slots * 2)
     for slot in 0..<slots {
       values[2 * slot] = unused
     }
-    for (slot, burst) in showing.enumerated() {
+    guard intensity > 0 else { return values }
+    let pace = beatsUs == nil ? speed : max(speed, 1)
+    // How long, in real time, a launch shows: from its rockets rising to its
+    // sparks fading.
+    let showing = (rocketRise + burstLife) / pace
+    // The launches that show now, and those close enough to crowd them.
+    let from = seconds - burstLife / pace - showing
+    let to = seconds + rocketRise / pace + showing
+    var launches: [(time: Double, k: Int)] = []
+    if let beatsUs {
+      for (index, us) in beatsUs.enumerated() {
+        let time = Double(us) / 1_000_000
+        if time >= from && time <= to { launches.append((time, index)) }
+      }
+      launches.sort { $0.time < $1.time }
+    } else {
+      let gap = gap(speed: speed)
+      let first = max(0, Int((from / gap).rounded(.down)) - 1)
+      let last = Int((to / gap).rounded(.up)) + 1
+      for k in first...last {
+        launches.append((burstTime(k, speed: speed), k))
+      }
+    }
+    let times = launches.map(\.time)
+    var bursts: [(age: Double, seed: Double)] = []
+    for (i, launch) in launches.enumerated() {
+      let share = max(1, slots / crowd(times, i, showing: showing))
+      let count = min(rockets(launch.k, intensity: intensity), share)
+      let age = (seconds - launch.time) * pace
+      guard age >= -rocketRise && age < burstLife else { continue }
+      for j in 0..<count {
+        bursts.append((age, Double(launch.k) + Double(j) * salvoStep))
+      }
+    }
+    let showingNow = bursts.sorted { $0.age < $1.age }.prefix(slots)
+    for (slot, burst) in showingNow.enumerated() {
       values[2 * slot] = burst.age
-      values[2 * slot + 1] = Double(burst.seed)
+      values[2 * slot + 1] = burst.seed
     }
     return values
+  }
+
+  /// The most launches of `times`, sorted, that can show at once with the
+  /// `i`th: those within `showing` seconds of each other, counted from each
+  /// launch at most that long before it. Counting both ends in errs towards
+  /// more, which only ever cuts a salvo shorter.
+  private static func crowd(_ times: [Double], _ i: Int, showing: Double) -> Int {
+    var most = 1
+    var j = i
+    while j >= 0 && times[j] >= times[i] - showing {
+      var m = j
+      while m < times.count && times[m] <= times[j] + showing { m += 1 }
+      most = max(most, m - j)
+      j -= 1
+    }
+    return most
   }
 }

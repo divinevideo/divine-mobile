@@ -363,9 +363,10 @@ List<double> _particleDefaults(
   ...bursts,
 ];
 
-/// No fireworks: each of the particles shader's eight bursts, as its age and
+/// No fireworks: each of the particles shader's twelve bursts, as its age and
 /// seed, a thousand seconds before its rocket even rises.
 const _noBursts = <double>[
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
   -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
   -1000, 0, -1000, 0, -1000, 0, -1000, 0,
 ];
@@ -375,6 +376,7 @@ const _noBursts = <double>[
 /// `FireworksShow` hands them over.
 const _fireworksTileBursts = <double>[
   0.35, 2, 0.9, 1, -0.3, 3, -1000, 0, //
+  -1000, 0, -1000, 0, -1000, 0, -1000, 0, //
   -1000, 0, -1000, 0, -1000, 0, -1000, 0,
 ];
 

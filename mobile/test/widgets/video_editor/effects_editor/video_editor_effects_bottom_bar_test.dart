@@ -543,16 +543,16 @@ void main() {
         ].map((type) => shaderTileOf(type)!.values[2]),
         [for (var style = 0; style < 18; style++) style],
       );
-      // After the size, speed, wind and fade come the fireworks' eight
+      // After the size, speed, wind and fade come the fireworks' twelve
       // bursts, each an age and a seed: none for the other particles, and two
       // bursts and a rising rocket for the fireworks.
       const none = [-1000.0, 0.0];
       expect(shaderTileOf(EditorEffectType.snow)!.values.skip(7), [
-        for (var slot = 0; slot < 8; slot++) ...none,
+        for (var slot = 0; slot < 12; slot++) ...none,
       ]);
       expect(shaderTileOf(EditorEffectType.fireworks)!.values.skip(7), [
         0.35, 2.0, 0.9, 1.0, -0.3, 3.0, //
-        for (var slot = 3; slot < 8; slot++) ...none,
+        for (var slot = 3; slot < 12; slot++) ...none,
       ]);
       // The emoji rain has its own shader, as it reads the emoji's picture:
       // full strength, three seconds in, the default size, speed and wind,
