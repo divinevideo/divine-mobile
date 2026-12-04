@@ -5893,7 +5893,8 @@ final class ShaderVideoEffectTests: XCTestCase {
       let hw: Double = 0.15 * lineWidth * slot * spread * max(rho - front, 0) / (1 - tip)
       var d: Double = a - (k + 0.5 + 0.7 * (hash1(k, seed) - 0.5)) * slot
       d -= 2 * Double.pi * (d / (2 * Double.pi) + 0.5).rounded(.down)
-      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5) * fade)
+      let drawn: Double = rho < front ? 0 : 1
+      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5) * fade * drawn)
     }
     return cover
   }

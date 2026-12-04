@@ -148,7 +148,7 @@ void main() {
         * max(rho - front, 0.0) / (1.0 - tip);
       float d = a - (k + 0.5 + 0.7 * (hash(vec2(k, seed)) - 0.5)) * slot;
       d -= 6.2831853 * floor(d / 6.2831853 + 0.5);
-      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade);
+      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade * step(front, rho));
     }
   }
   gl_FragColor = vec4(mix(picture, uColor, cover * uIntensity), 1.0);
