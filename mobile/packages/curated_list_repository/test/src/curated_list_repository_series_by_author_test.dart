@@ -106,6 +106,20 @@ void main() {
       );
     });
 
+    for (final relayOrder in [
+      ['first', 'second'],
+      ['second', 'first'],
+    ]) {
+      test('orders series changed at the same second by id, from relays '
+          'that sent ${relayOrder.join(' then ')}', () async {
+        answerRelays([for (final dTag in relayOrder) listEvent(dTag)]);
+
+        final series = await createRepository().fetchPublicSeriesBy(author);
+
+        expect(series.map((list) => list.id), equals(['first', 'second']));
+      });
+    }
+
     test('leaves out lists that are not series', () async {
       answerRelays([
         listEvent('story'),

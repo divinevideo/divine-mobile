@@ -878,7 +878,8 @@ class CuratedListRepository {
       'global:series-list:v1:$seriesCoordinate';
 
   /// The public series [authorPubkey] has published that have at least one
-  /// episode, the one published or changed most recently first.
+  /// episode, the one published or changed most recently first, and series
+  /// changed at the same second in id order, however the relays sent them.
   ///
   /// Reads the author's lists from relays, keeps the newest revision of each,
   /// and leaves out private lists and lists not marked as a series. Empty
@@ -908,7 +909,10 @@ class CuratedListRepository {
           if (event.pubkey == authorPubkey) event,
       ],
       where: (list) => list.isSeries && list.seriesEpisodes.isNotEmpty,
-    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    )..sort((a, b) {
+      final byDate = b.createdAt.compareTo(a.createdAt);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
   }
 
   /// The series at [seriesCoordinate] (`30005:<pubkey>:<d-tag>`) when it is a
