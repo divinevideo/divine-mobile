@@ -191,6 +191,7 @@ abstract class SemanticIds {
   /// chrome — otherwise they fall back to matching translated copy or
   /// tapping fixed screen coordinates.
   static const String exploreSearchBar = 'explore_search_bar';
+  static const String exploreLatestTab = 'explore_latest_tab';
   static const String searchField = 'search_field';
   static const String searchBackButton = 'search_back_button';
   static const String searchFilterPill = 'search_filter_pill';

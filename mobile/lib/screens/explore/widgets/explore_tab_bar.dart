@@ -4,6 +4,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/explore/explore_tab_labels.dart';
 
@@ -116,7 +117,12 @@ class _ExploreTabLabel extends StatelessWidget {
     final label = labelForExploreTabName(l10n, name);
     final featured = featuredTab;
     if (name != exploreFeaturedTabName || featured == null) {
-      return Text(label);
+      return Text(
+        label,
+        semanticsIdentifier: name == exploreLatestTabName
+            ? SemanticIds.exploreLatestTab
+            : null,
+      );
     }
 
     // Same untrusted-input path as the label beside it, so same treatment,
