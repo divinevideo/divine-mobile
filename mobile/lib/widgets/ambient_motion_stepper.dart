@@ -43,9 +43,9 @@ bool get ambientMotionAppVisible =>
 /// Calls [onStep] every [ambientMotionStepInterval] while running.
 ///
 /// Steps land on multiples of the interval since the epoch, not since
-/// [start], so every running stepper fires in the same turn of the event loop
-/// and the decorations they move are drawn in one frame. Two steppers on
-/// their own phases would ask for 60 frames a second between them.
+/// [start], so running steppers fire within about a millisecond of each other
+/// and the decorations they move are usually drawn in one frame. Two steppers
+/// on their own phases would ask for up to 60 frames a second between them.
 ///
 /// Unlike a ticker, a stepper keeps running while the app is in the
 /// background, so its owner stops it there.
