@@ -1921,10 +1921,10 @@ packages:
     dependency: "direct main"
     description:
       name: pro_image_editor
-      sha256: "54df3862b1bcd6e9cd1498853dff09b7c71f9937339670b094af3cf22d934bda"
+      sha256: "6625565b66839b74ce7515866328d96b80568b1971c95fd0d6d8749d7a49d922"
       url: "https://pub.dev"
     source: hosted
-    version: "14.30.3"
+    version: "14.32.0"
   pro_video_editor:
     dependency: "direct main"
     description:
