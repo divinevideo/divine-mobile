@@ -9953,12 +9953,6 @@ abstract class AppLocalizations {
   /// **'Original sound'**
   String get soundOriginalSound;
 
-  /// No description provided for @soundVideosUsingThisSound.
-  ///
-  /// In en, this message translates to:
-  /// **'Videos using this sound'**
-  String get soundVideosUsingThisSound;
-
   /// No description provided for @soundSourceVideo.
   ///
   /// In en, this message translates to:

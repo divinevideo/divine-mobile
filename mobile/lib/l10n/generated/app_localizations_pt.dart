@@ -5996,9 +5996,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get soundOriginalSound => 'Som original';
 
   @override
-  String get soundVideosUsingThisSound => 'Vídeos que usam este som';
-
-  @override
   String get soundSourceVideo => 'Vídeo de origem';
 
   @override

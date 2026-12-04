@@ -1,5 +1,5 @@
 // ABOUTME: Detail screen for viewing a sound and videos using that sound.
-// ABOUTME: Displays sound info, preview/use buttons, and grid of related videos.
+// ABOUTME: A hero with the sound's credit above a panel of actions and videos.
 
 import 'dart:async';
 
@@ -23,15 +23,14 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/saved_sound_context_builder.dart';
-import 'package:openvine/ui/adaptive_grid.dart';
-import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
 import 'package:openvine/widgets/list_action_buttons.dart';
-import 'package:openvine/widgets/user_avatar.dart';
+import 'package:openvine/widgets/list_author_byline.dart';
+import 'package:openvine/widgets/rounded_grid_viewport.dart';
 import 'package:openvine/widgets/video_feed_item/audio_attribution_credit.dart';
-import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:provider/provider.dart' as inherited_provider;
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -45,40 +44,44 @@ const _soundDetailPublisherAttributionIdentifier =
 /// How long the screen's confirmation / failure snackbars stay up.
 const _snackBarDuration = Duration(seconds: 2);
 
-/// Pinned label introducing the video grid.
-///
-/// Rendered through [PinnedHeaderSliver] rather than a
-/// [SliverPersistentHeaderDelegate] on purpose: a delegate has to declare its
-/// extent before the child is laid out, so every type or padding change has
-/// to be mirrored in that arithmetic, and a header that ends up shorter than
-/// its declared extent makes `layoutExtent` exceed `paintExtent` — the sliver
-/// then fails layout, leaves its geometry null, and paint reports it as
-/// "Null check operator used on a null value" against the enclosing
-/// [CustomScrollView]. [PinnedHeaderSliver] measures the child instead, so
-/// there is nothing to keep in sync.
-///
-/// Paints the scroll view's own background so the grid scrolls *behind* the
-/// label rather than through it — a pinned sliver keeps painting where the
-/// slivers after it are still scrolling, and a transparent one shows their
-/// thumbnails straight through the text.
-class _VideosSectionHeader extends StatelessWidget {
-  const _VideosSectionHeader({required this.title});
+/// Top of the rounded panel the videos sit on: the sound's [actions], then
+/// an optional [title] introducing the grid.
+class _SoundPanelHeader extends StatelessWidget {
+  const _SoundPanelHeader({required this.actions, this.title});
 
-  final String title;
+  final List<Widget> actions;
+
+  /// Names the grid only when it is not the obvious one: videos using the
+  /// sound need no label on the sound's own page.
+  final String? title;
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.vineColors.background,
+    final title = this.title;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: context.vineColors.surfaceContainerHigh,
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(VineTheme.shellInnerCornerRadius),
+        ),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text(
-          title,
-          style: VineTheme.titleSmallFont(
-            color: context.vineColors.primaryText,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, title == null ? 16 : 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 24,
+          children: [
+            ListActionButtons(buttons: actions),
+            if (title != null)
+              Text(
+                title,
+                style: VineTheme.labelLargeFont(
+                  color: context.vineColors.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+          ],
         ),
       ),
     );
@@ -88,9 +91,9 @@ class _VideosSectionHeader extends StatelessWidget {
 /// Screen displaying details of a specific sound and videos using it.
 ///
 /// Features:
-/// - Sound header with title, duration, and video count
-/// - Preview button to play/stop audio preview
+/// - Hero with the sound's title, credit, duration, and video count
 /// - Use Sound button to select for recording
+/// - Preview button to play/stop audio preview
 /// - Grid of videos using this sound
 class SoundDetailScreen extends ConsumerStatefulWidget {
   /// Route name for this screen.
@@ -355,9 +358,9 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     return ref.watch(audioReuseTermsProvider(sound)).value;
   }
 
-  void _navigateToVideo(String videoId, int index, List<VideoEvent> videos) {
+  void _navigateToVideo(List<VideoEvent> videos, int index) {
     Log.info(
-      'Showing video feed at index $index for video: $videoId',
+      'Showing video feed at index $index for video: ${videos[index].id}',
       name: 'SoundDetailScreen',
       category: LogCategory.ui,
     );
@@ -415,79 +418,89 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
       // Standalone embeds can display sound details without a saved library.
     }
 
+    // Everything above the grid scrolls with it, so a short viewport — or a
+    // credit, tags and the saved sound editor stacking up — never squeezes
+    // the grid into a slot barely one row tall.
+    final headerSlivers = <Widget>[
+      SliverToBoxAdapter(
+        child: _SoundHero(
+          sound: widget.sound,
+          usageCount: usageCountAsync.value,
+          reuseAllowed: reuseAllowed,
+        ),
+      ),
+      if (savedSoundsBloc != null)
+        SliverToBoxAdapter(
+          child: BlocBuilder<SavedSoundsBloc, SavedSoundsState>(
+            bloc: savedSoundsBloc,
+            builder: (context, state) {
+              final records = state.sounds.where(
+                (record) => record.id == widget.sound.id,
+              );
+              if (records.isEmpty) return const SizedBox.shrink();
+              return SavedSoundDetailsEditor(sound: records.first);
+            },
+          ),
+        ),
+      SliverToBoxAdapter(
+        child: _SoundPanelHeader(
+          title: showsSourceVideo ? context.l10n.soundSourceVideo : null,
+          actions: [
+            DivineButton(
+              label: _isPlayingPreview
+                  ? context.l10n.soundStop
+                  : context.l10n.soundPreview,
+              type: DivineButtonType.secondary,
+              leadingIcon: _isPlayingPreview
+                  ? DivineIconName.squareFill
+                  : DivineIconName.play,
+              isLoading: _isLoadingPreview,
+              semanticIdentifier: 'sound_detail_preview_button',
+              onPressed: _togglePreview,
+            ),
+            if (canReuseSound)
+              DivineButton(
+                label: context.l10n.soundUseSound,
+                leadingIcon: DivineIconName.plus,
+                semanticIdentifier: 'sound_detail_use_button',
+                onPressed: _onUseSound,
+              ),
+          ],
+        ),
+      ),
+    ];
+
     return Scaffold(
-      backgroundColor: context.vineColors.background,
+      // One surface for the app bar and the hero, as on the list and series
+      // pages; the videos sit on the rounded panel below it.
+      backgroundColor: context.vineColors.nav,
       appBar: _showingVideoFeed
           ? null
           : DiVineAppBar(
-              title: context.l10n.soundTitle,
+              // The sound's title heads the hero below, so the bar has none.
+              titleWidget: const SizedBox.shrink(),
               showBackButton: true,
               onBackPressed: context.safePop,
-              backgroundColor: context.vineColors.card,
             ),
       body: Stack(
         children: [
-          // Main content. One scroll view for the whole screen: the sound
-          // header used to be a fixed-height `Column` child above the grid,
-          // so on a short viewport — or once attribution, tags and the saved
-          // sound editor stack up — the grid was squeezed into a slot barely
-          // one row tall. Only the videos section header stays pinned.
           Semantics(
             identifier: 'sound_detail_screen_${widget.sound.id}',
             container: true,
-            child: CustomScrollView(
-              slivers: [
-                // Sound header
-                SliverToBoxAdapter(
-                  child: _SoundHeader(
-                    sound: widget.sound,
-                    usageCount: usageCountAsync.value,
-                    isPlaying: _isPlayingPreview,
-                    isLoadingPreview: _isLoadingPreview,
-                    onPreviewTap: _togglePreview,
-                    onUseSoundTap: canReuseSound ? _onUseSound : null,
-                    reuseAllowed: reuseAllowed,
-                  ),
-                ),
-
-                if (savedSoundsBloc != null)
-                  SliverToBoxAdapter(
-                    child: BlocBuilder<SavedSoundsBloc, SavedSoundsState>(
-                      bloc: savedSoundsBloc,
-                      builder: (context, state) {
-                        final records = state.sounds.where(
-                          (record) => record.id == widget.sound.id,
-                        );
-                        if (records.isEmpty) return const SizedBox.shrink();
-                        return SavedSoundDetailsEditor(sound: records.first);
-                      },
+            child: RoundedGridViewport(
+              // When a source video is on hand (own original sound), show it
+              // directly; otherwise query by the recovered audio event id.
+              child: showsSourceVideo
+                  ? _SoundVideoGrid(
+                      videos: [widget.sourceVideo!],
+                      headerSlivers: headerSlivers,
+                      onVideoTap: _navigateToVideo,
+                    )
+                  : _VideosGrid(
+                      audioEventId: soundEventId,
+                      headerSlivers: headerSlivers,
+                      onVideoTap: _navigateToVideo,
                     ),
-                  ),
-
-                PinnedHeaderSliver(
-                  child: _VideosSectionHeader(
-                    title: showsSourceVideo
-                        ? context.l10n.soundSourceVideo
-                        : context.l10n.soundVideosUsingThisSound,
-                  ),
-                ),
-
-                // Videos grid — when a source video is on hand (own original
-                // sound), show it directly; otherwise query by the recovered
-                // audio event id.
-                if (showsSourceVideo)
-                  _SourceVideoGrid(
-                    video: widget.sourceVideo!,
-                    onVideoTap: _navigateToVideo,
-                  )
-                else
-                  _VideosGrid(
-                    audioEventId: soundEventId,
-                    onVideoTap: _navigateToVideo,
-                  ),
-
-                const SliverBottomSafeArea(),
-              ],
             ),
           ),
 
@@ -505,15 +518,13 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
   }
 }
 
-/// Header section displaying sound info and action buttons.
-class _SoundHeader extends ConsumerStatefulWidget {
-  const _SoundHeader({
+/// The block above the panel: the sound's title, who made and shared it, its
+/// duration and use count, its licence, whether it may be remixed, and its
+/// tags — laid out like a list or series page's hero.
+class _SoundHero extends ConsumerStatefulWidget {
+  const _SoundHero({
     required this.sound,
     required this.usageCount,
-    required this.isPlaying,
-    required this.isLoadingPreview,
-    required this.onPreviewTap,
-    required this.onUseSoundTap,
     required this.reuseAllowed,
   });
 
@@ -521,20 +532,13 @@ class _SoundHeader extends ConsumerStatefulWidget {
 
   /// How many videos reuse this sound, or `null` while unknown.
   final int? usageCount;
-  final bool isPlaying;
-  final bool isLoadingPreview;
-  final VoidCallback onPreviewTap;
   final bool? reuseAllowed;
 
-  /// Tap handler for the "Use Sound" button, or `null` when the sound may not
-  /// be reused — in which case the button is hidden entirely.
-  final VoidCallback? onUseSoundTap;
-
   @override
-  ConsumerState<_SoundHeader> createState() => _SoundHeaderState();
+  ConsumerState<_SoundHero> createState() => _SoundHeroState();
 }
 
-class _SoundHeaderState extends ConsumerState<_SoundHeader> {
+class _SoundHeroState extends ConsumerState<_SoundHero> {
   String? _artistName;
   String? _license;
   String? _licenseUrl;
@@ -644,129 +648,78 @@ class _SoundHeaderState extends ConsumerState<_SoundHeader> {
             publisherProfile: publisherProfile,
           )
         : null;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      color: context.vineColors.card,
+    final colors = context.vineColors;
+    final l10n = context.l10n;
+    final hasCreditDetails = _license != null || isEdited || _sourceUrl != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, kListHeroBottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
         children: [
-          // Sound title and icon
-          Row(
-            spacing: 12,
-            children: [
-              if (profileCreditPubkey == null)
-                const _SoundCoverFallback()
-              else
-                _SoundCover(
-                  pubkey: profileCreditPubkey,
-                  name: profileCreditName!,
-                  pictureUrl: profileCreditProfile?.picture,
-                ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
-                  children: [
-                    Text(
-                      widget.sound.title ?? context.l10n.soundOriginalSound,
-                      style: VineTheme.titleMediumFont(
-                        color: context.vineColors.primaryText,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+          Semantics(
+            header: true,
+            child: Text(
+              sound.title ?? l10n.soundOriginalSound,
+              style: VineTheme.headlineSmallFont(color: colors.primaryText),
+            ),
+          ),
+          if (profileCreditPubkey != null && profileCreditName != null)
+            ListAuthorByline(
+              authorPubkey: profileCreditPubkey,
+              name: profileCreditName,
+              bylineFor: l10n.soundCreatorBy,
+              semanticsIdentifier: _soundDetailCreatorAttributionIdentifier,
+              onTap: () => context.pushOtherProfile(profileCreditPubkey),
+            )
+          else if (_artistName case final artistName?)
+            Text(
+              l10n.soundCreatorBy(artistName),
+              style: VineTheme.labelLargeFont(color: colors.secondaryText),
+            ),
+          if (showsSeparatePublisher && publisherName != null)
+            ListAuthorByline(
+              authorPubkey: sound.pubkey,
+              name: publisherName,
+              bylineFor: l10n.soundSharedBy,
+              semanticsIdentifier: _soundDetailPublisherAttributionIdentifier,
+              onTap: () => context.pushOtherProfile(sound.pubkey),
+            ),
+          if (_metadataText(l10n) case final metadata when metadata.isNotEmpty)
+            Text(
+              metadata,
+              style: VineTheme.labelLargeFont(color: colors.primaryText),
+            ),
+          if (hasCreditDetails)
+            _CreditDetails(
+              license: _license,
+              licenseUrl: _licenseUrl,
+              sourceUrl: _sourceUrl,
+              isEdited: isEdited,
+            ),
+          if (widget.reuseAllowed case final reuseAllowed?)
+            Text(
+              reuseAllowed ? l10n.soundRemixingAllowed : l10n.soundCreditOnly,
+              style: VineTheme.labelLargeFont(
+                color: reuseAllowed
+                    ? colors.accentBrand
+                    : colors.onSurfaceVariant,
+              ),
+            ),
+          if (sound.publicTags.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (final tag in sound.publicTags)
+                  Text(
+                    '#$tag',
+                    style: VineTheme.bodyMediumFont(
+                      color: colors.onSurfaceVariant,
                     ),
-                    if (_metadataText(context.l10n) case final metadata
-                        when metadata.isNotEmpty)
-                      Text(
-                        metadata,
-                        style: VineTheme.bodyMediumFont(
-                          color: context.vineColors.secondaryText,
-                        ),
-                      ),
-                    if (profileCreditPubkey != null &&
-                        profileCreditName != null)
-                      _ProfileAttributionInfo(
-                        text: context.l10n.soundCreatorBy(profileCreditName),
-                        pubkey: profileCreditPubkey,
-                        semanticsIdentifier:
-                            _soundDetailCreatorAttributionIdentifier,
-                        license: _license,
-                        licenseUrl: _licenseUrl,
-                        sourceUrl: _sourceUrl,
-                        isEdited: isEdited,
-                      )
-                    else if (_artistName != null)
-                      _AttributionInfo(
-                        artistName: _artistName!,
-                        license: _license,
-                        licenseUrl: _licenseUrl,
-                        sourceUrl: _sourceUrl,
-                        isEdited: isEdited,
-                      ),
-                    if (showsSeparatePublisher && publisherName != null)
-                      _ProfileCreditLink(
-                        text: context.l10n.soundSharedBy(publisherName),
-                        pubkey: sound.pubkey,
-                        semanticsIdentifier:
-                            _soundDetailPublisherAttributionIdentifier,
-                      ),
-                    if (widget.reuseAllowed case final reuseAllowed?)
-                      Text(
-                        reuseAllowed
-                            ? context.l10n.soundRemixingAllowed
-                            : context.l10n.soundCreditOnly,
-                        style: VineTheme.labelSmallFont(
-                          color: reuseAllowed
-                              ? VineTheme.vineGreen
-                              : context.vineColors.onSurfaceVariant,
-                        ),
-                      ),
-                    if (sound.publicTags.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          for (final tag in sound.publicTags)
-                            Text(
-                              '#$tag',
-                              style: VineTheme.labelSmallFont(
-                                color: context.vineColors.onSurfaceVariant,
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
-          // Action buttons
-          ListActionButtons(
-            buttons: [
-              DivineButton(
-                label: widget.isPlaying
-                    ? context.l10n.soundStop
-                    : context.l10n.soundPreview,
-                type: DivineButtonType.secondary,
-                leadingIcon: widget.isPlaying
-                    ? DivineIconName.squareFill
-                    : DivineIconName.play,
-                isLoading: widget.isLoadingPreview,
-                semanticIdentifier: 'sound_detail_preview_button',
-                onPressed: widget.onPreviewTap,
-              ),
-              if (widget.onUseSoundTap != null)
-                DivineButton(
-                  label: context.l10n.soundUseSound,
-                  leadingIcon: DivineIconName.plus,
-                  semanticIdentifier: 'sound_detail_use_button',
-                  onPressed: widget.onUseSoundTap,
-                ),
-            ],
-          ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -791,220 +744,61 @@ class _SoundHeaderState extends ConsumerState<_SoundHeader> {
   }
 }
 
-/// Cover art for the sound header.
-///
-/// A sound carries no artwork of its own, so the credited creator's avatar
-/// stands in for it — the same account the "By …" line names, which lets the
-/// header say whose sound this is at a glance and gives a second way into
-/// that profile. Bundled and locally imported sounds have no account behind
-/// them ([_SoundHeaderState._profileCreditPubkey] returns null there) and
-/// keep the note glyph.
-class _SoundCover extends StatelessWidget {
-  const _SoundCover({
-    required this.pubkey,
-    required this.name,
-    this.pictureUrl,
-  });
-
-  static const double _size = 48;
-
-  /// Pubkey of the credited creator.
-  final String pubkey;
-  final String name;
-  final String? pictureUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return UserAvatar(
-      size: _size,
-      imageUrl: pictureUrl,
-      name: name,
-      placeholderSeed: pubkey,
-      onTap: () => context.pushOtherProfile(pubkey),
-      semanticLabel: context.l10n.profileChipTapHint(name),
-    );
-  }
-}
-
-/// Note glyph shown when no account backs the sound.
-///
-/// Shares [UserAvatar]'s corner geometry so the header's leading tile keeps
-/// the same silhouette whether it resolves to an avatar or to this.
-class _SoundCoverFallback extends StatelessWidget {
-  const _SoundCoverFallback();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: _SoundCover._size,
-      height: _SoundCover._size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: VineTheme.vineGreen.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(
-          UserAvatar.cornerRadiusForSize(_SoundCover._size),
-        ),
-      ),
-      child: const DivineIcon(
-        icon: DivineIconName.musicNote,
-        color: VineTheme.vineGreen,
-        size: 28,
-      ),
-    );
-  }
-}
-
-/// Displays a profile-backed creator credit with optional license/source text.
-class _ProfileAttributionInfo extends StatelessWidget {
-  const _ProfileAttributionInfo({
-    required this.text,
-    required this.pubkey,
-    required this.semanticsIdentifier,
+/// The licence the sound is shared under, whether it was changed from the
+/// recording, and a link to its source, as one line under the credit.
+class _CreditDetails extends StatelessWidget {
+  const _CreditDetails({
+    required this.isEdited,
     this.license,
     this.licenseUrl,
     this.sourceUrl,
-    this.isEdited = false,
   });
 
-  final String text;
-  final String pubkey;
-  final String semanticsIdentifier;
   final String? license;
-
-  /// See [_AttributionInfo.isEdited].
-  final bool isEdited;
 
   /// Makes [license] a link to the licence, whose text or link CC BY 4.0
   /// §3(a)(1)(C) asks a credit to include.
   final String? licenseUrl;
-  final String? sourceUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
-        children: [
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: _ProfileCreditLink(
-              text: text,
-              pubkey: pubkey,
-              semanticsIdentifier: semanticsIdentifier,
-            ),
-          ),
-          if (license case final license?)
-            if (licenseUrl case final licenseUrl?) ...[
-              const TextSpan(text: ' · '),
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: _ExternalLink(text: license, url: licenseUrl),
-              ),
-            ] else
-              TextSpan(text: ' · $license'),
-          if (isEdited) TextSpan(text: ' · ${context.l10n.soundCreditEdited}'),
-          if (sourceUrl != null) ...[
-            const TextSpan(text: ' · '),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: _ExternalLink(
-                text: context.l10n.soundViewSource,
-                url: sourceUrl!,
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileCreditLink extends StatelessWidget {
-  const _ProfileCreditLink({
-    required this.text,
-    required this.pubkey,
-    required this.semanticsIdentifier,
-  });
-
-  final String text;
-  final String pubkey;
-  final String semanticsIdentifier;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      identifier: semanticsIdentifier,
-      button: true,
-      label: context.l10n.profileChipTapHint(text),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.pushOtherProfile(pubkey),
-        child: Text(
-          text,
-          style: VineTheme.bodySmallFont(
-            color: context.vineColors.secondaryText,
-          ).copyWith(decoration: TextDecoration.underline),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
-    );
-  }
-}
-
-/// Displays artist name, license, and optional "View on Freesound" link.
-class _AttributionInfo extends StatelessWidget {
-  const _AttributionInfo({
-    required this.artistName,
-    this.license,
-    this.licenseUrl,
-    this.sourceUrl,
-    this.isEdited = false,
-  });
-
-  final String artistName;
-  final String? license;
 
   /// Whether to say the sound was changed from the original recording, as
   /// CC BY 4.0 §3(a)(1)(B) asks of whoever shares a changed copy.
   final bool isEdited;
 
-  /// Makes [license] a link to the licence, whose text or link CC BY 4.0
-  /// §3(a)(1)(C) asks a credit to include.
-  final String? licenseUrl;
   final String? sourceUrl;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final license = this.license;
+    final licenseUrl = this.licenseUrl;
+    final sourceUrl = this.sourceUrl;
+    final parts = <InlineSpan>[
+      if (license != null)
+        if (licenseUrl != null)
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: _ExternalLink(text: license, url: licenseUrl),
+          )
+        else
+          TextSpan(text: license),
+      if (isEdited) TextSpan(text: l10n.soundCreditEdited),
+      if (sourceUrl != null)
+        WidgetSpan(
+          alignment: PlaceholderAlignment.baseline,
+          baseline: TextBaseline.alphabetic,
+          child: _ExternalLink(text: l10n.soundViewSource, url: sourceUrl),
+        ),
+    ];
     return Text.rich(
       TextSpan(
-        style: VineTheme.bodySmallFont(color: context.vineColors.secondaryText),
+        style: VineTheme.bodyMediumFont(
+          color: context.vineColors.onSurfaceVariant,
+        ),
         children: [
-          TextSpan(text: context.l10n.soundCreatorBy(artistName)),
-          if (license case final license?)
-            if (licenseUrl case final licenseUrl?) ...[
-              const TextSpan(text: ' · '),
-              WidgetSpan(
-                alignment: PlaceholderAlignment.baseline,
-                baseline: TextBaseline.alphabetic,
-                child: _ExternalLink(text: license, url: licenseUrl),
-              ),
-            ] else
-              TextSpan(text: ' · $license'),
-          if (isEdited) TextSpan(text: ' · ${context.l10n.soundCreditEdited}'),
-          if (sourceUrl != null) ...[
-            const TextSpan(text: ' · '),
-            WidgetSpan(
-              alignment: PlaceholderAlignment.baseline,
-              baseline: TextBaseline.alphabetic,
-              child: _ExternalLink(
-                text: context.l10n.soundViewSource,
-                url: sourceUrl!,
-              ),
-            ),
+          for (final (index, part) in parts.indexed) ...[
+            if (index > 0) const TextSpan(text: ' · '),
+            part,
           ],
         ],
       ),
@@ -1026,10 +820,11 @@ class _ExternalLink extends StatelessWidget {
       button: true,
       child: DivineTextLink(
         text: text,
-        style: VineTheme.bodySmallFont(color: context.vineColors.link).copyWith(
-          decoration: TextDecoration.underline,
-          decorationColor: context.vineColors.link,
-        ),
+        style: VineTheme.bodyMediumFont(color: context.vineColors.link)
+            .copyWith(
+              decoration: TextDecoration.underline,
+              decorationColor: context.vineColors.link,
+            ),
         onTap: () async {
           final uri = Uri.parse(url);
           if (await canLaunchUrl(uri)) {
@@ -1041,72 +836,70 @@ class _ExternalLink extends StatelessWidget {
   }
 }
 
-/// Sliver grid showing the single source video for an original sound.
-class _SourceVideoGrid extends StatelessWidget {
-  const _SourceVideoGrid({required this.video, required this.onVideoTap});
+/// The videos on the rounded panel, below [headerSlivers], with
+/// [placeholder] on the panel while there are none to show.
+///
+/// The grid a list page uses: edge to edge, two columns on a phone, and each
+/// tile in its own video's shape.
+class _SoundVideoGrid extends StatelessWidget {
+  const _SoundVideoGrid({
+    required this.videos,
+    required this.headerSlivers,
+    required this.onVideoTap,
+    this.placeholder,
+  });
 
-  final VideoEvent video;
-  final void Function(String videoId, int index, List<VideoEvent> videos)
-  onVideoTap;
+  final List<VideoEvent> videos;
+  final List<Widget> headerSlivers;
+  final void Function(List<VideoEvent> videos, int index) onVideoTap;
+  final Widget? placeholder;
 
   @override
   Widget build(BuildContext context) {
-    final videosList = [video];
-    return SliverPadding(
-      padding: const EdgeInsets.all(2),
-      sliver: SliverGrid(
-        gridDelegate: AdaptiveGridDelegate(
-          layout: context.adaptiveLayout,
-          compactColumns: 3,
-          crossAxisSpacing: 2,
-          mainAxisSpacing: 2,
-        ),
-        delegate: SliverChildBuilderDelegate((context, index) {
-          return _VideoGridTile(
-            video: video,
-            onTap: () => onVideoTap(video.id, 0, videosList),
-          );
-        }, childCount: 1),
+    final placeholder = this.placeholder;
+    return ComposableVideoGrid(
+      videos: videos,
+      useMasonryLayout: true,
+      // The last row stays clear of the home indicator.
+      padding: EdgeInsets.only(
+        bottom: 4 + MediaQuery.paddingOf(context).bottom,
       ),
+      backgroundColor: context.vineColors.surfaceContainerHigh,
+      headerSlivers: headerSlivers,
+      onVideoTap: (videos, index, _) => onVideoTap(videos, index),
+      emptyBuilder: placeholder == null ? null : () => placeholder,
     );
   }
 }
 
-/// Sliver grid of videos using the specified sound.
+/// Grid of the videos that use the sound published as [audioEventId].
 class _VideosGrid extends ConsumerWidget {
-  const _VideosGrid({required this.audioEventId, required this.onVideoTap});
+  const _VideosGrid({
+    required this.audioEventId,
+    required this.headerSlivers,
+    required this.onVideoTap,
+  });
 
   final String audioEventId;
-  final void Function(String videoId, int index, List<VideoEvent> videos)
-  onVideoTap;
+  final List<Widget> headerSlivers;
+  final void Function(List<VideoEvent> videos, int index) onVideoTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final videosAsync = ref.watch(videosUsingSoundProvider(audioEventId));
-
-    return videosAsync.when(
-      data: (videoIds) {
-        if (videoIds.isEmpty) {
-          return _VideosEmptyState(
-            title: context.l10n.soundNoVideosYet,
-            message: context.l10n.soundBeFirstToUse,
-          );
-        }
-
-        return _VideosGridContent(videoIds: videoIds, onVideoTap: onVideoTap);
-      },
-      loading: () => const _PlaceholderLayout(
-        children: [BrandedLoadingIndicator(size: 60)],
-      ),
-      error: (error, stack) => _VideosErrorState(
-        onRetry: () => ref.invalidate(videosUsingSoundProvider(audioEventId)),
-      ),
+    // One widget for every state of the query, so the scroll view and the
+    // header slivers inside it — the saved sound editor's fields among them —
+    // keep their state when the ids arrive.
+    return _VideosGridContent(
+      audioEventId: audioEventId,
+      videoIds: ref.watch(videosUsingSoundProvider(audioEventId)),
+      headerSlivers: headerSlivers,
+      onVideoTap: onVideoTap,
     );
   }
 }
 
-/// Sliver centering placeholder content in whatever viewport is left below
-/// the header, growing past it — and scrolling — when the content is taller.
+/// Placeholder content centred in whatever is left of the panel below the
+/// header, growing past it — and scrolling — when the content is taller.
 class _PlaceholderLayout extends StatelessWidget {
   const _PlaceholderLayout({required this.children});
 
@@ -1114,14 +907,23 @@ class _PlaceholderLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverFillRemaining(
-      hasScrollBody: false,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisSize: MainAxisSize.min, children: children),
-        ),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
       ),
+    );
+  }
+}
+
+/// Placeholder shown while the videos for a sound load.
+class _VideosLoadingState extends StatelessWidget {
+  const _VideosLoadingState();
+
+  @override
+  Widget build(BuildContext context) {
+    return const _PlaceholderLayout(
+      children: [BrandedLoadingIndicator(size: 60)],
     );
   }
 }
@@ -1198,47 +1000,57 @@ class _VideosErrorState extends StatelessWidget {
   }
 }
 
-/// Content widget that fetches and displays video events in a grid.
+/// The grid for the ids [videoIds] resolves to, fetching each video before
+/// showing it, with a placeholder on the panel while they load, when there
+/// are none, and when the query failed.
 class _VideosGridContent extends ConsumerStatefulWidget {
-  const _VideosGridContent({required this.videoIds, required this.onVideoTap});
+  const _VideosGridContent({
+    required this.audioEventId,
+    required this.videoIds,
+    required this.headerSlivers,
+    required this.onVideoTap,
+  });
 
-  final List<String> videoIds;
-  final void Function(String videoId, int index, List<VideoEvent> videos)
-  onVideoTap;
+  final String audioEventId;
+  final AsyncValue<List<String>> videoIds;
+  final List<Widget> headerSlivers;
+  final void Function(List<VideoEvent> videos, int index) onVideoTap;
 
   @override
   ConsumerState<_VideosGridContent> createState() => _VideosGridContentState();
 }
 
 class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
+  /// The answer [_videoEvents] was fetched for; a new one fetches again.
+  List<String>? _fetchedIds;
   Map<String, VideoEvent?> _videoEvents = {};
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
+    _fetchNewIds();
+  }
+
+  @override
+  void didUpdateWidget(_VideosGridContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _fetchNewIds();
+  }
+
+  void _fetchNewIds() {
+    final ids = widget.videoIds.value;
+    if (ids == null || ids.isEmpty || identical(ids, _fetchedIds)) return;
+    _fetchedIds = ids;
     runDetached(
-      _fetchVideoEvents(),
+      _fetchVideoEvents(ids),
       'load sound videos',
       logName: 'VideosGridContent',
       category: LogCategory.ui,
     );
   }
 
-  @override
-  void didUpdateWidget(_VideosGridContent oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.videoIds != oldWidget.videoIds) {
-      runDetached(
-        _fetchVideoEvents(),
-        'refresh sound videos',
-        logName: 'VideosGridContent',
-        category: LogCategory.ui,
-      );
-    }
-  }
-
-  Future<void> _fetchVideoEvents() async {
+  Future<void> _fetchVideoEvents(List<String> ids) async {
     setState(() {
       _isLoading = true;
     });
@@ -1247,7 +1059,7 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
     final nostrService = ref.read(nostrServiceProvider);
     final events = <String, VideoEvent?>{};
 
-    for (final videoId in widget.videoIds) {
+    for (final videoId in ids) {
       // First try to get from cache
       var video = videoEventService.getVideoById(videoId);
 
@@ -1274,148 +1086,68 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
       events[videoId] = video;
     }
 
-    if (mounted) {
-      setState(() {
-        _videoEvents = events;
-        _isLoading = false;
-      });
-      ref
-          .read(screenAnalyticsServiceProvider)
-          .markDataLoaded(
-            PageLoadObserver.screenNameOf(context),
-            dataMetrics: {'video_count': events.length},
-          );
-    }
+    // A newer answer started its own fetch, which owns the grid now.
+    if (!mounted || !identical(ids, _fetchedIds)) return;
+    setState(() {
+      _videoEvents = events;
+      _isLoading = false;
+    });
+    ref
+        .read(screenAnalyticsServiceProvider)
+        .markDataLoaded(
+          PageLoadObserver.screenNameOf(context),
+          dataMetrics: {'video_count': events.length},
+        );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    ref.watch(divineHostFilterVersionProvider);
-    ref.watch(contentFilterVersionProvider);
-    // Re-filter the grid when a block/mute arrives so a newly blocked author's
-    // videos disappear without leaving the screen (#4782 residual leak).
-    ref.watch(blocklistVersionProvider);
+  /// The fetched videos for [ids] still allowed on screen, in their order.
+  List<VideoEvent> _visibleVideos(List<String> ids) {
     final videoEventService = ref.read(videoEventServiceProvider);
-    if (_isLoading) {
-      return const _PlaceholderLayout(
-        children: [BrandedLoadingIndicator(size: 60)],
-      );
+    return [
+      for (final id in ids) ?_videoEvents[id],
+    ].where((video) => !videoEventService.shouldHideVideo(video)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final videoIds = widget.videoIds;
+    if (videoIds.value case final ids? when ids.isNotEmpty) {
+      ref.watch(divineHostFilterVersionProvider);
+      ref.watch(contentFilterVersionProvider);
+      // Re-filter the grid when a block/mute arrives so a newly blocked
+      // author's videos disappear without leaving the screen (#4782 residual
+      // leak).
+      ref.watch(blocklistVersionProvider);
     }
-
-    final validVideos = widget.videoIds.where((id) {
-      final video = _videoEvents[id];
-      return video != null && !videoEventService.shouldHideVideo(video);
-    }).toList();
-
-    if (validVideos.isEmpty) {
-      return _VideosEmptyState(
-        title: context.l10n.soundVideosUnavailable,
-        message: context.l10n.soundCouldNotLoadDetails,
-      );
-    }
-
-    // Build list of valid video events in order
-    final videosList = validVideos.map((id) => _videoEvents[id]!).toList();
-
-    return SliverPadding(
-      padding: const EdgeInsets.all(2),
-      sliver: SliverGrid(
-        gridDelegate: AdaptiveGridDelegate(
-          layout: context.adaptiveLayout,
-          compactColumns: 3,
-          crossAxisSpacing: 2,
-          mainAxisSpacing: 2,
+    final fetched = videoIds.hasError || _isLoading ? null : videoIds.value;
+    return _SoundVideoGrid(
+      videos: fetched != null && identical(fetched, _fetchedIds)
+          ? _visibleVideos(fetched)
+          : const [],
+      headerSlivers: widget.headerSlivers,
+      onVideoTap: widget.onVideoTap,
+      placeholder: videoIds.when(
+        loading: () => const _VideosLoadingState(),
+        error: (_, _) => _VideosErrorState(
+          onRetry: () =>
+              ref.invalidate(videosUsingSoundProvider(widget.audioEventId)),
         ),
-        delegate: SliverChildBuilderDelegate((context, index) {
-          final video = videosList[index];
-          return _VideoGridTile(
-            video: video,
-            onTap: () => widget.onVideoTap(video.id, index, videosList),
+        data: (ids) {
+          if (ids.isEmpty) {
+            return _VideosEmptyState(
+              title: l10n.soundNoVideosYet,
+              message: l10n.soundBeFirstToUse,
+            );
+          }
+          if (_isLoading || !identical(ids, _fetchedIds)) {
+            return const _VideosLoadingState();
+          }
+          return _VideosEmptyState(
+            title: l10n.soundVideosUnavailable,
+            message: l10n.soundCouldNotLoadDetails,
           );
-        }, childCount: videosList.length),
-      ),
-    );
-  }
-}
-
-/// Individual video tile in the grid.
-class _VideoGridTile extends StatelessWidget {
-  const _VideoGridTile({required this.video, required this.onTap});
-
-  final VideoEvent video;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.vineColors.card,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: _VideoThumbnail(thumbnailUrl: video.thumbnailUrl),
-              ),
-            ),
-            Center(
-              child: DivineIcon(
-                icon: DivineIconName.playCircleFill,
-                color: context.vineColors.onSurfaceVariant,
-                size: 32,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Video thumbnail with loading and error states.
-class _VideoThumbnail extends StatelessWidget {
-  const _VideoThumbnail({required this.thumbnailUrl});
-
-  final String? thumbnailUrl;
-
-  @override
-  Widget build(BuildContext context) {
-    if (thumbnailUrl != null && thumbnailUrl!.isNotEmpty) {
-      return VineCachedImage(
-        imageUrl: thumbnailUrl!,
-        placeholder: (context, url) => const _ThumbnailPlaceholder(),
-        errorWidget: (context, url, error) => const _ThumbnailPlaceholder(),
-      );
-    }
-    return const _ThumbnailPlaceholder();
-  }
-}
-
-/// Gradient placeholder for thumbnails.
-class _ThumbnailPlaceholder extends StatelessWidget {
-  const _ThumbnailPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(4),
-        gradient: LinearGradient(
-          colors: [
-            VineTheme.vineGreen.withValues(alpha: 0.3),
-            VineTheme.info.withValues(alpha: 0.3),
-          ],
-        ),
-      ),
-      child: Center(
-        child: DivineIcon(
-          icon: DivineIconName.playCircle,
-          color: context.vineColors.primaryText,
-        ),
+        },
       ),
     );
   }

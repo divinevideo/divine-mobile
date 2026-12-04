@@ -15,6 +15,7 @@ import 'package:openvine/blocs/saved_sounds/saved_sound_media_probe.dart';
 import 'package:openvine/blocs/saved_sounds/saved_sounds_scope.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
@@ -24,6 +25,7 @@ import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -139,7 +141,7 @@ Widget createTestWidget({
   return ProviderScope(
     overrides: [
       authServiceProvider.overrideWithValue(mockAuth),
-      ..._testAudioReuseOverrides(),
+      ..._screenTestOverrides(),
       ...?overrides,
     ],
     child: MaterialApp(
@@ -158,8 +160,29 @@ Widget createTestWidget({
 Finder _divineIcon(DivineIconName name) =>
     find.byWidgetPredicate((w) => w is DivineIcon && w.icon == name);
 
-List<Override> _testAudioReuseOverrides() {
+/// The rounded panel the actions and videos sit on, found above [child].
+Finder _roundedPanelAround(Finder child) => find.ancestor(
+  of: child,
+  matching: find.byWidgetPredicate(
+    (widget) =>
+        widget is DecoratedBox &&
+        widget.decoration is BoxDecoration &&
+        (widget.decoration as BoxDecoration).borderRadius ==
+            const BorderRadius.vertical(
+              top: Radius.circular(VineTheme.shellInnerCornerRadius),
+            ),
+  ),
+);
+
+/// Reuse terms read from the sound itself, no vanished accounts, and no
+/// subscribed-list cache: the credit bylines would otherwise open the local
+/// database, and the video grid the relay client.
+List<Override> _screenTestOverrides() {
   return [
+    vanishedProfilePubkeysProvider.overrideWith(
+      (ref) => Stream.value(const <String>{}),
+    ),
+    subscribedListVideoCacheProvider.overrideWithValue(null),
     audioReuseConsentProvider.overrideWith(
       (ref, sound) async => sound.allowsReuse,
     ),
@@ -285,27 +308,49 @@ void main() {
     });
 
     group('Widget Structure', () {
-      testWidgets('renders with correct title in AppBar', (tester) async {
-        final testSound = createTestAudioEvent(id: 'sound1');
-
-        await tester.pumpWidget(
-          createTestWidget(
-            child: SoundDetailScreen(sound: testSound),
-            overrides: [
-              soundUsageCountProvider(
-                testSound.id,
-              ).overrideWith((ref) => Future.value(0)),
-              videosUsingSoundProvider(
-                testSound.id,
-              ).overrideWith((ref) => Future.value(<String>[])),
-              audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
-            ],
-          ),
+      testWidgets('heads the page with the sound title, not the app bar', (
+        tester,
+      ) async {
+        final testSound = createTestAudioEvent(
+          id: 'sound1',
+          title: 'Awesome Beat',
         );
+        final handle = tester.ensureSemantics();
+        try {
+          await tester.pumpWidget(
+            createTestWidget(
+              child: SoundDetailScreen(sound: testSound),
+              overrides: [
+                soundUsageCountProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(0)),
+                videosUsingSoundProvider(
+                  testSound.id,
+                ).overrideWith((ref) => Future.value(<String>[])),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+            ),
+          );
 
-        await tester.pump();
+          await tester.pump();
 
-        expect(find.text('Sound'), findsOneWidget);
+          final appBar = find.byType(DiVineAppBar);
+          expect(
+            find.descendant(of: appBar, matching: find.byType(Text)),
+            findsNothing,
+          );
+          expect(
+            tester
+                .getSemantics(find.text('Awesome Beat'))
+                .flagsCollection
+                .isHeader,
+            isTrue,
+          );
+        } finally {
+          handle.dispose();
+        }
       });
 
       testWidgets('has back button in AppBar', (tester) async {
@@ -331,7 +376,7 @@ void main() {
         expect(find.byType(DivineAppBarIconButton), findsOneWidget);
       });
 
-      testWidgets('has dark background', (tester) async {
+      testWidgets('paints the page on the nav surface', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -351,8 +396,10 @@ void main() {
 
         await tester.pump();
 
+        // The app bar and hero share the nav surface; the videos sit on the
+        // darker panel below, as on the list and series pages.
         final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-        expect(scaffold.backgroundColor, equals(Colors.black));
+        expect(scaffold.backgroundColor, equals(VineTheme.darkColors.nav));
       });
 
       testWidgets('displays sound title', (tester) async {
@@ -535,7 +582,9 @@ void main() {
         expect(find.textContaining('2:05'), findsOneWidget);
       });
 
-      testWidgets('uses the credited creator avatar as cover', (tester) async {
+      testWidgets('shows the credited creator avatar in the byline', (
+        tester,
+      ) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -555,15 +604,19 @@ void main() {
 
         await tester.pump();
 
-        // A sound has no artwork of its own, so the account it credits is
-        // what the cover identifies — same pubkey the "By …" line names.
-        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        final avatar = tester.widget<UserAvatar>(
+          find.descendant(
+            of: find.byType(ListAuthorByline),
+            matching: find.byType(UserAvatar),
+          ),
+        );
         expect(avatar.placeholderSeed, equals(testSound.pubkey));
-        expect(_divineIcon(DivineIconName.musicNote), findsNothing);
+        expect(avatar.size, equals(kListAuthorAvatarSize));
       });
 
-      testWidgets('falls back to the note glyph when no account backs the '
-          'sound', (tester) async {
+      testWidgets('shows no avatar when no account backs the sound', (
+        tester,
+      ) async {
         final testSound = AudioEvent.fromLocalImport(
           id: '${AudioEvent.localImportMarker}_sound1',
           filePath: '/tmp/sound.m4a',
@@ -589,13 +642,8 @@ void main() {
 
         await tester.pump();
 
-        final note = _divineIcon(DivineIconName.musicNote);
-        expect(note, findsOneWidget);
+        expect(find.text('Imported loop'), findsOneWidget);
         expect(find.byType(UserAvatar), findsNothing);
-        expect(
-          tester.widget<DivineIcon>(note).color,
-          equals(VineTheme.vineGreen),
-        );
       });
 
       testWidgets('keeps bundled sound artist and license attribution', (
@@ -1523,7 +1571,7 @@ void main() {
           final sharedPreferences = await SharedPreferences.getInstance();
           final container = ProviderContainer(
             overrides: [
-              ..._testAudioReuseOverrides(),
+              ..._screenTestOverrides(),
               authServiceProvider.overrideWithValue(createMockAuthService()),
               sharedPreferencesProvider.overrideWithValue(sharedPreferences),
               soundUsageCountProvider(
@@ -1587,7 +1635,7 @@ void main() {
               mediaProbe: _NoopSavedSoundMediaProbe(),
               child: ProviderScope(
                 overrides: [
-                  ..._testAudioReuseOverrides(),
+                  ..._screenTestOverrides(),
                   authServiceProvider.overrideWithValue(
                     createMockAuthService(),
                   ),
@@ -1647,7 +1695,7 @@ void main() {
               mediaProbe: _NoopSavedSoundMediaProbe(),
               child: ProviderScope(
                 overrides: [
-                  ..._testAudioReuseOverrides(),
+                  ..._screenTestOverrides(),
                   authServiceProvider.overrideWithValue(
                     createMockAuthService(),
                   ),
@@ -1735,7 +1783,7 @@ void main() {
               mediaProbe: _NoopSavedSoundMediaProbe(),
               child: ProviderScope(
                 overrides: [
-                  ..._testAudioReuseOverrides(),
+                  ..._screenTestOverrides(),
                   authServiceProvider.overrideWithValue(
                     createMockAuthService(),
                   ),
@@ -1793,7 +1841,7 @@ void main() {
             mediaProbe: _NoopSavedSoundMediaProbe(),
             child: ProviderScope(
               overrides: [
-                ..._testAudioReuseOverrides(),
+                ..._screenTestOverrides(),
                 authServiceProvider.overrideWithValue(createMockAuthService()),
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 soundUsageCountProvider(
@@ -1838,7 +1886,7 @@ void main() {
     });
 
     group('Videos Grid', () {
-      testWidgets('shows videos section header', (tester) async {
+      testWidgets('labels no grid of videos using the sound', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
@@ -1858,26 +1906,50 @@ void main() {
 
         await tester.pump();
 
-        expect(find.text('Videos using this sound'), findsOneWidget);
+        final panelTexts = tester
+            .widgetList<Text>(
+              find.descendant(
+                of: _roundedPanelAround(find.text('Preview')),
+                matching: find.byType(Text),
+              ),
+            )
+            .map((text) => text.data);
+        expect(panelTexts, equals(['Preview', 'Use Sound']));
       });
 
-      // The header is a PinnedHeaderSliver, which derives its geometry from
-      // the child it measures. A SliverPersistentHeaderDelegate instead has
-      // to declare an extent up front, and one that disagrees with what the
-      // child renders either clips the label (too small) or makes
-      // layoutExtent exceed paintExtent (too large) — the sliver then fails
-      // layout, leaves its geometry null, and paint surfaces it as a null
-      // check against the CustomScrollView. So assert both halves: the box
-      // is exactly as tall as its content asks for, at two text scales.
-      Future<({double laidOut, double needed})> pumpSectionHeader(
-        WidgetTester tester, {
-        required TextScaler textScaler,
-      }) async {
+      testWidgets('labels the source video grid', (tester) async {
+        final video = createTestVideoEvent(id: 'video1');
+        final testSound = AudioEvent.fromVideoOriginalSound(video);
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        await tester.pumpWidget(
+          createTestWidget(
+            child: SoundDetailScreen(sound: testSound, sourceVideo: video),
+            overrides: [
+              soundUsageCountProvider(
+                testSound.id,
+              ).overrideWith((ref) => Future.value(0)),
+              videosUsingSoundProvider(
+                testSound.id,
+              ).overrideWith((ref) => Future.value(<String>[])),
+              audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
+            ],
+          ),
+        );
+
+        await tester.pump();
+
+        expect(
+          _roundedPanelAround(find.text(l10n.soundSourceVideo)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('puts Preview before Use Sound', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
         await tester.pumpWidget(
           createTestWidget(
-            textScaler: textScaler,
             child: SoundDetailScreen(sound: testSound),
             overrides: [
               soundUsageCountProvider(
@@ -1893,50 +1965,44 @@ void main() {
 
         await tester.pump();
 
-        // Innermost Padding above the title is the header's own padding.
-        final box = tester.renderObject<RenderBox>(
-          find
-              .ancestor(
-                of: find.text('Videos using this sound'),
-                matching: find.byType(Padding),
-              )
-              .first,
+        expect(
+          tester.getCenter(find.text('Preview')).dx,
+          lessThan(tester.getCenter(find.text('Use Sound')).dx),
         );
-        return (
-          laidOut: box.size.height,
-          needed: box.getMaxIntrinsicHeight(box.size.width),
-        );
-      }
-
-      testWidgets('pinned section header is exactly as tall as its label', (
-        tester,
-      ) async {
-        final size = await pumpSectionHeader(
-          tester,
-          textScaler: TextScaler.noScaling,
-        );
-
-        // 52 = 16px padding either side of a 20px line box (titleSmallFont
-        // is 14/20). Asserting the concrete number is the half that can fail
-        // if the divine_ui type token moves.
-        expect(size.needed, equals(52));
-        expect(size.laidOut, equals(52));
       });
 
-      testWidgets('pinned section header grows with the text scale rather '
-          'than clipping its label', (tester) async {
-        final size = await pumpSectionHeader(
-          tester,
-          textScaler: const TextScaler.linear(2),
+      testWidgets('puts the actions on the rounded panel', (tester) async {
+        final testSound = createTestAudioEvent(id: 'sound1');
+
+        await tester.pumpWidget(
+          createTestWidget(
+            child: SoundDetailScreen(sound: testSound),
+            overrides: [
+              soundUsageCountProvider(
+                testSound.id,
+              ).overrideWith((ref) => Future.value(0)),
+              videosUsingSoundProvider(
+                testSound.id,
+              ).overrideWith((ref) => Future.value(<String>[])),
+              audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
+            ],
+          ),
         );
 
-        // Only the line box scales; the two paddings do not. 32 + 40.
-        expect(size.needed, equals(72));
-        expect(size.laidOut, equals(72));
+        await tester.pump();
+
+        final panel = _roundedPanelAround(find.text('Preview'));
+        expect(panel, findsOneWidget);
+        expect(_roundedPanelAround(find.text('Use Sound')), findsOneWidget);
+        expect(
+          (tester.widget<DecoratedBox>(panel).decoration as BoxDecoration)
+              .color,
+          equals(VineTheme.darkColors.surfaceContainerHigh),
+        );
+        expect(_roundedPanelAround(find.text(testSound.title!)), findsNothing);
       });
 
-      testWidgets('section header stays pinned while the sound header scrolls '
-          'away', (tester) async {
+      testWidgets('scrolls the hero away with the videos', (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 480));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -1963,70 +2029,20 @@ void main() {
         await tester.pumpAndSettle();
 
         final titleBefore = tester.getTopLeft(find.text('Awesome Beat')).dy;
-        final headerBefore = tester
-            .getTopLeft(find.text('Videos using this sound'))
-            .dy;
+        final actionsBefore = tester.getTopLeft(find.text('Preview')).dy;
 
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
         await tester.pump();
 
-        // The sound header is chrome now, not a fixed pane above the grid: it
-        // leaves the viewport entirely and hands its height back.
+        // One scroll view for the whole page: the hero is not a fixed pane
+        // that would squeeze the videos on a short screen.
         expect(
           tester.getTopLeft(find.text('Awesome Beat')).dy,
           lessThan(titleBefore),
         );
-        // The section header rides up with it but stops at the top instead of
-        // scrolling past — the grid would otherwise lose its label.
-        final headerAfter = tester
-            .getTopLeft(find.text('Videos using this sound'))
-            .dy;
-        expect(headerAfter, lessThan(headerBefore));
-        expect(headerAfter, greaterThanOrEqualTo(0));
-      });
-
-      testWidgets('pinned section header paints over the grid scrolling '
-          'beneath it', (tester) async {
-        final testSound = createTestAudioEvent(id: 'sound1');
-
-        await tester.pumpWidget(
-          createTestWidget(
-            child: SoundDetailScreen(sound: testSound),
-            overrides: [
-              soundUsageCountProvider(
-                testSound.id,
-              ).overrideWith((ref) => Future.value(0)),
-              videosUsingSoundProvider(
-                testSound.id,
-              ).overrideWith((ref) => Future.value(<String>[])),
-              audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
-            ],
-          ),
-        );
-
-        await tester.pump();
-
-        // A pinned sliver keeps painting over the slivers after it while they
-        // scroll, so the label needs its own opaque ground or grid thumbnails
-        // read straight through the text.
-        final label = find.text('Videos using this sound');
-        final backgroundFinder = find
-            .ancestor(of: label, matching: find.byType(ColoredBox))
-            .first;
-        final background = tester.widget<ColoredBox>(backgroundFinder);
-        expect(background.color.a, equals(1.0));
         expect(
-          background.color,
-          equals(tester.element(label).vineColors.background),
-        );
-        // And it has to cover the label, not sit behind part of it.
-        expect(
-          tester.getRect(backgroundFinder),
-          equals(
-            tester.getRect(
-              find.ancestor(of: label, matching: find.byType(Padding)).first,
-            ),
-          ),
+          tester.getTopLeft(find.text('Preview')).dy,
+          lessThan(actionsBefore),
         );
       });
 
@@ -2061,7 +2077,6 @@ void main() {
         await tester.pump();
 
         expect(find.textContaining(l10n.soundVideoCount(7)), findsOneWidget);
-        expect(find.text('Videos using this sound'), findsOneWidget);
       });
 
       testWidgets('shows empty state when no videos', (tester) async {
@@ -2205,8 +2220,6 @@ void main() {
     });
 
     group('Theme Compliance', () {
-      // The screen's own green accent is asserted where it still lives — on
-      // the cover fallback glyph, see "falls back to the note glyph …".
       testWidgets('Use Sound button has green background', (tester) async {
         final testSound = createTestAudioEvent(id: 'sound1');
 
@@ -2253,7 +2266,7 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
-                ..._testAudioReuseOverrides(),
+                ..._screenTestOverrides(),
                 authServiceProvider.overrideWithValue(createMockAuthService()),
                 soundUsageCountProvider(
                   testSound.id,
@@ -2313,7 +2326,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              ..._testAudioReuseOverrides(),
+              ..._screenTestOverrides(),
               authServiceProvider.overrideWithValue(createMockAuthService()),
               userProfileReactiveProvider(creatorPubkey).overrideWith((
                 ref,
@@ -2364,7 +2377,7 @@ void main() {
             mediaProbe: _NoopSavedSoundMediaProbe(),
             child: ProviderScope(
               overrides: [
-                ..._testAudioReuseOverrides(),
+                ..._screenTestOverrides(),
                 authServiceProvider.overrideWithValue(createMockAuthService()),
                 sharedPreferencesProvider.overrideWithValue(sharedPreferences),
                 soundUsageCountProvider(
@@ -2415,10 +2428,12 @@ void main() {
                 audioReuseConsentProvider(sound).overrideWith(
                   (ref) async => ++checks == 1,
                 ),
-                soundUsageCountProvider(sound.id)
-                    .overrideWith((ref) async => 0),
-                videosUsingSoundProvider(sound.id)
-                    .overrideWith((ref) async => <String>[]),
+                soundUsageCountProvider(
+                  sound.id,
+                ).overrideWith((ref) async => 0),
+                videosUsingSoundProvider(
+                  sound.id,
+                ).overrideWith((ref) async => <String>[]),
                 audioPlaybackServiceProvider.overrideWithValue(
                   mockAudioService,
                 ),
@@ -2443,7 +2458,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              ..._testAudioReuseOverrides(),
+              ..._screenTestOverrides(),
               authServiceProvider.overrideWithValue(createMockAuthService()),
               soundUsageCountProvider(
                 testSound.id,

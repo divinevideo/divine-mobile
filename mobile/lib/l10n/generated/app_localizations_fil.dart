@@ -5980,10 +5980,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get soundOriginalSound => 'Original na sound';
 
   @override
-  String get soundVideosUsingThisSound =>
-      'Mga video na gumagamit ng sound na ito';
-
-  @override
   String get soundSourceVideo => 'Pinagmulang video';
 
   @override

@@ -1,5 +1,5 @@
-// ABOUTME: Widget tests for the "by {author}" byline under a list's title
-// ABOUTME: Covers the link-styled name, its fallback, semantics and the tap
+// ABOUTME: Widget tests for the "by {author}" byline under a list's or sound's
+// ABOUTME: title: the link-styled name, its fallbacks, semantics and the tap
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +28,8 @@ UserProfile _profile({String? picture}) => UserProfile(
 Future<void> _pump(
   WidgetTester tester, {
   VoidCallback? onTap,
+  String? name,
+  String Function(String name)? bylineFor,
   List<Override> overrides = const [],
 }) async {
   await tester.pumpWidget(
@@ -37,7 +39,12 @@ Future<void> _pump(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: ListAuthorByline(authorPubkey: _author, onTap: onTap ?? () {}),
+          body: ListAuthorByline(
+            authorPubkey: _author,
+            onTap: onTap ?? () {},
+            name: name,
+            bylineFor: bylineFor,
+          ),
         ),
       ),
     ),
@@ -162,6 +169,34 @@ void main() {
         );
 
         _spanWith(tester, l10n.profileDeletedAccountName);
+        expect(
+          find.textContaining('Mackardigan', findRichText: true),
+          findsNothing,
+        );
+      });
+
+      testWidgets('a given name in a given byline, such as a sound credit', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          name: 'Alice Beats',
+          bylineFor: l10n.soundCreatorBy,
+          overrides: [
+            userProfileReactiveProvider(
+              _author,
+            ).overrideWith((ref) => Stream.value(_profile())),
+          ],
+        );
+
+        expect(
+          _spanWith(tester, 'Alice Beats').style?.decoration,
+          TextDecoration.underline,
+        );
+        expect(
+          find.text(l10n.soundCreatorBy('Alice Beats'), findRichText: true),
+          findsOneWidget,
+        );
         expect(
           find.textContaining('Mackardigan', findRichText: true),
           findsNothing,

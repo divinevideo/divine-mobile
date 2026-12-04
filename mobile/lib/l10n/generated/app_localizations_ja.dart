@@ -5601,9 +5601,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get soundOriginalSound => 'オリジナルサウンド';
 
   @override
-  String get soundVideosUsingThisSound => 'このサウンドを使ってる動画';
-
-  @override
   String get soundSourceVideo => '元動画';
 
   @override

@@ -6032,9 +6032,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get soundOriginalSound => 'Son original';
 
   @override
-  String get soundVideosUsingThisSound => 'Vidéos utilisant ce son';
-
-  @override
   String get soundSourceVideo => 'Vidéo source';
 
   @override

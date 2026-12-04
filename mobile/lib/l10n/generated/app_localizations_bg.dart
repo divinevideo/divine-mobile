@@ -6001,9 +6001,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get soundOriginalSound => 'Оригинален звук';
 
   @override
-  String get soundVideosUsingThisSound => 'Видеоклипове, използващи този звук';
-
-  @override
   String get soundSourceVideo => 'Източник на видео';
 
   @override

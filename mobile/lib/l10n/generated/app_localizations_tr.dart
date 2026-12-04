@@ -5884,9 +5884,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get soundOriginalSound => 'Orijinal ses';
 
   @override
-  String get soundVideosUsingThisSound => 'Bu sesi kullanan videolar';
-
-  @override
   String get soundSourceVideo => 'Kaynak video';
 
   @override

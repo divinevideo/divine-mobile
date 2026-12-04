@@ -6005,9 +6005,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get soundOriginalSound => 'Sonido original';
 
   @override
-  String get soundVideosUsingThisSound => 'Videos que usan este sonido';
-
-  @override
   String get soundSourceVideo => 'Video de origen';
 
   @override

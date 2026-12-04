@@ -5933,9 +5933,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get soundOriginalSound => 'الصوت الأصلي';
 
   @override
-  String get soundVideosUsingThisSound => 'مقاطع الفيديو التي تستخدم هذا الصوت';
-
-  @override
   String get soundSourceVideo => 'فيديو المصدر';
 
   @override

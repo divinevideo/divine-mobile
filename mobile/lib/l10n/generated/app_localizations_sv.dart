@@ -5936,9 +5936,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get soundOriginalSound => 'Originalljud';
 
   @override
-  String get soundVideosUsingThisSound => 'Videor som använder det här ljudet';
-
-  @override
   String get soundSourceVideo => 'Källvideo';
 
   @override

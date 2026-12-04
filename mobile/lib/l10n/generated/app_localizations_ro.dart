@@ -6099,10 +6099,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get soundOriginalSound => 'Sunet original';
 
   @override
-  String get soundVideosUsingThisSound =>
-      'Videoclipuri care folosesc acest sunet';
-
-  @override
   String get soundSourceVideo => 'Videoclip sursă';
 
   @override

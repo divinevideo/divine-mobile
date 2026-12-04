@@ -6128,9 +6128,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get soundOriginalSound => 'అసలు ధ్వని';
 
   @override
-  String get soundVideosUsingThisSound => 'ఈ ధ్వనిని ఉపయోగించే వీడియోలు';
-
-  @override
   String get soundSourceVideo => 'మూల వీడియో';
 
   @override

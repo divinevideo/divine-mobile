@@ -5795,9 +5795,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get soundOriginalSound => 'ኦሪጅናል ድምጽ';
 
   @override
-  String get soundVideosUsingThisSound => 'ይህን ድምፅ በመጠቀም ቪዲዮዎች';
-
-  @override
   String get soundSourceVideo => 'ምንጭ ቪዲዮ';
 
   @override
