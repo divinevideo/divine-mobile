@@ -203,8 +203,8 @@ class ViewEventRetryService {
     }
   }
 
-  /// The row's stored credit, where zero is real once the session hits its
-  /// cap. A row queued before credit was stored holds only a rounded count,
+  /// The row's stored credit, sent as is: zero means the segment added no
+  /// loops. A row queued before credit was stored holds only a rounded count,
   /// so its loops are derived as they were then: from watch time, or from
   /// that count when no clip length was stored. A non-positive legacy result
   /// returns null so the publisher omits the loops tag instead of sending an
