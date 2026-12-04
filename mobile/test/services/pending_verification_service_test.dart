@@ -86,6 +86,7 @@ void main() {
     late SharedPreferences preferences;
     late SharedPreferencesStorePlatform originalStore;
     late PendingVerificationStorageQueue queue;
+    late String Function() newRecordKey;
 
     setUp(() async {
       originalStore = SharedPreferencesStorePlatform.instance;
@@ -94,10 +95,14 @@ void main() {
       storage = _MockFlutterSecureStorage();
       storedValues = <String, String>{};
       queue = PendingVerificationStorageQueue();
+      var recordNumber = 0;
+      newRecordKey = () =>
+          'pending_verification_record_${String.fromCharCode(97 + recordNumber++)}';
       service = PendingVerificationService(
         storage,
         preferences,
         storageQueue: queue,
+        newRecordKey: newRecordKey,
       );
 
       when(
@@ -129,6 +134,57 @@ void main() {
       SharedPreferences.resetStatic();
       SharedPreferencesStorePlatform.instance = originalStore;
     });
+
+    test(
+      'independent runtimes cannot overwrite a published staged record',
+      () async {
+        await service.save(
+          deviceCode: 'original',
+          verifier: 'original-verifier',
+          email: 'original@example.com',
+        );
+        final other = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+        );
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        var current = true;
+        when(
+          () => storage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((invocation) async {
+          final key = invocation.namedArguments[#key]! as String;
+          final value = invocation.namedArguments[#value]! as String;
+          if ((jsonDecode(value) as Map<String, dynamic>)['deviceCode'] ==
+              'retired') {
+            entered.complete();
+            await release.future;
+          }
+          storedValues[key] = value;
+        });
+        final lateSave = service.save(
+          deviceCode: 'retired',
+          verifier: 'retired-verifier',
+          email: 'retired@example.com',
+          isCurrentActivation: () => current,
+        );
+        await entered.future;
+        await other.save(
+          deviceCode: 'published',
+          verifier: 'published-verifier',
+          email: 'published@example.com',
+        );
+        expect((await other.load())?.deviceCode, 'published');
+        current = false;
+        release.complete();
+        await lateSave;
+        expect((await other.load())?.deviceCode, 'published');
+      },
+    );
 
     for (final clear in [false, true]) {
       for (final throwsError in [false, true]) {
@@ -275,11 +331,13 @@ void main() {
         storage,
         preferences,
         storageQueue: queue,
+        newRecordKey: newRecordKey,
       );
       final incoming = PendingVerificationService(
         storage,
         preferences,
         storageQueue: queue,
+        newRecordKey: newRecordKey,
       );
       final started = Completer<void>();
       final release = Completer<void>();
@@ -552,24 +610,26 @@ void main() {
       expect(pending!.ownerPublicKeyHex, isNull);
     });
 
-    test('successful replacements alternate the two bounded slots', () async {
-      for (final device in ['first', 'second', 'third']) {
-        await service.save(
-          deviceCode: device,
-          verifier: 'verifier',
-          email: 'test@example.com',
+    test(
+      'successful replacements use unique records and clean the old one',
+      () async {
+        for (final device in ['first', 'second', 'third']) {
+          await service.save(
+            deviceCode: device,
+            verifier: 'verifier',
+            email: 'test@example.com',
+          );
+          expect((await service.load())?.deviceCode, device);
+          expect(await service.hasPending(), isTrue);
+        }
+        expect(
+          storedValues.keys,
+          unorderedEquals([
+            'pending_verification_record_c',
+          ]),
         );
-        expect((await service.load())?.deviceCode, device);
-        expect(await service.hasPending(), isTrue);
-      }
-      expect(
-        storedValues.keys,
-        unorderedEquals([
-          'pending_verification_record_a',
-          'pending_verification_record_b',
-        ]),
-      );
-    });
+      },
+    );
 
     test(
       'retirement after publication preserves the completed record',

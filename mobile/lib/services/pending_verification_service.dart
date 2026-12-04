@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
+import 'package:uuid/uuid.dart';
 
 /// Data class representing pending email verification credentials
 class PendingVerification {
@@ -75,17 +76,22 @@ class PendingVerificationService {
     this._storage,
     this._preferences, {
     required PendingVerificationStorageQueue storageQueue,
-  }) : _storageQueue = storageQueue;
+    String Function()? newRecordKey,
+  }) : _storageQueue = storageQueue,
+       _newRecordKey =
+           newRecordKey ?? (() => '$_recordPrefix${const Uuid().v4()}');
 
   final FlutterSecureStorage _storage;
   final SharedPreferences _preferences;
   final PendingVerificationStorageQueue _storageQueue;
+  final String Function() _newRecordKey;
 
   static const _committedSlotKey = 'pending_verification_committed_slot';
   // Device-wide verification survives account-container replacement.
   static const List<String> deviceScopedPrefsKeys = [_committedSlotKey];
   static const _slotA = 'pending_verification_record_a';
   static const _slotB = 'pending_verification_record_b';
+  static const _recordPrefix = 'pending_verification_record_';
 
   static const _keyDeviceCode = 'pending_verification_device_code';
   static const _keyVerifier = 'pending_verification_verifier';
@@ -100,7 +106,8 @@ class PendingVerificationService {
   /// Save pending verification data to secure storage.
   ///
   /// Call this after successful registration when email verification is required.
-  /// Writes an inactive slot first, leaving the committed record untouched.
+  /// Writes an immutable attempt-specific record, leaving committed records
+  /// untouched even across independent web tabs with separate device queues.
   /// Publication is the synchronous preferences-cache update after the native
   /// write and the final activation check, with no suspension between them.
   /// Later retirement does not revoke a completed publication: the record must
@@ -120,9 +127,8 @@ class PendingVerificationService {
       await _preferences.reload();
       if (isCurrentActivation?.call() == false) return;
       final createdAt = DateTime.now().toIso8601String();
-      final slot = _preferences.getString(_committedSlotKey) == _slotA
-          ? _slotB
-          : _slotA;
+      final previousSlot = _preferences.getString(_committedSlotKey);
+      final slot = _newRecordKey();
       await _storage.write(
         key: slot,
         value: jsonEncode({
@@ -133,10 +139,14 @@ class PendingVerificationService {
           'ownerPublicKeyHex': ownerPublicKeyHex,
         }),
       );
-      if (isCurrentActivation?.call() == false) return;
+      if (isCurrentActivation?.call() == false) {
+        await _removeRecord(slot);
+        return;
+      }
       // Only a non-secret slot name goes into preferences. The complete
       // credential tuple is already durable before this commit point.
       await _publishSlot(slot);
+      await _removeRecord(previousSlot);
       await _removeRetiredInvite();
       Log.info(
         'Saved pending verification for ${redactEmailForLogs(email)}',
@@ -165,7 +175,7 @@ class PendingVerificationService {
       await _preferences.reload();
       await _removeRetiredInvite();
       final slot = _preferences.getString(_committedSlotKey);
-      if (slot != null && slot != _slotA && slot != _slotB) return null;
+      if (slot != null && !slot.startsWith(_recordPrefix)) return null;
       final List<String?> results;
       if (slot == null) {
         // Existing installs retain their original record until a new one
@@ -259,10 +269,25 @@ class PendingVerificationService {
     } catch (_) {
       // Some platform backends also cache failed writes, so reload cannot
       // prove which slot a restarted process will select. Keep BOTH secure
-      // slots unchanged and stop all readers/writers in this device scope.
+      // records unchanged and stop all readers/writers in this device scope.
       // A new process reconstructs the pointer from its persisted backend.
       _storageQueue._publicationUncertain = true;
       rethrow;
+    }
+  }
+
+  Future<void> _removeRecord(String? key) async {
+    if (key == null || !key.startsWith(_recordPrefix)) return;
+    try {
+      await _storage.delete(key: key);
+    } catch (e) {
+      // Publication never relies on deletion. Failed cleanup can retain an
+      // encrypted orphan, but cannot expose it through the committed pointer.
+      Log.warning(
+        'Failed to remove superseded verification (${e.runtimeType})',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
     }
   }
 
@@ -294,7 +319,10 @@ class PendingVerificationService {
   Future<void> _clearNow() async {
     try {
       _storageQueue._ensurePublicationCertain();
+      await _preferences.reload();
+      final previousSlot = _preferences.getString(_committedSlotKey);
       await _publishSlot('none');
+      await _removeRecord(previousSlot);
       await _deletePendingData();
       Log.info(
         'Cleared pending verification',
