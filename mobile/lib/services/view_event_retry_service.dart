@@ -205,17 +205,21 @@ class ViewEventRetryService {
 
   /// The row's stored credit, where zero is real once the session hits its
   /// cap. A row queued before credit was stored holds only a rounded count,
-  /// so its loops are derived from watch time as they were then.
+  /// so its loops are derived from watch time as they were then; non-positive
+  /// legacy counts return null so the publisher omits the loops tag instead of
+  /// sending an explicit zero.
   double? _loopCredit(PendingViewEvent row) {
     final credited = row.creditedLoops;
     if (credited != null) return credited;
 
     final durationMs = row.totalDurationMs;
-    if (durationMs == null || durationMs <= 0) return row.loopCount?.toDouble();
-    return loopsInPlayback(
-      watched: Duration(milliseconds: row.watchDurationMs),
-      clipLength: Duration(milliseconds: durationMs),
-    );
+    final derived = (durationMs != null && durationMs > 0)
+        ? loopsInPlayback(
+            watched: Duration(milliseconds: row.watchDurationMs),
+            clipLength: Duration(milliseconds: durationMs),
+          )
+        : row.loopCount?.toDouble();
+    return (derived != null && derived > 0) ? derived : null;
   }
 
   VideoEvent _toVideoEvent(PendingViewEvent row) {
