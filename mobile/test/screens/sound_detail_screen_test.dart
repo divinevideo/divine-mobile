@@ -2746,7 +2746,10 @@ void main() {
           final video = createTestVideoEvent(id: 'broken_source_video');
           final testSound = AudioEvent.fromVideoOriginalSound(video);
           final l10n = lookupAppLocalizations(const Locale('en'));
+          SharedPreferences.setMockInitialValues({});
           final tracker = BrokenVideoTracker();
+          addTearDown(tracker.dispose);
+          await tracker.initialize();
           await tracker.markVideoBroken(video.id, 'test broken');
 
           await tester.pumpWidget(
