@@ -19,7 +19,6 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/sound_library_service_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
-import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/saved_sound_context_builder.dart';
@@ -30,7 +29,6 @@ import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
 import 'package:openvine/widgets/list_action_buttons.dart';
 import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
-import 'package:openvine/widgets/video_feed_item/audio_attribution_credit.dart';
 import 'package:provider/provider.dart' as inherited_provider;
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -618,16 +616,6 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
   Widget build(BuildContext context) {
     final sound = widget.sound;
     final profileCreditPubkey = _profileCreditPubkey(sound);
-    final profileCreditProfile = profileCreditPubkey == null
-        ? null
-        : ref.watch(userProfileReactiveProvider(profileCreditPubkey)).value;
-    final profileCreditName = profileCreditPubkey == null
-        ? null
-        : _artistName ??
-              AudioAttributionCredit.displayNameForPubkey(
-                pubkey: profileCreditPubkey,
-                profile: profileCreditProfile,
-              );
     // Divine's imported library changes most of its recordings before
     // sharing them (loudness, edge silence, length) and says so in the
     // event, and the app ships two CC BY sounds as cuts of longer
@@ -643,15 +631,6 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
         _artistName != null &&
         !sound.isBundled &&
         sound.creatorPubkey != sound.pubkey;
-    final publisherProfile = showsSeparatePublisher
-        ? ref.watch(userProfileReactiveProvider(sound.pubkey)).value
-        : null;
-    final publisherName = showsSeparatePublisher
-        ? AudioAttributionCredit.publisherNameFor(
-            audio: sound,
-            publisherProfile: publisherProfile,
-          )
-        : null;
     final colors = context.vineColors;
     final l10n = context.l10n;
     final hasCreditDetails = _license != null || isEdited || _sourceUrl != null;
@@ -668,10 +647,10 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
               style: VineTheme.headlineSmallFont(color: colors.primaryText),
             ),
           ),
-          if (profileCreditPubkey != null && profileCreditName != null)
+          if (profileCreditPubkey != null)
             ListAuthorByline(
               authorPubkey: profileCreditPubkey,
-              name: profileCreditName,
+              name: _artistName,
               bylineFor: l10n.soundCreatorBy,
               semanticsIdentifier: _soundDetailCreatorAttributionIdentifier,
               onTap: () => context.pushOtherProfile(profileCreditPubkey),
@@ -681,10 +660,9 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
               l10n.soundCreatorBy(artistName),
               style: VineTheme.labelLargeFont(color: colors.secondaryText),
             ),
-          if (showsSeparatePublisher && publisherName != null)
+          if (showsSeparatePublisher)
             ListAuthorByline(
               authorPubkey: sound.pubkey,
-              name: publisherName,
               bylineFor: l10n.soundSharedBy,
               semanticsIdentifier: _soundDetailPublisherAttributionIdentifier,
               onTap: () => context.pushOtherProfile(sound.pubkey),
