@@ -319,10 +319,17 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     category: LogCategory.video,
   );
   final videoRefs = await videoIdsFuture;
+  final orderedRefs = series == null
+      ? videoRefs
+      : () {
+          final present = videoRefs.toSet();
+          return [
+            for (final episode in series.seriesEpisodes)
+              if (present.contains(episode)) episode,
+          ];
+        }();
   yield* _listVideos(
-    videoRefs: series == null
-        ? videoRefs
-        : ListVideoOrder.episodeReferencesOf(series, videoRefs),
+    videoRefs: orderedRefs,
     live: live,
     logName: 'CuratedListVideoEvents',
     relayOnly: true,

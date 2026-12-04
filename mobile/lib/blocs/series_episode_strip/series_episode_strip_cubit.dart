@@ -54,6 +54,7 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
   final Duration startNudgeDuration;
 
   Timer? _startNudgeTimer;
+  int? _landingEpisode;
 
   /// Updates the strip for the episodes of [series] and the player's
   /// [videos], with the one at [currentIndex] playing.
@@ -108,9 +109,16 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
       (slot) => slot.progress == SeriesEpisodeProgress.playing,
     );
     if (!startNudgeDecided && current >= 0) {
-      startNudgeDecided = true;
-      if (_offersStart(series, slots, current, seenWhenOpened)) {
-        startNudgeEpisode = slots[current].number;
+      final currentNumber = slots[current].number;
+      _landingEpisode ??= currentNumber;
+      if (currentNumber != _landingEpisode) {
+        // Viewer left the landing episode before episode 1 arrived.
+        startNudgeDecided = true;
+      } else if (!_canOfferStart(series, slots, current, seenWhenOpened)) {
+        startNudgeDecided = true;
+      } else if (slots.first.playerIndex != null) {
+        startNudgeDecided = true;
+        startNudgeEpisode = currentNumber;
         _rememberStartNudge(series);
       }
     } else if (startNudgeEpisode != null &&
@@ -148,10 +156,10 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
     return super.close();
   }
 
-  /// Whether to offer the first episode to a viewer landing on the slot at
-  /// [current]: one past the first, with the first loaded, no earlier
-  /// episode watched, and no offer made for [series] before.
-  bool _offersStart(
+  /// Whether the viewer at [current] is eligible for the start nudge: past the
+  /// first episode, no earlier episode watched, and no offer made for [series]
+  /// before. Does not check whether episode 1 has loaded yet.
+  bool _canOfferStart(
     CuratedList series,
     List<SeriesEpisodeSlot> slots,
     int current,
@@ -159,7 +167,6 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
   ) {
     final startNudges = _startNudges;
     if (startNudges == null || current == 0) return false;
-    if (slots.first.playerIndex == null) return false;
     for (final slot in slots.take(current)) {
       final video = slot.video;
       if (video != null && seenWhenOpened[video.id] != null) return false;

@@ -42,6 +42,7 @@ class ListVideoPlayerMode extends StatefulWidget {
     this.lastSeenAt,
     this.startNudges,
     this.seriesFollow,
+    this.isThumbnailWarned,
     super.key,
   });
 
@@ -66,6 +67,9 @@ class ListVideoPlayerMode extends StatefulWidget {
 
   /// Following the series from the end of its episode strip.
   final SeriesFollowControl? seriesFollow;
+
+  /// Whether an episode's thumbnail must be withheld behind a content warning.
+  final ThumbnailWarningCheck? isThumbnailWarned;
 
   @override
   State<ListVideoPlayerMode> createState() => _ListVideoPlayerModeState();
@@ -156,6 +160,9 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
                 player: player,
                 onOpenSeries: widget.onExit,
                 follow: widget.seriesFollow,
+                isThumbnailWarned:
+                    widget.isThumbnailWarned ??
+                    (video) => video.warnLabels.isNotEmpty,
               ),
       );
       content = series == null || lastSeenAt == null

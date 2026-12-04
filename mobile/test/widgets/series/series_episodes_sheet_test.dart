@@ -9,22 +9,33 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/series/series_episodes_sheet.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
 final String _author = testPubkeyFromSeed(1);
 
-VideoEvent _episode(int number, {int? loops}) => VideoEvent(
+VideoEvent _episode(
+  int number, {
+  int? loops,
+  String? title,
+  String? thumbnailUrl,
+  List<String> warnLabels = const [],
+}) => VideoEvent(
   id: 'ep-$number-event',
   pubkey: _author,
-  createdAt: DateTime.utc(2026, 11, number).millisecondsSinceEpoch ~/ 1000,
+  createdAt:
+      DateTime(DateTime.now().year, 11, number, 12).millisecondsSinceEpoch ~/
+      1000,
   content: '',
-  title: 'Episode title $number',
+  title: title ?? 'Episode title $number',
   timestamp: DateTime.utc(2026, 11, 26),
   videoUrl: 'https://example.com/ep-$number.mp4',
+  thumbnailUrl: thumbnailUrl,
   rawTags: {'d': 'ep-$number'},
   originalLoops: loops,
+  warnLabels: warnLabels,
 );
 
 CuratedList _series(int episodes) => CuratedList(
@@ -131,6 +142,68 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Nov 3'), findsOneWidget);
+      });
+
+      testWidgets(
+        'wraps long episode titles to two lines and scales with large text',
+        (tester) async {
+          const longTitle =
+              'A very long episode title that should wrap onto a second line '
+              'before truncating with an ellipsis in the episodes sheet';
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: testMaterialApp(
+                theme: VineTheme.theme,
+                home: BlocProvider(
+                  create: (_) =>
+                      SeriesEpisodeStripCubit(lastSeenAt: (_) => null)
+                        ..playerChanged(
+                          series: _series(1),
+                          videos: [_episode(1, title: longTitle)],
+                          currentIndex: 0,
+                        ),
+                  child: Scaffold(
+                    body: SeriesEpisodesSheet(
+                      series: _series(1),
+                      scrollController: ScrollController(),
+                      onJump: jumps.add,
+                      onOpenSeries: () => seriesOpenings++,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final titleText = tester.widget<Text>(find.text(longTitle));
+          expect(titleText.maxLines, 2);
+          expect(titleText.overflow, TextOverflow.ellipsis);
+          expect(tester.takeException(), isNull);
+        },
+      );
+
+      testWidgets('withholds thumbnails for episodes with content warnings', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          videos: [
+            _episode(
+              1,
+              thumbnailUrl: 'https://example.com/safe.jpg',
+            ),
+            _episode(
+              2,
+              thumbnailUrl: 'https://example.com/warned.jpg',
+              warnLabels: const ['nudity'],
+            ),
+            _episode(3),
+          ],
+        );
+
+        expect(find.byType(VineCachedImage), findsOneWidget);
       });
 
       testWidgets('which episode plays and which were watched', (

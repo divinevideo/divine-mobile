@@ -19,6 +19,11 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// the toggle.
 typedef SeriesFollowControl = ({bool isFollowing, VoidCallback onToggle});
 
+/// Whether a video's thumbnail must be withheld behind a content warning.
+typedef ThumbnailWarningCheck = bool Function(VideoEvent video);
+
+bool _defaultIsThumbnailWarned(VideoEvent video) => video.warnLabels.isNotEmpty;
+
 /// The episodes of a series in a row under the player.
 ///
 /// Reads its slots from the nearest [SeriesEpisodeStripCubit], which it keeps
@@ -33,12 +38,16 @@ class SeriesEpisodeStrip extends StatefulWidget {
     required this.player,
     required this.onOpenSeries,
     this.follow,
+    this.isThumbnailWarned = _defaultIsThumbnailWarned,
     super.key,
   });
 
   /// Following the series from the bell after its last episode, or null to
   /// leave the bell out.
   final SeriesFollowControl? follow;
+
+  /// Whether an episode's thumbnail must be withheld behind a content warning.
+  final ThumbnailWarningCheck isThumbnailWarned;
 
   /// Leaves the player for the series' page, from the episodes sheet.
   final VoidCallback onOpenSeries;
@@ -97,6 +106,7 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
       series: widget.series,
       onJump: widget.player.jumpTo,
       onOpenSeries: widget.onOpenSeries,
+      isThumbnailWarned: widget.isThumbnailWarned,
     );
     _isSheetOpen = false;
   }
@@ -266,6 +276,7 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
                                 ? _EpisodeItem(
                                     slot: slots[index],
                                     onJump: widget.player.jumpTo,
+                                    isThumbnailWarned: widget.isThumbnailWarned,
                                   )
                                 : _FollowItem(
                                     nextEpisode: slots.length + 1,
@@ -364,25 +375,36 @@ class _EdgeFade extends StatelessWidget {
 
 /// One slot of the strip, following the player's progress while it plays.
 class _EpisodeItem extends StatelessWidget {
-  const _EpisodeItem({required this.slot, required this.onJump});
+  const _EpisodeItem({
+    required this.slot,
+    required this.onJump,
+    required this.isThumbnailWarned,
+  });
 
   final SeriesEpisodeSlot slot;
   final ValueChanged<int> onJump;
+  final ThumbnailWarningCheck isThumbnailWarned;
 
   @override
   Widget build(BuildContext context) {
     final progress = PlaybackProgressScope.maybeOf(context);
     final video = slot.video;
+    final hideThumbnail = video != null && isThumbnailWarned(video);
     if (slot.progress != SeriesEpisodeProgress.playing ||
         progress == null ||
         video == null) {
-      return _EpisodeThumb(slot: slot, onJump: onJump);
+      return _EpisodeThumb(
+        slot: slot,
+        onJump: onJump,
+        hideThumbnail: hideThumbnail,
+      );
     }
     return ValueListenableBuilder<PlaybackProgress?>(
       valueListenable: progress,
       builder: (context, value, _) => _EpisodeThumb(
         slot: slot,
         onJump: onJump,
+        hideThumbnail: hideThumbnail,
         progress: value?.videoId == video.id ? value!.fraction : 0,
       ),
     );
@@ -393,11 +415,13 @@ class _EpisodeThumb extends StatelessWidget {
   const _EpisodeThumb({
     required this.slot,
     required this.onJump,
+    required this.hideThumbnail,
     this.progress = 0,
   });
 
   final SeriesEpisodeSlot slot;
   final ValueChanged<int> onJump;
+  final bool hideThumbnail;
   final double progress;
 
   @override
@@ -406,7 +430,7 @@ class _EpisodeThumb extends StatelessWidget {
     final episode = NumberFormat.decimalPattern(
       l10n.localeName,
     ).format(slot.number);
-    final thumbnailUrl = slot.video?.thumbnailUrl;
+    final thumbnailUrl = hideThumbnail ? null : slot.video?.thumbnailUrl;
     final playerIndex = slot.playerIndex;
     final status = switch (slot.progress) {
       SeriesEpisodeProgress.watched => DivineEpisodeThumbStatus.watched,

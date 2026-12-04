@@ -14,6 +14,7 @@ import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/series/series_episodes_sheet.dart';
 import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -24,14 +25,21 @@ final String _author = testPubkeyFromSeed(1);
 /// The time the viewer last watched the series, in seconds.
 const int _visit = 1778000000;
 
-VideoEvent _episode(int number, {int createdAt = _visit - 1000}) => VideoEvent(
+VideoEvent _episode(
+  int number, {
+  int createdAt = _visit - 1000,
+  String? thumbnailUrl,
+  List<String> warnLabels = const [],
+}) => VideoEvent(
   id: 'ep-$number-event',
   pubkey: _author,
   createdAt: createdAt,
   content: '',
   timestamp: DateTime.utc(2026, 11, 26),
   videoUrl: 'https://example.com/ep-$number.mp4',
+  thumbnailUrl: thumbnailUrl,
   rawTags: {'d': 'ep-$number'},
+  warnLabels: warnLabels,
 );
 
 CuratedList _series(int episodes) => CuratedList(
@@ -571,6 +579,28 @@ void main() {
         await tester.tap(find.byType(DivineEpisodeFollowTile));
 
         expect(toggles, 1);
+      });
+    });
+
+    group('content warnings', () {
+      testWidgets('withholds thumbnails for episodes with warn labels', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [
+              _episode(1, thumbnailUrl: 'https://example.com/safe.jpg'),
+              _episode(
+                2,
+                thumbnailUrl: 'https://example.com/warned.jpg',
+                warnLabels: const ['nudity'],
+              ),
+            ],
+          ),
+        );
+
+        expect(find.byType(VineCachedImage), findsOneWidget);
       });
     });
   });

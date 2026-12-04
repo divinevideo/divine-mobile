@@ -282,6 +282,53 @@ void main() {
         expect(cubit.state.startNudgeEpisode, isNull);
       });
 
+      test(
+        'offers it once the first episode arrives while still on the landing '
+        'episode',
+        () async {
+          final cubit = buildNudgingCubit();
+          addTearDown(cubit.close);
+
+          cubit.playerChanged(
+            series: series,
+            videos: videos.sublist(1),
+            currentIndex: 1,
+          );
+          expect(cubit.state.startNudgeEpisode, isNull);
+
+          cubit.playerChanged(series: series, videos: videos, currentIndex: 2);
+          await pumpEventQueue();
+
+          expect(cubit.state.startNudgeEpisode, 3);
+          expect(store.wasShown(series.authorScopedId), isTrue);
+        },
+      );
+
+      test(
+        'does not offer it if the viewer leaves the landing episode before '
+        'episode 1 arrives',
+        () async {
+          final cubit = buildNudgingCubit();
+          addTearDown(cubit.close);
+
+          cubit.playerChanged(
+            series: series,
+            videos: videos.sublist(1),
+            currentIndex: 1,
+          );
+          cubit.playerChanged(
+            series: series,
+            videos: videos.sublist(1),
+            currentIndex: 0,
+          );
+          cubit.playerChanged(series: series, videos: videos, currentIndex: 1);
+          await pumpEventQueue();
+
+          expect(cubit.state.startNudgeEpisode, isNull);
+          expect(store.wasShown(series.authorScopedId), isFalse);
+        },
+      );
+
       test('does not offer it without a store to remember it in', () {
         series = _series(dTags);
         final cubit = SeriesEpisodeStripCubit(

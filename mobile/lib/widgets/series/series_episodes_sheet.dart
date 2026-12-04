@@ -12,9 +12,13 @@ import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.d
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
+
+bool _defaultSheetIsThumbnailWarned(VideoEvent video) =>
+    video.warnLabels.isNotEmpty;
 
 /// Every episode of [series] in a list, opened by dragging its strip up.
 ///
@@ -29,6 +33,7 @@ class SeriesEpisodesSheet extends StatefulWidget {
     required this.scrollController,
     required this.onJump,
     required this.onOpenSeries,
+    this.isThumbnailWarned = _defaultSheetIsThumbnailWarned,
     super.key,
   });
 
@@ -40,6 +45,7 @@ class SeriesEpisodesSheet extends StatefulWidget {
     required CuratedList series,
     required ValueChanged<int> onJump,
     required VoidCallback onOpenSeries,
+    ThumbnailWarningCheck isThumbnailWarned = _defaultSheetIsThumbnailWarned,
   }) {
     final cubit = context.read<SeriesEpisodeStripCubit>();
     final progress = PlaybackProgressScope.maybeOf(context);
@@ -57,6 +63,7 @@ class SeriesEpisodesSheet extends StatefulWidget {
         scrollController: scrollController,
         onJump: onJump,
         onOpenSeries: onOpenSeries,
+        isThumbnailWarned: isThumbnailWarned,
       ),
     );
   }
@@ -81,6 +88,9 @@ class SeriesEpisodesSheet extends StatefulWidget {
 
   /// Leaves the player for the series' page.
   final VoidCallback onOpenSeries;
+
+  /// Whether an episode's thumbnail must be withheld behind a content warning.
+  final ThumbnailWarningCheck isThumbnailWarned;
 
   @override
   State<SeriesEpisodesSheet> createState() => _SeriesEpisodesSheetState();
@@ -147,6 +157,8 @@ class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
         final isPlaying = slot.progress == SeriesEpisodeProgress.playing;
         return _EpisodeRow(
           slot: slot,
+          hideThumbnail:
+              slot.video != null && widget.isThumbnailWarned(slot.video!),
           onTap: playerIndex == null
               ? null
               : () => _close(() {
@@ -261,9 +273,14 @@ class _SeriesPageLink extends StatelessWidget {
 /// One episode: its number, picture, title, date and loops, and whether it
 /// was watched or plays now.
 class _EpisodeRow extends StatelessWidget {
-  const _EpisodeRow({required this.slot, required this.onTap});
+  const _EpisodeRow({
+    required this.slot,
+    required this.hideThumbnail,
+    required this.onTap,
+  });
 
   final SeriesEpisodeSlot slot;
+  final bool hideThumbnail;
   final VoidCallback? onTap;
 
   @override
@@ -294,10 +311,12 @@ class _EpisodeRow extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(
-          height: SeriesEpisodesSheet.rowHeight,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: SeriesEpisodesSheet.rowHeight,
+          ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: Row(
               spacing: 12,
               children: [
@@ -313,7 +332,7 @@ class _EpisodeRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                _RowThumb(slot: slot),
+                _RowThumb(slot: slot, hideThumbnail: hideThumbnail),
                 Expanded(
                   child: _EpisodeText(
                     slot: slot,
@@ -365,7 +384,7 @@ class _EpisodeText extends StatelessWidget {
           title == null || title.trim().isEmpty
               ? l10n.videoSeriesEpisodeBadgeSemanticLabel(episode)
               : title,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: VineTheme.titleSmallFont(
             color: isMuted || video == null
@@ -428,16 +447,17 @@ class _PlayingLabel extends StatelessWidget {
 
 /// An episode's picture with how much of it was watched along its bottom.
 class _RowThumb extends StatelessWidget {
-  const _RowThumb({required this.slot});
+  const _RowThumb({required this.slot, required this.hideThumbnail});
 
   static const double _width = 40;
   static const double _height = 71;
 
   final SeriesEpisodeSlot slot;
+  final bool hideThumbnail;
 
   @override
   Widget build(BuildContext context) {
-    final thumbnailUrl = slot.video?.thumbnailUrl;
+    final thumbnailUrl = hideThumbnail ? null : slot.video?.thumbnailUrl;
     final isPlaying = slot.progress == SeriesEpisodeProgress.playing;
     final isWatched = slot.progress == SeriesEpisodeProgress.watched;
     final radius = BorderRadius.circular(8);

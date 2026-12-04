@@ -14,9 +14,11 @@ import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
@@ -845,6 +847,13 @@ class _ListBody extends ConsumerWidget {
 
     final activeVideoIndex = this.activeVideoIndex;
     if (activeVideoIndex != null && videos != null) {
+      final communityWarningsEnabled = ref.watch(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+      );
+      final communityLabels = communityWarningsEnabled
+          ? ref.watch(communityContentLabelServiceProvider)
+          : null;
+      final contentFilter = ref.watch(contentFilterServiceProvider);
       return ListVideoPlayerMode(
         videos: videos,
         activeIndex: activeVideoIndex,
@@ -859,6 +868,12 @@ class _ListBody extends ConsumerWidget {
         lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
         startNudges: ref.watch(seriesStartNudgesProvider),
         seriesFollow: seriesFollow,
+        isThumbnailWarned: (video) =>
+            video.warnLabels.isNotEmpty ||
+            (communityLabels != null &&
+                communityLabels.warnLabelsFor(video).isNotEmpty) ||
+            contentFilter.getPreferenceForLabels(video.contentWarningLabels) ==
+                ContentFilterPreference.warn,
       );
     }
 
