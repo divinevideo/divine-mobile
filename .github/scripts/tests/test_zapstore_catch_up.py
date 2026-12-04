@@ -178,6 +178,16 @@ class CatchUpJournalTest(unittest.TestCase):
                 self.assertEqual(catch_ups(plan), [])
                 self.assertEqual(state["holds"], {"android-distribution": KEY})
 
+    def test_acknowledged_hold_retries_the_same_tag(self):
+        from release_train.runner import acknowledge
+        state = {"holds": {"android-distribution": KEY}, "operations": {KEY: {
+            "status": "ambiguous", "started_at": 1, "action": {
+                "kind": "zapstore-catch-up", "platform": "android", "version": "1.0.29",
+                "sha": TAG_SHA, "arm64_sha256": ARM64, "attempt": 1}}}}
+        acknowledge(state, KEY, behind_snapshot())
+        self.assertNotIn("android-distribution", state.get("holds", {}))
+        self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(behind_snapshot(), state, LEVELS))], [2])
+
     def test_finished_job_that_did_not_reach_the_relay_counts_as_failed(self):
         state = self.dispatched()
         snap = behind_snapshot()

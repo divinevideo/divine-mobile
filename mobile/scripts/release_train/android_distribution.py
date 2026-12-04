@@ -33,6 +33,11 @@ def receipt_matches(receipt, build):
                     ("number", "version", "sha", "manifest_sha256")))
 
 
+def is_gated(build):
+    """Exact-source CI passed and the original build that retained the APKs finished."""
+    return bool(build.get("ci_verified") and build.get("build_finished"))
+
+
 def _in_flight(operation):
     return operation.get("status") not in {"done", "superseded"} and not (
         operation.get("retryable") or operation.get("status") == "acknowledged")
@@ -99,7 +104,7 @@ def lag_alerts(snapshot, state):
         return max(build["recorded_at"] + DISTRIBUTION_SOAK, last + DISTRIBUTION_INTERVAL)
 
     overdue = [b for b in snapshot.get("distribution", {}).get("downloads", [])
-               if b.get("ci_verified") and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
+               if is_gated(b) and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
     candidate = max(overdue, key=lambda b: (parse_version(b["version"]), b["number"]), default=None)
 
     def behind(channel, version):
@@ -142,10 +147,13 @@ def _plan_candidate(snapshot, operations, github, levels, result):
     if data.get("error"):
         result["errors"].append("Android distribution held: " + str(data["error"]))
         return False
+    if data.get("skipped"):
+        result["reasons"].append("Android distribution: not candidates (incomplete evidence): "
+                                 + ", ".join(map(str, data["skipped"])))
     now = snapshot["now"]
     latest = github.get("version")
     receipts = data.get("receipts", {})
-    gated = [b for b in data.get("downloads", []) if b.get("ci_verified")
+    gated = [b for b in data.get("downloads", []) if is_gated(b)
              and str(b["number"]) not in receipts]
 
     def queue(build, attempt):

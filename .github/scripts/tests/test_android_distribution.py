@@ -316,10 +316,12 @@ class OriginalDownloadsTest(unittest.TestCase):
                        "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
         runtime.source_ci = lambda sha: sha == SOURCE
         snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
         runtime.collect_distribution(snap, {})
         evidence = snap["distribution"]["downloads"][0]
         self.assertEqual((evidence["number"], evidence["version"], evidence["sha"]), (123, "1.0.1", SOURCE))
         self.assertTrue(evidence["ci_verified"])
+        self.assertTrue(evidence["build_finished"])
         self.assertIsInstance(evidence["recorded_at"], int)
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         action = plan["actions"][0]
@@ -343,6 +345,23 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(variables["APPROVED_VERSION"], "1.0.1")
         self.assertNotIn("private-synthetic-token", json.dumps(payload))
         self.assertEqual(payload["labels"], ["release-distribution:android:123:" + SOURCE + ":1"])
+
+    def test_one_incomplete_candidate_does_not_hide_the_others(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        # A later build died after retaining APKs but before its provenance.
+        self.ledger.files["artifacts/android-downloads/130.json"] = copy.deepcopy(
+            self.ledger.files["artifacts/android-downloads/123.json"]) | {"number": 130}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "failed"}]
+        runtime.collect_distribution(snap, {})
+        self.assertNotIn("error", snap["distribution"])
+        self.assertEqual([b["number"] for b in snap["distribution"]["downloads"]], [123])
+        self.assertFalse(snap["distribution"]["downloads"][0]["build_finished"])
+        self.assertEqual(snap["distribution"]["skipped"], [130])
 
     def test_missing_historical_evidence_cannot_be_invented_by_collection(self):
         from release_train.runner import Runtime
@@ -487,7 +506,8 @@ class ScheduledApkBuildTest(unittest.TestCase):
 
 
 def approved_snapshot():
-    build = {"number": 123, "version": "1.0.1", "sha": SOURCE, "ci_verified": True}
+    build = {"number": 123, "version": "1.0.1", "sha": SOURCE, "ci_verified": True,
+             "build_finished": True}
     return {"now": 2000000000, "candidate": SOURCE, "ci_passed": True,
             "changes": {"ios": False, "android": False}, "cm": [],
             "android": {"internal": [build], "production": [build],
@@ -540,13 +560,15 @@ class DistributionPolicyTest(unittest.TestCase):
         self.assertNotIn("play-production", [a["kind"] for a in result["actions"]])
 
     def test_candidate_without_its_own_gates_is_not_distributed(self):
-        for invalid in ("no-ci", "no-evidence", "unverified-evidence", "fresh", "superseded",
+        for invalid in ("no-ci", "failed-build", "no-evidence", "unverified-evidence", "fresh", "superseded",
                         "already-on-github", "level"):
             snap = approved_snapshot()
             levels = {"ios": "off", "android": "production"}
             download = snap["distribution"]["downloads"][0]
             if invalid == "no-ci":
                 download["ci_verified"] = False
+            elif invalid == "failed-build":
+                download["build_finished"] = False
             elif invalid == "no-evidence":
                 snap["distribution"]["downloads"] = []
             elif invalid == "unverified-evidence":
@@ -594,7 +616,7 @@ class DistributionPolicyTest(unittest.TestCase):
     def test_newest_soaked_candidate_is_distributed(self):
         snap = approved_snapshot()
         newer = {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
-                 "manifest_sha256": "d" * 64, "recorded_at": snap["now"] - 8 * 3600}
+                 "build_finished": True, "manifest_sha256": "d" * 64, "recorded_at": snap["now"] - 8 * 3600}
         snap["distribution"]["downloads"].append(newer)
         actions = distribution_actions(plan_tick(snap, {}, {"ios": "off", "android": "production"}))
         self.assertEqual([a["build"]["number"] for a in actions], [124])

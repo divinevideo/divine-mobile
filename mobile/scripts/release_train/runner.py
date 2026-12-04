@@ -1061,8 +1061,7 @@ class Runtime:
 
     def collect_distribution(self, snapshot, state):
         """Read scheduled candidates from the ledger; Play state is not consulted."""
-        from release_train.android_distribution import (
-            KIND, manifest_digest, receipt_matches, validate_downloads)
+        from release_train.android_distribution import KIND, receipt_matches
 
         data = snapshot["distribution"] = {"downloads": [], "receipts": {}}
         try:
@@ -1073,25 +1072,19 @@ class Runtime:
                 operation["action"]["build"]["number"]
                 for operation in state.get("operations", {}).values()
                 if operation["action"]["kind"] == KIND and operation.get("status") != "done"}
+            finished = {b["id"] for b in snapshot.get("cm", [])
+                        if b.get("platform") == "android" and b.get("status") == "finished"}
             for number in sorted(wanted, reverse=True):
                 path = f"artifacts/android-downloads/{number}.json"
                 if path not in paths:
                     continue
-                build = self.identity("android", number)
-                if build.get("legacy") or not build.get("sha"):
-                    raise ProviderError("Scheduled Android candidate has incomplete provenance")
-                build = {k: build[k] for k in ("number", "version", "sha")}
-                record = self.ledger.read_json(path)
-                validate_downloads(record, build)
-                # The signed AAB record is written by the same scheduled build.
-                artifact = self.ledger.read_json(f"artifacts/android/{number}.json")
-                if any(artifact.get(k) != record[k] for k in ("number", "version", "sha", "build_id")):
-                    raise ProviderError("Retained Android artifact identity differs")
-                evidence = build | {
-                    "ci_verified": bool(self.source_ci(build["sha"])),
-                    "manifest_sha256": manifest_digest(record),
-                    "recorded_at": epoch(artifact["recorded_at"]),
-                }
+                try:
+                    evidence, record = self.candidate_evidence(number, path, finished)
+                except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+                    # A build that died after retaining its APKs has no
+                    # complete identity; it alone is not a candidate.
+                    data.setdefault("skipped", []).append(number)
+                    continue
                 data["downloads"].append(evidence)
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
@@ -1101,6 +1094,27 @@ class Runtime:
                     data["receipts"][str(number)] = receipt
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             data["error"] = "Original Android download evidence could not be verified"
+
+    def candidate_evidence(self, number, path, finished):
+        from release_train.android_distribution import manifest_digest, validate_downloads
+
+        build = self.identity("android", number)
+        if build.get("legacy") or not build.get("sha"):
+            raise ProviderError("Scheduled Android candidate has incomplete provenance")
+        build = {k: build[k] for k in ("number", "version", "sha")}
+        record = self.ledger.read_json(path)
+        validate_downloads(record, build)
+        # The signed AAB record is written by the same scheduled build.
+        artifact = self.ledger.read_json(f"artifacts/android/{number}.json")
+        if any(artifact.get(k) != record[k] for k in ("number", "version", "sha", "build_id")):
+            raise ProviderError("Retained Android artifact identity differs")
+        return build | {
+            "ci_verified": bool(self.source_ci(build["sha"])),
+            # The publisher downloads APKs only from a finished original build.
+            "build_finished": record["build_id"] in finished,
+            "manifest_sha256": manifest_digest(record),
+            "recorded_at": epoch(artifact["recorded_at"]),
+        }, record
 
     def collect_direct(self, snapshot):
         """Observe the direct-download channels the train publishes to."""
@@ -1384,7 +1398,7 @@ class Runtime:
                 if not build.get("ci_verified") or not any(
                         all(b.get(k) == build.get(k) for k in
                             ("number", "version", "sha", "manifest_sha256"))
-                        and b.get("ci_verified")
+                        and b.get("ci_verified") and b.get("build_finished")
                         for b in snapshot.get("distribution", {}).get("downloads", [])):
                     raise ProviderError("Scheduled Android candidate gates are not verified")
                 record = self.ledger.read_json(f"artifacts/android-downloads/{build['number']}.json")
