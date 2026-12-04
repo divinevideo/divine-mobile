@@ -1202,7 +1202,7 @@ void main() {
           idToken: 'id.token.value',
           rawNonce: 'raw-nonce',
           mailboxProof: true,
-          mailboxCode: '0123456789abcdef',
+          mailboxCode: '482913',
           verifier: firstVerifier,
         );
 
@@ -1210,7 +1210,7 @@ void main() {
         expect(sent[0]['mailbox_proof'], isTrue);
         expect(sent[0], isNot(contains('mailbox_code')));
         expect(sent[1]['mailbox_proof'], isTrue);
-        expect(sent[1]['mailbox_code'], '0123456789abcdef');
+        expect(sent[1]['mailbox_code'], '482913');
         expect(sent[1]['code_challenge'], sent[0]['code_challenge']);
       });
 
