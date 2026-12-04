@@ -287,7 +287,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="signinwithapple" />
-                <data android:path="callback" />
             </intent-filter>
         </activity>
         <activity

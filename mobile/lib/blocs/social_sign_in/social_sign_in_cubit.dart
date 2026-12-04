@@ -233,6 +233,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     } on SocialIdentityException catch (e) {
       switch (e.failure) {
         case SocialIdentityFailure.cancelled:
+          // On Android every way Apple's page closes reads as a cancel, so a
+          // broken rollout would otherwise leave no trace.
+          Log.info(
+            'Sign in with ${provider.name}: cancelled',
+            name: 'SocialSignInCubit',
+            category: LogCategory.auth,
+          );
           emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
         case SocialIdentityFailure.unavailable:
           _fail(provider, SocialSignInFailureReason.unavailable, e);

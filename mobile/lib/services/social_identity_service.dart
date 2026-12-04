@@ -34,7 +34,8 @@ class SocialIdentityToken {
 
 /// Why a provider produced no ID token.
 enum SocialIdentityFailure {
-  /// The person closed the provider's sheet.
+  /// The person closed the provider's sheet or page. On Android, Apple's
+  /// page also reports this when it closes for any other reason.
   cancelled,
 
   /// The provider cannot sign in on this device or build: not configured, or
@@ -175,7 +176,7 @@ class SocialIdentityService {
     }
   }
 
-  /// Shows the provider's native sheet and returns its ID token.
+  /// Shows the provider's sign-in sheet or page and returns its ID token.
   ///
   /// Throws a [SocialIdentityException] when no token comes back, including
   /// when the person cancels.

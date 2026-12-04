@@ -447,8 +447,8 @@ void main() {
         () async {
           final service = buildService(platform: TargetPlatform.android);
 
-          expect(
-            () => service.obtainToken(SocialProvider.apple),
+          await expectLater(
+            service.obtainToken(SocialProvider.apple),
             throwsA(
               isA<SocialIdentityException>().having(
                 (e) => e.failure,
