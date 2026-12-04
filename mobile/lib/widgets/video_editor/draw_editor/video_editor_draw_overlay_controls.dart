@@ -65,7 +65,7 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
             alignment: .bottomCenter,
             child: Padding(
               padding: .only(left: 16, right: 16, bottom: _gap),
-              // One row, so a narrow preview squeezes the frame bar instead of
+              // One row, so a narrow preview shrinks the frame bar instead of
               // stacking the gear over its next arrow. The leading slot as wide
               // as the gear keeps the bar centered.
               child: Row(
@@ -76,7 +76,13 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
                   Expanded(
                     child: Center(
                       heightFactor: 1,
-                      child: VideoEditorDrawFrameBar(),
+                      // Shrinks the whole bar, arrows included, rather than
+                      // overflowing a short side-by-side preview or a large
+                      // text size.
+                      child: FittedBox(
+                        fit: .scaleDown,
+                        child: VideoEditorDrawFrameBar(),
+                      ),
                     ),
                   ),
                   VideoEditorDrawFrameSettingsButton(),
