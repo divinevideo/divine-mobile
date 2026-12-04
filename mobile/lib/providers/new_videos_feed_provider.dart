@@ -1,9 +1,11 @@
 // ABOUTME: Explore Latest and New feeds, both ordered by original publication
 // ABOUTME: time; New keeps only videos from creators who debuted recently.
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -28,6 +30,21 @@ enum PublicationFeed {
   newCreators,
 }
 
+/// New Diviners suspends both grid and playback while a different API loads.
+final Provider<AsyncValue<VideoFeedState>> newCreatorsVisibleFeedProvider =
+    Provider.autoDispose<AsyncValue<VideoFeedState>>((ref) {
+      final state = ref.watch(
+        newVideosFeedProvider(PublicationFeed.newCreators),
+      );
+      final apiBaseUrl = ref.watch(
+        currentEnvironmentProvider.select((config) => config.apiBaseUrl),
+      );
+      final source = state.value?.sourceApiBaseUrl;
+      return source != null && source != apiBaseUrl
+          ? const AsyncLoading()
+          : state;
+    });
+
 /// Publication-ordered feed provider - shows newest videos first.
 ///
 /// [PublicationFeed.latest] delegates to [VideosRepository.getNewVideos], so
@@ -40,6 +57,7 @@ class NewVideosFeed extends _$NewVideosFeed {
   String? _paginationCursor;
   int _paginationGeneration = 0;
   VideosRepository? _newCreatorsRepository;
+  String? _sourceApiBaseUrl;
   final _enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
 
   VideosRepository get _videosRepository =>
@@ -50,6 +68,11 @@ class NewVideosFeed extends _$NewVideosFeed {
     _nextCursor = null;
     _paginationCursor = null;
     _newCreatorsRepository = null;
+    _sourceApiBaseUrl = feed == PublicationFeed.newCreators
+        ? ref.watch(
+            currentEnvironmentProvider.select((config) => config.apiBaseUrl),
+          )
+        : null;
     ref.onDispose(() => _paginationGeneration++);
 
     ref.watch(contentFilterVersionProvider);
@@ -73,7 +96,11 @@ class NewVideosFeed extends _$NewVideosFeed {
           return existing.copyWith(videos: _filterVideos(existing.videos));
         }
       }
-      return const VideoFeedState(videos: [], hasMoreContent: true);
+      return VideoFeedState(
+        videos: const [],
+        hasMoreContent: true,
+        sourceApiBaseUrl: _sourceApiBaseUrl,
+      );
     }
 
     // New Diviners cursors belong to the repository that issued them.
@@ -86,6 +113,7 @@ class NewVideosFeed extends _$NewVideosFeed {
 
   Future<VideoFeedState> _loadFirstPage({bool isRefresh = false}) async {
     final generation = _paginationGeneration;
+    final sourceApiBaseUrl = _sourceApiBaseUrl;
     try {
       final videosRepository = _videosRepository;
       final page = switch (feed) {
@@ -116,6 +144,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         return VideoFeedState(
           videos: const [],
           hasMoreContent: page.hasMore ?? false,
+          sourceApiBaseUrl: sourceApiBaseUrl,
         );
       }
 
@@ -135,6 +164,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         // smaller one, and it still has more behind it.
         hasMoreContent: page.hasMore ?? false,
         lastUpdated: DateTime.now(),
+        sourceApiBaseUrl: sourceApiBaseUrl,
       );
     } catch (e) {
       Log.error(
@@ -147,6 +177,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         videos: const [],
         hasMoreContent: false,
         error: e.toString(),
+        sourceApiBaseUrl: sourceApiBaseUrl,
       );
     }
   }
@@ -154,10 +185,15 @@ class NewVideosFeed extends _$NewVideosFeed {
   /// Load more videos for pagination.
   Future<void> loadMore() async {
     final paginationGeneration = _paginationGeneration;
-    final currentState = await future;
+    await future;
 
     if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
-    if (currentState.isLoadingMore || currentState.isRefreshing) return;
+    final currentState = state.value;
+    if (currentState == null ||
+        currentState.isLoadingMore ||
+        currentState.isRefreshing) {
+      return;
+    }
     if (!currentState.hasMoreContent) return;
 
     // New pages only by the server's cursor. Without one, asking again would

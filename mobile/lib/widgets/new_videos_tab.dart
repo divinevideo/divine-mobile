@@ -88,7 +88,12 @@ class _NewVideosTabState extends ConsumerState<NewVideosTab> {
 
   @override
   Widget build(BuildContext context) {
-    final newVideosAsync = ref.watch(newVideosFeedProvider(widget.feed));
+    final newVideosAsync = switch (widget.feed) {
+      PublicationFeed.latest => ref.watch(
+        newVideosFeedProvider(PublicationFeed.latest),
+      ),
+      PublicationFeed.newCreators => ref.watch(newCreatorsVisibleFeedProvider),
+    };
 
     Log.debug(
       '🔍 NewVinesTab: AsyncValue state - isLoading: ${newVideosAsync.isLoading}, '

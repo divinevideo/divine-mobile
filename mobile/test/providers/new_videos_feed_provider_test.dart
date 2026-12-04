@@ -1,16 +1,20 @@
 import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/providers/readiness_gate_providers.dart';
+import 'package:openvine/repositories/feed_repository_impl.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -23,15 +27,13 @@ class _MockVideoEventService extends Mock implements VideoEventService {}
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
-class _ActiveRepository extends Notifier<VideosRepository> {
-  _ActiveRepository(this.initial);
-
-  final VideosRepository initial;
-
+class _ActiveEnvironment extends CurrentEnvironmentNotifier {
   @override
-  VideosRepository build() => initial;
+  EnvironmentConfig build() => EnvironmentConfig.production;
 
-  void replace(VideosRepository repository) => state = repository;
+  void switchToLocal() {
+    state = const EnvironmentConfig(environment: AppEnvironment.local);
+  }
 }
 
 void main() {
@@ -57,11 +59,13 @@ void main() {
     ProviderContainer createContainer({
       bool overrideAppReady = true,
       Override? repositoryOverride,
+      Override? environmentOverride,
     }) {
       final container = ProviderContainer(
         overrides: [
           ...getStandardTestOverrides(),
           if (overrideAppReady) appReadyProvider.overrideWithValue(true),
+          ?environmentOverride,
           repositoryOverride ??
               videosRepositoryProvider.overrideWithValue(videosRepository),
           videoEventServiceProvider.overrideWithValue(videoEventService),
@@ -851,16 +855,11 @@ void main() {
             return oldPage.future;
           });
           final localRepository = _MockVideosRepository();
+          final localFirst = Completer<HomeFeedResult>();
           when(
             () =>
                 localRepository.getNewCreatorVideos(limit: any(named: 'limit')),
-          ).thenAnswer(
-            (_) async => HomeFeedResult(
-              videos: _videos(1, idPrefix: 'local'),
-              hasMore: true,
-              paginationCursor: 'p:local',
-            ),
-          );
+          ).thenAnswer((_) => localFirst.future);
           when(
             () => localRepository.getNewCreatorVideos(
               limit: any(named: 'limit'),
@@ -870,26 +869,50 @@ void main() {
             (_) async =>
                 HomeFeedResult(videos: _videos(1, idPrefix: 'local-more')),
           );
-          final active = NotifierProvider<_ActiveRepository, VideosRepository>(
-            () => _ActiveRepository(videosRepository),
-          );
+          final environment = _ActiveEnvironment();
           final container = createContainer(
+            environmentOverride: currentEnvironmentProvider.overrideWith(
+              () => environment,
+            ),
             repositoryOverride: videosRepositoryProvider.overrideWith(
-              (ref) => ref.watch(active),
+              (ref) => ref.watch(currentEnvironmentProvider).isProduction
+                  ? videosRepository
+                  : localRepository,
             ),
           );
           final provider = newVideosFeedProvider(PublicationFeed.newCreators);
           await container.read(provider.future);
+          final feedRepository = container.read(
+            Provider<RiverpodFeedRepository>(RiverpodFeedRepository.new),
+          );
+          final playbackPages = <List<VideoEvent>>[];
+          final playback = feedRepository
+              .watchView(const NewCreatorsViewSource())
+              .listen(playbackPages.add);
+          addTearDown(playback.cancel);
+          await pumpEventQueue();
+          expect(playbackPages.last.map((video) => video.id), ['production-0']);
           final pendingPage = container.read(provider.notifier).loadMore();
           await oldPageStarted.future;
 
-          container.read(active.notifier).replace(localRepository);
-          final fresh = await container.read(provider.future);
+          environment.switchToLocal();
+          final freshPage = container.read(provider.future);
+          await pumpEventQueue();
+          final duringSwitch = playbackPages.last;
+          localFirst.complete(
+            HomeFeedResult(
+              videos: _videos(1, idPrefix: 'local'),
+              hasMore: true,
+              paginationCursor: 'p:local',
+            ),
+          );
+          final fresh = await freshPage;
           oldPage.complete(
             HomeFeedResult(videos: _videos(1, idPrefix: 'stale')),
           );
           await pendingPage;
 
+          expect(duringSwitch, isEmpty);
           expect(fresh.videos.map((video) => video.id), ['local-0']);
           await container.read(provider.notifier).loadMore();
           expect(

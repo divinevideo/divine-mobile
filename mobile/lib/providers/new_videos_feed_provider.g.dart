@@ -68,7 +68,7 @@ final class NewVideosFeedProvider
   }
 }
 
-String _$newVideosFeedHash() => r'cbe1625aa1acbece50fc3da3944e57a42ed30b64';
+String _$newVideosFeedHash() => r'0f8d52482affb02c1d7d285e6da693d8fe786a5c';
 
 /// Publication-ordered feed provider - shows newest videos first.
 ///

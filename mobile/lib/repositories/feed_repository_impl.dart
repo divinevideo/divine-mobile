@@ -118,7 +118,12 @@ class RiverpodFeedRepository implements FeedRepository {
         // reload finished instead of showing the list the grid was already
         // showing. Matching the tabs' own predicate closes the window. #6949
         final feedState = next.value;
-        if (feedState == null) return;
+        if (feedState == null) {
+          if (feed == _GlobalFeed.newCreators && next.isLoading) {
+            bridge.update(videos: const [], hasMore: false);
+          }
+          return;
+        }
         bridge.update(
           videos: feedState.videos,
           hasMore: feedState.hasMoreContent,
@@ -149,7 +154,7 @@ class RiverpodFeedRepository implements FeedRepository {
           fireImmediately: true,
         ),
         _GlobalFeed.newCreators => _ref.listen(
-          newVideosFeedProvider(PublicationFeed.newCreators),
+          newCreatorsVisibleFeedProvider,
           (_, next) => onState(next),
           fireImmediately: true,
         ),
