@@ -4260,10 +4260,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 drawBloc.add(
                   VideoEditorDrawReset(
                     playhead: scope.playTimeNotifier.value,
-                    videoDuration: context
-                        .read<ClipEditorBloc>()
-                        .state
-                        .totalDuration,
+                    timeline: DrawFrameTimeline.fromClips(
+                      context.read<ClipEditorBloc>().state.clips,
+                    ),
                   ),
                 );
 

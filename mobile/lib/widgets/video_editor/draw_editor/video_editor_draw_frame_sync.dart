@@ -14,6 +14,7 @@ typedef _FrameSetup = ({
   int openCount,
   DrawFrameWindow? frame,
   int onionSkinFrames,
+  Duration onionSkinReach,
 });
 
 /// Sets the paint editor up for the frame-by-frame drawing the draw bloc
@@ -53,9 +54,7 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
       OnionSkinConfigs(
         enabled: onionSkin,
         previousFrames: onionSkin ? setup.onionSkinFrames : 1,
-        maxDistance: onionSkin
-            ? drawOnionSkinReach(setup.onionSkinFrames)
-            : null,
+        maxDistance: onionSkin ? setup.onionSkinReach : null,
         // From the start of the frame, not the playhead: the player can put
         // the playhead anywhere within the frame.
         distanceOrigin: onionSkin ? frame.start : null,
@@ -66,8 +65,10 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
   /// Shows [state]'s frame: the playhead goes where the player shows the
   /// picture of that frame, and playback stops so the picture stays there.
   void _moveToFrame(BuildContext context, VideoEditorDrawState state) {
-    final videoDuration = context.read<ClipEditorBloc>().state.totalDuration;
-    final playhead = drawFramePlayhead(state.frameIndex, videoDuration);
+    final timeline = DrawFrameTimeline.fromClips(
+      context.read<ClipEditorBloc>().state.clips,
+    );
+    final playhead = timeline.playheadOf(state.frameIndex);
     final mainBloc = context.read<VideoEditorMainBloc>();
     // The draw editor can open while the video plays; a stroke would then
     // land on the counted frame while a later picture shows.
@@ -81,21 +82,22 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
 
   @override
   Widget build(BuildContext context) {
-    final videoDuration = context.select(
-      (ClipEditorBloc b) => b.state.totalDuration,
+    final timeline = context.select(
+      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(b.state.clips),
     );
     final setup = context.select<VideoEditorDrawBloc, _FrameSetup>((b) {
       final state = b.state;
+      final onionSkinFrames = state.frameMode ? state.onionSkinFrames : 0;
       return (
         openCount: state.openCount,
         frame: state.frameMode
-            ? drawFrameWindowOf(
-                state.frameIndex,
-                state.frameLength,
-                videoDuration,
-              )
+            ? timeline.windowOf(state.frameIndex, state.frameLength)
             : null,
-        onionSkinFrames: state.frameMode ? state.onionSkinFrames : 0,
+        onionSkinFrames: onionSkinFrames,
+        onionSkinReach: timeline.onionSkinReachOf(
+          state.frameIndex,
+          onionSkinFrames,
+        ),
       );
     });
     // The paint editor builds alongside these controls, so it is set up

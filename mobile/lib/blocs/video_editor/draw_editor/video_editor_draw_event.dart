@@ -69,53 +69,50 @@ class VideoEditorDrawBrushSizeChanged extends VideoEditorDrawEvent {
 
 /// Triggered when the creator confirms the animation settings.
 ///
-/// Turning frame-by-frame drawing on starts on the frame of a video of
-/// [videoDuration] that the [playhead] is on.
+/// Turning frame-by-frame drawing on starts on the frame of [timeline] that
+/// the [playhead] is on.
 class VideoEditorDrawFrameSettingsChanged extends VideoEditorDrawEvent {
   const VideoEditorDrawFrameSettingsChanged(
     this.settings, {
     required this.playhead,
-    required this.videoDuration,
+    required this.timeline,
   });
 
   final DrawFrameSettings settings;
   final Duration playhead;
-  final Duration videoDuration;
+  final DrawFrameTimeline timeline;
 
   @override
-  List<Object?> get props => [settings, playhead, videoDuration];
+  List<Object?> get props => [settings, playhead, timeline];
 }
 
 /// Triggered by the arrows of the frame bar: [forward] moves on by one
-/// frame, otherwise back, within a video of [videoDuration].
+/// frame of [timeline], otherwise back.
 class VideoEditorDrawFrameStepped extends VideoEditorDrawEvent {
   const VideoEditorDrawFrameStepped({
     required this.forward,
-    required this.videoDuration,
+    required this.timeline,
   });
 
   final bool forward;
-  final Duration videoDuration;
+  final DrawFrameTimeline timeline;
 
   @override
-  List<Object?> get props => [forward, videoDuration];
+  List<Object?> get props => [forward, timeline];
 }
 
 /// Triggered when the draw editor opens to reset undo/redo capabilities.
 ///
-/// Frame-by-frame drawing goes on from the frame of a video of
-/// [videoDuration] that the [playhead] is on.
+/// Frame-by-frame drawing goes on from the frame of [timeline] that the
+/// [playhead] is on, or the first frame without a [timeline].
 class VideoEditorDrawReset extends VideoEditorDrawEvent {
-  const VideoEditorDrawReset({
-    this.playhead = Duration.zero,
-    this.videoDuration = Duration.zero,
-  });
+  const VideoEditorDrawReset({this.playhead = Duration.zero, this.timeline});
 
   final Duration playhead;
-  final Duration videoDuration;
+  final DrawFrameTimeline? timeline;
 
   @override
-  List<Object?> get props => [playhead, videoDuration];
+  List<Object?> get props => [playhead, timeline];
 }
 
 /// Triggered right before the draw editor opens, to draw on the video or, with

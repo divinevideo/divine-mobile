@@ -1,13 +1,19 @@
 // ABOUTME: Tests for VideoEditorDrawBloc - tool selection, color selection, capabilities.
 // ABOUTME: Covers initial state, draw events, and state transitions.
 
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as model;
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show ClipTransition, ClipTransitionType, EditorVideo;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +25,26 @@ void main() {
     frameLength: .three,
     onionSkinFrames: 2,
   );
+
+  DivineVideoClip clip(
+    String id,
+    Duration duration, {
+    ClipTransition? transition,
+  }) => DivineVideoClip(
+    id: id,
+    video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+    duration: duration,
+    recordedAt: DateTime(2026),
+    targetAspectRatio: model.AspectRatio.vertical,
+    originalAspectRatio: 9 / 16,
+    transition: transition,
+  );
+
+  final fiveSecondTimeline = DrawFrameTimeline.fromClips([
+    clip('a', fiveSeconds),
+  ]);
+  // 500 ms long, the default.
+  const halfSecondDissolve = ClipTransition(type: ClipTransitionType.dissolve);
 
   group('VideoEditorDrawBloc', () {
     VideoEditorDrawBloc buildBloc() {
@@ -270,10 +296,10 @@ void main() {
         'turns frame-by-frame drawing on at the frame of the playhead',
         build: buildBloc,
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameSettingsChanged(
+          VideoEditorDrawFrameSettingsChanged(
             on,
-            playhead: Duration(milliseconds: 1010),
-            videoDuration: fiveSeconds,
+            playhead: const Duration(milliseconds: 1010),
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [
@@ -291,10 +317,10 @@ void main() {
         build: buildBloc,
         seed: () => const VideoEditorDrawState(frameMode: true, frameIndex: 40),
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameSettingsChanged(
+          VideoEditorDrawFrameSettingsChanged(
             on,
             playhead: second,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [
@@ -319,7 +345,7 @@ void main() {
               onionSkinFrames: on.onionSkinFrames,
             ),
             playhead: second,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [
@@ -335,10 +361,10 @@ void main() {
         'ignores a number of previous frames the sheet does not offer',
         build: buildBloc,
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameSettingsChanged(
+          VideoEditorDrawFrameSettingsChanged(
             (enabled: true, frameLength: .one, onionSkinFrames: 7),
             playhead: second,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => <VideoEditorDrawState>[],
@@ -357,9 +383,9 @@ void main() {
         build: buildBloc,
         seed: () => drawing,
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameStepped(
+          VideoEditorDrawFrameStepped(
             forward: true,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [drawing.copyWith(frameIndex: 31)],
@@ -370,9 +396,9 @@ void main() {
         build: buildBloc,
         seed: () => drawing,
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameStepped(
+          VideoEditorDrawFrameStepped(
             forward: false,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [drawing.copyWith(frameIndex: 29)],
@@ -383,9 +409,9 @@ void main() {
         build: buildBloc,
         seed: () => drawing.copyWith(frameIndex: 0),
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameStepped(
+          VideoEditorDrawFrameStepped(
             forward: false,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => <VideoEditorDrawState>[],
@@ -396,9 +422,9 @@ void main() {
         build: buildBloc,
         seed: () => const VideoEditorDrawState(frameIndex: 30),
         act: (bloc) => bloc.add(
-          const VideoEditorDrawFrameStepped(
+          VideoEditorDrawFrameStepped(
             forward: true,
-            videoDuration: fiveSeconds,
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => <VideoEditorDrawState>[],
@@ -418,9 +444,9 @@ void main() {
           openCount: 2,
         ),
         act: (bloc) => bloc.add(
-          const VideoEditorDrawReset(
-            playhead: Duration(seconds: 2),
-            videoDuration: fiveSeconds,
+          VideoEditorDrawReset(
+            playhead: const Duration(seconds: 2),
+            timeline: fiveSecondTimeline,
           ),
         ),
         expect: () => [
@@ -430,6 +456,33 @@ void main() {
             openCount: 3,
           ),
         ],
+      );
+
+      blocTest<VideoEditorDrawBloc, VideoEditorDrawState>(
+        'counts the frame of the export inside a dissolve',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          VideoEditorDrawReset(
+            playhead: const Duration(milliseconds: 1500),
+            timeline: DrawFrameTimeline.fromClips([
+              clip('a', second, transition: halfSecondDissolve),
+              clip('b', second),
+            ]),
+          ),
+        ),
+        // The dissolve plays the editor's 0.5 to 1.5 s in the export's 0.5
+        // to 1 s.
+        expect: () => [
+          const VideoEditorDrawState(frameIndex: 30, openCount: 1),
+        ],
+      );
+
+      blocTest<VideoEditorDrawBloc, VideoEditorDrawState>(
+        'starts on the first frame without a timeline',
+        build: buildBloc,
+        seed: () => const VideoEditorDrawState(frameIndex: 12),
+        act: (bloc) => bloc.add(const VideoEditorDrawReset(playhead: second)),
+        expect: () => [const VideoEditorDrawState(openCount: 1)],
       );
     });
   });
@@ -754,6 +807,82 @@ void main() {
 
     test('reaches nowhere for no frames', () {
       expect(drawOnionSkinReach(0), Duration.zero);
+    });
+  });
+
+  group(DrawFrameTimeline, () {
+    // Two one-second clips with a 500 ms dissolve: the export plays the
+    // editor's 0.5 to 1.5 s in its 0.5 to 1 s, so it lasts 1.5 s.
+    final dissolve = DrawFrameTimeline.fromClips([
+      clip('a', second, transition: halfSecondDissolve),
+      clip('b', second),
+    ]);
+    final frames = List.generate(dissolve.frameCount, (i) => i);
+
+    test('counts the frames of the export, not of the editor timeline', () {
+      expect(fiveSecondTimeline.frameCount, 150);
+      expect(dissolve.frameCount, 45);
+    });
+
+    test('lays frames out as the helpers do without a transition', () {
+      for (final index in [0, 1, 29, 149]) {
+        expect(
+          fiveSecondTimeline.windowOf(index, .two),
+          drawFrameWindowOf(index, .two, fiveSeconds),
+        );
+        expect(
+          fiveSecondTimeline.playheadOf(index),
+          drawFramePlayhead(index, fiveSeconds),
+        );
+      }
+    });
+
+    test('gives every one-frame drawing in a dissolve an exported frame', () {
+      // Frame 16 of the export runs from 533,333 µs: the editor's
+      // 566,666 µs, with the editor running at twice the export's speed.
+      expect(dissolve.windowOf(16, .one), (
+        start: const Duration(microseconds: 566666),
+        end: const Duration(microseconds: 633332),
+      ));
+      for (final index in frames) {
+        final window = dissolve.windowOf(index, .one);
+        expect(
+          dissolve.map.editorToOutput(window.start),
+          drawVideoFrameStart(index),
+          reason: 'frame $index starts where the export samples it',
+        );
+        if (index < frames.last) {
+          expect(window.end, dissolve.windowOf(index + 1, .one).start);
+        }
+      }
+    });
+
+    test('finds the frame a playhead it moved to is on', () {
+      expect(
+        [
+          for (final index in frames)
+            dissolve.frameIndexAt(dissolve.playheadOf(index)),
+        ],
+        frames,
+      );
+    });
+
+    test('reaches the drawings of the frames before inside a dissolve', () {
+      // Measured from the start of frame 20, inside the dissolve.
+      Duration distanceTo(int drawnOn) =>
+          dissolve.windowOf(20, .one).start -
+          dissolve.windowOf(drawnOn, .one).end!;
+
+      expect(
+        distanceTo(19),
+        lessThanOrEqualTo(dissolve.onionSkinReachOf(20, 1)),
+      );
+      expect(distanceTo(18), greaterThan(dissolve.onionSkinReachOf(20, 1)));
+      expect(
+        distanceTo(18),
+        lessThanOrEqualTo(dissolve.onionSkinReachOf(20, 2)),
+      );
+      expect(dissolve.onionSkinReachOf(20, 0), Duration.zero);
     });
   });
 

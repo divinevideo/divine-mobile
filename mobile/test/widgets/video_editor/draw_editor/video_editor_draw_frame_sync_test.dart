@@ -35,6 +35,9 @@ void main() {
     late _MockVideoEditorMainBloc mainBloc;
     late _MockClipEditorBloc clipBloc;
 
+    DrawFrameTimeline timeline() =>
+        DrawFrameTimeline.fromClips(clipBloc.state.clips);
+
     setUpAll(() {
       registerFallbackValue(const VideoEditorSeekRequested(Duration.zero));
     });
@@ -106,7 +109,7 @@ void main() {
         VideoEditorDrawFrameSettingsChanged(
           frameByFrame,
           playhead: drawVideoFrameStart(79),
-          videoDuration: videoDuration,
+          timeline: timeline(),
         ),
       );
       await tester.pump();
@@ -126,15 +129,15 @@ void main() {
         VideoEditorDrawFrameSettingsChanged(
           frameByFrame,
           playhead: drawVideoFrameStart(79),
-          videoDuration: videoDuration,
+          timeline: timeline(),
         ),
       );
       await tester.pump();
 
       drawBloc.add(
-        const VideoEditorDrawFrameStepped(
+        VideoEditorDrawFrameStepped(
           forward: true,
-          videoDuration: videoDuration,
+          timeline: timeline(),
         ),
       );
       await tester.pump();
@@ -156,7 +159,7 @@ void main() {
         VideoEditorDrawFrameSettingsChanged(
           frameByFrame,
           playhead: drawVideoFrameStart(79),
-          videoDuration: videoDuration,
+          timeline: timeline(),
         ),
       );
       await tester.pump();
@@ -180,7 +183,7 @@ void main() {
         VideoEditorDrawFrameSettingsChanged(
           frameByFrame,
           playhead: drawVideoFrameStart(79),
-          videoDuration: videoDuration,
+          timeline: timeline(),
         ),
       );
       await tester.pump();
@@ -192,14 +195,62 @@ void main() {
       );
     });
 
+    testWidgets('moves the playhead to where the editor shows a frame of '
+        'the export inside a dissolve', (tester) async {
+      DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('/documents/$id.mp4'),
+            duration: const Duration(seconds: 1),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+            transition: transition,
+          );
+      when(() => clipBloc.state).thenReturn(
+        ClipEditorState(
+          clips: [
+            clip(
+              'a',
+              transition: const ClipTransition(
+                type: ClipTransitionType.dissolve,
+              ),
+            ),
+            clip('b'),
+          ],
+        ),
+      );
+      await pumpSync(tester);
+
+      drawBloc.add(
+        VideoEditorDrawFrameSettingsChanged(
+          frameByFrame,
+          playhead: const Duration(milliseconds: 1500),
+          timeline: timeline(),
+        ),
+      );
+      await tester.pump();
+
+      // The editor's 1.5 s is the export's 1 s, frame 30; the playhead goes
+      // to just before frame 31, 33,333 µs on in the export.
+      expect(drawBloc.state.frameIndex, 30);
+      verify(
+        () => mainBloc.add(
+          const VideoEditorSeekRequested(
+            Duration(seconds: 1, microseconds: 533332),
+          ),
+        ),
+      ).called(1);
+    });
+
     testWidgets('leaves the playhead alone while frame-by-frame drawing is '
         'off', (tester) async {
       await pumpSync(tester);
 
       drawBloc.add(
-        const VideoEditorDrawReset(
-          playhead: Duration(seconds: 2),
-          videoDuration: videoDuration,
+        VideoEditorDrawReset(
+          playhead: const Duration(seconds: 2),
+          timeline: timeline(),
         ),
       );
       await tester.pump();

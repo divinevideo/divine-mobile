@@ -223,6 +223,73 @@ Duration drawOnionSkinReach(int onionSkinFrames) => onionSkinFrames <= 0
                 .round(),
       );
 
+/// Where the frames of the exported video fall on the editor timeline, which
+/// frame-by-frame drawing counts.
+///
+/// The editor lays the clips out at full length, while an overlap transition
+/// plays two clips at once in the export: inside one, the editor timeline runs
+/// at twice the export's speed, and a frame of the export spans two of the
+/// editor's. Frame indices count the frames of the export, at
+/// [VideoEditorConstants.editorFps] up to where it starts over, so each
+/// drawing lands on the frames it is meant for; the frame helpers above work
+/// on the export's timeline, and this maps them onto the editor's, where
+/// drawings and the playhead live.
+class DrawFrameTimeline extends Equatable {
+  /// The frames of the export that [map] lays out.
+  const DrawFrameTimeline(this.map);
+
+  /// The frames of the export of [clips].
+  factory DrawFrameTimeline.fromClips(List<DivineVideoClip> clips) =>
+      DrawFrameTimeline(TransitionTimelineMap.fromClips(clips));
+
+  /// How the editor timeline maps onto the export's.
+  final TransitionTimelineMap map;
+
+  /// How long the export runs before it starts over.
+  Duration get duration => map.loopPoint;
+
+  /// How many frames the export has; at least one.
+  int get frameCount => drawVideoFrameCount(duration);
+
+  /// The frame of the export the playhead at [playhead] on the editor
+  /// timeline is on; past the end, the last one.
+  int frameIndexAt(Duration playhead) =>
+      drawVideoFrameIndexAt(map.editorToOutput(playhead), duration);
+
+  /// Where the playhead goes on the editor timeline to show frame [index].
+  Duration playheadOf(int index) =>
+      map.outputToEditor(drawFramePlayhead(index, duration));
+
+  /// When a drawing made on frame [index] shows on the editor timeline, for
+  /// [length]; see [drawFrameWindowOf].
+  DrawFrameWindow windowOf(int index, DrawFrameLength length) {
+    final window = drawFrameWindowOf(index, length, duration);
+    final end = window.end;
+    return (
+      start: map.outputToEditor(window.start),
+      end: end == null ? null : map.outputToEditor(end),
+    );
+  }
+
+  /// The frame the arrows move to from frame [index]; see [drawFrameStep].
+  int? step(int index, {required bool forward}) =>
+      drawFrameStep(index: index, videoDuration: duration, forward: forward);
+
+  /// How far back on the editor timeline, from the start of frame [index],
+  /// the onion skin reaches for [onionSkinFrames] frames of the export; see
+  /// [drawOnionSkinReach].
+  Duration onionSkinReachOf(int index, int onionSkinFrames) {
+    if (onionSkinFrames <= 0) return Duration.zero;
+    final start = drawVideoFrameStart(index);
+    final reached = start - drawOnionSkinReach(onionSkinFrames);
+    return map.outputToEditor(start) -
+        map.outputToEditor(reached.isNegative ? Duration.zero : reached);
+  }
+
+  @override
+  List<Object?> get props => [map];
+}
+
 /// How the draw editor draws an animation frame by frame: whether it does,
 /// how long each drawing stays, and how many frames before the current one
 /// show faintly.
@@ -289,8 +356,9 @@ class VideoEditorDrawState extends Equatable {
   /// How many frames before the current one show faintly; 0 shows none.
   final int onionSkinFrames;
 
-  /// Which frame of the video, at [VideoEditorConstants.editorFps], the
-  /// creator draws on while [frameMode] is on.
+  /// Which frame of the exported video, at
+  /// [VideoEditorConstants.editorFps], the creator draws on while [frameMode]
+  /// is on; see [DrawFrameTimeline].
   final int frameIndex;
 
   /// How often the draw editor opened, so what sets up its paint editor can

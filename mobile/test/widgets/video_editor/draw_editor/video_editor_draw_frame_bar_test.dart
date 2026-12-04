@@ -56,7 +56,7 @@ void main() {
           VideoEditorDrawFrameSettingsChanged(
             (enabled: true, frameLength: frameLength, onionSkinFrames: 1),
             playhead: drawVideoFrameStart(frame),
-            videoDuration: videoDuration,
+            timeline: DrawFrameTimeline.fromClips(clipBloc.state.clips),
           ),
         );
       }

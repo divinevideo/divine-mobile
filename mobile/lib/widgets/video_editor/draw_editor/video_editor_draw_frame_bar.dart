@@ -31,13 +31,13 @@ class VideoEditorDrawFrameBar extends StatelessWidget {
     final (frameMode, frameIndex) = context.select(
       (VideoEditorDrawBloc b) => (b.state.frameMode, b.state.frameIndex),
     );
-    final videoDuration = context.select(
-      (ClipEditorBloc b) => b.state.totalDuration,
+    final timeline = context.select(
+      (ClipEditorBloc b) => DrawFrameTimeline.fromClips(b.state.clips),
     );
     if (!frameMode) return const SizedBox.shrink();
 
     final l10n = context.l10n;
-    final count = drawVideoFrameCount(videoDuration);
+    final count = timeline.frameCount;
     // Frame numbers are positions, not amounts: nothing inflects with them.
     final numberFormat = NumberFormat.decimalPattern(
       Localizations.localeOf(context).toLanguageTag(),
@@ -45,18 +45,10 @@ class VideoEditorDrawFrameBar extends StatelessWidget {
     final current = numberFormat.format(frameIndex.clamp(0, count - 1) + 1);
     final total = numberFormat.format(count);
     bool canStep({required bool forward}) =>
-        drawFrameStep(
-          index: frameIndex,
-          videoDuration: videoDuration,
-          forward: forward,
-        ) !=
-        null;
+        timeline.step(frameIndex, forward: forward) != null;
     void step({required bool forward}) =>
         context.read<VideoEditorDrawBloc>().add(
-          VideoEditorDrawFrameStepped(
-            forward: forward,
-            videoDuration: videoDuration,
-          ),
+          VideoEditorDrawFrameStepped(forward: forward, timeline: timeline),
         );
 
     return DecoratedBox(
