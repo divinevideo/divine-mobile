@@ -102,6 +102,21 @@ void main() {
         );
       });
 
+      testWidgets('decodes its cover at the size it is drawn', (tester) async {
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          buildSubject(imageUrl: 'https://example.com/cover.jpg'),
+        );
+
+        expect(
+          tester
+              .widget<VineCachedImage>(find.byType(VineCachedImage))
+              .memCacheWidth,
+          equals((SeriesShelfCard.shelfWidth * 3).ceil()),
+        );
+      });
+
       testWidgets('its first episode as the cover of a series without one', (
         tester,
       ) async {
