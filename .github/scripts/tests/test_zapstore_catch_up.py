@@ -403,6 +403,62 @@ class CatchUpPublisherTest(unittest.TestCase):
         self.assertIsNone(self.publisher.verify_catch_up({}, self.github))
 
 
+class DirectDistributionLagTest(unittest.TestCase):
+    """A lagging direct channel is a tick failure, whatever blocked it."""
+
+    def lag_errors(self, snap, state=None):
+        return [e for e in plan_tick(snap, state or {}, LEVELS)["errors"] if "lags" in e]
+
+    def test_zapstore_behind_github_for_a_day_fails_the_tick(self):
+        snap = behind_snapshot()
+        snap["direct"]["github"]["published_at"] = snap["now"] - 25 * 3600
+        errors = self.lag_errors(snap)
+        self.assertEqual(len(errors), 1)
+        self.assertIn("Zapstore", errors[0])
+        self.assertIn("1.0.23", errors[0])
+        self.assertIn("1.0.29", errors[0])
+
+    def test_recent_github_release_is_not_yet_lag(self):
+        snap = behind_snapshot()
+        snap["direct"]["github"]["published_at"] = snap["now"] - 23 * 3600
+        self.assertEqual(self.lag_errors(snap), [])
+
+    def test_github_behind_the_newest_gated_build_fails_even_when_held(self):
+        snap = approved_snapshot()
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 31 * 3600
+        for state in ({}, {"holds": {"android-distribution": "x"}},
+                      {"holds": {"android": "play-production:android:901"}}):
+            with self.subTest(state=state):
+                errors = self.lag_errors(snap, state)
+                self.assertTrue(any("GitHub" in e and "1.0.1+123" in e for e in errors), errors)
+                self.assertTrue(any("Zapstore" in e for e in errors), errors)
+
+    def test_build_still_inside_its_soak_and_cadence_is_not_lag(self):
+        snap = approved_snapshot()
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 29 * 3600
+        self.assertEqual(self.lag_errors(snap), [])
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 40 * 3600
+        state = {"operations": {"android-distribution:android:120": {
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 120, "version": "1.0.0", "sha": "d" * 40}},
+            "status": "done", "started_at": snap["now"] - 47 * 3600}}}
+        self.assertEqual(self.lag_errors(snap, state), [])
+
+    def test_ungated_builds_are_not_lag(self):
+        snap = approved_snapshot()
+        snap["distribution"]["downloads"][0].update(recorded_at=snap["now"] - 90 * 3600,
+                                                    ci_verified=False)
+        self.assertEqual(self.lag_errors(snap), [])
+
+    def test_lag_is_reported_in_dry_run_and_off_level_is_silent(self):
+        snap = behind_snapshot()
+        snap["direct"]["github"]["published_at"] = snap["now"] - 48 * 3600
+        self.assertEqual(len([e for e in plan_tick(snap, {}, {"ios": "off", "android": "dry-run"})
+                              ["errors"] if "lags" in e]), 1)
+        self.assertEqual([e for e in plan_tick(snap, {}, {"ios": "off", "android": "build"})
+                          ["errors"] if "lags" in e], [])
+
+
 class CatchUpWorkflowTest(unittest.TestCase):
     def signing_script(self):
         config = json.loads(subprocess.check_output(

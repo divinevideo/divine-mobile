@@ -21,6 +21,8 @@ HOUR = 3600
 # Mirrors Play's internal soak and production cadence, without asking Play.
 DISTRIBUTION_SOAK = 6 * HOUR
 DISTRIBUTION_INTERVAL = 48 * HOUR
+# A direct channel this far behind fails the tick, the train's only alert.
+LAG_ALERT = 24 * HOUR
 APPROVAL_GATES = ["source-ci", "retained-apks"]
 
 
@@ -55,6 +57,7 @@ def plan_distribution(snapshot, state, levels):
     result = {"actions": [], "proposed": [], "reasons": [], "errors": []}
     if levels.get("android") not in {"production", "dry-run"}:
         return result
+    result["errors"].extend(lag_alerts(snapshot, state))
     if state.get("holds", {}).get(KIND):
         result["errors"].append("Android distribution held: acknowledge " +
                                 str(state["holds"][KIND]) + " after inspecting the signing job")
@@ -75,6 +78,56 @@ def plan_distribution(snapshot, state, levels):
     if not _plan_candidate(snapshot, operations, github, levels, result):
         _plan_catch_up(snapshot, operations, github, levels, result)
     return result
+
+
+def lag_alerts(snapshot, state):
+    """Name each direct channel behind its target for more than LAG_ALERT.
+
+    The target is the newest gated candidate once its soak and cadence have
+    passed, and, for Zapstore, also GitHub Latest from its publication time.
+    """
+    from release_train.versions import parse_version
+
+    now = snapshot["now"]
+    direct = snapshot.get("direct", {})
+    github, zapstore = direct.get("github", {}), direct.get("zapstore", {})
+    starts = [(op["action"]["build"]["number"], op.get("started_at", 0))
+              for op in state.get("operations", {}).values() if op["action"]["kind"] == KIND]
+
+    def ready_at(build):
+        last = max((t for n, t in starts if n != build["number"]), default=0)
+        return max(build["recorded_at"] + DISTRIBUTION_SOAK, last + DISTRIBUTION_INTERVAL)
+
+    overdue = [b for b in snapshot.get("distribution", {}).get("downloads", [])
+               if b.get("ci_verified") and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
+    candidate = max(overdue, key=lambda b: (parse_version(b["version"]), b["number"]), default=None)
+
+    def behind(channel, version):
+        return "version" in channel and not channel.get("error") and (
+            channel["version"] is None
+            or parse_version(channel["version"]) < parse_version(version))
+
+    def hours(since):
+        return int((now - since) // HOUR)
+
+    alerts = []
+    if candidate and behind(github, candidate["version"]):
+        alerts.append(
+            f"Android direct distribution lags: GitHub Latest is {github['version']}, but gated "
+            f"build {candidate['version']}+{candidate['number']} has been ready for "
+            f"{hours(ready_at(candidate))}h")
+    if candidate and behind(zapstore, candidate["version"]):
+        target, since = candidate["version"], ready_at(candidate)
+    elif (github.get("version") and github.get("published_at") is not None
+          and behind(zapstore, github["version"])
+          and now - github["published_at"] > LAG_ALERT):
+        target, since = github["version"], github["published_at"]
+    else:
+        target = None
+    if target:
+        alerts.append(f"Android direct distribution lags: Zapstore has {zapstore['version']}, "
+                      f"but {target} has been ready for {hours(since)}h")
+    return alerts
 
 
 def _queue(result, levels, action):
