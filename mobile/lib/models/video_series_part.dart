@@ -38,14 +38,15 @@ class VideoSeriesPartWindow extends Equatable {
 /// Cuts a rendered video of [total] length into the parts it is posted as.
 ///
 /// [cuts] are where the user cut the video, as positions in it. Without
-/// them the video is cut every [VideoEditorConstants.maxDuration]. Either
-/// way no part runs longer than that or shorter than
-/// [VideoEditorConstants.seriesMinPartDuration]:
+/// them the video is cut every [VideoEditorConstants.seriesPartDuration].
+/// Either way no part runs longer than [VideoEditorConstants.maxDuration] or
+/// shorter than [VideoEditorConstants.seriesMinPartDuration]:
 ///
 /// - a cut outside the video, or too close to the start, the end or the cut
 ///   before it, is dropped;
 /// - a stretch longer than one post is cut every
-///   [VideoEditorConstants.maxDuration] after its start;
+///   [VideoEditorConstants.seriesPartDuration] after its start, its last
+///   part taking the rest;
 /// - a last sliver of such a stretch that would be too short shares the time
 ///   of the part before it, half each.
 List<VideoSeriesPartWindow> videoSeriesPartWindows(
@@ -173,12 +174,13 @@ List<Duration> _keptCuts(Duration total, List<Duration> cuts) {
 /// The parts of the stretch from [start] to [end] between two cuts.
 List<VideoSeriesPartWindow> _stretchWindows(Duration start, Duration end) {
   const max = VideoEditorConstants.maxDuration;
+  const step = VideoEditorConstants.seriesPartDuration;
   const min = VideoEditorConstants.seriesMinPartDuration;
   final windows = <VideoSeriesPartWindow>[];
   var partStart = start;
   while (end - partStart > max) {
     final rest = end - partStart;
-    if (rest - max < min) {
+    if (rest - step < min) {
       // The last part would be a sliver: the two share the time instead.
       final half = _wholeMilliseconds(rest ~/ 2);
       windows.add(
@@ -187,8 +189,10 @@ List<VideoSeriesPartWindow> _stretchWindows(Duration start, Duration end) {
       partStart += half;
       break;
     }
-    windows.add(VideoSeriesPartWindow(start: partStart, end: partStart + max));
-    partStart += max;
+    windows.add(
+      VideoSeriesPartWindow(start: partStart, end: partStart + step),
+    );
+    partStart += step;
   }
   windows.add(VideoSeriesPartWindow(start: partStart, end: end));
   return windows;

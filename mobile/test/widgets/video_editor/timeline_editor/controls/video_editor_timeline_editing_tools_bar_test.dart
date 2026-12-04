@@ -136,7 +136,7 @@ void main() {
 
         verify(
           () => clipBloc.add(
-            ClipEditorSeriesCutsEdited([_ms(3000), _ms(6300), _ms(12600)]),
+            ClipEditorSeriesCutsEdited([_ms(3000), _ms(6000), _ms(12000)]),
           ),
         ).called(1);
       });
@@ -144,16 +144,16 @@ void main() {
       testWidgets('removes the cut the playhead sits on', (tester) async {
         await pumpBar(
           tester,
-          seriesCuts: [_ms(3000), _ms(6300)],
+          seriesCuts: [_ms(3000), _ms(6000)],
           at: _ms(3050),
         );
 
         await tester.tap(find.text(l10n.videoEditorSeriesRemoveCut));
 
-        // 6.3 s to 12.6 s and on to the end are cut as before.
+        // 6 s to 12 s and on to the end are cut as before.
         verify(
           () => clipBloc.add(
-            ClipEditorSeriesCutsEdited([_ms(6300), _ms(12600)]),
+            ClipEditorSeriesCutsEdited([_ms(6000), _ms(12000)]),
           ),
         ).called(1);
       });
@@ -161,7 +161,7 @@ void main() {
       testWidgets('keeps a cut whose parts would not fit in one post', (
         tester,
       ) async {
-        await pumpBar(tester, at: _ms(6300));
+        await pumpBar(tester, at: _ms(6000));
 
         expect(
           buttonLabelled(tester, l10n.videoEditorSeriesRemoveCut).onPressed,
@@ -173,7 +173,7 @@ void main() {
         await pumpBar(tester, at: const Duration(seconds: 3));
         expect(find.text(l10n.videoEditorSeriesAddCut), findsOneWidget);
 
-        playhead.value = _ms(12600);
+        playhead.value = _ms(12000);
         await tester.pump();
 
         expect(find.text(l10n.videoEditorSeriesRemoveCut), findsOneWidget);

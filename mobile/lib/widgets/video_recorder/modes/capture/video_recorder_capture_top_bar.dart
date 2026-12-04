@@ -163,7 +163,7 @@ class _RecordingProgressBar extends ConsumerWidget {
         child: VideoRecorderPartsProgressBar(
           recorded: totalDuration + activeDuration,
           limit: limit,
-          partLength: VideoEditorConstants.maxDuration,
+          partLength: VideoEditorConstants.seriesPartDuration,
           label: (totalDuration + activeDuration).toMmSs(),
         ),
       );

@@ -4799,10 +4799,10 @@ void main() {
           expect(cuts, [
             const VideoSeriesPartWindow(
               start: Duration.zero,
-              end: Duration(milliseconds: 6300),
+              end: Duration(seconds: 6),
             ),
             const VideoSeriesPartWindow(
-              start: Duration(milliseconds: 6300),
+              start: Duration(seconds: 6),
               end: Duration(seconds: 12),
             ),
           ]);

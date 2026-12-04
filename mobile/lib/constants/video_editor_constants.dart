@@ -145,13 +145,18 @@ class VideoEditorConstants {
   /// Maximum recording duration for videos.
   ///
   /// Also the longest a single post plays: a longer 60s recording goes out
-  /// as a series of parts this long, see [seriesMaxDuration].
+  /// as a series of parts no longer than this, see [seriesMaxDuration].
   static const maxDuration = Duration(seconds: 6, milliseconds: 300);
 
   /// The longest recording the 60s mode takes. It is posted as a series
   /// whose episodes are parts of at most [maxDuration], cut where the user
-  /// placed the cuts or every [maxDuration] by default.
+  /// placed the cuts or every [seriesPartDuration] by default.
   static const seriesMaxDuration = Duration(seconds: 60);
+
+  /// How often a 60s recording is cut by default: a full minute makes ten
+  /// parts of the same length, where cutting at [maxDuration] would leave a
+  /// short tenth part. The last part takes the rest, up to [maxDuration].
+  static const seriesPartDuration = Duration(seconds: 6);
 
   /// The shortest part a series posts: a cut closer than this to another is
   /// dropped, and a last part this short shares the time of the part before
