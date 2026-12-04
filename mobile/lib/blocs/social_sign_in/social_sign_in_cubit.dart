@@ -71,8 +71,16 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   final SocialSignInRepository _repository;
   final AuthService _authService;
 
+  /// Digits in the code Keycast emails.
+  static const mailboxCodeLength = 6;
+
   /// The only shape Keycast accepts; anything else counts as a failed try.
-  static final RegExp _mailboxCodePattern = RegExp(r'^[0-9a-fA-F]{16}$');
+  static final RegExp _mailboxCodePattern = RegExp(
+    '^[0-9]{$mailboxCodeLength}\$',
+  );
+
+  /// Spacing copied along with the code, as in "482 913", is not part of it.
+  static final RegExp _whitespace = RegExp(r'\s');
 
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
@@ -119,18 +127,18 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// Continues the paused sign-in with the [code] Keycast emailed.
   ///
   /// A wrong or expired code keeps the code screen open with
-  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not 16 hex
-  /// characters is rejected without asking Keycast, which would count it
-  /// against the account's sign-in attempts.
+  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not six
+  /// digits is rejected without asking Keycast, which would count it against
+  /// the account's sign-in attempts.
   Future<void> submitMailboxCode(String code) async {
     final step = state.mailboxStep;
-    final trimmed = code.trim();
+    final normalized = code.replaceAll(_whitespace, '');
     if (state.status != SocialSignInStatus.awaitingMailboxCode ||
         step == null ||
-        trimmed.isEmpty) {
+        normalized.isEmpty) {
       return;
     }
-    if (!_mailboxCodePattern.hasMatch(trimmed)) {
+    if (!_mailboxCodePattern.hasMatch(normalized)) {
       emit(
         state.copyWith(
           status: SocialSignInStatus.awaitingMailboxCode,
@@ -152,7 +160,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       try {
         result = await _repository.confirmMailboxCode(
           step.challenge,
-          code,
+          normalized,
           ensureCurrent: () => _ensureCurrent(step.attempt),
         );
       } on SocialSignInException catch (e) {

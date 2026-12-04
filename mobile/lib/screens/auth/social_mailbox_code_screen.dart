@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
@@ -51,6 +52,8 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     final state = context.watch<SocialSignInCubit>().state;
     final isConfirming =
         state.status == SocialSignInStatus.confirmingMailboxCode;
+    final isComplete =
+        _controller.text.length == SocialSignInCubit.mailboxCodeLength;
 
     return MultiBlocListener(
       listeners: [
@@ -120,12 +123,18 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
                             controller: _controller,
                             label: l10n.authSocialMailboxCodeLabel,
                             enabled: !isConfirming,
-                            // Hex letters and digits: no autocorrect, no
-                            // capital letters, no suggestion bar.
-                            keyboardType: TextInputType.visiblePassword,
+                            keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.done,
                             autocorrect: false,
                             autofillHints: const [AutofillHints.oneTimeCode],
+                            // A pasted "482 913" keeps only its digits.
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                              LengthLimitingTextInputFormatter(
+                                SocialSignInCubit.mailboxCodeLength,
+                              ),
+                            ],
+                            onChanged: (_) => setState(() {}),
                             errorText: state.mailboxCodeRejected
                                 ? l10n.authSocialMailboxCodeInvalid
                                 : null,
@@ -140,7 +149,7 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
                     label: l10n.authSocialMailboxCodeSubmit,
                     expanded: true,
                     isLoading: isConfirming,
-                    onPressed: _submit,
+                    onPressed: isComplete ? _submit : null,
                   ),
                   const SizedBox(height: 16),
                 ],

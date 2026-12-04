@@ -572,7 +572,8 @@ void main() {
         setUp: () => stubCodeResult(() async => result),
         build: buildCubit,
         seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode(' 0123456789abcdef '),
+        // As copied from a mail: spacing around and inside the code.
+        act: (cubit) => cubit.submitMailboxCode(' 482 913 '),
         expect: () => [
           confirmingCode(),
           const SocialSignInState(
@@ -584,7 +585,7 @@ void main() {
         verify: (_) => verifyInOrder([
           () => repository.confirmMailboxCode(
             challenge,
-            ' 0123456789abcdef ',
+            '482913',
             ensureCurrent: any(named: 'ensureCurrent'),
           ),
           () => authService.signInWithDivineOAuth(
@@ -603,7 +604,7 @@ void main() {
         ),
         build: buildCubit,
         seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode('ffffffffffffffff'),
+        act: (cubit) => cubit.submitMailboxCode('000000'),
         expect: () => [confirmingCode(), awaitingCode(rejected: true)],
         verify: (_) => verifyNever(activateAny),
       );
@@ -617,7 +618,7 @@ void main() {
         ),
         build: buildCubit,
         seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        act: (cubit) => cubit.submitMailboxCode('482913'),
         expect: () => [
           confirmingCode(),
           const SocialSignInState(
@@ -649,7 +650,7 @@ void main() {
         },
         build: buildCubit,
         seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        act: (cubit) => cubit.submitMailboxCode('482913'),
         expect: () => [
           confirmingCode(),
           const SocialSignInState(
@@ -715,7 +716,7 @@ void main() {
           seed: awaitingCode,
           act: (cubit) async {
             final answer = stubPendingAnswer();
-            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            final submitted = cubit.submitMailboxCode('482913');
             cubit.cancelMailboxCode();
             answer.completeError(
               const SocialSignInException(
@@ -739,7 +740,7 @@ void main() {
           seed: awaitingCode,
           act: (cubit) async {
             final answer = stubPendingAnswer();
-            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            final submitted = cubit.submitMailboxCode('482913');
             cubit.cancelMailboxCode();
             answer.complete(result);
             await submitted;
@@ -760,7 +761,7 @@ void main() {
           seed: awaitingCode,
           act: (cubit) async {
             final answer = stubPendingAnswer();
-            final submitted = cubit.submitMailboxCode('0123456789abcdef');
+            final submitted = cubit.submitMailboxCode('482913');
             cubit.cancelMailboxCode();
             await cubit.signIn(SocialProvider.google);
             answer.completeError(TypeError());
@@ -787,20 +788,22 @@ void main() {
         );
       });
 
-      blocTest<SocialSignInCubit, SocialSignInState>(
-        'flags a code that is not 16 hex characters without asking Keycast',
-        build: buildCubit,
-        seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode('0123456789abcdeg'),
-        expect: () => [awaitingCode(rejected: true)],
-        verify: (_) => verifyNever(
-          () => repository.confirmMailboxCode(
-            any(),
-            any(),
-            ensureCurrent: any(named: 'ensureCurrent'),
+      for (final code in ['48291', '4829130', '48291a', 'eb4182aac6de0d35']) {
+        blocTest<SocialSignInCubit, SocialSignInState>(
+          'flags "$code", which is not six digits, without asking Keycast',
+          build: buildCubit,
+          seed: awaitingCode,
+          act: (cubit) => cubit.submitMailboxCode(code),
+          expect: () => [awaitingCode(rejected: true)],
+          verify: (_) => verifyNever(
+            () => repository.confirmMailboxCode(
+              any(),
+              any(),
+              ensureCurrent: any(named: 'ensureCurrent'),
+            ),
           ),
-        ),
-      );
+        );
+      }
 
       blocTest<SocialSignInCubit, SocialSignInState>(
         'does not open the code step once a newer auth action retired the '
@@ -848,7 +851,7 @@ void main() {
         },
         build: buildCubit,
         seed: awaitingCode,
-        act: (cubit) => cubit.submitMailboxCode('0123456789abcdef'),
+        act: (cubit) => cubit.submitMailboxCode('482913'),
         expect: () => [
           confirmingCode(),
           const SocialSignInState(
