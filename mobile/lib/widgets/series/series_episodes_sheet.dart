@@ -9,7 +9,12 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
@@ -97,6 +102,8 @@ class SeriesEpisodesSheet extends StatefulWidget {
 }
 
 class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
+  final GlobalKey _playingRowKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -105,7 +112,8 @@ class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
 
   /// Scrolls the playing episode a third of the way down, so the ones just
   /// before it stay in view, as in the design. Its row may not be built yet,
-  /// so the offset comes from the rows' fixed height.
+  /// so the first jump uses the minimum row height, then refines against the
+  /// laid-out row when wrapped titles or larger text make rows taller.
   void _showPlaying() {
     final controller = widget.scrollController;
     if (!mounted || !controller.hasClients) return;
@@ -124,6 +132,29 @@ class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
             (position.viewportDimension - SeriesEpisodesSheet.rowHeight);
     controller.jumpTo(
       offset.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refinePlayingScroll());
+  }
+
+  void _refinePlayingScroll({int remainingAttempts = 6}) {
+    if (!mounted) return;
+    final playingContext = _playingRowKey.currentContext;
+    if (playingContext != null) {
+      Scrollable.ensureVisible(
+        playingContext,
+        alignment: _playingAlignment,
+      ).ignore();
+      return;
+    }
+    if (remainingAttempts <= 0 || !widget.scrollController.hasClients) return;
+    final position = widget.scrollController.position;
+    if (position.pixels >= position.maxScrollExtent) return;
+    final nextOffset = (position.pixels + position.viewportDimension * 0.8)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (nextOffset == position.pixels) return;
+    widget.scrollController.jumpTo(nextOffset);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refinePlayingScroll(remainingAttempts: remainingAttempts - 1),
     );
   }
 
@@ -156,6 +187,7 @@ class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
         final playerIndex = slot.playerIndex;
         final isPlaying = slot.progress == SeriesEpisodeProgress.playing;
         return _EpisodeRow(
+          key: isPlaying ? _playingRowKey : null,
           slot: slot,
           hideThumbnail:
               slot.video != null && widget.isThumbnailWarned(slot.video!),
@@ -277,6 +309,7 @@ class _EpisodeRow extends StatelessWidget {
     required this.slot,
     required this.hideThumbnail,
     required this.onTap,
+    super.key,
   });
 
   final SeriesEpisodeSlot slot;
@@ -446,7 +479,7 @@ class _PlayingLabel extends StatelessWidget {
 }
 
 /// An episode's picture with how much of it was watched along its bottom.
-class _RowThumb extends StatelessWidget {
+class _RowThumb extends ConsumerWidget {
   const _RowThumb({required this.slot, required this.hideThumbnail});
 
   static const double _width = 40;
@@ -456,8 +489,31 @@ class _RowThumb extends StatelessWidget {
   final bool hideThumbnail;
 
   @override
-  Widget build(BuildContext context) {
-    final thumbnailUrl = hideThumbnail ? null : slot.video?.thumbnailUrl;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final video = slot.video;
+    final communityWarningsEnabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    final communityWarned =
+        video != null &&
+        communityWarningsEnabled &&
+        ref
+            .watch(communityContentLabelServiceProvider)
+            .warnLabelsFor(video)
+            .isNotEmpty;
+    final filterWarned =
+        video != null &&
+        ref
+                .watch(contentFilterServiceProvider)
+                .getPreferenceForLabels(video.contentWarningLabels) ==
+            ContentFilterPreference.warn;
+    final thumbnailUrl =
+        hideThumbnail ||
+            communityWarned ||
+            filterWarned ||
+            (video?.warnLabels.isNotEmpty ?? false)
+        ? null
+        : video?.thumbnailUrl;
     final isPlaying = slot.progress == SeriesEpisodeProgress.playing;
     final isWatched = slot.progress == SeriesEpisodeProgress.watched;
     final radius = BorderRadius.circular(8);

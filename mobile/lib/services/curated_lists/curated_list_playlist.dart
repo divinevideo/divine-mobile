@@ -60,6 +60,7 @@ extension _CuratedListPlaylist on CuratedListService {
   List<String> _getOrderedVideoIds(String listId) {
     final list = getListById(listId);
     if (list == null) return [];
+    if (list.isSeries) return list.seriesEpisodes;
 
     switch (list.playOrder) {
       case PlayOrder.chronological:

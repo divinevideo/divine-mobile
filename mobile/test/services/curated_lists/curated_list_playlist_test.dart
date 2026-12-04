@@ -145,5 +145,50 @@ void main() {
         expect(published, hasLength(1));
       },
     );
+
+    test(
+      'getOrderedVideoIds returns authoritative series episode order even '
+      'when playOrder is reverse',
+      () async {
+        final ownerHex = 'b' * 64;
+        final episodes = [
+          '34236:$ownerHex:ep-1',
+          '34236:$ownerHex:ep-2',
+          '34236:$ownerHex:ep-3',
+        ];
+        final series = CuratedList(
+          id: 'series-reverse',
+          name: 'Road trip',
+          pubkey: ownerHex,
+          videoEventIds: episodes,
+          playOrder: PlayOrder.reverse,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        SharedPreferences.setMockInitialValues({
+          CuratedListService.listsStorageKey: jsonEncode([series.toJson()]),
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final auth = _Auth();
+        when(() => auth.isAuthenticated).thenReturn(true);
+        when(() => auth.currentPublicKeyHex).thenReturn(ownerHex);
+        final client = _Client();
+        await stubCommittedListAccount(auth: auth, preferences: prefs);
+        final service = CuratedListService(
+          nostrService: client,
+          authService: auth,
+          prefs: prefs,
+        );
+        addTearDown(service.dispose);
+
+        expect(
+          service.getOrderedVideoIds(series.authorScopedId),
+          equals(episodes),
+        );
+      },
+    );
   });
 }

@@ -7,7 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/widgets/series/series_episodes_sheet.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -15,6 +21,21 @@ import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
 final String _author = testPubkeyFromSeed(1);
+
+class _FakeCommunityContentLabelService extends CommunityContentLabelService {
+  _FakeCommunityContentLabelService(ContentFilterService contentFilterService)
+    : super(repository: null, contentFilterService: contentFilterService);
+
+  final Map<String, Set<String>> _warned = {};
+
+  void addWarning(String videoId, String label) {
+    _warned.putIfAbsent(videoId, () => <String>{}).add(label);
+    notifyListeners();
+  }
+
+  @override
+  Set<String> warnLabelsFor(VideoEvent video) => _warned[video.id] ?? const {};
+}
 
 VideoEvent _episode(
   int number, {
@@ -205,6 +226,103 @@ void main() {
 
         expect(find.byType(VineCachedImage), findsOneWidget);
       });
+
+      testWidgets(
+        'withholds thumbnails when a community warning arrives while open',
+        (tester) async {
+          late _FakeCommunityContentLabelService communityLabels;
+          final series = _series(2);
+          final cubit = SeriesEpisodeStripCubit(lastSeenAt: (_) => null)
+            ..playerChanged(
+              series: series,
+              videos: [
+                _episode(1, thumbnailUrl: 'https://example.com/ep1.jpg'),
+                _episode(2, thumbnailUrl: 'https://example.com/ep2.jpg'),
+              ],
+              currentIndex: 0,
+            );
+          addTearDown(cubit.close);
+
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.communityContentWarnings,
+                ).overrideWithValue(true),
+                communityContentLabelServiceProvider.overrideWith((ref) {
+                  return communityLabels = _FakeCommunityContentLabelService(
+                    ref.read(contentFilterServiceProvider),
+                  );
+                }),
+              ],
+              theme: VineTheme.theme,
+              home: BlocProvider.value(
+                value: cubit,
+                child: Scaffold(
+                  body: SeriesEpisodesSheet(
+                    series: series,
+                    scrollController: ScrollController(),
+                    onJump: jumps.add,
+                    onOpenSeries: () => seriesOpenings++,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.byType(VineCachedImage), findsNWidgets(2));
+
+          communityLabels.addWarning('ep-2-event', 'nudity');
+          await tester.pump();
+
+          expect(find.byType(VineCachedImage), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'scrolls the playing episode into view when wrapped titles grow rows',
+        (tester) async {
+          const longTitle =
+              'A long episode title that wraps to two lines at large text '
+              'scale so earlier rows are taller than the minimum row height';
+          final series = _series(15);
+          final videos = [
+            for (var n = 1; n <= 15; n++) _episode(n, title: '$longTitle #$n'),
+          ];
+          final cubit = SeriesEpisodeStripCubit(lastSeenAt: (_) => null)
+            ..playerChanged(series: series, videos: videos, currentIndex: 13);
+          addTearDown(cubit.close);
+          final controller = ScrollController();
+          addTearDown(controller.dispose);
+
+          await tester.pumpWidget(
+            MediaQuery(
+              data: const MediaQueryData(
+                size: Size(390, 500),
+                textScaler: TextScaler.linear(2),
+              ),
+              child: testMaterialApp(
+                theme: VineTheme.theme,
+                home: BlocProvider.value(
+                  value: cubit,
+                  child: Scaffold(
+                    body: SeriesEpisodesSheet(
+                      series: series,
+                      scrollController: controller,
+                      onJump: jumps.add,
+                      onOpenSeries: () => seriesOpenings++,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.seriesSheetPlaying), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
 
       testWidgets('which episode plays and which were watched', (
         tester,
