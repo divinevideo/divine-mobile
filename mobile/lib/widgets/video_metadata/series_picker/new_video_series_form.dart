@@ -1,5 +1,5 @@
-// ABOUTME: The shared form for creating a series in Explore, in Library or
-// ABOUTME: while posting: the name, an optional description and playback.
+// ABOUTME: The shared form for creating a series in Library or while posting.
+// ABOUTME: Collects the name, optional description and playback preference.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,11 +17,16 @@ import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
+///
+/// The form is only as tall as its fields, and ends at the keyboard rather
+/// than running behind it, so a sheet that fits it leaves no gap below the
+/// description and keeps the field being typed in above the keyboard.
 class NewVideoSeriesForm extends StatefulWidget {
   /// Creates the form.
   const NewVideoSeriesForm({this.scrollController, this.footer, super.key});
 
-  /// Scrolls the form; a sheet passes its own so dragging the form resizes it.
+  /// Scrolls the fields when the sheet is shorter than they are, and tells
+  /// a sheet that fits itself to them how tall they are.
   final ScrollController? scrollController;
 
   /// Optional actions and visibility information for standalone creation.
@@ -53,27 +58,44 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
   @override
   Widget build(BuildContext context) {
     final form = context.read<NewVideoSeriesFormCubit>();
-    return ListView(
-      controller: widget.scrollController,
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListNameField(
-          controller: _name,
-          labelText: context.l10n.videoSeriesNameLabel,
-          autofocus: true,
-          onChanged: form.nameChanged,
-        ),
-        const SizedBox(height: 16),
-        ListDescriptionField(
-          controller: _description,
-          onChanged: form.descriptionChanged,
-        ),
-        const _ContinuousPlaybackTile(),
-        if (widget.footer case final footer?) ...[
-          const SizedBox(height: 16),
-          footer,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              controller: widget.scrollController,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Column(
+                    spacing: 16,
+                    children: [
+                      ListNameField(
+                        controller: _name,
+                        labelText: context.l10n.videoSeriesNameLabel,
+                        autofocus: true,
+                        onChanged: form.nameChanged,
+                      ),
+                      ListDescriptionField(
+                        controller: _description,
+                        onChanged: form.descriptionChanged,
+                      ),
+                    ],
+                  ),
+                  const _ContinuousPlaybackTile(),
+                  if (widget.footer case final footer?) ...[
+                    const SizedBox(height: 16),
+                    footer,
+                  ],
+                ],
+              ),
+            ),
+          ),
         ],
-      ],
+      ),
     );
   }
 }

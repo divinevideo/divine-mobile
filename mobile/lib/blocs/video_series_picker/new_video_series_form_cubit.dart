@@ -14,9 +14,13 @@ typedef NewVideoSeriesFormState = ({
 /// The New series form: the name and description typed so far, and whether
 /// the series plays as one video.
 class NewVideoSeriesFormCubit extends Cubit<NewVideoSeriesFormState> {
-  /// Creates the form with nothing typed, playing one episode at a time.
-  NewVideoSeriesFormCubit()
-    : super((name: '', description: '', continuous: false));
+  /// Creates the form with [name], [description] and [continuous] filled in:
+  /// empty and playing one episode at a time by default.
+  NewVideoSeriesFormCubit({
+    String name = '',
+    String description = '',
+    bool continuous = false,
+  }) : super((name: name, description: description, continuous: continuous));
 
   void nameChanged(String name) => emit((
     name: name,
