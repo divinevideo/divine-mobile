@@ -1816,43 +1816,6 @@ void main() {
     );
 
     testWidgets(
-      'reports no loop credit when the player never reports a clip length',
-      (tester) async {
-        final controller = _stubController(
-          isPlaying: true,
-          duration: Duration.zero,
-        );
-        final active = ValueNotifier(true);
-        final video = ValueNotifier(_video);
-        addTearDown(active.dispose);
-        addTearDown(video.dispose);
-        await tester.pumpWidget(
-          _buildTrackerHarness(
-            authService: authService,
-            analyticsService: analyticsService,
-            seenVideosService: seenVideosService,
-            controller: controller.controller,
-            video: video,
-            isActive: active,
-            clock: () => now,
-          ),
-        );
-        await tester.pump();
-
-        now = now.add(const Duration(seconds: 5));
-        await tester.pumpWidget(const SizedBox.shrink());
-
-        // Zero would tell the relay the budget is spent; null lets it
-        // estimate loops from the watch time.
-        final end = _viewEndEvents(analyticsService).single;
-        expect(end.watchDuration, const Duration(seconds: 5));
-        expect(end.loopCount, isNull);
-
-        await controller.close();
-      },
-    );
-
-    testWidgets(
       'an interrupted session reports the same loops as an uninterrupted one',
       (tester) async {
         final isActive = ValueNotifier(true);

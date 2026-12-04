@@ -454,7 +454,7 @@ class _DivineVideoMetricsTrackerState
             eventType: 'view_end',
             watchDuration: Duration(seconds: deltaSeconds),
             totalDuration: totalDuration,
-            loopCount: _hasLoopEstimate(totalDuration) ? fractionalLoops : null,
+            loopCount: fractionalLoops,
             completedVideo:
                 fractionalLoops >= 1 ||
                 (totalDuration != null &&
@@ -476,13 +476,6 @@ class _DivineVideoMetricsTrackerState
     _watchSecondsReported = cumulativeSeconds;
     _loopsFlushed = cumulativeLoops;
   }
-
-  /// Whether the session can count loops at all. Without a clip length or a
-  /// counted pass a zero would claim a spent budget, so the report omits the
-  /// count and the relay estimates it from watch time.
-  bool _hasLoopEstimate(Duration? totalDuration) =>
-      _creditedLoops > 0 ||
-      (totalDuration != null && totalDuration > Duration.zero);
 
   /// Records local progress even if the viewer pauses before the next flush.
   void _recordWarmup(VideoEvent video, double cumulativeLoops) {
