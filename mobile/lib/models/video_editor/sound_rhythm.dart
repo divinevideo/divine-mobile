@@ -14,6 +14,7 @@ class SoundRhythm extends Equatable {
     required this.onsets,
     this.tempo,
     this.isComplete = false,
+    this.length,
   });
 
   /// Reads a rhythm [toJson] wrote. Throws [FormatException] when [json] is
@@ -38,6 +39,10 @@ class SoundRhythm extends Equatable {
             )
           : null,
       isComplete: map['complete'] == true,
+      length: switch (map['lengthUs']) {
+        final int length => Duration(microseconds: length),
+        _ => null,
+      },
     );
   }
 
@@ -57,6 +62,10 @@ class SoundRhythm extends Equatable {
   /// the stretches read so far.
   final bool isComplete;
 
+  /// How long the sound is, as far as its file says, or `null` when that is
+  /// not known. A sound can claim to be longer than its file is.
+  final Duration? length;
+
   /// How long one beat lasts, or `null` when the sound does not beat steadily
   /// enough to snap a loop's length to it.
   Duration? get steadyBeat {
@@ -73,8 +82,9 @@ class SoundRhythm extends Equatable {
       'confidence': tempo.confidence,
     },
     'complete': isComplete,
+    if (length case final length?) 'lengthUs': length.inMicroseconds,
   });
 
   @override
-  List<Object?> get props => [onsets, tempo, isComplete];
+  List<Object?> get props => [onsets, tempo, isComplete, length];
 }

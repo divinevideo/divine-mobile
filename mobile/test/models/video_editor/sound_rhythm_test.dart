@@ -38,6 +38,7 @@ void main() {
             confidence: 0.94,
           ),
           isComplete: true,
+          length: const Duration(seconds: 30),
         );
 
         expect(SoundRhythm.fromJson(rhythm.toJson()), equals(rhythm));

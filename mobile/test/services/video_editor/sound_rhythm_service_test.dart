@@ -22,6 +22,18 @@ AudioEvent _bundledSound() => AudioEvent(
   url: 'asset://assets/sounds/drums.mp3',
 );
 
+/// A store whose every read and write fails, like a cache that never
+/// started.
+class _BrokenStore implements SoundRhythmStore {
+  @override
+  Future<SoundRhythm?> read(String key) async =>
+      throw StateError('not initialised');
+
+  @override
+  Future<void> write(String key, SoundRhythm rhythm) async =>
+      throw const FileSystemException('disk full');
+}
+
 class _MemoryStore implements SoundRhythmStore {
   final kept = <String, SoundRhythm>{};
 
@@ -32,6 +44,9 @@ class _MemoryStore implements SoundRhythmStore {
   Future<void> write(String key, SoundRhythm rhythm) async =>
       kept[key] = rhythm;
 }
+
+/// How long the drum loop's file is.
+Future<Duration> _fiftySeconds(EditorVideo media) async => _s(50);
 
 /// Reads a 50 s drum loop with a kick every half second from 0.25 s, and
 /// remembers what it was asked for.
@@ -58,6 +73,7 @@ void main() {
         final drums = _DrumLoop();
         final service = SoundRhythmService(
           extractAudio: drums.call,
+          durationOf: _fiftySeconds,
           store: _MemoryStore(),
         );
 
@@ -102,6 +118,7 @@ void main() {
         final store = _MemoryStore();
         final service = SoundRhythmService(
           extractAudio: _DrumLoop().call,
+          durationOf: _fiftySeconds,
           store: store,
         );
 
@@ -120,6 +137,7 @@ void main() {
         final store = _MemoryStore()..kept[_assetKey] = kept;
         final service = SoundRhythmService(
           extractAudio: drums.call,
+          durationOf: _fiftySeconds,
           store: store,
         );
 
@@ -137,6 +155,7 @@ void main() {
           ..kept[_assetKey] = SoundRhythm(onsets: [_ms(250)]);
         final service = SoundRhythmService(
           extractAudio: drums.call,
+          durationOf: _fiftySeconds,
           store: store,
         );
 
@@ -148,9 +167,63 @@ void main() {
         expect(rhythms.last.onsets, hasLength(100));
       });
 
+      test('reads no further than its file lasts when a sound claims to be '
+          'longer', () async {
+        final drums = _DrumLoop();
+        final service = SoundRhythmService(
+          extractAudio: drums.call,
+          durationOf: _fiftySeconds,
+          store: _MemoryStore(),
+        );
+
+        final rhythms = await service
+            .analyze(_bundledSound(), length: _s(120), around: Duration.zero)
+            .toList();
+
+        expect(drums.asked, hasLength(3));
+        expect(drums.asked.last.endTime, _s(50));
+        expect(rhythms.last.length, _s(50));
+      });
+
+      test('reads as far as a sound claims when its file cannot tell how '
+          'long it is', () async {
+        final drums = _DrumLoop();
+        final service = SoundRhythmService(
+          extractAudio: drums.call,
+          durationOf: (_) async => throw const FileSystemException('unknown'),
+          store: _MemoryStore(),
+        );
+
+        final rhythms = await service
+            .analyze(_bundledSound(), length: _s(50), around: Duration.zero)
+            .toList();
+
+        expect(drums.asked, hasLength(3));
+        expect(rhythms.last.length, _s(50));
+      });
+
+      test('reads a sound and keeps the whole rhythm when the store '
+          'fails', () async {
+        final drums = _DrumLoop();
+        final service = SoundRhythmService(
+          extractAudio: drums.call,
+          durationOf: _fiftySeconds,
+          store: _BrokenStore(),
+        );
+
+        final rhythms = await service
+            .analyze(_bundledSound(), length: _s(50), around: Duration.zero)
+            .toList();
+
+        expect(drums.asked, hasLength(3));
+        expect(rhythms.last.isComplete, isTrue);
+        expect(rhythms.last.onsets, hasLength(100));
+      });
+
       test('throws for a sound with no source', () {
         final service = SoundRhythmService(
           extractAudio: _DrumLoop().call,
+          durationOf: _fiftySeconds,
           store: _MemoryStore(),
         );
         final sound = AudioEvent(id: 'silent', pubkey: 'p', createdAt: 0);
@@ -167,6 +240,7 @@ void main() {
         final store = _MemoryStore();
         final service = SoundRhythmService(
           extractAudio: drums.call,
+          durationOf: _fiftySeconds,
           store: store,
         );
 

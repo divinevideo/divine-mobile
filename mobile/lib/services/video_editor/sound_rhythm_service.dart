@@ -13,6 +13,7 @@ import 'package:openvine/utils/beat_detection.dart';
 import 'package:openvine/utils/wav_decoding.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:sound_service/sound_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Where [SoundRhythmService] keeps the rhythms it has read.
 abstract interface class SoundRhythmStore {
@@ -61,11 +62,16 @@ class SoundRhythmService {
   /// and finished rhythms go to [store].
   SoundRhythmService({
     Future<Uint8List> Function(AudioExtractConfigs configs)? extractAudio,
+    Future<Duration> Function(EditorVideo media)? durationOf,
     RemoteAudioCache? remoteAudioCache,
     SoundRhythmStore? store,
   }) : _extractAudio =
            extractAudio ??
            ((configs) => ProVideoEditor.instance.extractAudio(configs)),
+       _durationOf =
+           durationOf ??
+           ((media) async =>
+               (await ProVideoEditor.instance.getMetadata(media)).duration),
        _remoteAudioCache =
            remoteAudioCache ?? (kIsWeb ? null : RemoteAudioCache()),
        _store = store ?? const CacheSyncSoundRhythmStore();
@@ -77,15 +83,20 @@ class SoundRhythmService {
   /// are read again.
   static const _keyPrefix = 'sound_rhythm:v1:';
 
+  static const _logName = 'SoundRhythmService';
+
   final Future<Uint8List> Function(AudioExtractConfigs configs) _extractAudio;
+  final Future<Duration> Function(EditorVideo media) _durationOf;
   final RemoteAudioCache? _remoteAudioCache;
   final SoundRhythmStore _store;
 
-  /// The rhythm of [sound], [length] long, as more of it is read: first the
-  /// piece around [around], then the pieces further away, until the last
-  /// emitted rhythm [SoundRhythm.isComplete].
+  /// The rhythm of [sound], [length] long or as long as its file is when
+  /// that is shorter, as more of it is read: first the piece around
+  /// [around], then the pieces further away, until the last emitted rhythm
+  /// [SoundRhythm.isComplete].
   ///
-  /// A rhythm read before is emitted at once, alone. Cancelling the
+  /// A rhythm read before is emitted at once, alone; a store that cannot be
+  /// read or written to only means the sound is read again. Cancelling the
   /// subscription stops reading after the piece being read.
   ///
   /// Throws when the sound has no source or a piece of it cannot be read;
@@ -97,7 +108,7 @@ class SoundRhythmService {
   }) async* {
     final key = await cacheKeyFor(sound);
     if (key != null) {
-      final kept = await _store.read(key);
+      final kept = await _kept(key);
       if (kept != null && kept.isComplete) {
         yield kept;
         return;
@@ -105,11 +116,12 @@ class SoundRhythmService {
     }
 
     final media = await _mediaFor(sound);
-    final pieces = piecesAround(length, around);
+    final readLength = await _readLength(media, length);
+    final pieces = piecesAround(readLength, around);
     final onsets = <Duration>[];
     TempoEvidence? evidence;
     for (var i = 0; i < pieces.length; i++) {
-      final piece = await _readPiece(media, pieces[i], length);
+      final piece = await _readPiece(media, pieces[i], readLength);
       onsets
         ..addAll(piece.hits)
         ..sort();
@@ -118,8 +130,9 @@ class SoundRhythmService {
         onsets: List.unmodifiable(onsets),
         tempo: estimateTempo(evidence),
         isComplete: i == pieces.length - 1,
+        length: readLength,
       );
-      if (rhythm.isComplete && key != null) await _store.write(key, rhythm);
+      if (rhythm.isComplete && key != null) await _keep(key, rhythm);
       yield rhythm;
     }
   }
@@ -177,6 +190,58 @@ class SoundRhythmService {
       if (first - step >= 0) pieces.add(piece(first - step));
     }
     return pieces;
+  }
+
+  /// The rhythm kept under [key], or `null` when there is none or the store
+  /// cannot be read: the store only saves reading a sound again.
+  Future<SoundRhythm?> _kept(String key) async {
+    try {
+      return await _store.read(key);
+    } on Object catch (error, stackTrace) {
+      _logStoreFailure('read', error, stackTrace);
+      return null;
+    }
+  }
+
+  /// Keeps [rhythm] under [key], unless the store fails; the rhythm read is
+  /// still emitted then.
+  Future<void> _keep(String key, SoundRhythm rhythm) async {
+    try {
+      await _store.write(key, rhythm);
+    } on Object catch (error, stackTrace) {
+      _logStoreFailure('keep', error, stackTrace);
+    }
+  }
+
+  static void _logStoreFailure(
+    String action,
+    Object error,
+    StackTrace stackTrace,
+  ) => Log.warning(
+    'Could not $action a sound rhythm: $error',
+    name: _logName,
+    category: LogCategory.video,
+    error: error,
+    stackTrace: stackTrace,
+  );
+
+  /// [claimed], or the length of [media] when that is shorter: a sound's
+  /// duration comes from its event, which can claim any length.
+  Future<Duration> _readLength(EditorVideo media, Duration claimed) async {
+    try {
+      final actual = await _durationOf(media);
+      return actual > Duration.zero && actual < claimed ? actual : claimed;
+    } on Object catch (error, stackTrace) {
+      // A file the platform cannot tell the length of may still be read.
+      Log.warning(
+        'Could not tell how long a sound is: $error',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return claimed;
+    }
   }
 
   Future<EditorVideo> _mediaFor(AudioEvent sound) async {

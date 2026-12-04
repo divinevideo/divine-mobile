@@ -324,6 +324,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     if (service == null ||
         _rhythmSubscription != null ||
         audioDuration <= 0 ||
+        !audioDuration.isFinite ||
         state.beatStatus == BeatAnalysisStatus.done) {
       return;
     }
@@ -345,7 +346,9 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
                     : beatGrid(
                         rhythm.onsets,
                         beat: beat,
-                        length: _duration(audioDuration),
+                        // Up to where the file ends, when it is shorter than
+                        // the sound claims to be.
+                        length: rhythm.length ?? _duration(audioDuration),
                       ),
                 beatStatus: rhythm.isComplete
                     ? BeatAnalysisStatus.done

@@ -931,6 +931,26 @@ void main() {
           await cubit.close();
         });
 
+        test('places beats only as far as the file lasts when the sound '
+            'claims to be longer', () async {
+          final kicks = [for (var i = 0; i < 20; i++) _ms(250 + 500 * i)];
+          final cubit = await buildSnappingCubit(
+            rhythmService: _FakeRhythmService([
+              SoundRhythm(
+                onsets: kicks,
+                tempo: BeatTempo(beat: _ms(500), confidence: 0.9),
+                isComplete: true,
+                length: const Duration(seconds: 10),
+              ),
+            ]),
+          );
+          await cubit.initialize();
+          await pumpEventQueue();
+
+          expect(cubit.state.beatGrid, equals(kicks));
+          await cubit.close();
+        });
+
         test('snaps the start onto any hit of a sound without a steady '
             'beat', () async {
           final cubit = await buildSnappingCubit(
