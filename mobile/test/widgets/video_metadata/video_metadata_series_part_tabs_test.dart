@@ -104,21 +104,6 @@ void main() {
     });
   });
 
-  group(VideoMetadataSeriesPartsHint, () {
-    testWidgets('says every part posts as its own video', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('en'));
-      await tester.pumpWidget(
-        const MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: VideoMetadataSeriesPartsHint()),
-        ),
-      );
-
-      expect(find.text(l10n.videoMetadataSeriesPartsHint), findsOneWidget);
-    });
-  });
-
   group('videoSeriesPartWindowsOf', () {
     testWidgets('cuts the render where the user cut the series', (
       tester,
