@@ -9,6 +9,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 
@@ -473,6 +474,8 @@ void main() {
           l10n.videoEditorEffectPinch,
           l10n.videoEditorEffectHeatHaze,
           l10n.videoEditorEffectShatteredGlass,
+          l10n.videoEditorEffectHandheldSway,
+          l10n.videoEditorEffectSpeedLines,
           l10n.videoEditorEffectLightRays,
           l10n.videoEditorEffectAnamorphic,
           l10n.videoEditorEffectPrism,
@@ -687,6 +690,27 @@ void main() {
         14.0,
         0.0,
       ]);
+      // The speed lines at full strength, white, from the middle, at the
+      // default count, width and reach, 0.185 s into the first beat's burst.
+      expect(shaderTileOf(EditorEffectType.speedLines)!.values, [
+        1.0,
+        0.5,
+        0.5,
+        48.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.55,
+        0.0,
+        1.0,
+        0.185,
+        0.0,
+      ]);
+      // The handheld sway stands where its tile does with reduced motion.
+      final still = handheldSwayTileOf(handheldSwayTileStill);
+      expect(shaderTileOf(EditorEffectType.handheldSway)!.asset, still.asset);
+      expect(shaderTileOf(EditorEffectType.handheldSway)!.values, still.values);
       // One shader draws both bass hits, the subwoofer told apart by its third
       // value: the shockwave with its ring on the way out, the subwoofer
       // bulged out right as it hits.
@@ -846,6 +870,64 @@ void main() {
         expect(colorSplashKeyOf(0xFFFFC0CB)[2], 1);
       });
     });
+
+    group('handheldSwayTileOf', () {
+      final sway = HandheldSway(
+        loopSeconds: HandheldSwayTile.loop.inMicroseconds / 1e6,
+      );
+
+      test("sways three times as far as the effect, through the effect's "
+          'shader', () {
+        final tile = handheldSwayTileOf(0.3);
+        final at = sway.at(0.3 * sway.loopSeconds);
+
+        expect(tile.asset, 'shaders/handheld_sway.frag');
+        expect(tile.values, [
+          for (final value in [
+            at.x,
+            at.y,
+            at.roll,
+            sway.bound.x,
+            sway.bound.y,
+            sway.bound.roll,
+          ])
+            closeTo(3 * value, 1e-12),
+        ]);
+      });
+
+      test('ends its loop where it began, and moves in between', () {
+        final start = handheldSwayTileOf(0).values;
+        final end = handheldSwayTileOf(1).values;
+        for (var i = 0; i < start.length; i++) {
+          expect(end[i], closeTo(start[i], 1e-12), reason: 'value $i');
+        }
+        expect(handheldSwayTileOf(0.5).values, isNot(start));
+      });
+
+      test('stands still rolled about as far as it goes', () {
+        final still = handheldSwayTileOf(handheldSwayTileStill).values;
+
+        expect(still[2].abs(), greaterThan(0.9 * still[5]));
+      });
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'sways the handheld sway tile unless motion is reduced '
+        '(reduceMotion: $reduceMotion)',
+        (tester) async {
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(disableAnimations: reduceMotion),
+              child: const HandheldSwayTile(path: 'missing.jpg'),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+
+          expect(tester.hasRunningAnimations, !reduceMotion);
+        },
+      );
+    }
 
     test('holds a tile where its effect starts, plays it, and holds it '
         'where it ends', () {

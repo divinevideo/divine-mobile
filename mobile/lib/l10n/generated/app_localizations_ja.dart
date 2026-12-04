@@ -9476,6 +9476,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'スピンブラー';
 
   @override
+  String get videoEditorEffectHandheldSway => '手持ちカメラ風';
+
+  @override
+  String get videoEditorEffectSpeedLines => '集中線';
+
+  @override
   String get videoEditorEffectShockwave => '衝撃波';
 
   @override
@@ -10048,6 +10054,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'その他の絵文字';
+
+  @override
+  String get videoEditorEffectSettingRoll => '傾き';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';

@@ -10219,6 +10219,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'స్పిన్ బ్లర్';
 
   @override
+  String get videoEditorEffectHandheldSway => 'హ్యాండ్‌హెల్డ్ స్వే';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'స్పీడ్ లైన్స్';
+
+  @override
   String get videoEditorEffectShockwave => 'షాక్‌వేవ్';
 
   @override
@@ -10794,6 +10800,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'మరిన్ని ఎమోజీలు';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'వంపు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';

@@ -9872,6 +9872,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Dönme Bulanıklığı';
 
   @override
+  String get videoEditorEffectHandheldSway => 'El Kamerası';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Hız Çizgileri';
+
+  @override
   String get videoEditorEffectShockwave => 'Şok Dalgası';
 
   @override
@@ -10446,6 +10452,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Daha fazla emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Eğim';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';

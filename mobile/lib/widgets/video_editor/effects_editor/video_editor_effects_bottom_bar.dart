@@ -19,6 +19,7 @@ import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
@@ -37,7 +38,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// and at the start of the effect, where the glitch always bursts. An intro or
 /// outro tile plays it over and over instead, so an intro and the outro of the
 /// same look can be told apart; see [IntroOutroTile]. The stutter tile pans in
-/// steps, as a still has no frames to hold; see [StutterTile].
+/// steps, as a still has no frames to hold; see [StutterTile]. The handheld
+/// sway tile sways, as a still one would not show it; see [HandheldSwayTile].
 class VideoEditorEffectsBottomBar extends ConsumerWidget {
   const VideoEditorEffectsBottomBar({super.key});
 
@@ -117,6 +119,8 @@ class _EffectItem extends StatelessWidget {
           ? _EchoThumbnail(path: path)
           : type == EditorEffectType.stutter
           ? StutterTile(path: path)
+          : type == EditorEffectType.handheldSway
+          ? HandheldSwayTile(path: path)
           : type.isIntroOutro
           ? IntroOutroTile(path: path, type: type)
           : type == EditorEffectType.emojiRain && emojiPicture == null
@@ -270,10 +274,104 @@ double stutterTileShift(double loopValue) {
   return 0.08 * math.sin(2 * math.pi * step);
 }
 
+/// The handheld sway tile: the thumbnail sways as the effect sways the picture,
+/// three times as far, so a tile that small shows it; see
+/// [handheldSwayTileOf].
+///
+/// With reduced motion it stands still, moved and rolled as at
+/// [handheldSwayTileStill] of the way through its loop.
+@visibleForTesting
+class HandheldSwayTile extends StatefulWidget {
+  const HandheldSwayTile({required this.path, super.key});
+
+  /// How long one loop of the sway takes.
+  static const loop = Duration(milliseconds: 3200);
+
+  final String path;
+
+  @override
+  State<HandheldSwayTile> createState() => _HandheldSwayTileState();
+}
+
+class _HandheldSwayTileState extends State<HandheldSwayTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: HandheldSwayTile.loop,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      return;
+    }
+    if (!_controller.isAnimating) _controller.repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return _ShaderThumbnail(
+        path: widget.path,
+        tile: handheldSwayTileOf(handheldSwayTileStill),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => _ShaderThumbnail(
+        path: widget.path,
+        tile: handheldSwayTileOf(_controller.value),
+      ),
+    );
+  }
+}
+
+/// How far through its loop the handheld sway tile stands with reduced
+/// motion, and in the picker's still: where it rolls about as far as it goes.
+const handheldSwayTileStill = 0.75;
+
+/// How many times as far as the effect the handheld sway tile sways.
+const _handheldSwayTileReach = 3.0;
+
+/// The sway the handheld sway tile sways with: the effect's at its default
+/// settings, over the tile's loop.
+final _handheldSwayTileSway = HandheldSway(
+  loopSeconds: HandheldSwayTile.loop.inMicroseconds / 1e6,
+);
+
+/// The handheld sway tile [loopValue] of the way through its loop: the
+/// thumbnail through the effect's own shader, moved, rolled and zoomed
+/// [_handheldSwayTileReach] times as far as the effect would.
+@visibleForTesting
+ShaderTile handheldSwayTileOf(double loopValue) {
+  final sway = _handheldSwayTileSway;
+  final at = sway.at(loopValue * sway.loopSeconds);
+  final bound = sway.bound;
+  return (
+    asset: 'shaders/handheld_sway.frag',
+    values: [
+      for (final value in [at.x, at.y, at.roll, bound.x, bound.y, bound.roll])
+        value * _handheldSwayTileReach,
+    ],
+  );
+}
+
 /// How the tile of an effect Divine draws itself shows it: the thumbnail
 /// through [asset], the same shader the native effect runs, with [values] for
 /// the uniforms after the texture size.
 typedef ShaderTile = ({String asset, List<double> values});
+
+/// Seconds after a beat at which the speed lines' tile shows them: every line
+/// has rushed all the way in and barely started to fade.
+const _speedLinesTileSeconds = 0.185;
 
 /// Seconds into the particles at which their tiles show them.
 const _particlesTileSeconds = 3.0;
@@ -462,7 +560,9 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// values are the `CIBumpDistortion` scales `FisheyeVideoEffect` uses at
 /// intensity 1, the pinch's turned round; the heat haze shows its waves before
 /// they rise, and shattered glass its first break (see
-/// [shatteredGlassCells]); night vision shows its first noise pattern; the
+/// [shatteredGlassCells]); the handheld sway stands where its animated tile
+/// does with reduced motion (see [HandheldSwayTile]), and the speed lines show
+/// their first burst on the beat with every line rushed in; night vision shows its first noise pattern; the
 /// drops show the default settings at a moment where two of them flow into
 /// each other; disco and laser show their
 /// first colours with the ball or the fan where it starts; the Time effects
@@ -829,6 +929,25 @@ ShaderTile? shaderTileOf(
   spinBlurVideoEffectId => (
     asset: 'shaders/spin_blur.frag',
     values: [1.0, ..._settingDefaults(type, _center)],
+  ),
+  handheldSwayVideoEffectId => handheldSwayTileOf(handheldSwayTileStill),
+  speedLinesVideoEffectId => (
+    asset: 'shaders/speed_lines.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        ..._center,
+        EffectSettingKeys.count,
+        EffectSettingKeys.color,
+        EffectSettingKeys.width,
+        EffectSettingKeys.reach,
+      ]),
+      // The clock, which a burst leaves alone, and the first beat's burst.
+      0.0,
+      1.0,
+      _speedLinesTileSeconds,
+      0.0,
+    ],
   ),
   shockwaveVideoEffectId => (
     asset: _bassHitShader,
@@ -1416,6 +1535,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     shatteredGlassVideoEffectId => context.l10n.videoEditorEffectShatteredGlass,
     zoomBlurVideoEffectId => context.l10n.videoEditorEffectZoomBlur,
     spinBlurVideoEffectId => context.l10n.videoEditorEffectSpinBlur,
+    handheldSwayVideoEffectId => context.l10n.videoEditorEffectHandheldSway,
+    speedLinesVideoEffectId => context.l10n.videoEditorEffectSpeedLines,
     shockwaveVideoEffectId => context.l10n.videoEditorEffectShockwave,
     subwooferVideoEffectId => context.l10n.videoEditorEffectSubwoofer,
     plasmaVideoEffectId => context.l10n.videoEditorEffectPlasma,

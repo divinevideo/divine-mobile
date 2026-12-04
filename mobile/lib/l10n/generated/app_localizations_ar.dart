@@ -9974,6 +9974,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'تمويه الدوران';
 
   @override
+  String get videoEditorEffectHandheldSway => 'تمايل الكاميرا اليدوية';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'خطوط السرعة';
+
+  @override
   String get videoEditorEffectShockwave => 'موجة صدمية';
 
   @override
@@ -10551,6 +10557,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'المزيد من الإيموجي';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'الميلان';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';

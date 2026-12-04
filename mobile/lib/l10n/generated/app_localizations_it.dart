@@ -10078,6 +10078,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Sfocatura rotatoria';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Camera a mano';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Linee cinetiche';
+
+  @override
   String get videoEditorEffectShockwave => 'Onda d\'urto';
 
   @override
@@ -10655,6 +10661,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Altre emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Inclinazione';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensità';
