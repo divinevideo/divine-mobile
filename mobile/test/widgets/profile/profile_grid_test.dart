@@ -33,6 +33,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/profile/profile_grid.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
@@ -683,7 +684,8 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
 
       final headerAvatar = find.descendant(
         of: find.byType(ProfileHeaderWidget),
@@ -697,14 +699,16 @@ void main() {
         (widget) => widget is UserAvatar && widget.size == 288,
       );
       expect(lightboxAvatar, findsOneWidget);
-      expect(tester.binding.transientCallbackCount, 0);
+      await tester.binding.delayed(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
 
       await tester.tap(lightboxAvatar);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       expect(lightboxAvatar, findsNothing);
-      expect(tester.binding.transientCallbackCount, greaterThan(0));
+      await tester.binding.delayed(ambientMotionLongestStepGap);
+      expect(tester.binding.hasScheduledFrame, isTrue);
     });
 
     testWidgets(

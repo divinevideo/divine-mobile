@@ -1,10 +1,13 @@
 // ABOUTME: Divine Supporter treatment around the profile avatar: a floating
-// ABOUTME: halo and two wings, gently animated by one repeating controller.
+// ABOUTME: halo and two wings, gently moved by one shared loop position.
 
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 /// Wraps [avatar] with a halo above it and a wing on each side.
@@ -147,15 +150,22 @@ _sparkles = [
   (dx: 1.02, dy: 0.88, size: 20 / 192, phase: 0.8, asset: _heartAsset),
 ];
 
-class _SupporterHaloWingsState extends State<SupporterHaloWings>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: _Motion.period,
+class _SupporterHaloWingsState extends State<SupporterHaloWings> {
+  /// Position in the loop, from 0 to 1.
+  ///
+  /// Taken from the wall clock, so the header and the lightbox copy stay in
+  /// step while the avatar flies between them.
+  final _loop = ValueNotifier<double>(_loopAt(clock.now()));
+
+  // The loop lasts three seconds; 30 steps a second look as smooth as the
+  // display rate.
+  late final _stepper = AmbientMotionStepper(
+    (now, _) => _loop.value = _loopAt(now),
   );
   late final AppLifecycleListener _lifecycle;
   final Key _visibilityKey = UniqueKey();
   bool _visible = true;
+  bool _tickersEnabled = true;
 
   @override
   void initState() {
@@ -166,29 +176,33 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // A stepper is not muted with tickers, as on a covered route.
+    _tickersEnabled = TickerMode.valuesOf(context).enabled;
     _sync();
   }
 
+  static double _loopAt(DateTime now) {
+    final periodMs = _Motion.period.inMilliseconds;
+    return (now.millisecondsSinceEpoch % periodMs) / periodMs;
+  }
+
   /// Runs the loop only while it can be seen and motion is allowed.
+  ///
+  /// The stepper, unlike a ticker, keeps running in the background.
   void _sync() {
     final appVisible =
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused &&
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
     if (context.reduceMotion) {
-      if (_controller.isAnimating) _controller.stop();
-      _controller.value = 0;
-    } else if (_visible && appVisible) {
-      if (!_controller.isAnimating) {
-        // Every instance starts from the wall clock, so the header and the
-        // lightbox copy stay in step while the avatar flies between them.
-        final periodMs = _Motion.period.inMilliseconds;
-        _controller
-          ..value =
-              (DateTime.now().millisecondsSinceEpoch % periodMs) / periodMs
-          ..repeat();
+      _stepper.stop();
+      _loop.value = 0;
+    } else if (_visible && _tickersEnabled && appVisible) {
+      if (!_stepper.isRunning) {
+        _loop.value = _loopAt(clock.now());
+        _stepper.start();
       }
-    } else if (_controller.isAnimating) {
-      _controller.stop();
+    } else {
+      _stepper.stop();
     }
   }
 
@@ -201,7 +215,8 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
   @override
   void dispose() {
     _lifecycle.dispose();
-    _controller.dispose();
+    _stepper.stop();
+    _loop.dispose();
     super.dispose();
   }
 
@@ -224,7 +239,7 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
       key: _visibilityKey,
       onVisibilityChanged: _onVisibilityChanged,
       child: _AnimatedPart(
-        animation: _controller,
+        animation: _loop,
         builder: (t) => _Group(t: t, avatarSize: size, still: still),
         // Its own boundary keeps the static avatar from repainting as the
         // group moves.
@@ -246,7 +261,7 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
                       child: FadeTransition(
                         opacity: visibility,
                         child: _AnimatedPart(
-                          animation: _controller,
+                          animation: _loop,
                           builder: (t) => _Sparkle(t: t, phase: sparkle.phase),
                           child: _PartImage(sparkle.asset),
                         ),
@@ -260,7 +275,7 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
                   child: FadeTransition(
                     opacity: widget.reveal ?? kAlwaysCompleteAnimation,
                     child: _AnimatedPart(
-                      animation: _controller,
+                      animation: _loop,
                       builder: (t) => _Wing(t: t, isLeft: true, still: still),
                       child: const _PartImage('assets/supporter/wing_left.png'),
                     ),
@@ -274,7 +289,7 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
                   child: FadeTransition(
                     opacity: widget.reveal ?? kAlwaysCompleteAnimation,
                     child: _AnimatedPart(
-                      animation: _controller,
+                      animation: _loop,
                       builder: (t) => _Wing(t: t, isLeft: false, still: still),
                       child: const _PartImage(
                         'assets/supporter/wing_right.png',
@@ -297,7 +312,7 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings>
                   child: FadeTransition(
                     opacity: widget.reveal ?? kAlwaysCompleteAnimation,
                     child: _AnimatedPart(
-                      animation: _controller,
+                      animation: _loop,
                       builder: (t) =>
                           _Halo(t: t, avatarSize: size, still: still),
                       child: const _PartImage('assets/supporter/halo.png'),
@@ -407,7 +422,7 @@ class _Group implements _PartTransform {
   Alignment get origin => Alignment.center;
 }
 
-/// Applies a per-frame transform to an image without rebuilding it.
+/// Applies the loop's transform to an image without rebuilding it.
 class _AnimatedPart extends StatelessWidget {
   const _AnimatedPart({
     required this.animation,
@@ -415,7 +430,7 @@ class _AnimatedPart extends StatelessWidget {
     required this.child,
   });
 
-  final Animation<double> animation;
+  final ValueListenable<double> animation;
   final _PartTransform Function(double t) builder;
   final Widget child;
 
