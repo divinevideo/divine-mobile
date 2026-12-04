@@ -15,7 +15,8 @@ from pathlib import Path
 
 from publish_github_release import GitHub, publish, record_stable_claim
 from release_train.android_distribution import (
-    APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, validate_downloads)
+    APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, trusted_arm64,
+    validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
 from release_train.providers import ArtifactRedirect, ProviderError, request_json
 
@@ -195,15 +196,18 @@ def catch_up_identity(env):
             "arm64_sha256": env["ZAPSTORE_CATCH_UP_ARM64_SHA256"]}
 
 
-def verify_catch_up(env, github):
+def verify_catch_up(env, github, ledger):
     """Hand the shared signer an existing stable release the train verified.
 
     Nothing is uploaded or rebuilt: Zapstore signs the APK GitHub already
-    serves, after its tag, Latest status and arm64 digest match the dispatch.
+    serves, after its tag, Latest status and arm64 digest match the dispatch
+    and the digest is vouched for by the retained manifest or reviewed list.
     """
     identity = catch_up_identity(env)
     if identity is None:
         return None
+    if trusted_arm64(ledger, identity["version"], identity["sha"]) != identity["arm64_sha256"]:
+        raise ProviderError("Zapstore catch-up digest is not the retained or reviewed digest")
     version = identity["version"]
     release = github.get_release(version)
     assets = {a.get("name"): a.get("digest") for a in (release or {}).get("assets", [])}
@@ -224,7 +228,9 @@ def main():
     if os.environ.get("ZAPSTORE_CATCH_UP_VERSION"):
         # The coordinator confirms catch-up from the relay; nothing to record here.
         if not sys.argv[1:]:
-            verify_catch_up(os.environ, GitHub(os.environ["CM_REPO_SLUG"]))
+            ledger = GhLedgerStore(os.environ.get("SHOREBIRD_PROVENANCE_REPOSITORY")
+                                   or "divinevideo/divine-release-provenance")
+            verify_catch_up(os.environ, GitHub(os.environ["CM_REPO_SLUG"]), ledger)
         elif sys.argv[1:] != ["record"]:
             raise ProviderError("Unknown Android distribution command")
         return

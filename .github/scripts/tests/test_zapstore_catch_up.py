@@ -519,6 +519,86 @@ class ZapstoreRelayTest(unittest.TestCase):
                 zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
 
 
+class TrustedDigestTest(unittest.TestCase):
+    """Catch-up signs only bytes the train retained or a reviewed legacy entry names."""
+
+    LEGACY_TAG_SHA = "8cee8a9f4179bd8616c572a14c623b170222d15b"
+    LEGACY_ARM64 = "dcbfba1f25984d3a3a079ad7b8e1c014e11137a425f187c0211445e6fc94c678"
+
+    def ledger(self, version="1.0.29", claim=None, manifest=None):
+        from release_train_fakes import MemoryLedgerStore
+        files = {f"allocations/claims/{version}/github-stable.json":
+                 claim if claim is not None else {"schema": 1, "version": version,
+                                                  "channel": "github-stable", "source": "bootstrap"}}
+        if manifest:
+            number, sha, arm64 = manifest
+            files[f"releases/android/{version}+{number}.json"] = {"release_version": f"{version}+{number}"}
+            files[f"artifacts/android-downloads/{number}.json"] = {
+                "schema": 1, "number": number, "version": version, "sha": sha,
+                "apks": [{"name": "app-arm64-v8a-release.apk", "sha256": arm64},
+                         {"name": "app-armeabi-v7a-release.apk", "sha256": "e" * 64}]}
+        return MemoryLedgerStore(files)
+
+    def latest(self, ledger, tag, sha, arm64):
+        from unittest.mock import patch
+        from release_train.runner import Runtime
+        from release_train import runner
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = ledger
+
+        class Gh:
+            def call(self, method, path):
+                if path == "/releases/latest":
+                    return {"tag_name": tag, "draft": False, "prerelease": False,
+                            "published_at": "2026-11-16T21:15:26Z", "assets": [
+                                {"name": "app-arm64-v8a-release.apk", "digest": "sha256:" + arm64},
+                                {"name": "app-armeabi-v7a-release.apk", "digest": "sha256:" + "e" * 64}]}
+                return {"object": {"type": "commit", "sha": sha}}
+
+        runtime.gh = Gh()
+        on_main = subprocess.CompletedProcess([], 0)
+        with patch.object(runner.subprocess, "run", return_value=on_main):
+            return runtime.github_latest()
+
+    def test_reviewed_legacy_release_is_trusted_by_its_committed_digest(self):
+        from release_train.android_distribution import LEGACY_ZAPSTORE_RELEASES
+        self.assertEqual(LEGACY_ZAPSTORE_RELEASES, {"1.0.29": self.LEGACY_ARM64})
+        latest = self.latest(self.ledger(), "1.0.29", self.LEGACY_TAG_SHA, self.LEGACY_ARM64)
+        self.assertTrue(latest["verified"], latest["problem"])
+        self.assertEqual(latest["arm64_sha256"], self.LEGACY_ARM64)
+
+    def test_a_new_latest_release_without_retained_apks_is_never_signed(self):
+        for tag, arm64 in (("1.0.29", "0" * 64), ("1.0.40", self.LEGACY_ARM64)):
+            with self.subTest(tag=tag):
+                latest = self.latest(self.ledger(tag), tag, self.LEGACY_TAG_SHA, arm64)
+                self.assertFalse(latest["verified"])
+                self.assertEqual(catch_ups(plan_tick(
+                    dict(behind_snapshot(), direct={"github": latest | {"published_at": 0},
+                         "zapstore": {"version": "1.0.23", "has": {tag: False}}}), {}, LEVELS)), [])
+
+    def test_train_built_release_must_match_its_retained_manifest_and_claim(self):
+        sha, arm64 = "9" * 40, "a" * 64
+        claim = {"schema": 1, "version": "1.0.40", "channel": "github-stable", "source_sha": sha}
+        cases = {
+            "trusted": (claim, arm64, True),
+            "github-digest-differs": (claim, "b" * 64, False),
+            "claim-without-source": ({k: v for k, v in claim.items() if k != "source_sha"}, arm64, False),
+            "claim-other-source": (claim | {"source_sha": "7" * 40}, arm64, False),
+        }
+        for name, (stable_claim, github_arm64, trusted) in cases.items():
+            ledger = self.ledger("1.0.40", stable_claim, (950, sha, arm64))
+            with self.subTest(name=name):
+                latest = self.latest(ledger, "1.0.40", sha, github_arm64)
+                self.assertEqual(latest["verified"], trusted, latest["problem"])
+                if trusted:
+                    self.assertEqual(latest["arm64_sha256"], arm64)
+
+    def test_manifest_for_another_source_is_not_replaced_by_the_allowlist(self):
+        ledger = self.ledger("1.0.29", manifest=(860, "6" * 40, self.LEGACY_ARM64))
+        latest = self.latest(ledger, "1.0.29", self.LEGACY_TAG_SHA, self.LEGACY_ARM64)
+        self.assertFalse(latest["verified"])
+
+
 class CatchUpPublisherTest(unittest.TestCase):
     """The Codemagic step verifies GitHub before the shared signer runs."""
 
@@ -550,9 +630,19 @@ class CatchUpPublisherTest(unittest.TestCase):
                 return self.latest
 
         self.github = GitHub()
+        from release_train_fakes import MemoryLedgerStore
+        self.ledger = MemoryLedgerStore({
+            "allocations/claims/1.0.29/github-stable.json": {
+                "schema": 1, "version": "1.0.29", "channel": "github-stable", "source_sha": TAG_SHA},
+            "releases/android/1.0.29+855.json": {"release_version": "1.0.29+855"},
+            "artifacts/android-downloads/855.json": {
+                "schema": 1, "number": 855, "version": "1.0.29", "sha": TAG_SHA,
+                "apks": [{"name": "app-arm64-v8a-release.apk", "sha256": ARM64},
+                         {"name": "app-armeabi-v7a-release.apk", "sha256": "e" * 64}]},
+        })
 
     def test_verified_release_hands_its_version_to_the_signer(self):
-        self.publisher.verify_catch_up(self.env, self.github)
+        self.publisher.verify_catch_up(self.env, self.github, self.ledger)
         self.assertEqual(Path(self.env["CM_ENV"]).read_text(),
                          "ANDROID_DISTRIBUTION_VERSION=1.0.29\nANDROID_DISTRIBUTION_COMPLETE=false\n")
 
@@ -570,7 +660,7 @@ class CatchUpPublisherTest(unittest.TestCase):
             github = copy.deepcopy(self.github)
             mutate(github)
             with self.subTest(name=name), self.assertRaises(ProviderError):
-                self.publisher.verify_catch_up(self.env, github)
+                self.publisher.verify_catch_up(self.env, github, self.ledger)
             self.assertFalse(Path(self.env["CM_ENV"]).exists())
 
     def test_identity_must_be_exact_and_exclusive(self):
@@ -578,10 +668,20 @@ class CatchUpPublisherTest(unittest.TestCase):
                              ("ZAPSTORE_CATCH_UP_SHA", "short"), ("ZAPSTORE_CATCH_UP_ARM64_SHA256", "x"),
                              ("APPROVED_BUILD_NUMBER", "123")):
             with self.subTest(field=field), self.assertRaises(ProviderError):
-                self.publisher.verify_catch_up(self.env | {field: value}, self.github)
+                self.publisher.verify_catch_up(self.env | {field: value}, self.github, self.ledger)
 
     def test_no_catch_up_inputs_is_a_no_op(self):
-        self.assertIsNone(self.publisher.verify_catch_up({}, self.github))
+        self.assertIsNone(self.publisher.verify_catch_up({}, self.github, self.ledger))
+
+    def test_github_metadata_alone_cannot_authorize_signing(self):
+        from release_train_fakes import MemoryLedgerStore
+        # GitHub agrees with the dispatch, but nothing the train retained or
+        # reviewed vouches for those bytes.
+        for files in ({}, {"allocations/claims/1.0.29/github-stable.json": {
+                "schema": 1, "version": "1.0.29", "channel": "github-stable"}}):
+            with self.subTest(files=list(files)), self.assertRaises(ProviderError):
+                self.publisher.verify_catch_up(self.env, self.github, MemoryLedgerStore(files))
+            self.assertFalse(Path(self.env["CM_ENV"]).exists())
 
 
 class DirectDistributionLagTest(unittest.TestCase):

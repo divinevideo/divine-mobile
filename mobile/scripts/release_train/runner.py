@@ -1134,8 +1134,7 @@ class Runtime:
             direct["zapstore"] = {"error": str(error)}
 
     def github_latest(self):
-        from release_train.android_distribution import APK_NAMES
-        from release_train.ledger import claim_path
+        from release_train.android_distribution import APK_NAMES, trusted_arm64
 
         try:
             release = self.gh.call("GET", "/releases/latest")
@@ -1162,13 +1161,16 @@ class Runtime:
         if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"],
                           capture_output=True, check=False).returncode:
             problems.append("its tag is not on main")
-        claim = claim_path(tag, "github-stable")
-        if claim not in self.ledger.paths():
-            problems.append("it has no stable version claim")
-        elif self.ledger.read_json(claim).get("source_sha") not in {None, sha}:
-            problems.append("its stable claim names another source")
+        trusted = ""
+        try:
+            trusted = trusted_arm64(self.ledger, tag, sha)
+            if assets.get(APK_NAMES[0]) != "sha256:" + trusted:
+                problems.append("its arm64 APK differs from the trusted digest")
+        except ProviderError as error:
+            problems.append(str(error))
+        # Catch-up dispatches the trusted digest, never GitHub's own metadata.
         return {"version": tag, "sha": sha, "published_at": epoch(release["published_at"]),
-                "arm64_sha256": (assets.get(APK_NAMES[0]) or "").removeprefix("sha256:"),
+                "arm64_sha256": trusted,
                 "verified": not problems, "problem": "; ".join(problems)}
 
     def deploy(self, environment, build, status, state, stage=None):

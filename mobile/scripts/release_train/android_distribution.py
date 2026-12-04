@@ -25,6 +25,46 @@ DISTRIBUTION_INTERVAL = 48 * HOUR
 # A direct channel this far behind fails the tick, the train's only alert.
 LAG_ALERT = 24 * HOUR
 APPROVAL_GATES = ["source-ci", "retained-apks"]
+# Stable GitHub releases published before scheduled builds retained their
+# APK manifests, mapped to the arm64 SHA-256 read from the published release.
+# This reviewed list is the only way catch-up signs bytes the train did not
+# retain itself; a new GitHub Latest release cannot add itself here.
+LEGACY_ZAPSTORE_RELEASES = {
+    "1.0.29": "dcbfba1f25984d3a3a079ad7b8e1c014e11137a425f187c0211445e6fc94c678",
+}
+
+
+def trusted_arm64(ledger, version, sha):
+    """Return the arm64 SHA-256 catch-up may sign for this stable tag.
+
+    A release the train built must match its retained APK manifest, and its
+    stable claim must name the same source. Otherwise only a reviewed legacy
+    entry qualifies. Raises ProviderError when neither vouches for the tag.
+    """
+    from release_train.ledger import claim_path
+
+    paths = ledger.paths()
+    claim = claim_path(version, "github-stable")
+    if claim not in paths:
+        raise ProviderError("it has no stable version claim")
+    numbers = sorted((int(m.group(1)) for p in paths if (m := re.fullmatch(
+        r"releases/android/" + re.escape(version) + r"\+([1-9][0-9]*)\.json", p))), reverse=True)
+    manifests = [ledger.read_json(f"artifacts/android-downloads/{n}.json") for n in numbers
+                 if f"artifacts/android-downloads/{n}.json" in paths]
+    if manifests:
+        match = [m for m in manifests if m.get("version") == version and m.get("sha") == sha]
+        if not match:
+            raise ProviderError("its tag differs from the source the train retained")
+        apks = match[0].get("apks")
+        if (not isinstance(apks, list) or [a.get("name") for a in apks] != list(APK_NAMES)
+                or not re.fullmatch(r"[0-9a-f]{64}", str(apks[0].get("sha256")))):
+            raise ProviderError("its retained APK manifest is malformed")
+        if ledger.read_json(claim).get("source_sha") != sha:
+            raise ProviderError("its stable claim does not name the tagged source")
+        return apks[0]["sha256"]
+    if version in LEGACY_ZAPSTORE_RELEASES:
+        return LEGACY_ZAPSTORE_RELEASES[version]
+    raise ProviderError("it has no retained APK manifest or reviewed legacy entry")
 
 
 def receipt_matches(receipt, build):

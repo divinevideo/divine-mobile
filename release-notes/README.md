@@ -130,14 +130,20 @@ whose NIP-01 id and BIP-340 signature verify for Divine's Zapstore key count,
 so a relay can withhold a release but cannot invent one. The tick asks for the
 newest releases and, separately, for the exact versions it cares about, so a
 truncated newest-first answer cannot make Zapstore look behind. An empty or
-unreadable answer is reported as a failure, never read as "not published".
-When Zapstore is behind GitHub
-Latest, the train dispatches `zapstore-publish` for that exact tag. Before the
-signer runs, Codemagic verifies that the release is stable, still Latest,
-tagged at the dispatched commit and serving the dispatched arm64 digest.
-Nothing is rebuilt or uploaded. GitHub Latest qualifies only with a stable
-version claim, a tag on `main` and both original APK digests. This catch-up
-recovers releases that were promoted on GitHub without their Zapstore step.
+unreadable answer is reported as a failure, never read as "not published". When
+Zapstore is behind GitHub Latest, the train dispatches `zapstore-publish` for
+that exact tag. Catch-up signs only bytes something other than GitHub vouches
+for. For a release the train built, the arm64 digest must match the APK
+manifest retained in the private provenance ledger, and the version's stable
+claim must name the tagged source. A release published before APK manifests
+were retained qualifies only through `LEGACY_ZAPSTORE_RELEASES` in
+`mobile/scripts/release_train/android_distribution.py`, a reviewed list of
+(tag, arm64 SHA-256) pairs; it holds 1.0.29. Creating a new GitHub Latest
+release cannot make anything signable. Before the signer runs, Codemagic
+repeats that check against the ledger and verifies that the release is stable,
+still Latest, tagged at the dispatched commit and serving the trusted arm64
+digest. Nothing is rebuilt or uploaded. This catch-up recovers releases that
+were promoted on GitHub without their Zapstore step.
 
 Only one signing job runs at a time. A lost dispatch response is reconciled by
 its exact provider label; it never triggers a blind second signing job.
