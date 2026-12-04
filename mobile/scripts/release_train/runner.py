@@ -89,7 +89,8 @@ def operation_key(action):
     identity = (
         action["sha"]
         if action["kind"] == "build"
-        else str(action.get("build", {}).get("number") or action.get("number"))
+        else str(action.get("build", {}).get("number") or action.get("number")
+                 or action.get("version"))
     )
     return ":".join(
         [action["kind"], action["platform"], identity]
@@ -105,6 +106,10 @@ def reconcile_operations(state, snapshot):
         if kind == "android-distribution":
             from release_train.android_distribution import reconcile_distribution
             reconcile_distribution(key, operation, state, snapshot)
+            continue
+        if kind == "zapstore-catch-up":
+            from release_train.android_distribution import reconcile_catch_up
+            reconcile_catch_up(key, operation, state, snapshot)
             continue
         if kind == "build":
             matches = [
@@ -546,6 +551,17 @@ class Runtime:
                     )
                     sha = (item.get("commit") or {}).get("hash")
                     if workflow == "zapstore-publish":
+                        catch_ups = [re.fullmatch(
+                            r"release-zapstore:android:([0-9]+\.[0-9]+\.[0-9]+):([0-9a-f]{40}):([1-9][0-9]*)",
+                            label) for label in labels if label.startswith("release-zapstore:")]
+                        if catch_ups:
+                            if (len(catch_ups) > 1 or catch_ups[0] is None
+                                    or any(label.startswith("release-distribution:") for label in labels)):
+                                raise ProviderError("Ambiguous Zapstore catch-up job label")
+                            entries.append({"id": item["id"], "platform": "zapstore-catch-up",
+                                "status": status, "version": catch_ups[0].group(1),
+                                "sha": catch_ups[0].group(2), "attempt": int(catch_ups[0].group(3))})
+                            continue
                         matches = [re.fullmatch(
                             r"release-distribution:android:([1-9][0-9]*):([0-9a-f]{40}):([1-9][0-9]*)", label)
                             for label in labels if label.startswith("release-distribution:")]
@@ -1093,6 +1109,11 @@ class Runtime:
             direct["github"] = self.github_latest()
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             direct["github"] = {"error": "GitHub latest stable release could not be read"}
+        from release_train import zapstore
+        try:
+            direct["zapstore"] = zapstore.latest_release()
+        except ProviderError:
+            direct["zapstore"] = {"error": "Zapstore relay could not be read"}
 
     def github_latest(self):
         from release_train.android_distribution import APK_NAMES
@@ -1345,6 +1366,14 @@ class Runtime:
         """Finish fallible note preparation before journaling a store mutation."""
         from release_train.release_notes import bundle_for_native, notes_for
 
+        if action["kind"] == "zapstore-catch-up":
+            github = snapshot.get("direct", {}).get("github", {})
+            if not github.get("verified") or any(
+                    github.get(k) != action.get(k)
+                    for k in ("version", "sha", "arm64_sha256")):
+                raise BeforeStoreMutationError("GitHub Latest changed before Zapstore catch-up")
+            return
+
         if action["kind"] == "android-distribution":
             from release_train.android_distribution import (
                 APPROVAL_GATES, manifest_digest, validate_downloads)
@@ -1416,6 +1445,17 @@ class Runtime:
         kind = action["kind"]
         platform = action["platform"]
         build = action.get("build")
+        if kind == "zapstore-catch-up":
+            # Signs the existing stable GitHub release; nothing is rebuilt.
+            result = self.cm("POST", "/apps/" + CM_APP_ID + "/builds", {
+                "workflow_id": "zapstore-publish", "branch": "main",
+                "inputs": {"PUBLISH_TO_GITHUB": "YES", "RELEASE_CHANNEL": "PRODUCTION"},
+                "environment": {"variables": {
+                    "ZAPSTORE_CATCH_UP_VERSION": action["version"],
+                    "ZAPSTORE_CATCH_UP_SHA": action["sha"],
+                    "ZAPSTORE_CATCH_UP_ARM64_SHA256": action["arm64_sha256"]}},
+                "labels": [f"release-zapstore:android:{action['version']}:{action['sha']}:{action['attempt']}"]})
+            return {"build_id": result["data"]["id"]}
         if kind == "android-distribution":
             result = self.cm("POST", "/apps/" + CM_APP_ID + "/builds", {
                 "workflow_id": "zapstore-publish", "branch": "main",

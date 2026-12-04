@@ -659,7 +659,8 @@ definitions:
         ruby -ryaml -e '
           config = YAML.safe_load(File.read(ARGV.fetch(0)))
           config["release_filter"] = "^#{Regexp.escape(ARGV.fetch(1))}$"
-          unless ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
+          automated = %w[APPROVED_BUILD_NUMBER ZAPSTORE_CATCH_UP_VERSION].any? { |name| !ENV.fetch(name, "").empty? }
+          if automated
             config["match"] = "^#{Regexp.escape("app-arm64-v8a-release.apk")}$"
           end
           File.write(ARGV.fetch(2), YAML.dump(config))
@@ -1272,7 +1273,8 @@ workflows:
       - build/shorebird/android_upload.json
       - build/app/outputs/mapping/**/mapping.txt
   # Publish a promoted GitHub release with the existing Codemagic signer.
-  # Automated approval inputs first publish the retained APKs to GitHub.
+  # Automated candidate inputs first publish the retained APKs to GitHub;
+  # automated catch-up inputs verify an existing stable release and sign it.
   # This workflow never rebuilds APKs or submits to Play.
   zapstore-publish:
     name: Publish existing release to Zapstore
@@ -1308,6 +1310,7 @@ workflows:
             exit 1
           fi
       - name: Publish approved Android downloads to GitHub
+        # Also verifies a Zapstore catch-up target; that path uploads nothing.
         script: python3 scripts/publish_approved_android.py
       - *publish_zapstore
       - name: Record verified Android distribution

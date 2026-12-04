@@ -1,0 +1,438 @@
+"""Zapstore catches up to GitHub's latest stable release from its existing assets."""
+import copy
+import importlib
+import json
+import os
+import re
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import release_train_fakes  # noqa: F401  (puts mobile/scripts on sys.path)
+from release_train.coordinator import plan_tick
+from release_train.providers import ProviderError
+from release_train.runner import execute_plan, reconcile_operations
+from test_android_distribution import approved_snapshot, rejected_play_snapshot
+
+ROOT = Path(__file__).resolve().parents[3]
+TAG_SHA = "8" * 40
+ARM64 = "d" * 64
+LEVELS = {"ios": "off", "android": "production"}
+KEY = "zapstore-catch-up:android:1.0.29"
+
+
+def behind_snapshot():
+    """GitHub Latest is 1.0.29; Zapstore stopped at 1.0.23; no new candidate."""
+    snap = approved_snapshot()
+    snap["distribution"] = {"downloads": [], "receipts": {}}
+    snap["direct"] = {
+        "github": {"version": "1.0.29", "sha": TAG_SHA, "verified": True, "problem": "",
+                   "published_at": snap["now"] - 3600, "arm64_sha256": ARM64},
+        "zapstore": {"version": "1.0.23", "created_at": snap["now"] - 60 * 86400},
+    }
+    return snap
+
+
+def catch_ups(plan, field="actions"):
+    return [a for a in plan[field] if a["kind"] == "zapstore-catch-up"]
+
+
+class Store:
+    def __init__(self):
+        self.saves = []
+
+    def save(self, state):
+        self.saves.append(copy.deepcopy(state))
+
+
+class Dispatcher:
+    def __init__(self):
+        self.calls = []
+
+    def execute(self, action, state, snapshot):
+        self.calls.append(action)
+        return {"build_id": "zapstore-job"}
+
+
+class CatchUpPlanTest(unittest.TestCase):
+    def test_zapstore_behind_github_dispatches_the_latest_stable_tag(self):
+        actions = catch_ups(plan_tick(behind_snapshot(), {}, LEVELS))
+        self.assertEqual(len(actions), 1)
+        self.assertEqual((actions[0]["version"], actions[0]["sha"], actions[0]["arm64_sha256"],
+                          actions[0]["attempt"]), ("1.0.29", TAG_SHA, ARM64, 1))
+
+    def test_catch_up_runs_even_while_play_is_rejected(self):
+        snap = behind_snapshot()
+        snap["android"] = rejected_play_snapshot()["android"]
+        plan = plan_tick(snap, {"holds": {"android": "play-production:android:901"}}, LEVELS)
+        self.assertEqual(len(catch_ups(plan)), 1)
+
+    def test_nothing_to_do_when_zapstore_has_the_latest_stable(self):
+        for zapstore in ("1.0.29", "1.0.30"):
+            snap = behind_snapshot()
+            snap["direct"]["zapstore"]["version"] = zapstore
+            with self.subTest(zapstore=zapstore):
+                self.assertEqual(catch_ups(plan_tick(snap, {}, LEVELS)), [])
+
+    def test_unreadable_or_unverified_state_never_dispatches(self):
+        for broken in ("relay", "github", "unverified", "level", "dry-run"):
+            snap = behind_snapshot()
+            levels = dict(LEVELS)
+            if broken == "relay":
+                snap["direct"]["zapstore"] = {"error": "Zapstore relay could not be read"}
+            elif broken == "github":
+                snap["direct"]["github"] = {"error": "GitHub latest stable release could not be read"}
+            elif broken == "unverified":
+                snap["direct"]["github"].update(verified=False, problem="its tag is not on main")
+            elif broken == "level":
+                levels["android"] = "build"
+            else:
+                levels["android"] = "dry-run"
+            with self.subTest(broken=broken):
+                plan = plan_tick(snap, {}, levels)
+                self.assertEqual(catch_ups(plan), [])
+                if broken == "dry-run":
+                    self.assertEqual(len(catch_ups(plan, "proposed")), 1)
+                elif broken != "level":
+                    self.assertTrue(any("Zapstore" in e or "GitHub" in e for e in plan["errors"]))
+
+    def test_new_candidate_distribution_takes_precedence_over_catch_up(self):
+        snap = behind_snapshot()
+        snap["distribution"] = approved_snapshot()["distribution"]
+        snap["distribution"]["downloads"][0]["version"] = "1.0.30"
+        plan = plan_tick(snap, {}, LEVELS)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+
+    def test_a_distribution_hold_or_active_signing_job_blocks_catch_up(self):
+        plan = plan_tick(behind_snapshot(), {"holds": {"android-distribution": "x"}}, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        for platform in ("android-distribution", "zapstore-catch-up"):
+            snap = behind_snapshot()
+            snap["cm"] = [{"id": "job", "platform": platform, "status": "building"}]
+            with self.subTest(platform=platform):
+                self.assertEqual(catch_ups(plan_tick(snap, {}, LEVELS)), [])
+
+
+class CatchUpJournalTest(unittest.TestCase):
+    def dispatched(self):
+        state, store, provider = {}, Store(), Dispatcher()
+        snap = behind_snapshot()
+        execute_plan(plan_tick(snap, state, LEVELS), state, snap, store, provider)
+        self.assertEqual(len(provider.calls), 1)
+        self.assertEqual(store.saves[0]["operations"][KEY]["status"], "started")
+        return state
+
+    def job(self, status, attempt=1):
+        return {"id": "zapstore-job", "platform": "zapstore-catch-up", "version": "1.0.29",
+                "sha": TAG_SHA, "attempt": attempt, "status": status}
+
+    def test_dispatch_is_journaled_and_not_repeated_across_ticks(self):
+        state = self.dispatched()
+        self.assertEqual(state["operations"][KEY]["status"], "deferred")
+        for cm in ([], [self.job("building")], [self.job("queued")]):
+            snap = behind_snapshot()
+            snap["cm"] = cm
+            reconcile_operations(state, snap)
+            with self.subTest(cm=cm):
+                self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
+
+    def test_lost_dispatch_without_a_job_is_held_not_retried(self):
+        state = {"operations": {KEY: {"status": "ambiguous", "started_at": 1, "action": {
+            "kind": "zapstore-catch-up", "platform": "android", "version": "1.0.29",
+            "sha": TAG_SHA, "arm64_sha256": ARM64, "attempt": 1}}}}
+        reconcile_operations(state, behind_snapshot())
+        self.assertEqual(state["holds"], {"android-distribution": KEY})
+        self.assertEqual(catch_ups(plan_tick(behind_snapshot(), state, LEVELS)), [])
+
+    def test_relay_confirmation_completes_the_catch_up(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["cm"] = [self.job("finished")]
+        snap["direct"]["zapstore"]["version"] = "1.0.29"
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
+
+    def test_finished_job_waits_for_a_readable_relay(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["cm"] = [self.job("finished")]
+        snap["direct"]["zapstore"] = {"error": "Zapstore relay could not be read"}
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "deferred")
+        self.assertNotIn("retryable", state["operations"][KEY])
+
+    def test_failures_retry_the_same_tag_at_most_three_times(self):
+        state = self.dispatched()
+        for attempt in (1, 2, 3):
+            snap = behind_snapshot()
+            snap["cm"] = [self.job("failed", attempt)]
+            reconcile_operations(state, snap)
+            plan = plan_tick(snap, state, LEVELS)
+            if attempt < 3:
+                self.assertEqual([a["attempt"] for a in catch_ups(plan)], [attempt + 1])
+                execute_plan(plan, state, snap, Store(), Dispatcher())
+            else:
+                self.assertEqual(catch_ups(plan), [])
+                self.assertEqual(state["holds"], {"android-distribution": KEY})
+
+    def test_finished_job_that_did_not_reach_the_relay_counts_as_failed(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["cm"] = [self.job("finished")]
+        reconcile_operations(state, snap)
+        self.assertTrue(state["operations"][KEY]["retryable"])
+
+
+class CatchUpRuntimeTest(unittest.TestCase):
+    def runtime(self):
+        from release_train.runner import Runtime
+        runtime = Runtime.__new__(Runtime)
+        runtime.env = {}
+        runtime.calls = []
+
+        def cm(method, path, body=None):
+            runtime.calls.append((method, path, body))
+            return {"data": {"id": "zapstore-job"}}
+
+        runtime.cm = cm
+        return runtime
+
+    def action(self):
+        return catch_ups(plan_tick(behind_snapshot(), {}, LEVELS))[0]
+
+    def test_dispatch_names_the_exact_tag_source_and_digest(self):
+        runtime, action = self.runtime(), self.action()
+        runtime.prepare_action(action, behind_snapshot())
+        self.assertEqual(runtime.execute(action, {}, behind_snapshot()), {"build_id": "zapstore-job"})
+        (method, _, payload), = runtime.calls
+        self.assertEqual(method, "POST")
+        self.assertEqual(payload["workflow_id"], "zapstore-publish")
+        self.assertEqual(payload["branch"], "main")
+        self.assertEqual(payload["inputs"], {"PUBLISH_TO_GITHUB": "YES", "RELEASE_CHANNEL": "PRODUCTION"})
+        self.assertEqual(payload["environment"]["variables"], {
+            "ZAPSTORE_CATCH_UP_VERSION": "1.0.29", "ZAPSTORE_CATCH_UP_SHA": TAG_SHA,
+            "ZAPSTORE_CATCH_UP_ARM64_SHA256": ARM64})
+        self.assertEqual(payload["labels"], ["release-zapstore:android:1.0.29:" + TAG_SHA + ":1"])
+
+    def test_preparation_refuses_a_moved_github_latest(self):
+        runtime, action = self.runtime(), self.action()
+        snap = behind_snapshot()
+        snap["direct"]["github"]["arm64_sha256"] = "0" * 64
+        with self.assertRaises(ProviderError):
+            runtime.prepare_action(action, snap)
+        self.assertEqual(runtime.calls, [])
+
+    def test_catch_up_jobs_are_listed_by_their_label(self):
+        from release_train.runner import Runtime, CM_APP_ID
+        import urllib.parse
+        for labels, expected in (
+            (["release-zapstore:android:1.0.29:" + TAG_SHA + ":2"],
+             {"platform": "zapstore-catch-up", "version": "1.0.29", "sha": TAG_SHA, "attempt": 2}),
+            (["release-zapstore:android:1.0.29:short:2"], ProviderError),
+            (["release-zapstore:android:1.0.29:" + TAG_SHA + ":1",
+              "release-distribution:android:123:" + TAG_SHA + ":1"], ProviderError),
+        ):
+            runtime = Runtime.__new__(Runtime)
+
+            def cm(method, path, labels=labels):
+                workflow = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)["workflow_id"][0]
+                if workflow != "zapstore-publish":
+                    return {"data": []}
+                return {"data": [{"id": "zapstore-job", "app_id": CM_APP_ID,
+                                  "workflow": {"id": "zapstore-publish"}, "status": "building",
+                                  "commit": {"hash": "b" * 40}, "labels": labels}]}
+
+            runtime.cm = cm
+            with self.subTest(labels=labels):
+                if expected is ProviderError:
+                    with self.assertRaises(ProviderError):
+                        runtime.list_builds()
+                else:
+                    entry, = runtime.list_builds()
+                    self.assertEqual({k: entry.get(k) for k in expected}, expected)
+
+
+def frame(text, opcode=0x1, fin=True):
+    data = text.encode() if isinstance(text, str) else text
+    head = bytes([(0x80 if fin else 0) | opcode])
+    if len(data) < 126:
+        head += bytes([len(data)])
+    elif len(data) < 65536:
+        head += bytes([126]) + struct.pack(">H", len(data))
+    else:
+        head += bytes([127]) + struct.pack(">Q", len(data))
+    return head + data
+
+
+class FakeSocket:
+    def __init__(self, frames):
+        self.incoming = b"HTTP/1.1 101 Switching Protocols\r\n\r\n" + b"".join(frames)
+        self.sent = b""
+
+    def sendall(self, data):
+        self.sent += data
+
+    def recv(self, size):
+        chunk, self.incoming = self.incoming[:7], self.incoming[7:]
+        return chunk
+
+    def close(self):
+        pass
+
+
+def release_event(version, pubkey=None, app="co.openvine.app", created_at=1):
+    from release_train.zapstore import PUBLISHER
+    return {"kind": 30063, "pubkey": pubkey or PUBLISHER, "created_at": created_at,
+            "tags": [["d", f"{app}@{version}"], ["i", app], ["version", version]]}
+
+
+class ZapstoreRelayTest(unittest.TestCase):
+    def read(self, events, *, extra=()):
+        from release_train import zapstore
+        frames = [frame(json.dumps(["EVENT", "divine", e])) for e in events]
+        frames += list(extra) + [frame(json.dumps(["EOSE", "divine"]))]
+        socket = FakeSocket(frames)
+        return zapstore.latest_release(connect=lambda: socket), socket
+
+    def test_newest_version_from_the_divine_publisher_only(self):
+        result, socket = self.read([
+            release_event("1.0.20", created_at=5), release_event("1.0.23", created_at=4),
+            release_event("1.0.99", pubkey="a" * 64), release_event("1.0.98", app="other.app"),
+        ])
+        self.assertEqual(result, {"version": "1.0.23", "created_at": 4})
+        self.assertIn(b"Sec-WebSocket-Key", socket.sent)
+
+    def test_request_filters_by_publisher_kind_and_app(self):
+        from release_train import zapstore
+        _, socket = self.read([])
+        payload = socket.sent.split(b"\r\n\r\n", 1)[1]
+        self.assertEqual(payload[0], 0x81)
+        length, offset = payload[1] & 0x7F, 2
+        if length == 126:
+            length, offset = struct.unpack(">H", payload[2:4])[0], 4
+        self.assertTrue(payload[1] & 0x80, "client frames must be masked")
+        mask, body = payload[offset:offset + 4], payload[offset + 4:offset + 4 + length]
+        text = bytes(b ^ mask[i % 4] for i, b in enumerate(body)).decode()
+        request = json.loads(text)
+        self.assertEqual(request[0], "REQ")
+        self.assertEqual(request[2], {"kinds": [30063], "authors": [zapstore.PUBLISHER],
+                                      "#i": ["co.openvine.app"]})
+
+    def test_no_release_and_fragmented_or_control_frames(self):
+        result, _ = self.read([], extra=[frame(b"", opcode=0x9)])
+        self.assertEqual(result, {"version": None, "created_at": None})
+        message = json.dumps(["EVENT", "divine", release_event("1.0.29")])
+        result, _ = self.read([], extra=[frame(message[:10], fin=False),
+                                         frame(message[10:], opcode=0x0)])
+        self.assertEqual(result["version"], "1.0.29")
+
+    def test_relay_failures_raise(self):
+        from release_train import zapstore
+        for frames in ([frame(json.dumps(["CLOSED", "divine", "error: blocked"]))],
+                       [frame(b"", opcode=0x8)], []):
+            socket = FakeSocket(frames)
+            with self.subTest(frames=frames), self.assertRaises(ProviderError):
+                zapstore.latest_release(connect=lambda: socket)
+
+
+class CatchUpPublisherTest(unittest.TestCase):
+    """The Codemagic step verifies GitHub before the shared signer runs."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.publisher = importlib.import_module("publish_approved_android")
+        self.env = {"ZAPSTORE_CATCH_UP_VERSION": "1.0.29", "ZAPSTORE_CATCH_UP_SHA": TAG_SHA,
+                    "ZAPSTORE_CATCH_UP_ARM64_SHA256": ARM64, "CM_BRANCH": "main",
+                    "CM_ENV": str(Path(self.directory.name) / "cm.env")}
+        outer = self
+
+        class GitHub:
+            def __init__(self):
+                self.latest = "1.0.29"
+                self.commit = TAG_SHA
+                self.record = {"draft": False, "prerelease": False, "assets": [
+                    {"name": "app-arm64-v8a-release.apk", "digest": "sha256:" + ARM64},
+                    {"name": "app-armeabi-v7a-release.apk", "digest": "sha256:" + "e" * 64}]}
+
+            def get_release(self, tag):
+                outer.assertEqual(tag, "1.0.29")
+                return self.record
+
+            def tag_commit(self, tag):
+                return self.commit
+
+            def latest_tag(self):
+                return self.latest
+
+        self.github = GitHub()
+
+    def test_verified_release_hands_its_version_to_the_signer(self):
+        self.publisher.verify_catch_up(self.env, self.github)
+        self.assertEqual(Path(self.env["CM_ENV"]).read_text(),
+                         "ANDROID_DISTRIBUTION_VERSION=1.0.29\nANDROID_DISTRIBUTION_COMPLETE=false\n")
+
+    def test_mismatched_release_never_reaches_the_signer(self):
+        cases = {
+            "draft": lambda g: g.record.update(draft=True),
+            "prerelease": lambda g: g.record.update(prerelease=True),
+            "tag": lambda g: setattr(g, "commit", "9" * 40),
+            "latest": lambda g: setattr(g, "latest", "1.0.30"),
+            "digest": lambda g: g.record["assets"][0].update(digest="sha256:" + "0" * 64),
+            "extra-apk": lambda g: g.record["assets"].append({"name": "x-arm64.apk", "digest": "sha256:" + "1" * 64}),
+            "missing-apk": lambda g: g.record["assets"].pop(1),
+        }
+        for name, mutate in cases.items():
+            github = copy.deepcopy(self.github)
+            mutate(github)
+            with self.subTest(name=name), self.assertRaises(ProviderError):
+                self.publisher.verify_catch_up(self.env, github)
+            self.assertFalse(Path(self.env["CM_ENV"]).exists())
+
+    def test_identity_must_be_exact_and_exclusive(self):
+        for field, value in (("CM_BRANCH", "feature"), ("ZAPSTORE_CATCH_UP_VERSION", "1.0.29-beta"),
+                             ("ZAPSTORE_CATCH_UP_SHA", "short"), ("ZAPSTORE_CATCH_UP_ARM64_SHA256", "x"),
+                             ("APPROVED_BUILD_NUMBER", "123")):
+            with self.subTest(field=field), self.assertRaises(ProviderError):
+                self.publisher.verify_catch_up(self.env | {field: value}, self.github)
+
+    def test_no_catch_up_inputs_is_a_no_op(self):
+        self.assertIsNone(self.publisher.verify_catch_up({}, self.github))
+
+
+class CatchUpWorkflowTest(unittest.TestCase):
+    def signing_script(self):
+        config = json.loads(subprocess.check_output(
+            ["ruby", "-ryaml", "-rjson", "-e",
+             "print JSON.generate(YAML.safe_load(File.read(ARGV[0]), aliases: true))",
+             str(ROOT / "codemagic.yaml")], text=True))
+        return next(step["script"] for step in config["workflows"]["zapstore-publish"]["scripts"]
+                    if step["name"] == "Publish to Zapstore")
+
+    def test_catch_up_signs_only_the_exact_arm64_asset_of_the_exact_tag(self):
+        preparation = self.signing_script().split('cd "$CM_BUILD_DIR"', 1)[1].split(
+            '"$ZSP_BIN" publish --check', 1)[0]
+        inspect = 'ruby -ryaml -rjson -e \'puts JSON.generate(YAML.safe_load_file(ARGV[0]))\' "$ZAPSTORE_CONFIG"'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "zapstore.yaml").write_text('match: ".*arm64.*\\\\.apk$"\n')
+            result = subprocess.run(["bash", "-c", "set -euo pipefail\n" + preparation + inspect],
+                cwd=root, env={"PATH": os.environ["PATH"], "CM_BUILD_DIR": str(root),
+                               "TAG": "1.0.29", "ZAPSTORE_CATCH_UP_VERSION": "1.0.29"},
+                capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = json.loads(result.stdout)
+            self.assertIsNone(re.search(config["match"], "alternate-arm64-release.apk"))
+            self.assertIsNotNone(re.search(config["match"], "app-arm64-v8a-release.apk"))
+            self.assertIsNotNone(re.fullmatch(config["release_filter"], "1.0.29"))
+            self.assertIsNone(re.fullmatch(config["release_filter"], "1.0.290"))
+
+    def test_signer_never_publishes_prereleases(self):
+        self.assertNotIn("--pre-release", self.signing_script())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from publish_github_release import GitHub, publish, record_stable_claim
 from release_train.android_distribution import (
-    APPROVAL_GATES, manifest_digest, receipt_matches, validate_downloads)
+    APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
 from release_train.providers import ArtifactRedirect, ProviderError, request_json
 
@@ -182,7 +182,52 @@ def record_published(env, ledger, github):
     return receipt
 
 
+def catch_up_identity(env):
+    version = env.get("ZAPSTORE_CATCH_UP_VERSION", "")
+    if not version:
+        return None
+    if (env.get("APPROVED_BUILD_NUMBER") or env.get("CM_BRANCH") != "main"
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+            or not re.fullmatch(r"[0-9a-f]{40}", env.get("ZAPSTORE_CATCH_UP_SHA", ""))
+            or not re.fullmatch(r"[0-9a-f]{64}", env.get("ZAPSTORE_CATCH_UP_ARM64_SHA256", ""))):
+        raise ProviderError("Zapstore catch-up requires an exact main-only stable identity")
+    return {"version": version, "sha": env["ZAPSTORE_CATCH_UP_SHA"],
+            "arm64_sha256": env["ZAPSTORE_CATCH_UP_ARM64_SHA256"]}
+
+
+def verify_catch_up(env, github):
+    """Hand the shared signer an existing stable release the train verified.
+
+    Nothing is uploaded or rebuilt: Zapstore signs the APK GitHub already
+    serves, after its tag, Latest status and arm64 digest match the dispatch.
+    """
+    identity = catch_up_identity(env)
+    if identity is None:
+        return None
+    version = identity["version"]
+    release = github.get_release(version)
+    assets = {a.get("name"): a.get("digest") for a in (release or {}).get("assets", [])}
+    if (not release or release.get("draft") or release.get("prerelease")
+            or github.tag_commit(version) != identity["sha"]
+            or github.latest_tag() != version
+            or {n for n in assets if n and n.lower().endswith(".apk")} != set(APK_NAMES)
+            or assets.get(APK_NAMES[0]) != "sha256:" + identity["arm64_sha256"]
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets.get(APK_NAMES[1]) or "")):
+        raise ProviderError("Stable GitHub release differs from the Zapstore catch-up identity")
+    with Path(env["CM_ENV"]).open("a") as out:
+        out.write(f"ANDROID_DISTRIBUTION_VERSION={version}\n")
+        out.write("ANDROID_DISTRIBUTION_COMPLETE=false\n")
+    return identity
+
+
 def main():
+    if os.environ.get("ZAPSTORE_CATCH_UP_VERSION"):
+        # The coordinator confirms catch-up from the relay; nothing to record here.
+        if not sys.argv[1:]:
+            verify_catch_up(os.environ, GitHub(os.environ["CM_REPO_SLUG"]))
+        elif sys.argv[1:] != ["record"]:
+            raise ProviderError("Unknown Android distribution command")
+        return
     if not os.environ.get("APPROVED_BUILD_NUMBER"):
         return
     ledger = GhLedgerStore(os.environ.get("SHOREBIRD_PROVENANCE_REPOSITORY")
