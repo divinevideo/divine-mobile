@@ -27,6 +27,16 @@ const motionOnlyVideoEffectId = 'divine.motionOnly';
 const stutterVideoEffectId = 'divine.stutter';
 const timeWarpVideoEffectId = 'divine.timeWarp';
 
+/// The id Divine's datamosh is registered under with pro_video_editor, by the
+/// native `DatamoshVideoEffect` on Android, iOS and macOS. The picker lists it
+/// with the glitches, but like the Time effects it reads earlier source frames
+/// of the same clip; see [EditorEffectType.readsEarlierFrames].
+const datamoshVideoEffectId = 'divine.datamosh';
+
+/// The id Divine's pixel sort is registered under with pro_video_editor, by
+/// the native `PixelSortVideoEffect` on Android, iOS and macOS.
+const pixelSortVideoEffectId = 'divine.pixelSort';
+
 /// The id Divine's fisheye is registered under with pro_video_editor, by the
 /// native `FisheyeVideoEffect` on Android, iOS and macOS.
 const fisheyeVideoEffectId = 'divine.fisheye';
@@ -398,7 +408,8 @@ enum EditorEffectExclusiveGroup {
   flashing,
 
   /// The effects that read earlier frames, the [EditorEffectCategory.time]
-  /// ones. A second one running with the first would read the first one's
+  /// ones and the datamosh (see [EditorEffectType.readsEarlierFrames]). A
+  /// second one running with the first would read the first one's
   /// output in the Android export, but the unprocessed frames in the preview
   /// and the iOS export, so it would look different once exported; see
   /// [customVideoEffectsInRenderOrder] for how ones that follow each other
@@ -552,6 +563,16 @@ class EditorEffectType {
   /// Time warp: each band of the picture, top to bottom, comes from a moment
   /// further back, so moving people bend and stretch, as in a slit-scan.
   static const timeWarp = EditorEffectType.custom(timeWarpVideoEffectId);
+
+  /// Datamosh: the picture goes without a refresh for a few frames and only
+  /// the motion carries it on, so what moves drags its pixels along and what
+  /// it leaves behind smears into what comes next, as in a video whose
+  /// keyframe was cut out.
+  static const datamosh = EditorEffectType.custom(datamoshVideoEffectId);
+
+  /// Pixel sort: the bright parts of the picture are sorted by brightness
+  /// along its columns or rows, into long streaks from dark to bright.
+  static const pixelSort = EditorEffectType.custom(pixelSortVideoEffectId);
 
   /// The fisheye: the middle of the picture bulges out, as through a
   /// wide-angle lens.
@@ -928,6 +949,8 @@ class EditorEffectType {
     motionOnly,
     stutter,
     timeWarp,
+    datamosh,
+    pixelSort,
     fisheye,
     pinch,
     drops,
@@ -1068,9 +1091,12 @@ class EditorEffectType {
             customId == fireworksVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
-  /// [EditorEffectCategory.time] effects. See
-  /// [customVideoEffectsInRenderOrder] for why it matters where they run.
-  bool get readsEarlierFrames => category == EditorEffectCategory.time;
+  /// [EditorEffectCategory.time] effects, and the datamosh, which the picker
+  /// lists with the glitches. See [customVideoEffectsInRenderOrder] for why
+  /// it matters where they run.
+  bool get readsEarlierFrames =>
+      category == EditorEffectCategory.time ||
+      customId == datamoshVideoEffectId;
 
   /// The group of effects this type may not overlap, or `null` for one that
   /// may overlap any other; see [withoutExclusiveOverlaps].
@@ -1142,6 +1168,8 @@ class EditorEffectType {
       motionOnlyVideoEffectId ||
       stutterVideoEffectId ||
       timeWarpVideoEffectId => EditorEffectCategory.time,
+      datamoshVideoEffectId ||
+      pixelSortVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||

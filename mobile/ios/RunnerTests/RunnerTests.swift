@@ -2213,7 +2213,8 @@ final class DropsVideoEffectTests: XCTestCase {
 /// ripple, fluted glass, the tunnels, zoom blur, spin blur, comic, 8-bit, 3D
 /// glasses, riso print, colour splash, watercolour, oil paint, pencil sketch,
 /// neon edges, stained glass, ASCII, thermal camera, night vision, X-ray, pop
-/// art, bricks, cross-stitch and paper cut are drawn with Metal kernels on iOS
+/// art, bricks, cross-stitch, paper cut and pixel sort are drawn with Metal
+/// kernels on iOS
 /// and macOS (`ShaderVideoEffect`), and with the same shaders in GLSL on
 /// Android and in the effects picker (`shaders/*.frag`). These tests check
 /// every pixel each kernel draws against its shader's formulas computed here on
@@ -3673,6 +3674,35 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testPixelSortDrawsWhatTheAndroidShaderDraws() {
+    // The direction's axis, as the Android shader reads it: down, up, right
+    // and left.
+    let axes: [[Double]] = [[0, -1, 1], [0, 1, 0], [1, 0, 0], [-1, 0, 1]]
+    let cases: [(intensity: Double, sensitivity: Double, length: Double, direction: Int)] = [
+      (1.0, 0.5, 1, 0), (0.6, 0.8, 0.5, 2), (1.0, 0.3, 1.7, 1), (0.8, 0.5, 1, 3),
+    ]
+    for (intensity, sensitivity, length, direction) in cases {
+      let effect = PixelSortVideoEffect(params: [
+        "intensity": intensity, "sensitivity": sensitivity, "length": length,
+        "direction": direction,
+      ])
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        self.pixelSort(
+          px, py, intensity: intensity, threshold: 0.8 - 0.6 * sensitivity, length: length,
+          axis: axes[direction])
+      }
+      let difference = compare(effect, seconds: 0, expected)
+      // A point right on the threshold, or a segment edge the GPU's float
+      // rounding moves by a hair, can land on either side on the GPU and
+      // here; a change to the segments, the threshold or the sort moves far
+      // more.
+      XCTAssertLessThan(
+        difference.share, 0.01,
+        "intensity \(intensity), sensitivity \(sensitivity), length \(length), "
+          + "direction \(direction)")
+    }
+  }
+
   func testLeavesTheFrameAloneAtNoIntensity() {
     let effects: [ShaderVideoEffect] = [
       LightLeakVideoEffect(params: ["intensity": 0]),
@@ -3727,6 +3757,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       BricksVideoEffect(params: ["intensity": 0]),
       CrossStitchVideoEffect(params: ["intensity": 0]),
       PaperCutVideoEffect(params: ["intensity": 0]),
+      PixelSortVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -3823,6 +3854,72 @@ final class ShaderVideoEffectTests: XCTestCase {
   private func fract(_ x: Double) -> Double { x - x.rounded(.down) }
 
   private func clamp(_ x: Double) -> Double { min(max(x, 0), 1) }
+
+  /// The pixel sort's shader. Where its segments lie is worked out in single
+  /// precision, as on the GPU: its hashes keep only the fraction of numbers
+  /// in the thousands, which double precision would move by a segment edge.
+  private func pixelSort(
+    _ px: Double, _ py: Double, intensity: Double, threshold: Double, length: Double,
+    axis: [Double]
+  ) -> [Double] {
+    func fract(_ x: Float) -> Float { x - x.rounded(.down) }
+    func hash(_ value: Float) -> Float {
+      var n: Float = fract(value * 0.1031)
+      n *= n + 33.33
+      n *= n + n
+      return fract(n)
+    }
+    func luma(_ c: [Double]) -> Double { c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 }
+    let w = Float(width)
+    let h = Float(height)
+    let ax = Float(axis[0])
+    let ay = Float(axis[1])
+    let x = Float(px)
+    let y = Float(py)
+    let extent: Float = abs(w * ax + h * ay)
+    let along: Float = (x / w) * ax + (y / h) * ay + Float(axis[2])
+    let t: Float = along * extent
+    let across: Float = abs(x * ay + y * ax)
+    let line: Float = (across * 1080 / min(w, h)).rounded(.down)
+    let len: Float = Float(length) * 0.25 * extent * (0.6 + 0.8 * hash(line + 517.5))
+    let offset: Float = hash(line + 0.5) * len
+    let start: Float = ((t + offset) / len).rounded(.down) * len - offset
+    let slot: Float = (t - start) / len * 32
+    var colors: [[Double]] = []
+    var lumas: [Double] = []
+    var bright: [Bool] = []
+    var q: Float = 0
+    for m in 0..<32 {
+      let at: Float = start + (Float(m) + 0.5) * len / 32
+      let step = Double(at - t)
+      let color = tap(px + step * Double(ax), py + step * Double(ay))
+      let isBright = at >= 0 && at < extent && luma(color) >= threshold
+      colors.append(color)
+      lumas.append(luma(color))
+      bright.append(isBright)
+      if isBright { q += min(max(slot - Float(m), 0), 1) }
+    }
+    let own = tap(px, py)
+    let count = bright.filter { $0 }.count
+    var sorted = own
+    if count > 0 && luma(own) >= threshold {
+      let r: Double = min(max(Double(q) - 0.5, 0), Double(count - 1))
+      let r0: Double = r.rounded(.down)
+      let r1: Double = min(r0 + 1, Double(count - 1))
+      var c0 = own
+      var c1 = own
+      for j in 0..<32 where bright[j] {
+        var rank = 0
+        for k in 0..<32 where bright[k] {
+          if lumas[k] < lumas[j] || (lumas[k] == lumas[j] && k < j) { rank += 1 }
+        }
+        if Double(rank) == r0 { c0 = colors[j] }
+        if Double(rank) == r1 { c1 = colors[j] }
+      }
+      sorted = mix(c0, c1, r - r0)
+    }
+    return mix(own, sorted, intensity)
+  }
 
   private func sign(_ x: Double) -> Double { x > 0 ? 1 : (x < 0 ? -1 : 0) }
 
@@ -7636,6 +7733,186 @@ final class TimeVideoEffectsTests: XCTestCase {
     }
     // Holds of three and two frames in turn, 2.5 on average.
     XCTAssertEqual(backs, [0, 1, 2, 0, 1, 0, 1, 2, 0, 1])
+  }
+}
+
+/// The datamosh finds how the picture moved on the GPU, the same way on
+/// Android, iOS and macOS, so these tests check what it does with movement
+/// rather than every pixel: it carries the earliest frame along with the
+/// picture, keeps it where the picture changed beyond recognition, and leaves
+/// it behind where something moved away.
+final class DatamoshVideoEffectTests: XCTestCase {
+  private let width = 144
+  private let height = 256
+  private let context = CIContext(options: [.workingColorSpace: NSNull()])
+
+  /// A soft pattern that looks different everywhere within the search's
+  /// reach, so each block's match is clear, bright enough that it matches no
+  /// part of ``dark``.
+  private func bright(_ px: Double, _ py: Double) -> [Double] {
+    [
+      0.75 + 0.2 * sin(px / 9) + 0.05 * cos(py / 13), 0.75 + 0.2 * sin((px + py) / 11),
+      0.75 + 0.2 * cos((px - 2 * py) / 7),
+    ]
+  }
+
+  /// A dark pattern of its own, no brighter than a fifth.
+  private func dark(_ px: Double, _ py: Double) -> [Double] {
+    [
+      0.1 + 0.08 * sin(px / 7), 0.1 + 0.08 * cos(py / 9), 0.1 + 0.08 * sin((px + py) / 5),
+    ]
+  }
+
+  private func image(_ shade: (Double, Double) -> [Double]) -> CIImage {
+    var pixels = [Float](repeating: 1, count: width * height * 4)
+    for y in 0..<height {
+      for x in 0..<width {
+        let color = shade(Double(x) + 0.5, Double(y) + 0.5)
+        // A bitmap's first row is the top of the image, Core Image's y = 0
+        // the bottom.
+        let d: Int = ((height - 1 - y) * width + x) * 4
+        for k in 0..<3 { pixels[d + k] = Float(color[k]) }
+      }
+    }
+    return CIImage(
+      bitmapData: Data(bytes: pixels, count: pixels.count * 4),
+      bytesPerRow: width * 16,
+      size: CGSize(width: width, height: height),
+      format: .RGBAf,
+      colorSpace: nil)
+  }
+
+  /// `output`'s pixels, bottom row first, as red, green and blue.
+  private func pixels(_ output: CIImage) -> [Double] {
+    var drawn = [Float](repeating: 0, count: width * height * 4)
+    drawn.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
+        bounds: CGRect(x: 0, y: 0, width: width, height: height), format: .RGBAf,
+        colorSpace: nil)
+    }
+    var rgb = [Double](repeating: 0, count: width * height * 3)
+    for y in 0..<height {
+      for x in 0..<width {
+        for k in 0..<3 {
+          rgb[(y * width + x) * 3 + k] = Double(drawn[((height - 1 - y) * width + x) * 4 + k])
+        }
+      }
+    }
+    return rgb
+  }
+
+  /// The mean difference of `drawn` from `expected` over the pixels in
+  /// `xs` and `ys`.
+  private func meanDifference(
+    _ drawn: [Double], _ expected: (Double, Double) -> [Double], xs: Range<Int>, ys: Range<Int>
+  ) -> Double {
+    var sum: Double = 0
+    for y in ys {
+      for x in xs {
+        let want = expected(Double(x) + 0.5, Double(y) + 0.5)
+        for k in 0..<3 { sum += abs(drawn[(y * width + x) * 3 + k] - want[k]) }
+      }
+    }
+    return sum / Double(xs.count * ys.count * 3)
+  }
+
+  private func luma(_ drawn: [Double], xs: Range<Int>, ys: Range<Int>) -> Double {
+    var sum: Double = 0
+    for y in ys {
+      for x in xs {
+        let i = (y * width + x) * 3
+        sum += drawn[i] * 0.299 + drawn[i + 1] * 0.587 + drawn[i + 2] * 0.114
+      }
+    }
+    return sum / Double(xs.count * ys.count)
+  }
+
+  func testReadsThreeEarlierFramesUpToTwelveBackWhole() {
+    func offsets(_ intensity: Double) -> [Int64] {
+      DatamoshVideoEffect(params: ["intensity": intensity]).historyOffsetsUs
+    }
+    XCTAssertEqual(offsets(0), [1, 2, 3].map(TimeVideoEffects.frameOffsetUs))
+    XCTAssertEqual(offsets(0.5), [3, 5, 8].map(TimeVideoEffects.frameOffsetUs))
+    XCTAssertEqual(offsets(1), [4, 8, 12].map(TimeVideoEffects.frameOffsetUs))
+    XCTAssertEqual(DatamoshVideoEffect(params: ["intensity": 1]).historyScale, 1)
+  }
+
+  func testSplitsTheFrameIntoAboutSquareBlocksSixtyAlongTheLongerSide() {
+    XCTAssertTrue(DatamoshVideoEffect.grid(width: 1080, height: 1920) == (34, 60))
+    XCTAssertTrue(DatamoshVideoEffect.grid(width: 1920, height: 1080) == (60, 34))
+    XCTAssertTrue(DatamoshVideoEffect.grid(width: 10, height: 4000) == (1, 60))
+  }
+
+  func testCarriesTheEarliestFrameAlongWithAPictureThatMoves() {
+    // The picture moves 6 pixels to the left and 4 up each frame.
+    func back(_ k: Int) -> (Double, Double) -> [Double] {
+      { px, py in self.bright(px + Double(6 * k), py - Double(4 * k)) }
+    }
+    let effect = DatamoshVideoEffect(params: ["intensity": 0])
+    let output = effect.render(
+      image(back(0)), history: [image(back(1)), image(back(2)), image(back(3))], timeUs: 0,
+      effectTimeUs: 0)
+    // Away from the edges, where the earliest frame has no picture to carry.
+    let xs = 32..<(width - 32)
+    let ys = 32..<(height - 32)
+    let drawn = pixels(output)
+    let carried = meanDifference(drawn, back(0), xs: xs, ys: ys)
+    let reference = meanDifference(pixels(image(back(3))), back(0), xs: xs, ys: ys)
+
+    // Blocks whose match is too poor to trust stay where they are, so a
+    // smooth pattern like this one is carried along only in part.
+    XCTAssertGreaterThan(reference, 0.05)
+    XCTAssertLessThan(carried, 0.5 * reference)
+  }
+
+  func testKeepsTheEarliestFrameWhereThePictureChangedBeyondRecognition() {
+    // A cut: the earlier frames show another picture, which stays still.
+    let effect = DatamoshVideoEffect(params: ["intensity": 0.5])
+    let output = effect.render(
+      image(bright), history: [image(dark), image(dark), image(dark)], timeUs: 0,
+      effectTimeUs: 0)
+
+    XCTAssertLessThan(
+      meanDifference(pixels(output), dark, xs: 0..<width, ys: 0..<height), 0.003)
+  }
+
+  func testLeavesWhatMovedAwayBehindWhereItWas() {
+    // A bright patch 40 pixels wide moves 8 pixels to the right each frame
+    // over a dark background that stays still.
+    func back(_ k: Int) -> (Double, Double) -> [Double] {
+      { px, py in
+        let left = Double(80 - 8 * k)
+        let inside = px >= left && px < left + 40 && py >= 108 && py < 148
+        return inside ? self.bright(px - left, py) : self.dark(px, py)
+      }
+    }
+    let effect = DatamoshVideoEffect(params: ["intensity": 0])
+    let output = effect.render(
+      image(back(0)), history: [image(back(1)), image(back(2)), image(back(3))], timeUs: 0,
+      effectTimeUs: 0)
+    // Where the patch was three frames ago and the background shows now.
+    let trail = (xs: 60..<72, ys: 116..<140)
+    let drawn = pixels(output)
+
+    XCTAssertLessThan(luma(pixels(image(back(0))), xs: trail.xs, ys: trail.ys), 0.25)
+    XCTAssertGreaterThan(luma(drawn, xs: trail.xs, ys: trail.ys), 0.45)
+    // Where the patch is now, it shows.
+    XCTAssertLessThan(meanDifference(drawn, back(0), xs: 88..<112, ys: 116..<140), 0.05)
+  }
+
+  func testShowsTheFrameBeforeTheClipHasPlayedFarEnoughOrAtTheStartOfAFadeIn() {
+    let frame = image(bright)
+    let missing = DatamoshVideoEffect(params: ["intensity": 1]).render(
+      frame, history: [nil, nil, nil], timeUs: 0, effectTimeUs: 0)
+    XCTAssertLessThan(
+      meanDifference(pixels(missing), bright, xs: 0..<width, ys: 0..<height), 0.003)
+    let fadingIn = DatamoshVideoEffect(params: [
+      "intensity": 1, "fadeInUs": 500_000, "durationUs": 2_000_000,
+    ])
+    let output = fadingIn.render(
+      frame, history: [image(dark), image(dark), image(dark)], timeUs: 0, effectTimeUs: 0)
+    XCTAssertTrue(output === frame)
   }
 }
 

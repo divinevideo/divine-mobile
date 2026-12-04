@@ -3463,6 +3463,8 @@
   "videoEditorEffectMotionOnly": "እንቅስቃሴ ብቻ",
   "videoEditorEffectStutter": "መንተባተብ",
   "videoEditorEffectTimeWarp": "የጊዜ መጣመም",
+  "videoEditorEffectDatamosh": "ዳታሞሽ",
+  "videoEditorEffectPixelSort": "የፒክሰል ድርደራ",
   "videoEditorEffectFisheye": "ፊሽአይ",
   "videoEditorEffectPinch": "መጭመቅ",
   "videoEditorEffectDrops": "ጠብታዎች",

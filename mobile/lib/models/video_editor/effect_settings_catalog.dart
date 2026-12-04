@@ -225,6 +225,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
+      pixelSortVideoEffectId => _pixelSortSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
       plasmaVideoEffectId => _plasmaSettings,
@@ -1426,6 +1427,38 @@ const _motionOnlySettings = <EffectSetting>[
 
 /// Which way across the picture leads further back in time.
 const _timeWarpSettings = <EffectSetting>[
+  EffectChoiceSetting(
+    key: EffectSettingKeys.direction,
+    label: EffectSettingLabel.direction,
+    group: EffectSettingGroup.look,
+    choices: [
+      (value: 0, label: EffectSettingLabel.down),
+      (value: 1, label: EffectSettingLabel.up),
+      (value: 2, label: EffectSettingLabel.right),
+      (value: 3, label: EffectSettingLabel.left),
+    ],
+    defaultValue: 0,
+  ),
+];
+
+/// How bright a pixel must be to be sorted, how long the streaks are, as a
+/// share of the default quarter of the frame, and which way they run from
+/// dark to bright.
+const _pixelSortSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.length,
+    label: EffectSettingLabel.length,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 2,
+  ),
   EffectChoiceSetting(
     key: EffectSettingKeys.direction,
     label: EffectSettingLabel.direction,

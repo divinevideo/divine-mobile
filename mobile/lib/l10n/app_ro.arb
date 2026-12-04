@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Doar mișcare",
   "videoEditorEffectStutter": "Sacadat",
   "videoEditorEffectTimeWarp": "Distorsiune temporală",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Sortare de pixeli",
   "videoEditorEffectFisheye": "Ochi de pește",
   "videoEditorEffectPinch": "Ciupire",
   "videoEditorEffectDrops": "Picături",

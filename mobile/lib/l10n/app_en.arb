@@ -7420,7 +7420,7 @@
   },
   "videoEditorEffectBlockGlitch": "Block Glitch",
   "@videoEditorEffectBlockGlitch": {
-    "description": "Name of a video effect imitating a damaged video stream ('datamosh'): in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect."
+    "description": "Name of a video effect imitating a damaged video stream: in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect."
   },
   "videoEditorEffectFilmGrain": "Film Grain",
   "@videoEditorEffectFilmGrain": {
@@ -7485,6 +7485,14 @@
   "videoEditorEffectTimeWarp": "Time Warp",
   "@videoEditorEffectTimeWarp": {
     "description": "Name of a video effect: each band of the picture, from top to bottom, comes from a slightly earlier moment, so moving people bend and stretch."
+  },
+  "videoEditorEffectDatamosh": "Datamosh",
+  "@videoEditorEffectDatamosh": {
+    "description": "Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch."
+  },
+  "videoEditorEffectPixelSort": "Pixel Sort",
+  "@videoEditorEffectPixelSort": {
+    "description": "Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short."
   },
   "videoEditorEffectFisheye": "Fisheye",
   "@videoEditorEffectFisheye": {

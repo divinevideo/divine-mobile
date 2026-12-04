@@ -2767,6 +2767,8 @@
   "videoEditorEffectMotionOnly": "Hanya Gerakan",
   "videoEditorEffectStutter": "Patah-patah",
   "videoEditorEffectTimeWarp": "Distorsi Waktu",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Sortir Piksel",
   "videoEditorEffectFisheye": "Mata Ikan",
   "videoEditorEffectPinch": "Cubit",
   "videoEditorEffectDrops": "Tetesan",

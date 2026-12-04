@@ -3,9 +3,10 @@ import Foundation
 import divine_video_player
 import pro_video_editor
 
-/// The Time effects besides the echo trail: each builds the picture from
-/// earlier source frames of the same clip as well as the current one, so it
-/// only shows where something moves. Mirrors the Android `TimeVideoEffects`.
+/// The Time effects besides the echo trail, and the datamosh listed with the
+/// glitches: each builds the picture from earlier source frames of the same
+/// clip as well as the current one, so it only shows where something moves.
+/// Mirrors the Android `TimeVideoEffects`.
 ///
 /// The earlier frames come as ``EchoVideoEffect``'s do: pro_video_editor hands
 /// them to the export, and divine_video_player to the editor preview. They lie
@@ -20,13 +21,18 @@ enum TimeVideoEffects {
     register(MotionOnlyVideoEffect.id) { MotionOnlyVideoEffect(params: $0) }
     register(StutterVideoEffect.id) { StutterVideoEffect(params: $0) }
     register(TimeWarpVideoEffect.id) { TimeWarpVideoEffect(params: $0) }
+    register(DatamoshVideoEffect.id) { DatamoshVideoEffect(params: $0) }
     let intensity = ShaderVideoEffect.defaultIntensity
+    let datamosh = [
+      DatamoshVideoEffect.function, "divineDatamoshCells", "divineDatamoshBlocks",
+      "divineDatamoshMotion",
+    ].map { (function: $0, source: DatamoshVideoEffect.source) }
     let kernels: [(function: String, source: String)] = [
       (TimeSplitVideoEffect.function, TimeSplitVideoEffect.source),
       (MotionOnlyVideoEffect.function, MotionOnlyVideoEffect.source),
       LongExposureVideoEffect.kernel(copies: LongExposureVideoEffect.copies(intensity)),
       TimeWarpVideoEffect.kernel(copies: TimeWarpVideoEffect.copies(intensity)),
-    ]
+    ] + datamosh
     for kernel in kernels {
       ShaderVideoEffectKernel.prepare(function: kernel.function, source: kernel.source)
     }

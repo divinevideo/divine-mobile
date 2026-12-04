@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Tylko ruch",
   "videoEditorEffectStutter": "Klatkowanie",
   "videoEditorEffectTimeWarp": "Zakrzywienie czasu",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Sortowanie pikseli",
   "videoEditorEffectFisheye": "Rybie oko",
   "videoEditorEffectPinch": "Szczypnięcie",
   "videoEditorEffectDrops": "Krople",

@@ -452,6 +452,8 @@ void main() {
           l10n.videoEditorEffectMotionOnly,
           l10n.videoEditorEffectStutter,
           l10n.videoEditorEffectTimeWarp,
+          l10n.videoEditorEffectDatamosh,
+          l10n.videoEditorEffectPixelSort,
           l10n.videoEditorEffectEightBit,
           l10n.videoEditorEffectAnaglyph,
           l10n.videoEditorEffectCamcorder,
@@ -845,6 +847,51 @@ void main() {
         ]);
         expect(colorSplashKeyOf(0xFFFFC0CB)[2], 1);
       });
+    });
+
+    // The native PixelSortVideoEffect sorts from a luma of 0.8 - 0.6 times
+    // the sensitivity, and its direction 0 runs down along (0, -1, 1).
+    test('sorts the pixel sort tile as the renderers sort a new one, and '
+        'slides the datamosh tile', () {
+      const type = EditorEffectType.pixelSort;
+      final sensitivity = effectSettingDefaultOf<double>(
+        type,
+        EffectSettingKeys.sensitivity,
+        fallback: -1,
+      );
+      final length = effectSettingDefaultOf<double>(
+        type,
+        EffectSettingKeys.length,
+        fallback: -1,
+      );
+
+      expect(
+        shaderTileOf(type),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/pixel_sort.frag')
+            .having((tile) => tile.values, 'values', [
+              1.0,
+              closeTo(0.8 - 0.6 * sensitivity, 1e-9),
+              length,
+              0.0,
+              -1.0,
+              1.0,
+            ]),
+      );
+      expect(
+        effectSettingDefaultOf<int>(
+          type,
+          EffectSettingKeys.direction,
+          fallback: -1,
+        ),
+        0,
+      );
+      expect(
+        shaderTileOf(EditorEffectType.datamosh),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/datamosh.frag')
+            .having((tile) => tile.values.single, 'shift', greaterThan(0)),
+      );
     });
 
     test('holds a tile where its effect starts, plays it, and holds it '

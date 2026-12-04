@@ -9941,6 +9941,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorção temporal';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Ordenação de pixels';
+
+  @override
   String get videoEditorEffectFisheye => 'Olho de peixe';
 
   @override

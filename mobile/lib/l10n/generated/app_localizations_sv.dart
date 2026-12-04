@@ -9845,6 +9845,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Tidsförvrängning';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Pixelsortering';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisköga';
 
   @override

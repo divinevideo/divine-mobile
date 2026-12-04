@@ -9619,6 +9619,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'የጊዜ መጣመም';
 
   @override
+  String get videoEditorEffectDatamosh => 'ዳታሞሽ';
+
+  @override
+  String get videoEditorEffectPixelSort => 'የፒክሰል ድርደራ';
+
+  @override
   String get videoEditorEffectFisheye => 'ፊሽአይ';
 
   @override

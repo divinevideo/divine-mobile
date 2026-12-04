@@ -178,6 +178,27 @@ void main() {
       expect(tempo.max, lessThanOrEqualTo(1));
     });
 
+    // The native PixelSortVideoEffect clamps the length to 0.3–2 and reads
+    // directions 0 to 3; a slider or choice past them would do nothing.
+    test('starts the pixel sort at mid sensitivity, its default length and '
+        'running down, within the range the renderers read', () {
+      const type = EditorEffectType.pixelSort;
+      final length =
+          effectSettingOf(type, EffectSettingKeys.length)!
+              as EffectSliderSetting;
+      final direction =
+          effectSettingOf(type, EffectSettingKeys.direction)!
+              as EffectChoiceSetting;
+
+      expect(effectSettingValuesOf(type, const {}), {
+        EffectSettingKeys.sensitivity: 0.5,
+        EffectSettingKeys.length: 1,
+        EffectSettingKeys.direction: 0,
+      });
+      expect((length.min, length.max), (0.3, 2));
+      expect(direction.choices.map((choice) => choice.value), [0, 1, 2, 3]);
+    });
+
     test('gives each blast a colour of its own', () {
       final colors = {
         for (final type in [

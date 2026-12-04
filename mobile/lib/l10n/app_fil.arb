@@ -2132,6 +2132,8 @@
   "videoEditorEffectMotionOnly": "Galaw Lang",
   "videoEditorEffectStutter": "Stutter",
   "videoEditorEffectTimeWarp": "Time Warp",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Pixel Sort",
   "videoEditorEffectFisheye": "Fisheye",
   "videoEditorEffectPinch": "Kurot",
   "videoEditorEffectDrops": "Drops",

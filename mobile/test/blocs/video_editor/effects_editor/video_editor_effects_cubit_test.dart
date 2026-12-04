@@ -568,6 +568,25 @@ void main() {
         expect(result.effects.map((e) => e.id), ['vignette', 'new']);
       });
 
+      test('lets a new datamosh replace a Time effect in its window, since '
+          'it reads earlier frames too', () {
+        final echo = EditorVideoEffect.of(
+          id: 'echo',
+          type: EditorEffectType.echo,
+          intensity: 0.5,
+        );
+        final cubit = buildCubit()
+          ..syncApplied([echo, vignette])
+          ..startEditing()
+          ..selectType(EditorEffectType.datamosh);
+        addTearDown(cubit.close);
+
+        final result = cubit.confirm();
+
+        expect(result.replaced, EditorEffectExclusiveGroup.earlierFrames);
+        expect(result.effects.map((e) => e.id), ['vignette', 'new']);
+      });
+
       test('adds nothing when a new effect is left on "none"', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs])

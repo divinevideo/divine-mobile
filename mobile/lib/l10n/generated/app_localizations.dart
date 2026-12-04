@@ -16377,7 +16377,7 @@ abstract class AppLocalizations {
   /// **'Vignette'**
   String get videoEditorEffectVignette;
 
-  /// Name of a video effect imitating a damaged video stream ('datamosh'): in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
+  /// Name of a video effect imitating a damaged video stream: in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
   ///
   /// In en, this message translates to:
   /// **'Block Glitch'**
@@ -16478,6 +16478,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time Warp'**
   String get videoEditorEffectTimeWarp;
+
+  /// Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Datamosh'**
+  String get videoEditorEffectDatamosh;
+
+  /// Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Sort'**
+  String get videoEditorEffectPixelSort;
 
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///

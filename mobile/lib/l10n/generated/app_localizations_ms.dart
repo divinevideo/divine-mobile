@@ -9847,6 +9847,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Herotan Masa';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Isih Piksel';
+
+  @override
   String get videoEditorEffectFisheye => 'Mata Ikan';
 
   @override

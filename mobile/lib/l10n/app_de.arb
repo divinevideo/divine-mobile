@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Nur Bewegung",
   "videoEditorEffectStutter": "Ruckeln",
   "videoEditorEffectTimeWarp": "Zeitkrümmung",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Pixelsortierung",
   "videoEditorEffectFisheye": "Fischauge",
   "videoEditorEffectPinch": "Zusammenziehen",
   "videoEditorEffectDrops": "Tropfen",

@@ -9866,6 +9866,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'التواء الزمن';
 
   @override
+  String get videoEditorEffectDatamosh => 'داتاموش';
+
+  @override
+  String get videoEditorEffectPixelSort => 'فرز البكسلات';
+
+  @override
   String get videoEditorEffectFisheye => 'عين السمكة';
 
   @override

@@ -3073,6 +3073,8 @@
   "videoEditorEffectMotionOnly": "Само движение",
   "videoEditorEffectStutter": "Накъсване",
   "videoEditorEffectTimeWarp": "Изкривено време",
+  "videoEditorEffectDatamosh": "Датамош",
+  "videoEditorEffectPixelSort": "Сортиране на пиксели",
   "videoEditorEffectFisheye": "Рибешко око",
   "videoEditorEffectPinch": "Свиване",
   "videoEditorEffectDrops": "Капки",

@@ -9798,6 +9798,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Bẻ cong thời gian';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sắp xếp điểm ảnh';
+
+  @override
   String get videoEditorEffectFisheye => 'Mắt cá';
 
   @override

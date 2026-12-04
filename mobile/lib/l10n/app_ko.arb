@@ -2313,6 +2313,8 @@
   "videoEditorEffectMotionOnly": "움직임만",
   "videoEditorEffectStutter": "스터터",
   "videoEditorEffectTimeWarp": "타임 워프",
+  "videoEditorEffectDatamosh": "데이터모시",
+  "videoEditorEffectPixelSort": "픽셀 정렬",
   "videoEditorEffectFisheye": "피시아이",
   "videoEditorEffectPinch": "핀치",
   "videoEditorEffectDrops": "물방울",

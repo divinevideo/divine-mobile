@@ -9764,6 +9764,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zaman Bükme';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Piksel Sıralama';
+
+  @override
   String get videoEditorEffectFisheye => 'Balık Gözü';
 
   @override

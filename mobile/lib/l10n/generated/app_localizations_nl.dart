@@ -9895,6 +9895,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Tijdvervorming';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Pixelsortering';
+
+  @override
   String get videoEditorEffectFisheye => 'Visoog';
 
   @override

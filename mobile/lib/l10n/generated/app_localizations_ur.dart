@@ -9846,6 +9846,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'وقت کا خم';
 
   @override
+  String get videoEditorEffectDatamosh => 'ڈیٹاموش';
+
+  @override
+  String get videoEditorEffectPixelSort => 'پکسل ترتیب';
+
+  @override
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override

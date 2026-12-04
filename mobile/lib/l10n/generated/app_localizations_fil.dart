@@ -9915,6 +9915,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Time Warp';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Pixel Sort';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override

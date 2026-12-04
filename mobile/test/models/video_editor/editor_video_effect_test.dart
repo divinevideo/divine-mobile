@@ -313,13 +313,15 @@ void main() {
       }
     });
 
-    test('groups the flashing effects and the Time effects, and no other', () {
+    test('groups the flashing effects, and the Time effects with the '
+        'datamosh, and no other', () {
       for (final type in EditorEffectType.values) {
         expect(
           type.exclusiveGroup,
           type.isFlashing
               ? EditorEffectExclusiveGroup.flashing
-              : type.category == EditorEffectCategory.time
+              : type.category == EditorEffectCategory.time ||
+                    type == EditorEffectType.datamosh
               ? EditorEffectExclusiveGroup.earlierFrames
               : isNull,
           reason: type.name,
@@ -2152,6 +2154,18 @@ void main() {
         );
       });
 
+      test('runs the datamosh with the Time effects, ahead of the other '
+          'effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(pixelSortVideoEffectId),
+            effect(snowVideoEffectId),
+            effect(datamoshVideoEffectId),
+          ]).map((effect) => effect.id),
+          [datamoshVideoEffectId, pixelSortVideoEffectId, snowVideoEffectId],
+        );
+      });
+
       test('leaves a list already in that order as it is', () {
         final effects = [
           effect(timeWarpVideoEffectId),
@@ -2329,7 +2343,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(101));
+      expect(custom, hasLength(103));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2501,7 +2515,7 @@ void main() {
     });
 
     test('lists the echo and the other effects built on earlier frames '
-        'under time, and only those read earlier frames', () {
+        'under time, and only those and the datamosh read earlier frames', () {
       expect(EditorEffectCategory.time.types, [
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
@@ -2515,12 +2529,25 @@ void main() {
           for (final type in EditorEffectType.values)
             if (type.readsEarlierFrames) type,
         ],
-        EditorEffectCategory.time.types,
+        [...EditorEffectCategory.time.types, EditorEffectType.datamosh],
       );
       expect(
         EditorEffectCategory.values.indexOf(EditorEffectCategory.time),
         EditorEffectCategory.values.indexOf(EditorEffectCategory.motion) + 1,
       );
+    });
+
+    test('lists the datamosh and the pixel sort under glitch, after the '
+        'built-in glitches', () {
+      expect(EditorEffectCategory.glitch.types, [
+        const EditorEffectType.builtIn(VideoEffectType.glitch),
+        const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
+        const EditorEffectType.builtIn(VideoEffectType.pixelate),
+        const EditorEffectType.builtIn(VideoEffectType.pixelPulse),
+        const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
+        EditorEffectType.datamosh,
+        EditorEffectType.pixelSort,
+      ]);
     });
 
     test('lists the zoom blur, the spin blur, the bass hits and the blasts '

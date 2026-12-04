@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Só movimento",
   "videoEditorEffectStutter": "Picotado",
   "videoEditorEffectTimeWarp": "Distorção temporal",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Ordenação de pixels",
   "videoEditorEffectFisheye": "Olho de peixe",
   "videoEditorEffectPinch": "Aperto",
   "videoEditorEffectDrops": "Gotas",

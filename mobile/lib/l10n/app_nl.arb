@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Alleen beweging",
   "videoEditorEffectStutter": "Haperen",
   "videoEditorEffectTimeWarp": "Tijdvervorming",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Pixelsortering",
   "videoEditorEffectFisheye": "Visoog",
   "videoEditorEffectPinch": "Knijpen",
   "videoEditorEffectDrops": "Druppels",

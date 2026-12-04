@@ -9386,6 +9386,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '타임 워프';
 
   @override
+  String get videoEditorEffectDatamosh => '데이터모시';
+
+  @override
+  String get videoEditorEffectPixelSort => '픽셀 정렬';
+
+  @override
   String get videoEditorEffectFisheye => '피시아이';
 
   @override

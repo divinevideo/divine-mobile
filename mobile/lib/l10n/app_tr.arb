@@ -2767,6 +2767,8 @@
   "videoEditorEffectMotionOnly": "Sadece Hareket",
   "videoEditorEffectStutter": "Takılma",
   "videoEditorEffectTimeWarp": "Zaman Bükme",
+  "videoEditorEffectDatamosh": "Datamosh",
+  "videoEditorEffectPixelSort": "Piksel Sıralama",
   "videoEditorEffectFisheye": "Balık Gözü",
   "videoEditorEffectPinch": "Sıkıştırma",
   "videoEditorEffectDrops": "Damlalar",

@@ -9274,6 +9274,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '时空扭曲';
 
   @override
+  String get videoEditorEffectDatamosh => '数据融化';
+
+  @override
+  String get videoEditorEffectPixelSort => '像素排序';
+
+  @override
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override
