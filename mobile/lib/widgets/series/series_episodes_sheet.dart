@@ -136,7 +136,7 @@ class _SeriesEpisodesSheetState extends State<SeriesEpisodesSheet> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _refinePlayingScroll());
   }
 
-  void _refinePlayingScroll({int remainingAttempts = 6}) {
+  void _refinePlayingScroll({int remainingAttempts = 50}) {
     if (!mounted) return;
     final playingContext = _playingRowKey.currentContext;
     if (playingContext != null) {

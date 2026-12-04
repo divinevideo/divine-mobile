@@ -320,6 +320,12 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text(l10n.seriesSheetPlaying), findsOneWidget);
+          final playingRect = tester.getRect(
+            find.text(l10n.seriesSheetPlaying),
+          );
+          final sheetRect = tester.getRect(find.byType(SeriesEpisodesSheet));
+          expect(playingRect.top, greaterThanOrEqualTo(sheetRect.top));
+          expect(playingRect.bottom, lessThanOrEqualTo(sheetRect.bottom));
           expect(tester.takeException(), isNull);
         },
       );
