@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -1362,6 +1363,177 @@ void main() {
         );
         // Asked even while its shared connection is reconnecting.
         expect(captured.last, equals([_relay]));
+      });
+
+      group('while the shared connections have not answered', () {
+        late Completer<_Read> shared;
+        late ReadScope sharedScope;
+
+        setUp(() {
+          // The shared read answers when the test says, or, once its scope
+          // ends, as its deadline would. Made in the read, so it completes in
+          // the test's fake time.
+          when(
+            () => nostrClient.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) {
+            shared = Completer();
+            sharedScope = ReadScope.current!
+              ..onEnd(() {
+                if (!shared.isCompleted) {
+                  shared.complete(
+                    (events: const <Event>[], timedOut: true, noRelays: false),
+                  );
+                }
+              });
+            return shared.future;
+          });
+        });
+
+        test('asks over new connections too once the hedge delay passed, and '
+            'ends the shared read when they answer first', () {
+          fakeAsync((async) {
+            freshConnectionsAnswer([
+              _curationEvent(
+                createdAt: 1000,
+                tags: [
+                  ['e', _hex(201), '', 'hidden'],
+                ],
+              ),
+            ]);
+            RepliesCuration? curation;
+            unawaited(
+              repository()
+                  .fetchCuration(
+                    creatorPubkey: _creator,
+                    videoAddress: _rootAddress,
+                  )
+                  .then((value) => curation = value),
+            );
+
+            async.elapse(
+              VideoResponsesRepository.curationHedgeDelay -
+                  const Duration(milliseconds: 1),
+            );
+            verifyNever(
+              () => nostrClient.queryEventsOnFreshConnections(
+                any(),
+                timeout: any(named: 'timeout'),
+                requiredRelays: any(named: 'requiredRelays'),
+              ),
+            );
+            async.elapse(const Duration(milliseconds: 1));
+
+            expect(curation, equals(RepliesCuration(hiddenIds: {_hex(201)})));
+            // Its request no longer holds up the shared connection.
+            expect(sharedScope.isEnded, isTrue);
+          });
+        });
+
+        test('takes the shared answer when it comes first, and closes the new '
+            'connections', () {
+          fakeAsync((async) {
+            when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
+            late ReadScope freshScope;
+            when(
+              () => nostrClient.queryEventsOnFreshConnections(
+                any(),
+                timeout: any(named: 'timeout'),
+                requiredRelays: any(named: 'requiredRelays'),
+              ),
+            ).thenAnswer((_) {
+              freshScope = ReadScope.current!;
+              return Completer<_Read>().future;
+            });
+            RepliesCuration? curation;
+            unawaited(
+              repository()
+                  .fetchCuration(
+                    creatorPubkey: _creator,
+                    videoAddress: _rootAddress,
+                  )
+                  .then((value) => curation = value),
+            );
+
+            async.elapse(VideoResponsesRepository.curationHedgeDelay);
+            shared.complete((
+              events: [
+                _curationEvent(
+                  createdAt: 1000,
+                  tags: [
+                    ['e', _hex(202), '', 'hidden'],
+                  ],
+                ),
+              ],
+              timedOut: false,
+              noRelays: false,
+            ));
+            async.flushMicrotasks();
+
+            expect(curation, equals(RepliesCuration(hiddenIds: {_hex(202)})));
+            expect(freshScope.isEnded, isTrue);
+          });
+        });
+
+        test('fails with what the new connections threw, and ends the shared '
+            'read', () {
+          fakeAsync((async) {
+            when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
+            when(
+              () => nostrClient.queryEventsOnFreshConnections(
+                any(),
+                timeout: any(named: 'timeout'),
+                requiredRelays: any(named: 'requiredRelays'),
+              ),
+            ).thenAnswer((_) async => throw StateError('closing'));
+            Object? error;
+            unawaited(
+              repository()
+                  .fetchCuration(
+                    creatorPubkey: _creator,
+                    videoAddress: _rootAddress,
+                  )
+                  .then<void>((_) {}, onError: (Object e) => error = e),
+            );
+
+            async.elapse(VideoResponsesRepository.curationHedgeDelay);
+
+            expect(error, isA<StateError>());
+            expect(sharedScope.isEnded, isTrue);
+          });
+        });
+
+        test(
+          'waits for the shared answer when the new connections time out',
+          () {
+            fakeAsync((async) {
+              freshConnectionsAnswer(const [], timedOut: true);
+              RepliesCuration? curation;
+              unawaited(
+                repository()
+                    .fetchCuration(
+                      creatorPubkey: _creator,
+                      videoAddress: _rootAddress,
+                    )
+                    .then((value) => curation = value),
+              );
+
+              async.elapse(VideoResponsesRepository.curationHedgeDelay);
+              expect(curation, isNull);
+              shared.complete((
+                events: const <Event>[],
+                timedOut: false,
+                noRelays: false,
+              ));
+              async.flushMicrotasks();
+
+              expect(curation, equals(const RepliesCuration()));
+            });
+          },
+        );
       });
 
       test('fails when no relay could be asked', () async {
@@ -3142,3 +3314,5 @@ void main() {
     });
   });
 }
+
+typedef _Read = ({List<Event> events, bool timedOut, bool noRelays});

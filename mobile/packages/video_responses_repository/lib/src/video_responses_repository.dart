@@ -8,7 +8,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
-    show Event, Filter, NostrTimestamp, PublishOutcome, QueryEnd;
+    show Event, Filter, NostrTimestamp, PublishOutcome, QueryEnd, ReadScope;
 import 'package:video_responses_repository/src/replies_curation.dart';
 import 'package:video_responses_repository/src/video_responses.dart';
 
@@ -146,7 +146,15 @@ class VideoResponsesRepository {
   /// The marker on the `a` tag an Add yours answer names its chain with.
   static const String _mentionMarker = 'mention';
 
-  /// How long a curation read that timed out is given over new connections.
+  /// How long a curation read on the shared connections runs before it is
+  /// also asked over new connections.
+  ///
+  /// A new connection to Divine's relay answers it in about 0.7 s, while one
+  /// queued on the shared connection behind the reads a feed opens with took
+  /// 3.6 s on a phone.
+  static const Duration curationHedgeDelay = Duration(milliseconds: 500);
+
+  /// How long a curation read is given over new connections.
   static const Duration _curationRetryTimeout = Duration(seconds: 5);
 
   /// The video replies to the video [videoId] names, published at
@@ -517,8 +525,9 @@ class VideoResponsesRepository {
   /// replies to the video at [videoAddress], the ones they hid, and the
   /// accounts whose replies they hide on all their videos.
   ///
-  /// A read that times out without the curation is asked once more over new
-  /// connections.
+  /// A read the shared connections have not answered within
+  /// [curationHedgeDelay], or that times out without the curation, is asked
+  /// over new connections as well, and the other read ends once one answers.
   ///
   /// Throws a [RepliesCurationUnavailableException] when the relays timed out
   /// there too, or none could be asked, and nothing came back.
@@ -533,24 +542,11 @@ class VideoResponsesRepository {
       authors: [creatorPubkey],
       d: [dTag, RepliesCuration.hiddenAuthorsDTag],
     );
-    var (:events, :timedOut, :noRelays) = await _nostrClient
-        .queryEventsDetailed([filter]);
     bool isCuration(Event event) => _isCurationBy(event, creatorPubkey, dTag);
-    // Divine's relay answers one connection's requests in order, so this read
-    // waits behind a long one on the shared connection, such as the replay a
-    // profile opens with, and times out; a new connection is answered at once.
-    // The configured relays are asked even when their shared connection is
-    // reconnecting after it stayed silent.
-    if (timedOut && !noRelays && !events.any(isCuration)) {
-      final retry = await _nostrClient.queryEventsOnFreshConnections(
-        [filter],
-        timeout: _curationRetryTimeout,
-        requiredRelays: _nostrClient.configuredRelays,
-      );
-      events = [...events, ...retry.events];
-      timedOut = retry.timedOut;
-      noRelays = retry.noRelays;
-    }
+    final (:events, :timedOut, :noRelays) = await _readCuration(
+      filter,
+      isCuration,
+    );
     final eligible = events.where(isCuration).toList();
     final authorLists = events
         .where(
@@ -589,6 +585,97 @@ class VideoResponsesRepository {
           ? const {}
           : RepliesCuration.hiddenAuthorsIn(latestAuthors.first),
     );
+  }
+
+  /// Reads [filter] on the shared connections and, when they have not
+  /// answered within [curationHedgeDelay], over new connections as well: the
+  /// first read that answers is taken and the other ends.
+  ///
+  /// Divine's relay answers one connection's requests in order, so on a
+  /// shared connection this read waits behind whatever was asked before it,
+  /// such as the reads a profile's feed opens with, while a new connection is
+  /// answered at once. The configured relays are asked there even when their
+  /// shared connection is reconnecting after it stayed silent.
+  ///
+  /// A read answers when every relay it asked did, or when it found the
+  /// curation [isCuration] tells.
+  Future<({List<Event> events, bool timedOut, bool noRelays})> _readCuration(
+    Filter filter,
+    bool Function(Event event) isCuration,
+  ) async {
+    bool answered(({List<Event> events, bool timedOut, bool noRelays}) read) =>
+        !read.noRelays && (!read.timedOut || read.events.any(isCuration));
+
+    final sharedScope = ReadScope();
+    final shared = _inScope(
+      sharedScope,
+      () => _nostrClient.queryEventsDetailed([filter]),
+    );
+    final events = <Event>[];
+    var sharedEnded = false;
+    try {
+      final early = await shared.timeout(curationHedgeDelay);
+      // Without a relay to ask, new connections would find none either.
+      if (answered(early) || early.noRelays) return early;
+      events.addAll(early.events);
+      sharedEnded = true;
+    } on TimeoutException {
+      // Still queued: asked over new connections too, below.
+    }
+
+    final freshScope = ReadScope();
+    final fresh = _inScope(
+      freshScope,
+      () => _nostrClient.queryEventsOnFreshConnections(
+        [filter],
+        timeout: _curationRetryTimeout,
+        requiredRelays: _nostrClient.configuredRelays,
+      ),
+    );
+    final reads = [if (!sharedEnded) shared, fresh];
+    final first =
+        Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+    var unanswered = reads.length;
+    var noRelays = true;
+    for (final read in reads) {
+      read
+          .then(
+            (read) {
+              if (first.isCompleted) return;
+              events.addAll(read.events);
+              noRelays = noRelays && read.noRelays;
+              if (answered(read)) {
+                first.complete((
+                  events: events,
+                  timedOut: false,
+                  noRelays: false,
+                ));
+              } else if (--unanswered == 0) {
+                first.complete((
+                  events: events,
+                  timedOut: true,
+                  noRelays: noRelays,
+                ));
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!first.isCompleted) first.completeError(error, stackTrace);
+            },
+          )
+          .ignore();
+    }
+    try {
+      return await first.future;
+    } finally {
+      sharedScope.end();
+      freshScope.end();
+    }
+  }
+
+  /// Runs [read] in [scope], which also ends when the caller's scope does.
+  static Future<T> _inScope<T>(ReadScope scope, Future<T> Function() read) {
+    final leaveParent = ReadScope.current?.onEnd(scope.end);
+    return scope.run(read).whenComplete(() => leaveParent?.call());
   }
 
   static bool _isCurationBy(Event event, String owner, String dTag) =>
