@@ -116,7 +116,7 @@ int drawVideoFrameAt(Duration position) {
       position.inMicroseconds *
       VideoEditorConstants.editorFps ~/
       Duration.microsecondsPerSecond;
-  // Frame starts are rounded to the microsecond, so the estimate can be one
+  // Frame starts are cut down to the microsecond, so the estimate can be one
   // frame off either way.
   while (drawVideoFrameStart(index + 1) <= position) {
     index++;
@@ -141,11 +141,14 @@ int drawVideoFrameCount(Duration duration) {
   return math.max(1, (frames - _frameTolerance).ceil());
 }
 
-/// Where frame [index] of the video starts.
+/// Where frame [index] of the video starts, cut down to the microsecond.
+///
+/// Cut down rather than rounded because the export samples frame `n` at
+/// `n / fps` seconds cut down to the microsecond; a rounded start would put
+/// every third frame's sample in the frame before.
 Duration drawVideoFrameStart(int index) => Duration(
   microseconds:
-      (index * Duration.microsecondsPerSecond / VideoEditorConstants.editorFps)
-          .round(),
+      index * Duration.microsecondsPerSecond ~/ VideoEditorConstants.editorFps,
 );
 
 /// The frame of a video of [videoDuration] that the playhead at [position]

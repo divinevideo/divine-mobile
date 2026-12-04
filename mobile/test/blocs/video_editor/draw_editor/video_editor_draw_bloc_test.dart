@@ -646,6 +646,18 @@ void main() {
       expect(drawVideoFrameStart(1), const Duration(microseconds: 33333));
       expect(drawVideoFrameStart(30), second);
     });
+
+    test('starts each frame where the export samples it', () {
+      // The export samples frame n at n / 30 s, cut down to the microsecond.
+      expect(drawVideoFrameStart(2), const Duration(microseconds: 66666));
+      for (var frame = 0; frame < 150; frame++) {
+        final sample = Duration(microseconds: frame * 1000000 ~/ 30);
+        final window = drawFrameWindowOf(frame, .one, fiveSeconds);
+
+        expect(sample, greaterThanOrEqualTo(window.start), reason: '$frame');
+        expect(sample, lessThan(window.end!), reason: '$frame');
+      }
+    });
   });
 
   group('drawVideoFrameIndexAt', () {
