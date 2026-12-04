@@ -292,7 +292,7 @@ BeatTempo? estimateTempo(TempoEvidence evidence) {
       best = lag;
     }
   }
-  // A beat heard only once or twice is no tempo yet.
+  // A stretch shorter than _beatsCompared beats is no tempo yet.
   if (best < 0 || evidence._frames < best * _beatsCompared) return null;
 
   final confidence = evidence._correlation(best);
