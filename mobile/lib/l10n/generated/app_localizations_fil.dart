@@ -2300,6 +2300,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Ma-notify kapag lumabas na ang episode $episode';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

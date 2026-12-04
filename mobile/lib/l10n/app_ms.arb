@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Tunjukkan semua episod",
   "seriesStartNudgeMessage": "Mula pada Ep {episode}?",
   "seriesStartNudgeAction": "Mula dari Ep {first}",
+  "seriesStripNotifyNextEpisode": "Dapatkan pemberitahuan apabila episod {episode} keluar",
   "videoSeriesNotCreated": "Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.",
   "videoSeriesScheduled": "Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.",
   "videoMetadataSeriesLabel": "Siri",

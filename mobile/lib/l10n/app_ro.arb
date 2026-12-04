@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Arată toate episoadele",
   "seriesStartNudgeMessage": "Începi cu episodul {episode}?",
   "seriesStartNudgeAction": "Începe cu ep. {first}",
+  "seriesStripNotifyNextEpisode": "Primește o notificare când apare episodul {episode}",
   "videoSeriesNotCreated": "Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.",
   "videoSeriesScheduled": "Episoadele apar imediat, așa că acesta nu poate avea o oră a postării. Publică-l acum sau scoate-l din serie.",
   "videoMetadataSeriesLabel": "Serie",

@@ -2298,6 +2298,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Få en avisering när avsnitt $episode kommer';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 

@@ -2142,6 +2142,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode화가 나오면 알림 받기';
+  }
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override

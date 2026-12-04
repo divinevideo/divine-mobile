@@ -2249,6 +2249,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ክፍል $episode ሲወጣ ማሳወቂያ ያግኙ';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 

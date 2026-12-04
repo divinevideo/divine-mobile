@@ -2347,6 +2347,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ఎపిసోడ్ $episode వచ్చినప్పుడు నోటిఫికేషన్ పొందండి';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

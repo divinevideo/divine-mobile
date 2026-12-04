@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Alle Folgen anzeigen",
   "seriesStartNudgeMessage": "Steigst du bei Folge {episode} ein?",
   "seriesStartNudgeAction": "Ab Folge {first} starten",
+  "seriesStripNotifyNextEpisode": "Benachrichtigen, wenn Folge {episode} erscheint",
   "videoSeriesNotCreated": "Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.",
   "videoSeriesScheduled": "Folgen gehen sofort raus, deshalb kann diese keine Post-Zeit haben. Poste sie jetzt oder nimm sie aus der Serie.",
   "videoMetadataSeriesLabel": "Serie",

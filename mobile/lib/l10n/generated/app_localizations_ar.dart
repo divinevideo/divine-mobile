@@ -2307,6 +2307,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'تلقي إشعار عند صدور الحلقة $episode';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

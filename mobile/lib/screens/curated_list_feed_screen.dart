@@ -37,6 +37,7 @@ import 'package:openvine/widgets/list_owner_action_tile.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -249,6 +250,14 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // Someone else's private list opens only from a raw address and its
     // videos are sealed to its author, so there is nothing to follow or share.
     final isOthersPrivateList = !isOwned && list != null && !list.isPublic;
+    // Not owned in the store does not mean someone else's: a link can
+    // run ahead of sync, and Search opens an unclaimed draft under the
+    // viewer's own pubkey. A list followed before its author made it
+    // private keeps Following, so the follower can still unfollow it.
+    final canFollow =
+        !isOwned &&
+        !_isViewer(widget.authorPubkey) &&
+        (!isOthersPrivateList || isSubscribed);
     final headerButtons = <Widget>[
       if (isOwned)
         DivineButton(
@@ -259,13 +268,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           expanded: true,
           onPressed: canManagePosts ? _enterManageMode : null,
         ),
-      // Not owned in the store does not mean someone else's: a link can
-      // run ahead of sync, and Search opens an unclaimed draft under the
-      // viewer's own pubkey. A list followed before its author made it
-      // private keeps Following, so the follower can still unfollow it.
-      if (!isOwned &&
-          !_isViewer(widget.authorPubkey) &&
-          (!isOthersPrivateList || isSubscribed))
+      if (canFollow)
         FollowListButton(
           isFollowing: isSubscribed,
           isBusy: _isTogglingSubscription,
@@ -290,6 +293,9 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           manageCubit: _manageCubit,
           listName: widget.listName,
           series: series,
+          seriesFollow: canFollow
+              ? (isFollowing: isSubscribed, onToggle: _toggleSubscription)
+              : null,
           header: _ListHeroHeader(
             name: list?.name ?? widget.listName,
             videoCount:
@@ -797,6 +803,7 @@ class _ListBody extends ConsumerWidget {
     required this.manageCubit,
     required this.listName,
     required this.series,
+    required this.seriesFollow,
     required this.header,
     required this.onExitVideoMode,
     required this.onVideoTap,
@@ -811,6 +818,10 @@ class _ListBody extends ConsumerWidget {
   /// The list when it is a series, so its tiles show their episode numbers;
   /// null for any other list.
   final CuratedList? series;
+
+  /// Following [series] from its episode strip, or null where the viewer
+  /// cannot follow it.
+  final SeriesFollowControl? seriesFollow;
 
   final Widget header;
   final VoidCallback onExitVideoMode;
@@ -847,6 +858,7 @@ class _ListBody extends ConsumerWidget {
             : null,
         lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
         startNudges: ref.watch(seriesStartNudgesProvider),
+        seriesFollow: seriesFollow,
       );
     }
 

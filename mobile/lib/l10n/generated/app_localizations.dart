@@ -3845,6 +3845,12 @@ abstract class AppLocalizations {
   /// **'Start from Ep {first}'**
   String seriesStartNudgeAction(String first);
 
+  /// Screen reader label of the bell tile after the last episode in a series' strip; tapping it follows the series, and screen readers also announce whether it is on. episode is the already formatted number of the next episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified when episode {episode} drops'**
+  String seriesStripNotifyNextEpisode(String episode);
+
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
   /// In en, this message translates to:

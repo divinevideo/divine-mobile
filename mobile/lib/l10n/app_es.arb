@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Ver todos los episodios",
   "seriesStartNudgeMessage": "¿Arrancás por el episodio {episode}?",
   "seriesStartNudgeAction": "Empezar por el ep. {first}",
+  "seriesStripNotifyNextEpisode": "Avisame cuando salga el episodio {episode}",
   "videoSeriesNotCreated": "No pudimos crear tu serie. Revisá tu conexión y probá de nuevo.",
   "videoSeriesScheduled": "Los episodios salen al momento, así que este no puede tener hora de publicación. Publicalo ahora o sacalo de la serie.",
   "videoMetadataSeriesLabel": "Serie",

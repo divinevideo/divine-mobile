@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Покажи всички епизоди",
   "seriesStartNudgeMessage": "Започваш от епизод {episode}?",
   "seriesStartNudgeAction": "Започни от епизод {first}",
+  "seriesStripNotifyNextEpisode": "Получи известие, когато излезе епизод {episode}",
   "videoSeriesNotCreated": "Поредицата не можа да се създаде. Провери връзката си и опитай пак.",
   "videoSeriesScheduled": "Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.",
   "videoMetadataSeriesLabel": "Поредица",

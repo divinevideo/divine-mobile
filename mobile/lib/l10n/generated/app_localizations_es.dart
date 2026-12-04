@@ -2328,6 +2328,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Avisame cuando salga el episodio $episode';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'No pudimos crear tu serie. Revisá tu conexión y probá de nuevo.';
 

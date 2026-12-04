@@ -2280,6 +2280,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan pemberitahuan apabila episod $episode keluar';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

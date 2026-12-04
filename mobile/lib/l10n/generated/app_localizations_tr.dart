@@ -2237,6 +2237,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode. bölüm çıkınca bildirim al';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 

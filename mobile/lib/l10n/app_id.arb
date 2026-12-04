@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Tampilkan semua episode",
   "seriesStartNudgeMessage": "Langsung mulai di Ep {episode}?",
   "seriesStartNudgeAction": "Mulai dari Ep {first}",
+  "seriesStripNotifyNextEpisode": "Dapatkan notifikasi saat episode {episode} rilis",
   "videoSeriesNotCreated": "Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.",
   "videoSeriesScheduled": "Episode langsung tayang, jadi yang ini tidak bisa punya waktu posting. Posting sekarang atau keluarkan dari seri.",
   "videoMetadataSeriesLabel": "Seri",

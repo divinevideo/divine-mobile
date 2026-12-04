@@ -2145,6 +2145,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '第 $episode 集上线时通知我';
+  }
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

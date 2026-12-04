@@ -25,6 +25,7 @@ import 'package:rxdart/rxdart.dart';
 /// is drawn over the player. Given a [series] and [lastSeenAt], its episode
 /// strip takes the comment bar's place under the player, and with
 /// [startNudges] it offers once per series to start from the first episode.
+/// Given [seriesFollow], the strip ends in a bell that follows the series.
 ///
 /// [unavailableMessage] takes the player's place when [activeIndex] no
 /// longer names a video, as after the list shrank under it.
@@ -40,6 +41,7 @@ class ListVideoPlayerMode extends StatefulWidget {
     this.series,
     this.lastSeenAt,
     this.startNudges,
+    this.seriesFollow,
     super.key,
   });
 
@@ -61,6 +63,9 @@ class ListVideoPlayerMode extends StatefulWidget {
 
   /// Remembers which series offered to start from the first episode.
   final SeriesStartNudges? startNudges;
+
+  /// Following the series from the end of its episode strip.
+  final SeriesFollowControl? seriesFollow;
 
   @override
   State<ListVideoPlayerMode> createState() => _ListVideoPlayerModeState();
@@ -150,6 +155,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
                 series: series,
                 player: player,
                 onOpenSeries: widget.onExit,
+                follow: widget.seriesFollow,
               ),
       );
       content = series == null || lastSeenAt == null

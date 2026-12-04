@@ -2332,6 +2332,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Получи известие, когато излезе епизод $episode';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

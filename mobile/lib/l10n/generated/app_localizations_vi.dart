@@ -2268,6 +2268,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Nhận thông báo khi tập $episode ra mắt';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 

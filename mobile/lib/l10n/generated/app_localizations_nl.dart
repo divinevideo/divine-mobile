@@ -2317,6 +2317,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Krijg een melding als aflevering $episode uitkomt';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

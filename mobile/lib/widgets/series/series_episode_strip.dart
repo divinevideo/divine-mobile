@@ -15,20 +15,30 @@ import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
+/// Following a series from its strip: whether the viewer follows it, and
+/// the toggle.
+typedef SeriesFollowControl = ({bool isFollowing, VoidCallback onToggle});
+
 /// The episodes of a series in a row under the player.
 ///
 /// Reads its slots from the nearest [SeriesEpisodeStripCubit], which it keeps
 /// in step with [series] and [player], and the playing episode's progress from the
 /// nearest [PlaybackProgressScope]. Keeps the playing episode in view, and
 /// shows the cubit's offer to start from the first episode above itself.
+/// Given [follow], a bell for the next episode closes the row.
 class SeriesEpisodeStrip extends StatefulWidget {
   /// Creates a [SeriesEpisodeStrip].
   const SeriesEpisodeStrip({
     required this.series,
     required this.player,
     required this.onOpenSeries,
+    this.follow,
     super.key,
   });
+
+  /// Following the series from the bell after its last episode, or null to
+  /// leave the bell out.
+  final SeriesFollowControl? follow;
 
   /// Leaves the player for the series' page, from the episodes sheet.
   final VoidCallback onOpenSeries;
@@ -244,16 +254,23 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
                               end: SeriesEpisodeStrip.sidePadding,
                               top: SeriesEpisodeStrip.topPadding,
                             ),
-                            itemCount: slots.length,
+                            itemCount:
+                                slots.length + (widget.follow == null ? 0 : 1),
                             separatorBuilder: (_, _) => const SizedBox(
                               width:
                                   SeriesEpisodeStrip.pitch -
                                   DivineEpisodeThumb.minTouchWidth,
                             ),
-                            itemBuilder: (context, index) => _EpisodeItem(
-                              slot: slots[index],
-                              onJump: widget.player.jumpTo,
-                            ),
+                            itemBuilder: (context, index) =>
+                                index < slots.length
+                                ? _EpisodeItem(
+                                    slot: slots[index],
+                                    onJump: widget.player.jumpTo,
+                                  )
+                                : _FollowItem(
+                                    nextEpisode: slots.length + 1,
+                                    follow: widget.follow!,
+                                  ),
                           ),
                         ),
                         _EdgeFade(
@@ -273,6 +290,28 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The bell after the last episode, standing for the next one.
+class _FollowItem extends StatelessWidget {
+  const _FollowItem({required this.nextEpisode, required this.follow});
+
+  final int nextEpisode;
+  final SeriesFollowControl follow;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final episode = NumberFormat.decimalPattern(
+      l10n.localeName,
+    ).format(nextEpisode);
+    return DivineEpisodeFollowTile(
+      episodeLabel: episode,
+      isFollowing: follow.isFollowing,
+      onTap: follow.onToggle,
+      semanticLabel: l10n.seriesStripNotifyNextEpisode(episode),
     );
   }
 }

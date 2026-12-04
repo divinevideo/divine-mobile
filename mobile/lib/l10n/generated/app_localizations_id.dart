@@ -2234,6 +2234,11 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan notifikasi saat episode $episode rilis';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 

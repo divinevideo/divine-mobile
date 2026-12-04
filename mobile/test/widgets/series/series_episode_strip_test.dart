@@ -74,6 +74,7 @@ void main() {
       required List<VideoEvent> videos,
       int currentIndex = 0,
       SeriesStartNudges? startNudges,
+      SeriesFollowControl? follow,
     }) {
       return testMaterialApp(
         theme: VineTheme.theme,
@@ -90,6 +91,7 @@ void main() {
                 child: SeriesEpisodeStrip(
                   series: series,
                   onOpenSeries: () => seriesOpenings++,
+                  follow: follow,
                   player: FullscreenFeedBottomBarState(
                     videos: videos,
                     currentIndex: currentIndex,
@@ -495,6 +497,80 @@ void main() {
 
         expect(find.byType(DivineEpisodeThumb), findsNWidgets(3));
         expect(find.byType(DivineSnackbarContainer), findsNothing);
+      });
+    });
+
+    group('follow tile', () {
+      testWidgets('is left out when the series cannot be followed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(series: _series(2), videos: [_episode(1), _episode(2)]),
+        );
+
+        expect(find.byType(DivineEpisodeThumb), findsNWidgets(2));
+        expect(find.byType(DivineEpisodeFollowTile), findsNothing);
+      });
+
+      testWidgets('closes the row with the next episode number', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [_episode(1), _episode(2)],
+            follow: (isFollowing: false, onToggle: () {}),
+          ),
+        );
+
+        final tile = tester.widget<DivineEpisodeFollowTile>(
+          find.byType(DivineEpisodeFollowTile),
+        );
+        expect(tile.episodeLabel, '3');
+        expect(tile.isFollowing, isFalse);
+        expect(tile.semanticLabel, l10n.seriesStripNotifyNextEpisode('3'));
+        expect(
+          tester.getTopLeft(find.byType(DivineEpisodeFollowTile)).dx,
+          greaterThan(
+            tester.getTopRight(find.byType(DivineEpisodeThumb).last).dx,
+          ),
+        );
+      });
+
+      testWidgets('shows whether the viewer follows the series', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [_episode(1), _episode(2)],
+            follow: (isFollowing: true, onToggle: () {}),
+          ),
+        );
+
+        expect(
+          tester
+              .widget<DivineEpisodeFollowTile>(
+                find.byType(DivineEpisodeFollowTile),
+              )
+              .isFollowing,
+          isTrue,
+        );
+      });
+
+      testWidgets('follows the series when tapped', (tester) async {
+        var toggles = 0;
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(2),
+            videos: [_episode(1), _episode(2)],
+            follow: (isFollowing: false, onToggle: () => toggles++),
+          ),
+        );
+
+        await tester.tap(find.byType(DivineEpisodeFollowTile));
+
+        expect(toggles, 1);
       });
     });
   });

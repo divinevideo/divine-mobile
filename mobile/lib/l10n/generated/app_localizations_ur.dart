@@ -2302,6 +2302,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'قسط $episode آنے پر اطلاع حاصل کریں';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

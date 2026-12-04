@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "显示全部剧集",
   "seriesStartNudgeMessage": "从第 {episode} 集开始看？",
   "seriesStartNudgeAction": "从第 {first} 集开始",
+  "seriesStripNotifyNextEpisode": "第 {episode} 集上线时通知我",
   "videoSeriesNotCreated": "无法创建你的系列。请检查网络连接后重试。",
   "videoSeriesScheduled": "剧集会立即发布，因此这一集不能设置发布时间。请现在发布，或将其从系列中移除。",
   "videoMetadataSeriesLabel": "系列",

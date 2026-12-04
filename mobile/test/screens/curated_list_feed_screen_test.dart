@@ -2001,6 +2001,68 @@ void main() {
         );
       }
 
+      for (final following in [true, false]) {
+        testWidgets("lets the player ${following ? 'unfollow' : 'follow'} "
+            "someone else's series", (tester) async {
+          isSubscribed = following;
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [part(1), part(2), part(3)],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 2,
+            ),
+          );
+          await tester.pump();
+
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.seriesFollow, isNotNull);
+          expect(mode.seriesFollow!.isFollowing, following);
+        });
+      }
+
+      testWidgets('offers no follow on your own series', (tester) async {
+        when(
+          () => mockService.isOwnedList('$author:external-list'),
+        ).thenReturn(false);
+        when(
+          () => mockService.isSubscribedToList('$author:external-list'),
+        ).thenReturn(false);
+        // A deep link can open your own series before the owner-list sync.
+        final auth = createMockAuthService(
+          authState: AuthState.authenticated,
+          currentPublicKeyHex: author,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            authorPubkey: author,
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              authServiceProvider.overrideWithValue(auth),
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.series, isNotNull);
+        expect(mode.seriesFollow, isNull);
+
+        // The signed-in player leaves timers running; let them fire.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      });
+
       testWidgets('stays on the grid when its list position is not an '
           'episode', (tester) async {
         await tester.pumpWidget(

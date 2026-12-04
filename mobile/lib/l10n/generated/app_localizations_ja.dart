@@ -2131,6 +2131,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '第$episode話の公開時に通知を受け取る';
+  }
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

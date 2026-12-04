@@ -72,6 +72,7 @@
   "seriesStripShowAllEpisodes": "Ipakita ang lahat ng episode",
   "seriesStartNudgeMessage": "Tatalon ka sa Ep {episode}?",
   "seriesStartNudgeAction": "Simulan sa Ep {first}",
+  "seriesStripNotifyNextEpisode": "Ma-notify kapag lumabas na ang episode {episode}",
   "videoSeriesNotCreated": "Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.",
   "videoSeriesScheduled": "Agad na lumalabas ang mga episode, kaya hindi puwedeng may oras ng post ito. I-post na ngayon o alisin sa series.",
   "videoMetadataSeriesLabel": "Series",
