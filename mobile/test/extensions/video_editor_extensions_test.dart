@@ -698,6 +698,37 @@ void main() {
     });
   });
 
+  group('appendedSoundEndTime', () {
+    AudioEvent sound({Duration? endTime}) => AudioEvent(
+      id: 'song',
+      pubkey: 'p',
+      createdAt: 1,
+      endTime: endTime,
+    );
+
+    test('ends where a loop the timing screen made shorter ends', () {
+      expect(
+        appendedSoundEndTime(
+          sound: sound(endTime: const Duration(seconds: 3)),
+          audioDuration: const Duration(seconds: 30),
+          clipDuration: const Duration(seconds: 6),
+        ),
+        const Duration(seconds: 3),
+      );
+    });
+
+    test('ends with the clips when the sound and its loop last longer', () {
+      expect(
+        appendedSoundEndTime(
+          sound: sound(endTime: const Duration(seconds: 5)),
+          audioDuration: const Duration(seconds: 30),
+          clipDuration: const Duration(seconds: 4),
+        ),
+        const Duration(seconds: 4),
+      );
+    });
+  });
+
   group('buildAppendedAudioMeta', () {
     final existing = AudioEvent(id: 'existing', pubkey: 'p', createdAt: 1);
     final incoming = AudioEvent(id: 'incoming', pubkey: 'p', createdAt: 2);
