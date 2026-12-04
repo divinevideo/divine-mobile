@@ -434,8 +434,8 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.56.0: built-in effects fade in and out.
-  pro_video_editor: ^2.56.0
+  # 2.56.1: one Android overlay per run of static layers, whatever their time ranges (#11762).
+  pro_video_editor: ^2.56.1
   # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
   pro_image_editor: ^14.32.0
   stream_transform: ^2.1.1
