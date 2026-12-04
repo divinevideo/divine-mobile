@@ -42,6 +42,9 @@ class AmbientMotionStepper {
 
   /// Called on each step with the current time and the time since the
   /// previous step, or since [start] for the first one.
+  ///
+  /// The elapsed time is never negative, even when the device clock is set
+  /// back.
   final void Function(DateTime now, Duration elapsed) onStep;
 
   Timer? _timer;
@@ -76,7 +79,8 @@ class AmbientMotionStepper {
   void _step() {
     _scheduleNext();
     final now = clock.now();
-    final elapsed = now.difference(_previous);
+    final sincePrevious = now.difference(_previous);
+    final elapsed = sincePrevious.isNegative ? Duration.zero : sincePrevious;
     _previous = now;
     onStep(now, elapsed);
   }

@@ -100,6 +100,34 @@ void main() {
         });
       });
 
+      test('never reports negative elapsed time when the clock is set '
+          'back', () {
+        fakeAsync((async) {
+          var offset = Duration.zero;
+          final fakeClock = async.getClock(DateTime.utc(2026, 12, 4));
+          final elapsed = <Duration>[];
+          withClock(Clock(() => fakeClock.now().add(offset)), () {
+            final stepper = AmbientMotionStepper(
+              (_, sinceLast) => elapsed.add(sinceLast),
+            )..start();
+            async.elapse(const Duration(milliseconds: 100));
+            expect(elapsed, isNotEmpty);
+
+            offset = const Duration(seconds: -60);
+            async.elapse(const Duration(milliseconds: 200));
+            stepper.stop();
+          });
+
+          expect(elapsed, hasLength(greaterThan(4)));
+          expect(elapsed.where((step) => step.isNegative), isEmpty);
+          // Steps continue after the jump at the usual cadence.
+          expect(
+            elapsed.last,
+            lessThanOrEqualTo(ambientMotionLongestStepGap),
+          );
+        });
+      });
+
       test('keeps a single timer when started twice', () {
         fakeAsync((async) {
           var steps = 0;
