@@ -1723,6 +1723,58 @@ void main() {
       await controller.close();
     });
 
+    testWidgets('a longer corrected duration keeps loop credit already sent', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+
+      // 6 s of a 6 s clip is one loop, below the three already reported.
+      controller.setStateSilently(
+        const DivineVideoPlayerState(
+          status: PlaybackStatus.playing,
+          duration: Duration(seconds: 6),
+          isFirstFrameRendered: true,
+        ),
+      );
+      visible.value = true;
+      await tester.pump();
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final last = _viewEndEvents(analyticsService).last;
+      expect(last.watchDuration, const Duration(seconds: 1));
+      expect(last.loopCount, 0.0);
+      expect(seenVideosService.records.single.loopCount, 3);
+      await controller.close();
+    });
+
     testWidgets(
       'periodic reports share the three-loop budget and still report watch time',
       (tester) async {
