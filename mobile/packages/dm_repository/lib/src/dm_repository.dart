@@ -7458,6 +7458,12 @@ class DmRepository {
       send: null,
     );
     validatePubkey(recipientPubkey);
+    // A note to self is keyed `[me, me]` in the owner's spelling, as the
+    // receive path keys it, so every device files it in the same thread
+    // whatever letter case the recipient was given in.
+    final recipient = pubkeysEqual(recipientPubkey, owner)
+        ? owner
+        : recipientPubkey;
     if (content.trim().isEmpty) {
       throw ArgumentError.value(content, 'content', 'must not be empty');
     }
@@ -7466,9 +7472,9 @@ class DmRepository {
     // NIP17MessageService.sendRumor is the authoritative choke point (it also
     // covers the drain replay); this earlier check avoids storing a queue row
     // that would only ever re-fail the gate.
-    final shareRefusal = _shareRefusal(isVideoShare, recipientPubkey);
+    final shareRefusal = _shareRefusal(isVideoShare, recipient);
     if (shareRefusal != null) return (refusal: shareRefusal, send: null);
-    final permitted = await messageService.canSendTo(recipientPubkey);
+    final permitted = await messageService.canSendTo(recipient);
     if (_ingestSessionEnded(owner, generation)) return abandoned;
     if (!permitted) {
       return (
@@ -7483,7 +7489,7 @@ class DmRepository {
       ...additionalTags,
       if (replyToId != null) ['e', replyToId],
     ];
-    final participants = [owner, recipientPubkey]..sort();
+    final participants = [owner, recipient]..sort();
     final conversationId = computeConversationId(participants);
 
     // Durable, collision-proof identity for this send, minted BEFORE the
@@ -7515,7 +7521,7 @@ class DmRepository {
     // likewise keeps its wire-only token out of the happy-path persisted tags.
     // Recovery reconstructs `tagsJson` from the full stored rumor instead.
     final rumor = messageService.buildRumor(
-      recipientPubkey: recipientPubkey,
+      recipientPubkey: recipient,
       content: content,
       createdAt: createdAt,
       additionalTags: [
@@ -7538,7 +7544,7 @@ class DmRepository {
         row: OutgoingDm(
           id: rumor.id,
           conversationId: conversationId,
-          recipientPubkey: recipientPubkey,
+          recipientPubkey: recipient,
           content: content,
           createdAt: rumor.createdAt,
           rumorEventJson: jsonEncode(rumor.toJson()),
@@ -12400,6 +12406,8 @@ class DmRepository {
   }) async {
     _assertInitialized();
     validatePubkey(recipientPubkey);
+    // Keyed `[me, me]` like a text note to self (see [_prepareSend]).
+    final recipient = _isSelf(recipientPubkey) ? _userPubkey : recipientPubkey;
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
@@ -12438,7 +12446,7 @@ class DmRepository {
     // failed. The same reason keeps the self-copy back when the recipient
     // `OK` never arrives.
     final (inbox, selfWrapRelays) = await (
-      resolveDmInboxRelaysDetailed(recipientPubkey),
+      resolveDmInboxRelaysDetailed(recipient),
       _selfWrapTargetRelays(),
     ).wait;
     if (inbox.state == DmInboxResolution.unreadable) {
@@ -12450,7 +12458,7 @@ class DmRepository {
     final rumorCreatedAt = createdAt ?? DmClock.now().nowSeconds;
     onRumorCreatedAt?.call(rumorCreatedAt);
     final result = await _messageService!.sendPrivateMessage(
-      recipientPubkey: recipientPubkey,
+      recipientPubkey: recipient,
       content: fileUrl,
       eventKind: EventKind.fileMessage,
       additionalTags: additionalTags,
@@ -12462,7 +12470,7 @@ class DmRepository {
     );
 
     if (result.success) {
-      final participants = [_userPubkey, recipientPubkey]..sort();
+      final participants = [_userPubkey, recipient]..sort();
       final conversationId = computeConversationId(participants);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
