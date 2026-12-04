@@ -57,7 +57,14 @@ class PendingViewEvent {
   final String userPubkey;
   final int watchDurationMs;
   final int? totalDurationMs;
+
+  /// Rounded loop count, read only for a row with no [creditedLoops] and no
+  /// [totalDurationMs] to derive loops from.
   final int? loopCount;
+
+  /// Exact loop credit of an `end` row, zero included. Null when there is
+  /// none to replay: `start` rows, rows whose clip length was never known,
+  /// and rows queued before the column existed.
   final double? creditedLoops;
 
   /// Two-phase reporting phase ('start' or 'end'); null for legacy

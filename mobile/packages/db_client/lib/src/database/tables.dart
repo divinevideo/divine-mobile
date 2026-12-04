@@ -1662,8 +1662,11 @@ class PendingViewEvents extends Table {
 
   IntColumn get loopCount => integer().nullable().named('loop_count')();
 
-  /// The exact loop credit for this segment, including zero after the cap.
-  /// Null for rows queued before the tracker persisted fractional credit.
+  /// Exact loop credit of an `end` row, zero included.
+  ///
+  /// Null when there is no credit to replay: `start` rows, rows whose clip
+  /// length was never known, and rows queued before this column existed,
+  /// which derive their loops from watch time instead.
   RealColumn get creditedLoops => real().nullable().named('credited_loops')();
 
   /// Two-phase reporting phase: `start` or `end`.

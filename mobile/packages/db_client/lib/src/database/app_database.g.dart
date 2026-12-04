@@ -15488,8 +15488,11 @@ class PendingViewEventRow extends DataClass
   final int? totalDurationMs;
   final int? loopCount;
 
-  /// The exact loop credit for this segment, including zero after the cap.
-  /// Null for rows queued before the tracker persisted fractional credit.
+  /// Exact loop credit of an `end` row, zero included.
+  ///
+  /// Null when there is no credit to replay: `start` rows, rows whose clip
+  /// length was never known, and rows queued before this column existed,
+  /// which derive their loops from watch time instead.
   final double? creditedLoops;
 
   /// Two-phase reporting phase: `start` or `end`.
