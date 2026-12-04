@@ -207,13 +207,18 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
     List<VideoEvent> videosToShow,
     String? viewerPubkey,
   ) {
-    if (videosToShow.isEmpty && widget.emptyBuilder != null) {
-      return _buildEmptyState(context);
+    final showEmptyState = videosToShow.isEmpty && widget.emptyBuilder != null;
+    if (showEmptyState &&
+        widget.onRefresh == null &&
+        widget.headerSlivers.isEmpty) {
+      return _buildBareEmptyState(context);
     }
 
     // Starts the subscribed-list cache, which fetches subscribed lists'
     // videos into VideoEventService. The grid never reads its value.
-    ref.watch(subscribedListVideoCacheProvider);
+    if (!showEmptyState) {
+      ref.watch(subscribedListVideoCacheProvider);
+    }
 
     final screenSize = MediaQuery.sizeOf(context);
     final layout = context.adaptiveLayout;
@@ -221,8 +226,9 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
 
     // Whether to render the load-more footer below the grid.
     final showLoadingIndicator =
-        widget.isLoadingMore ||
-        (widget.hasMoreContent && widget.onLoadMore != null);
+        !showEmptyState &&
+        (widget.isLoadingMore ||
+            (widget.hasMoreContent && widget.onLoadMore != null));
 
     final gridPadding =
         widget.padding ??
@@ -230,11 +236,31 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
             ? const EdgeInsets.all(4)
             : const EdgeInsets.all(12));
 
+    // Keep one LayoutBuilder -> CustomScrollView tree across empty and
+    // non-empty states so headerSlivers (e.g. an inline editor with focus)
+    // keep their Element and State when videos arrive or clear.
     // The tiles need the column count to round the first row, so it is read
     // from the grid's width here rather than counted during layout. A box
     // builder does not run again while the grid scrolls.
     final scrollView = LayoutBuilder(
       builder: (context, constraints) {
+        if (showEmptyState) {
+          final panelColor = widget.backgroundColor;
+          return CustomScrollView(
+            controller: _scrollController,
+            scrollCacheExtent: ScrollCacheExtent.pixels(cacheExtent),
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              ...widget.headerSlivers,
+              SliverFillRemaining(
+                hasScrollBody: false,
+                fillOverscroll: panelColor != null,
+                child: _buildBareEmptyState(context),
+              ),
+            ],
+          );
+        }
+
         // 2 columns on a phone and 3 on a tablet; with the large-screen
         // layouts on, a column more at each breakpoint the grid crosses.
         final responsiveCrossAxisCount = layout.gridColumns(
@@ -346,35 +372,15 @@ class _ComposableVideoGridState extends ConsumerState<ComposableVideoGrid>
         : BorderRadius.vertical(top: Radius.circular(widget.topOuterRadius!)),
   );
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildBareEmptyState(BuildContext context) {
     final bareEmptyState = widget.emptyBuilder!();
     final panelColor = widget.backgroundColor;
-    final emptyState = panelColor == null
+    return panelColor == null
         ? bareEmptyState
         : DecoratedBox(
             decoration: _panelDecoration(panelColor),
             child: bareEmptyState,
           );
-
-    // Nothing to scroll for: no header above and no pull-to-refresh.
-    if (widget.onRefresh == null && widget.headerSlivers.isEmpty) {
-      return emptyState;
-    }
-
-    final scrollView = CustomScrollView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        ...widget.headerSlivers,
-        SliverFillRemaining(
-          hasScrollBody: false,
-          fillOverscroll: panelColor != null,
-          child: emptyState,
-        ),
-      ],
-    );
-
-    return _wrapWithRefreshIndicator(context, scrollView);
   }
 
   Widget _wrapWithRefreshIndicator(BuildContext context, Widget child) {

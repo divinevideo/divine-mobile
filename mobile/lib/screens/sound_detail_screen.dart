@@ -495,6 +495,10 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
                       videos: [widget.sourceVideo!],
                       headerSlivers: headerSlivers,
                       onVideoTap: _navigateToVideo,
+                      placeholder: _VideosEmptyState(
+                        title: context.l10n.soundVideosUnavailable,
+                        message: context.l10n.soundCouldNotLoadDetails,
+                      ),
                     )
                   : _VideosGrid(
                       audioEventId: soundEventId,
@@ -841,7 +845,7 @@ class _ExternalLink extends StatelessWidget {
 ///
 /// The grid a list page uses: edge to edge, two columns on a phone, and each
 /// tile in its own video's shape.
-class _SoundVideoGrid extends StatelessWidget {
+class _SoundVideoGrid extends ConsumerWidget {
   const _SoundVideoGrid({
     required this.videos,
     required this.headerSlivers,
@@ -855,10 +859,18 @@ class _SoundVideoGrid extends StatelessWidget {
   final Widget? placeholder;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final placeholder = this.placeholder;
+    var visibleVideos = videos;
+    if (videos.isNotEmpty) {
+      ref.watch(videoDeletionVersionProvider);
+      final videoEventService = ref.watch(videoEventServiceProvider);
+      visibleVideos = videos
+          .where((video) => !videoEventService.isVideoEventKnownDeleted(video))
+          .toList();
+    }
     return ComposableVideoGrid(
-      videos: videos,
+      videos: visibleVideos,
       useMasonryLayout: true,
       // The last row stays clear of the home indicator.
       padding: EdgeInsets.only(
