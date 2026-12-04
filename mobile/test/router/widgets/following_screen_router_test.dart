@@ -26,7 +26,6 @@ void main() {
     setUp(() {
       blocklist = _MockContentBlocklistRepository();
       when(() => blocklist.isBlocked(any())).thenReturn(false);
-      when(() => blocklist.isFollowSevered(any())).thenReturn(false);
     });
 
     /// The client's key cache is `''` from client creation until its key

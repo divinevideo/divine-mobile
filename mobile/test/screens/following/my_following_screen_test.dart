@@ -116,9 +116,6 @@ void main() {
       mockNostrClient = _MockNostrClient();
 
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
       when(() => mockFollowRepository.isFollowing(any())).thenReturn(true);
       // All three sources agree on the contact-list order, as they do in
       // production — the screen is what turns it newest-first.

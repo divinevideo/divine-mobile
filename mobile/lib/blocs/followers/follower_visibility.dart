@@ -9,7 +9,7 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 /// the known hidden followers.
 ///
 /// The server aggregate is not yet block-aware, so accounts the profile owner
-/// blocked or follow-severed are subtracted here until that calculation
+/// blocked are subtracted here until that calculation
 /// becomes canonical upstream (divinevideo/divine-funnelcake#1166).
 ///
 /// The subtraction is deliberately *not* floored at [visiblePubkeyCount].
@@ -39,9 +39,7 @@ List<String> filterMyFollowerPubkeys({
   required ContentBlocklistRepository blocklistRepository,
 }) => pubkeys
     .where(
-      (pubkey) =>
-          !blocklistRepository.isBlocked(pubkey) &&
-          !blocklistRepository.isFollowSevered(pubkey),
+      (pubkey) => !blocklistRepository.isBlocked(pubkey),
     )
     .toList();
 

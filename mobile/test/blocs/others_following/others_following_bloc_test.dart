@@ -17,6 +17,7 @@ void main() {
   group(OthersFollowingBloc, () {
     late _MockFollowRepository mockFollowRepository;
     late _MockContentBlocklistRepository mockBlocklistRepository;
+    late ContentBlocklistRepository blocklist;
 
     // Helper to create valid hex pubkeys (64 hex characters)
     String validPubkey(String suffix) {
@@ -30,11 +31,8 @@ void main() {
       mockFollowRepository = _MockFollowRepository();
       mockBlocklistRepository = _MockContentBlocklistRepository();
 
-      // Default: nothing is blocked or severed
+      // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
     });
 
     OthersFollowingBloc createBloc() => OthersFollowingBloc(
@@ -385,6 +383,49 @@ void main() {
           expect(
             bloc.state.followingPubkeys,
             contains(validPubkey('following1')),
+          );
+        },
+      );
+
+      blocTest<OthersFollowingBloc, OthersFollowingState>(
+        'shows current user again once the target is unblocked',
+        setUp: () async {
+          blocklist = ContentBlocklistRepository();
+          await blocklist.blockUser(validPubkey('target'));
+          await blocklist.unblockUser(validPubkey('target'));
+          when(
+            () => mockFollowRepository.watchOthersFollowingCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream<CacheResult<FollowingSnapshot>>.value(
+              CacheResult.live(
+                FollowingSnapshot(
+                  pubkeys: [
+                    validPubkey('following1'),
+                    validPubkey('currentUser'),
+                  ],
+                  count: 2,
+                ),
+              ),
+            ),
+          );
+        },
+        build: () => OthersFollowingBloc(
+          followRepository: mockFollowRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: validPubkey('currentUser'),
+        ),
+        act: (bloc) =>
+            bloc.add(OthersFollowingListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(
+            bloc.state.followingPubkeys,
+            unorderedEquals([
+              validPubkey('following1'),
+              validPubkey('currentUser'),
+            ]),
           );
         },
       );

@@ -55,9 +55,6 @@ void main() {
       mockNostrClient = _MockNostrClient();
 
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
       when(() => mockFollowRepository.followingPubkeys).thenReturn(const []);
       when(
         () => mockFollowRepository.followingStream,
@@ -144,10 +141,10 @@ void main() {
 
     testWidgets("hides the viewer's own row once the session learns who the "
         'viewer is', (tester) async {
-      // The viewer severed the follow with the target, so the target's list
-      // must not show the viewer (OthersFollowingBloc._filterPubkeys).
+      // The viewer blocked the target, so the target's list must not show
+      // the viewer (OthersFollowingBloc._filterPubkeys).
       when(
-        () => mockBlocklistRepository.isFollowSevered(targetPubkey),
+        () => mockBlocklistRepository.isBlocked(targetPubkey),
       ).thenReturn(true);
       when(
         () => mockFollowRepository.watchOthersFollowingCached(

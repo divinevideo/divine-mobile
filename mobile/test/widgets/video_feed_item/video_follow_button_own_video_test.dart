@@ -29,7 +29,6 @@ void main() {
         blocklist = _MockContentBlocklistRepository();
         when(() => blocklist.hasBlockedUs(any())).thenReturn(false);
         when(() => blocklist.isBlocked(any())).thenReturn(false);
-        when(() => blocklist.isFollowSevered(any())).thenReturn(false);
         when(
           () => blocklist.currentState,
         ).thenReturn(ContentPolicyState.empty());

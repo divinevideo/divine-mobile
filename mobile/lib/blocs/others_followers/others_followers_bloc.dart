@@ -55,10 +55,9 @@ class OthersFollowersBloc
   /// kind 3 we publish (#6903), so the raw read still reports true for a
   /// blocked account. Answering true here would keep listing us among that
   /// account's followers, contradicting what we publish. `OthersFollowingBloc`
-  /// already applies the same blocked-or-severed rule to the mirror screen.
+  /// already applies the same blocked rule to the mirror screen.
   bool _isFollowingTarget(String targetPubkey) =>
       !_blocklistRepository.isBlocked(targetPubkey) &&
-      !_blocklistRepository.isFollowSevered(targetPubkey) &&
       _followRepository.isFollowing(targetPubkey);
 
   /// Handle request to load another user's followers list.
