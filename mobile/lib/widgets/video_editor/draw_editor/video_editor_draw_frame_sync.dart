@@ -64,11 +64,17 @@ class _VideoEditorDrawFrameSyncState extends State<VideoEditorDrawFrameSync> {
   }
 
   /// Shows [state]'s frame: the playhead goes where the player shows the
-  /// picture of that frame.
+  /// picture of that frame, and playback stops so the picture stays there.
   void _moveToFrame(BuildContext context, VideoEditorDrawState state) {
     final videoDuration = context.read<ClipEditorBloc>().state.totalDuration;
     final playhead = drawFramePlayhead(state.frameIndex, videoDuration);
-    context.read<VideoEditorMainBloc>()
+    final mainBloc = context.read<VideoEditorMainBloc>();
+    // The draw editor can open while the video plays; a stroke would then
+    // land on the counted frame while a later picture shows.
+    if (mainBloc.state.isPlaying) {
+      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
+    }
+    mainBloc
       ..add(VideoEditorPositionChanged(playhead))
       ..add(VideoEditorSeekRequested(playhead));
   }

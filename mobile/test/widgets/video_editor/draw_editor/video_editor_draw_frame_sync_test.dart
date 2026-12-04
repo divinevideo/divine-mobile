@@ -146,6 +146,52 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('pauses playback before moving to the frame', (tester) async {
+      when(
+        () => mainBloc.state,
+      ).thenReturn(const VideoEditorMainState(isPlaying: true));
+      await pumpSync(tester);
+
+      drawBloc.add(
+        VideoEditorDrawFrameSettingsChanged(
+          frameByFrame,
+          playhead: drawVideoFrameStart(79),
+          videoDuration: videoDuration,
+        ),
+      );
+      await tester.pump();
+
+      verifyInOrder([
+        () => mainBloc.add(
+          const VideoEditorExternalPauseRequested(isPaused: true),
+        ),
+        () => mainBloc.add(
+          VideoEditorSeekRequested(drawFramePlayhead(79, videoDuration)),
+        ),
+      ]);
+    });
+
+    testWidgets('does not touch playback that is already paused', (
+      tester,
+    ) async {
+      await pumpSync(tester);
+
+      drawBloc.add(
+        VideoEditorDrawFrameSettingsChanged(
+          frameByFrame,
+          playhead: drawVideoFrameStart(79),
+          videoDuration: videoDuration,
+        ),
+      );
+      await tester.pump();
+
+      verifyNever(
+        () => mainBloc.add(
+          const VideoEditorExternalPauseRequested(isPaused: true),
+        ),
+      );
+    });
+
     testWidgets('leaves the playhead alone while frame-by-frame drawing is '
         'off', (tester) async {
       await pumpSync(tester);
