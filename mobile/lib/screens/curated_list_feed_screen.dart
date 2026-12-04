@@ -112,6 +112,12 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool _isTogglingSubscription = false;
 
+  /// The videos playing while a video is open. Following or unfollowing from
+  /// the player moves the screen between reading the navigation-time ids and
+  /// reading the stored list; until the newly read source has videos, the
+  /// player keeps these instead of closing and restarting the episode.
+  List<VideoEvent>? _playingVideos;
+
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
   CuratedListManagePostsCubit? _manageCubit;
@@ -168,8 +174,18 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final videos = videosAsync.hasError ? null : videosAsync.value;
     final activeVideoId = _activeVideoId;
+    final playingVideos = _playingVideos;
+    final keepsPlaying =
+        activeVideoId != null &&
+        playingVideos != null &&
+        !videosAsync.hasValue &&
+        !videosAsync.hasError;
+    final videos = keepsPlaying
+        ? playingVideos
+        : videosAsync.hasError
+        ? null
+        : videosAsync.value;
     final pendingIndex =
         activeVideoId == null && videos != null && !videosAsync.isLoading
         ? _pendingPlaybackIndex(videos, useFrozenIds: useFrozenIds)
@@ -178,6 +194,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
+    _playingVideos = activeVideoIndex == null ? null : videos;
 
     // Managing posts needs loaded, non-empty content: an empty list has
     // nothing to remove and an error view has no posts to manage.
@@ -290,7 +307,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
         authorPubkey: list?.pubkey ?? widget.authorPubkey,
         listId: widget.listId,
         child: _ListBody(
-          videosAsync: videosAsync,
+          videosAsync: keepsPlaying ? AsyncData(playingVideos) : videosAsync,
           activeVideoIndex: activeVideoIndex,
           manageCubit: _manageCubit,
           listName: widget.listName,

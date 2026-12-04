@@ -2023,6 +2023,68 @@ void main() {
         });
       }
 
+      testWidgets('keeps playing when the player follows the series', (
+        tester,
+      ) async {
+        final series = roadTrip(isSeries: true);
+        isSubscribed = false;
+        // Following stores the list, so the screen reads the stored copy
+        // from then on instead of the ids it was opened with.
+        when(
+          () => mockService.subscribeToList('external-list', series),
+        ).thenAnswer((_) async {
+          when(
+            () => mockService.getListById('external-list'),
+          ).thenReturn(series);
+          isSubscribed = true;
+          return true;
+        });
+        final storedVideos = StreamController<List<VideoEvent>>();
+        addTearDown(storedVideos.close);
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            discoveredList: series,
+            initialListIndex: 2,
+            overrideVideoEvents: false,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              videoEventsByIdsProvider.overrideWith(
+                (ref, ids) => Stream.value([part(1), part(2), part(3)]),
+              ),
+              curatedListVideoEventsProvider(
+                'external-list',
+              ).overrideWith((ref) => storedVideos.stream),
+            ],
+          ),
+        );
+        await tester.pump();
+        final player = tester.state(find.byType(ListVideoPlayerMode));
+
+        tester
+            .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+            .seriesFollow!
+            .onToggle();
+        await tester.pump();
+        await tester.pump();
+
+        // The stored copy has not arrived yet; the player stays up.
+        expect(find.byType(ListVideoPlayerMode), findsOneWidget);
+        expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
+
+        storedVideos.add([part(1), part(2), part(3)]);
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
+        expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
+        expect(mode.seriesFollow!.isFollowing, isTrue);
+      });
+
       testWidgets('offers no follow on your own series', (tester) async {
         when(
           () => mockService.isOwnedList('$author:external-list'),
