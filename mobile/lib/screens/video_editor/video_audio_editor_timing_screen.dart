@@ -595,9 +595,9 @@ Duration _secondsToDuration(double seconds) =>
 String _loopSecondsLabel(AppLocalizations l10n, double seconds) =>
     NumberFormat('0.0#', l10n.localeName).format(seconds);
 
-/// Width of the marker representing [selectionSecs] of audio, what the video
-/// plays at its longest, on a bar where [trackWidth] pixels span
-/// [audioDurationSecs] of audio.
+/// Width of the marker representing [selectionSecs] of audio (the longest
+/// loop on the waveform, the chosen loop on the overview bar), on a bar
+/// where [trackWidth] pixels span [audioDurationSecs] of audio.
 ///
 /// [minWidth] floors the result — the two callers floor it for unrelated
 /// reasons (visibility above, scrub resolution below), so the floor stays at

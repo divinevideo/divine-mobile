@@ -103,8 +103,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
       VideoEditorConstants.maxDuration.inMilliseconds / 1000.0;
 
   /// Seconds of the sound the video plays at its longest: the sound's
-  /// (average) speed times the maximum video duration. The selection spans
-  /// this much audio.
+  /// (average) speed times the maximum video duration. The loop is at most
+  /// this long, and this long unless [canChangeLength].
   double get selectionSecs => _maxDurationSecs * _sound.averageSpeed;
 
   /// Seconds of the sound the user set the loop to: what they chose, or
