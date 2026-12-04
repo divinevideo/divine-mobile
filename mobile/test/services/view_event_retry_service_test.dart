@@ -796,7 +796,8 @@ void main() {
       expect(await dao.getById('exhausted'), isNull);
     });
 
-    test('counts a clip under a second as a second long', () async {
+    test('derives a legacy row from watch time, counting a clip under a '
+        'second as a second long', () async {
       // By clip length, 5 s of a 67 ms clip would be 74.6 loops, far past the
       // relay's bound of one loop per watched second.
       await dao.enqueue(

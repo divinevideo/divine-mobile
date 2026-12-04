@@ -110,7 +110,8 @@ class _DivineVideoMetricsTrackerState
   DateTime? _playIntervalStartedAt;
   bool _isPlaying = false;
 
-  /// The viewer can keep watching after their session stops adding loops.
+  /// Most loops one viewing session credits. Watch time past the cap is
+  /// still reported, with zero loops.
   static const _maxCreditedLoops = 3.0;
 
   /// Cumulative watch time / completed-pass wraps for the session, and the
@@ -120,7 +121,6 @@ class _DivineVideoMetricsTrackerState
   /// accumulated after the interruption is lost.
   Duration _watchTotal = Duration.zero;
   Duration _productWatchRecorded = Duration.zero;
-
   int _productLoopsRecorded = 0;
   String? _productPlaybackSessionId;
 
@@ -130,6 +130,8 @@ class _DivineVideoMetricsTrackerState
   /// second *per interruption* and drop sub-second segments entirely.
   int _watchSecondsReported = 0;
   double _wrapsTotal = 0;
+
+  /// Highest loop credit granted this session, at most [_maxCreditedLoops].
   double _creditedLoops = 0;
 
   /// Cumulative loops already reported in an end segment, and the rounded
@@ -195,8 +197,9 @@ class _DivineVideoMetricsTrackerState
       _canReport = !widget.fromMessage;
       _resetTracking();
     } else {
-      // Covering the current clip flushes its watch segment and retains
-      // the session. Leaving the clip ends it even if already covered.
+      // Any stop in tracking flushes the segment. Covering the clip keeps the
+      // session (#7243); leaving it ends the session even while covered, so a
+      // return counts a fresh view and loop budget (#7231).
       if (becameInactive) {
         _flushSegment(
           widget.video,
@@ -304,8 +307,9 @@ class _DivineVideoMetricsTrackerState
 
     // Count completed loops via position wrap-around. Only meaningful once a
     // session has started; a stale pre-session position must not fabricate
-    // one. Once reports spend the full budget, a refreshed server total
-    // may already include it, even if we never observed the wraps locally.
+    // one. Stop at the cap: the session credits no more, and a refreshed
+    // server total already includes loops that reports credited from watch
+    // time.
     if (state.isPlaying &&
         _hasStartedPlayback &&
         _loopsFlushed < _maxCreditedLoops &&
@@ -582,10 +586,11 @@ class _DivineVideoMetricsTrackerState
     });
   }
 
-  /// Loops for the whole session so far: counted wrap-arounds, or the
-  /// watch-time ratio when that is larger, so a wrap missed across a flush
-  /// seam does not lose the pass. The ratio divides by at least
-  /// [minimumLoopDuration]. Both measures share the session's three-loop cap.
+  /// Loops credited to the session so far, at most [_maxCreditedLoops]:
+  /// counted wrap-arounds, or the watch-time ratio when that is larger, so a
+  /// wrap missed across a flush seam does not lose the pass. The ratio
+  /// divides by at least [minimumLoopDuration]. The result never decreases
+  /// and is kept in [_creditedLoops].
   double _cumulativeLoops(Duration? totalDuration) {
     var loops = _wrapsTotal;
     if (totalDuration != null && totalDuration > Duration.zero) {
@@ -595,8 +600,8 @@ class _DivineVideoMetricsTrackerState
       );
       if (ratio > loops) loops = ratio;
     }
-    // A corrected duration can lower the estimate, but cannot return loop
-    // credit already granted earlier in this session.
+    // A corrected duration can lower the estimate; credit already granted
+    // this session stays.
     return _creditedLoops = math.max(
       _creditedLoops,
       math.min(loops, _maxCreditedLoops),

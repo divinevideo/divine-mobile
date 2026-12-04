@@ -1447,7 +1447,8 @@ void main() {
 
       final end = _viewEndEvents(analyticsService).single;
       expect(end.watchDuration, const Duration(seconds: 5));
-      // Watch time over clip length would be 5 s / 67 ms = 74.6 loops.
+      // 5 s / 67 ms would be 74.6 loops, and the one-second floor still
+      // allows 5; the cap holds it at 3.
       expect(end.loopCount, 3.0);
       expect(seenVideosService.records.single.loopCount, 3);
       expect(analyticsService.playbackSessions.single.loopCount, 3);
@@ -1718,7 +1719,7 @@ void main() {
       final starts = analyticsService.events.where(
         (event) => event.eventType == 'view_start',
       );
-      expect(starts.length, 2);
+      expect(starts, hasLength(2));
       expect(_viewEndEvents(analyticsService).last.loopCount, 1.0);
       await controller.close();
     });

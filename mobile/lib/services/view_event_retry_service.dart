@@ -203,9 +203,10 @@ class ViewEventRetryService {
     }
   }
 
+  /// The row's stored credit, where zero is real once the session hits its
+  /// cap. A row queued before credit was stored holds only a rounded count,
+  /// so its loops are derived from watch time as they were then.
   double? _loopCredit(PendingViewEvent row) {
-    // Exact credit may be zero after the session reaches its cap. Older
-    // rows only stored a rounded count, so retain their original estimate.
     final credited = row.creditedLoops;
     if (credited != null) return credited;
 

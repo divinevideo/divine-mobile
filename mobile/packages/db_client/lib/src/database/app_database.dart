@@ -856,9 +856,9 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// Adds newer columns, or drops them again from a database
-  /// opened at an earlier [version] (only a migration test does); see
-  /// [_withholdV31Columns].
+  /// Adds each column below from its schema version on, or drops it again
+  /// from a database opened at an earlier [version] (only a migration test
+  /// does); see [_withholdV31Columns].
   Future<void> _migrateVersionedColumns(int version) async {
     const columns = [
       (37, 'direct_messages', 'recipient_accepted_environment', 'TEXT NULL'),
