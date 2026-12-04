@@ -1209,7 +1209,7 @@ void main() {
         expect(previewPubkeys(tester), equals([blocked, kept]));
 
         await blocklist.blockUser(blocked);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(previewPubkeys(tester), equals([kept]));
       });
