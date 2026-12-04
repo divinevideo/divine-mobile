@@ -79,14 +79,20 @@ void main() {
       GlobalKey? canvasBodyKey,
       Widget canvas = const SizedBox.shrink(),
       bool disableAnimations = false,
+      double width = 400,
+      TextScaler textScaler = TextScaler.noScaling,
     }) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(disableAnimations: disableAnimations),
+          data:
+              MediaQuery.of(
+                context,
+              ).copyWith(
+                disableAnimations: disableAnimations,
+                textScaler: textScaler,
+              ),
           child: child!,
         ),
         home: Scaffold(
@@ -117,10 +123,10 @@ void main() {
               child: Stack(
                 children: [
                   canvas,
-                  const SizedBox(
-                    width: 400,
+                  SizedBox(
+                    width: width,
                     height: 600,
-                    child: VideoEditorDrawOverlayControls(),
+                    child: const VideoEditorDrawOverlayControls(),
                   ),
                 ],
               ),
@@ -449,6 +455,38 @@ void main() {
         expect(settings.right, 400 - 16);
         expect(frameBar.bottom, 600 - 12);
         expect(frameBar.center.dx, 200);
+      });
+
+      testWidgets('keeps the settings clear of the next frame arrow on a '
+          'narrow preview', (tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(frameMode: true));
+        await tester.pumpWidget(buildWidget(width: 280));
+
+        final settings = tester.getRect(
+          find.byType(VideoEditorDrawFrameSettingsButton),
+        );
+        final frameBar = tester.getRect(find.byType(VideoEditorDrawFrameBar));
+        expect(frameBar.right, lessThanOrEqualTo(settings.left));
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('keeps the next frame arrow on a narrow preview at a large '
+          'text size', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(frameMode: true));
+        await tester.pumpWidget(
+          buildWidget(width: 320, textScaler: const TextScaler.linear(3)),
+        );
+
+        final next = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorDrawNextFrameSemanticLabel),
+        );
+        expect(next.right, lessThanOrEqualTo(320));
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('keeps the brush size slider clear of the bottom bar', (

@@ -37,6 +37,9 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
   /// The gap between the frame controls and the bottom bar below them.
   static const double _gap = 12;
 
+  /// The width of the small [VideoEditorDrawFrameSettingsButton].
+  static const double _settingsButtonWidth = 48;
+
   @override
   Widget build(BuildContext context) {
     final isCensorMode = context.select(
@@ -61,15 +64,24 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
           const Align(
             alignment: .bottomCenter,
             child: Padding(
-              padding: .only(bottom: _gap),
-              child: VideoEditorDrawFrameBar(),
-            ),
-          ),
-          const Align(
-            alignment: .bottomRight,
-            child: Padding(
-              padding: .only(right: 16, bottom: _gap),
-              child: VideoEditorDrawFrameSettingsButton(),
+              padding: .only(left: 16, right: 16, bottom: _gap),
+              // One row, so a narrow preview squeezes the frame bar instead of
+              // stacking the gear over its next arrow. The leading slot as wide
+              // as the gear keeps the bar centered.
+              child: Row(
+                spacing: 8,
+                crossAxisAlignment: .end,
+                children: [
+                  SizedBox(width: _settingsButtonWidth),
+                  Expanded(
+                    child: Center(
+                      heightFactor: 1,
+                      child: VideoEditorDrawFrameBar(),
+                    ),
+                  ),
+                  VideoEditorDrawFrameSettingsButton(),
+                ],
+              ),
             ),
           ),
         ],

@@ -70,19 +70,27 @@ class VideoEditorDrawFrameBar extends StatelessWidget {
                 ? () => step(forward: false)
                 : null,
           ),
-          Semantics(
-            label: l10n.videoEditorDrawFrameIndicatorSemanticLabel(
-              current,
-              total,
-            ),
-            liveRegion: true,
-            excludeSemantics: true,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 88),
-              child: Text(
-                l10n.videoEditorDrawFrameIndicator(current, total),
-                textAlign: .center,
-                style: VineTheme.labelLargeFont(color: VineTheme.whiteText),
+          Flexible(
+            child: Semantics(
+              label: l10n.videoEditorDrawFrameIndicatorSemanticLabel(
+                current,
+                total,
+              ),
+              liveRegion: true,
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 88),
+                // Shrinks rather than pushing the next arrow out of a narrow
+                // preview at a large text size.
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(
+                    l10n.videoEditorDrawFrameIndicator(current, total),
+                    textAlign: .center,
+                    maxLines: 1,
+                    style: VineTheme.labelLargeFont(color: VineTheme.whiteText),
+                  ),
+                ),
               ),
             ),
           ),
