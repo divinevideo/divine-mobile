@@ -149,7 +149,7 @@ void main() {
         equals(const [
           Duration.zero,
           Duration(seconds: 4),
-          Duration(milliseconds: 10300),
+          Duration(seconds: 10),
         ]),
       );
     });
@@ -200,10 +200,10 @@ void main() {
           ),
           VideoSeriesPartWindow(
             start: Duration(seconds: 4),
-            end: Duration(milliseconds: 10300),
+            end: Duration(seconds: 10),
           ),
           VideoSeriesPartWindow(
-            start: Duration(milliseconds: 10300),
+            start: Duration(seconds: 10),
             end: Duration(seconds: 15),
           ),
         ]),
