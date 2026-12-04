@@ -1,5 +1,5 @@
-// ABOUTME: Pins the displayed follower count to the authoritative REST value
-// ABOUTME: minus locally hidden rows, with no relay-list-length floor (#8197).
+// ABOUTME: Pins follower visibility: an unblocked follower shows again, and the
+// ABOUTME: count is the REST value minus hidden rows, with no list floor (#8197).
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
