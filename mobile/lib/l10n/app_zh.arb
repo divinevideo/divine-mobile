@@ -70,7 +70,7 @@
   "seriesSheetSeriesPage": "系列页面",
   "seriesSheetPlaying": "正在播放",
   "seriesStripShowAllEpisodes": "显示全部剧集",
-  "seriesStartNudgeMessage": "从第 {episode} 集开始看？",
+  "seriesStartNudgeMessage": "直接从第 {episode} 集看？",
   "seriesStartNudgeAction": "从第 {first} 集开始",
   "seriesStripNotifyNextEpisode": "第 {episode} 集上线时通知我",
   "seriesShelfTitle": "系列",

@@ -189,14 +189,6 @@ class ProfilePooledFullscreenVideoFeedArgs {
   final VideoTileOrigin? tileOrigin;
 }
 
-/// Fullscreen video feed screen using FeedVideos.
-///
-/// This screen is pushed outside the shell route so it doesn't show
-/// the bottom navigation bar. It provides a fullscreen video viewing
-/// experience with swipe up/down navigation.
-///
-/// Uses [FullscreenFeedBloc] for state management, receiving videos from
-/// the source via a stream and delegating pagination back to the source.
 /// What the player tells a [FullscreenFeedBottomBarBuilder].
 class FullscreenFeedBottomBarState {
   /// Creates a [FullscreenFeedBottomBarState].
@@ -212,7 +204,8 @@ class FullscreenFeedBottomBarState {
   /// The index in [videos] of the video playing.
   final int currentIndex;
 
-  /// Moves the player to the video at an index in [videos].
+  /// Moves the player to the video at an index in [videos], as a move the
+  /// viewer made.
   final ValueChanged<int> jumpTo;
 }
 
@@ -222,6 +215,14 @@ typedef FullscreenFeedBottomBarBuilder = Widget Function(
   FullscreenFeedBottomBarState player,
 );
 
+/// Fullscreen video feed screen using FeedVideos.
+///
+/// This screen is pushed outside the shell route so it doesn't show
+/// the bottom navigation bar. It provides a fullscreen video viewing
+/// experience with swipe up/down navigation.
+///
+/// Uses [FullscreenFeedBloc] for state management, receiving videos from
+/// the source via a stream and delegating pagination back to the source.
 class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// Route name for this screen.
   static const routeName = 'pooled-video-feed';

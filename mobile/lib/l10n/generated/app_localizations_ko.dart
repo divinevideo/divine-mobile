@@ -2133,7 +2133,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String seriesStartNudgeMessage(String episode) {
-    return '$episode화부터 볼까요?';
+    return '$episode화부터 보는 거예요?';
   }
 
   @override

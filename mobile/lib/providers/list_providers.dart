@@ -276,7 +276,7 @@ Future<UserList?> publicPeopleList(
 /// one request.
 ///
 /// For a series it reads only the episodes
-/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// ([CuratedList.seriesEpisodes]), so another entry on it never
 /// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —

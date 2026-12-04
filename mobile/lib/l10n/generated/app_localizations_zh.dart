@@ -2136,7 +2136,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String seriesStartNudgeMessage(String episode) {
-    return '从第 $episode 集开始看？';
+    return '直接从第 $episode 集看？';
   }
 
   @override

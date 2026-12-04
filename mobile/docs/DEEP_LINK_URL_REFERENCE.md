@@ -306,11 +306,14 @@ https://divine.video/series/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 **Mobile Behavior**:
 - Navigates to `/series/{pubkey}` with the creator as lowercase hex
+- While the `seriesPlayer` flag is off, lands on the creator's profile
+  instead
 
-**Release coordination:** the `divine://` form works on its own. The https
-link opens the app only once the deployed web AASA association claims
-`/series/*`, and needs a web page for the same address as its browser
-fallback.
+**Release coordination:** the `divine://` form works on its own. On Android
+the https link opens the app through the manifest's App Links claim on
+`/series/*`. On iOS it opens the app only once the deployed web AASA
+association claims `/series/*`. On both it needs a web page for the same
+address as its browser fallback.
 
 ## URL Patterns Summary
 
