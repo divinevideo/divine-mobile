@@ -295,6 +295,14 @@ void main() {
           isNull,
         );
       });
+
+      test('returns null for a custom-scheme series link with a non-key '
+          'creator', () {
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///series/not-a-pubkey')),
+          isNull,
+        );
+      });
     });
 
     group('hashtag', () {

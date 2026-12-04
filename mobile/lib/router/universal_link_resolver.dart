@@ -137,9 +137,11 @@ String? customSchemeToRouterPath(Uri uri) {
   final mapped = deepLinkRouterPath(
     DeepLinkService.parseDeepLink(canonical.toString()),
   );
-  // Challenge routes require a fully validated naddr even in test builds.
-  // Do not send malformed or unrelated addressable kinds to the raw fallback.
-  if (segments.first == 'challenges') return mapped;
+  // Challenge and series routes require a validated identifier; do not send
+  // malformed or unrelated links to the raw fallback.
+  if (segments.first == 'challenges' || segments.first == 'series') {
+    return mapped;
+  }
   if (mapped != null) return mapped;
   return canonical.hasQuery
       ? '${canonical.path}?${canonical.query}'
