@@ -710,11 +710,19 @@ void main() {
                 as Map<String, dynamic>;
         final committed =
             meta[VideoEditorConstants.clipsStateHistoryKey] as List<dynamic>;
+        final committedTrimEnds = committed
+            .map((c) => (c as Map<String, dynamic>)['trimEndMs'])
+            .toList();
+        expect(committedTrimEnds, hasLength(2));
         expect(
-          committed.map((c) => (c as Map<String, dynamic>)['trimEnd']),
-          fitted.map((clip) => clip.toJson()['trimEnd']),
+          committedTrimEnds,
+          fitted.map((clip) => clip.toJson()['trimEndMs']).toList(),
         );
-        expect(fitted.first.trimEnd, greaterThan(Duration.zero));
+        // The original, untrimmed clips would commit no trims at all.
+        expect(
+          committedTrimEnds,
+          isNot(clips.map((clip) => clip.toJson()['trimEndMs']).toList()),
+        );
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.text(l10n.videoEditorClipsFitToSound), findsOneWidget);
       });
