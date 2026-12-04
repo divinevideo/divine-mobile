@@ -159,39 +159,47 @@ void main() {
         await pumpLayout(
           tester,
           window: const Size(402, 874),
-          header: const SizedBox(key: _headerKey, height: 80),
           pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
           details: const [SizedBox(key: _detailsKey, height: 2000)],
         );
-        expect(rectOf(tester, _pinnedKey).top, equals(80));
 
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
         await tester.pump();
 
         expect(rectOf(tester, _pinnedKey).top, equals(0));
-        expect(find.byKey(_headerKey), findsNothing);
+        expect(
+          rectOf(tester, _previewKey).bottom,
+          lessThan(rectOf(tester, _pinnedKey).top),
+        );
         expect(
           rectOf(tester, _detailsKey).top,
           lessThan(rectOf(tester, _pinnedKey).bottom),
         );
       });
 
-      testWidgets('keeps the pinned header at the top while the details '
-          'scroll in a wide landscape window', (tester) async {
+      testWidgets('keeps the pinned header above the details beside the '
+          'preview pane in a wide landscape window', (tester) async {
         await pumpLayout(
           tester,
           window: const Size(1194, 834),
-          header: const SizedBox(key: _headerKey, height: 80),
           pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
           details: const [SizedBox(key: _detailsKey, height: 2000)],
+        );
+        final pinned = rectOf(tester, _pinnedKey);
+        expect(pinned.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
+        expect(
+          pinned.bottom,
+          lessThanOrEqualTo(rectOf(tester, _detailsKey).top),
         );
 
         await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
         await tester.pump();
 
-        final pinned = rectOf(tester, _pinnedKey);
-        expect(pinned.top, equals(0));
-        expect(pinned.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
+        expect(rectOf(tester, _pinnedKey).top, equals(0));
+        expect(
+          rectOf(tester, _detailsKey).top,
+          lessThan(rectOf(tester, _pinnedKey).bottom),
+        );
       });
 
       testWidgets('ends at a status bar column', (tester) async {
