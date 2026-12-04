@@ -1806,10 +1806,14 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               onVoteStarted: widget.onSuppressAutoAdvance,
                             ),
                           ),
-                        if (widget.controller != null && widget.isActive)
+                        // Kept while inactive too: inserting it on activation,
+                        // with the reactions inserted below the paused
+                        // overlay, would cost that overlay its state.
+                        if (widget.controller != null)
                           PlaybackProgressReporter(
                             videoId: video.id,
                             controller: widget.controller!,
+                            active: widget.isActive,
                           ),
                         if (widget.controller != null)
                           // The paused play indicator is chrome too — it

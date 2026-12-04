@@ -34,12 +34,17 @@ class PlaybackProgressScope extends InheritedWidget {
 }
 
 /// Reports how far [controller] has played [videoId] to the nearest
-/// [PlaybackProgressScope]. Draws nothing, and does nothing without a scope.
+/// [PlaybackProgressScope] while [active]. Draws nothing, and does nothing
+/// without a scope.
+///
+/// A feed page keeps one whether or not it plays and switches [active], so
+/// the page's other children keep their places in its stack.
 class PlaybackProgressReporter extends StatefulWidget {
   /// Creates a [PlaybackProgressReporter].
   const PlaybackProgressReporter({
     required this.videoId,
     required this.controller,
+    this.active = true,
     super.key,
   });
 
@@ -48,6 +53,9 @@ class PlaybackProgressReporter extends StatefulWidget {
 
   /// The player whose position is reported.
   final DivineVideoPlayerController controller;
+
+  /// Whether to report: only the page playing does.
+  final bool active;
 
   @override
   State<PlaybackProgressReporter> createState() =>
@@ -71,7 +79,8 @@ class _PlaybackProgressReporterState extends State<PlaybackProgressReporter> {
   void didUpdateWidget(PlaybackProgressReporter oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller ||
-        oldWidget.videoId != widget.videoId) {
+        oldWidget.videoId != widget.videoId ||
+        oldWidget.active != widget.active) {
       _listen();
     }
   }
@@ -79,11 +88,11 @@ class _PlaybackProgressReporterState extends State<PlaybackProgressReporter> {
   void _listen() {
     unawaited(_states?.cancel());
     _states = null;
-    if (_progress == null) return;
+    if (_progress == null || !widget.active) return;
     // The first report waits for the frame to end: the listeners rebuild,
     // and this runs while the tree is building.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _report(widget.controller.state);
+      if (mounted && widget.active) _report(widget.controller.state);
     });
     _states = widget.controller.stateStream.listen(_report);
   }

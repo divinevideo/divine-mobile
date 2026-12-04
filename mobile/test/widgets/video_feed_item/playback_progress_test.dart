@@ -36,12 +36,13 @@ void main() {
       progress.dispose();
     });
 
-    Widget buildSubject({String videoId = 'episode-4'}) =>
+    Widget buildSubject({String videoId = 'episode-4', bool active = true}) =>
         PlaybackProgressScope(
           progress: progress,
           child: PlaybackProgressReporter(
             videoId: videoId,
             controller: controller,
+            active: active,
           ),
         );
 
@@ -84,6 +85,29 @@ void main() {
       await tester.pumpWidget(
         PlaybackProgressScope(progress: progress, child: const SizedBox()),
       );
+
+      states.add(_at(6));
+      await tester.pump();
+
+      expect(progress.value, equals((videoId: 'episode-4', fraction: 0.5)));
+    });
+
+    testWidgets('reports nothing until its page plays', (tester) async {
+      await tester.pumpWidget(buildSubject(active: false));
+      states.add(_at(6));
+      await tester.pump();
+      expect(progress.value, isNull);
+
+      await tester.pumpWidget(buildSubject());
+
+      expect(progress.value, equals((videoId: 'episode-4', fraction: 0.5)));
+    });
+
+    testWidgets('stops reporting once its page no longer plays', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpWidget(buildSubject(active: false));
 
       states.add(_at(6));
       await tester.pump();
