@@ -10224,6 +10224,26 @@
   "videoEditorAudioNoSoundsAvailableSubtitle": "Sounds will appear here when creators share audio",
   "videoEditorAudioFailedToLoadTitle": "Failed to load sounds",
   "videoEditorAudioSegmentInstruction": "Select the audio segment for your video",
+  "videoEditorAudioSnapToBeat": "Snap to beat",
+  "@videoEditorAudioSnapToBeat": {
+    "description": "Switch under the waveform of the audio timing screen. While on, dragging the start of the music loop snaps it onto the hits of the song, and dragging its length snaps it to whole beats, so the loop repeats without stumbling."
+  },
+  "videoEditorAudioLoopLengthBeats": "{seconds} s · {count, plural, =1{1 beat} other{{count} beats}}",
+  "@videoEditorAudioLoopLengthBeats": {
+    "description": "How long the chosen music loop is, shown under the 'Snap to beat' switch when the loop is a whole number of beats, for example '3.75 s · 8 beats'. {seconds} is already formatted for the locale with one or two decimals; {count} is how many beats long the loop is, from 1 to about 21.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoEditorAudioLoopLengthSemanticLabel": "Loop length",
+  "@videoEditorAudioLoopLengthSemanticLabel": {
+    "description": "Screen-reader label of the handle at the right edge of the selected music on the audio timing screen. Dragging it makes the music loop longer or shorter."
+  },
   "videoEditorAudioCategoryCommunity": "Community",
   "videoEditorAudioCategoryMySounds": "My Sounds",
   "videoEditorAudioCategorySongs": "Songs",

@@ -12160,6 +12160,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorAudioSegmentInstruction => 'ለቪዲዮዎ የድምጽ ክፍሉን ይምረጡ';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'ከምቱ ጋር አሰልፍ';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ምቶች',
+      one: '$count ምት',
+    );
+    return '$seconds ሰ · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'የሉፕ ርዝመት';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'ማህበረሰብ';
 
   @override

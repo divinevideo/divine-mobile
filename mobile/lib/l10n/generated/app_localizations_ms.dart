@@ -12446,6 +12446,22 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pilih segmen audio untuk video anda';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Lekat pada rentak';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rentak',
+    );
+    return '$seconds saat · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Panjang gelung';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Komuniti';
 
   @override

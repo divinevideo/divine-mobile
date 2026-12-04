@@ -118,4 +118,174 @@ void main() {
       expect(detectBeats(tone, sampleRate: testSampleRate), isEmpty);
     });
   });
+
+  group('analyzeOnsets', () {
+    test('finds the hits detectBeats finds, and how strongly each 5 ms frame '
+        'rises, strongest at a kick', () {
+      final samples = silentAudio(const Duration(seconds: 3));
+      final kicks = [_ms(500), _ms(1500), _ms(2500)];
+      for (final kick in kicks) {
+        addKick(samples, kick);
+      }
+
+      final onsets = analyzeOnsets(samples, sampleRate: testSampleRate);
+
+      expect(
+        onsets.hits,
+        equals(detectBeats(samples, sampleRate: testSampleRate)),
+      );
+      expect(onsets.frameSeconds, closeTo(0.005, 1e-9));
+      expect(onsets.strength, hasLength(600));
+      var strongest = 0;
+      for (var i = 1; i < onsets.strength.length; i++) {
+        if (onsets.strength[i] > onsets.strength[strongest]) strongest = i;
+      }
+      final at = _ms(strongest * 5);
+      expect(
+        kicks.any((kick) => (kick - at).abs() <= _ms(25)),
+        isTrue,
+        reason: 'strongest rise at $at',
+      );
+    });
+
+    test('reads nothing in silence or below 800 samples a second', () {
+      final drums = silentAudio(const Duration(seconds: 2));
+      addKick(drums, _ms(500));
+
+      expect(
+        analyzeOnsets(
+          silentAudio(const Duration(seconds: 2)),
+          sampleRate: testSampleRate,
+        ),
+        same(OnsetAnalysis.none),
+      );
+      expect(
+        analyzeOnsets(drums, sampleRate: 400),
+        same(OnsetAnalysis.none),
+      );
+    });
+  });
+
+  group('estimateTempo', () {
+    for (final bpm in [90, 120, 128, 150]) {
+      test('reads a drum loop at $bpm beats a minute to within a '
+          'millisecond, as a steady beat', () {
+        final tempo = estimateTempo(_evidenceOf(_drumLoop(bpm)));
+
+        expect(tempo, isNotNull);
+        expect(tempo!.isSteady, isTrue);
+        expect(tempo.beatsPerMinute, closeTo(bpm, 0.1));
+        expect(
+          (tempo.beat - _beatOf(bpm)).abs(),
+          lessThanOrEqualTo(_ms(1)),
+        );
+      });
+    }
+
+    test('reads the kicks, not the hi-hats between them, as the beat', () {
+      final tempo = estimateTempo(_evidenceOf(_drumLoop(90, hiHats: true)));
+
+      expect(tempo?.beatsPerMinute, closeTo(90, 0.1));
+    });
+
+    test('reads the same beat from a loop read in two halves as from it '
+        'whole', () {
+      final loop = _drumLoop(128);
+      final half = loop.length ~/ 2;
+
+      final whole = estimateTempo(_evidenceOf(loop))!;
+      final halves = estimateTempo(
+        _evidenceOf(Float32List.sublistView(loop, 0, half)) +
+            _evidenceOf(Float32List.sublistView(loop, half)),
+      )!;
+
+      expect(halves.isSteady, isTrue);
+      expect((halves.beat - whole.beat).abs(), lessThanOrEqualTo(_ms(1)));
+    });
+
+    test('reads a beat from pieces together that none holds alone', () {
+      final loop = _drumLoop(120, seconds: 3);
+      final third = loop.length ~/ 3;
+      final pieces = [
+        for (var i = 0; i < 3; i++)
+          _evidenceOf(
+            Float32List.sublistView(loop, i * third, (i + 1) * third),
+          ),
+      ];
+
+      expect(pieces.map(estimateTempo), everyElement(isNull));
+      expect(
+        estimateTempo(pieces[0] + pieces[1] + pieces[2])?.beatsPerMinute,
+        closeTo(120, 0.5),
+      );
+    });
+
+    test('adds nothing for a stretch with no frames', () {
+      final loop = _evidenceOf(_drumLoop(120));
+      final empty = TempoEvidence.of(Float32List(0), frameSeconds: 0.005);
+
+      expect(estimateTempo(empty + loop), equals(estimateTempo(loop)));
+      expect(estimateTempo(loop + empty), equals(estimateTempo(loop)));
+    });
+
+    test('finds no steady beat in words spoken at uneven gaps', () {
+      final random = math.Random(7);
+      final samples = silentAudio(const Duration(seconds: 20));
+      for (
+        var at = _ms(200);
+        at < _ms(19000);
+        at += _ms(350 + random.nextInt(700))
+      ) {
+        addWord(samples, at, _ms(120 + random.nextInt(200)));
+      }
+
+      final tempo = estimateTempo(_evidenceOf(samples));
+
+      expect(tempo?.isSteady ?? false, isFalse);
+    });
+
+    test('finds no beat in silence or a single bang', () {
+      final bang = silentAudio(const Duration(seconds: 6));
+      addKick(bang, _ms(1000));
+
+      expect(
+        estimateTempo(
+          TempoEvidence.of(Float32List(0), frameSeconds: 0.005),
+        ),
+        isNull,
+      );
+      expect(estimateTempo(_evidenceOf(bang)), isNull);
+    });
+
+    test('finds no beat in a stretch too short to hold four of them', () {
+      expect(
+        estimateTempo(_evidenceOf(_drumLoop(120, seconds: 1))),
+        isNull,
+      );
+      expect(
+        estimateTempo(_evidenceOf(_drumLoop(120, seconds: 3))),
+        isNotNull,
+      );
+    });
+  });
+}
+
+Duration _beatOf(int bpm) => Duration(microseconds: 60000000 ~/ bpm);
+
+/// A drum loop of [seconds] at [bpm], a kick on every beat and, with
+/// [hiHats], a hi-hat between.
+Float32List _drumLoop(int bpm, {int seconds = 20, bool hiHats = false}) {
+  final beat = _beatOf(bpm);
+  final length = Duration(seconds: seconds);
+  final samples = silentAudio(length);
+  for (var at = _ms(250); at < length; at += beat) {
+    addKick(samples, at);
+    if (hiHats) addHiHat(samples, at + beat ~/ 2);
+  }
+  return samples;
+}
+
+TempoEvidence _evidenceOf(Float32List samples) {
+  final onsets = analyzeOnsets(samples, sampleRate: testSampleRate);
+  return TempoEvidence.of(onsets.strength, frameSeconds: onsets.frameSeconds);
 }

@@ -104,6 +104,15 @@ class AudioClipPlayer {
     await _audioPlayer.stop();
   }
 
+  /// Plays the clip over and over when [looping], straight from its end
+  /// into its start, or once otherwise.
+  ///
+  /// The player closes the loop itself, so there is no gap where it would
+  /// otherwise stop, report completion and be started again.
+  Future<void> setLooping({required bool looping}) async {
+    await _audioPlayer.setLoopMode(looping ? LoopMode.one : LoopMode.off);
+  }
+
   /// Seeks to the given [position] within the current clip.
   Future<void> seek(Duration position) async {
     await _audioPlayer.seek(position);

@@ -12388,6 +12388,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn đoạn âm thanh cho video của bạn';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Bám theo nhịp';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nhịp',
+    );
+    return '$seconds giây · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Độ dài vòng lặp';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Cộng đồng';
 
   @override

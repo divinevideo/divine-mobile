@@ -12685,6 +12685,24 @@ class AppLocalizationsRo extends AppLocalizations {
       'Alege segmentul audio pentru videoclipul tău';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Aliniază pe ritm';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de bătăi',
+      few: '$count bătăi',
+      one: '1 bătaie',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Durata buclei';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Comunitate';
 
   @override

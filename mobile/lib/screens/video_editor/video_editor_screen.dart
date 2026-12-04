@@ -1336,6 +1336,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     var result = await AudioSelectionBottomSheet.show(
       context,
       videoSoundMatch: _videoSoundMatchCubit,
+      enableLoopLength: true,
     );
     if (!mounted || result == null) return;
 
@@ -1348,14 +1349,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final editor = _editorKey.currentState;
     if (editor == null) return;
 
-    final audioDuration = Duration(milliseconds: (durationSecs * 1000).toInt());
-    final clipDuration = _clipEditorBloc.state.totalDuration;
-    const maxDuration = VideoEditorConstants.maxDuration;
-    final endTime = [
-      audioDuration,
-      clipDuration,
-      maxDuration,
-    ].reduce((a, b) => a < b ? a : b);
+    final endTime = appendedSoundEndTime(
+      sound: result,
+      audioDuration: Duration(milliseconds: (durationSecs * 1000).toInt()),
+      clipDuration: _clipEditorBloc.state.totalDuration,
+    );
 
     result = result.copyWith(
       id: '${result.id}-${DateTime.now().millisecondsSinceEpoch}',

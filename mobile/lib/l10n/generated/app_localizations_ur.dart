@@ -12442,6 +12442,23 @@ class AppLocalizationsUr extends AppLocalizations {
       'اپنی ویڈیو کے لیے آڈیو حصہ منتخب کریں';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'بیٹ کے ساتھ جوڑیں';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count بیٹس',
+      one: '1 بیٹ',
+    );
+    return '$seconds سیکنڈ · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'لوپ کی لمبائی';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'کمیونٹی';
 
   @override

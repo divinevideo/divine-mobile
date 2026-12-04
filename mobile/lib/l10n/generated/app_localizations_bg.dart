@@ -12549,6 +12549,23 @@ class AppLocalizationsBg extends AppLocalizations {
       'Избери аудио сегмента за видеото си';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Подравняване по ритъма';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count удара',
+      one: '1 удар',
+    );
+    return '$seconds с · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Дължина на цикъла';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Общност';
 
   @override

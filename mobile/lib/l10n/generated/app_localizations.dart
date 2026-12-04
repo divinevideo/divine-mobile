@@ -21237,6 +21237,24 @@ abstract class AppLocalizations {
   /// **'Select the audio segment for your video'**
   String get videoEditorAudioSegmentInstruction;
 
+  /// Switch under the waveform of the audio timing screen. While on, dragging the start of the music loop snaps it onto the hits of the song, and dragging its length snaps it to whole beats, so the loop repeats without stumbling.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap to beat'**
+  String get videoEditorAudioSnapToBeat;
+
+  /// How long the chosen music loop is, shown under the 'Snap to beat' switch when the loop is a whole number of beats, for example '3.75 s · 8 beats'. {seconds} is already formatted for the locale with one or two decimals; {count} is how many beats long the loop is, from 1 to about 21.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s · {count, plural, =1{1 beat} other{{count} beats}}'**
+  String videoEditorAudioLoopLengthBeats(String seconds, int count);
+
+  /// Screen-reader label of the handle at the right edge of the selected music on the audio timing screen. Dragging it makes the music loop longer or shorter.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop length'**
+  String get videoEditorAudioLoopLengthSemanticLabel;
+
   /// No description provided for @videoEditorAudioCategoryCommunity.
   ///
   /// In en, this message translates to:

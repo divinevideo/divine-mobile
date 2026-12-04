@@ -12443,6 +12443,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorAudioSegmentInstruction => 'حدّد مقطع الصوت لفيديوك';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'المحاذاة مع الإيقاع';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نبضة',
+      many: '$count نبضة',
+      few: '$count نبضات',
+      two: 'نبضتان',
+      one: 'نبضة واحدة',
+      zero: 'بلا نبضات',
+    );
+    return '$seconds ث · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'طول الحلقة';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'المجتمع';
 
   @override

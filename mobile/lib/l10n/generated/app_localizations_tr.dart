@@ -12352,6 +12352,23 @@ class AppLocalizationsTr extends AppLocalizations {
       'Videon için ses bölümünü seç';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Ritme yapıştır';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vuruş',
+      one: '$count vuruş',
+    );
+    return '$seconds sn · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Döngü uzunluğu';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Topluluk';
 
   @override

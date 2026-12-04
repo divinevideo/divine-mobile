@@ -1,8 +1,9 @@
-// ABOUTME: Cubit for managing audio timing/offset selection in the video editor.
-// ABOUTME: Handles audio playback, clipping, and offset normalization.
+// ABOUTME: Cubit for the music loop picked from a sound in the video editor:
+// ABOUTME: its start and length, snapped to the beat, and its looped preview.
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -10,7 +11,11 @@ import 'package:models/models.dart' show AudioEvent, AudioSourceKind;
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
+import 'package:openvine/models/video_editor/sound_rhythm.dart';
+import 'package:openvine/services/video_editor/sound_rhythm_service.dart';
+import 'package:openvine/utils/beat_snapping.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -19,9 +24,11 @@ part 'audio_timing_state.dart';
 /// Cubit for managing audio timing state and playback in the video editor.
 ///
 /// Handles:
-/// - Audio playback with clipped source (looped)
+/// - Audio playback of the selected loop, looped without a gap
 /// - Start offset normalization (0.0-1.0 range)
-/// - Audio clipping calculation based on offset
+/// - The loop's length, when [canChangeLength]
+/// - Snapping the start onto the sound's hits and the length onto whole
+///   beats, while the user moves them and [AudioTimingState.snapToBeat] is on
 /// - Pause/resume during drag interactions
 ///
 /// The fling physics animation remains in the widget layer since it
@@ -34,21 +41,49 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// An optional [clipPlayer] can be injected for testing.
   /// An optional [proVideoEditor] can be injected for testing; defaults to
   /// [ProVideoEditor.instance].
+  /// The beat of the sound is read with [rhythmService]; without one the
+  /// selection never snaps. Whether it snaps, off until the user turns it
+  /// on, is remembered in [sharedPreferences]. [canChangeLength] lets the loop be shorter than
+  /// the longest video.
   AudioTimingCubit({
     required AudioEvent sound,
     AudioClipPlayer? clipPlayer,
     ProVideoEditor? proVideoEditor,
+    SoundRhythmService? rhythmService,
+    SharedPreferences? sharedPreferences,
+    this.canChangeLength = false,
   }) : _sound = sound,
        _clipPlayer = clipPlayer ?? AudioClipPlayer(),
        _proVideoEditor = proVideoEditor ?? ProVideoEditor.instance,
-       super(const AudioTimingState());
+       _rhythmService = rhythmService,
+       _prefs = sharedPreferences,
+       super(
+         AudioTimingState(
+           snapToBeat: sharedPreferences?.getBool(snapToBeatPrefsKey) ?? false,
+         ),
+       );
 
   final AudioEvent _sound;
   final AudioClipPlayer _clipPlayer;
   final ProVideoEditor _proVideoEditor;
+  final SoundRhythmService? _rhythmService;
+  final SharedPreferences? _prefs;
   StreamSubscription<void>? _completionSubscription;
+  StreamSubscription<SoundRhythm>? _rhythmSubscription;
+
+  /// Whether the loop's length can be changed, or the loop always spans
+  /// [selectionSecs]. The recorder records takes against the whole sound, so
+  /// only the editor lets it be shorter.
+  final bool canChangeLength;
 
   static const _logName = 'AudioTimingCubit';
+
+  /// Storage key of whether the selection snaps to the beat.
+  static const snapToBeatPrefsKey = 'video_editor_snap_to_beat';
+
+  /// An editing preference of this device, like the editor's other
+  /// toggles, so it survives account switches.
+  static const List<String> deviceScopedPrefsKeys = [snapToBeatPrefsKey];
 
   /// Minimum amount of audio (in seconds) that must remain playable after
   /// the chosen start offset.
@@ -59,27 +94,41 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// will simply play unscored audio for the trailing portion.
   static const double minRemainingAudioSecs = 0.5;
 
+  /// The shortest loop, in seconds of the sound: shorter than a second, a
+  /// loop is hardly music any more.
+  static const double shortestLoopSecs = 1;
+
   /// Maximum video duration in seconds.
   static double get _maxDurationSecs =>
       VideoEditorConstants.maxDuration.inMilliseconds / 1000.0;
 
   /// Seconds of the sound the video plays at its longest: the sound's
-  /// (average) speed times the maximum video duration. The selection spans
-  /// this much audio.
+  /// (average) speed times the maximum video duration. The loop is at most
+  /// this long, and this long unless [canChangeLength].
   double get selectionSecs => _maxDurationSecs * _sound.averageSpeed;
 
-  /// The scrollable audio range in seconds.
-  ///
-  /// Allows the start offset to span from `0` to
-  /// `audioDuration - minRemainingAudioSecs`. Returns 0 when the audio is
-  /// shorter than [minRemainingAudioSecs].
-  double get _scrollableAudioSecs {
-    final audioDuration = state.audioDuration ?? 0;
-    return (audioDuration - minRemainingAudioSecs).clamp(
-      0.0,
-      double.infinity,
-    );
+  /// Seconds of the sound the user set the loop to: what they chose, or
+  /// [selectionSecs] until they do. Near the sound's end less of it plays;
+  /// see [playedLoopSecs].
+  double get loopSecs => state.loopSecs ?? selectionSecs;
+
+  /// Seconds of the sound the loop plays: [loopSecs], cut short where the
+  /// sound ends.
+  double get playedLoopSecs {
+    final audioDuration = state.audioDuration;
+    if (audioDuration == null || audioDuration <= 0) return loopSecs;
+    return math.max(0, math.min(loopSecs, audioDuration - state.startSecs));
   }
+
+  /// How many beats long the loop is, when it snaps to a steady beat and
+  /// is a whole number of them.
+  int? get loopBeats {
+    final beat = state.snapBeat;
+    if (beat == null) return null;
+    return beatsIn(_duration(playedLoopSecs), beat);
+  }
+
+  double get _scrollableAudioSecs => state.scrollableAudioSecs;
 
   /// Initializes the cubit: computes initial offset, starts playback.
   ///
@@ -106,9 +155,10 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     }
 
     emitIfOpen(
-      AudioTimingState(
+      state.copyWith(
         startOffset: initialOffset,
         audioDuration: audioDuration,
+        loopSecs: _initialLoopSecs(),
       ),
     );
 
@@ -117,12 +167,87 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
       (_) => unawaited(_onPlaybackCompleted()),
     );
 
+    if (state.snapToBeat) _readBeat();
     await _loadAndPlayAudio();
   }
 
-  /// Updates the start offset (e.g. from drag or fling animation).
+  /// The loop's length when the screen opens: the sound's window on the
+  /// timeline, when it has one and its length can be changed, else
+  /// [selectionSecs].
+  double _initialLoopSecs() {
+    final endTime = _sound.endTime;
+    if (!canChangeLength || endTime == null || endTime <= _sound.startTime) {
+      return selectionSecs;
+    }
+    final played = _sound.sourceSpanOf(endTime - _sound.startTime);
+    return (played.inMicroseconds / 1e6).clamp(
+      math.min(shortestLoopSecs, selectionSecs),
+      selectionSecs,
+    );
+  }
+
+  /// Moves the selection's start to [offset] (e.g. from drag or fling).
+  ///
+  /// While [AudioTimingState.snapToBeat] is on, the start snaps onto a beat
+  /// of the sound within [loopStartSnapReach] of [offset], or onto a hit when
+  /// the sound has no steady beat.
   void updateOffset(double offset) {
-    emitIfOpen(state.copyWith(startOffset: offset.clamp(0.0, 1.0)));
+    final clamped = offset.clamp(0.0, 1.0);
+    final scrollable = _scrollableAudioSecs;
+    // On a steady beat the start lands on the beats, not on a hit between
+    // them; without one, on any hit.
+    final targets = state.snapBeat != null && state.beatGrid.isNotEmpty
+        ? state.beatGrid
+        : state.rhythm.onsets;
+    final onset = state.snapToBeat
+        ? nearestOnset(targets, _duration(clamped * scrollable))
+        : null;
+    final fits = onset != null && onset.inMicroseconds / 1e6 <= scrollable;
+    emitIfOpen(
+      state.copyWith(
+        startOffset: clamped,
+        startOnset: fits ? onset : null,
+        clearStartOnset: !fits,
+      ),
+    );
+  }
+
+  /// Sets how much of the sound the loop plays to [secs], when
+  /// [canChangeLength].
+  ///
+  /// While the sound beats steadily and [AudioTimingState.snapToBeat] is on,
+  /// the length snaps to a whole number of beats. It stays between
+  /// [shortestLoopSecs] and the audio left after the start, at most
+  /// [selectionSecs].
+  void updateLoopLength(double secs) {
+    if (!canChangeLength) return;
+    final longest = math.min(
+      selectionSecs,
+      (state.audioDuration ?? selectionSecs) - state.startSecs,
+    );
+    final shortest = math.min(shortestLoopSecs, longest);
+    if (longest <= 0) return;
+    final beat = state.snapBeat;
+    final loop = beat == null
+        ? secs.clamp(shortest, longest)
+        : snapLoopLength(
+                _duration(secs),
+                beat: beat,
+                shortest: _duration(shortest),
+                longest: _duration(longest),
+              ).inMicroseconds /
+              1e6;
+    emitIfOpen(state.copyWith(loopSecs: loop, isLoopLengthChanged: true));
+  }
+
+  /// Turns snapping to the beat on or off and remembers the choice.
+  ///
+  /// The selection stays where it is; it snaps the next time it moves.
+  Future<void> setSnapToBeat({required bool enabled}) async {
+    if (state.snapToBeat == enabled) return;
+    emitIfOpen(state.copyWith(snapToBeat: enabled));
+    if (enabled) _readBeat();
+    await _prefs?.setBool(snapToBeatPrefsKey, enabled);
   }
 
   /// Pauses audio playback (e.g. when drag starts).
@@ -141,7 +266,20 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// expected failure of loading remote media, not a defect. Before the
   /// timing screen ran this through `runDetached` (#9227), it escaped to the
   /// uncaught-zone reporter on every drag-to-resume.
-  Future<void> resumePlayback() => _loadAndPlayAudio();
+  ///
+  /// The start the drag or fling left the selection at becomes its resting
+  /// place first, so the next drag moves on from the hit it snapped onto.
+  Future<void> resumePlayback() {
+    final scrollable = _scrollableAudioSecs;
+    if (state.startOnset != null && scrollable > 0) {
+      emitIfOpen(
+        state.copyWith(
+          startOffset: (state.startSecs / scrollable).clamp(0.0, 1.0),
+        ),
+      );
+    }
+    return _loadAndPlayAudio();
+  }
 
   /// Stops audio playback completely.
   Future<void> stopPlayback() async {
@@ -151,16 +289,98 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
 
   /// Calculates the [Duration] start offset for the confirmed selection.
   ///
-  /// Converts the normalized offset (0.0-1.0) back to an actual
-  /// time position in the audio track.
-  Duration calculateStartOffset() {
-    final startTimeMs = (state.startOffset * _scrollableAudioSecs * 1000)
-        .toInt();
-    return Duration(milliseconds: startTimeMs);
+  /// Converts the normalized offset (0.0-1.0), or the hit the start snapped
+  /// onto, back to an actual time position in the audio track.
+  Duration calculateStartOffset() => _duration(state.startSecs);
+
+  /// [_sound] as the user set it up: starting at [calculateStartOffset],
+  /// with the duration the screen resolved when the sound had none, and,
+  /// when the user changed the loop's length, a window on the timeline that
+  /// plays [playedLoopSecs] of it.
+  AudioEvent confirmedSound() {
+    final startOffset = calculateStartOffset();
+    var sound = _sound.copyWith(
+      startOffset: startOffset,
+      duration: _sound.duration ?? state.audioDuration,
+    );
+    if (canChangeLength && state.isLoopLengthChanged) {
+      final audioDuration = state.audioDuration;
+      final left = audioDuration == null
+          ? loopSecs
+          : audioDuration - state.startSecs;
+      final loop = _duration(math.min(loopSecs, left));
+      sound = sound.copyWith(
+        endTime: sound.startTime + sound.timelineSpanOf(loop),
+      );
+    }
+    return sound;
   }
 
-  /// Called when playback completes — restarts from the beginning
-  /// to implement manual looping.
+  /// Starts reading the sound's hits and beat, from around the selection's
+  /// start outward, unless it is being read already.
+  void _readBeat() {
+    final service = _rhythmService;
+    final audioDuration = state.audioDuration ?? 0;
+    if (service == null ||
+        _rhythmSubscription != null ||
+        audioDuration <= 0 ||
+        !audioDuration.isFinite ||
+        state.beatStatus == BeatAnalysisStatus.done) {
+      return;
+    }
+    emitIfOpen(state.copyWith(beatStatus: BeatAnalysisStatus.reading));
+    _rhythmSubscription = service
+        .analyze(
+          _sound,
+          length: _duration(audioDuration),
+          around: _duration(state.startSecs),
+        )
+        .listen(
+          (rhythm) {
+            final beat = rhythm.steadyBeat;
+            emitIfOpen(
+              state.copyWith(
+                rhythm: rhythm,
+                beatGrid: beat == null
+                    ? const []
+                    : beatGrid(
+                        rhythm.onsets,
+                        beat: beat,
+                        // Up to where the file ends, when it is shorter than
+                        // the sound claims to be.
+                        length: rhythm.length ?? _duration(audioDuration),
+                      ),
+                beatStatus: rhythm.isComplete
+                    ? BeatAnalysisStatus.done
+                    : BeatAnalysisStatus.reading,
+              ),
+            );
+          },
+          // A sound that cannot be read, offline or in a format the platform
+          // cannot decode, keeps snapping to what was read before. Turning
+          // snapping off and on again reads it anew. The observer keeps such
+          // media failures out of crash reports and forwards defects.
+          onError: (Object error, StackTrace stackTrace) {
+            _rhythmSubscription = null;
+            Log.warning(
+              'Could not read the beat of ${_sound.id}: $error',
+              name: _logName,
+              category: LogCategory.video,
+              error: error,
+              stackTrace: stackTrace,
+            );
+            addError(error, stackTrace);
+            emitIfOpen(state.copyWith(beatStatus: BeatAnalysisStatus.failed));
+          },
+          cancelOnError: true,
+        );
+  }
+
+  static Duration _duration(double seconds) =>
+      Duration(microseconds: (seconds * 1e6).round());
+
+  /// Called when playback completes: restarts a player that stopped at the
+  /// clip's end even though it loops ([AudioClipPlayer.setLooping]).
   Future<void> _onPlaybackCompleted() async {
     await _clipPlayer.seek(Duration.zero);
     await _clipPlayer.play();
@@ -202,8 +422,11 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   Future<void> _loadAndPlayAudio() async {
     try {
       await _setClippedAudioSource();
-      // Manual looping via _onPlaybackCompleted instead of LoopMode
-      // because ClippingAudioSource + LoopMode.one can be unreliable
+      // The player loops the clip itself, so the preview closes the loop
+      // without the gap a restart after completion leaves: what the loop
+      // sounds like in the video. _onPlaybackCompleted still restarts a
+      // player that stops at the end anyway.
+      await _clipPlayer.setLooping(looping: true);
       await _clipPlayer.play();
       emitIfOpen(state.copyWith(isPlaying: true));
     } catch (e, s) {
@@ -221,18 +444,17 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     final audioDurationSecs = state.audioDuration ?? 0;
     if (audioDurationSecs <= 0) return;
 
-    final startPositionSecs = state.startOffset * _scrollableAudioSecs;
+    final startPositionSecs = state.startSecs;
 
-    // Calculate clip boundaries
-    final clipStart = Duration(
-      milliseconds: (startPositionSecs * 1000).toInt(),
-    );
-    // End is either the selection after start, or end of audio
-    final clipEndSecs = (startPositionSecs + selectionSecs).clamp(
+    // Calculate clip boundaries, to the microsecond: a loop a few
+    // milliseconds off its beat already stumbles.
+    final clipStart = _duration(startPositionSecs);
+    // End is either the loop after start, or end of audio
+    final clipEndSecs = (startPositionSecs + loopSecs).clamp(
       0.0,
       audioDurationSecs,
     );
-    final clipEnd = Duration(milliseconds: (clipEndSecs * 1000).toInt());
+    final clipEnd = _duration(clipEndSecs);
 
     // Determine the URI and which AudioSourceConfig variant fits.
     //
@@ -305,7 +527,10 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   @override
   Future<void> close() async {
     await _completionSubscription?.cancel();
+    // The player goes first: cancelling a read waits for the step it is in,
+    // such as a download, and the looping preview would play on meanwhile.
     await _clipPlayer.dispose();
+    await _rhythmSubscription?.cancel();
     return super.close();
   }
 }
