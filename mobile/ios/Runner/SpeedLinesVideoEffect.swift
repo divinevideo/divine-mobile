@@ -129,7 +129,8 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
       float2 n = v / r;
       float ex = n.x > 0.0 ? (uSize.x - c.x) / n.x : (n.x < 0.0 ? -c.x / n.x : 1.0e6);
       float ey = n.y > 0.0 ? (uSize.y - c.y) / n.y : (n.y < 0.0 ? -c.y / n.y : 1.0e6);
-      float rho = r / max(min(ex, ey), 1.0);
+      float edge = max(min(ex, ey), 1.0);
+      float rho = r / edge;
       float slot = 6.2831853 / uLines;
       float a = atan2(v.y, v.x) + 3.1415927;
       float k0 = floor(a / slot);
@@ -158,7 +159,8 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
             * max(rho - front, 0.0) / (1.0 - tip);
           float d = a - (k + 0.5 + 0.7 * (hash(float2(k, seed)) - 0.5)) * slot;
           d -= 6.2831853 * floor(d / 6.2831853 + 0.5);
-          cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade * step(front, rho));
+          cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade
+            * clamp((rho - front) * edge, 0.0, 1.0));
         }
       }
       target.write(float4(mix(picture, uColor, cover * uIntensity), 1.0), gid);

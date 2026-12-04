@@ -83,7 +83,8 @@ void main() {
   vec2 u = v / r;
   float ex = u.x > 0.0 ? (uSize.x - c.x) / u.x : (u.x < 0.0 ? -c.x / u.x : 1.0e6);
   float ey = u.y > 0.0 ? (uSize.y - c.y) / u.y : (u.y < 0.0 ? -c.y / u.y : 1.0e6);
-  float rho = r / max(min(ex, ey), 1.0);
+  float edge = max(min(ex, ey), 1.0);
+  float rho = r / edge;
   float slot = 6.2831853 / uLines;
   float a = atan(v.y, v.x) + 3.1415927;
   float k0 = floor(a / slot);
@@ -112,7 +113,8 @@ void main() {
         * max(rho - front, 0.0) / (1.0 - tip);
       float d = a - (k + 0.5 + 0.7 * (hash(vec2(k, seed)) - 0.5)) * slot;
       d -= 6.2831853 * floor(d / 6.2831853 + 0.5);
-      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade * step(front, rho));
+      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5, 0.0, 1.0) * fade
+        * clamp((rho - front) * edge, 0.0, 1.0));
     }
   }
   fragColor = vec4(mix(picture, uColor, cover * uIntensity), 1.0);
