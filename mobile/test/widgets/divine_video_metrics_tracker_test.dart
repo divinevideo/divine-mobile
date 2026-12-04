@@ -1892,9 +1892,8 @@ void main() {
           }
         }
 
-        // 15s watched, two wrap-arounds seen.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
+        // 7s watched, one wrap-around seen.
+        now = now.add(const Duration(seconds: 7));
         await wrapOnce();
 
         isFeedVisible.value = false;
@@ -1902,21 +1901,19 @@ void main() {
         isFeedVisible.value = true;
         await tester.pump();
 
-        // 15s more, three further wrap-arounds.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
-        await wrapOnce();
+        // 5s more, one further wrap-around.
+        now = now.add(const Duration(seconds: 5));
         await wrapOnce();
 
         await tester.pumpWidget(const SizedBox.shrink());
 
+        // 12s of a 6s clip is 2 loops however the session is split, and stays
+        // under the cap. Taking the larger of wraps and watch ratio per
+        // segment instead reports 7/6 + 1 = 2.17.
         final total = _viewEndEvents(
           analyticsService,
         ).fold<double>(0, (sum, event) => sum + (event.loopCount ?? 0));
-
-        final ends = _viewEndEvents(analyticsService);
-        expect(ends.map((end) => end.loopCount), [2.5, 0.5]);
-        expect(total, 3.0);
+        expect(total, closeTo(2, 0.001));
 
         isActive.dispose();
         isFeedVisible.dispose();
