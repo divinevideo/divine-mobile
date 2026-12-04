@@ -35,23 +35,19 @@ final class ProfilePeopleListEntry extends ProfileListEntry {
 ///
 /// Lists created at the same instant keep their source order, video lists
 /// before people lists, so equal timestamps never reshuffle between builds.
-/// With [leaveOutSeries], public non-empty video lists marked as a series are
-/// left out, for when the profile's series shelf shows them instead. Private
-/// and empty series stay in the Lists tab because the shelf only shows public
-/// series with at least one episode.
+/// Series whose ids are in [seriesOnShelf] are left out, because the
+/// profile's series shelf shows them instead. Every other series stays, so
+/// one the shelf has not read, or could not, is never missing from both.
 List<ProfileListEntry> mergeProfileLists({
   required List<CuratedList> videoLists,
   required List<UserList> peopleLists,
-  bool leaveOutSeries = false,
+  Set<String> seriesOnShelf = const {},
 }) {
   final indexed =
       <(int, ProfileListEntry)>[
         ...<ProfileListEntry>[
           for (final list in videoLists)
-            if (!leaveOutSeries ||
-                !list.isSeries ||
-                !list.isPublic ||
-                list.seriesEpisodes.isEmpty)
+            if (!list.isSeries || !seriesOnShelf.contains(list.id))
               ProfileVideoListEntry(list),
           for (final list in peopleLists) ProfilePeopleListEntry(list),
         ].indexed,

@@ -93,7 +93,7 @@ void main() {
       expect(merged.map((entry) => entry.createdAt), [at, at]);
     });
 
-    group('leaveOutSeries', () {
+    group('seriesOnShelf', () {
       final at = DateTime(2026, 7);
       final videoLists = [
         _video('plain', at),
@@ -109,28 +109,35 @@ void main() {
         expect(merged.map(_idOf), ['video:plain', 'video:story']);
       });
 
-      test('leaves out non-empty public series while keeping private and '
-          'empty series', () {
-        final privateSeries = _video(
-          'draft-story',
+      test('leaves out the series the shelf shows and keeps every other', () {
+        final unreadSeries = _video(
+          'new-story',
           at,
           series: true,
           withEpisode: true,
-          isPublic: false,
         );
-        final emptySeries = _video('empty-story', at, series: true);
         final merged = mergeProfileLists(
-          videoLists: [...videoLists, privateSeries, emptySeries],
+          videoLists: [...videoLists, unreadSeries],
           peopleLists: [_people('p', at)],
-          leaveOutSeries: true,
+          seriesOnShelf: {'story'},
         );
 
         expect(merged.map(_idOf), [
           'video:plain',
-          'video:draft-story',
-          'video:empty-story',
+          'video:new-story',
           'people:p',
         ]);
+      });
+
+      test('keeps a list no longer marked a series while the shelf still '
+          'shows it', () {
+        final merged = mergeProfileLists(
+          videoLists: [_video('plain', at)],
+          peopleLists: const [],
+          seriesOnShelf: {'plain'},
+        );
+
+        expect(merged.map(_idOf), ['video:plain']);
       });
     });
   });

@@ -25,6 +25,8 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/my_profile/my_profile_bloc.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
@@ -121,6 +123,9 @@ class _MockMyProfileBloc extends MockBloc<MyProfileEvent, MyProfileState>
 
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
 
 class _MockCuratedListService extends Mock implements CuratedListService {
   _MockCuratedListService() {
@@ -963,6 +968,33 @@ void main() {
         },
       );
     }
+
+    testWidgets('reads the series shelf again on a refresh', (tester) async {
+      final repository = _MockCuratedListRepository();
+      when(
+        () => repository.fetchPublicSeriesBy(userIdHex),
+      ).thenAnswer((_) async => const []);
+      await tester.pumpWidget(
+        buildSubject(
+          isOwnProfile: false,
+          additionalOverrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.seriesPlayer,
+            ).overrideWithValue(true),
+            curatedListRepositoryProvider.overrideWithValue(repository),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      verify(() => repository.fetchPublicSeriesBy(userIdHex)).called(1);
+
+      await tester
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await tester.pumpAndSettle();
+
+      verify(() => repository.fetchPublicSeriesBy(userIdHex)).called(1);
+    });
 
     testWidgets('old lists refresh does not invalidate a replacement service', (
       tester,

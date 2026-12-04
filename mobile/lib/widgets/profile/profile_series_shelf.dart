@@ -22,11 +22,16 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
 /// its dependencies changes identity (see rules/state_management.md).
+///
+/// A profile puts one above all its tabs, so the shelf on the Videos tab and
+/// the Lists tab, which leaves out the series the shelf shows, read the same
+/// series.
 class SeriesShelfScope extends ConsumerWidget {
   /// Creates a [SeriesShelfScope].
   const SeriesShelfScope({
     required this.creatorPubkey,
     required this.child,
+    this.reloads,
     super.key,
   });
 
@@ -35,6 +40,9 @@ class SeriesShelfScope extends ConsumerWidget {
 
   /// The widget that reads the cubit.
   final Widget child;
+
+  /// Reads the series again each time it notifies, as a pull to refresh does.
+  final Listenable? reloads;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -63,14 +71,67 @@ class SeriesShelfScope extends ConsumerWidget {
         );
         return cubit;
       },
-      child: child,
+      child: switch (reloads) {
+        final reloads? => _ShelfReloads(reloads: reloads, child: child),
+        null => child,
+      },
     );
   }
+}
+
+/// Reads the series again each time [reloads] notifies.
+class _ShelfReloads extends StatefulWidget {
+  const _ShelfReloads({required this.reloads, required this.child});
+
+  final Listenable reloads;
+
+  final Widget child;
+
+  @override
+  State<_ShelfReloads> createState() => _ShelfReloadsState();
+}
+
+class _ShelfReloadsState extends State<_ShelfReloads> {
+  @override
+  void initState() {
+    super.initState();
+    widget.reloads.addListener(_reload);
+  }
+
+  @override
+  void didUpdateWidget(_ShelfReloads oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloads != widget.reloads) {
+      oldWidget.reloads.removeListener(_reload);
+      widget.reloads.addListener(_reload);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.reloads.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    runDetached(
+      context.read<SeriesShelfCubit>().load(),
+      'reload the series shelf',
+      logName: 'SeriesShelf',
+      category: LogCategory.ui,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// The shelf of [creatorPubkey]'s series above their videos, while series
 /// play in the series player. Shows nothing until the series are read, nor
 /// when the creator has none.
+///
+/// Reads the series through the [SeriesShelfScope] above it, or through one
+/// of its own where there is none.
 class ProfileSeriesShelf extends ConsumerWidget {
   /// Creates a [ProfileSeriesShelf].
   const ProfileSeriesShelf({required this.creatorPubkey, super.key});
@@ -87,6 +148,10 @@ class ProfileSeriesShelf extends ConsumerWidget {
     if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))) {
       return const SizedBox.shrink();
     }
+    final hasScope = context.select<SeriesShelfCubit?, bool>(
+      (cubit) => cubit != null,
+    );
+    if (hasScope) return _ShelfView(creatorPubkey: creatorPubkey);
     return SeriesShelfScope(
       creatorPubkey: creatorPubkey,
       child: _ShelfView(creatorPubkey: creatorPubkey),

@@ -93,7 +93,9 @@ void main() {
       WidgetTester tester, {
       bool enabled = true,
       CommunityContentLabelService? communityLabels,
+      Listenable? reloads,
     }) async {
+      final shelf = ProfileSeriesShelf(creatorPubkey: _creator);
       await tester.pumpWidget(
         MockGoRouterProvider(
           goRouter: goRouter,
@@ -118,7 +120,13 @@ void main() {
             ],
             home: Scaffold(
               body: SingleChildScrollView(
-                child: ProfileSeriesShelf(creatorPubkey: _creator),
+                child: reloads == null
+                    ? shelf
+                    : SeriesShelfScope(
+                        creatorPubkey: _creator,
+                        reloads: reloads,
+                        child: shelf,
+                      ),
               ),
             ),
           ),
@@ -126,6 +134,28 @@ void main() {
       );
       await tester.pump();
     }
+
+    group('under a profile scope', () {
+      testWidgets('reads the series again when the profile refreshes', (
+        tester,
+      ) async {
+        final reloads = ValueNotifier<int>(0);
+        addTearDown(reloads.dispose);
+        answerSeries([_series('story', 3)]);
+        await pumpShelf(tester, reloads: reloads);
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+
+        answerSeries([_series('story', 3), _series('sequel', 2)]);
+        reloads.value++;
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesShelfCard), findsNWidgets(2));
+        verify(
+          () => curatedListRepository.fetchPublicSeriesBy(_creator),
+        ).called(2);
+      });
+    });
 
     group('renders', () {
       testWidgets('nothing while series do not play in the series player', (

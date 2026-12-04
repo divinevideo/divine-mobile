@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
@@ -40,6 +41,9 @@ class _MockCuratedListService extends Mock implements CuratedListService {
 
 class _MockPeopleListsBloc extends MockBloc<PeopleListsEvent, PeopleListsState>
     implements PeopleListsBloc {}
+
+class _MockSeriesShelfCubit extends MockCubit<SeriesShelfState>
+    implements SeriesShelfCubit {}
 
 List<CuratedList> _fakeLists = [];
 Completer<List<CuratedList>>? _videoLoad;
@@ -116,6 +120,7 @@ void main() {
       ThemeData? theme,
       Override? hydrationOverride,
       bool largeScreenLayout = false,
+      SeriesShelfCubit? seriesShelf,
     }) => testProviderScope(
       additionalOverrides: [
         curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
@@ -139,7 +144,14 @@ void main() {
             routes: [
               GoRoute(
                 path: '/',
-                builder: (_, _) => const Scaffold(body: ProfileListsGrid()),
+                builder: (_, _) => Scaffold(
+                  body: seriesShelf == null
+                      ? const ProfileListsGrid()
+                      : BlocProvider<SeriesShelfCubit>.value(
+                          value: seriesShelf,
+                          child: const ProfileListsGrid(),
+                        ),
+                ),
               ),
               GoRoute(
                 path: CreatePeopleListPage.path,
@@ -631,6 +643,51 @@ void main() {
         // Own list: no owner query param, so the members screen selects it
         // from the owner-scoped bloc.
         expect(pushedRoute, equals('/people-lists/crew'));
+      });
+    });
+
+    group('series shelf', () {
+      final series = _videoList('road-trip').copyWith(
+        name: 'Road trip',
+        pubkey: 'a' * 64,
+        preservedTags: [
+          ['series', 'true'],
+        ],
+      );
+
+      testWidgets('leaves out the series the shelf above shows', (
+        tester,
+      ) async {
+        when(
+          () => mockListService.myLists,
+        ).thenReturn([_videoList('plain'), series]);
+        final shelf = _MockSeriesShelfCubit();
+        when(() => shelf.state).thenReturn(
+          SeriesShelfState(
+            status: SeriesShelfStatus.loaded,
+            series: [SeriesShelfSeries(list: series)],
+          ),
+        );
+        await tester.pumpWidget(buildSubject(seriesShelf: shelf));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video plain'), findsOneWidget);
+        expect(find.text('Road trip'), findsNothing);
+      });
+
+      testWidgets('keeps a series the shelf could not read', (tester) async {
+        when(
+          () => mockListService.myLists,
+        ).thenReturn([_videoList('plain'), series]);
+        final shelf = _MockSeriesShelfCubit();
+        when(
+          () => shelf.state,
+        ).thenReturn(const SeriesShelfState(status: SeriesShelfStatus.failure));
+        await tester.pumpWidget(buildSubject(seriesShelf: shelf));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Video plain'), findsOneWidget);
+        expect(find.text('Road trip'), findsOneWidget);
       });
     });
 
