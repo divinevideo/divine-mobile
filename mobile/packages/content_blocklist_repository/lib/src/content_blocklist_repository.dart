@@ -23,13 +23,10 @@ const _blockedUsersPrefsKey = 'blocked_users_list';
 /// SharedPreferences key for our own kind-10000 muted authors
 const _mutedUsersPrefsKey = 'muted_users_list';
 
-/// SharedPreferences key under which earlier versions kept every account the
-/// user ever blocked, hidden from follower lists even after an unblock.
-///
-/// The "until they re-follow" release that list promised was never wired up,
-/// so an unblocked account stayed hidden on this device until its storage was
-/// cleared. Nothing reads the key any more; [ContentBlocklistRepository]
-/// deletes it when an account is adopted.
+/// Retired key under which earlier versions kept the accounts blocked on this
+/// device, hidden from follower lists even after an unblock. Nothing consults
+/// it any more; [ContentBlocklistRepository] deletes each account's copy when
+/// that account is adopted.
 const _retiredSeveredFollowersPrefsKey = 'severed_followers_list';
 
 /// SharedPreferences key for unblocks whose kind 10000 publish has not been
