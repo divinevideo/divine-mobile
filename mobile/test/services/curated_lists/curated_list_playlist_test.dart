@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/committed_list_account.dart';
 import '../../helpers/curated_list_publish_stubs.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _Auth extends Mock implements AuthService {}
 
@@ -150,7 +151,7 @@ void main() {
       'getOrderedVideoIds keeps raw creator order for a series even when '
       'playOrder is reverse and preserves non-episode indices',
       () async {
-        final ownerHex = 'b' * 64;
+        final ownerHex = testPubkeyFromSeed(1);
         final rawIds = [
           'non-episode-event-id',
           '34236:$ownerHex:ep-1',

@@ -164,6 +164,36 @@ void main() {
         ]);
       });
 
+      test(
+        'a sign-out that deletes the data clears only its own nudges',
+        () async {
+          final signedOut = testPubkeyFromSeed(304);
+          final kept = testPubkeyFromSeed(305);
+          await prefs.setStringList(
+            SeriesStartNudgeStore.storageKey(signedOut),
+            [
+              'series-a',
+            ],
+          );
+          await prefs.setStringList(SeriesStartNudgeStore.storageKey(kept), [
+            'series-b',
+          ]);
+
+          await service.clearUserSpecificData(
+            deleteUserData: true,
+            userPubkey: signedOut,
+          );
+
+          expect(
+            prefs.containsKey(SeriesStartNudgeStore.storageKey(signedOut)),
+            isFalse,
+          );
+          expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(kept)), [
+            'series-b',
+          ]);
+        },
+      );
+
       test("an account switch keeps every account's nudges", () async {
         final owner = testPubkeyFromSeed(303);
         await prefs.setStringList(SeriesStartNudgeStore.storageKey(owner), [
