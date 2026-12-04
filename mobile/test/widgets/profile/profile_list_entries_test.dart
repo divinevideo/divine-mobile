@@ -5,12 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/widgets/profile/profile_list_entries.dart';
 
-CuratedList _video(String id, DateTime createdAt) => CuratedList(
+CuratedList _video(
+  String id,
+  DateTime createdAt, {
+  bool series = false,
+}) => CuratedList(
   id: id,
   name: id,
   videoEventIds: const [],
   createdAt: createdAt,
   updatedAt: createdAt,
+  preservedTags: [
+    if (series) ['series', 'true'],
+  ],
 );
 
 UserList _people(String id, DateTime createdAt) => UserList(
@@ -78,6 +85,33 @@ void main() {
       );
 
       expect(merged.map((entry) => entry.createdAt), [at, at]);
+    });
+
+    group('leaveOutSeries', () {
+      final at = DateTime(2026, 7);
+      final videoLists = [
+        _video('plain', at),
+        _video('story', at, series: true),
+      ];
+
+      test('keeps series by default', () {
+        final merged = mergeProfileLists(
+          videoLists: videoLists,
+          peopleLists: const [],
+        );
+
+        expect(merged.map(_idOf), ['video:plain', 'video:story']);
+      });
+
+      test('leaves out the video lists marked as a series', () {
+        final merged = mergeProfileLists(
+          videoLists: videoLists,
+          peopleLists: [_people('p', at)],
+          leaveOutSeries: true,
+        );
+
+        expect(merged.map(_idOf), ['video:plain', 'people:p']);
+      });
     });
   });
 }

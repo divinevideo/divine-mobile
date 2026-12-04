@@ -2337,6 +2337,20 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Поредици';
+
+  @override
+  String get seriesShelfSeeAll => 'Виж всички';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'До епизод $episode от $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Още няма поредици';
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

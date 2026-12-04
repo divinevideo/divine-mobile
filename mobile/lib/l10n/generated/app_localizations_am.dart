@@ -2254,6 +2254,20 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'ተከታታዮች';
+
+  @override
+  String get seriesShelfSeeAll => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'እስከ ክፍል $episode ከ$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 

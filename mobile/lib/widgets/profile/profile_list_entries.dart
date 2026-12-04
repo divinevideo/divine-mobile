@@ -35,14 +35,18 @@ final class ProfilePeopleListEntry extends ProfileListEntry {
 ///
 /// Lists created at the same instant keep their source order, video lists
 /// before people lists, so equal timestamps never reshuffle between builds.
+/// With [leaveOutSeries], video lists marked as a series are left out, for
+/// when the profile's series shelf shows them instead.
 List<ProfileListEntry> mergeProfileLists({
   required List<CuratedList> videoLists,
   required List<UserList> peopleLists,
+  bool leaveOutSeries = false,
 }) {
   final indexed =
       <(int, ProfileListEntry)>[
         ...<ProfileListEntry>[
-          for (final list in videoLists) ProfileVideoListEntry(list),
+          for (final list in videoLists)
+            if (!leaveOutSeries || !list.isSeries) ProfileVideoListEntry(list),
           for (final list in peopleLists) ProfilePeopleListEntry(list),
         ].indexed,
       ]..sort((a, b) {

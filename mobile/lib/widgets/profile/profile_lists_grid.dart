@@ -6,6 +6,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -159,6 +161,10 @@ class _ListsGallery extends ConsumerWidget {
     final entries = mergeProfileLists(
       videoLists: videoLists,
       peopleLists: peopleLists,
+      // The series shelf on the Videos tab shows them.
+      leaveOutSeries: ref.watch(
+        isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+      ),
     );
     final videoFailed = videoStatus == _SourceStatus.failed;
     final loading = videoStatus == _SourceStatus.loading || peopleLoading;

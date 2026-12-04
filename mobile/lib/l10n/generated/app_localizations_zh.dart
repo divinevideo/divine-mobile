@@ -2150,6 +2150,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => '系列';
+
+  @override
+  String get seriesShelfSeeAll => '查看全部';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '已看到第 $episode 集，共 $total 集';
+  }
+
+  @override
+  String get seriesShelfEmpty => '还没有系列';
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

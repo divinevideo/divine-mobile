@@ -2312,6 +2312,20 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'السلاسل';
+
+  @override
+  String get seriesShelfSeeAll => 'عرض الكل';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'حتى الحلقة $episode من $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'لا توجد سلاسل بعد';
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

@@ -3797,7 +3797,7 @@ abstract class AppLocalizations {
   /// **'Episode {episode}, not available'**
   String seriesStripEpisodeUnavailable(String episode);
 
-  /// How many episodes a series has, before its creator's name in the series' episodes sheet; formatted is count as an already formatted number.
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
@@ -3850,6 +3850,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get notified when episode {episode} drops'**
   String seriesStripNotifyNextEpisode(String episode);
+
+  /// Heading of the shelf of a creator's series on their profile, above their videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get seriesShelfTitle;
+
+  /// Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seriesShelfSeeAll;
+
+  /// Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to Ep {episode} of {total}'**
+  String seriesShelfProgress(String episode, String total);
+
+  /// Shown on the screen of every series a creator made when they have made none.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesShelfEmpty;
 
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///

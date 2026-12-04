@@ -2239,6 +2239,20 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Seri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sampai Ep $episode dari $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada seri';
+
+  @override
   String get videoSeriesNotCreated =>
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 

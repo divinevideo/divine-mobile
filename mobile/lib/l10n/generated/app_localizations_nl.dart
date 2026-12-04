@@ -2322,6 +2322,20 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Series';
+
+  @override
+  String get seriesShelfSeeAll => 'Alles bekijken';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Tot afl. $episode van $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nog geen series';
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

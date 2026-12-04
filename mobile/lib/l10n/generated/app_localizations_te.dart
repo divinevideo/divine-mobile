@@ -2352,6 +2352,20 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'సిరీస్‌లు';
+
+  @override
+  String get seriesShelfSeeAll => 'అన్నీ చూడండి';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$totalలో ఎపిసోడ్ $episode వరకు';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ఇంకా సిరీస్‌లు లేవు';
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

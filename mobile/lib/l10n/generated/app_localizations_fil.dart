@@ -2305,6 +2305,20 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Mga series';
+
+  @override
+  String get seriesShelfSeeAll => 'Tingnan lahat';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Hanggang Ep $episode ng $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Wala pang series';
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

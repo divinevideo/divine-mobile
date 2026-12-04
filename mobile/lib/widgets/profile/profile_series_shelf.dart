@@ -1,0 +1,260 @@
+// ABOUTME: The shelf of a creator's series above the videos on their profile,
+// ABOUTME: with how far the viewer got in each and a link to see them all.
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
+import 'package:openvine/router/routes/route_extras.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/series/series_shelf_card.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
+/// its dependencies changes identity (see rules/state_management.md).
+class SeriesShelfScope extends ConsumerWidget {
+  /// Creates a [SeriesShelfScope].
+  const SeriesShelfScope({
+    required this.creatorPubkey,
+    required this.child,
+    super.key,
+  });
+
+  /// The creator whose series are read.
+  final String creatorPubkey;
+
+  /// The widget that reads the cubit.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final curatedListRepository = ref.watch(curatedListRepositoryProvider);
+    final videosRepository = ref.watch(videosRepositoryProvider);
+    final seenVideos = ref.watch(seenVideosServiceProvider);
+    return BlocProvider<SeriesShelfCubit>(
+      key: ValueKey((
+        curatedListRepository,
+        videosRepository,
+        seenVideos,
+        creatorPubkey,
+      )),
+      create: (_) {
+        final cubit = SeriesShelfCubit(
+          curatedListRepository: curatedListRepository,
+          videosRepository: videosRepository,
+          lastSeenAt: seenVideos.lastSeenAt,
+          creatorPubkey: creatorPubkey,
+        );
+        runDetached(
+          cubit.load(),
+          'load the series shelf',
+          logName: 'SeriesShelf',
+          category: LogCategory.ui,
+        );
+        return cubit;
+      },
+      child: child,
+    );
+  }
+}
+
+/// The shelf of [creatorPubkey]'s series above their videos, while series
+/// play in the series player. Shows nothing until the series are read, nor
+/// when the creator has none.
+class ProfileSeriesShelf extends ConsumerWidget {
+  /// Creates a [ProfileSeriesShelf].
+  const ProfileSeriesShelf({required this.creatorPubkey, super.key});
+
+  /// The creator whose series are shown.
+  final String creatorPubkey;
+
+  /// Fewest series that put "See all" in the shelf's heading; fewer fit on
+  /// screen on their own.
+  static const seeAllThreshold = 4;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))) {
+      return const SizedBox.shrink();
+    }
+    return SeriesShelfScope(
+      creatorPubkey: creatorPubkey,
+      child: _ShelfView(creatorPubkey: creatorPubkey),
+    );
+  }
+}
+
+class _ShelfView extends StatelessWidget {
+  const _ShelfView({required this.creatorPubkey});
+
+  final String creatorPubkey;
+
+  @override
+  Widget build(BuildContext context) {
+    final series = context.select(
+      (SeriesShelfCubit cubit) => cubit.state.series,
+    );
+    if (series.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          _ShelfHeader(
+            creatorPubkey: creatorPubkey,
+            showSeeAll: series.length >= ProfileSeriesShelf.seeAllThreshold,
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                for (final entry in series)
+                  SizedBox(
+                    key: ValueKey(entry.list.authorScopedId),
+                    width: SeriesShelfCard.shelfWidth,
+                    child: SeriesShelfEntryCard(entry: entry),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShelfHeader extends StatelessWidget {
+  const _ShelfHeader({required this.creatorPubkey, required this.showSeeAll});
+
+  final String creatorPubkey;
+  final bool showSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.seriesShelfTitle,
+                style: VineTheme.titleSmallFont(
+                  color: context.vineColors.onSurface,
+                ),
+              ),
+            ),
+          ),
+          if (showSeeAll)
+            _SeeAllLink(
+              onTap: () => runDetached(
+                CreatorSeriesRouteData(pubkey: creatorPubkey)
+                    .push<void>(context),
+                'open every series of a creator',
+                logName: 'SeriesShelf',
+                category: LogCategory.ui,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SeeAllLink extends StatelessWidget {
+  const _SeeAllLink({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.seriesShelfSeeAll;
+    return Semantics(
+      button: true,
+      link: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: VineTheme.labelLargeFont(color: context.vineColors.link),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A [SeriesShelfCard] for [entry] that opens the series and, on the way
+/// back, updates how far the viewer got.
+///
+/// Reads the nearest [SeriesShelfCubit].
+class SeriesShelfEntryCard extends StatelessWidget {
+  /// Creates a [SeriesShelfEntryCard].
+  const SeriesShelfEntryCard({required this.entry, super.key});
+
+  /// The series and how far the viewer got.
+  final SeriesShelfSeries entry;
+
+  Future<void> _open(BuildContext context) async {
+    final cubit = context.read<SeriesShelfCubit>();
+    final list = entry.list;
+    // Always set on a series read from relays.
+    final pubkey = list.pubkey;
+    if (pubkey == null) return;
+    await CuratedListByAuthorRouteData(
+      pubkey: pubkey,
+      listId: list.id,
+      $extra: CuratedListRouteExtra(listName: list.name, list: list),
+    ).push<void>(context);
+    cubit.refreshProgress();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final format = NumberFormat.decimalPattern(l10n.localeName);
+    final total = entry.episodeCount;
+    final furthest = entry.furthestWatchedEpisode;
+    return SeriesShelfCard(
+      title: entry.list.name,
+      meta: furthest == null
+          ? l10n.seriesSheetEpisodeCount(total, format.format(total))
+          : l10n.seriesShelfProgress(
+              format.format(furthest),
+              format.format(total),
+            ),
+      episodeCountLabel: format.format(total),
+      imageUrl: entry.list.imageUrl,
+      firstEpisode: entry.firstEpisode,
+      progress: entry.progress,
+      onTap: () => runDetached(
+        _open(context),
+        'open a series from the shelf',
+        logName: 'SeriesShelf',
+        category: LogCategory.ui,
+      ),
+    );
+  }
+}

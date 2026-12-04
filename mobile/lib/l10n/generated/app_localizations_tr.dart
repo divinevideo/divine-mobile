@@ -2242,6 +2242,20 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Seriler';
+
+  @override
+  String get seriesShelfSeeAll => 'Tümünü gör';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total bölümün $episode. bölümüne kadar';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Henüz seri yok';
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 

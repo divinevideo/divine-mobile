@@ -2363,6 +2363,20 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Serii';
+
+  @override
+  String get seriesShelfSeeAll => 'Vezi toate';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Până la ep. $episode din $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Încă nu există serii';
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 

@@ -1721,7 +1721,7 @@
   },
   "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
   "@seriesSheetEpisodeCount": {
-    "description": "How many episodes a series has, before its creator's name in the series' episodes sheet; formatted is count as an already formatted number.",
+    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1793,6 +1793,30 @@
         "type": "String"
       }
     }
+  },
+  "seriesShelfTitle": "Series",
+  "@seriesShelfTitle": {
+    "description": "Heading of the shelf of a creator's series on their profile, above their videos."
+  },
+  "seriesShelfSeeAll": "See all",
+  "@seriesShelfSeeAll": {
+    "description": "Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen."
+  },
+  "seriesShelfProgress": "Up to Ep {episode} of {total}",
+  "@seriesShelfProgress": {
+    "description": "Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesShelfEmpty": "No series yet",
+  "@seriesShelfEmpty": {
+    "description": "Shown on the screen of every series a creator made when they have made none."
   },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {

@@ -17,6 +17,7 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -204,6 +205,19 @@ void main() {
           ).location,
           equals('/people-lists/new?initialPubkey=$syntheticOtherTestPubkey'),
         );
+      });
+
+      test("a creator's series location matches RoutePaths", () {
+        for (final creator in [
+          syntheticOtherTestPubkey,
+          syntheticOtherTestNpub,
+        ]) {
+          expect(
+            CreatorSeriesRouteData(pubkey: creator).location,
+            equals(RoutePaths.creatorSeriesFor(creator)),
+            reason: creator,
+          );
+        }
       });
 
       test('saved videos and discover lists keep their paths', () {
@@ -564,6 +578,44 @@ void main() {
         isA<CuratedListByAuthorScreen>().having(
           (screen) => screen.authorPubkey,
           'authorPubkey',
+          syntheticOtherTestPubkey,
+        ),
+      );
+    });
+  });
+
+  group('Creator series route', () {
+    setUp(() => _selected = null);
+
+    Future<void> pumpRoute(WidgetTester tester, String location) async {
+      await tester.pumpWidget(
+        testProviderScope(
+          child: Consumer(
+            builder: (context, ref, child) => MaterialApp.router(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: ref.watch(_routerProvider(location)),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('rejects a creator that is not a key', (tester) async {
+      await pumpRoute(tester, '/series/hello');
+
+      expect(_selected, isA<RouteErrorScreen>());
+    });
+
+    testWidgets('resolves an npub creator to its hex key', (tester) async {
+      await pumpRoute(tester, '/series/$syntheticOtherTestNpub');
+
+      expect(
+        _selected,
+        isA<CreatorSeriesScreen>().having(
+          (screen) => screen.creatorPubkey,
+          'creatorPubkey',
           syntheticOtherTestPubkey,
         ),
       );

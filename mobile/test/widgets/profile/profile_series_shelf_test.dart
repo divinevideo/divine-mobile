@@ -1,0 +1,222 @@
+// ABOUTME: Tests for ProfileSeriesShelf: when it shows, its cards' detail
+// ABOUTME: lines, "See all", and opening a series or every series.
+
+import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
+import 'package:openvine/widgets/series/series_shelf_card.dart';
+import 'package:videos_repository/videos_repository.dart';
+
+import '../../helpers/go_router.dart';
+import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
+
+class _MockCuratedListRepository extends Mock
+    implements CuratedListRepository {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockSeenVideosService extends Mock implements SeenVideosService {}
+
+final String _creator = testPubkeyFromSeed(1);
+
+CuratedList _series(String id, int episodes) => CuratedList(
+  id: id,
+  name: 'Series $id',
+  pubkey: _creator,
+  videoEventIds: [
+    for (var i = 1; i <= episodes; i++) '34236:$_creator:$id-$i',
+  ],
+  createdAt: DateTime.utc(2026, 11, 30),
+  updatedAt: DateTime.utc(2026, 11, 30),
+  preservedTags: const [
+    ['series', 'true'],
+  ],
+);
+
+VideoEvent _episode(String dTag) => VideoEvent(
+  id: '$dTag-event',
+  pubkey: _creator,
+  createdAt: 1778000000,
+  content: '',
+  timestamp: DateTime.utc(2026, 11, 26),
+  videoUrl: 'https://example.com/$dTag.mp4',
+  rawTags: {'d': dTag},
+);
+
+void main() {
+  group(ProfileSeriesShelf, () {
+    late _MockCuratedListRepository curatedListRepository;
+    late _MockVideosRepository videosRepository;
+    late _MockSeenVideosService seenVideos;
+    late MockGoRouter goRouter;
+    late Map<String, DateTime> lastSeen;
+    final l10n = lookupAppLocalizations(const Locale('en'));
+
+    setUp(() {
+      curatedListRepository = _MockCuratedListRepository();
+      videosRepository = _MockVideosRepository();
+      seenVideos = _MockSeenVideosService();
+      goRouter = MockGoRouter();
+      lastSeen = {};
+      when(
+        () => seenVideos.lastSeenAt(any()),
+      ).thenAnswer((invocation) => lastSeen[invocation.positionalArguments[0]]);
+      when(
+        () => videosRepository.getVideosForList(any()),
+      ).thenAnswer((_) async => const []);
+      when(
+        () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+      ).thenAnswer((_) async {});
+    });
+
+    void answerSeries(List<CuratedList> series) => when(
+      () => curatedListRepository.fetchPublicSeriesBy(_creator),
+    ).thenAnswer((_) async => series);
+
+    Future<void> pumpShelf(WidgetTester tester, {bool enabled = true}) async {
+      await tester.pumpWidget(
+        MockGoRouterProvider(
+          goRouter: goRouter,
+          child: testMaterialApp(
+            additionalOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(enabled),
+              curatedListRepositoryProvider.overrideWithValue(
+                curatedListRepository,
+              ),
+              videosRepositoryProvider.overrideWithValue(videosRepository),
+              seenVideosServiceProvider.overrideWithValue(seenVideos),
+            ],
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ProfileSeriesShelf(creatorPubkey: _creator),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    group('renders', () {
+      testWidgets('nothing while series do not play in the series player', (
+        tester,
+      ) async {
+        answerSeries([_series('story', 3)]);
+
+        await pumpShelf(tester, enabled: false);
+
+        expect(find.byType(SeriesShelfCard), findsNothing);
+        verifyNever(() => curatedListRepository.fetchPublicSeriesBy(any()));
+      });
+
+      testWidgets('nothing when the creator has no series', (tester) async {
+        answerSeries(const []);
+
+        await pumpShelf(tester);
+
+        expect(find.text(l10n.seriesShelfTitle), findsNothing);
+      });
+
+      testWidgets('a card per series, with its episode count', (
+        tester,
+      ) async {
+        answerSeries([_series('story', 3), _series('diary', 1)]);
+
+        await pumpShelf(tester);
+
+        expect(find.text(l10n.seriesShelfTitle), findsOneWidget);
+        expect(find.byType(SeriesShelfCard), findsNWidgets(2));
+        expect(
+          find.text(l10n.seriesSheetEpisodeCount(3, '3')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.seriesSheetEpisodeCount(1, '1')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('how far the viewer got in a series they started', (
+        tester,
+      ) async {
+        answerSeries([_series('story', 3)]);
+        when(() => videosRepository.getVideosForList(any())).thenAnswer(
+          (_) async => [_episode('story-1'), _episode('story-2')],
+        );
+        lastSeen = {'story-2-event': DateTime.utc(2026, 12)};
+
+        await pumpShelf(tester);
+
+        expect(find.text(l10n.seriesShelfProgress('2', '3')), findsOneWidget);
+      });
+
+      testWidgets('"See all" only once there are '
+          '${ProfileSeriesShelf.seeAllThreshold} series', (tester) async {
+        answerSeries([for (var i = 0; i < 3; i++) _series('s$i', 2)]);
+        await pumpShelf(tester);
+        expect(find.text(l10n.seriesShelfSeeAll), findsNothing);
+
+        answerSeries([for (var i = 0; i < 4; i++) _series('s$i', 2)]);
+        // A new creator key re-reads the series.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await pumpShelf(tester);
+        expect(find.text(l10n.seriesShelfSeeAll), findsOneWidget);
+      });
+    });
+
+    group('navigation', () {
+      testWidgets('"See all" opens every series by the creator', (
+        tester,
+      ) async {
+        answerSeries([for (var i = 0; i < 4; i++) _series('s$i', 2)]);
+        await pumpShelf(tester);
+
+        await tester.tap(find.text(l10n.seriesShelfSeeAll));
+
+        verify(
+          () => goRouter.push<void>(
+            RoutePaths.creatorSeriesFor(_creator),
+            extra: any(named: 'extra'),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('a card opens its series and, on the way back, shows '
+          'what the viewer watched meanwhile', (tester) async {
+        answerSeries([_series('story', 3)]);
+        when(() => videosRepository.getVideosForList(any())).thenAnswer(
+          (_) async => [_episode('story-1'), _episode('story-2')],
+        );
+        await pumpShelf(tester);
+        expect(find.text(l10n.seriesSheetEpisodeCount(3, '3')), findsOneWidget);
+
+        lastSeen = {'story-1-event': DateTime.utc(2026, 12)};
+        await tester.tap(find.byType(SeriesShelfCard));
+        await tester.pump();
+
+        verify(
+          () => goRouter.push<void>(
+            RoutePaths.curatedListByAuthorFor(
+              pubkey: _creator,
+              listId: 'story',
+            ),
+            extra: any(named: 'extra'),
+          ),
+        ).called(1);
+        expect(find.text(l10n.seriesShelfProgress('1', '3')), findsOneWidget);
+      });
+    });
+  });
+}

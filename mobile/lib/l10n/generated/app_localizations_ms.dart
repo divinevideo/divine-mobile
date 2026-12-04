@@ -2285,6 +2285,20 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Siri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sehingga Ep $episode daripada $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada siri';
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

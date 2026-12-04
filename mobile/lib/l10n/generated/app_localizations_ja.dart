@@ -2136,6 +2136,20 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'シリーズ';
+
+  @override
+  String get seriesShelfSeeAll => 'すべて表示';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '全$total話中 第$episode話まで';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'まだシリーズはありません';
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

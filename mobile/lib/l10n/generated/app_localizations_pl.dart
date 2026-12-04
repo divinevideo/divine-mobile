@@ -2369,6 +2369,20 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'Serie';
+
+  @override
+  String get seriesShelfSeeAll => 'Zobacz wszystkie';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Do odc. $episode z $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nie ma jeszcze serii';
+
+  @override
   String get videoSeriesNotCreated =>
       'Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.';
 

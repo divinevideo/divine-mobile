@@ -2307,6 +2307,20 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => 'سیریز';
+
+  @override
+  String get seriesShelfSeeAll => 'سب دیکھیں';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total میں سے قسط $episode تک';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

@@ -2147,6 +2147,20 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get seriesShelfTitle => '시리즈';
+
+  @override
+  String get seriesShelfSeeAll => '모두 보기';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total화 중 $episode화까지';
+  }
+
+  @override
+  String get seriesShelfEmpty => '아직 시리즈가 없어요';
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
