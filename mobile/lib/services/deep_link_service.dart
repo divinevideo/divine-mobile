@@ -27,6 +27,7 @@ enum DeepLinkType {
   search,
   list,
   peopleList,
+  series,
   savedVideos,
   signerCallback,
   unknown,
@@ -81,8 +82,9 @@ class DeepLink {
   final String? hashtag;
   final String? searchTerm;
 
-  /// Author pubkey of a `/list/:pubkey/:listId` link, normalized to
-  /// lowercase hex (NIP-51 kind 30005 lists are addressed by author + d-tag).
+  /// Author pubkey of a `/list/:pubkey/:listId` link, or the creator of a
+  /// `/series/:pubkey` link, normalized to lowercase hex (NIP-51 kind 30005
+  /// lists are addressed by author + d-tag).
   final String? listPubkey;
 
   /// The d-tag identifier of an authored video-list or people-list link.
@@ -127,6 +129,9 @@ class DeepLink {
         return 'DeepLink(type: peopleList, '
             'listPubkey: ${pubkeyForLogs(listPubkey)}, '
             'listId: ${_forLogs(listId)})';
+      case DeepLinkType.series:
+        return 'DeepLink(type: series, '
+            'listPubkey: ${pubkeyForLogs(listPubkey)})';
       case DeepLinkType.savedVideos:
         return 'DeepLink(type: savedVideos)';
       case DeepLinkType.signerCallback:
@@ -411,6 +416,30 @@ class DeepLinkService {
         );
       }
 
+      // Handle /series/{pubkey} — every series a creator made. The creator
+      // segment accepts hex, npub, or nprofile and is normalized to lowercase
+      // hex for relay filters.
+      if (pathSegments.length == 2 && pathSegments[0] == 'series') {
+        final creator = normalizePublicIdentifier(
+          pathSegments[1],
+        )?.hexPubkey.toLowerCase();
+        if (creator == null) {
+          Log.warning(
+            'Ignoring series deep link with an invalid creator: '
+            '${_describeUriForLogs(uri)}',
+            name: 'DeepLinkService',
+            category: LogCategory.ui,
+          );
+          return const DeepLink(type: DeepLinkType.unknown);
+        }
+        Log.info(
+          '📱 Parsed series deep link: ${pubkeyForLogs(creator)}',
+          name: 'DeepLinkService',
+          category: LogCategory.ui,
+        );
+        return DeepLink(type: DeepLinkType.series, listPubkey: creator);
+      }
+
       // Handle /people-lists/{listId}?owner={pubkey} — NIP-51 kind 30000
       // people lists in the in-app route's own shape, addressed by author +
       // d-tag like the video lists above, with the author in the query.
@@ -550,6 +579,9 @@ class DeepLinkService {
   /// files, so the custom scheme reaches exactly what a web page can already
   /// reach over https. Challenge links are an explicit test-build exception;
   /// their hosting/browser fallback and OS delivery are not yet shipped.
+  /// `series` lands here ahead of divine-web claiming `/series/*`: it opens
+  /// a read-only grid of a creator's public series, which exposes nothing a
+  /// profile link does not.
   static const customSchemeRoutablePrefixes = <String>{
     if (challengesTestEnabled) 'challenges',
     'video',
@@ -557,6 +589,7 @@ class DeepLinkService {
     'hashtag',
     'search',
     'list',
+    'series',
   };
 
   static DeepLink _parseCustomSchemeAppRoute(Uri uri) {

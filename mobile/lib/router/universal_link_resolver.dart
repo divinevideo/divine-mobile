@@ -82,6 +82,10 @@ String? deepLinkRouterPath(DeepLink deepLink) {
       );
     case DeepLinkType.peopleList:
       return peopleListDeepLinkToRouterPath(deepLink);
+    case DeepLinkType.series:
+      final creator = deepLink.listPubkey;
+      if (creator == null || creator.isEmpty) return null;
+      return RoutePaths.creatorSeriesFor(creator);
     // savedVideos only arrives over divine://, and the callers that can see it
     // — customSchemeToRouterPath and the deep-link coordinator — route it
     // themselves.
@@ -185,6 +189,7 @@ String? universalLinkToRouterPath(Uri uri) {
     case DeepLinkType.search:
     case DeepLinkType.list:
     case DeepLinkType.peopleList:
+    case DeepLinkType.series:
     case DeepLinkType.shortLink:
       return route;
   }
