@@ -15,6 +15,10 @@ import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
+///
+/// The form is only as tall as its fields, and ends at the keyboard rather
+/// than running behind it, so a sheet that fits it leaves no gap below the
+/// description and keeps the field being typed in above the keyboard.
 class NewVideoSeriesForm extends StatefulWidget {
   /// Fills the space above the keyboard in Explore and Library.
   const NewVideoSeriesForm({this.scrollController, this.footer, super.key})

@@ -87,6 +87,17 @@ class _ClipManager extends ClipManagerNotifier {
       ClipManagerState(maxOutputDuration: _maxOutputDuration);
 }
 
+/// A session that renders [maxOutputDuration] at most.
+class _ClipManager extends ClipManagerNotifier {
+  _ClipManager(this._maxOutputDuration);
+
+  final Duration _maxOutputDuration;
+
+  @override
+  ClipManagerState build() =>
+      ClipManagerState(maxOutputDuration: _maxOutputDuration);
+}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
   final owner = testPubkeyFromSeed(1);
