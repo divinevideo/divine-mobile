@@ -454,6 +454,9 @@ class AppDatabase extends _$AppDatabase {
       if (from < 39 && to >= 39) {
         await _ensureProcessedGiftWraps(m);
       }
+      if (from < 41 && to >= 41) {
+        await _ensurePendingViewEvents(m);
+      }
       await _withholdV39Columns(to);
       await _withholdV31Columns(to);
       await _withholdV34Columns(to);
@@ -906,6 +909,20 @@ class AppDatabase extends _$AppDatabase {
       'verified_message_id',
       'TEXT NULL',
     );
+  }
+
+  Future<void> _ensurePendingViewEvents(Migrator migrator) async {
+    if (!await _tableExists('pending_view_events')) {
+      await migrator.createTable(pendingViewEvents);
+    }
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_pending_view_events_user_status
+      ON pending_view_events (user_pubkey, status)
+    ''');
+    await customStatement('''
+      CREATE INDEX IF NOT EXISTS idx_pending_view_events_created_at
+      ON pending_view_events (created_at)
+    ''');
   }
 
   Future<void> _repairSchemaV3() async {
@@ -1710,45 +1727,7 @@ class AppDatabase extends _$AppDatabase {
       WHERE is_deleted = 0
     ''');
 
-    final pendingViewEventsResult = await customSelect(
-      "SELECT name FROM sqlite_master WHERE type='table' "
-      "AND name='pending_view_events'",
-    ).get();
-
-    if (pendingViewEventsResult.isEmpty) {
-      await customStatement('''
-        CREATE TABLE pending_view_events (
-          id TEXT NOT NULL PRIMARY KEY,
-          video_id TEXT NOT NULL,
-          video_pubkey TEXT NOT NULL,
-          video_vine_id TEXT,
-          video_addressable_d_tag TEXT,
-          video_event_kind INTEGER,
-          user_pubkey TEXT NOT NULL,
-          watch_duration_ms INTEGER NOT NULL,
-          total_duration_ms INTEGER,
-          loop_count INTEGER,
-          credited_loops REAL,
-          phase TEXT,
-          app_version TEXT,
-          traffic_source TEXT NOT NULL,
-          source_detail TEXT,
-          status TEXT NOT NULL,
-          retry_count INTEGER NOT NULL DEFAULT 0,
-          last_error TEXT,
-          last_attempt_at INTEGER,
-          created_at INTEGER NOT NULL
-        )
-      ''');
-    }
-    await customStatement('''
-      CREATE INDEX IF NOT EXISTS idx_pending_view_events_user_status
-      ON pending_view_events (user_pubkey, status)
-    ''');
-    await customStatement('''
-      CREATE INDEX IF NOT EXISTS idx_pending_view_events_created_at
-      ON pending_view_events (created_at)
-    ''');
+    await _ensurePendingViewEvents(createMigrator());
 
     final pendingReportsResult = await customSelect(
       "SELECT name FROM sqlite_master WHERE type='table' "

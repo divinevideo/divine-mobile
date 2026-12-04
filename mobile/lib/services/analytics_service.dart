@@ -926,14 +926,24 @@ class AnalyticsService implements BackgroundAwareService {
     if (!_isInitialized || !_analyticsEnabled) return;
 
     if (eventType == 'view_end' && watchDuration != null) {
-      final ratio =
-          loopCount ??
-          (totalDuration != null && totalDuration > Duration.zero
-              ? loopsInPlayback(
-                  watched: watchDuration,
-                  clipLength: totalDuration,
-                )
-              : null);
+      // Public loop credit can be capped below actual watch time (including
+      // zero after the session budget is spent), so classify local watch
+      // intent from the larger of uncapped watch ratio and credited loops.
+      final watchRatio = totalDuration != null && totalDuration > Duration.zero
+          ? loopsInPlayback(
+              watched: watchDuration,
+              clipLength: totalDuration,
+            )
+          : null;
+      final creditedRatio = loopCount != null && loopCount.isFinite
+          ? loopCount
+          : null;
+      final ratio = switch ((watchRatio, creditedRatio)) {
+        (final w?, final c?) => w > c ? w : c,
+        (final w?, null) => w,
+        (null, final c?) => c,
+        (null, null) => null,
+      };
       if (ratio != null && ratio.isFinite && ratio > 0) {
         recordRecommendationInteraction(
           ClassicFeedInteraction(
