@@ -13188,6 +13188,55 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Ukuran kuas';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Pengaturan animasi';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animasi';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Gambar bingkai demi bingkai';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Setiap gambar tampil sebentar, lalu digantikan gambar berikutnya, seperti buku flip.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Durasi bingkai';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Sampai akhir';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Tampilkan bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Mati';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Bingkai $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Bingkai $current dari $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Bingkai berikutnya';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Tutup detail postingan';
 

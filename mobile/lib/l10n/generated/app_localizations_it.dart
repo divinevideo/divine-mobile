@@ -13453,6 +13453,58 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Dimensione del pennello';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Impostazioni animazione';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animazione';
+
+  @override
+  String get videoEditorDrawFrameModeLabel =>
+      'Disegna fotogramma per fotogramma';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Ogni disegno resta visibile per un istante, poi arriva il successivo, come in un flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Durata del fotogramma';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Fino alla fine';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Mostra i fotogrammi precedenti';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Disattivato';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Fotogramma $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Fotogramma $current di $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel =>
+      'Fotogramma precedente';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Fotogramma successivo';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Chiudi dettagli del post';
 

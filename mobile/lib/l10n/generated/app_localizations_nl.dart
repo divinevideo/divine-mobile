@@ -13349,6 +13349,56 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Penseelgrootte';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Animatie-instellingen';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animatie';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Frame voor frame tekenen';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Elke tekening is even te zien, daarna neemt de volgende het over, net als een flipboekje.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Framelengte';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Tot het einde';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Vorige frames tonen';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Uit';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current van $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Vorig frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Volgend frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Berichtdetails sluiten';
 

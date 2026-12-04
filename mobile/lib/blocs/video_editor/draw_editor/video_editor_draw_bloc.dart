@@ -34,6 +34,49 @@ class VideoEditorDrawBloc
     on<VideoEditorDrawOpened>(_onOpened);
     on<VideoEditorDrawCensorIntensityChanged>(_onCensorIntensityChanged);
     on<VideoEditorDrawBrushSizeChanged>(_onBrushSizeChanged);
+    on<VideoEditorDrawFrameSettingsChanged>(_onFrameSettingsChanged);
+    on<VideoEditorDrawFrameStepped>(_onFrameStepped);
+  }
+
+  /// Applies the animation settings; turning frame-by-frame drawing on starts
+  /// on the frame at the playhead.
+  void _onFrameSettingsChanged(
+    VideoEditorDrawFrameSettingsChanged event,
+    Emitter<VideoEditorDrawState> emit,
+  ) {
+    final settings = event.settings;
+    // Intentional no-op: the sheet offers only these values.
+    if (!VideoEditorConstants.drawOnionSkinFrameOptions.contains(
+      settings.onionSkinFrames,
+    )) {
+      return;
+    }
+    final startsDrawing = settings.enabled && !state.frameMode;
+    emit(
+      state.copyWith(
+        frameMode: settings.enabled,
+        frameLength: settings.frameLength,
+        onionSkinFrames: settings.onionSkinFrames,
+        frameIndex: startsDrawing
+            ? drawVideoFrameIndexAt(event.playhead, event.videoDuration)
+            : null,
+      ),
+    );
+  }
+
+  /// Moves on or back by one frame.
+  void _onFrameStepped(
+    VideoEditorDrawFrameStepped event,
+    Emitter<VideoEditorDrawState> emit,
+  ) {
+    if (!state.frameMode) return;
+    final index = drawFrameStep(
+      index: state.frameIndex,
+      videoDuration: event.videoDuration,
+      forward: event.forward,
+    );
+    if (index == null) return;
+    emit(state.copyWith(frameIndex: index));
   }
 
   /// Stores how thick the selected drawing tool draws its next strokes.
@@ -88,7 +131,8 @@ class VideoEditorDrawBloc
     );
   }
 
-  /// Resets undo/redo capabilities when the draw editor opens.
+  /// Resets undo/redo capabilities when the draw editor opens; frame-by-frame
+  /// drawing goes on from the frame at the playhead.
   void _onReset(
     VideoEditorDrawReset event,
     Emitter<VideoEditorDrawState> emit,
@@ -98,7 +142,14 @@ class VideoEditorDrawBloc
       name: 'VideoEditorDrawBloc',
       category: LogCategory.video,
     );
-    emit(state.copyWith(canUndo: false, canRedo: false));
+    emit(
+      state.copyWith(
+        canUndo: false,
+        canRedo: false,
+        frameIndex: drawVideoFrameIndexAt(event.playhead, event.videoDuration),
+        openCount: state.openCount + 1,
+      ),
+    );
   }
 
   /// Updates undo/redo availability state.

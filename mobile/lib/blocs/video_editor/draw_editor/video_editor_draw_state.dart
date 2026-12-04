@@ -84,6 +84,151 @@ double drawBrushSizeOf(double strokeWidth) {
   return math.sqrt(((strokeWidth - min) / range).clamp(0.0, 1.0));
 }
 
+/// How long each drawing stays on the video while the draw editor draws an
+/// animation frame by frame.
+enum DrawFrameLength {
+  /// One frame of [VideoEditorConstants.editorFps].
+  one(1),
+
+  /// Two frames: 15 drawings a second, as hand-drawn animation is usually
+  /// drawn.
+  two(2),
+
+  /// Three frames.
+  three(3),
+
+  /// From the frame it is drawn on to the end of the video, as without
+  /// frame-by-frame drawing: for what stays behind the rest of the animation.
+  toEnd(null);
+
+  const DrawFrameLength(this.frames);
+
+  /// How many frames a drawing stays, or `null` up to the end of the video.
+  final int? frames;
+}
+
+/// The frame of the video at [position], counted from 0, at
+/// [VideoEditorConstants.editorFps]: the last one that starts at or before
+/// it, so a drawing made on it shows at [position].
+int drawVideoFrameAt(Duration position) {
+  if (position <= Duration.zero) return 0;
+  var index =
+      position.inMicroseconds *
+      VideoEditorConstants.editorFps ~/
+      Duration.microsecondsPerSecond;
+  // Frame starts are rounded to the microsecond, so the estimate can be one
+  // frame off either way.
+  while (drawVideoFrameStart(index + 1) <= position) {
+    index++;
+  }
+  while (index > 0 && drawVideoFrameStart(index) > position) {
+    index--;
+  }
+  return index;
+}
+
+/// A hundredth of a frame, so a video a few microseconds longer than a whole
+/// number of frames does not count an extra one.
+const double _frameTolerance = 0.01;
+
+/// How many frames of [VideoEditorConstants.editorFps] a video of
+/// [duration] has; at least one.
+int drawVideoFrameCount(Duration duration) {
+  final frames =
+      duration.inMicroseconds *
+      VideoEditorConstants.editorFps /
+      Duration.microsecondsPerSecond;
+  return math.max(1, (frames - _frameTolerance).ceil());
+}
+
+/// Where frame [index] of the video starts.
+Duration drawVideoFrameStart(int index) => Duration(
+  microseconds:
+      (index * Duration.microsecondsPerSecond / VideoEditorConstants.editorFps)
+          .round(),
+);
+
+/// The frame of a video of [videoDuration] that the playhead at [position]
+/// is on; past the end, the last one.
+int drawVideoFrameIndexAt(Duration position, Duration videoDuration) => math
+    .min(drawVideoFrameAt(position), drawVideoFrameCount(videoDuration) - 1);
+
+/// Where the playhead goes to show frame [index] of a video of
+/// [videoDuration]: just before the next frame starts.
+///
+/// A player shows the last picture that starts at or before the playhead.
+/// The pictures of a clip need not start where the frames of the timeline
+/// do, so at the start of a frame it can still show the picture of the frame
+/// before; at its end it shows the picture that starts within it.
+Duration drawFramePlayhead(int index, Duration videoDuration) {
+  final start = drawVideoFrameStart(index);
+  var next = drawVideoFrameStart(index + 1);
+  if (videoDuration > start && next > videoDuration) next = videoDuration;
+  final playhead = next - const Duration(microseconds: 1);
+  return playhead > start ? playhead : start;
+}
+
+/// When a drawing shows: from [start] up to, but not at, [end], or to the end
+/// of the video when [end] is `null`.
+typedef DrawFrameWindow = ({Duration start, Duration? end});
+
+/// When a drawing made on frame [index] shows while the draw editor draws
+/// frame by frame with [length], on a video of [videoDuration]: for [length]
+/// frames from the start of that frame, or, for [DrawFrameLength.toEnd], up
+/// to the end of the video.
+DrawFrameWindow drawFrameWindowOf(
+  int index,
+  DrawFrameLength length,
+  Duration videoDuration,
+) {
+  final start = drawVideoFrameStart(index);
+  final frames = length.frames;
+  if (frames == null) return (start: start, end: null);
+  final end = drawVideoFrameStart(index + frames);
+  return (start: start, end: end > videoDuration ? videoDuration : end);
+}
+
+/// The frame the arrows of the frame bar move to from frame [index]: the
+/// next one, or with [forward] false the one before, stopping at the first
+/// and the last frame of a video of [videoDuration].
+///
+/// `null` when [index] is already that frame.
+int? drawFrameStep({
+  required int index,
+  required Duration videoDuration,
+  required bool forward,
+}) {
+  final last = drawVideoFrameCount(videoDuration) - 1;
+  final current = math.min(index, last);
+  final target = (current + (forward ? 1 : -1)).clamp(0, last);
+  return target == current ? null : target;
+}
+
+/// How far back from the start of the frame drawn on the onion skin reaches
+/// for [onionSkinFrames] frames: to the drawings still on screen in one of
+/// the [onionSkinFrames] frames before it, however long each one stays.
+///
+/// Half a frame short of the frame before those, so a drawing that left the
+/// screen as it began stays hidden whichever way the frame starts round.
+Duration drawOnionSkinReach(int onionSkinFrames) => onionSkinFrames <= 0
+    ? Duration.zero
+    : Duration(
+        microseconds:
+            ((onionSkinFrames - 0.5) *
+                    Duration.microsecondsPerSecond /
+                    VideoEditorConstants.editorFps)
+                .round(),
+      );
+
+/// How the draw editor draws an animation frame by frame: whether it does,
+/// how long each drawing stays, and how many frames before the current one
+/// show faintly.
+typedef DrawFrameSettings = ({
+  bool enabled,
+  DrawFrameLength frameLength,
+  int onionSkinFrames,
+});
+
 /// State for the video editor draw/paint screen.
 class VideoEditorDrawState extends Equatable {
   const VideoEditorDrawState({
@@ -96,6 +241,11 @@ class VideoEditorDrawState extends Equatable {
     this.mode = .freeStyle,
     this.blurIntensity = VideoEditorConstants.censorDefaultIntensity,
     this.pixelateIntensity = VideoEditorConstants.censorDefaultIntensity,
+    this.frameMode = false,
+    this.frameLength = .two,
+    this.onionSkinFrames = VideoEditorConstants.drawDefaultOnionSkinFrames,
+    this.frameIndex = 0,
+    this.openCount = 0,
   });
 
   /// Whether the undo action is available.
@@ -125,6 +275,31 @@ class VideoEditorDrawState extends Equatable {
 
   /// How strongly the pixelate tool hides an area, from 0 to 1.
   final double pixelateIntensity;
+
+  /// Whether the draw editor draws an animation frame by frame: each stroke
+  /// shows for [frameLength] from the frame it was drawn on.
+  final bool frameMode;
+
+  /// How long each drawing stays on the video while [frameMode] is on.
+  final DrawFrameLength frameLength;
+
+  /// How many frames before the current one show faintly; 0 shows none.
+  final int onionSkinFrames;
+
+  /// Which frame of the video, at [VideoEditorConstants.editorFps], the
+  /// creator draws on while [frameMode] is on.
+  final int frameIndex;
+
+  /// How often the draw editor opened, so what sets up its paint editor can
+  /// tell a new one from the last.
+  final int openCount;
+
+  /// The animation settings, as the settings sheet shows them.
+  DrawFrameSettings get frameSettings => (
+    enabled: frameMode,
+    frameLength: frameLength,
+    onionSkinFrames: onionSkinFrames,
+  );
 
   /// The stroke width the selected tool draws with.
   double get strokeWidth => strokeWidthOf(selectedTool);
@@ -157,6 +332,11 @@ class VideoEditorDrawState extends Equatable {
     PaintMode? mode,
     double? blurIntensity,
     double? pixelateIntensity,
+    bool? frameMode,
+    DrawFrameLength? frameLength,
+    int? onionSkinFrames,
+    int? frameIndex,
+    int? openCount,
   }) {
     return VideoEditorDrawState(
       canUndo: canUndo ?? this.canUndo,
@@ -168,6 +348,11 @@ class VideoEditorDrawState extends Equatable {
       mode: mode ?? this.mode,
       blurIntensity: blurIntensity ?? this.blurIntensity,
       pixelateIntensity: pixelateIntensity ?? this.pixelateIntensity,
+      frameMode: frameMode ?? this.frameMode,
+      frameLength: frameLength ?? this.frameLength,
+      onionSkinFrames: onionSkinFrames ?? this.onionSkinFrames,
+      frameIndex: frameIndex ?? this.frameIndex,
+      openCount: openCount ?? this.openCount,
     );
   }
 
@@ -182,5 +367,10 @@ class VideoEditorDrawState extends Equatable {
     mode,
     blurIntensity,
     pixelateIntensity,
+    frameMode,
+    frameLength,
+    onionSkinFrames,
+    frameIndex,
+    openCount,
   ];
 }

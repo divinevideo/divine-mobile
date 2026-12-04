@@ -10,16 +10,30 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_brush_preview.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_frame_bar.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_frame_settings_sheet.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
 
 class MockVideoEditorDrawBloc
     extends MockBloc<VideoEditorDrawEvent, VideoEditorDrawState>
     implements VideoEditorDrawBloc {}
+
+class _MockVideoEditorMainBloc
+    extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
+    implements VideoEditorMainBloc {}
+
+class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
+    implements ClipEditorBloc {}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,9 +48,28 @@ void main() {
 
   group('VideoEditorDrawOverlayControls', () {
     late MockVideoEditorDrawBloc mockBloc;
+    late _MockVideoEditorMainBloc mainBloc;
+    late _MockClipEditorBloc clipBloc;
 
     setUp(() {
       mockBloc = MockVideoEditorDrawBloc();
+      mainBloc = _MockVideoEditorMainBloc();
+      when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+      clipBloc = _MockClipEditorBloc();
+      when(() => clipBloc.state).thenReturn(
+        ClipEditorState(
+          clips: [
+            DivineVideoClip(
+              id: 'clip',
+              video: EditorVideo.file('/documents/clip.mp4'),
+              duration: const Duration(seconds: 5),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+        ),
+      );
 
       when(() => mockBloc.state).thenReturn(const VideoEditorDrawState());
       when(() => mockBloc.stream).thenAnswer((_) => const Stream.empty());
@@ -75,8 +108,12 @@ void main() {
             onOpenCaptions: () {},
             onOpenEffects: () {},
             onAddEditTextLayer: ([layer]) async => null,
-            child: BlocProvider<VideoEditorDrawBloc>.value(
-              value: mockBloc,
+            child: MultiBlocProvider(
+              providers: [
+                BlocProvider<VideoEditorDrawBloc>.value(value: mockBloc),
+                BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+                BlocProvider<ClipEditorBloc>.value(value: clipBloc),
+              ],
               child: Stack(
                 children: [
                   canvas,
@@ -393,6 +430,62 @@ void main() {
 
         expect(preview, findsNothing);
         await gesture.up();
+      });
+    });
+
+    group('Animation', () {
+      testWidgets('sits its settings and frame bar just above the bottom '
+          'bar', (tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(frameMode: true));
+        await tester.pumpWidget(buildWidget());
+
+        final settings = tester.getRect(
+          find.byType(VideoEditorDrawFrameSettingsButton),
+        );
+        final frameBar = tester.getRect(find.byType(VideoEditorDrawFrameBar));
+        expect(settings.bottom, 600 - 12);
+        expect(settings.right, 400 - 16);
+        expect(frameBar.bottom, 600 - 12);
+        expect(frameBar.center.dx, 200);
+      });
+
+      testWidgets('keeps the brush size slider clear of the bottom bar', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+
+        final slider = tester.getRect(find.byType(VideoEditorVerticalSlider));
+        expect(
+          slider.center.dy,
+          closeTo((600 - VideoEditorConstants.bottomBarHeight) / 2, 1),
+        );
+      });
+
+      testWidgets('is not offered while hiding areas', (tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(selectedTool: .blur));
+        await tester.pumpWidget(buildWidget());
+
+        expect(find.byType(VideoEditorDrawFrameSettingsButton), findsNothing);
+        expect(find.byType(VideoEditorDrawFrameBar), findsNothing);
+      });
+
+      testWidgets('shows the frame bar while drawing frame by frame', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        when(() => mockBloc.state).thenReturn(
+          const VideoEditorDrawState(frameMode: true, frameIndex: 79),
+        );
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          find.text(l10n.videoEditorDrawFrameIndicator('80', '150')),
+          findsOneWidget,
+        );
       });
     });
 

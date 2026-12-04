@@ -12698,6 +12698,55 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => '브러시 크기';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => '애니메이션 설정';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => '애니메이션';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => '프레임별로 그리기';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      '각 그림이 잠깐 보였다가 다음 그림으로 바뀌어요. 플립북처럼요.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => '프레임 길이';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => '끝까지';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => '이전 프레임 보기';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => '끔';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return '프레임 $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return '프레임 $total개 중 $current번째';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => '이전 프레임';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => '다음 프레임';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => '게시물 세부 정보 닫기';
 
   @override

@@ -13551,6 +13551,55 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Dimensiunea pensulei';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Setări animație';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animație';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Desenează cadru cu cadru';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Fiecare desen apare o clipă, apoi îi ia locul următorul, ca într-un flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Durata cadrului';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Până la final';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Arată cadrele anterioare';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Dezactivat';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Cadrul $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Cadrul $current din $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Cadrul anterior';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Cadrul următor';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Închide detaliile postării';
 

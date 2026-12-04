@@ -13375,6 +13375,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Brush size';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Animation settings';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Draw frame by frame';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Each drawing shows for a moment, then the next one takes over, like a flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Frame length';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'To the end';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Show previous frames';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Off';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current of $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Previous frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Next frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => 'Close post details';
 
   @override

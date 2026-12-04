@@ -1,5 +1,6 @@
 // ABOUTME: Overlay controls for the draw editor screen: close, undo, redo and
-// ABOUTME: done on top, and a slider for the brush size or censor strength.
+// ABOUTME: done on top, a slider for the brush size or censor strength, and
+// ABOUTME: the animation settings and frame bar for frame-by-frame drawing.
 
 import 'dart:math';
 
@@ -12,6 +13,9 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_width.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_brush_preview.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_frame_bar.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_frame_settings_sheet.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_frame_sync.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
@@ -20,9 +24,18 @@ import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart'
 ///
 /// Displays close, undo, redo, and done buttons with proper accessibility,
 /// and a slider for how thick the selected tool draws or, while the editor
-/// hides areas, how strongly it does.
+/// hides areas, how strongly it does. While drawing, the
+/// [VideoEditorDrawFrameSettingsButton] at the bottom right turns
+/// frame-by-frame drawing on, and the [VideoEditorDrawFrameBar] beside it
+/// steps through the frames of the video.
+///
+/// Reaches down to the preview's edge, so those two sit just above the
+/// bottom bar.
 class VideoEditorDrawOverlayControls extends StatelessWidget {
   const VideoEditorDrawOverlayControls({super.key});
+
+  /// The gap between the frame controls and the bottom bar below them.
+  static const double _gap = 12;
 
   @override
   Widget build(BuildContext context) {
@@ -32,13 +45,34 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
     return Stack(
       fit: .expand,
       children: [
-        if (isCensorMode)
+        // The slider keeps clear of the bottom bar's height, where it sits in
+        // the other editors too.
+        Padding(
+          padding: const .only(bottom: VideoEditorConstants.bottomBarHeight),
+          child: isCensorMode
+              ? const Align(
+                  alignment: .centerRight,
+                  child: _CensorStrengthSlider(),
+                )
+              : const _BrushSizeControls(),
+        ),
+        if (!isCensorMode) ...[
+          const VideoEditorDrawFrameSync(),
           const Align(
-            alignment: .centerRight,
-            child: _CensorStrengthSlider(),
-          )
-        else
-          const _BrushSizeControls(),
+            alignment: .bottomCenter,
+            child: Padding(
+              padding: .only(bottom: _gap),
+              child: VideoEditorDrawFrameBar(),
+            ),
+          ),
+          const Align(
+            alignment: .bottomRight,
+            child: Padding(
+              padding: .only(right: 16, bottom: _gap),
+              child: VideoEditorDrawFrameSettingsButton(),
+            ),
+          ),
+        ],
         _TopBar(isCensorMode: isCensorMode),
       ],
     );

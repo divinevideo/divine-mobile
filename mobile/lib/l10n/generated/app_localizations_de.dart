@@ -13440,6 +13440,56 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Pinselgröße';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Animationseinstellungen';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Frame für Frame zeichnen';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Jede Zeichnung ist kurz zu sehen, dann übernimmt die nächste – wie bei einem Daumenkino.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Frame-Länge';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Bis zum Ende';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Vorige Frames zeigen';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Aus';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current von $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Voriger Frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Nächster Frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Beitragsdetails schließen';
 

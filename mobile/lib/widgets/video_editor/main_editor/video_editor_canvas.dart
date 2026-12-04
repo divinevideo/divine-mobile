@@ -4257,7 +4257,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             ),
             paintEditorCallbacks: PaintEditorCallbacks(
               onInit: () {
-                drawBloc.add(const VideoEditorDrawReset());
+                drawBloc.add(
+                  VideoEditorDrawReset(
+                    playhead: scope.playTimeNotifier.value,
+                    videoDuration: context
+                        .read<ClipEditorBloc>()
+                        .state
+                        .totalDuration,
+                  ),
+                );
 
                 final paintEditor = scope.paintEditor;
                 final drawState = context.read<VideoEditorDrawBloc>().state;

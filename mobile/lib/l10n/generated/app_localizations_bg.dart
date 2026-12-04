@@ -13401,6 +13401,56 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Размер на четката';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Настройки на анимацията';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Анимация';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Рисувай кадър по кадър';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Всяка рисунка се вижда за миг, после я сменя следващата – като в книжка за прелистване.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Дължина на кадъра';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'До края';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Показвай предишните кадри';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Изключено';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Кадър $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Кадър $current от $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Предишен кадър';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Следващ кадър';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Затваряне на подробностите за публикацията';
 

@@ -12678,6 +12678,55 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'ブラシのサイズ';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'アニメーション設定';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'アニメーション';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => '1フレームずつ描く';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      '各絵は一瞬だけ表示され、次の絵に切り替わります。パラパラ漫画のような動きになります。';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'フレームの長さ';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => '最後まで';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => '前のフレームを表示';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'オフ';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting：$value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'フレーム $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return '$totalフレーム中$currentフレーム目';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => '前のフレーム';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => '次のフレーム';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => '投稿の詳細を閉じる';
 
   @override

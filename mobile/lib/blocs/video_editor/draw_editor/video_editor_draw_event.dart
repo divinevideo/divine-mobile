@@ -67,9 +67,55 @@ class VideoEditorDrawBrushSizeChanged extends VideoEditorDrawEvent {
   List<Object?> get props => [brushSize];
 }
 
+/// Triggered when the creator confirms the animation settings.
+///
+/// Turning frame-by-frame drawing on starts on the frame of a video of
+/// [videoDuration] that the [playhead] is on.
+class VideoEditorDrawFrameSettingsChanged extends VideoEditorDrawEvent {
+  const VideoEditorDrawFrameSettingsChanged(
+    this.settings, {
+    required this.playhead,
+    required this.videoDuration,
+  });
+
+  final DrawFrameSettings settings;
+  final Duration playhead;
+  final Duration videoDuration;
+
+  @override
+  List<Object?> get props => [settings, playhead, videoDuration];
+}
+
+/// Triggered by the arrows of the frame bar: [forward] moves on by one
+/// frame, otherwise back, within a video of [videoDuration].
+class VideoEditorDrawFrameStepped extends VideoEditorDrawEvent {
+  const VideoEditorDrawFrameStepped({
+    required this.forward,
+    required this.videoDuration,
+  });
+
+  final bool forward;
+  final Duration videoDuration;
+
+  @override
+  List<Object?> get props => [forward, videoDuration];
+}
+
 /// Triggered when the draw editor opens to reset undo/redo capabilities.
+///
+/// Frame-by-frame drawing goes on from the frame of a video of
+/// [videoDuration] that the [playhead] is on.
 class VideoEditorDrawReset extends VideoEditorDrawEvent {
-  const VideoEditorDrawReset();
+  const VideoEditorDrawReset({
+    this.playhead = Duration.zero,
+    this.videoDuration = Duration.zero,
+  });
+
+  final Duration playhead;
+  final Duration videoDuration;
+
+  @override
+  List<Object?> get props => [playhead, videoDuration];
 }
 
 /// Triggered right before the draw editor opens, to draw on the video or, with

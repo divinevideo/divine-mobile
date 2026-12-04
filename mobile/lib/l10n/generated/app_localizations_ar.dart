@@ -13300,6 +13300,56 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'حجم الفرشاة';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'إعدادات الرسوم المتحركة';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'الرسوم المتحركة';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'الرسم إطارًا بإطار';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'يظهر كل رسم لحظةً ثم يحل محله الرسم التالي، كما في كتاب الصور المتحركة.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'مدة الإطار';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'حتى النهاية';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'إظهار الإطارات السابقة';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'إيقاف';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'الإطار $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'الإطار $current من $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'الإطار السابق';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'الإطار التالي';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'إغلاق تفاصيل المنشور';
 
