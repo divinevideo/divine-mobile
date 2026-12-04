@@ -56,6 +56,7 @@ class NotifySubscriptionsRepositoryImpl
 
   final Map<String, _NotifyListSnapshot> _snapshots = {};
   final Map<String, BehaviorSubject<Set<String>>> _subjects = {};
+  final Map<String, BehaviorSubject<Set<String>>> _seriesSubjects = {};
 
   /// Tail of each owner's refresh and mutation queue. The complete relay
   /// read, delta, and publish run before the next operation can read.
@@ -97,6 +98,15 @@ class NotifySubscriptionsRepositoryImpl
   }
 
   @override
+  Stream<Set<String>> watchSeriesSubscriptions({required String ownerPubkey}) {
+    final subject = _seriesSubjectFor(ownerPubkey);
+    if (!_snapshots.containsKey(ownerPubkey)) {
+      _ensureSnapshot(ownerPubkey).ignore();
+    }
+    return subject.stream;
+  }
+
+  @override
   Future<void> refresh({required String ownerPubkey}) async {
     await _serializeOwner(ownerPubkey, () => _loadFreshSnapshot(ownerPubkey));
   }
@@ -126,6 +136,30 @@ class NotifySubscriptionsRepositoryImpl
   }
 
   @override
+  Future<PeopleListPublishResult> subscribeToSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  }) {
+    return _mutate(
+      ownerPubkey: ownerPubkey,
+      seriesCoordinate: seriesCoordinate,
+      add: true,
+    );
+  }
+
+  @override
+  Future<PeopleListPublishResult> unsubscribeFromSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  }) {
+    return _mutate(
+      ownerPubkey: ownerPubkey,
+      seriesCoordinate: seriesCoordinate,
+      add: false,
+    );
+  }
+
+  @override
   Future<PeopleListPublishResult> reconcile({required String ownerPubkey}) {
     if (_pendingRemovals[ownerPubkey]?.isNotEmpty != true) {
       return Future.value(const PeopleListPublishResult.noop());
@@ -136,10 +170,11 @@ class NotifySubscriptionsRepositoryImpl
   @override
   Future<void> dispose() async {
     _disposed = true;
-    for (final subject in _subjects.values) {
+    for (final subject in [..._subjects.values, ..._seriesSubjects.values]) {
       await subject.close();
     }
     _subjects.clear();
+    _seriesSubjects.clear();
     _snapshots.clear();
     _mutationTails.clear();
     _inFlightReads.clear();
@@ -149,18 +184,21 @@ class NotifySubscriptionsRepositoryImpl
   /// Queues a mutation behind every operation already queued for
   /// [ownerPubkey].
   ///
-  /// A null [creatorPubkey] mutates nothing by itself and only republishes
-  /// outstanding removals — see [reconcile].
+  /// Given neither [creatorPubkey] nor [seriesCoordinate], it mutates
+  /// nothing by itself and only republishes outstanding removals — see
+  /// [reconcile].
   Future<PeopleListPublishResult> _mutate({
     required String ownerPubkey,
     required bool add,
     String? creatorPubkey,
+    String? seriesCoordinate,
   }) {
     return _serializeOwner(
       ownerPubkey,
       () => _applyMutation(
         ownerPubkey: ownerPubkey,
         creatorPubkey: creatorPubkey,
+        seriesCoordinate: seriesCoordinate,
         add: add,
       ),
     );
@@ -180,6 +218,7 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> _applyMutation({
     required String ownerPubkey,
     required String? creatorPubkey,
+    required String? seriesCoordinate,
     required bool add,
   }) async {
     if (_disposed) return const PeopleListPublishResult.failed();
@@ -187,6 +226,12 @@ class NotifySubscriptionsRepositoryImpl
         (creatorPubkey.isEmpty || creatorPubkey == ownerPubkey)) {
       // Subscribing to your own posts is meaningless; the push service drops
       // self-references anyway, so never write one.
+      return const PeopleListPublishResult.noop();
+    }
+    if (seriesCoordinate != null &&
+        (seriesCoordinate.isEmpty ||
+            _authorOf(seriesCoordinate) == ownerPubkey)) {
+      // Nobody is told about their own episodes.
       return const PeopleListPublishResult.noop();
     }
 
@@ -212,8 +257,17 @@ class NotifySubscriptionsRepositoryImpl
         desired.remove(creatorPubkey);
       }
     }
+    final desiredSeries = <String>{...snapshot.series};
+    if (seriesCoordinate != null) {
+      if (add) {
+        desiredSeries.add(seriesCoordinate);
+      } else {
+        desiredSeries.remove(seriesCoordinate);
+      }
+    }
 
-    if (_sameMembers(desired, snapshot.creators)) {
+    if (_sameMembers(desired, snapshot.creators) &&
+        _sameMembers(desiredSeries, snapshot.series)) {
       // The published list already matches what we want, so every pending
       // removal is satisfied without a write.
       _pendingRemovals.remove(ownerPubkey);
@@ -223,6 +277,7 @@ class NotifySubscriptionsRepositoryImpl
     final result = await _publishReplacement(
       ownerPubkey: ownerPubkey,
       creators: desired,
+      series: desiredSeries,
       previousCreatedAt: snapshot.createdAt,
       sourceTags: snapshot.sourceTags,
       sourceContent: snapshot.sourceContent,
@@ -243,6 +298,7 @@ class NotifySubscriptionsRepositoryImpl
   Future<PeopleListPublishResult> _publishReplacement({
     required String ownerPubkey,
     required Set<String> creators,
+    required Set<String> series,
     required int previousCreatedAt,
     required List<List<String>>? sourceTags,
     required String? sourceContent,
@@ -251,6 +307,7 @@ class NotifySubscriptionsRepositoryImpl
       dTag: Nip51PeopleListCodec.notifyDTag,
       title: _notifyListTitle,
       pubkeys: creators,
+      addresses: series,
       sourceTags: sourceTags,
       sourceContent: sourceContent,
     );
@@ -286,6 +343,7 @@ class NotifySubscriptionsRepositoryImpl
         ownerPubkey,
         _NotifyListSnapshot(
           creators: creators,
+          series: series,
           createdAt: createdAt,
           sourceTags: sent.event.tags,
           sourceContent: sent.event.content,
@@ -385,6 +443,7 @@ class NotifySubscriptionsRepositoryImpl
 
       Event? newestEvent;
       List<String>? newestMembers;
+      List<String>? newestSeries;
       for (final event in result.events) {
         final members = Nip51PeopleListCodec.decodeReservedMembers(
           event,
@@ -396,12 +455,21 @@ class NotifySubscriptionsRepositoryImpl
         }
         newestEvent = event;
         newestMembers = members;
+        newestSeries = Nip51PeopleListCodec.decodeReservedAddresses(
+          event,
+          dTag: Nip51PeopleListCodec.notifyDTag,
+        );
       }
       if (newestEvent == null) {
-        return _NotifyListSnapshot(creators: const {}, createdAt: 0);
+        return _NotifyListSnapshot(
+          creators: const {},
+          series: const {},
+          createdAt: 0,
+        );
       }
       return _NotifyListSnapshot(
         creators: newestMembers!.toSet(),
+        series: newestSeries!.toSet(),
         createdAt: newestEvent.createdAt,
         sourceTags: newestEvent.tags,
         sourceContent: newestEvent.content,
@@ -429,6 +497,27 @@ class NotifySubscriptionsRepositoryImpl
     if (subject != null && !subject.isClosed) {
       subject.add(snapshot.creators);
     }
+    final seriesSubject = _seriesSubjects[ownerPubkey];
+    if (seriesSubject != null && !seriesSubject.isClosed) {
+      seriesSubject.add(snapshot.series);
+    }
+  }
+
+  BehaviorSubject<Set<String>> _seriesSubjectFor(String ownerPubkey) {
+    return _seriesSubjects.putIfAbsent(ownerPubkey, () {
+      final seed = _snapshots[ownerPubkey]?.series;
+      // Unseeded until read, for the reason given in [_subjectFor].
+      return seed == null
+          ? BehaviorSubject<Set<String>>()
+          : BehaviorSubject<Set<String>>.seeded(seed);
+    });
+  }
+
+  /// The author of an `<kind>:<pubkey>:<d>` coordinate, or null when it has
+  /// none.
+  static String? _authorOf(String coordinate) {
+    final parts = coordinate.split(':');
+    return parts.length >= 3 ? parts[1] : null;
   }
 
   BehaviorSubject<Set<String>> _subjectFor(String ownerPubkey) {
@@ -465,6 +554,7 @@ class NotifySubscriptionsRepositoryImpl
 class _NotifyListSnapshot {
   _NotifyListSnapshot({
     required Set<String> creators,
+    required Set<String> series,
     required this.createdAt,
     List<List<String>>? sourceTags,
     this.sourceContent,
@@ -474,6 +564,7 @@ class _NotifyListSnapshot {
          'sourceTags and sourceContent must both be present or both be absent',
        ),
        creators = Set<String>.unmodifiable(creators),
+       series = Set<String>.unmodifiable(series),
        sourceTags = sourceTags == null
            ? null
            : List<List<String>>.unmodifiable(
@@ -481,6 +572,9 @@ class _NotifyListSnapshot {
              );
 
   final Set<String> creators;
+
+  /// Coordinates of the series subscribed to, from the list's `a` tags.
+  final Set<String> series;
   final int createdAt;
   final List<List<String>>? sourceTags;
   final String? sourceContent;

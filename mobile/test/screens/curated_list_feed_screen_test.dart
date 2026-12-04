@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -34,6 +36,7 @@ import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
+import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
@@ -45,6 +48,11 @@ import '../helpers/test_pubkeys.dart';
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockNotifySubscriptionsRepository extends Mock
+    implements NotifySubscriptionsRepository {}
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
@@ -1827,6 +1835,29 @@ void main() {
 
       Finder episodeBadges() => find.textContaining(RegExp('^Ep '));
 
+      /// Signs [viewer] in with a ready signer and answers the notify list
+      /// with [followedSeries], so the series bell can be offered.
+      List<Override> bellOverrides({
+        required String viewer,
+        required NotifySubscriptionsRepository notify,
+        Set<String> followedSeries = const {},
+      }) {
+        final client = _MockNostrClient();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(viewer);
+        when(
+          () => notify.watchSeriesSubscriptions(ownerPubkey: viewer),
+        ).thenAnswer((_) => Stream.value(followedSeries));
+        return [
+          nostrSessionProvider.overrideWith(
+            () => FixedNostrSession(
+              NostrSessionReadiness.nostrReady(pubkey: viewer, client: client),
+            ),
+          ),
+          notifySubscriptionsRepositoryProvider.overrideWithValue(notify),
+        ];
+      }
+
       List<String> gridVideoIds(WidgetTester tester) => [
         for (final video
             in tester
@@ -2002,10 +2033,10 @@ void main() {
         );
       }
 
-      for (final following in [true, false]) {
-        testWidgets("lets the player ${following ? 'unfollow' : 'follow'} "
-            "someone else's series", (tester) async {
-          isSubscribed = following;
+      for (final notified in [true, false]) {
+        testWidgets('shows whether the viewer is told about new episodes of '
+            "someone else's series: $notified", (tester) async {
+          final notify = _MockNotifySubscriptionsRepository();
           await tester.pumpWidget(
             buildSubject(
               videoIds: references,
@@ -2016,35 +2047,91 @@ void main() {
                 isFeatureEnabledProvider(
                   FeatureFlag.seriesPlayer,
                 ).overrideWithValue(true),
+                ...bellOverrides(
+                  viewer: testPubkeyFromSeed(5),
+                  notify: notify,
+                  followedSeries: {
+                    if (notified) '30005:$author:external-list',
+                  },
+                ),
               ],
             ),
           );
+          await tester.pump();
           await tester.pump();
 
           final mode = tester.widget<ListVideoPlayerMode>(
             find.byType(ListVideoPlayerMode),
           );
           expect(mode.seriesFollow, isNotNull);
-          expect(mode.seriesFollow!.isFollowing, following);
+          expect(mode.seriesFollow!.isFollowing, notified);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(minutes: 1));
         });
       }
 
-      testWidgets('keeps playing when the player follows the series', (
+      testWidgets('the bell asks for new episodes instead of following the '
+          'list', (tester) async {
+        final notify = _MockNotifySubscriptionsRepository();
+        when(
+          () => notify.subscribeToSeries(
+            ownerPubkey: any(named: 'ownerPubkey'),
+            seriesCoordinate: any(named: 'seriesCoordinate'),
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'e'),
+        );
+        isSubscribed = false;
+        final viewer = testPubkeyFromSeed(5);
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              ...bellOverrides(viewer: viewer, notify: notify),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        tester
+            .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+            .seriesFollow!
+            .onToggle!();
+        await tester.pump();
+        await tester.pump();
+
+        verify(
+          () => notify.subscribeToSeries(
+            ownerPubkey: viewer,
+            seriesCoordinate: '30005:$author:external-list',
+          ),
+        ).called(1);
+        verifyNever(() => mockService.subscribeToList(any(), any()));
+        expect(
+          tester
+              .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
+              .seriesFollow!
+              .isFollowing,
+          isTrue,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      });
+
+      testWidgets('keeps playing when the series is stored while it plays', (
         tester,
       ) async {
         final series = roadTrip(isSeries: true);
         isSubscribed = false;
-        // Following stores the list, so the screen reads the stored copy
-        // from then on instead of the ids it was opened with.
-        when(
-          () => mockService.subscribeToList('external-list', series),
-        ).thenAnswer((_) async {
-          when(
-            () => mockService.getListById('external-list'),
-          ).thenReturn(series);
-          isSubscribed = true;
-          return true;
-        });
         final storedVideos = StreamController<List<VideoEvent>>();
         addTearDown(() => unawaited(storedVideos.close()));
         await tester.pumpWidget(
@@ -2069,10 +2156,14 @@ void main() {
         await tester.pump();
         final player = tester.state(find.byType(ListVideoPlayerMode));
 
-        tester
-            .widget<ListVideoPlayerMode>(find.byType(ListVideoPlayerMode))
-            .seriesFollow!
-            .onToggle();
+        // Following it from the grid's header, or on another device, stores
+        // the list, so the screen reads the stored copy from then on instead
+        // of the ids it was opened with.
+        when(() => mockService.getListById('external-list')).thenReturn(series);
+        isSubscribed = true;
+        ProviderScope.containerOf(
+          tester.element(find.byType(CuratedListFeedScreen)),
+        ).invalidate(curatedListsStateProvider);
         await tester.pump();
         await tester.pump();
 
@@ -2092,7 +2183,6 @@ void main() {
         expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
         expect(mode.activeIndex, greaterThanOrEqualTo(0));
         expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
-        expect(mode.seriesFollow!.isFollowing, isTrue);
 
         // Exiting the player switches the grid to the stored source.
         mode.onExit();
@@ -2131,7 +2221,8 @@ void main() {
         expect(mode.startNudges, equals(nudges));
       });
 
-      testWidgets('offers no follow on your own series', (tester) async {
+      testWidgets('offers no bell on your own series', (tester) async {
+        final notify = _MockNotifySubscriptionsRepository();
         when(
           () => mockService.isOwnedList('$author:external-list'),
         ).thenReturn(false);
@@ -2155,6 +2246,7 @@ void main() {
               isFeatureEnabledProvider(
                 FeatureFlag.seriesPlayer,
               ).overrideWithValue(true),
+              ...bellOverrides(viewer: author, notify: notify),
               seriesStartNudgesProvider.overrideWithValue((
                 wasShown: (_) => false,
                 markShown: (_) async {},
@@ -2169,6 +2261,11 @@ void main() {
         );
         expect(mode.series, isNotNull);
         expect(mode.seriesFollow, isNull);
+        verifyNever(
+          () => notify.watchSeriesSubscriptions(
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        );
         // Your earlier episodes need not be in this device's history.
         expect(mode.startNudges, isNull);
 

@@ -20,17 +20,31 @@ const creatorB =
 const creatorC =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
-Event _notifyEvent(List<String> pubkeys, {int createdAt = 1710000000}) => Event(
+const seriesA = '30005:$creatorA:cooking-at-home';
+const seriesB = '30005:$creatorB:road-trip';
+
+Event _notifyEvent(
+  List<String> pubkeys, {
+  int createdAt = 1710000000,
+  List<String> series = const [],
+}) => Event(
   ownerPubkey,
   Nip51PeopleListCodec.kind,
   [
     ['d', Nip51PeopleListCodec.notifyDTag],
     ['title', 'Notify'],
     for (final p in pubkeys) ['p', p],
+    for (final a in series) ['a', a],
   ],
   '',
   createdAt: createdAt,
 );
+
+/// Series coordinates carried on the event handed to `publishEvent`.
+List<String> _publishedSeries(Event event) => event.tags
+    .where((t) => t.length >= 2 && t[0] == 'a')
+    .map((t) => t[1])
+    .toList();
 
 /// Shapes a `queryEventsDetailed` answer.
 ({List<Event> events, bool timedOut, bool noRelays}) _readResult(
@@ -1113,6 +1127,172 @@ void main() {
           equals({creatorA}),
           reason: 'a failed re-read must not clear the known subscriptions',
         );
+      });
+    });
+
+    group('series subscriptions', () {
+      Event published() =>
+          verify(() => client.publishEvent(captureAny())).captured.single
+              as Event;
+
+      test('adds the series as an a tag and keeps every creator', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesB]),
+        ]);
+        stubPublishSuccess();
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.submitted, isTrue);
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesB, seriesA]));
+        expect(_publishedMembers(event), equals([creatorA]));
+      });
+
+      test('mints the list with the series when none exists', () async {
+        stubRead(const []);
+        stubPublishSuccess();
+
+        await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        final event = published();
+        expect(
+          event.tags.first,
+          equals(['d', Nip51PeopleListCodec.notifyDTag]),
+        );
+        expect(_publishedSeries(event), equals([seriesA]));
+        expect(_publishedMembers(event), isEmpty);
+      });
+
+      test('removes the series and keeps the rest of the list', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA, seriesB]),
+        ]);
+        stubPublishSuccess();
+
+        final result = await repository.unsubscribeFromSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.submitted, isTrue);
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesB]));
+        expect(_publishedMembers(event), equals([creatorA]));
+      });
+
+      test('a creator bell keeps the series already in the list', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA]),
+        ]);
+        stubPublishSuccess();
+
+        await repository.subscribe(
+          ownerPubkey: ownerPubkey,
+          creatorPubkey: creatorB,
+        );
+
+        final event = published();
+        expect(_publishedSeries(event), equals([seriesA]));
+        expect(_publishedMembers(event), equals([creatorA, creatorB]));
+      });
+
+      test('is a no-op when already subscribed', () async {
+        stubRead([
+          _notifyEvent(const [], series: [seriesA]),
+        ]);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('refuses to subscribe the owner to their own series', () async {
+        stubRead(const []);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: '30005:$ownerPubkey:my-series',
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('refuses an empty coordinate', () async {
+        stubRead(const []);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: '',
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.noop));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('publishes nothing when the list could not be read', () async {
+        stubRead(const [], timedOut: true);
+
+        final result = await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesA,
+        );
+
+        expect(result.status, equals(PeopleListPublishStatus.failed));
+        verifyNever(() => client.publishEvent(any()));
+      });
+
+      test('watchSeriesSubscriptions emits the loaded set then each '
+          'mutation', () async {
+        stubRead([
+          _notifyEvent([creatorA], series: [seriesA]),
+        ]);
+        stubPublishSuccess();
+
+        final emitted = <Set<String>>[];
+        final subscription = repository
+            .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+            .listen(emitted.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(
+          emitted,
+          equals([
+            {seriesA},
+          ]),
+        );
+
+        await repository.subscribeToSeries(
+          ownerPubkey: ownerPubkey,
+          seriesCoordinate: seriesB,
+        );
+        await pumpEventQueue();
+
+        expect(emitted.last, equals({seriesA, seriesB}));
+      });
+
+      test('a listener after the read starts from the loaded set', () async {
+        stubRead([
+          _notifyEvent(const [], series: [seriesB]),
+        ]);
+        await repository.readSubscriptions(ownerPubkey: ownerPubkey);
+
+        final first = await repository
+            .watchSeriesSubscriptions(ownerPubkey: ownerPubkey)
+            .first;
+
+        expect(first, equals({seriesB}));
       });
     });
 

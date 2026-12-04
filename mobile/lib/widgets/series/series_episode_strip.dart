@@ -15,9 +15,9 @@ import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
-/// Following a series from its strip: whether the viewer follows it, and
-/// the toggle.
-typedef SeriesFollowControl = ({bool isFollowing, VoidCallback onToggle});
+/// The bell after a series' last episode: whether the viewer is told about
+/// new episodes, and the toggle, null while it cannot be tapped yet.
+typedef SeriesFollowControl = ({bool isFollowing, VoidCallback? onToggle});
 
 /// Whether a video's thumbnail must be withheld behind a content warning.
 typedef ThumbnailWarningCheck = bool Function(VideoEvent video);
@@ -42,8 +42,8 @@ class SeriesEpisodeStrip extends StatefulWidget {
     super.key,
   });
 
-  /// Following the series from the bell after its last episode, or null to
-  /// leave the bell out.
+  /// The bell after the last episode that asks to be told about the next
+  /// one, or null to leave it out.
   final SeriesFollowControl? follow;
 
   /// Whether an episode's thumbnail must be withheld behind a content warning.
