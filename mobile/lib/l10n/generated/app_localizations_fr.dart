@@ -15116,6 +15116,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Couper ici';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Supprimer la coupe';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Coupe entre la partie $first et la partie $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Rechercher ou ajouter des tags';
 

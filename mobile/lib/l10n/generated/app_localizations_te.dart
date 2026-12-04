@@ -15224,6 +15224,17 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'ఇక్కడ కత్తిరించండి';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'కట్ తీసివేయండి';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'భాగం $first మరియు భాగం $second మధ్య కట్';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'ట్యాగ్‌లను శోధించండి లేదా జోడించండి';
 

@@ -15167,6 +15167,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Tnij tutaj';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Usuń cięcie';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Cięcie między częścią $first a częścią $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Szukaj lub dodaj tagi';
 
   @override

@@ -14041,6 +14041,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => '在此剪切';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '移除剪切点';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '第 $first 部分与第 $second 部分之间的剪切点';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';
 
   @override

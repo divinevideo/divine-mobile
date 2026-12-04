@@ -14787,6 +14787,17 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Potong di sini';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Hapus potongan';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Potongan antara bagian $first dan bagian $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';
 
   @override

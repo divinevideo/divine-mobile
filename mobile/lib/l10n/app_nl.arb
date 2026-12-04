@@ -4680,6 +4680,9 @@
   "videoMetadataSeriesPartsHint": "Elk deel verschijnt als eigen video in een serie. Geef elk deel een titel, bijschrift en cover.",
   "videoMetadataSeriesPartLabel": "Deel {number}",
   "videoMetadataSeriesPartSemanticLabel": "Deel {number} van {count}",
+  "videoEditorSeriesAddCut": "Hier knippen",
+  "videoEditorSeriesRemoveCut": "Knip verwijderen",
+  "videoEditorSeriesCutSemanticLabel": "Knip tussen deel {first} en deel {second}",
   "userPickerRemoveSelectionSemantics": "{name} verwijderen",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

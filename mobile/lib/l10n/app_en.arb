@@ -12328,6 +12328,26 @@
       }
     }
   },
+  "videoEditorSeriesAddCut": "Cut here",
+  "@videoEditorSeriesAddCut": {
+    "description": "Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead."
+  },
+  "videoEditorSeriesRemoveCut": "Remove cut",
+  "@videoEditorSeriesRemoveCut": {
+    "description": "Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut."
+  },
+  "videoEditorSeriesCutSemanticLabel": "Cut between part {first} and part {second}",
+  "@videoEditorSeriesCutSemanticLabel": {
+    "description": "Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
   "videoMetadataTagsPickerSearchHint": "Search or add tags",
   "videoMetadataTagsPickerEmptyHint": "Add tags to help people discover your video",
   "videoMetadataTagsPickerNoResults": "No matching tags",

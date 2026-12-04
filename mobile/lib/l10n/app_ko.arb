@@ -4233,6 +4233,9 @@
   "videoMetadataSeriesPartsHint": "각 파트는 시리즈 속 개별 영상으로 게시돼요. 파트마다 제목, 설명, 커버를 정해 보세요.",
   "videoMetadataSeriesPartLabel": "파트 {number}",
   "videoMetadataSeriesPartSemanticLabel": "파트 {number}/{count}",
+  "videoEditorSeriesAddCut": "여기서 자르기",
+  "videoEditorSeriesRemoveCut": "자르기 삭제",
+  "videoEditorSeriesCutSemanticLabel": "파트 {first}와 파트 {second} 사이 자르기",
   "userPickerRemoveSelectionSemantics": "{name} 제거",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

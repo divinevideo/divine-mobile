@@ -14891,6 +14891,17 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'یہاں کاٹیں';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'کٹ ہٹائیں';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'حصہ $first اور حصہ $second کے درمیان کٹ';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'ٹیگز تلاش یا شامل کریں';
 
   @override

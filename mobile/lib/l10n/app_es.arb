@@ -4680,6 +4680,9 @@
   "videoMetadataSeriesPartsHint": "Cada parte se publica como un video propio dentro de una serie. Dale a cada una su título, descripción y portada.",
   "videoMetadataSeriesPartLabel": "Parte {number}",
   "videoMetadataSeriesPartSemanticLabel": "Parte {number} de {count}",
+  "videoEditorSeriesAddCut": "Cortar aquí",
+  "videoEditorSeriesRemoveCut": "Quitar corte",
+  "videoEditorSeriesCutSemanticLabel": "Corte entre la parte {first} y la parte {second}",
   "userPickerRemoveSelectionSemantics": "Eliminar a {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

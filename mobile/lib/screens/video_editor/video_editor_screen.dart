@@ -1,9 +1,11 @@
 // ABOUTME: Main screen for the video editor with layer editing capabilities.
 // ABOUTME: Orchestrates BLoC providers, sticker precaching, and editor canvas.
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -205,6 +207,10 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// video editor provider finishes loading (especially for drafts).
   late final ClipEditorBloc _clipEditorBloc;
 
+  /// Hands the timeline's cuts back to the session; see
+  /// [ClipEditorState.seriesCuts].
+  late final StreamSubscription<List<Duration>> _seriesCutsSubscription;
+
   /// Manually managed so [_extractWaveform] can dispatch events without
   /// needing a child context below [MultiBlocProvider].
   late final TimelineOverlayBloc _timelineOverlayBloc;
@@ -402,6 +408,18 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       ),
       fireImmediately: true,
     );
+    // Where a 60s recording is cut into its parts: a restored draft brings
+    // its cuts to the timeline, and the timeline's edits go back to the
+    // session, which saves them with the draft.
+    ref.listenManual(
+      clipManagerProvider.select((state) => state.seriesCuts),
+      (_, cuts) => _clipEditorBloc.add(ClipEditorSeriesCutsChanged(cuts)),
+      fireImmediately: true,
+    );
+    _seriesCutsSubscription = _clipEditorBloc.stream
+        .map((state) => state.seriesCuts)
+        .distinct(listEquals)
+        .listen(clipManager.setSeriesCuts);
 
     // For non-draft flows clips are already available.
     final initialClips = ref.read(clipManagerProvider).clips;
@@ -553,6 +571,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     );
     _runDetached(_stickerBloc.close(), 'close sticker bloc');
     _runDetached(_videoSoundMatchCubit.close(), 'close video sound match');
+    _runDetached(_seriesCutsSubscription.cancel(), 'stop syncing cuts');
     _runDetached(_clipEditorBloc.close(), 'close clip editor bloc');
     _runDetached(_timelineOverlayBloc.close(), 'close timeline overlay bloc');
     _isLoadingDraft.dispose();

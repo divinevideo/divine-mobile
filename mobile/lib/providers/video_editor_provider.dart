@@ -942,6 +942,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
           ? _clipManager.maxOutputDuration
           : null,
       seriesParts: _clipManager.postsAsSeries ? state.seriesParts : const {},
+      seriesCuts: _clipManager.postsAsSeries
+          ? _clipManager.seriesCuts
+          : const [],
     );
   }
 
@@ -1607,7 +1610,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       ..setMaxOutputDuration(
         draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
       )
-      ..replaceClips(clipsWithThumbnails, autosave: false);
+      ..replaceClips(clipsWithThumbnails, autosave: false)
+      ..setSeriesCuts(draft.seriesCuts, autosave: false);
     if (clipsWithThumbnails.isEmpty) {
       Log.warning(
         '⚠️ Draft restored with no clips',

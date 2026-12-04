@@ -11,6 +11,7 @@ class ClipEditorState extends Equatable {
   const ClipEditorState({
     this.clips = const [],
     this.maxOutputDuration = VideoEditorConstants.maxDuration,
+    this.seriesCuts = const [],
     this.currentClipIndex = 0,
     this.splitPosition = Duration.zero,
     this.isEditing = false,
@@ -95,6 +96,11 @@ class ClipEditorState extends Equatable {
   /// [VideoEditorConstants.maxDuration], or a 60s recording's minute, which
   /// is posted as a series of parts.
   final Duration maxOutputDuration;
+
+  /// Where the user cut this session's series into parts, as positions in
+  /// the rendered video; empty cuts it every
+  /// [VideoEditorConstants.maxDuration]. See `videoSeriesPartWindows`.
+  final List<Duration> seriesCuts;
 
   /// Index of the currently active/selected clip (0-based).
   final int currentClipIndex;
@@ -563,6 +569,7 @@ class ClipEditorState extends Equatable {
   ClipEditorState copyWith({
     List<DivineVideoClip>? clips,
     Duration? maxOutputDuration,
+    List<Duration>? seriesCuts,
     int? currentClipIndex,
     Duration? splitPosition,
     bool? isEditing,
@@ -665,6 +672,7 @@ class ClipEditorState extends Equatable {
     return ClipEditorState(
       clips: clips ?? this.clips,
       maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+      seriesCuts: seriesCuts ?? this.seriesCuts,
       currentClipIndex: currentClipIndex ?? this.currentClipIndex,
       splitPosition: splitPosition ?? this.splitPosition,
       isEditing: isEditing ?? this.isEditing,
@@ -817,6 +825,7 @@ class ClipEditorState extends Equatable {
   List<Object?> get props => [
     clips,
     maxOutputDuration,
+    seriesCuts,
     currentClipIndex,
     splitPosition,
     isEditing,

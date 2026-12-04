@@ -4680,6 +4680,9 @@
   "videoMetadataSeriesPartsHint": "Chaque partie est publiée comme une vidéo à part dans une série. Donne à chacune un titre, une légende et une couverture.",
   "videoMetadataSeriesPartLabel": "Partie {number}",
   "videoMetadataSeriesPartSemanticLabel": "Partie {number} sur {count}",
+  "videoEditorSeriesAddCut": "Couper ici",
+  "videoEditorSeriesRemoveCut": "Supprimer la coupe",
+  "videoEditorSeriesCutSemanticLabel": "Coupe entre la partie {first} et la partie {second}",
   "userPickerRemoveSelectionSemantics": "Retirer {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

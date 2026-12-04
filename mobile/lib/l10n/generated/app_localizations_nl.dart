@@ -14963,6 +14963,17 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Hier knippen';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Knip verwijderen';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Knip tussen deel $first en deel $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tags zoeken of toevoegen';
 
   @override

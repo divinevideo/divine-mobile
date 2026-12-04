@@ -14892,6 +14892,17 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'قص هنا';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'إزالة القص';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'القص بين الجزء $first والجزء $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'ابحث أو أضف وسوماً';
 
   @override

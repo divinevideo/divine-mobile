@@ -14205,6 +14205,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'ここでカット';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'カットを削除';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'パート$firstとパート$secondの間のカット';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'タグを検索または追加';
 
   @override

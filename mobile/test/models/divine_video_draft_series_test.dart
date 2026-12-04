@@ -114,6 +114,24 @@ void main() {
         }
       });
 
+      test('round-trips where the series is cut, kept in copies', () {
+        final draft =
+            _draft(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ).copyWith(
+              seriesCuts: const [Duration(seconds: 4), Duration(seconds: 9)],
+            );
+
+        final restored = DivineVideoDraft.fromJson(draft.toJson(), '/docs');
+
+        expect(
+          restored.seriesCuts,
+          equals(const [Duration(seconds: 4), Duration(seconds: 9)]),
+        );
+        expect(draft.duplicate().seriesCuts, equals(draft.seriesCuts));
+        expect(_draft().toJson(), isNot(contains('seriesCutsMs')));
+      });
+
       test('round-trips how many parts are already out', () {
         final draft = _draft(
           maxOutputDuration: VideoEditorConstants.seriesMaxDuration,

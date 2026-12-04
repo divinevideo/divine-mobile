@@ -15009,6 +15009,17 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Putulin dito';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Alisin ang putol';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Putol sa pagitan ng bahagi $first at bahagi $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Maghanap o magdagdag ng tag';
 
   @override

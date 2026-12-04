@@ -14800,6 +14800,17 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Buradan kes';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Kesimi kaldır';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '$first. ve $second. bölüm arasındaki kesim';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Etiket ara veya ekle';
 
   @override

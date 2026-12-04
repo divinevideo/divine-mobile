@@ -14224,6 +14224,17 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => '여기서 자르기';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '자르기 삭제';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '파트 $first와 파트 $second 사이 자르기';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '태그 검색 또는 추가';
 
   @override

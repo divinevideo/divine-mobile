@@ -4744,11 +4744,11 @@ void main() {
         late List<({String draftId, double progress})> reports;
         late VideoPublishService minuteService;
 
-        /// A 13 s render: two parts, the last sliver joined to the second.
+        /// A 12 s render: a full part and a shorter one.
         DivineVideoDraft minuteDraft() =>
             draftIn(ExistingVideoSeries(series)).copyWith(
               finalRenderedClip: _createTestClip().copyWith(
-                duration: const Duration(seconds: 13),
+                duration: const Duration(seconds: 12),
               ),
               maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
               seriesParts: const {1: VideoSeriesPartDetails(title: 'Part two')},
@@ -4803,7 +4803,7 @@ void main() {
             ),
             const VideoSeriesPartWindow(
               start: Duration(milliseconds: 6300),
-              end: Duration(seconds: 13),
+              end: Duration(seconds: 12),
             ),
           ]);
           expect(steps, ['publish', 'append', 'publish', 'append']);

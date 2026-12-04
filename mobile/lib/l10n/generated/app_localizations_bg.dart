@@ -15015,6 +15015,17 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Срежи тук';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Премахни среза';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Срез между част $first и част $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Търсене или добавяне на тагове';
 

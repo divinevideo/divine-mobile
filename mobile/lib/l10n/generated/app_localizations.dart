@@ -25138,6 +25138,24 @@ abstract class AppLocalizations {
   /// **'Part {number} of {count}'**
   String videoMetadataSeriesPartSemanticLabel(String number, String count);
 
+  /// Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut here'**
+  String get videoEditorSeriesAddCut;
+
+  /// Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cut'**
+  String get videoEditorSeriesRemoveCut;
+
+  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut between part {first} and part {second}'**
+  String videoEditorSeriesCutSemanticLabel(String first, String second);
+
   /// No description provided for @videoMetadataTagsPickerSearchHint.
   ///
   /// In en, this message translates to:

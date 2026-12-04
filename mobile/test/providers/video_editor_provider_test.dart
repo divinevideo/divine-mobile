@@ -2900,6 +2900,18 @@ void main() {
         );
       });
 
+      test('carries where the user cut a 60s recording', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 4)]);
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.seriesCuts, equals(const [Duration(seconds: 4)]));
+      });
+
       test('leaves the parts out of a single post', () {
         container
             .read(videoEditorProvider.notifier)
@@ -2911,6 +2923,7 @@ void main() {
 
         expect(draft.maxOutputDuration, isNull);
         expect(draft.seriesParts, isEmpty);
+        expect(draft.seriesCuts, isEmpty);
       });
     });
 
@@ -3600,6 +3613,24 @@ void main() {
 
           expect(restored, isTrue);
           expect(container.read(videoEditorProvider).seriesSelection, series);
+        });
+
+        test('restores where a 60s draft was cut', () async {
+          when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
+            (_) async => draftWith(null).copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesCuts: const [Duration(seconds: 2)],
+            ),
+          );
+
+          await container
+              .read(videoEditorProvider.notifier)
+              .restoreDraft('draft-series');
+
+          expect(
+            container.read(clipManagerProvider).seriesCuts,
+            equals(const [Duration(seconds: 2)]),
+          );
         });
 
         test('drops a series chosen earlier when the draft has none', () async {

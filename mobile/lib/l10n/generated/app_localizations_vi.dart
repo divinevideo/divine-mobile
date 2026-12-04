@@ -14836,6 +14836,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Cắt ở đây';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Bỏ điểm cắt';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Điểm cắt giữa phần $first và phần $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';
 
   @override
