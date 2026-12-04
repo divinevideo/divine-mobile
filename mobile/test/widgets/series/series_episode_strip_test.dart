@@ -83,6 +83,7 @@ void main() {
       int currentIndex = 0,
       SeriesStartNudges? startNudges,
       SeriesFollowControl? follow,
+      TextDirection textDirection = TextDirection.ltr,
     }) {
       return testMaterialApp(
         theme: VineTheme.theme,
@@ -96,14 +97,17 @@ void main() {
               ),
               child: PlaybackProgressScope(
                 progress: progress,
-                child: SeriesEpisodeStrip(
-                  series: series,
-                  onOpenSeries: () => seriesOpenings++,
-                  follow: follow,
-                  player: FullscreenFeedBottomBarState(
-                    videos: videos,
-                    currentIndex: currentIndex,
-                    jumpTo: jumps.add,
+                child: Directionality(
+                  textDirection: textDirection,
+                  child: SeriesEpisodeStrip(
+                    series: series,
+                    onOpenSeries: () => seriesOpenings++,
+                    follow: follow,
+                    player: FullscreenFeedBottomBarState(
+                      videos: videos,
+                      currentIndex: currentIndex,
+                      jumpTo: jumps.add,
+                    ),
                   ),
                 ),
               ),
@@ -218,6 +222,72 @@ void main() {
       });
     });
 
+    group('following the player', () {
+      final series = _series(30);
+      final videos = [
+        for (var number = 1; number <= 30; number++) _episode(number),
+      ];
+
+      /// Whether the thumb labeled [label] is built and centered inside the
+      /// strip. The strip builds its episodes lazily, so one far off screen
+      /// is not built at all.
+      bool inView(WidgetTester tester, String label) {
+        final thumb = find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineEpisodeThumb && widget.episodeLabel == label,
+        );
+        if (thumb.evaluate().isEmpty) return false;
+        final strip = tester.getRect(find.byType(SeriesEpisodeStrip));
+        return strip.contains(tester.getRect(thumb).center);
+      }
+
+      testWidgets('scrolls the episode the player moves to into view', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildSubject(series: series, videos: videos));
+        await tester.pump();
+        expect(inView(tester, '25'), isFalse);
+
+        await tester.pumpWidget(
+          buildSubject(series: series, videos: videos, currentIndex: 24),
+        );
+        await tester.pumpAndSettle();
+
+        expect(inView(tester, '25'), isTrue);
+      });
+
+      testWidgets('jumps there at once under reduced motion', (tester) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(buildSubject(series: series, videos: videos));
+        await tester.pump();
+
+        await tester.pumpWidget(
+          buildSubject(series: series, videos: videos, currentIndex: 24),
+        );
+        // A frame for the move and one for the scroll it schedules; no time
+        // passes, so an animated scroll would not have moved yet.
+        await tester.pump();
+        await tester.pump();
+
+        expect(inView(tester, '25'), isTrue);
+        expect(
+          tester
+              .widgetList<AnimatedOpacity>(
+                find.descendant(
+                  of: find.byType(SeriesEpisodeStrip),
+                  matching: find.byType(AnimatedOpacity),
+                ),
+              )
+              .map((fade) => fade.duration),
+          everyElement(Duration.zero),
+        );
+      });
+    });
+
     group('edge fades', () {
       /// The opacity of the fade on each edge, start first.
       List<double> fades(WidgetTester tester) => [
@@ -267,6 +337,33 @@ void main() {
         await tester.pump();
 
         expect(fades(tester), equals([1, 1]));
+      });
+
+      testWidgets('fade the left edge in a right-to-left layout before '
+          'scrolling', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(30),
+            videos: [_episode(1)],
+            textDirection: TextDirection.rtl,
+          ),
+        );
+        await tester.pump();
+
+        final strip = tester.getRect(find.byType(SeriesEpisodeStrip));
+        final shown = tester
+            .widgetList<AnimatedOpacity>(
+              find.descendant(
+                of: find.byType(SeriesEpisodeStrip),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .where((fade) => fade.opacity == 1)
+            .single;
+        expect(
+          tester.getRect(find.byWidget(shown)).center.dx,
+          lessThan(strip.center.dx),
+        );
       });
 
       testWidgets('show at the start only at the end', (tester) async {
