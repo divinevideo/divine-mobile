@@ -173,10 +173,10 @@ ExcludeSemantics(
 
 ## Touch Targets
 
-Minimum touch target size is **48x48 dp**. Use `ConstrainedBox` or Material's built-in sizing:
+The **48x48 dp** minimum is for controls: buttons, icon buttons, toggles, chips, list rows and any other standalone tap target. Use `ConstrainedBox` or Material's built-in sizing:
 
 ```dart
-// Good — guaranteed minimum size
+// Good — guaranteed minimum size for a control
 ConstrainedBox(
   constraints: const BoxConstraints(
     minWidth: 48,
@@ -185,6 +185,29 @@ ConstrainedBox(
   child: IconButton(
     icon: const DivineIcon(icon: .close),
     onPressed: _onClose,
+  ),
+)
+```
+
+### Inline text links are exempt
+
+A text link inside a sentence, or one whose height comes from the line height of the text around it, keeps its natural size. A "By {name}" byline under a title and a licence link in a credit line are both inline links, not controls. This follows WCAG 2.2 success criterion 2.5.8 (Target Size, Minimum): its AA floor is 24x24 CSS px, and it exempts targets that sit in a sentence or are sized by the surrounding line height.
+
+Do not enlarge a text link's layout to reach 48: no `ConstrainedBox(minHeight: 48)`, `SizedBox` or extra `Padding` around it. That changes the design, and no WCAG level asks for it. If you want a bigger hit area, it must not change the layout: the link's size and the space around it stay as designed. If that is not possible, leave the link at its natural size.
+
+```dart
+// Good — the byline keeps its natural 24 pt height
+ListAuthorByline(
+  authorPubkey: authorPubkey,
+  onTap: () => context.pushOtherProfile(authorPubkey),
+)
+
+// Bad — doubles the height of an inline text link and moves everything below it
+ConstrainedBox(
+  constraints: const BoxConstraints(minHeight: 48),
+  child: ListAuthorByline(
+    authorPubkey: authorPubkey,
+    onTap: () => context.pushOtherProfile(authorPubkey),
   ),
 )
 ```
@@ -317,3 +340,6 @@ When writing or reviewing code, flag these accessibility issues.
 - **Related widgets that could be grouped with `MergeSemantics`** — cleaner screen reader experience
 - **Custom layout without `OrdinalSortKey`** where reading order doesn't match visual order
 - **Animation without `disableAnimations` check** — reduced-motion preference ignored
+
+### Do Not Flag
+- **An inline text link smaller than 48x48 dp** — inline links are exempt from the control minimum (see [Touch Targets](#touch-targets)); do not ask for, or add, a `ConstrainedBox(minHeight: 48)` around one
