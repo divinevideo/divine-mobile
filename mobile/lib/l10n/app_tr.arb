@@ -2867,6 +2867,7 @@
   "videoEditorEffectRemoveFromFavorites": "Favorilerden çıkar: {effect}",
   "videoEditorEffectAddedToFavorites": "Favorilere eklendi: {effect}",
   "videoEditorEffectRemovedFromFavorites": "Favorilerden çıkarıldı: {effect}",
+  "videoEditorEffectFavoriteFailed": "Favorilerin güncellenemedi. Tekrar dene.",
   "videoEditorEffectShapeFadeColor": "Geçiş Rengi, Siyahtan Beyaza",
   "videoEditorEffectShapeCircleSoftness": "Kenar Yumuşaklığı",
   "videoEditorEffectShapeCinemaBars": "Bant Sayısı",

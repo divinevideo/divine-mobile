@@ -2232,6 +2232,7 @@
   "videoEditorEffectRemoveFromFavorites": "Tanggalin ang {effect} sa favorites",
   "videoEditorEffectAddedToFavorites": "Naidagdag ang {effect} sa favorites",
   "videoEditorEffectRemovedFromFavorites": "Natanggal ang {effect} sa favorites",
+  "videoEditorEffectFavoriteFailed": "Hindi na-update ang favorites mo. Subukan ulit.",
   "videoEditorEffectShapeFadeColor": "Kulay ng fade, itim hanggang puti",
   "videoEditorEffectShapeCircleSoftness": "Lambot ng gilid",
   "videoEditorEffectShapeCinemaBars": "Dami ng bar",

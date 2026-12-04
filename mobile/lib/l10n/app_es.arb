@@ -2939,6 +2939,7 @@
   "videoEditorEffectRemoveFromFavorites": "Quitar {effect} de favoritos",
   "videoEditorEffectAddedToFavorites": "{effect} agregado a favoritos",
   "videoEditorEffectRemovedFromFavorites": "{effect} quitado de favoritos",
+  "videoEditorEffectFavoriteFailed": "No se pudieron actualizar tus favoritos. Probá de nuevo.",
   "videoEditorEffectShapeFadeColor": "Color del fundido, de negro a blanco",
   "videoEditorEffectShapeCircleSoftness": "Suavidad del borde",
   "videoEditorEffectShapeCinemaBars": "Cantidad de barras",

@@ -3563,6 +3563,7 @@
   "videoEditorEffectRemoveFromFavorites": "{effect}ን ከተወዳጆች ያስወግዱ",
   "videoEditorEffectAddedToFavorites": "{effect} ወደ ተወዳጆች ታክሏል",
   "videoEditorEffectRemovedFromFavorites": "{effect} ከተወዳጆች ተወግዷል",
+  "videoEditorEffectFavoriteFailed": "ተወዳጆችዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።",
   "videoEditorEffectShapeFadeColor": "የመደብዘዝ ቀለም፣ ከጥቁር እስከ ነጭ",
   "videoEditorEffectShapeCircleSoftness": "የጠርዝ ልስላሴ",
   "videoEditorEffectShapeCinemaBars": "የአሞሌዎች ብዛት",

@@ -10106,6 +10106,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Không cập nhật được mục yêu thích. Thử lại nhé.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Màu chuyển, từ đen sang trắng';
 
   @override

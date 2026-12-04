@@ -2931,6 +2931,7 @@
   "videoEditorEffectRemoveFromFavorites": "Rimuovi {effect} dai preferiti",
   "videoEditorEffectAddedToFavorites": "{effect} aggiunto ai preferiti",
   "videoEditorEffectRemovedFromFavorites": "{effect} rimosso dai preferiti",
+  "videoEditorEffectFavoriteFailed": "Non è stato possibile aggiornare i preferiti. Riprova.",
   "videoEditorEffectShapeFadeColor": "Colore della dissolvenza, dal nero al bianco",
   "videoEditorEffectShapeCircleSoftness": "Morbidezza del bordo",
   "videoEditorEffectShapeCinemaBars": "Numero di bande",

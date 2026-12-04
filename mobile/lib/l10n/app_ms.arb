@@ -5011,6 +5011,7 @@
   "videoEditorEffectRemoveFromFavorites": "Buang {effect} daripada kegemaran",
   "videoEditorEffectAddedToFavorites": "{effect} ditambah ke kegemaran",
   "videoEditorEffectRemovedFromFavorites": "{effect} dibuang daripada kegemaran",
+  "videoEditorEffectFavoriteFailed": "Kegemaran anda tidak dapat dikemas kini. Cuba lagi.",
   "videoEditorEffectShapeFadeColor": "Warna Pudar, Hitam ke Putih",
   "videoEditorEffectShapeCircleSoftness": "Kelembutan Tepi",
   "videoEditorEffectShapeCinemaBars": "Bilangan Bar",

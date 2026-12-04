@@ -9582,6 +9582,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed => '无法更新收藏，再试一次。';
+
+  @override
   String get videoEditorEffectShapeFadeColor => '淡化颜色，从黑到白';
 
   @override

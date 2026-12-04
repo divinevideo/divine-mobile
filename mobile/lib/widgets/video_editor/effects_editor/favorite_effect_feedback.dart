@@ -28,32 +28,45 @@ const Duration _snackBarDuration = Duration(seconds: 3);
 /// Stars [type], or unstars it, from a tile of the effects picker or the star
 /// over the preview, named [label] to the user.
 ///
-/// A haptic tap answers the finger at once, and a snack bar says what
-/// happened, between the star and the settings button above the picker, so
-/// it covers neither the picker nor the buttons. Screen readers read the snack
-/// bar out. A new toggle replaces the snack bar of the one before.
+/// A haptic tap answers the finger at once. Once the change is saved, a snack
+/// bar says what it did, or that it failed, between the star and the settings
+/// button above the picker, so it covers neither the picker nor the buttons.
+/// Screen readers read the snack bar out. A new toggle replaces the snack bar
+/// of the one before.
 void toggleFavoriteEffect(
   BuildContext context,
   EditorEffectType type, {
   required String label,
 }) {
-  final shortcuts = context.read<EffectShortcutsCubit>();
-  final added = !shortcuts.state.isFavorite(type);
   unawaited(HapticFeedback.mediumImpact());
   runDetached(
-    shortcuts.toggleFavorite(type),
+    _toggleAndReport(context, type, label: label),
     'toggle a favourite effect',
     logName: 'FavoriteEffectFeedback',
     category: LogCategory.video,
   );
+}
+
+Future<void> _toggleAndReport(
+  BuildContext context,
+  EditorEffectType type, {
+  required String label,
+}) async {
+  final result = await context.read<EffectShortcutsCubit>().toggleFavorite(
+    type,
+  );
+  if (!context.mounted) return;
   final l10n = context.l10n;
   ScaffoldMessenger.of(context)
     ..removeCurrentSnackBar()
     ..showSnackBar(
       DivineSnackbarContainer.snackBar(
-        added
-            ? l10n.videoEditorEffectAddedToFavorites(label)
-            : l10n.videoEditorEffectRemovedFromFavorites(label),
+        switch (result) {
+          .added => l10n.videoEditorEffectAddedToFavorites(label),
+          .removed => l10n.videoEditorEffectRemovedFromFavorites(label),
+          .failed => l10n.videoEditorEffectFavoriteFailed,
+        },
+        error: result == .failed,
         duration: _snackBarDuration,
         margin: EdgeInsets.fromLTRB(
           _buttonInset + _buttonSize + 8,

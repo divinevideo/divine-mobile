@@ -10243,6 +10243,10 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Любимите не можаха да се обновят. Опитай пак.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Цвят на преливането, от черно към бяло';
 

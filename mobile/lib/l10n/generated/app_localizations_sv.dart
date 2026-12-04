@@ -10153,6 +10153,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Dina favoriter kunde inte uppdateras. Försök igen.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Toningsfärg, svart till vit';
 
   @override

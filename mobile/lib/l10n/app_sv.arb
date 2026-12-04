@@ -2931,6 +2931,7 @@
   "videoEditorEffectRemoveFromFavorites": "Ta bort {effect} från favoriter",
   "videoEditorEffectAddedToFavorites": "{effect} har lagts till i favoriter",
   "videoEditorEffectRemovedFromFavorites": "{effect} har tagits bort från favoriter",
+  "videoEditorEffectFavoriteFailed": "Dina favoriter kunde inte uppdateras. Försök igen.",
   "videoEditorEffectShapeFadeColor": "Toningsfärg, svart till vit",
   "videoEditorEffectShapeCircleSoftness": "Kantens mjukhet",
   "videoEditorEffectShapeCinemaBars": "Antal band",

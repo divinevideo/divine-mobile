@@ -2860,6 +2860,7 @@
   "videoEditorEffectRemoveFromFavorites": "{effect}をお気に入りから削除",
   "videoEditorEffectAddedToFavorites": "{effect}をお気に入りに追加しました",
   "videoEditorEffectRemovedFromFavorites": "{effect}をお気に入りから削除しました",
+  "videoEditorEffectFavoriteFailed": "お気に入りを更新できませんでした。もう一度お試しください。",
   "videoEditorEffectShapeFadeColor": "フェードの色（黒から白）",
   "videoEditorEffectShapeCircleSoftness": "エッジのやわらかさ",
   "videoEditorEffectShapeCinemaBars": "バーの数",

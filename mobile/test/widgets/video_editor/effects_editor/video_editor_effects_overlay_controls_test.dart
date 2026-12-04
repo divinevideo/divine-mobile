@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +20,7 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show VideoEffect, VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
@@ -30,6 +33,28 @@ class _MockProImageEditorState extends Mock implements ProImageEditorState {
 }
 
 class _MockStateManager extends Mock implements StateManager {}
+
+/// A preference store whose writes can wait, or be turned down, as a slow or
+/// failing platform does.
+class _SlowStore extends InMemorySharedPreferencesStore {
+  _SlowStore() : super.empty();
+
+  /// While set, every write waits for it.
+  Completer<void>? gate;
+
+  /// How many of the next writes the platform answers with false.
+  int writesToTurnDown = 0;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await gate?.future;
+    if (writesToTurnDown > 0) {
+      writesToTurnDown--;
+      return false;
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
@@ -428,6 +453,77 @@ void main() {
         expect(find.bySemanticsLabel(addLabel), findsOneWidget);
         expect(find.text(removed), findsOneWidget);
         expect(find.text(added), findsNothing);
+      });
+
+      /// Puts the favourites over a [_SlowStore] for this test.
+      Future<_SlowStore> useSlowStore() async {
+        final store = _SlowStore();
+        final original = SharedPreferencesStorePlatform.instance;
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = store;
+        addTearDown(() {
+          SharedPreferences.resetStatic();
+          SharedPreferencesStorePlatform.instance = original;
+        });
+        await shortcuts.close();
+        shortcuts = EffectShortcutsCubit(
+          repository: EffectShortcutsRepository(
+            await SharedPreferences.getInstance(),
+          ),
+        );
+        return store;
+      }
+
+      testWidgets('says the star did not stick, and stays off, when it is not '
+          'saved', (tester) async {
+        final store = await useSlowStore();
+        store.writesToTurnDown = 1;
+        cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel(addLabel));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorEffectFavoriteFailed), findsOneWidget);
+        expect(
+          find.text(
+            l10n.videoEditorEffectAddedToFavorites(l10n.videoEditorEffectVhs),
+          ),
+          findsNothing,
+        );
+        expect(shortcuts.state.favorites, isEmpty);
+        expect(find.bySemanticsLabel(addLabel), findsOneWidget);
+      });
+
+      testWidgets('stars and unstars on two taps before the first is saved, '
+          'and says what the last one did', (tester) async {
+        final store = await useSlowStore();
+        cubit.selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final gate = store.gate = Completer<void>();
+
+        await tester.tap(find.bySemanticsLabel(addLabel));
+        await tester.tap(find.bySemanticsLabel(addLabel));
+        gate.complete();
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.favorites, isEmpty);
+        expect(
+          find.text(
+            l10n.videoEditorEffectRemovedFromFavorites(
+              l10n.videoEditorEffectVhs,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            l10n.videoEditorEffectAddedToFavorites(l10n.videoEditorEffectVhs),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('is a full-size tap target on the left, across from the '

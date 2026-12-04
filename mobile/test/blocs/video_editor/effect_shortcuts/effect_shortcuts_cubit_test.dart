@@ -1,11 +1,17 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _MockEffectShortcutsRepository extends Mock
+    implements EffectShortcutsRepository {}
+
 void main() {
+  setUpAll(() => registerFallbackValue(EditorEffectType.echo));
+
   group(EffectShortcutsCubit, () {
     late EffectShortcutsRepository repository;
 
@@ -74,6 +80,63 @@ void main() {
           ),
         ],
       );
+
+      test('completes with what each toggle did', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        expect(
+          await cubit.toggleFavorite(EditorEffectType.tiltShift),
+          FavoriteToggleResult.added,
+        );
+        expect(
+          await cubit.toggleFavorite(EditorEffectType.tiltShift),
+          FavoriteToggleResult.removed,
+        );
+      });
+
+      test('completes overlapping toggles each with what it did', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+
+        final results = await Future.wait([
+          cubit.toggleFavorite(EditorEffectType.tiltShift),
+          cubit.toggleFavorite(EditorEffectType.tiltShift),
+        ]);
+
+        expect(results, [
+          FavoriteToggleResult.added,
+          FavoriteToggleResult.removed,
+        ]);
+        expect(cubit.state.favorites, [EditorEffectType.echo]);
+      });
+
+      group('when the change is not saved', () {
+        late _MockEffectShortcutsRepository failing;
+
+        setUp(() {
+          failing = _MockEffectShortcutsRepository();
+          when(() => failing.favorites).thenReturn([EditorEffectType.echo]);
+          when(() => failing.recent).thenReturn(const []);
+          when(() => failing.toggleFavorite(any())).thenAnswer(
+            (_) async => throw const EffectShortcutsWriteException(
+              EffectShortcutsRepository.favoritesKey,
+            ),
+          );
+        });
+
+        blocTest<EffectShortcutsCubit, EffectShortcutsState>(
+          'fails, and keeps the favorites as they were',
+          build: () => EffectShortcutsCubit(repository: failing),
+          act: (cubit) async => expect(
+            await cubit.toggleFavorite(EditorEffectType.tiltShift),
+            FavoriteToggleResult.failed,
+          ),
+          errors: () => [isA<EffectShortcutsWriteException>()],
+          verify: (cubit) =>
+              expect(cubit.state.favorites, [EditorEffectType.echo]),
+        );
+      });
     });
 
     group('recordUse', () {

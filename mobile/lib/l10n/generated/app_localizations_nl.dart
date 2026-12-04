@@ -10203,6 +10203,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Je favorieten konden niet worden bijgewerkt. Probeer het opnieuw.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Faderkleur, zwart tot wit';
 
   @override

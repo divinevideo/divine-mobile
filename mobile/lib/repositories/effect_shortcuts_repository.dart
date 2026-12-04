@@ -49,20 +49,25 @@ class EffectShortcutsRepository {
       _prefs.getStringList(favoritesKey) ?? const [];
 
   /// Stars [type], adding it to the end of the favourites, or takes it out
-  /// of them when it is one already.
+  /// of them when it is one already. Completes with whether [type] is a
+  /// favourite once the change is saved.
   ///
-  /// Decides from what is stored rather than from what a caller last read,
-  /// so two quick toggles of one effect cancel out.
+  /// Each change waits for the one before and decides from what that one
+  /// saved, so two quick toggles of one effect star it and take it out again.
   ///
-  /// Throws whatever [SharedPreferences] throws when the write fails.
-  Future<void> toggleFavorite(EditorEffectType type) {
+  /// Throws [EffectShortcutsWriteException] when the platform does not save
+  /// the change, and whatever [SharedPreferences] throws. Either way the
+  /// favourites stay as they were.
+  Future<bool> toggleFavorite(EditorEffectType type) => _inTurn(() async {
     final names = _favoriteNames;
-    return _prefs.setStringList(favoritesKey, [
+    final starred = !names.contains(type.name);
+    await _write(favoritesKey, names, [
       for (final name in names)
         if (name != type.name) name,
-      if (!names.contains(type.name)) type.name,
+      if (starred) type.name,
     ]);
-  }
+    return starred;
+  });
 
   /// Records that [type] was used: it moves to the front of [recent], which
   /// drops its oldest effect past [maxRecent].
@@ -70,15 +75,67 @@ class EffectShortcutsRepository {
   /// Effects this build does not know are dropped rather than kept, as they
   /// would only take a known effect's place.
   ///
-  /// Throws whatever [SharedPreferences] throws when the write fails.
-  Future<void> recordUse(EditorEffectType type) => _prefs.setStringList(
-    recentKey,
-    [
-      type.name,
-      for (final other in recent)
-        if (other != type) other.name,
-    ].take(maxRecent).toList(),
+  /// Throws [EffectShortcutsWriteException] when the platform does not save
+  /// the change, and whatever [SharedPreferences] throws. Either way the
+  /// recent effects stay as they were.
+  Future<void> recordUse(EditorEffectType type) => _inTurn(
+    () => _write(
+      recentKey,
+      _prefs.getStringList(recentKey) ?? const [],
+      [
+        type.name,
+        for (final other in recent)
+          if (other != type) other.name,
+      ].take(maxRecent).toList(),
+    ),
   );
+
+  /// Runs [change] once every change started before it has finished, failed
+  /// ones included.
+  Future<T> _inTurn<T>(Future<T> Function() change) {
+    final before = _lastChange;
+    final result = before == null ? change() : before.then((_) => change());
+    _lastChange = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  /// The last change started, settled whether it failed or not; null before
+  /// the first. Made on the first change rather than up front, so it belongs
+  /// to the zone the changes run in.
+  Future<void>? _lastChange;
+
+  /// Stores [next] under [key] in place of [previous].
+  ///
+  /// [SharedPreferences] serves a new value from its cache before the
+  /// platform has saved it, and keeps serving it when the platform then
+  /// fails. So when the write fails, [previous] goes back into the cache, and
+  /// what is read stays what is saved.
+  Future<void> _write(
+    String key,
+    List<String> previous,
+    List<String> next,
+  ) async {
+    var saved = false;
+    try {
+      saved = await _prefs.setStringList(key, next);
+    } finally {
+      if (!saved) await _putBack(key, previous);
+    }
+    if (!saved) throw EffectShortcutsWriteException(key);
+  }
+
+  /// Puts [previous] back into the cache under [key].
+  ///
+  /// [SharedPreferences.setStringList] fills its cache before it asks the
+  /// platform, so the cache holds [previous] again whatever the platform
+  /// answers.
+  Future<void> _putBack(String key, List<String> previous) async {
+    try {
+      await _prefs.setStringList(key, previous);
+    } on Exception {
+      // The cache is back already; the platform keeps what it had saved.
+    }
+  }
 
   /// The known effects named in [names], each once, in that order.
   static List<EditorEffectType> _typesOf(List<String> names) {
@@ -87,4 +144,16 @@ class EffectShortcutsRepository {
     };
     return List.unmodifiable(types);
   }
+}
+
+/// Thrown when the platform does not save a change to the effect shortcuts.
+class EffectShortcutsWriteException implements Exception {
+  /// Creates the exception for the preference stored under [key].
+  const EffectShortcutsWriteException(this.key);
+
+  /// The preference that was not saved.
+  final String key;
+
+  @override
+  String toString() => 'EffectShortcutsWriteException: $key was not saved';
 }

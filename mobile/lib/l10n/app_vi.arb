@@ -5011,6 +5011,7 @@
   "videoEditorEffectRemoveFromFavorites": "Xóa {effect} khỏi yêu thích",
   "videoEditorEffectAddedToFavorites": "Đã thêm {effect} vào yêu thích",
   "videoEditorEffectRemovedFromFavorites": "Đã xóa {effect} khỏi yêu thích",
+  "videoEditorEffectFavoriteFailed": "Không cập nhật được mục yêu thích. Thử lại nhé.",
   "videoEditorEffectShapeFadeColor": "Màu chuyển, từ đen sang trắng",
   "videoEditorEffectShapeCircleSoftness": "Độ mềm của viền",
   "videoEditorEffectShapeCinemaBars": "Số thanh",

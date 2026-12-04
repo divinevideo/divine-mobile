@@ -7910,6 +7910,10 @@
       }
     }
   },
+  "videoEditorEffectFavoriteFailed": "Couldn't update your favorites. Try again.",
+  "@videoEditorEffectFavoriteFailed": {
+    "description": "Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were."
+  },
   "videoEditorEffectShapeFadeColor": "Fade color, black to white",
   "@videoEditorEffectShapeFadeColor": {
     "description": "Screen reader label of the slider while a fade intro or outro is picked: it sets the colour the picture fades from or to, black at the bottom of the slider, grey in between, white at the top."

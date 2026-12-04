@@ -3173,6 +3173,7 @@
   "videoEditorEffectRemoveFromFavorites": "Премахни {effect} от любими",
   "videoEditorEffectAddedToFavorites": "{effect} е добавен към любими",
   "videoEditorEffectRemovedFromFavorites": "{effect} е премахнат от любими",
+  "videoEditorEffectFavoriteFailed": "Любимите не можаха да се обновят. Опитай пак.",
   "videoEditorEffectShapeFadeColor": "Цвят на преливането, от черно към бяло",
   "videoEditorEffectShapeCircleSoftness": "Мекота на ръба",
   "videoEditorEffectShapeCinemaBars": "Брой ленти",

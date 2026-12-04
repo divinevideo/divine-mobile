@@ -9694,6 +9694,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      '즐겨찾기를 업데이트하지 못했어요. 다시 시도해 주세요.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => '페이드 색상, 검정에서 흰색';
 
   @override

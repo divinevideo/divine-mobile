@@ -2931,6 +2931,7 @@
   "videoEditorEffectRemoveFromFavorites": "Elimină {effect} din favorite",
   "videoEditorEffectAddedToFavorites": "{effect} a fost adăugat la favorite",
   "videoEditorEffectRemovedFromFavorites": "{effect} a fost eliminat din favorite",
+  "videoEditorEffectFavoriteFailed": "Nu am putut actualiza favoritele. Încearcă din nou.",
   "videoEditorEffectShapeFadeColor": "Culoarea tranziției, de la negru la alb",
   "videoEditorEffectShapeCircleSoftness": "Finețea marginii",
   "videoEditorEffectShapeCinemaBars": "Numărul de benzi",

@@ -10419,6 +10419,10 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'మీ ఇష్టమైనవాటిని అప్‌డేట్ చేయడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'ఫేడ్ రంగు, నలుపు నుండి తెలుపు';
 
   @override

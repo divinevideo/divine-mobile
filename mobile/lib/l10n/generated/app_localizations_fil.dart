@@ -10223,6 +10223,10 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Hindi na-update ang favorites mo. Subukan ulit.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Kulay ng fade, itim hanggang puti';
 

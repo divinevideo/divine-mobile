@@ -10154,6 +10154,10 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'آپ کی پسندیدہ فہرست اپ ڈیٹ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'مدھم ہونے کا رنگ، سیاہ سے سفید';
 

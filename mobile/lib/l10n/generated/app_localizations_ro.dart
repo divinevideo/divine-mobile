@@ -10374,6 +10374,10 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Nu am putut actualiza favoritele. Încearcă din nou.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Culoarea tranziției, de la negru la alb';
 

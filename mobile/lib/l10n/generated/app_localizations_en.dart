@@ -10243,6 +10243,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Couldn\'t update your favorites. Try again.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Fade color, black to white';
 
   @override

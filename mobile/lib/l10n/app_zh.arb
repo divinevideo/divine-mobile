@@ -5011,6 +5011,7 @@
   "videoEditorEffectRemoveFromFavorites": "将{effect}移出收藏",
   "videoEditorEffectAddedToFavorites": "已将{effect}加入收藏",
   "videoEditorEffectRemovedFromFavorites": "已将{effect}移出收藏",
+  "videoEditorEffectFavoriteFailed": "无法更新收藏，再试一次。",
   "videoEditorEffectShapeFadeColor": "淡化颜色，从黑到白",
   "videoEditorEffectShapeCircleSoftness": "边缘柔和度",
   "videoEditorEffectShapeCinemaBars": "横条数量",

@@ -10282,6 +10282,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Deine Favoriten konnten nicht gespeichert werden. Versuch es nochmal.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Blendfarbe, Schwarz bis Weiß';
 
   @override

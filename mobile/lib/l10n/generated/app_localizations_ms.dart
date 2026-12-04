@@ -10155,6 +10155,10 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Kegemaran anda tidak dapat dikemas kini. Cuba lagi.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Warna Pudar, Hitam ke Putih';
 
   @override

@@ -2931,6 +2931,7 @@
   "videoEditorEffectRemoveFromFavorites": "{effect} verwijderen uit favorieten",
   "videoEditorEffectAddedToFavorites": "{effect} toegevoegd aan favorieten",
   "videoEditorEffectRemovedFromFavorites": "{effect} verwijderd uit favorieten",
+  "videoEditorEffectFavoriteFailed": "Je favorieten konden niet worden bijgewerkt. Probeer het opnieuw.",
   "videoEditorEffectShapeFadeColor": "Faderkleur, zwart tot wit",
   "videoEditorEffectShapeCircleSoftness": "Zachtheid van de rand",
   "videoEditorEffectShapeCinemaBars": "Aantal balken",

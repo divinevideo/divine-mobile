@@ -17079,6 +17079,12 @@ abstract class AppLocalizations {
   /// **'{effect} removed from favorites'**
   String videoEditorEffectRemovedFromFavorites(String effect);
 
+  /// Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update your favorites. Try again.'**
+  String get videoEditorEffectFavoriteFailed;
+
   /// Screen reader label of the slider while a fade intro or outro is picked: it sets the colour the picture fades from or to, black at the bottom of the slider, grey in between, white at the top.
   ///
   /// In en, this message translates to:

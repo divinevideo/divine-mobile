@@ -9927,6 +9927,10 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'ተወዳጆችዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'የመደብዘዝ ቀለም፣ ከጥቁር እስከ ነጭ';
 
   @override

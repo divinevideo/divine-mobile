@@ -10072,6 +10072,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Favorilerin güncellenemedi. Tekrar dene.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Geçiş Rengi, Siyahtan Beyaza';
 
   @override

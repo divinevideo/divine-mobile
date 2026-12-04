@@ -9676,6 +9676,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoEditorEffectFavoriteFailed => 'お気に入りを更新できませんでした。もう一度お試しください。';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'フェードの色（黒から白）';
 
   @override
