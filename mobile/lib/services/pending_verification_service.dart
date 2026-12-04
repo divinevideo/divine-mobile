@@ -233,7 +233,14 @@ class PendingVerificationService {
           name: 'PendingVerificationService',
           category: LogCategory.auth,
         );
-        await _clearNow();
+        // This read may have captured an older record before another tab
+        // published its own. Remove only the expired payload, never mutate
+        // the shared pointer or clear whichever record it names now.
+        if (slot == null) {
+          await _deleteLegacyData();
+        } else {
+          await _removeRecord(slot);
+        }
         return null;
       }
 
@@ -307,6 +314,12 @@ class PendingVerificationService {
     await Future.wait([
       _storage.delete(key: _slotA),
       _storage.delete(key: _slotB),
+      _deleteLegacyData(),
+    ]);
+  }
+
+  Future<void> _deleteLegacyData() async {
+    await Future.wait([
       _storage.delete(key: _keyDeviceCode),
       _storage.delete(key: _keyVerifier),
       _storage.delete(key: _keyEmail),

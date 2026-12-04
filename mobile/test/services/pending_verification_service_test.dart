@@ -186,6 +186,50 @@ void main() {
       },
     );
 
+    test('expired read cannot clear another runtime publication', () async {
+      await service.save(
+        deviceCode: 'expired',
+        verifier: 'expired-verifier',
+        email: 'expired@example.com',
+      );
+      const oldKey = 'pending_verification_record_a';
+      final expiredRecord =
+          jsonDecode(storedValues[oldKey]!) as Map<String, dynamic>;
+      expiredRecord['createdAt'] = DateTime.now()
+          .subtract(const Duration(hours: 25))
+          .toIso8601String();
+      storedValues[oldKey] = jsonEncode(expiredRecord);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      when(() => storage.read(key: oldKey)).thenAnswer((_) async {
+        final captured = storedValues[oldKey];
+        entered.complete();
+        await release.future;
+        return captured;
+      });
+      final expiredLoad = service.load();
+      await entered.future;
+      final other = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      await other.save(
+        deviceCode: 'fresh',
+        verifier: 'fresh-verifier',
+        email: 'fresh@example.com',
+      );
+      expect((await other.load())?.deviceCode, 'fresh');
+      release.complete();
+      expect(await expiredLoad, isNull);
+      final cold = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      expect((await cold.load())?.deviceCode, 'fresh');
+    });
+
     for (final clear in [false, true]) {
       for (final throwsError in [false, true]) {
         for (final optimistic in [false, true]) {
