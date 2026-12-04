@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:analytics/analytics.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -8,7 +10,9 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -28,6 +32,15 @@ class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _SwitchableEnvironment extends CurrentEnvironmentNotifier {
+  @override
+  EnvironmentConfig build() => EnvironmentConfig.production;
+
+  void switchToLocal() {
+    state = const EnvironmentConfig(environment: AppEnvironment.local);
+  }
+}
 
 void main() {
   group('NewVideosTab', () {
@@ -349,6 +362,76 @@ void main() {
           expect(grid.videos.map((v) => v.id), ['debut-video']);
         },
       );
+
+      testWidgets('hides the previous API videos while another API loads', (
+        tester,
+      ) async {
+        when(
+          () => videosRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: [_video('production-video')]),
+        );
+        final localRepository = _MockVideosRepository();
+        final localFirstPage = Completer<HomeFeedResult>();
+        when(
+          () => localRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+            cursor: any(named: 'cursor'),
+          ),
+        ).thenAnswer((_) => localFirstPage.future);
+        final environment = _SwitchableEnvironment();
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              appReadyProvider.overrideWithValue(true),
+              currentEnvironmentProvider.overrideWith(() => environment),
+              videosRepositoryProvider.overrideWith(
+                (ref) => ref.watch(currentEnvironmentProvider).isProduction
+                    ? videosRepository
+                    : localRepository,
+              ),
+              videoEventServiceProvider.overrideWithValue(videoEventService),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+            ],
+            home: const Scaffold(
+              body: NewVideosTab(feed: PublicationFeed.newCreators),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<ComposableVideoGrid>(find.byType(ComposableVideoGrid))
+              .videos
+              .map((v) => v.id),
+          ['production-video'],
+        );
+
+        environment.switchToLocal();
+        await tester.pump();
+
+        // The production page must not stay on screen as the local API's.
+        expect(find.byType(ComposableVideoGrid), findsNothing);
+
+        localFirstPage.complete(
+          HomeFeedResult(videos: [_video('local-video')]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<ComposableVideoGrid>(find.byType(ComposableVideoGrid))
+              .videos
+              .map((v) => v.id),
+          ['local-video'],
+        );
+      });
     });
 
     testWidgets('shows a failed Latest first page as an error, not as empty', (
