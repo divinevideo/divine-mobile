@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:divine_camera/divine_camera.dart'
     show CameraLensMetadata, VideoRecordingResult;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show Offset;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -223,6 +224,19 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
           _partDurationLimit(ref.read(collabRoomPartProvider)) ??
           maxOutputDuration,
     );
+  }
+
+  /// Where the user cut this session's series into parts; see
+  /// [ClipManagerState.seriesCuts].
+  List<Duration> get seriesCuts => state.seriesCuts;
+
+  /// Sets where this session's series is cut into parts, as positions in
+  /// the rendered video, and saves the draft unless [autosave] is false, as
+  /// for a draft being restored.
+  void setSeriesCuts(List<Duration> cuts, {bool autosave = true}) {
+    if (listEquals(state.seriesCuts, cuts)) return;
+    state = state.copyWith(seriesCuts: List.unmodifiable(cuts));
+    if (autosave) ref.read(videoEditorProvider.notifier).triggerAutosave();
   }
 
   /// Calculates the remaining recording time available.

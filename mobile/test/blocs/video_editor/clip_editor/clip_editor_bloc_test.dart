@@ -401,6 +401,23 @@ void main() {
       );
     });
 
+    group(ClipEditorSeriesCutsChanged, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps where the user cut the series',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorSeriesCutsChanged([Duration(seconds: 4)]),
+        ),
+        expect: () => [
+          isA<ClipEditorState>().having(
+            (s) => s.seriesCuts,
+            'seriesCuts',
+            const [Duration(seconds: 4)],
+          ),
+        ],
+      );
+    });
+
     group('ClipEditorMaxOutputDurationChanged', () {
       blocTest<ClipEditorBloc, ClipEditorState>(
         'keeps where the export of a 60s recording stops',

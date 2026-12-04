@@ -73,6 +73,7 @@ DivineVideoDraft seriesPartDraft(
     clearCustomThumbnailPath: index > 0,
     clearMaxOutputDuration: true,
     seriesParts: const {},
+    seriesCuts: const [],
     seriesPartsPublished: 0,
     sourceDraftId: series.id,
     skipUpdateLastModified: true,
@@ -145,7 +146,10 @@ class SeriesPartsPublish {
       seriesPartsPublished: saved?.seriesPartsPublished,
       skipUpdateLastModified: true,
     );
-    final windows = videoSeriesPartWindows(rendered.duration);
+    final windows = videoSeriesPartWindows(
+      rendered.duration,
+      cuts: series.seriesCuts,
+    );
     PublishSuccess? first;
     for (
       var index = progressed.seriesPartsPublished;

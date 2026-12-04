@@ -83,6 +83,7 @@ class DivineVideoDraft {
     this.seriesSelection,
     this.maxOutputDuration,
     this.seriesParts = const {},
+    this.seriesCuts = const [],
     this.seriesPartsPublished = 0,
   });
 
@@ -119,6 +120,7 @@ class DivineVideoDraft {
     VideoSeriesSelection? seriesSelection,
     Duration? maxOutputDuration,
     Map<int, VideoSeriesPartDetails> seriesParts = const {},
+    List<Duration> seriesCuts = const [],
   }) {
     final now = DateTime.now();
     return DivineVideoDraft(
@@ -158,6 +160,7 @@ class DivineVideoDraft {
       seriesSelection: seriesSelection,
       maxOutputDuration: maxOutputDuration,
       seriesParts: seriesParts,
+      seriesCuts: seriesCuts,
     );
   }
 
@@ -325,6 +328,11 @@ class DivineVideoDraft {
         _ => null,
       },
       seriesParts: videoSeriesPartsFromJson(json['seriesParts']),
+      seriesCuts: [
+        if (json['seriesCutsMs'] case final List<dynamic> cuts)
+          for (final cut in cuts)
+            if (cut case final int ms when ms > 0) Duration(milliseconds: ms),
+      ],
       seriesPartsPublished: switch (json['seriesPartsPublished']) {
         final int count when count > 0 => count,
         _ => 0,
@@ -514,6 +522,11 @@ class DivineVideoDraft {
   /// see [VideoSeriesPartDetails].
   final Map<int, VideoSeriesPartDetails> seriesParts;
 
+  /// Where the user cut a draft that [postsAsSeries] into its parts, as
+  /// positions in the rendered video; empty cuts it every
+  /// [VideoEditorConstants.maxDuration]. See `videoSeriesPartWindows`.
+  final List<Duration> seriesCuts;
+
   /// How many parts of a draft that [postsAsSeries] are already out, so a
   /// retry goes on with the next part instead of posting the first again.
   final int seriesPartsPublished;
@@ -589,6 +602,7 @@ class DivineVideoDraft {
     Duration? maxOutputDuration,
     bool clearMaxOutputDuration = false,
     Map<int, VideoSeriesPartDetails>? seriesParts,
+    List<Duration>? seriesCuts,
     int? seriesPartsPublished,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
@@ -664,6 +678,7 @@ class DivineVideoDraft {
         ? null
         : (maxOutputDuration ?? this.maxOutputDuration),
     seriesParts: seriesParts ?? this.seriesParts,
+    seriesCuts: seriesCuts ?? this.seriesCuts,
     seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
   );
 
@@ -731,6 +746,7 @@ class DivineVideoDraft {
       seriesSelection: seriesSelection,
       maxOutputDuration: maxOutputDuration,
       seriesParts: seriesParts,
+      seriesCuts: seriesCuts,
     );
   }
 
@@ -812,6 +828,8 @@ class DivineVideoDraft {
     if (videoSeriesPartsToJson(seriesParts) case final parts
         when parts.isNotEmpty)
       'seriesParts': parts,
+    if (seriesCuts.isNotEmpty)
+      'seriesCutsMs': [for (final cut in seriesCuts) cut.inMilliseconds],
     if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
   };
 

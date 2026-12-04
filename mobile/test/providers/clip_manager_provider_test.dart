@@ -222,6 +222,17 @@ void main() {
         expect(state.postsAsSeries, isTrue);
       });
 
+      test('keeps where the user cut the series', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 4)]);
+
+        expect(
+          container.read(clipManagerProvider).seriesCuts,
+          equals(const [Duration(seconds: 4)]),
+        );
+      });
+
       test('goes back to a single post', () {
         container.read(clipManagerProvider.notifier)
           ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)

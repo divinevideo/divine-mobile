@@ -15346,6 +15346,17 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'Taie aici';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Elimină tăietura';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Tăietură între partea $first și partea $second';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Caută sau adaugă etichete';
 
   @override

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
+import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -25,6 +26,9 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 class _MockVideoEditorMainBloc
     extends MockBloc<VideoEditorMainEvent, VideoEditorMainState>
     implements VideoEditorMainBloc {}
+
+class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
+    implements ClipEditorBloc {}
 
 class _MockTimelineOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -50,10 +54,12 @@ void main() {
   group(VideoEditorTimelineBody, () {
     late _MockVideoEditorMainBloc mainBloc;
     late _MockTimelineOverlayBloc overlayBloc;
+    late _MockClipEditorBloc clipBloc;
 
     setUp(() {
       mainBloc = _MockVideoEditorMainBloc();
       overlayBloc = _MockTimelineOverlayBloc();
+      clipBloc = _MockClipEditorBloc();
 
       // MockBloc's own constructor already stubs `stream` and `close`;
       // only `state` needs one.
@@ -72,10 +78,14 @@ void main() {
       double pixelsPerSecond = 80,
       double totalWidth = 960,
       Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+      List<Duration> seriesCuts = const [],
     }) async {
       when(
         () => mainBloc.state,
       ).thenReturn(VideoEditorMainState(isReordering: isReordering));
+      when(
+        () => clipBloc.state,
+      ).thenReturn(ClipEditorState(seriesCuts: seriesCuts));
 
       final scrollController = ScrollController();
       final overlayStripsScrollController = ScrollController();
@@ -92,6 +102,7 @@ void main() {
             providers: [
               BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
               BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
+              BlocProvider<ClipEditorBloc>.value(value: clipBloc),
             ],
             child: SizedBox(
               height: 120000,
@@ -362,6 +373,49 @@ void main() {
 
         // Parts end at 6.3 s and 12.6 s; the last runs on to 15 s.
         expect(scissors, findsNWidgets(2));
+        expect(
+          find.bySemanticsLabel('Cut between part 2 and part 3'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('marks where the user cut it', (tester) async {
+        await pumpBody(
+          tester,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+          maxOutputDuration: minute,
+          seriesCuts: const [Duration(seconds: 3), Duration(seconds: 6)],
+        );
+
+        // 3 s, 6 s, then 6.3 s later at 12.3 s.
+        expect(scissors, findsNWidgets(3));
+      });
+
+      testWidgets('moves a cut when its scissors are dragged', (tester) async {
+        await pumpBody(
+          tester,
+          totalDuration: const Duration(seconds: 15),
+          clips: [
+            _createClip(id: 'a', duration: const Duration(seconds: 15)),
+          ],
+          maxOutputDuration: minute,
+        );
+
+        await tester.drag(scissors.first, const Offset(-800, 0));
+        await tester.pump();
+
+        // As far left as keeps the two parts after it within one post each.
+        verify(
+          () => clipBloc.add(
+            const ClipEditorSeriesCutsChanged([
+              Duration(milliseconds: 2400),
+              Duration(milliseconds: 8700),
+            ]),
+          ),
+        ).called(1);
       });
 
       testWidgets('marks no cuts while the clips are reordered', (

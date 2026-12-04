@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
@@ -9,6 +10,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/constants/video_editor_timeline_constants.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
@@ -22,6 +24,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/strips/video_edito
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/hit_expanded_box.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/vertical_only_clipper.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/video_editor_timeline_rules_indicator.dart';
+import 'package:time_formatter/time_formatter.dart';
 
 /// Scrollable content of the timeline: ruler, clip strip and the vertically
 /// scrolling overlay strips.
@@ -298,7 +301,10 @@ class VideoEditorTimelineBody extends StatelessWidget {
 
 /// Marks where a 60s recording is cut into the parts it is posted as: a line
 /// down the timeline with scissors on the ruler at every cut.
-class _SeriesCutMarkers extends StatelessWidget {
+///
+/// Dragging the scissors moves the cut, as far as keeps both parts beside it
+/// within one post; see [videoSeriesCutsWithMoved].
+class _SeriesCutMarkers extends StatefulWidget {
   const _SeriesCutMarkers({
     required this.clips,
     required this.maxOutputDuration,
@@ -313,66 +319,221 @@ class _SeriesCutMarkers extends StatelessWidget {
   final double pixelsPerSecond;
   final bool visible;
 
+  @override
+  State<_SeriesCutMarkers> createState() => _SeriesCutMarkersState();
+}
+
+class _SeriesCutMarkersState extends State<_SeriesCutMarkers> {
   static const double _lineWidth = 2;
   static const double _badgeSize = 20;
   static const double _iconSize = 12;
 
+  /// The width the scissors take touches in, wider than they are drawn.
+  static const double _hitWidth = 44;
+
+  /// How far a screen reader's adjust moves a cut.
+  static const _nudge = Duration(milliseconds: 100);
+
+  /// The cut being dragged, and where it and the cuts it pushes along are
+  /// on the rendered video.
+  ({int index, List<Duration> cuts, double startX, double dx})? _drag;
+
   @override
   Widget build(BuildContext context) {
-    final timelineMap = TransitionTimelineMap.fromClips(
-      clips,
-      maxOutputDuration: maxOutputDuration,
+    final storedCuts = context.select(
+      (ClipEditorBloc b) => b.state.seriesCuts,
     );
+    final timelineMap = TransitionTimelineMap.fromClips(
+      widget.clips,
+      maxOutputDuration: widget.maxOutputDuration,
+    );
+    final total = timelineMap.loopPoint;
+    final cuts = videoSeriesCuts(total, cuts: storedCuts);
+    final drag = _drag;
+
     // The parts are cut from the rendered video, so each cut is placed on
     // the editor timeline where that moment of the video plays.
-    final cuts = [
-      for (final part in videoSeriesPartWindows(
-        timelineMap.loopPoint,
-      ).skip(1))
-        scrollPadding +
-            timelineMap.outputToEditor(part.start).inMicroseconds /
-                Duration.microsecondsPerSecond *
-                pixelsPerSecond,
-    ];
+    double xOf(Duration cut) =>
+        widget.scrollPadding +
+        timelineMap.outputToEditor(cut).inMicroseconds /
+            Duration.microsecondsPerSecond *
+            widget.pixelsPerSecond;
+    Duration cutAt(double x) => timelineMap.editorToOutput(
+      Duration(
+        microseconds:
+            ((x - widget.scrollPadding) /
+                    widget.pixelsPerSecond *
+                    Duration.microsecondsPerSecond)
+                .round(),
+      ),
+    );
+
+    void commit(List<Duration> next) =>
+        context.read<ClipEditorBloc>().add(ClipEditorSeriesCutsChanged(next));
+
+    final shown = drag != null && drag.cuts.length == cuts.length
+        ? drag.cuts
+        : cuts;
     final color = context.vineColors.accentBrand;
     return Positioned.fill(
-      child: IgnorePointer(
-        child: ExcludeSemantics(
-          child: Visibility(
-            visible: visible && cuts.isNotEmpty,
-            child: Stack(
-              clipBehavior: .none,
-              children: [
-                for (final x in cuts) ...[
-                  Positioned(
-                    left: x - _lineWidth / 2,
-                    top: 0,
-                    bottom: 0,
-                    width: _lineWidth,
-                    child: ColoredBox(color: color),
+      child: Visibility(
+        visible: widget.visible && cuts.isNotEmpty,
+        child: Stack(
+          clipBehavior: .none,
+          children: [
+            for (final cut in shown)
+              Positioned(
+                left: xOf(cut) - _lineWidth / 2,
+                top: 0,
+                bottom: 0,
+                width: _lineWidth,
+                child: IgnorePointer(child: ColoredBox(color: color)),
+              ),
+            for (var i = 0; i < shown.length; i++)
+              Positioned(
+                left: xOf(shown[i]) - _hitWidth / 2,
+                top: 0,
+                width: _hitWidth,
+                height: TimelineConstants.rulerHeight,
+                child: _SeriesCutSemantics(
+                  label: context.l10n.videoEditorSeriesCutSemanticLabel(
+                    '${i + 1}',
+                    '${i + 2}',
                   ),
-                  Positioned(
-                    left: x - _badgeSize / 2,
-                    top: (TimelineConstants.rulerHeight - _badgeSize) / 2,
-                    width: _badgeSize,
-                    height: _badgeSize,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: context.vineColors.surfaceContainerHigh,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: color),
+                  cut: shown[i],
+                  later: videoSeriesCutsWithMoved(
+                    cuts,
+                    i,
+                    cuts[i] + _nudge,
+                    total,
+                  ),
+                  earlier: videoSeriesCutsWithMoved(
+                    cuts,
+                    i,
+                    cuts[i] - _nudge,
+                    total,
+                  ),
+                  index: i,
+                  onChanged: commit,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onHorizontalDragStart: (_) => setState(
+                      () => _drag = (
+                        index: i,
+                        cuts: cuts,
+                        startX: xOf(cuts[i]),
+                        dx: 0,
                       ),
-                      child: Center(
-                        child: DivineIcon(
-                          icon: .scissors,
-                          size: _iconSize,
-                          color: color,
+                    ),
+                    onHorizontalDragUpdate: (details) {
+                      final current = _drag;
+                      if (current == null) return;
+                      final dx = current.dx + details.delta.dx;
+                      setState(
+                        () => _drag = (
+                          index: i,
+                          cuts: videoSeriesCutsWithMoved(
+                            cuts,
+                            i,
+                            cutAt(current.startX + dx),
+                            total,
+                          ),
+                          startX: current.startX,
+                          dx: dx,
                         ),
+                      );
+                    },
+                    onHorizontalDragEnd: (_) {
+                      final current = _drag;
+                      setState(() => _drag = null);
+                      if (current == null || listEquals(current.cuts, cuts)) {
+                        return;
+                      }
+                      commit(current.cuts);
+                    },
+                    onHorizontalDragCancel: () => setState(() => _drag = null),
+                    child: Center(
+                      child: _SeriesCutBadge(
+                        color: color,
+                        isDragging: drag?.index == i,
                       ),
                     ),
                   ),
-                ],
-              ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Announces cut [index] of a series as a slider a screen reader can move a
+/// step [earlier] or [later].
+class _SeriesCutSemantics extends StatelessWidget {
+  const _SeriesCutSemantics({
+    required this.label,
+    required this.cut,
+    required this.earlier,
+    required this.later,
+    required this.index,
+    required this.onChanged,
+    required this.child,
+  });
+
+  final String label;
+  final Duration cut;
+
+  /// The cuts with this one a step earlier, or [later].
+  final List<Duration> earlier;
+  final List<Duration> later;
+  final int index;
+  final ValueChanged<List<Duration>> onChanged;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      slider: true,
+      label: label,
+      value: TimeFormatter.formatCompactDuration(cut),
+      increasedValue: TimeFormatter.formatCompactDuration(later[index]),
+      decreasedValue: TimeFormatter.formatCompactDuration(earlier[index]),
+      onIncrease: () => onChanged(later),
+      onDecrease: () => onChanged(earlier),
+      child: child,
+    );
+  }
+}
+
+/// The scissors on the ruler at a series cut.
+class _SeriesCutBadge extends StatelessWidget {
+  const _SeriesCutBadge({required this.color, required this.isDragging});
+
+  final Color color;
+  final bool isDragging;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = isDragging
+        ? _SeriesCutMarkersState._badgeSize * 1.3
+        : _SeriesCutMarkersState._badgeSize;
+    return ExcludeSemantics(
+      child: SizedBox.square(
+        dimension: size,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: isDragging ? color : context.vineColors.surfaceContainerHigh,
+            shape: BoxShape.circle,
+            border: Border.all(color: color),
+          ),
+          child: Center(
+            child: DivineIcon(
+              icon: .scissors,
+              size: _SeriesCutMarkersState._iconSize,
+              color: isDragging
+                  ? context.vineColors.surfaceContainerHigh
+                  : color,
             ),
           ),
         ),
