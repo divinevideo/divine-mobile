@@ -253,7 +253,11 @@ void main() {
         (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
       );
 
-  void freshConnectionsAnswer(List<Event> events, {bool timedOut = false}) {
+  void freshConnectionsAnswer(
+    List<Event> events, {
+    bool timedOut = false,
+    bool noRelays = false,
+  }) {
     when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
     when(
       () => nostrClient.queryEventsOnFreshConnections(
@@ -262,7 +266,7 @@ void main() {
         requiredRelays: any(named: 'requiredRelays'),
       ),
     ).thenAnswer(
-      (_) async => (events: events, timedOut: timedOut, noRelays: false),
+      (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
     );
   }
 
@@ -1274,9 +1278,14 @@ void main() {
           curation,
           equals(RepliesCuration(pinnedId: _hex(202), hiddenIds: {_hex(203)})),
         );
+        // Every relay has to answer: a read a dropped socket or a relay's
+        // CLOSED cut short could miss a hide.
         final filter =
             (verify(
-                      () => nostrClient.queryEventsDetailed(captureAny()),
+                      () => nostrClient.queryEventsDetailed(
+                        captureAny(),
+                        requireAllRelaysSettled: true,
+                      ),
                     ).captured.single
                     as List<Filter>)
                 .single;
@@ -1536,8 +1545,33 @@ void main() {
         );
       });
 
+      test(
+        'asks over new connections when no relay took the shared read',
+        () async {
+          // Their shared connections may all be reconnecting.
+          curationAnswers(const [], noRelays: true);
+          freshConnectionsAnswer([
+            _curationEvent(
+              createdAt: 1000,
+              tags: [
+                ['e', _hex(201), '', 'hidden'],
+              ],
+            ),
+          ]);
+
+          expect(
+            await repository().fetchCuration(
+              creatorPubkey: _creator,
+              videoAddress: _rootAddress,
+            ),
+            equals(RepliesCuration(hiddenIds: {_hex(201)})),
+          );
+        },
+      );
+
       test('fails when no relay could be asked', () async {
         curationAnswers(const [], noRelays: true);
+        freshConnectionsAnswer(const [], noRelays: true);
 
         await expectLater(
           repository().fetchCuration(

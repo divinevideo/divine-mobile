@@ -220,8 +220,8 @@ class VideoResponsesRepository {
 
     final dTag = chainRoot.split(':').skip(2).join(':');
     final server = await _fetchFromServer(
-      // Only the video answers cite: Funnelcake looks for those naming the
-      // address of the event it finds.
+      // Funnelcake returns the answers that name the address of the event it
+      // finds, so the event id is used only when that address is chainRoot.
       videoId: firstVideo != null && firstVideo.addressableId == chainRoot
           ? firstVideo.id
           : dTag,
@@ -526,11 +526,17 @@ class VideoResponsesRepository {
   /// accounts whose replies they hide on all their videos.
   ///
   /// A read the shared connections have not answered within
-  /// [curationHedgeDelay], or that times out without the curation, is asked
-  /// over new connections as well, and the other read ends once one answers.
+  /// [curationHedgeDelay], or that ended without the curation before every
+  /// relay answered, is asked over new connections as well, and the other
+  /// read ends once one answers.
   ///
-  /// Throws a [RepliesCurationUnavailableException] when the relays timed out
-  /// there too, or none could be asked, and nothing came back.
+  /// Throws:
+  ///
+  /// * [RepliesCurationUnavailableException] when no read found this video's
+  ///   curation and none was answered by every relay it asked: no relay could
+  ///   be asked, or the shared read and the one over new connections both
+  ///   ended unfinished.
+  /// * Whatever either read throws, which ends the other.
   Future<RepliesCuration> fetchCuration({
     required String creatorPubkey,
     required String videoAddress,
@@ -594,33 +600,37 @@ class VideoResponsesRepository {
   /// Divine's relay answers one connection's requests in order, so on a
   /// shared connection this read waits behind whatever was asked before it,
   /// such as the reads a profile's feed opens with, while a new connection is
-  /// answered at once. The configured relays are asked there even when their
-  /// shared connection is reconnecting after it stayed silent.
+  /// answered at once. There the configured relays are asked even when none
+  /// of their shared connections is up.
   ///
   /// A read answers when every relay it asked did, or when it found the
-  /// curation [isCuration] tells.
+  /// curation [isCuration] tells. The shared read waits for every relay too,
+  /// so one that ended on a dropped socket or a relay's `CLOSED` is no answer:
+  /// without the curation, a hidden reply would show.
   Future<({List<Event> events, bool timedOut, bool noRelays})> _readCuration(
     Filter filter,
     bool Function(Event event) isCuration,
   ) async {
     bool answered(({List<Event> events, bool timedOut, bool noRelays}) read) =>
-        !read.noRelays && (!read.timedOut || read.events.any(isCuration));
+        read.events.any(isCuration) || (!read.noRelays && !read.timedOut);
 
     final sharedScope = ReadScope();
     final shared = _inScope(
       sharedScope,
-      () => _nostrClient.queryEventsDetailed([filter]),
+      () => _nostrClient.queryEventsDetailed(
+        [filter],
+        requireAllRelaysSettled: true,
+      ),
     );
     final events = <Event>[];
     var sharedEnded = false;
     try {
       final early = await shared.timeout(curationHedgeDelay);
-      // Without a relay to ask, new connections would find none either.
-      if (answered(early) || early.noRelays) return early;
+      if (answered(early)) return early;
       events.addAll(early.events);
       sharedEnded = true;
     } on TimeoutException {
-      // Still queued: asked over new connections too, below.
+      // Not answered yet: asked over new connections too, below.
     }
 
     final freshScope = ReadScope();
