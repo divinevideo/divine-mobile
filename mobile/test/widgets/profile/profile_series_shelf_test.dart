@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -364,6 +365,66 @@ void main() {
         expect(find.byType(SeriesShelfCard), findsOneWidget);
         expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
+
+      testWidgets(
+        'prefetches and withholds a warned cover when community warnings turn '
+        'on while mounted',
+        (tester) async {
+          var warningsEnabled = false;
+          var warnLabels = <String>{};
+          when(
+            () => communityLabels.warnLabelsFor(any()),
+          ).thenAnswer((_) => warnLabels);
+          when(() => communityLabels.prefetch(any())).thenAnswer((_) async {
+            warnLabels = {'nudity'};
+          });
+
+          await tester.pumpWidget(
+            MockGoRouterProvider(
+              goRouter: goRouter,
+              child: testMaterialApp(
+                additionalOverrides: [
+                  isFeatureEnabledProvider(
+                    FeatureFlag.seriesPlayer,
+                  ).overrideWithValue(true),
+                  isFeatureEnabledProvider(
+                    FeatureFlag.communityContentWarnings,
+                  ).overrideWith((_) => warningsEnabled),
+                  communityContentLabelServiceProvider.overrideWith(
+                    (_) => communityLabels,
+                  ),
+                  curatedListRepositoryProvider.overrideWithValue(
+                    curatedListRepository,
+                  ),
+                  videosRepositoryProvider.overrideWithValue(videosRepository),
+                  seenVideosServiceProvider.overrideWithValue(seenVideos),
+                ],
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: ProfileSeriesShelf(creatorPubkey: _creator),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verifyNever(() => communityLabels.prefetch(any()));
+          expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+
+          warningsEnabled = true;
+          ProviderScope.containerOf(
+            tester.element(find.byType(ProfileSeriesShelf)),
+          ).invalidate(
+            isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+          );
+          await tester.pump();
+
+          verify(() => communityLabels.prefetch(any())).called(1);
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
     });
   });
 }

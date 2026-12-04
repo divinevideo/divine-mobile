@@ -36,9 +36,11 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
   final VideosRepository _videosRepository;
   final LastSeenLookup _lastSeenAt;
   final String _creatorPubkey;
+  int _loadGeneration = 0;
 
   /// Reads the creator's series, then their episodes.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     emit(state.copyWith(status: SeriesShelfStatus.loading));
     final List<CuratedList> series;
     try {
@@ -46,12 +48,13 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
         _creatorPubkey,
       );
     } on Exception catch (error, stackTrace) {
+      if (isClosed || generation != _loadGeneration) return;
       // A relay read that fails is expected offline, so it is not reported.
       addError(error, stackTrace);
       emitIfOpen(state.copyWith(status: SeriesShelfStatus.failure));
       return;
     }
-    if (isClosed) return;
+    if (isClosed || generation != _loadGeneration) return;
     emit(
       SeriesShelfState(
         status: SeriesShelfStatus.loaded,
@@ -66,11 +69,12 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
         for (final list in series) ...list.seriesEpisodes,
       ], includeFeedShape: false);
     } on Exception catch (error, stackTrace) {
+      if (isClosed || generation != _loadGeneration) return;
       // The cards stay up with their episode counts.
       addError(error, stackTrace);
       return;
     }
-    if (isClosed) return;
+    if (isClosed || generation != _loadGeneration) return;
     emit(state.copyWith(episodes: episodes));
     refreshProgress();
   }

@@ -3,17 +3,23 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Every series the creator with [creatorPubkey] made, with how far the
 /// viewer got in each.
-class CreatorSeriesScreen extends StatelessWidget {
+class CreatorSeriesScreen extends ConsumerStatefulWidget {
   /// Creates a [CreatorSeriesScreen].
   const CreatorSeriesScreen({required this.creatorPubkey, super.key});
 
@@ -21,14 +27,56 @@ class CreatorSeriesScreen extends StatelessWidget {
   final String creatorPubkey;
 
   @override
+  ConsumerState<CreatorSeriesScreen> createState() =>
+      _CreatorSeriesScreenState();
+}
+
+class _CreatorSeriesScreenState extends ConsumerState<CreatorSeriesScreen> {
+  bool _redirectScheduled = false;
+
+  void _scheduleProfileRedirectIfCurrent(BuildContext context) {
+    if (_redirectScheduled) return;
+    if (ModalRoute.isCurrentOf(context) != true) return;
+    final router = GoRouter.maybeOf(context);
+    if (router == null) return;
+    _redirectScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _redirectScheduled = false;
+      if (!mounted) return;
+      if (ModalRoute.isCurrentOf(context) != true) return;
+      if (ref.read(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))) return;
+      if (router.canPop()) {
+        router.pop();
+      } else {
+        router.go(
+          RoutePaths.profileForNpub(
+            NostrKeyUtils.encodePubKey(widget.creatorPubkey),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final enabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+    );
+    // Only redirect while this route is current so toggling the flag off
+    // underneath a pushed episode list does not dismiss the active list; once
+    // the viewer pops back here, ModalRoute.isCurrentOf rebuilds and redirects.
+    if (!enabled && ModalRoute.isCurrentOf(context) == true) {
+      _scheduleProfileRedirectIfCurrent(context);
+    }
     return Scaffold(
       backgroundColor: context.vineColors.surfaceContainerHigh,
       appBar: const _AppBar(),
-      body: SeriesShelfScope(
-        creatorPubkey: creatorPubkey,
-        child: const CreatorSeriesView(),
-      ),
+      body: enabled
+          ? SeriesShelfScope(
+              creatorPubkey: widget.creatorPubkey,
+              child: const CreatorSeriesView(),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

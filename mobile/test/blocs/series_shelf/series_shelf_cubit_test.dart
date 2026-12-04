@@ -1,6 +1,8 @@
 // ABOUTME: Tests for SeriesShelfCubit: reading a creator's series, then their
 // ABOUTME: episodes for the cover and how far the viewer got in each.
 
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -228,6 +230,47 @@ void main() {
             includeFeedShape: any(named: 'includeFeedShape'),
           ),
         ),
+      );
+
+      test(
+        'ignores a late result from an older load when a newer refresh finishes '
+        'first',
+        () async {
+          final firstLoad = Completer<List<CuratedList>>();
+          final secondLoad = Completer<List<CuratedList>>();
+          var call = 0;
+          when(
+            () => curatedListRepository.fetchPublicSeriesBy(_creator),
+          ).thenAnswer((_) {
+            call++;
+            return call == 1 ? firstLoad.future : secondLoad.future;
+          });
+          answerEpisodes(diaryEpisodes);
+
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          final first = cubit.load();
+          final second = cubit.load();
+
+          secondLoad.complete([diary]);
+          await second;
+          expect(
+            cubit.state.series.map((entry) => entry.list.id),
+            equals(['diary']),
+          );
+
+          firstLoad.complete([story]);
+          await first;
+          expect(
+            cubit.state.series.map((entry) => entry.list.id),
+            equals(['diary']),
+          );
+          expect(
+            cubit.state.series.single.firstEpisode?.id,
+            equals('d-1-event'),
+          );
+        },
       );
     });
 

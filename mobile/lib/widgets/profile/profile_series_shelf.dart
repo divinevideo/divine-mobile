@@ -302,11 +302,20 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
     super.initState();
     // Fires now and again whenever the service is rebuilt, which it is once
     // its repository becomes ready; a prefetch before then is a no-op.
-    ref.listenManual(
-      communityContentLabelServiceProvider,
-      (_, _) => _prefetchCommunityLabels(),
-      fireImmediately: true,
-    );
+    ref
+      ..listenManual(
+        communityContentLabelServiceProvider,
+        (_, _) => _prefetchCommunityLabels(),
+        fireImmediately: true,
+      )
+      ..listenManual(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        (previous, next) {
+          if (next && previous != true) {
+            _prefetchCommunityLabels();
+          }
+        },
+      );
   }
 
   @override

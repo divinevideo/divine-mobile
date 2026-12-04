@@ -112,11 +112,15 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool _isTogglingSubscription = false;
 
-  /// The videos playing while a video is open. Following or unfollowing from
-  /// the player moves the screen between reading the navigation-time ids and
-  /// reading the stored list; until the newly read source has videos, the
-  /// player keeps these instead of closing and restarting the episode.
+  /// The videos playing while a video is open. Switching video sources during
+  /// playback keeps these up while the next source is loading instead of
+  /// closing and restarting the episode.
   List<VideoEvent>? _playingVideos;
+
+  /// Keeps a discovered list on its navigation-time ids while fullscreen
+  /// playback stays open so following from the player never swaps in a partial
+  /// or differently-ordered stored stream mid-episode.
+  bool _pinFrozenSourceWhilePlaying = false;
 
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
@@ -170,10 +174,20 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // this screen never watches, and tiles stick (#8453 review).
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
-    final useFrozenIds = frozenIds != null && localList == null;
+    final hasActivePlayback =
+        _activeVideoId != null || _pendingListIndex != null;
+    if (!hasActivePlayback) {
+      _pinFrozenSourceWhilePlaying = false;
+    } else if (frozenIds != null && localList == null) {
+      _pinFrozenSourceWhilePlaying = true;
+    }
+    final useFrozenIds =
+        frozenIds != null &&
+        (localList == null || _pinFrozenSourceWhilePlaying);
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
+    final list = localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
     final playingVideos = _playingVideos;
     final keepsPlaying =
@@ -215,7 +229,6 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           data: (_) => service?.isSubscribedToList(_cacheListId),
         ) ??
         false;
-    final list = localList ?? widget.discoveredList;
     final series = list != null && list.isSeries ? list : null;
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(

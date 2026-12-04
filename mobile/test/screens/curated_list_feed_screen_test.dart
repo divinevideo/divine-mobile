@@ -2046,7 +2046,7 @@ void main() {
           return true;
         });
         final storedVideos = StreamController<List<VideoEvent>>();
-        addTearDown(storedVideos.close);
+        addTearDown(() => unawaited(storedVideos.close()));
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
@@ -2080,15 +2080,27 @@ void main() {
         expect(find.byType(ListVideoPlayerMode), findsOneWidget);
         expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
 
-        storedVideos.add([part(1), part(2), part(3)]);
+        // Even if the stored source emits a partial list lacking episode 2 and
+        // closes, the open player keeps playing episode 2 uninterrupted.
+        storedVideos.add([part(1), part(3)]);
+        unawaited(storedVideos.close());
         await tester.pump();
 
         final mode = tester.widget<ListVideoPlayerMode>(
           find.byType(ListVideoPlayerMode),
         );
         expect(tester.state(find.byType(ListVideoPlayerMode)), same(player));
+        expect(mode.activeIndex, greaterThanOrEqualTo(0));
         expect(mode.videos[mode.activeIndex].id, equals(part(2).id));
         expect(mode.seriesFollow!.isFollowing, isTrue);
+
+        // Exiting the player switches the grid to the stored source.
+        mode.onExit();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(ListVideoPlayerMode), findsNothing);
+        expect(gridVideoIds(tester), equals([part(1).id, part(3).id]));
       });
 
       testWidgets("offers to start someone else's series from its first "
