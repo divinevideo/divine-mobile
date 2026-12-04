@@ -1505,9 +1505,6 @@ void main() {
 
     test('deletes the severed-follower list an earlier version left '
         'behind', () async {
-      // Earlier versions kept every blocked account under this key and hid
-      // it from follower lists even after an unblock, until the app's
-      // storage was cleared.
       SharedPreferences.setMockInitialValues({
         'blocklist_active_pubkey': accountA,
         'severed_followers_list': jsonEncode([someoneElse]),
