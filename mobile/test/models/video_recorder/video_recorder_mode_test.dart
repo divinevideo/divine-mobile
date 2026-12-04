@@ -249,9 +249,9 @@ void main() {
     });
 
     group('sixtySeconds', () {
-      test('is labelled "60s" and stops the take at a minute', () {
+      test('is labelled "60s Series" and stops the take at a minute', () {
         const mode = VideoRecorderMode.sixtySeconds;
-        expect(mode.label, equals('60s'));
+        expect(mode.label, equals('60s Series'));
         expect(mode.hasRecordingLimit, isTrue);
         expect(
           mode.maxOutputDuration,

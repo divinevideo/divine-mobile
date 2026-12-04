@@ -40,7 +40,7 @@ enum VideoRecorderMode {
   String get label => switch (this) {
     .upload => 'Upload',
     .capture => 'Capture',
-    .sixtySeconds => '60s',
+    .sixtySeconds => '60s Series',
     .stopMotion => 'Stop Motion',
     .classic => 'Classic',
     .together => 'Together',

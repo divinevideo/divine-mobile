@@ -48,6 +48,7 @@ import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_shader.dart'
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_capture_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_stop_motion_budget.dart';
 import 'package:openvine/widgets/video_recorder/modes/classic/video_recorder_classic_stack.dart';
+import 'package:openvine/widgets/video_recorder/modes/sixty_seconds/video_recorder_sixty_seconds_explainer.dart';
 import 'package:openvine/widgets/video_recorder/modes/together/video_recorder_together_stack.dart';
 import 'package:openvine/widgets/video_recorder/modes/upload/video_recorder_upload_stack.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
@@ -565,6 +566,12 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
     // next.
     AudioSelectionBottomSheet.preload(ref);
     await _maybeShowWhySixSeconds();
+    // A recorder that reopens on the 60s tab never reports a change to it.
+    if (mounted &&
+        context.read<VideoRecorderBloc>().state.recorderMode ==
+            VideoRecorderMode.sixtySeconds) {
+      await _explainSixtySeconds();
+    }
     // An auto-recording open already found nothing to offer, a Library
     // reaction has already retained the previous session, and a room part is
     // a session of its own.
@@ -642,6 +649,14 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
       ),
     );
   }
+
+  /// Explains the 60s mode the first time this device opens it.
+  Future<void> _explainSixtySeconds() =>
+      VideoRecorderSixtySecondsExplainer.maybeShow(
+        context,
+        prefs: ref.read(sharedPreferencesProvider),
+        bloc: context.read<VideoRecorderBloc>(),
+      );
 
   /// Initialize camera.
   ///
@@ -833,6 +848,14 @@ class _VideoRecorderViewState extends ConsumerState<VideoRecorderView>
             state.recorderMode,
             session: widget.analyticsSession,
           );
+          if (state.recorderMode == VideoRecorderMode.sixtySeconds) {
+            runDetached(
+              _explainSixtySeconds(),
+              'explain the 60s mode',
+              logName: 'VideoRecorderScreen',
+              category: LogCategory.video,
+            );
+          }
           if (!state.recorderMode.recordsVideo) {
             context.read<VideoRecorderBloc>().add(
               const VideoRecorderAppLifecycleChanged(
