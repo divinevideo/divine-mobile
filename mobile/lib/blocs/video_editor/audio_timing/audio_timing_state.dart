@@ -48,8 +48,9 @@ class AudioTimingState extends Equatable {
   /// snapped onto, or `null` when it sits where [startOffset] puts it.
   final Duration? startOnset;
 
-  /// How much of the sound the loop plays, in seconds of the sound, or
-  /// `null` before the selection is set up.
+  /// How long the user set the loop to be, in seconds of the sound, or
+  /// `null` before the selection is set up. Near the sound's end less of it
+  /// plays.
   final double? loopSecs;
 
   /// Whether the user changed the loop's length, so the sound's window on

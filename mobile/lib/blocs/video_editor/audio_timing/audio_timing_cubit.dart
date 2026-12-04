@@ -107,8 +107,9 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// this much audio.
   double get selectionSecs => _maxDurationSecs * _sound.averageSpeed;
 
-  /// Seconds of the sound the loop plays: what the user chose, or
-  /// [selectionSecs] until they do.
+  /// Seconds of the sound the user set the loop to: what they chose, or
+  /// [selectionSecs] until they do. Near the sound's end less of it plays;
+  /// see [playedLoopSecs].
   double get loopSecs => state.loopSecs ?? selectionSecs;
 
   /// Seconds of the sound the loop plays: [loopSecs], cut short where the
@@ -295,7 +296,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// [_sound] as the user set it up: starting at [calculateStartOffset],
   /// with the duration the screen resolved when the sound had none, and,
   /// when the user changed the loop's length, a window on the timeline that
-  /// plays [loopSecs] of it.
+  /// plays [playedLoopSecs] of it.
   AudioEvent confirmedSound() {
     final startOffset = calculateStartOffset();
     var sound = _sound.copyWith(
