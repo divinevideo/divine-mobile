@@ -44,19 +44,27 @@ class _FakeGoogle implements GoogleIdTokenSource {
 
 class _FakeApple implements AppleIdTokenSource {
   final nonces = <String>[];
+  final webSignIns = <AppleWebSignIn?>[];
   Object? error;
   String? identityToken = 'apple.id.token';
 
   @override
   Future<({String? identityToken, String authorizationCode})> authenticate({
     required String nonce,
+    AppleWebSignIn? web,
   }) async {
     nonces.add(nonce);
+    webSignIns.add(web);
     final error = this.error;
     if (error != null) throw error;
     return (identityToken: identityToken, authorizationCode: 'apple-code');
   }
 }
+
+const _playPackage = 'co.example.app';
+const _appleAndroidServicesId = 'co.example.android';
+const _appleAndroidRedirectUri =
+    'https://login.example/api/headless/social-login/apple/callback';
 
 void main() {
   group(SocialIdentityService, () {
@@ -88,6 +96,9 @@ void main() {
       generateRawNonce: () => 'raw-nonce-${nonceCount++}',
       googleServerClientId: serverClientId,
       googleIosClientIds: iosClientIds,
+      appleAndroidServicesId: _appleAndroidServicesId,
+      appleAndroidRedirectUri: _appleAndroidRedirectUri,
+      appleAndroidPackages: const {_playPackage},
     );
 
     group('isAvailable', () {
@@ -129,12 +140,37 @@ void main() {
         expect(service.isAvailable(SocialProvider.google), isFalse);
       });
 
-      test('offers only Google on Android', () {
-        final service = buildService(platform: TargetPlatform.android);
+      test('offers Apple and Google in the Android Play package', () async {
+        final service = buildService(
+          platform: TargetPlatform.android,
+          bundleId: _playPackage,
+        );
+        await service.confirmAvailability();
+
+        expect(service.isAvailable(SocialProvider.apple), isTrue);
+        expect(service.isAvailable(SocialProvider.google), isTrue);
+      });
+
+      test('withholds Apple on Android until the package is confirmed', () {
+        final service = buildService(
+          platform: TargetPlatform.android,
+          bundleId: _playPackage,
+        );
 
         expect(service.isAvailable(SocialProvider.apple), isFalse);
         expect(service.isAvailable(SocialProvider.google), isTrue);
       });
+
+      test(
+        'offers only Google in an Android package Keycast does not answer',
+        () async {
+          final service = buildService(platform: TargetPlatform.android);
+          await service.confirmAvailability();
+
+          expect(service.isAvailable(SocialProvider.apple), isFalse);
+          expect(service.isAvailable(SocialProvider.google), isTrue);
+        },
+      );
 
       test('offers neither on the web', () {
         final service = buildService(isWeb: true);
@@ -344,6 +380,32 @@ void main() {
             SocialIdentityService.hashNonce(first.rawNonce),
             SocialIdentityService.hashNonce(second.rawNonce),
           ]);
+          expect(apple.webSignIns, [null, null], reason: 'native sheet');
+        },
+      );
+
+      test(
+        "opens Apple's page on Android, answered to the app's package",
+        () async {
+          final service = buildService(
+            platform: TargetPlatform.android,
+            bundleId: _playPackage,
+          );
+
+          final token = await service.obtainToken(SocialProvider.apple);
+
+          expect(token.idToken, 'apple.id.token');
+          expect(token.authorizationCode, 'apple-code');
+          expect(apple.nonces, [
+            SocialIdentityService.hashNonce(token.rawNonce),
+          ]);
+          expect(apple.webSignIns, [
+            (
+              servicesId: _appleAndroidServicesId,
+              redirectUri: Uri.parse(_appleAndroidRedirectUri),
+              state: _playPackage,
+            ),
+          ]);
         },
       );
 
@@ -380,21 +442,24 @@ void main() {
         );
       });
 
-      test('is refused on Android without showing anything', () async {
-        final service = buildService(platform: TargetPlatform.android);
+      test(
+        'is refused in another Android package without showing anything',
+        () async {
+          final service = buildService(platform: TargetPlatform.android);
 
-        expect(
-          () => service.obtainToken(SocialProvider.apple),
-          throwsA(
-            isA<SocialIdentityException>().having(
-              (e) => e.failure,
-              'failure',
-              SocialIdentityFailure.unavailable,
+          expect(
+            () => service.obtainToken(SocialProvider.apple),
+            throwsA(
+              isA<SocialIdentityException>().having(
+                (e) => e.failure,
+                'failure',
+                SocialIdentityFailure.unavailable,
+              ),
             ),
-          ),
-        );
-        expect(apple.nonces, isEmpty);
-      });
+          );
+          expect(apple.nonces, isEmpty);
+        },
+      );
     });
 
     group('hashNonce', () {

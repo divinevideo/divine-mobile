@@ -1,7 +1,7 @@
-// ABOUTME: Google OAuth client IDs for native sign-in. Client IDs are public
-// ABOUTME: identifiers; Keycast checks each token against the same values.
+// ABOUTME: Google OAuth client IDs and Apple's Android web flow settings.
+// ABOUTME: All are public identifiers; Keycast checks tokens against them too.
 
-/// Google OAuth clients the app signs in with.
+/// Google and Apple clients the app signs in with.
 ///
 /// While a value is empty, Google sign-in is reported unavailable on that
 /// platform instead of failing inside the plugin.
@@ -20,4 +20,18 @@ abstract final class SocialSignInConfig {
   static const googleIosClientIds = <String, String>{
     'co.openvine.app': '972941478875-ola2pqhk40lo1gbo4jdlir5nrftnriha.apps.googleusercontent.com',
   };
+
+  /// Apple Services ID for Android, which has no native Apple sheet. Apple's
+  /// page opens in a Custom Tab and issues the token to this ID.
+  static const appleAndroidServicesId = 'co.openvine.app.android';
+
+  /// Keycast's return URL, registered for [appleAndroidServicesId]. Apple
+  /// posts its answer there and Keycast opens the app named in `state`.
+  static const appleAndroidRedirectUri =
+      'https://login.divine.video/api/headless/social-login/apple/callback';
+
+  /// Android packages Keycast hands Apple's answer to. Only the Play package:
+  /// Keycast opens whatever app is installed under it, so Debug builds
+  /// (`co.openvine.app.staging`) show no Apple button.
+  static const appleAndroidPackages = <String>{'co.openvine.app'};
 }
