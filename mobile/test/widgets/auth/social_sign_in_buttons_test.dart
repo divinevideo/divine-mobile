@@ -3,6 +3,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -205,6 +206,31 @@ void main() {
       expect(find.text(_l10n.authContinueWithApple), findsOneWidget);
       expect(find.text(_l10n.authContinueWithGoogle), findsOneWidget);
     });
+
+    testWidgets(
+      'shows Apple first on iOS and Google first on Android',
+      (tester) async {
+        when(() => repository.isAvailable(any())).thenReturn(true);
+
+        await pumpScope(tester);
+
+        final appleTop = tester.getTopLeft(
+          find.text(_l10n.authContinueWithApple),
+        );
+        final googleTop = tester.getTopLeft(
+          find.text(_l10n.authContinueWithGoogle),
+        );
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          expect(appleTop.dy, lessThan(googleTop.dy));
+        } else {
+          expect(googleTop.dy, lessThan(appleTop.dy));
+        }
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
 
     testWidgets('adds a provider once the device confirms it', (
       tester,

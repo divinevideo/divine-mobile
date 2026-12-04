@@ -78,7 +78,8 @@ class SocialSignInRepository {
       _identityService.isAvailable(provider);
 
   /// Settles availability that depends on the running app, such as the iOS
-  /// bundle Google needs. [isAvailable] may change afterwards.
+  /// bundle Google needs or the Android package Apple needs. [isAvailable]
+  /// may change afterwards.
   Future<void> confirmAvailability() => _identityService.confirmAvailability();
 
   /// Gets a token from [provider] and returns the Keycast session for the

@@ -32,17 +32,26 @@ class UnexpectedSocialSignInFailure implements Exception {
 /// leaves the screen; this cubit only reports progress and failures.
 class SocialSignInCubit extends Cubit<SocialSignInState>
     with CloseGuardedEmit<SocialSignInState> {
+  /// [displayOrder] is the order the buttons appear in; providers the
+  /// device cannot use are left out of it.
   SocialSignInCubit({
     required SocialSignInRepository repository,
     required AuthService authService,
+    required List<SocialProvider> displayOrder,
   }) : _repository = repository,
        _authService = authService,
+       _displayOrder = displayOrder,
        super(
-         SocialSignInState(availableProviders: _offeredBy(repository)),
+         SocialSignInState(
+           availableProviders: _offeredBy(repository, displayOrder),
+         ),
        );
 
-  static List<SocialProvider> _offeredBy(SocialSignInRepository repository) => [
-    for (final provider in _displayOrder)
+  static List<SocialProvider> _offeredBy(
+    SocialSignInRepository repository,
+    List<SocialProvider> displayOrder,
+  ) => [
+    for (final provider in displayOrder)
       if (repository.isAvailable(provider)) provider,
   ];
 
@@ -52,7 +61,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     await _repository.confirmAvailability();
     emitIfOpen(
       SocialSignInState(
-        availableProviders: _offeredBy(_repository),
+        availableProviders: _offeredBy(_repository, _displayOrder),
         status: state.status,
         activeProvider: state.activeProvider,
         failureReason: state.failureReason,
@@ -62,12 +71,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     );
   }
 
-  /// Apple first where it is offered, as Apple's guidelines show it.
-  static const List<SocialProvider> _displayOrder = [
-    SocialProvider.apple,
-    SocialProvider.google,
-  ];
-
+  final List<SocialProvider> _displayOrder;
   final SocialSignInRepository _repository;
   final AuthService _authService;
 
@@ -245,6 +249,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     } on SocialIdentityException catch (e) {
       switch (e.failure) {
         case SocialIdentityFailure.cancelled:
+          // On Android every way Apple's page closes reads as a cancel, so a
+          // broken rollout would otherwise leave no trace.
+          Log.info(
+            'Sign in with ${provider.name}: cancelled',
+            name: 'SocialSignInCubit',
+            category: LogCategory.auth,
+          );
           emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
         case SocialIdentityFailure.unavailable:
           _fail(provider, SocialSignInFailureReason.unavailable, e);
