@@ -41,7 +41,8 @@ class AudioTimingConfirmed extends AudioTimingResult {
   /// Creates a confirmed result with the updated sound.
   const AudioTimingConfirmed(this.sound);
 
-  /// The sound with updated [AudioEvent.startOffset].
+  /// The sound with updated [AudioEvent.startOffset], and an
+  /// [AudioEvent.endTime] that ends the loop when its length was changed.
   final AudioEvent sound;
 }
 
