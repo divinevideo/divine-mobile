@@ -136,7 +136,7 @@ void main() {
 
         verify(
           () => clipBloc.add(
-            ClipEditorSeriesCutsChanged([_ms(3000), _ms(6300), _ms(12600)]),
+            ClipEditorSeriesCutsEdited([_ms(3000), _ms(6300), _ms(12600)]),
           ),
         ).called(1);
       });
@@ -153,7 +153,7 @@ void main() {
         // 6.3 s to 12.6 s and on to the end are cut as before.
         verify(
           () => clipBloc.add(
-            ClipEditorSeriesCutsChanged([_ms(6300), _ms(12600)]),
+            ClipEditorSeriesCutsEdited([_ms(6300), _ms(12600)]),
           ),
         ).called(1);
       });
