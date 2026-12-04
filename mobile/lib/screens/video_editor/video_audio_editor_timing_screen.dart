@@ -220,7 +220,7 @@ class _VideoAudioEditorTimingScreenState
   void _handleLoopDragStart() {
     _flingController.stop();
     _dragging = _Dragging.loop;
-    _draggedLoopSecs = _audioTimingCubit.loopSecs;
+    _draggedLoopSecs = _audioTimingCubit.playedLoopSecs;
     _runDetached(_audioTimingCubit.pausePlayback(), 'pause audio playback');
   }
 
@@ -1131,7 +1131,6 @@ class _LoopLengthHandle extends StatelessWidget {
         onHorizontalDragUpdate: (details) =>
             callbacks.onDragUpdate(details.delta.dx / pixelsPerSecond),
         onHorizontalDragEnd: (_) => callbacks.onDragEnd(),
-        onHorizontalDragCancel: callbacks.onDragEnd,
         child: Align(
           // Over the selection's right border: in the 48 px box that starts
           // 36 px before the edge, the 8 px handle's centre is 3.6 px inside.
@@ -1266,8 +1265,9 @@ class _SnapToBeatTile extends StatelessWidget {
     if (snap.enabled && snap.beat == null) {
       subtitle = switch (snap.status) {
         BeatAnalysisStatus.reading => l10n.videoEditorEffectsOnBeatFinding,
-        BeatAnalysisStatus.done => l10n.videoEditorEffectsOnBeatNoBeat,
-        BeatAnalysisStatus.idle || BeatAnalysisStatus.failed => null,
+        BeatAnalysisStatus.done ||
+        BeatAnalysisStatus.failed => l10n.videoEditorEffectsOnBeatNoBeat,
+        BeatAnalysisStatus.idle => null,
       };
     }
     final loopSecs = this.loopSecs;

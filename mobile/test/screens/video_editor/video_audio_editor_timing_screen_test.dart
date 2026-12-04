@@ -27,18 +27,23 @@ import 'package:sound_service/sound_service.dart';
 
 class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
 
-/// Hands every analysed sound the same [rhythm], without reading it.
+/// Hands every analysed sound the same [rhythm], or fails with [error],
+/// without reading it.
 class _FakeSoundRhythmService implements SoundRhythmService {
   _FakeSoundRhythmService();
 
   SoundRhythm rhythm = SoundRhythm.none;
+  Object? error;
 
   @override
   Stream<SoundRhythm> analyze(
     AudioEvent sound, {
     required Duration length,
     required Duration around,
-  }) => Stream.value(rhythm);
+  }) => switch (error) {
+    final error? => Stream.error(error),
+    null => Stream.value(rhythm),
+  };
 }
 
 /// Mock ProVideoEditor to prevent calls to native platform.
@@ -718,6 +723,49 @@ void main() {
         );
       });
 
+      testWidgets('shortens a loop the song ends early from where its handle '
+          'is drawn', (tester) async {
+        // 4 s of the song are left after the start, less than the window.
+        await tester.pumpWidget(
+          buildWidget(
+            sound: _createTestAudioEvent(
+              duration: 30,
+            ).copyWith(startOffset: const Duration(seconds: 26)),
+          ),
+        );
+        await tester.pump();
+        final selection = find.byKey(
+          VideoAudioEditorTimingScreen.waveformSelectionKey,
+        );
+        final before = tester.getSize(selection).width;
+
+        await tester.drag(
+          find.byKey(VideoAudioEditorTimingScreen.loopLengthHandleKey),
+          const Offset(-60, 0),
+        );
+        await tester.pump();
+
+        expect(
+          before - tester.getSize(selection).width,
+          closeTo(60 - kDragSlopDefault, 1),
+        );
+      });
+
+      testWidgets('keeps the loop playing on a tap of its handle', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        clearInteractions(mockClipPlayer);
+
+        await tester.tap(
+          find.byKey(VideoAudioEditorTimingScreen.loopLengthHandleKey),
+        );
+        await tester.pump();
+
+        verifyNever(() => mockClipPlayer.setClip(any()));
+      });
+
       testWidgets('steps a beat at a time for a screen reader and counts the '
           'beats of a steady sound', (tester) async {
         final semantics = tester.ensureSemantics();
@@ -791,6 +839,19 @@ void main() {
 
       testWidgets('says a sound has no beat to snap to', (tester) async {
         rhythmService.rhythm = const SoundRhythm(onsets: [], isComplete: true);
+        await sharedPreferences.setBool(
+          AudioTimingCubit.snapToBeatPrefsKey,
+          true,
+        );
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoBeat), findsOneWidget);
+      });
+
+      testWidgets('says a sound whose beat cannot be read has no beat to '
+          'snap to', (tester) async {
+        rhythmService.error = Exception('offline');
         await sharedPreferences.setBool(
           AudioTimingCubit.snapToBeatPrefsKey,
           true,

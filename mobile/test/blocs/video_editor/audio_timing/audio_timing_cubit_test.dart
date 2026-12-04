@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:bloc/bloc.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,12 +21,14 @@ import 'package:sound_service/sound_service.dart';
 
 class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
 
-/// Emits [rhythms], then [error] when there is one, for every sound.
+/// Emits [rhythms], then [error] when there is one, for every sound, once
+/// [until] completes when it is given.
 class _FakeRhythmService implements SoundRhythmService {
-  _FakeRhythmService(this.rhythms, {this.error});
+  _FakeRhythmService(this.rhythms, {this.error, this.until});
 
   final List<SoundRhythm> rhythms;
   final Object? error;
+  final Future<void>? until;
   final asked = <({Duration length, Duration around})>[];
 
   @override
@@ -35,12 +38,23 @@ class _FakeRhythmService implements SoundRhythmService {
     required Duration around,
   }) async* {
     asked.add((length: length, around: around));
+    if (until case final until?) await until;
     yield* Stream.fromIterable(rhythms);
     if (error case final error?) throw error;
   }
 }
 
 Duration _ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+class _CapturingObserver extends BlocObserver {
+  final errors = <Object>[];
+
+  @override
+  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
+    errors.add(error);
+    super.onError(bloc, error, stackTrace);
+  }
+}
 
 /// Mock [ProVideoEditor] that returns canned metadata. Allows overriding
 /// the duration returned by [getMetadata] per test.
@@ -809,12 +823,14 @@ void main() {
 
         test('reports a sound whose beat cannot be read, and snaps to the '
             'hits read before', () async {
+          final observer = _CapturingObserver();
+          final priorObserver = Bloc.observer;
+          Bloc.observer = observer;
+          addTearDown(() => Bloc.observer = priorObserver);
           final partial = SoundRhythm(onsets: [_ms(4750)]);
+          final offline = Exception('offline');
           final cubit = await buildSnappingCubit(
-            rhythmService: _FakeRhythmService(
-              [partial],
-              error: Exception('offline'),
-            ),
+            rhythmService: _FakeRhythmService([partial], error: offline),
           );
 
           await cubit.initialize();
@@ -822,6 +838,7 @@ void main() {
 
           expect(cubit.state.beatStatus, BeatAnalysisStatus.failed);
           expect(cubit.state.rhythm, equals(partial));
+          expect(observer.errors, [offline]);
           await cubit.close();
         });
 
@@ -1068,6 +1085,43 @@ void main() {
             await cubit.close();
           },
         );
+
+        test('reads a sound anew once turned on again after its read '
+            'failed', () async {
+          final rhythmService = _FakeRhythmService(
+            const [],
+            error: Exception('offline'),
+          );
+          final cubit = await buildSnappingCubit(rhythmService: rhythmService);
+          await cubit.initialize();
+          await pumpEventQueue();
+          expect(cubit.state.beatStatus, BeatAnalysisStatus.failed);
+
+          await cubit.setSnapToBeat(enabled: false);
+          await cubit.setSnapToBeat(enabled: true);
+          await pumpEventQueue();
+
+          expect(rhythmService.asked, hasLength(2));
+          await cubit.close();
+        });
+      });
+
+      group('close', () {
+        test('stops the preview while the beat is still being read', () async {
+          final reading = Completer<void>();
+          final cubit = await buildSnappingCubit(
+            rhythmService: _FakeRhythmService(const [], until: reading.future),
+          );
+          await cubit.initialize();
+          await pumpEventQueue();
+
+          final closing = cubit.close();
+          await pumpEventQueue();
+
+          verify(() => mockClipPlayer.dispose()).called(1);
+          reading.complete();
+          await closing;
+        });
       });
 
       group('confirmedSound', () {

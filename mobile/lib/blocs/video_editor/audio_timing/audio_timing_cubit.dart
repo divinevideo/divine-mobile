@@ -354,14 +354,19 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
             );
           },
           // A sound that cannot be read, offline or in a format the platform
-          // cannot decode, keeps snapping to what was read before: an
-          // expected failure of reading media, not a defect.
+          // cannot decode, keeps snapping to what was read before. Turning
+          // snapping off and on again reads it anew. The observer keeps such
+          // media failures out of crash reports and forwards defects.
           onError: (Object error, StackTrace stackTrace) {
+            _rhythmSubscription = null;
             Log.warning(
               'Could not read the beat of ${_sound.id}: $error',
               name: _logName,
               category: LogCategory.video,
+              error: error,
+              stackTrace: stackTrace,
             );
+            addError(error, stackTrace);
             emitIfOpen(state.copyWith(beatStatus: BeatAnalysisStatus.failed));
           },
           cancelOnError: true,
@@ -519,8 +524,10 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   @override
   Future<void> close() async {
     await _completionSubscription?.cancel();
-    await _rhythmSubscription?.cancel();
+    // The player goes first: cancelling a read waits for the step it is in,
+    // such as a download, and the looping preview would play on meanwhile.
     await _clipPlayer.dispose();
+    await _rhythmSubscription?.cancel();
     return super.close();
   }
 }
