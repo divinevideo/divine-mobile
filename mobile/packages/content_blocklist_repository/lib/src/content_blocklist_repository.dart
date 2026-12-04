@@ -327,6 +327,7 @@ class ContentBlocklistRepository {
     // the first identity that signed in; the move no-ops for any other
     // account. Must run before _activeAccountPubkey is reassigned.
     unawaited(_migrateLegacyKeys(pubkey));
+
     unawaited(_dropRetiredSeveredFollowers(pubkey));
 
     _activeAccountPubkey = pubkey;
