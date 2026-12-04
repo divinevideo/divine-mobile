@@ -32,13 +32,23 @@ void main() {
     /// Returns a 64-hex pubkey derived from [seed] (valid per `keyIsValid`).
     String pubkeyFor(int seed) => seed.toRadixString(16).padLeft(64, '0');
 
-    Event videoEvent(int seed) =>
-        Event(pubkeyFor(seed), NIP71VideoKinds.addressableShortVideo, const [
-          ['url', 'https://example.com/video.mp4'],
-        ], 'video $seed');
+    /// Without an explicit `createdAt`, [Event] stamps the current second
+    /// into the id, so the same seed built on either side of a second
+    /// boundary would be a different event.
+    const fixedCreatedAt = 1700000000;
+
+    Event videoEvent(int seed) => Event(
+      pubkeyFor(seed),
+      NIP71VideoKinds.addressableShortVideo,
+      const [
+        ['url', 'https://example.com/video.mp4'],
+      ],
+      'video $seed',
+      createdAt: fixedCreatedAt,
+    );
 
     Event profileEvent(int seed, {required String content}) =>
-        Event(pubkeyFor(seed), 0, const [], content);
+        Event(pubkeyFor(seed), 0, const [], content, createdAt: fixedCreatedAt);
 
     /// Drives [events] through the deterministic test drain.
     Future<void> flush(List<Event> events) async {
