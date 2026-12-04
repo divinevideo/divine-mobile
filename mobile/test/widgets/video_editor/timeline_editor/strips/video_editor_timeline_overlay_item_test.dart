@@ -90,17 +90,26 @@ void main() {
         return painter;
       }
 
-      Widget buildSound(TimelineOverlayItem item) {
-        return MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: TimelineOverlayItemTile(
-                item: item,
-                width: 120,
-                height: 56,
-                color: Colors.blue,
+      // The timeline sits below the clip editor, which a sound reads for the
+      // video's length and whether the clips are locked to it.
+      Widget buildSound(TimelineOverlayItem item, {ClipEditorBloc? clipBloc}) {
+        final bloc = clipBloc ?? _MockClipEditorBloc();
+        if (clipBloc == null) {
+          when(() => bloc.state).thenReturn(const ClipEditorState());
+        }
+        return BlocProvider<ClipEditorBloc>.value(
+          value: bloc,
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: TimelineOverlayItemTile(
+                  item: item,
+                  width: 120,
+                  height: 56,
+                  color: Colors.blue,
+                ),
               ),
             ),
           ),
@@ -191,6 +200,63 @@ void main() {
         },
       );
 
+      group('lock', () {
+        final clips = [
+          for (final id in ['a', 'b'])
+            DivineVideoClip(
+              id: id,
+              video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+              duration: const Duration(seconds: 2),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+        ];
+        const sound = TimelineOverlayItem(
+          id: 'sound-locked',
+          type: TimelineOverlayType.sound,
+          startTime: Duration.zero,
+          endTime: Duration(seconds: 4),
+          label: 'Beat',
+        );
+        final l10n = lookupAppLocalizations(const Locale('en'));
+
+        Widget buildLocked({required String soundId}) {
+          final bloc = _MockClipEditorBloc();
+          when(() => bloc.state).thenReturn(
+            ClipEditorState(
+              clips: clips,
+              soundLock: ClipSoundLock(
+                soundId: soundId,
+                duration: const Duration(seconds: 4),
+                soundEnd: const Duration(seconds: 4),
+              ),
+            ),
+          );
+          return buildSound(sound, clipBloc: bloc);
+        }
+
+        testWidgets('shows a lock on the sound the clips are locked to', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildLocked(soundId: sound.id));
+
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorSoundLockedSemanticLabel),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('shows no lock on another sound', (tester) async {
+          await tester.pumpWidget(buildLocked(soundId: 'other-sound'));
+
+          expect(
+            find.bySemanticsLabel(l10n.videoEditorSoundLockedSemanticLabel),
+            findsNothing,
+          );
+        });
+      });
+
       group('fade out', () {
         late _MockClipEditorBloc clipEditorBloc;
 
@@ -238,10 +304,7 @@ void main() {
         });
 
         Widget buildFading(TimelineOverlayItem item) =>
-            BlocProvider<ClipEditorBloc>.value(
-              value: clipEditorBloc,
-              child: buildSound(item),
-            );
+            buildSound(item, clipBloc: clipEditorBloc);
 
         testWidgets(
           'ends the ramp where the rendered video cuts the sound short',

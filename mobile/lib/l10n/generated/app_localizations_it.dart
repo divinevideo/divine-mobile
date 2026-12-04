@@ -12098,6 +12098,30 @@ class AppLocalizationsIt extends AppLocalizations {
       'Abbassa il suono selezionato mentre qualcuno parla';
 
   @override
+  String get videoEditorFitClipsLabel => 'Adatta clip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Adatta i clip a questo suono';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Sblocca i clip da questo suono';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'I clip seguono il suono. Se ne tagli uno, gli altri si adattano.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Clip sbloccati dal suono.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Troppi clip per questo suono.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clip bloccati su questo suono';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Spazio alle voci';
 
   @override

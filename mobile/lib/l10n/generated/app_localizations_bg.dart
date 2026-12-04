@@ -12056,6 +12056,33 @@ class AppLocalizationsBg extends AppLocalizations {
       'Приглуши избрания звук, докато някой говори';
 
   @override
+  String get videoEditorFitClipsLabel => 'Напасни клиповете';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Напасни клиповете към този звук';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Откачи клиповете от този звук';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Клиповете съвпадат със звука. Ако изрежеш един, останалите се нагласят.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Клиповете са откачени от звука.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Твърде много клипове за този звук.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Клиповете са заключени към този звук';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Място за гласовете';
 
   @override

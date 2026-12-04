@@ -12250,6 +12250,33 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎవరైనా మాట్లాడుతున్నప్పుడు ఎంచుకున్న సౌండ్‌ను తగ్గించండి';
 
   @override
+  String get videoEditorFitClipsLabel => 'క్లిప్‌లను సరిపోల్చండి';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'క్లిప్‌లను ఈ సౌండ్‌కు సరిపోల్చండి';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'ఈ సౌండ్ నుండి క్లిప్‌లను అన్‌లాక్ చేయండి';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'క్లిప్‌లు సౌండ్‌కు సరిపోయాయి. మీరు ఒకదాన్ని ట్రిమ్ చేస్తే, మిగతావి సర్దుకుంటాయి.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'సౌండ్ నుండి క్లిప్‌లు అన్‌లాక్ అయ్యాయి.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'ఈ సౌండ్‌కు చాలా ఎక్కువ క్లిప్‌లు ఉన్నాయి.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'క్లిప్‌లు ఈ సౌండ్‌కు లాక్ అయ్యాయి';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'గొంతులకు చోటు ఇవ్వండి';
 
   @override

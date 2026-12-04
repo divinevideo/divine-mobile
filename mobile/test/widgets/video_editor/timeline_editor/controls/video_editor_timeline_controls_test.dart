@@ -105,6 +105,29 @@ void main() {
           l10n.videoEditorDoneLabel,
         ]);
       });
+
+      testWidgets("is followed by a sound's Fit clips", (tester) async {
+        final order = await labels(
+          tester,
+          VideoEditorTimelineControls(
+            onDelete: () {},
+            onEdit: () {},
+            onEqualizer: () {},
+            onFitClips: () {},
+            onDuplicated: () {},
+            onDone: () {},
+          ),
+        );
+
+        expect(order, [
+          l10n.videoEditorDeleteLabel,
+          l10n.videoEditorEditLabel,
+          l10n.videoEditorEqualizerLabel,
+          l10n.videoEditorFitClipsLabel,
+          l10n.videoEditorDuplicateLabel,
+          l10n.videoEditorDoneLabel,
+        ]);
+      });
     });
 
     group('shape mask', () {

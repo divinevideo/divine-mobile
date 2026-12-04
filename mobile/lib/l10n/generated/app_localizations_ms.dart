@@ -11961,6 +11961,33 @@ class AppLocalizationsMs extends AppLocalizations {
       'Perlahankan bunyi yang dipilih semasa seseorang bercakap';
 
   @override
+  String get videoEditorFitClipsLabel => 'Sesuaikan klip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Sesuaikan klip dengan bunyi ini';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Lepaskan klip daripada bunyi ini';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klip kini sepadan dengan bunyi. Jika anda memangkas satu, yang lain akan menyesuaikan.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Klip dilepaskan daripada bunyi.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Terlalu banyak klip untuk bunyi ini.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klip dikunci pada bunyi ini';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Beri ruang untuk suara';
 
   @override

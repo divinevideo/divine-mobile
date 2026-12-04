@@ -12012,6 +12012,32 @@ class AppLocalizationsNl extends AppLocalizations {
       'Geselecteerd geluid zachter zetten terwijl iemand praat';
 
   @override
+  String get videoEditorFitClipsLabel => 'Clips passend maken';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Clips passend maken op dit geluid';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Clips loskoppelen van dit geluid';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'De clips passen op het geluid. Trim je er één, dan passen de andere zich aan.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Clips losgekoppeld van het geluid.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Te veel clips voor dit geluid.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clips gekoppeld aan dit geluid';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Ruimte voor stemmen';
 
   @override

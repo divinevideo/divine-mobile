@@ -20,6 +20,7 @@ import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
@@ -35,6 +36,7 @@ import 'package:openvine/models/video_editor/sticker_card_layer.dart';
 import 'package:openvine/models/video_editor/tappable_sticker_layer.dart';
 import 'package:openvine/models/video_editor/title_style.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
+import 'package:openvine/widgets/video_editor/audio_editor/sound_fit_actions.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_chroma_key.dart';
 import 'package:openvine/widgets/video_editor/detached_clip/detached_clip_layer_view.dart';
@@ -939,9 +941,23 @@ class _SoundOverlayControls extends StatelessWidget {
         track?.ducksUnderVoiceOver ?? false,
       );
     });
+    final track = context.select(
+      (TimelineOverlayBloc bloc) => bloc.state.audioTracks
+          .where((track) => track.id == item.id)
+          .firstOrNull,
+    );
+    final fitOffer = context.select(
+      (ClipEditorBloc bloc) => track == null
+          ? SoundFitOffer.none
+          : bloc.state.soundFitOfferFor(track),
+    );
     return VideoEditorTimelineControls(
       onDelete: () => _removeSound(context: context),
       onEdit: () => _editSound(context: context),
+      onFitClips: track == null || fitOffer == SoundFitOffer.none
+          ? null
+          : () => toggleClipsSoundFit(context, track),
+      isFitClipsLocked: fitOffer == SoundFitOffer.locked,
       onFade: () => _fadeSound(context: context),
       hasFade: item.hasFade,
       // A voice-over is what the other sounds duck under, never one of them.

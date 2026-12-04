@@ -11958,6 +11958,32 @@ class AppLocalizationsUr extends AppLocalizations {
       'جب کوئی بولے تو منتخب آواز کم کریں';
 
   @override
+  String get videoEditorFitClipsLabel => 'کلپس فٹ کریں';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'کلپس کو اس آواز کے مطابق کریں';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'کلپس کو اس آواز سے الگ کریں';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'کلپس آواز کے مطابق ہو گئے۔ ایک کو ٹرم کریں تو باقی خود ایڈجسٹ ہو جائیں گے۔';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'کلپس آواز سے الگ ہو گئے۔';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'اس آواز کے لیے بہت زیادہ کلپس ہیں۔';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'کلپس اس آواز سے جڑے ہوئے ہیں';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'آوازوں کے لیے جگہ';
 
   @override

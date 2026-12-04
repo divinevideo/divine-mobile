@@ -11407,6 +11407,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '話している間、選択したサウンドの音量を下げる';
 
   @override
+  String get videoEditorFitClipsLabel => 'クリップを合わせる';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'クリップをこのサウンドに合わせる';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => 'クリップとこのサウンドの連動を解除';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'クリップをサウンドに合わせました。1つをトリミングすると、ほかのクリップが調整されます。';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'クリップとサウンドの連動を解除しました。';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'このサウンドに合わせるにはクリップが多すぎます。';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'クリップはこのサウンドに連動しています';
+
+  @override
   String get videoEditorDuckingSheetTitle => '声を聞きやすく';
 
   @override

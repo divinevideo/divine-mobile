@@ -12192,6 +12192,31 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ścisz wybrany dźwięk, gdy ktoś mówi';
 
   @override
+  String get videoEditorFitClipsLabel => 'Dopasuj klipy';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Dopasuj klipy do tego dźwięku';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Odepnij klipy od tego dźwięku';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klipy pasują do dźwięku. Gdy przytniesz jeden, pozostałe się dopasują.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Klipy odpięte od dźwięku.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Za dużo klipów na ten dźwięk.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klipy przypięte do tego dźwięku';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Miejsce dla głosu';
 
   @override

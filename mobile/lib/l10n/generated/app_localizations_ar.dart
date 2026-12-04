@@ -11965,6 +11965,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => 'خفض الصوت المحدد أثناء الكلام';
 
   @override
+  String get videoEditorFitClipsLabel => 'ملاءمة المقاطع';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'ملاءمة المقاطع مع هذا الصوت';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'فك ربط المقاطع عن هذا الصوت';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'تتوافق المقاطع مع الصوت الآن. عند قص أحدها تتكيف البقية.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'تم فك ربط المقاطع عن الصوت.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'المقاطع كثيرة جدًا على هذا الصوت.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'المقاطع مرتبطة بهذا الصوت';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'إفساح المجال للأصوات';
 
   @override

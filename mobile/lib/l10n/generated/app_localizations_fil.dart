@@ -12044,6 +12044,33 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hinaan ang napiling sound habang may nagsasalita';
 
   @override
+  String get videoEditorFitClipsLabel => 'I-fit ang clips';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'I-fit ang clips sa sound na ito';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'I-unlock ang clips mula sa sound na ito';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Swak na ang clips sa sound. Kapag nag-trim ka ng isa, mag-a-adjust ang iba.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Na-unlock na ang clips mula sa sound.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Sobrang daming clips para sa sound na ito.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Naka-lock ang clips sa sound na ito';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Bigyang-daan ang mga boses';
 
   @override

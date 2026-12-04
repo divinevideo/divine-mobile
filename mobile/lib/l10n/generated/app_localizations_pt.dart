@@ -12062,6 +12062,31 @@ class AppLocalizationsPt extends AppLocalizations {
       'Abaixar o som selecionado enquanto alguém fala';
 
   @override
+  String get videoEditorFitClipsLabel => 'Ajustar clipes';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Ajustar os clipes a este som';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Desvincular os clipes deste som';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Os clipes se encaixam no som. Se você cortar um, os outros se ajustam.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Clipes desvinculados do som.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Clipes demais para este som.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clipes vinculados a este som';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Espaço para as vozes';
 
   @override

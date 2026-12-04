@@ -12049,6 +12049,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lower the selected sound while someone talks';
 
   @override
+  String get videoEditorFitClipsLabel => 'Fit clips';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Fit the clips to this sound';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Unlock the clips from this sound';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Clips fit the sound. Trim one and the others adjust.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Clips unlocked from the sound.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Too many clips to fit this sound.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clips locked to this sound';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Make room for voices';
 
   @override
