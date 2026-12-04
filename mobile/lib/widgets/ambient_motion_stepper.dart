@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// How often looping decorations, such as the floating profile badges and the
 /// supporter halo, move.
@@ -27,6 +27,18 @@ const ambientMotionLongestStepGap = Duration(
       Duration.microsecondsPerSecond ~/ 30 +
       Duration.microsecondsPerMillisecond,
 );
+
+/// Whether the app has a view that can draw, so looping decorations may move.
+///
+/// A ticker stops by itself whenever frames are disabled; a stepper does not,
+/// so its owner checks this on every lifecycle change.
+bool get ambientMotionAppVisible =>
+    switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.paused ||
+      AppLifecycleState.hidden ||
+      AppLifecycleState.detached => false,
+      _ => true,
+    };
 
 /// Calls [onStep] every [ambientMotionStepInterval] while running.
 ///

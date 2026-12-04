@@ -190,13 +190,10 @@ class _SupporterHaloWingsState extends State<SupporterHaloWings> {
   ///
   /// The stepper, unlike a ticker, keeps running in the background.
   void _sync() {
-    final appVisible =
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused &&
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.hidden;
     if (context.reduceMotion) {
       _stepper.stop();
       _loop.value = 0;
-    } else if (_visible && _tickersEnabled && appVisible) {
+    } else if (_visible && _tickersEnabled && ambientMotionAppVisible) {
       if (!_stepper.isRunning) {
         _loop.value = _loopAt(clock.now());
         _stepper.start();

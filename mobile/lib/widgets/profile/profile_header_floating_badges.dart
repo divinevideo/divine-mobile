@@ -77,11 +77,7 @@ class _FloatingBadgesState extends State<_FloatingBadges> {
   }
 
   void _syncDrift() {
-    final lifecycle = WidgetsBinding.instance.lifecycleState;
-    final appVisible =
-        lifecycle != AppLifecycleState.paused &&
-        lifecycle != AppLifecycleState.hidden;
-    if (_visible && _canDrift && appVisible) {
+    if (_visible && _canDrift && ambientMotionAppVisible) {
       _stepper.start();
     } else {
       _stepper.stop();

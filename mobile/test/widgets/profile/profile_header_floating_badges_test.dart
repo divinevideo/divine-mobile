@@ -300,13 +300,11 @@ void main() {
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
         AppLifecycleState.paused,
+        // The view can go away while the engine stays up.
+        AppLifecycleState.detached,
       ]);
       await tester.binding.delayed(const Duration(seconds: 2));
-      moveAppTo(tester, const [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]);
+      moveAppTo(tester, const [AppLifecycleState.resumed]);
       await tester.pump();
 
       expect(chipRects(tester), equals(before));

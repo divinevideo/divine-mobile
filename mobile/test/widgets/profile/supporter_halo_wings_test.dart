@@ -89,17 +89,15 @@ void main() {
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
         AppLifecycleState.paused,
+        // The view can go away while the engine stays up.
+        AppLifecycleState.detached,
       ]);
       await tester.binding.delayed(const Duration(seconds: 1));
       // No frames are drawn in the background, so a halo still stepping
       // shows as parts waiting to rebuild.
       expect(parts.where((part) => part.dirty), isEmpty);
 
-      moveAppTo(tester, const [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]);
+      moveAppTo(tester, const [AppLifecycleState.resumed]);
       await tester.pump();
       await tester.binding.delayed(ambientMotionLongestStepGap);
       expect(tester.binding.hasScheduledFrame, isTrue);
