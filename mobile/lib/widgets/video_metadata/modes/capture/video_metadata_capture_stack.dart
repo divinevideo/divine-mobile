@@ -43,14 +43,8 @@ class _CaptureStackView extends ConsumerWidget {
         appBar: const VideoMetadataCaptureAppBar(),
         body: VideoMetadataLayout(
           // The parts lead the screen: the cover and the form below are the
-          // open part's.
-          header: windows.length > 1
-              ? const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: VideoMetadataSeriesPartsHint(),
-                )
-              : null,
-          // The tabs stay in reach while the form scrolls under them.
+          // open part's. The tabs stay in reach while the form scrolls under
+          // them.
           pinnedHeader: windows.length > 1
               ? ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,

@@ -14949,10 +14949,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Door video scrollen om omslagframe te selecteren';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Elk deel verschijnt als eigen video in een serie. Geef elk deel een titel, bijschrift en cover.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Deel $number';
   }

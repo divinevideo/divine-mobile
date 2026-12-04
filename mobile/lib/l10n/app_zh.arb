@@ -6759,7 +6759,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "放弃封面更改",
   "videoMetadataEditCoverConfirmSemanticLabel": "将所选帧用作视频封面",
   "videoMetadataEditCoverStripSemanticLabel": "拖动进度选择封面帧",
-  "videoMetadataSeriesPartsHint": "每个部分都会作为系列中的独立视频发布。为每个部分设置标题、说明和封面。",
   "videoMetadataSeriesPartLabel": "第 {number} 部分",
   "videoMetadataSeriesPartSemanticLabel": "第 {number} 部分，共 {count} 部分",
   "videoEditorSeriesAddCut": "在此剪切",

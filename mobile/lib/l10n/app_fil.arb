@@ -3127,7 +3127,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "I-discard ang mga pagbabago sa cover",
   "videoMetadataEditCoverConfirmSemanticLabel": "Gamitin ang napiling frame bilang cover ng video",
   "videoMetadataEditCoverStripSemanticLabel": "Mag-seek sa video para pumili ng cover frame",
-  "videoMetadataSeriesPartsHint": "Bawat bahagi ay ipo-post bilang sariling video sa isang serye. Bigyan ang bawat isa ng pamagat, caption at cover.",
   "videoMetadataSeriesPartLabel": "Bahagi {number}",
   "videoMetadataSeriesPartSemanticLabel": "Bahagi {number} ng {count}",
   "videoEditorSeriesAddCut": "Putulin dito",

@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Annulla le modifiche alla copertina",
   "videoMetadataEditCoverConfirmSemanticLabel": "Usa il fotogramma selezionato come copertina del video",
   "videoMetadataEditCoverStripSemanticLabel": "Scorri il video per selezionare il fotogramma di copertina",
-  "videoMetadataSeriesPartsHint": "Ogni parte viene pubblicata come video a sé in una serie. Dai a ciascuna un titolo, una didascalia e una copertina.",
   "videoMetadataSeriesPartLabel": "Parte {number}",
   "videoMetadataSeriesPartSemanticLabel": "Parte {number} di {count}",
   "videoEditorSeriesAddCut": "Taglia qui",

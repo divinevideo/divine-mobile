@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Wijzigingen aan omslag negeren",
   "videoMetadataEditCoverConfirmSemanticLabel": "Geselecteerd frame als video-omslag gebruiken",
   "videoMetadataEditCoverStripSemanticLabel": "Door video scrollen om omslagframe te selecteren",
-  "videoMetadataSeriesPartsHint": "Elk deel verschijnt als eigen video in een serie. Geef elk deel een titel, bijschrift en cover.",
   "videoMetadataSeriesPartLabel": "Deel {number}",
   "videoMetadataSeriesPartSemanticLabel": "Deel {number} van {count}",
   "videoEditorSeriesAddCut": "Hier knippen",

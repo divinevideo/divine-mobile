@@ -4230,7 +4230,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "커버 변경 사항 취소",
   "videoMetadataEditCoverConfirmSemanticLabel": "선택한 프레임을 동영상 커버로 사용",
   "videoMetadataEditCoverStripSemanticLabel": "커버 프레임 선택을 위해 동영상 탐색",
-  "videoMetadataSeriesPartsHint": "각 파트는 시리즈 속 개별 영상으로 게시돼요. 파트마다 제목, 설명, 커버를 정해 보세요.",
   "videoMetadataSeriesPartLabel": "파트 {number}",
   "videoMetadataSeriesPartSemanticLabel": "파트 {number}/{count}",
   "videoEditorSeriesAddCut": "여기서 자르기",

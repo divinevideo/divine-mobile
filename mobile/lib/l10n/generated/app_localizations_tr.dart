@@ -14786,10 +14786,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Kapak karesi seçmek için videoda gezin';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Her bölüm bir serideki ayrı bir video olarak paylaşılır. Her birine başlık, açıklama ve kapak ver.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Bölüm $number';
   }

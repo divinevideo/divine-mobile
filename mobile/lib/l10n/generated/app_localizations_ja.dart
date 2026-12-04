@@ -14191,10 +14191,6 @@ class AppLocalizationsJa extends AppLocalizations {
       'カバーフレームを選択するために動画をシーク';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      '各パートはシリーズ内の個別の動画として投稿されます。パートごとにタイトル、キャプション、カバーを設定しましょう。';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'パート$number';
   }

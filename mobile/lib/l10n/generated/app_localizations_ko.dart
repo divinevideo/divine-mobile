@@ -14210,10 +14210,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoMetadataEditCoverStripSemanticLabel => '커버 프레임 선택을 위해 동영상 탐색';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      '각 파트는 시리즈 속 개별 영상으로 게시돼요. 파트마다 제목, 설명, 커버를 정해 보세요.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return '파트 $number';
   }

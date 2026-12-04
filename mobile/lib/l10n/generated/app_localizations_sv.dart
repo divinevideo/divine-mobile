@@ -14885,10 +14885,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sök igenom videon för att välja omslagsbild';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Varje del publiceras som en egen video i en serie. Ge varje del en titel, bildtext och omslag.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Del $number';
   }

@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "カバーの変更を破棄",
   "videoMetadataEditCoverConfirmSemanticLabel": "選択したフレームを動画のカバーに使用",
   "videoMetadataEditCoverStripSemanticLabel": "カバーフレームを選択するために動画をシーク",
-  "videoMetadataSeriesPartsHint": "各パートはシリーズ内の個別の動画として投稿されます。パートごとにタイトル、キャプション、カバーを設定しましょう。",
   "videoMetadataSeriesPartLabel": "パート{number}",
   "videoMetadataSeriesPartSemanticLabel": "パート{number}/{count}",
   "videoEditorSeriesAddCut": "ここでカット",

@@ -14878,10 +14878,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'التنقل عبر الفيديو لاختيار إطار الغلاف';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'يُنشر كل جزء كفيديو مستقل ضمن سلسلة. امنح كل جزء عنوانًا ووصفًا وغلافًا.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'الجزء $number';
   }

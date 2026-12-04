@@ -7689,7 +7689,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "కవర్ మార్పులను విస్మరించండి",
   "videoMetadataEditCoverConfirmSemanticLabel": "ఎంచుకున్న ఫ్రేమ్‌ను వీడియో కవర్‌గా ఉపయోగించండి",
   "videoMetadataEditCoverStripSemanticLabel": "కవర్ ఫ్రేమ్‌ని ఎంచుకోవడానికి వీడియో ద్వారా చూడండి",
-  "videoMetadataSeriesPartsHint": "ప్రతి భాగం ఒక సిరీస్‌లో ప్రత్యేక వీడియోగా పోస్ట్ అవుతుంది. ప్రతి భాగానికి శీర్షిక, క్యాప్షన్, కవర్ ఇవ్వండి.",
   "videoMetadataSeriesPartLabel": "భాగం {number}",
   "videoMetadataSeriesPartSemanticLabel": "{count}లో భాగం {number}",
   "videoEditorSeriesAddCut": "ఇక్కడ కత్తిరించండి",

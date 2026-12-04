@@ -22,7 +22,6 @@ class VideoMetadataLayout extends StatefulWidget {
     required this.sidePreview,
     required this.details,
     required this.bottomBar,
-    this.header,
     this.pinnedHeader,
     this.padding = EdgeInsets.zero,
     super.key,
@@ -40,17 +39,14 @@ class VideoMetadataLayout extends StatefulWidget {
   /// The actions at the bottom of the screen.
   final Widget bottomBar;
 
-  /// What leads the screen: above the preview on phones, and above the
-  /// details, beside the preview pane, in a wide landscape window.
-  final Widget? header;
-
-  /// What follows [header] and stays at the top of the scroll view once the
-  /// screen scrolls up to it, so it is in reach wherever the form is
-  /// scrolled.
+  /// What leads the screen and stays at the top of the scroll view, so it
+  /// is in reach wherever the form is scrolled: above the preview on phones,
+  /// and above the details, beside the preview pane, in a wide landscape
+  /// window.
   final Widget? pinnedHeader;
 
   /// Padding around the preview and the details on phones, below the
-  /// headers.
+  /// pinned header.
   final EdgeInsetsGeometry padding;
 
   /// The share of the width the preview pane takes, up to
@@ -89,11 +85,7 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
       top: false,
       child: KeyedSubtree(key: _bottomBarKey, child: widget.bottomBar),
     );
-    final headers = [
-      if (widget.header case final header?) SliverToBoxAdapter(child: header),
-      if (widget.pinnedHeader case final pinned?)
-        PinnedHeaderSliver(child: pinned),
-    ];
+    final pinnedHeader = widget.pinnedHeader;
     if (!context.adaptiveLayout.isWideLandscape) {
       return Column(
         spacing: 12,
@@ -102,7 +94,8 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
             child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               slivers: [
-                ...headers,
+                if (pinnedHeader != null)
+                  PinnedHeaderSliver(child: pinnedHeader),
                 SliverPadding(
                   padding: widget.padding,
                   sliver: SliverToBoxAdapter(
@@ -157,7 +150,8 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
                             top: VideoMetadataLayout.previewPaneInset,
                           ),
                         ),
-                        ...headers,
+                        if (pinnedHeader != null)
+                          PinnedHeaderSliver(child: pinnedHeader),
                         SliverToBoxAdapter(child: details),
                       ],
                     ),

@@ -14995,10 +14995,6 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-seek sa video para pumili ng cover frame';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Bawat bahagi ay ipo-post bilang sariling video sa isang serye. Bigyan ang bawat isa ng pamagat, caption at cover.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Bahagi $number';
   }

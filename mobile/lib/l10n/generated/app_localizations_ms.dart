@@ -14880,10 +14880,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Gerak melalui video untuk memilih bingkai muka depan';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Setiap bahagian disiarkan sebagai video tersendiri dalam satu siri. Beri setiap bahagian tajuk, kapsyen dan kulit.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Bahagian $number';
   }

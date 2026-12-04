@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Descartar alterações da capa",
   "videoMetadataEditCoverConfirmSemanticLabel": "Usar o fotograma selecionado como capa do vídeo",
   "videoMetadataEditCoverStripSemanticLabel": "Percorra o vídeo para selecionar o quadro de capa",
-  "videoMetadataSeriesPartsHint": "Cada parte é publicada como um vídeo próprio numa série. Dê a cada uma um título, legenda e capa.",
   "videoMetadataSeriesPartLabel": "Parte {number}",
   "videoMetadataSeriesPartSemanticLabel": "Parte {number} de {count}",
   "videoEditorSeriesAddCut": "Cortar aqui",

@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Cover-Änderungen verwerfen",
   "videoMetadataEditCoverConfirmSemanticLabel": "Ausgewählten Frame als Video-Cover verwenden",
   "videoMetadataEditCoverStripSemanticLabel": "Durch Video scrollen, um Cover-Frame auszuwählen",
-  "videoMetadataSeriesPartsHint": "Jeder Teil erscheint als eigenes Video in einer Serie. Gib jedem Teil einen Titel, eine Beschreibung und ein Cover.",
   "videoMetadataSeriesPartLabel": "Teil {number}",
   "videoMetadataSeriesPartSemanticLabel": "Teil {number} von {count}",
   "videoEditorSeriesAddCut": "Hier schneiden",

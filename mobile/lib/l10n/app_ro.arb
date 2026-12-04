@@ -4677,7 +4677,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Renunță la modificările copertei",
   "videoMetadataEditCoverConfirmSemanticLabel": "Folosește cadrul selectat drept copertă video",
   "videoMetadataEditCoverStripSemanticLabel": "Parcurge videoclipul pentru a selecta cadrul copertei",
-  "videoMetadataSeriesPartsHint": "Fiecare parte se publică drept videoclip separat într-o serie. Dă-i fiecăreia un titlu, o descriere și o copertă.",
   "videoMetadataSeriesPartLabel": "Partea {number}",
   "videoMetadataSeriesPartSemanticLabel": "Partea {number} din {count}",
   "videoEditorSeriesAddCut": "Taie aici",

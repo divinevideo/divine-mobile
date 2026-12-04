@@ -15153,10 +15153,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przewijaj wideo, aby wybrać klatkę okładki';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Każda część trafia do serii jako osobny film. Nadaj każdej tytuł, opis i okładkę.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Część $number';
   }

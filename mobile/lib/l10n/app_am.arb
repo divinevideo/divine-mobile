@@ -4785,7 +4785,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "የሽፋን ለውጦችን አስወግድ",
   "videoMetadataEditCoverConfirmSemanticLabel": "የተመረጠውን ፍሬም እንደ ቪዲዮ ሽፋን ተጠቀም",
   "videoMetadataEditCoverStripSemanticLabel": "የሽፋን ፍሬም ለመምረጥ በቪዲዮው ውስጥ ፈልግ",
-  "videoMetadataSeriesPartsHint": "እያንዳንዱ ክፍል በተከታታይ ውስጥ እንደ የራሱ ቪዲዮ ይለጠፋል። ለእያንዳንዱ ርዕስ፣ መግለጫ እና ሽፋን ስጥ።",
   "videoMetadataSeriesPartLabel": "ክፍል {number}",
   "videoMetadataSeriesPartSemanticLabel": "ክፍል {number} ከ{count}",
   "videoEditorSeriesAddCut": "እዚህ ቁረጥ",

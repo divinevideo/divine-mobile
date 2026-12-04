@@ -6759,7 +6759,6 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Hủy thay đổi ảnh bìa",
   "videoMetadataEditCoverConfirmSemanticLabel": "Dùng khung hình đã chọn làm ảnh bìa video",
   "videoMetadataEditCoverStripSemanticLabel": "Tua video để chọn khung hình làm ảnh bìa",
-  "videoMetadataSeriesPartsHint": "Mỗi phần được đăng thành một video riêng trong một loạt. Hãy đặt tiêu đề, chú thích và ảnh bìa cho từng phần.",
   "videoMetadataSeriesPartLabel": "Phần {number}",
   "videoMetadataSeriesPartSemanticLabel": "Phần {number}/{count}",
   "videoEditorSeriesAddCut": "Cắt ở đây",

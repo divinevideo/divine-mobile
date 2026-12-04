@@ -14877,10 +14877,6 @@ class AppLocalizationsUr extends AppLocalizations {
       'کور فریم منتخب کرنے کے لیے ویڈیو میں آگے پیچھے جائیں';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'ہر حصہ ایک سیریز میں الگ ویڈیو کے طور پر پوسٹ ہوتا ہے۔ ہر حصے کو عنوان، کیپشن اور کور دیں۔';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'حصہ $number';
   }

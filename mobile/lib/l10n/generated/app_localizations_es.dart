@@ -15035,10 +15035,6 @@ class AppLocalizationsEs extends AppLocalizations {
       'Desliza el video para seleccionar el fotograma de portada';
 
   @override
-  String get videoMetadataSeriesPartsHint =>
-      'Cada parte se publica como un video propio dentro de una serie. Dale a cada una su título, descripción y portada.';
-
-  @override
   String videoMetadataSeriesPartLabel(String number) {
     return 'Parte $number';
   }
