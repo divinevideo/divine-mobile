@@ -1293,16 +1293,20 @@ class NostrClient {
     final seen = <String>{};
     void collect(List<Event> read) =>
         events.addAll(read.where((event) => seen.add(event.id)));
-    var sharedEnded = false;
+    ({List<Event> events, bool timedOut, bool noRelays})? early;
     try {
-      final early = await shared.timeout(hedgeDelay);
+      early = await shared.timeout(hedgeDelay);
+    } on TimeoutException {
+      // Not answered yet: asked over new connections too, below.
+    }
+    // Outside the try, so a TimeoutException from isAnswer is not taken for
+    // the hedge timer.
+    final sharedEnded = early != null;
+    if (early != null) {
       if (answered(early)) {
         return (events: early.events, timedOut: false, noRelays: false);
       }
       collect(early.events);
-      sharedEnded = true;
-    } on TimeoutException {
-      // Not answered yet: asked over new connections too, below.
     }
 
     final freshScope = ReadScope();
