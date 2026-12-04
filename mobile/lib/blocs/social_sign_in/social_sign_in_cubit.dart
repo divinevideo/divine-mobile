@@ -82,6 +82,10 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// Spacing copied along with the code, as in "482 913", is not part of it.
   static final RegExp _whitespace = RegExp(r'\s');
 
+  /// Whether [code], ignoring spacing, has the shape Keycast accepts.
+  static bool isMailboxCodeShaped(String code) =>
+      _mailboxCodePattern.hasMatch(code.replaceAll(_whitespace, ''));
+
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
     emit(

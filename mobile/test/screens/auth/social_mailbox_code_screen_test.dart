@@ -165,6 +165,38 @@ void main() {
         verifyNever(() => cubit.submitMailboxCode(any()));
       });
 
+      for (final pasted in ['4829130', '48a2913']) {
+        testWidgets('does not rewrite a mangled paste "$pasted" into a code', (
+          tester,
+        ) async {
+          when(() => cubit.state).thenReturn(codeState());
+
+          await pumpCodeStep(tester);
+          await tester.enterText(find.byType(DivineAuthTextField), pasted);
+          await tester.pump();
+
+          expect(find.text(pasted), findsOneWidget);
+          expect(
+            tester.widget<DivineButton>(find.byType(DivineButton)).onPressed,
+            isNull,
+          );
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          verifyNever(() => cubit.submitMailboxCode(any()));
+        });
+      }
+
+      testWidgets('ignores the keyboard action before all six digits are in', (
+        tester,
+      ) async {
+        when(() => cubit.state).thenReturn(codeState());
+
+        await pumpCodeStep(tester);
+        await tester.enterText(find.byType(DivineAuthTextField), '48291');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+
+        verifyNever(() => cubit.submitMailboxCode(any()));
+      });
+
       testWidgets('submits the typed code from the keyboard', (tester) async {
         when(() => cubit.state).thenReturn(codeState());
 

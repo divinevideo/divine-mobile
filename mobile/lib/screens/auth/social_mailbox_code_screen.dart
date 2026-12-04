@@ -43,6 +43,9 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     super.dispose();
   }
 
+  bool get _isComplete =>
+      SocialSignInCubit.isMailboxCodeShaped(_controller.text);
+
   void _submit() =>
       context.read<SocialSignInCubit>().submitMailboxCode(_controller.text);
 
@@ -52,8 +55,7 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     final state = context.watch<SocialSignInCubit>().state;
     final isConfirming =
         state.status == SocialSignInStatus.confirmingMailboxCode;
-    final isComplete =
-        _controller.text.length == SocialSignInCubit.mailboxCodeLength;
+    final isComplete = _isComplete;
 
     return MultiBlocListener(
       listeners: [
@@ -127,18 +129,20 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
                             textInputAction: TextInputAction.done,
                             autocorrect: false,
                             autofillHints: const [AutofillHints.oneTimeCode],
-                            // A pasted "482 913" keeps only its digits.
+                            // A pasted "482 913" loses only its spacing. Any
+                            // other stray character stays visible, so a
+                            // mangled paste is never silently rewritten into
+                            // six digits that cost a sign-in attempt.
                             inputFormatters: [
-                              FilteringTextInputFormatter.digitsOnly,
-                              LengthLimitingTextInputFormatter(
-                                SocialSignInCubit.mailboxCodeLength,
-                              ),
+                              FilteringTextInputFormatter.deny(RegExp(r'\s')),
                             ],
                             onChanged: (_) => setState(() {}),
                             errorText: state.mailboxCodeRejected
                                 ? l10n.authSocialMailboxCodeInvalid
                                 : null,
-                            onSubmitted: (_) => _submit(),
+                            onSubmitted: (_) {
+                              if (_isComplete) _submit();
+                            },
                           ),
                         ],
                       ),

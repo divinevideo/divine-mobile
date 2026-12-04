@@ -502,6 +502,19 @@ void main() {
       );
     });
 
+    group('isMailboxCodeShaped', () {
+      test('accepts six digits, ignoring spacing', () {
+        expect(SocialSignInCubit.isMailboxCodeShaped('482913'), isTrue);
+        expect(SocialSignInCubit.isMailboxCodeShaped(' 482 913 '), isTrue);
+      });
+
+      test('rejects anything that is not six digits', () {
+        for (final code in ['', '48291', '4829130', '48a913', 'eb4182aa']) {
+          expect(SocialSignInCubit.isMailboxCodeShaped(code), isFalse);
+        }
+      });
+    });
+
     group('mailbox code', () {
       final challenge = _FakeMailboxChallenge();
       late SocialMailboxStep step;
