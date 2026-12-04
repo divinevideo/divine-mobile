@@ -62,9 +62,8 @@ class PendingViewEvent {
   /// [totalDurationMs] to derive loops from.
   final int? loopCount;
 
-  /// Exact loop credit of an `end` row, zero included. Null when there is
-  /// none to replay: `start` rows, rows whose clip length was never known,
-  /// and rows queued before the column existed.
+  /// Exact loop credit of an `end` row, zero included. Null on `start` rows
+  /// and on rows queued before the column existed.
   final double? creditedLoops;
 
   /// Two-phase reporting phase ('start' or 'end'); null for legacy

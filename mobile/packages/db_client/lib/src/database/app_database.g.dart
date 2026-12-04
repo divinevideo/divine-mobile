@@ -15490,8 +15490,7 @@ class PendingViewEventRow extends DataClass
 
   /// Exact loop credit of an `end` row, zero included.
   ///
-  /// Null when there is no credit to replay: `start` rows, rows whose clip
-  /// length was never known, and rows queued before this column existed,
+  /// Null on `start` rows and on rows queued before this column existed,
   /// which derive their loops from watch time instead.
   final double? creditedLoops;
 

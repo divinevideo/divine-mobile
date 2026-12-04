@@ -308,8 +308,8 @@ class _DivineVideoMetricsTrackerState
     // Count completed loops via position wrap-around. Only meaningful once a
     // session has started; a stale pre-session position must not fabricate
     // one. Stop at the cap: the session credits no more, and a refreshed
-    // server total already includes loops that reports credited from watch
-    // time.
+    // server total may already include loops that reports credited from
+    // watch time.
     if (state.isPlaying &&
         _hasStartedPlayback &&
         _loopsFlushed < _maxCreditedLoops &&
