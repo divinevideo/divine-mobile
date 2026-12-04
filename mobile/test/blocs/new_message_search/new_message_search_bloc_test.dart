@@ -238,6 +238,102 @@ void main() {
         },
       );
 
+      // In Korean and Chinese the label is one character, below the length
+      // a network search needs.
+      blocTest<NewMessageSearchBloc, NewMessageSearchState>(
+        'finds the viewer alone by a one-character label, asking no server',
+        setUp: () {
+          when(() => mockFollowRepo.followingPubkeys).thenReturn(['a' * 64]);
+          when(
+            () => mockProfileRepo.getCachedProfile(pubkey: 'a' * 64),
+          ).thenAnswer((_) async => createTestProfile('a' * 64, '나래'));
+          when(
+            () => mockProfileRepo.getCachedProfile(pubkey: currentUserPubkey),
+          ).thenAnswer(
+            (_) async => createTestProfile(currentUserPubkey, 'Alex'),
+          );
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const NewMessageSearchStarted())
+            ..add(
+              const NewMessageSearchPeerLabelsChanged(
+                DmPeerLabels(
+                  deletedAccount: '삭제된 계정',
+                  moderation: 'Divine 운영팀',
+                  formerModeration: '이전 운영 계정',
+                  retiredConversationClosed: '대화가 종료됨',
+                  noteToSelf: '나',
+                ),
+              ),
+            )
+            ..add(const NewMessageSearchQueryChanged('나'));
+        },
+        wait: debounceDuration,
+        verify: (bloc) {
+          expect(bloc.state.status, NewMessageSearchStatus.searchSuccess);
+          expect(bloc.state.results.map((r) => r.pubkey), [currentUserPubkey]);
+          verifyNever(
+            () => mockProfileRepo.searchUsers(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+            ),
+          );
+        },
+      );
+
+      blocTest<NewMessageSearchBloc, NewMessageSearchState>(
+        'searches nothing for one character that is not the whole label',
+        setUp: () {
+          when(() => mockFollowRepo.followingPubkeys).thenReturn([]);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const NewMessageSearchStarted())
+            ..add(const NewMessageSearchPeerLabelsChanged(labels))
+            ..add(const NewMessageSearchQueryChanged('m'));
+        },
+        wait: debounceDuration,
+        verify: (bloc) {
+          expect(bloc.state.query, isEmpty);
+          expect(bloc.state.results, isEmpty);
+          verifyNever(
+            () => mockProfileRepo.getCachedProfile(pubkey: currentUserPubkey),
+          );
+        },
+      );
+
+      blocTest<NewMessageSearchBloc, NewMessageSearchState>(
+        'finds the viewer by "Me" when their profile is not cached',
+        setUp: () {
+          when(() => mockFollowRepo.followingPubkeys).thenReturn([]);
+          when(
+            () => mockProfileRepo.getCachedProfile(pubkey: currentUserPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepo.searchUsers(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+              sortBy: any(named: 'sortBy'),
+            ),
+          ).thenAnswer((_) async => const []);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const NewMessageSearchStarted())
+            ..add(const NewMessageSearchPeerLabelsChanged(labels))
+            ..add(const NewMessageSearchQueryChanged('me'));
+        },
+        wait: debounceDuration,
+        verify: (bloc) {
+          expect(bloc.state.results.map((r) => r.pubkey), [currentUserPubkey]);
+        },
+      );
+
       blocTest<NewMessageSearchBloc, NewMessageSearchState>(
         'omits the viewer when their contact list stores upper-case hex',
         setUp: () {

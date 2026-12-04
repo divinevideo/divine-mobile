@@ -210,10 +210,13 @@ class NewMessageSearchBloc
   ) async {
     final repository = _profileRepository;
     final query = event.query.trim();
+    final belowThreshold = query.length < minSearchQueryLength;
 
+    // Below the search threshold only the whole note-to-self label is
+    // matched: in Korean and Chinese it is one character.
     if (query.isEmpty ||
-        query.length < minSearchQueryLength ||
-        NostrKeyUtils.containsPrivateKey(query)) {
+        NostrKeyUtils.containsPrivateKey(query) ||
+        (belowThreshold && !_spellsNoteToSelf(query, state.peerLabels))) {
       emit(_withoutSearch());
       return;
     }
@@ -231,17 +234,17 @@ class NewMessageSearchBloc
       ),
     );
 
-    if (repository == null) return;
     if (state.viewerProfile == null &&
         _matchesNoteToSelf(query, state.peerLabels)) {
-      final viewerProfile = await _cachedViewerProfile(repository);
+      final viewerProfile = await _viewerProfile(repository);
       if (emit.isDone || state.query != query) return;
-      if (viewerProfile != null) {
-        emit(
-          _withRecomputedSearch(state.copyWith(viewerProfile: viewerProfile)),
-        );
-      }
+      emit(_withRecomputedSearch(state.copyWith(viewerProfile: viewerProfile)));
     }
+    if (belowThreshold) {
+      emit(state.copyWith(status: NewMessageSearchStatus.searchSuccess));
+      return;
+    }
+    if (repository == null) return;
     try {
       final networkResults = (await repository.searchUsers(
         query: query,
@@ -362,18 +365,29 @@ class NewMessageSearchBloc
       labels != null &&
       labels.noteToSelf.toLowerCase().contains(query.toLowerCase());
 
-  /// The viewer's own profile from the local cache.
-  Future<UserProfile?> _cachedViewerProfile(
-    ProfileRepository repository,
-  ) async {
+  /// Whether [query] is the whole of "Me", the name the viewer's row renders.
+  static bool _spellsNoteToSelf(String query, DmPeerLabels? labels) =>
+      labels != null && labels.noteToSelf.toLowerCase() == query.toLowerCase();
+
+  /// The viewer's own profile from the local cache, or one carrying only the
+  /// signed-in key when the cache has none. The row is named "Me" either way.
+  Future<UserProfile> _viewerProfile(ProfileRepository? repository) async {
+    UserProfile? cached;
     try {
-      return await repository.getCachedProfile(pubkey: _currentUserPubkey);
+      cached = await repository?.getCachedProfile(pubkey: _currentUserPubkey);
     } on Exception catch (error, stackTrace) {
-      // Not Reportable: a cache read can fail, and network search still finds
-      // the viewer by their own name.
+      // Not Reportable: a cache read can fail, and the signed-in key is
+      // enough to open the note to self.
       addError(error, stackTrace);
-      return null;
     }
+    return cached ??
+        UserProfile(
+          pubkey: _currentUserPubkey,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+          eventId: '',
+          hasAuthoritativeTimestamp: false,
+        );
   }
 
   /// Filters contacts by the name the row renders, or by NIP-05.
@@ -477,20 +491,23 @@ class NewMessageSearchBloc
   NewMessageSearchState _withRecomputedSearch(NewMessageSearchState next) {
     if (!next.isSearchActive) return next;
 
-    final merged = _mergeWithLocal(
-      _visibleNetworkResults(
-        next.networkResults,
-        next.query,
-        vanishedPubkeys: next.vanishedPubkeys,
-        labels: next.peerLabels,
-      ),
-      _filterContacts(
-        next.contacts,
-        next.query,
-        vanishedPubkeys: next.vanishedPubkeys,
-        labels: next.peerLabels,
-      ),
-    );
+    // Below the search threshold only the note-to-self label is matched.
+    final merged = next.query.length < minSearchQueryLength
+        ? const <UserProfile>[]
+        : _mergeWithLocal(
+            _visibleNetworkResults(
+              next.networkResults,
+              next.query,
+              vanishedPubkeys: next.vanishedPubkeys,
+              labels: next.peerLabels,
+            ),
+            _filterContacts(
+              next.contacts,
+              next.query,
+              vanishedPubkeys: next.vanishedPubkeys,
+              labels: next.peerLabels,
+            ),
+          );
     // A query for "Me" puts the viewer's note to self first.
     final viewer = next.viewerProfile;
     if (viewer == null || !_matchesNoteToSelf(next.query, next.peerLabels)) {
