@@ -258,19 +258,28 @@ class SeriesShelfEntryCard extends ConsumerWidget {
     final communityWarningsEnabled = ref.watch(
       isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
     );
+    final communityLabels = communityWarningsEnabled
+        ? ref.watch(communityContentLabelServiceProvider)
+        : null;
+    if (firstEpisode != null && communityLabels != null) {
+      runDetached(
+        communityLabels.prefetch(firstEpisode),
+        'prefetch community content warnings for series cover',
+        logName: 'SeriesShelf',
+        category: LogCategory.ui,
+      );
+    }
     final communityWarned =
         firstEpisode != null &&
-        communityWarningsEnabled &&
-        ref
-            .watch(communityContentLabelServiceProvider)
-            .warnLabelsFor(firstEpisode)
-            .isNotEmpty;
-    final filterWarned =
+        communityLabels != null &&
+        communityLabels.warnLabelsFor(firstEpisode).isNotEmpty;
+    ref.watch(contentFilterVersionProvider);
+    final filterRestricted =
         firstEpisode != null &&
         ref
                 .watch(contentFilterServiceProvider)
-                .getPreferenceForLabels(firstEpisode.contentWarningLabels) ==
-            ContentFilterPreference.warn;
+                .getPreferenceForLabels(firstEpisode.contentWarningLabels) !=
+            ContentFilterPreference.show;
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -284,7 +293,7 @@ class SeriesShelfEntryCard extends ConsumerWidget {
       firstEpisode: firstEpisode,
       hideFirstEpisodeThumbnail:
           communityWarned ||
-          filterWarned ||
+          filterRestricted ||
           (firstEpisode?.warnLabels.isNotEmpty ?? false),
       progress: entry.progress,
       onTap: () => runDetached(

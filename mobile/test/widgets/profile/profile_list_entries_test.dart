@@ -5,14 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/widgets/profile/profile_list_entries.dart';
 
+final String _owner = 'a' * 64;
+
 CuratedList _video(
   String id,
   DateTime createdAt, {
   bool series = false,
+  bool withEpisode = false,
+  bool isPublic = true,
 }) => CuratedList(
   id: id,
   name: id,
-  videoEventIds: const [],
+  pubkey: series ? _owner : null,
+  videoEventIds: withEpisode ? ['34236:$_owner:$id-ep-1'] : const [],
+  isPublic: isPublic,
   createdAt: createdAt,
   updatedAt: createdAt,
   preservedTags: [
@@ -91,7 +97,7 @@ void main() {
       final at = DateTime(2026, 7);
       final videoLists = [
         _video('plain', at),
-        _video('story', at, series: true),
+        _video('story', at, series: true, withEpisode: true),
       ];
 
       test('keeps series by default', () {
@@ -103,12 +109,18 @@ void main() {
         expect(merged.map(_idOf), ['video:plain', 'video:story']);
       });
 
-      test('leaves out public series while keeping private series', () {
-        final privateSeries = _video('draft-story', at, series: true).copyWith(
+      test('leaves out non-empty public series while keeping private and '
+          'empty series', () {
+        final privateSeries = _video(
+          'draft-story',
+          at,
+          series: true,
+          withEpisode: true,
           isPublic: false,
         );
+        final emptySeries = _video('empty-story', at, series: true);
         final merged = mergeProfileLists(
-          videoLists: [...videoLists, privateSeries],
+          videoLists: [...videoLists, privateSeries, emptySeries],
           peopleLists: [_people('p', at)],
           leaveOutSeries: true,
         );
@@ -116,6 +128,7 @@ void main() {
         expect(merged.map(_idOf), [
           'video:plain',
           'video:draft-story',
+          'video:empty-story',
           'people:p',
         ]);
       });
