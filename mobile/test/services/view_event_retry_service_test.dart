@@ -74,6 +74,7 @@ void main() {
       PendingViewEventStatus status = PendingViewEventStatus.pending,
       int watchDurationMs = 2500,
       int totalDurationMs = 6000,
+      double? creditedLoops,
       int retryCount = 0,
       DateTime? lastAttemptAt,
       String eventVideoPubkey = videoPubkey,
@@ -96,6 +97,7 @@ void main() {
         watchDurationMs: watchDurationMs,
         totalDurationMs: totalDurationMs,
         loopCount: 1,
+        creditedLoops: creditedLoops,
         trafficSource: 'home',
         sourceDetail: 'following',
         status: status,
@@ -762,7 +764,40 @@ void main() {
       ).called(1);
     });
 
-    test('counts a clip under a second as a second long', () async {
+    test('replays the exact remaining loop credit, including zero', () async {
+      for (final (id, credit) in [('remaining', 0.25), ('exhausted', 0.0)]) {
+        await dao.enqueue(
+          makeEvent(
+            id: id,
+            watchDurationMs: 5000,
+            totalDurationMs: 67,
+            creditedLoops: credit,
+            phase: 'end',
+          ),
+        );
+      }
+
+      await makeService().sweep();
+
+      final credits = verify(
+        () => publisher.publishViewEvent(
+          video: any(named: 'video'),
+          startSeconds: 0,
+          endSeconds: 5,
+          source: any(named: 'source'),
+          sourceDetail: any(named: 'sourceDetail'),
+          loopCount: captureAny(named: 'loopCount'),
+          phase: ViewEventPhase.end,
+          appVersion: any(named: 'appVersion'),
+        ),
+      ).captured;
+      expect(credits, unorderedEquals([0.25, 0.0]));
+      expect(await dao.getById('remaining'), isNull);
+      expect(await dao.getById('exhausted'), isNull);
+    });
+
+    test('derives a legacy row from watch time, counting a clip under a '
+        'second as a second long', () async {
       // By clip length, 5 s of a 67 ms clip would be 74.6 loops, far past the
       // relay's bound of one loop per watched second.
       await dao.enqueue(
@@ -790,6 +825,53 @@ void main() {
         ),
       ).called(1);
     });
+
+    test(
+      'omits loop credit for a legacy phased end row with no duration and zero '
+      'rounded loops',
+      () async {
+        // Pre-v41 rows have creditedLoops == null. When clip duration was
+        // missing and rounded loopCount was 0, pre-v41 publishing omitted the
+        // loops tag so the relay estimated loops from watch time. Passing 0.0
+        // with phase='end' would now emit an explicit zero instead.
+        await dao.enqueue(
+          PendingViewEvent(
+            id: 'view-legacy-unknown-duration',
+            videoId: 'video-view-legacy-unknown-duration',
+            videoPubkey: videoPubkey,
+            videoVineId: 'vine-view-legacy-unknown-duration',
+            videoAddressableDTag: 'd-tag',
+            videoEventKind: NIP71VideoKinds.addressableShortVideo,
+            userPubkey: userPubkey,
+            watchDurationMs: 5000,
+            loopCount: 0,
+            trafficSource: 'home',
+            sourceDetail: 'following',
+            status: PendingViewEventStatus.pending,
+            createdAt: now,
+            phase: 'end',
+            appVersion: recordingVersion,
+          ),
+        );
+        final service = makeService();
+
+        await service.sweep();
+
+        final captured = verify(
+          () => publisher.publishViewEvent(
+            video: any(named: 'video'),
+            startSeconds: 0,
+            endSeconds: 5,
+            source: any(named: 'source'),
+            sourceDetail: any(named: 'sourceDetail'),
+            loopCount: captureAny(named: 'loopCount'),
+            phase: ViewEventPhase.end,
+            appVersion: any(named: 'appVersion'),
+          ),
+        ).captured;
+        expect(captured, [isNull]);
+      },
+    );
 
     test('replays a queued row with the version that recorded it', () async {
       // The publisher would otherwise tag the replay with its own runtime

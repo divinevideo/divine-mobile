@@ -1882,6 +1882,44 @@ void main() {
       );
 
       test(
+        'restores queued view-event loop credit on a damaged current-version '
+        'database',
+        () async {
+          await database.customSelect('SELECT 1').get();
+          await database.close();
+          final raw = sqlite3.open(tempDbPath);
+          try {
+            raw.execute(
+              'ALTER TABLE pending_view_events DROP COLUMN credited_loops;',
+            );
+          } finally {
+            raw.close();
+          }
+
+          database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+          await database.pendingViewEventsDao.enqueue(
+            PendingViewEvent(
+              id: 'capped',
+              videoId: 'video',
+              videoPubkey: testPubkey,
+              userPubkey: testPubkey2,
+              watchDurationMs: 5000,
+              totalDurationMs: 6000,
+              loopCount: 0,
+              creditedLoops: 0.25,
+              phase: 'end',
+              trafficSource: 'home',
+              status: PendingViewEventStatus.pending,
+              createdAt: DateTime.utc(2026, 12, 4),
+            ),
+          );
+
+          final row = await database.pendingViewEventsDao.getById('capped');
+          expect(row!.creditedLoops, 0.25);
+        },
+      );
+
+      test(
         'repairs the v4 clip organization schema on a damaged current-version '
         'database',
         () async {

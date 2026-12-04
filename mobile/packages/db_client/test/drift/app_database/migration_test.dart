@@ -2,6 +2,7 @@
 import 'package:db_client/src/database/app_database.dart';
 import 'package:db_client/src/database/daos/nostr_events_dao.dart';
 import 'package:db_client/src/database/daos/outgoing_dms_dao.dart';
+import 'package:db_client/src/database/daos/pending_view_events_dao.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
@@ -478,9 +479,75 @@ void main() {
       expect(message.recipientAcceptedEnvironment, 'staging');
     });
 
-    test('current schema version is 40', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 40);
+    test('v41 preserves legacy queued views without exact loop credit', () async {
+      final schema = await verifier.schemaAt(40);
+      schema.rawDatabase.execute(
+        'INSERT INTO pending_view_events '
+        '(id, video_id, video_pubkey, user_pubkey, watch_duration_ms, '
+        'total_duration_ms, loop_count, traffic_source, status, created_at, phase) '
+        "VALUES ('pending', 'video', 'author', 'viewer', 5000, 67, 5, "
+        "'home', 'pending', 0, 'end')",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 41);
+
+      expect(db.schemaVersion, 41);
+      final row = await db.pendingViewEventsDao.getById('pending');
+      expect(row, isNotNull);
+      expect(row!.loopCount, 5);
+      expect(row.watchDurationMs, 5000);
+      expect(row.phase, 'end');
+      expect(row.creditedLoops, isNull);
     });
+
+    test(
+      'v41 upgrade recreates missing pending_view_events with credited_loops',
+      () async {
+        final schema = await verifier.schemaAt(40);
+        schema.rawDatabase.execute('DROP TABLE pending_view_events');
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await verifier.migrateAndValidate(db, 41);
+
+        final indexes = await db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE type='index' "
+              "AND tbl_name='pending_view_events'",
+            )
+            .get();
+        expect(
+          indexes.map((row) => row.read<String>('name')),
+          containsAll(<String>[
+            'idx_pending_view_events_user_status',
+            'idx_pending_view_events_created_at',
+          ]),
+        );
+
+        await db.pendingViewEventsDao.enqueue(
+          PendingViewEvent(
+            id: 'recreated',
+            videoId: 'video',
+            videoPubkey: 'author',
+            userPubkey: 'viewer',
+            watchDurationMs: 5000,
+            totalDurationMs: 6000,
+            loopCount: 0,
+            creditedLoops: 0.25,
+            phase: 'end',
+            trafficSource: 'home',
+            status: PendingViewEventStatus.pending,
+            createdAt: DateTime.utc(2026, 12, 4),
+          ),
+        );
+
+        final row = await db.pendingViewEventsDao.getById('recreated');
+        expect(row, isNotNull);
+        expect(row!.creditedLoops, 0.25);
+      },
+    );
 
     test('v40 preserves a legacy preview without asserting a message ID', () async {
       final schema = await verifier.schemaAt(39);

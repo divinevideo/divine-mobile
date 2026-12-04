@@ -15062,6 +15062,17 @@ class $PendingViewEventsTable extends PendingViewEvents
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _creditedLoopsMeta = const VerificationMeta(
+    'creditedLoops',
+  );
+  @override
+  late final GeneratedColumn<double> creditedLoops = GeneratedColumn<double>(
+    'credited_loops',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
   @override
   late final GeneratedColumn<String> phase = GeneratedColumn<String>(
@@ -15171,6 +15182,7 @@ class $PendingViewEventsTable extends PendingViewEvents
     watchDurationMs,
     totalDurationMs,
     loopCount,
+    creditedLoops,
     phase,
     appVersion,
     trafficSource,
@@ -15276,6 +15288,15 @@ class $PendingViewEventsTable extends PendingViewEvents
       context.handle(
         _loopCountMeta,
         loopCount.isAcceptableOrUnknown(data['loop_count']!, _loopCountMeta),
+      );
+    }
+    if (data.containsKey('credited_loops')) {
+      context.handle(
+        _creditedLoopsMeta,
+        creditedLoops.isAcceptableOrUnknown(
+          data['credited_loops']!,
+          _creditedLoopsMeta,
+        ),
       );
     }
     if (data.containsKey('phase')) {
@@ -15396,6 +15417,10 @@ class $PendingViewEventsTable extends PendingViewEvents
         DriftSqlType.int,
         data['${effectivePrefix}loop_count'],
       ),
+      creditedLoops: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}credited_loops'],
+      ),
       phase: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}phase'],
@@ -15463,6 +15488,12 @@ class PendingViewEventRow extends DataClass
   final int? totalDurationMs;
   final int? loopCount;
 
+  /// Exact loop credit of an `end` row, zero included.
+  ///
+  /// Null on `start` rows and on rows queued before this column existed,
+  /// whose replay derives loops as it did when they were queued.
+  final double? creditedLoops;
+
   /// Two-phase reporting phase: `start` or `end`.
   ///
   /// NULL marks a pre-phase queued row: a legacy end-of-session event that
@@ -15499,6 +15530,7 @@ class PendingViewEventRow extends DataClass
     required this.watchDurationMs,
     this.totalDurationMs,
     this.loopCount,
+    this.creditedLoops,
     this.phase,
     this.appVersion,
     required this.trafficSource,
@@ -15531,6 +15563,9 @@ class PendingViewEventRow extends DataClass
     }
     if (!nullToAbsent || loopCount != null) {
       map['loop_count'] = Variable<int>(loopCount);
+    }
+    if (!nullToAbsent || creditedLoops != null) {
+      map['credited_loops'] = Variable<double>(creditedLoops);
     }
     if (!nullToAbsent || phase != null) {
       map['phase'] = Variable<String>(phase);
@@ -15576,6 +15611,9 @@ class PendingViewEventRow extends DataClass
       loopCount: loopCount == null && nullToAbsent
           ? const Value.absent()
           : Value(loopCount),
+      creditedLoops: creditedLoops == null && nullToAbsent
+          ? const Value.absent()
+          : Value(creditedLoops),
       phase: phase == null && nullToAbsent
           ? const Value.absent()
           : Value(phase),
@@ -15616,6 +15654,7 @@ class PendingViewEventRow extends DataClass
       watchDurationMs: serializer.fromJson<int>(json['watchDurationMs']),
       totalDurationMs: serializer.fromJson<int?>(json['totalDurationMs']),
       loopCount: serializer.fromJson<int?>(json['loopCount']),
+      creditedLoops: serializer.fromJson<double?>(json['creditedLoops']),
       phase: serializer.fromJson<String?>(json['phase']),
       appVersion: serializer.fromJson<String?>(json['appVersion']),
       trafficSource: serializer.fromJson<String>(json['trafficSource']),
@@ -15641,6 +15680,7 @@ class PendingViewEventRow extends DataClass
       'watchDurationMs': serializer.toJson<int>(watchDurationMs),
       'totalDurationMs': serializer.toJson<int?>(totalDurationMs),
       'loopCount': serializer.toJson<int?>(loopCount),
+      'creditedLoops': serializer.toJson<double?>(creditedLoops),
       'phase': serializer.toJson<String?>(phase),
       'appVersion': serializer.toJson<String?>(appVersion),
       'trafficSource': serializer.toJson<String>(trafficSource),
@@ -15664,6 +15704,7 @@ class PendingViewEventRow extends DataClass
     int? watchDurationMs,
     Value<int?> totalDurationMs = const Value.absent(),
     Value<int?> loopCount = const Value.absent(),
+    Value<double?> creditedLoops = const Value.absent(),
     Value<String?> phase = const Value.absent(),
     Value<String?> appVersion = const Value.absent(),
     String? trafficSource,
@@ -15690,6 +15731,9 @@ class PendingViewEventRow extends DataClass
         ? totalDurationMs.value
         : this.totalDurationMs,
     loopCount: loopCount.present ? loopCount.value : this.loopCount,
+    creditedLoops: creditedLoops.present
+        ? creditedLoops.value
+        : this.creditedLoops,
     phase: phase.present ? phase.value : this.phase,
     appVersion: appVersion.present ? appVersion.value : this.appVersion,
     trafficSource: trafficSource ?? this.trafficSource,
@@ -15728,6 +15772,9 @@ class PendingViewEventRow extends DataClass
           ? data.totalDurationMs.value
           : this.totalDurationMs,
       loopCount: data.loopCount.present ? data.loopCount.value : this.loopCount,
+      creditedLoops: data.creditedLoops.present
+          ? data.creditedLoops.value
+          : this.creditedLoops,
       phase: data.phase.present ? data.phase.value : this.phase,
       appVersion: data.appVersion.present
           ? data.appVersion.value
@@ -15763,6 +15810,7 @@ class PendingViewEventRow extends DataClass
           ..write('watchDurationMs: $watchDurationMs, ')
           ..write('totalDurationMs: $totalDurationMs, ')
           ..write('loopCount: $loopCount, ')
+          ..write('creditedLoops: $creditedLoops, ')
           ..write('phase: $phase, ')
           ..write('appVersion: $appVersion, ')
           ..write('trafficSource: $trafficSource, ')
@@ -15788,6 +15836,7 @@ class PendingViewEventRow extends DataClass
     watchDurationMs,
     totalDurationMs,
     loopCount,
+    creditedLoops,
     phase,
     appVersion,
     trafficSource,
@@ -15812,6 +15861,7 @@ class PendingViewEventRow extends DataClass
           other.watchDurationMs == this.watchDurationMs &&
           other.totalDurationMs == this.totalDurationMs &&
           other.loopCount == this.loopCount &&
+          other.creditedLoops == this.creditedLoops &&
           other.phase == this.phase &&
           other.appVersion == this.appVersion &&
           other.trafficSource == this.trafficSource &&
@@ -15834,6 +15884,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
   final Value<int> watchDurationMs;
   final Value<int?> totalDurationMs;
   final Value<int?> loopCount;
+  final Value<double?> creditedLoops;
   final Value<String?> phase;
   final Value<String?> appVersion;
   final Value<String> trafficSource;
@@ -15855,6 +15906,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     this.watchDurationMs = const Value.absent(),
     this.totalDurationMs = const Value.absent(),
     this.loopCount = const Value.absent(),
+    this.creditedLoops = const Value.absent(),
     this.phase = const Value.absent(),
     this.appVersion = const Value.absent(),
     this.trafficSource = const Value.absent(),
@@ -15877,6 +15929,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     required int watchDurationMs,
     this.totalDurationMs = const Value.absent(),
     this.loopCount = const Value.absent(),
+    this.creditedLoops = const Value.absent(),
     this.phase = const Value.absent(),
     this.appVersion = const Value.absent(),
     required String trafficSource,
@@ -15906,6 +15959,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     Expression<int>? watchDurationMs,
     Expression<int>? totalDurationMs,
     Expression<int>? loopCount,
+    Expression<double>? creditedLoops,
     Expression<String>? phase,
     Expression<String>? appVersion,
     Expression<String>? trafficSource,
@@ -15929,6 +15983,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
       if (watchDurationMs != null) 'watch_duration_ms': watchDurationMs,
       if (totalDurationMs != null) 'total_duration_ms': totalDurationMs,
       if (loopCount != null) 'loop_count': loopCount,
+      if (creditedLoops != null) 'credited_loops': creditedLoops,
       if (phase != null) 'phase': phase,
       if (appVersion != null) 'app_version': appVersion,
       if (trafficSource != null) 'traffic_source': trafficSource,
@@ -15953,6 +16008,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     Value<int>? watchDurationMs,
     Value<int?>? totalDurationMs,
     Value<int?>? loopCount,
+    Value<double?>? creditedLoops,
     Value<String?>? phase,
     Value<String?>? appVersion,
     Value<String>? trafficSource,
@@ -15975,6 +16031,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
       watchDurationMs: watchDurationMs ?? this.watchDurationMs,
       totalDurationMs: totalDurationMs ?? this.totalDurationMs,
       loopCount: loopCount ?? this.loopCount,
+      creditedLoops: creditedLoops ?? this.creditedLoops,
       phase: phase ?? this.phase,
       appVersion: appVersion ?? this.appVersion,
       trafficSource: trafficSource ?? this.trafficSource,
@@ -16023,6 +16080,9 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
     if (loopCount.present) {
       map['loop_count'] = Variable<int>(loopCount.value);
     }
+    if (creditedLoops.present) {
+      map['credited_loops'] = Variable<double>(creditedLoops.value);
+    }
     if (phase.present) {
       map['phase'] = Variable<String>(phase.value);
     }
@@ -16069,6 +16129,7 @@ class PendingViewEventsCompanion extends UpdateCompanion<PendingViewEventRow> {
           ..write('watchDurationMs: $watchDurationMs, ')
           ..write('totalDurationMs: $totalDurationMs, ')
           ..write('loopCount: $loopCount, ')
+          ..write('creditedLoops: $creditedLoops, ')
           ..write('phase: $phase, ')
           ..write('appVersion: $appVersion, ')
           ..write('trafficSource: $trafficSource, ')
@@ -32186,6 +32247,7 @@ typedef $$PendingViewEventsTableCreateCompanionBuilder =
       required int watchDurationMs,
       Value<int?> totalDurationMs,
       Value<int?> loopCount,
+      Value<double?> creditedLoops,
       Value<String?> phase,
       Value<String?> appVersion,
       required String trafficSource,
@@ -32209,6 +32271,7 @@ typedef $$PendingViewEventsTableUpdateCompanionBuilder =
       Value<int> watchDurationMs,
       Value<int?> totalDurationMs,
       Value<int?> loopCount,
+      Value<double?> creditedLoops,
       Value<String?> phase,
       Value<String?> appVersion,
       Value<String> trafficSource,
@@ -32277,6 +32340,11 @@ class $$PendingViewEventsTableFilterComposer
 
   ColumnFilters<int> get loopCount => $composableBuilder(
     column: $table.loopCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -32385,6 +32453,11 @@ class $$PendingViewEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get phase => $composableBuilder(
     column: $table.phase,
     builder: (column) => ColumnOrderings(column),
@@ -32484,6 +32557,11 @@ class $$PendingViewEventsTableAnnotationComposer
   GeneratedColumn<int> get loopCount =>
       $composableBuilder(column: $table.loopCount, builder: (column) => column);
 
+  GeneratedColumn<double> get creditedLoops => $composableBuilder(
+    column: $table.creditedLoops,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get phase =>
       $composableBuilder(column: $table.phase, builder: (column) => column);
 
@@ -32572,6 +32650,7 @@ class $$PendingViewEventsTableTableManager
                 Value<int> watchDurationMs = const Value.absent(),
                 Value<int?> totalDurationMs = const Value.absent(),
                 Value<int?> loopCount = const Value.absent(),
+                Value<double?> creditedLoops = const Value.absent(),
                 Value<String?> phase = const Value.absent(),
                 Value<String?> appVersion = const Value.absent(),
                 Value<String> trafficSource = const Value.absent(),
@@ -32593,6 +32672,7 @@ class $$PendingViewEventsTableTableManager
                 watchDurationMs: watchDurationMs,
                 totalDurationMs: totalDurationMs,
                 loopCount: loopCount,
+                creditedLoops: creditedLoops,
                 phase: phase,
                 appVersion: appVersion,
                 trafficSource: trafficSource,
@@ -32616,6 +32696,7 @@ class $$PendingViewEventsTableTableManager
                 required int watchDurationMs,
                 Value<int?> totalDurationMs = const Value.absent(),
                 Value<int?> loopCount = const Value.absent(),
+                Value<double?> creditedLoops = const Value.absent(),
                 Value<String?> phase = const Value.absent(),
                 Value<String?> appVersion = const Value.absent(),
                 required String trafficSource,
@@ -32637,6 +32718,7 @@ class $$PendingViewEventsTableTableManager
                 watchDurationMs: watchDurationMs,
                 totalDurationMs: totalDurationMs,
                 loopCount: loopCount,
+                creditedLoops: creditedLoops,
                 phase: phase,
                 appVersion: appVersion,
                 trafficSource: trafficSource,

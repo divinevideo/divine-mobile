@@ -1370,7 +1370,7 @@ void main() {
     );
 
     testWidgets(
-      'counts a sub-second clip at most once per second of playback',
+      'credits a sub-second clip at most once per second and three times per session',
       (tester) async {
         final controller = _stubController(
           isPlaying: true,
@@ -1410,12 +1410,15 @@ void main() {
 
         expect(counts.state.count, 490);
 
+        await playSubSecondClip(tester, controller.setState, wraps: 70);
+        expect(counts.state.count, 491);
+
         await tester.pumpWidget(const SizedBox.shrink());
         await controller.close();
       },
     );
 
-    testWidgets('reports a sub-second clip as one loop per second watched', (
+    testWidgets('caps all recorded loops for a sub-second clip at three', (
       tester,
     ) async {
       final controller = _stubController(
@@ -1444,10 +1447,11 @@ void main() {
 
       final end = _viewEndEvents(analyticsService).single;
       expect(end.watchDuration, const Duration(seconds: 5));
-      // Watch time over clip length would be 5 s / 67 ms = 74.6 loops.
-      expect(end.loopCount, closeTo(5, 0.001));
-      expect(seenVideosService.records.single.loopCount, 5);
-      expect(analyticsService.playbackSessions.single.loopCount, 5);
+      // 5 s / 67 ms would be 74.6 loops, and the one-second floor still
+      // allows 5; the cap holds it at 3.
+      expect(end.loopCount, 3.0);
+      expect(seenVideosService.records.single.loopCount, 3);
+      expect(analyticsService.playbackSessions.single.loopCount, 3);
 
       await controller.close();
     });
@@ -1615,8 +1619,165 @@ void main() {
       },
     );
 
+    testWidgets('reconciled credit at the cap stops local loop increments', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final repository = _MockVideosRepository();
+      var serverCount = 488;
+      when(
+        () => repository.fetchLoopCount(_video),
+      ).thenAnswer((_) async => serverCount);
+      final counts = VideoLoopsCubit(
+        video: _video,
+        videosRepository: repository,
+        clock: () => now,
+      );
+      addTearDown(counts.close);
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+          loopCounts: counts,
+        ),
+      );
+      await tester.pump();
+      expect(counts.state.count, 488);
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+      serverCount = 491;
+      now = now.add(const Duration(minutes: 6));
+      visible.value = true;
+      await tester.pump();
+      expect(counts.state.count, 491);
+
+      await playSubSecondClip(tester, controller.setState, wraps: 60);
+      expect(counts.state.count, 491);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await controller.close();
+    });
+
+    testWidgets('leaving the clip while covered resets its loop budget', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+
+      active.value = false;
+      await tester.pump();
+      active.value = true;
+      visible.value = true;
+      await tester.pump();
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final starts = analyticsService.events.where(
+        (event) => event.eventType == 'view_start',
+      );
+      expect(starts, hasLength(2));
+      expect(_viewEndEvents(analyticsService).last.loopCount, 1.0);
+      await controller.close();
+    });
+
+    testWidgets('a longer corrected duration keeps loop credit already sent', (
+      tester,
+    ) async {
+      final controller = _stubController(
+        isPlaying: true,
+        duration: subSecondClip,
+      );
+      final active = ValueNotifier(true);
+      final visible = ValueNotifier(true);
+      final video = ValueNotifier(_video);
+      addTearDown(active.dispose);
+      addTearDown(visible.dispose);
+      addTearDown(video.dispose);
+      await tester.pumpWidget(
+        _buildTrackerHarness(
+          authService: authService,
+          analyticsService: analyticsService,
+          seenVideosService: seenVideosService,
+          controller: controller.controller,
+          video: video,
+          isActive: active,
+          isFeedVisible: visible,
+          clock: () => now,
+        ),
+      );
+      await tester.pump();
+
+      now = now.add(const Duration(seconds: 5));
+      visible.value = false;
+      await tester.pump();
+      expect(_viewEndEvents(analyticsService).single.loopCount, 3.0);
+
+      // 6 s of a 6 s clip is one loop, below the three already reported.
+      controller.setStateSilently(
+        const DivineVideoPlayerState(
+          status: PlaybackStatus.playing,
+          duration: Duration(seconds: 6),
+          isFirstFrameRendered: true,
+        ),
+      );
+      visible.value = true;
+      await tester.pump();
+      now = now.add(const Duration(seconds: 1));
+      await tester.pumpWidget(const SizedBox.shrink());
+
+      final last = _viewEndEvents(analyticsService).last;
+      expect(last.watchDuration, const Duration(seconds: 1));
+      expect(last.loopCount, 0.0);
+      expect(seenVideosService.records.single.loopCount, 3);
+      await controller.close();
+    });
+
     testWidgets(
-      'periodic reports of a sub-second clip stay within one loop per second',
+      'periodic reports share the three-loop budget and still report watch time',
       (tester) async {
         final controller = _stubController(
           isPlaying: true,
@@ -1646,18 +1807,46 @@ void main() {
 
         final ends = _viewEndEvents(analyticsService);
         expect(ends, hasLength(2));
-        // The relay change in divinevideo/divine-funnelcake#1641 discards a
-        // reported count above whole watched seconds plus one and derives it
-        // from watch time instead.
-        for (final end in ends) {
-          expect(
-            end.loopCount,
-            lessThanOrEqualTo(end.watchDuration!.inSeconds + 1),
-          );
-        }
-        expect(ends.first.loopCount, closeTo(15, 0.001));
-        expect(ends.last.loopCount, closeTo(5.5, 0.001));
+        expect(ends.first.loopCount, 3.0);
+        expect(ends.last.loopCount, 0.0);
         expect(ends.last.watchDuration, const Duration(seconds: 5));
+
+        await controller.close();
+      },
+    );
+
+    testWidgets(
+      'credits zero loops when the player never reports a clip length',
+      (tester) async {
+        final controller = _stubController(
+          isPlaying: true,
+          duration: Duration.zero,
+        );
+        final active = ValueNotifier(true);
+        final video = ValueNotifier(_video);
+        addTearDown(active.dispose);
+        addTearDown(video.dispose);
+        await tester.pumpWidget(
+          _buildTrackerHarness(
+            authService: authService,
+            analyticsService: analyticsService,
+            seenVideosService: seenVideosService,
+            controller: controller.controller,
+            video: video,
+            isActive: active,
+            clock: () => now,
+          ),
+        );
+        await tester.pump();
+
+        now = now.add(const Duration(seconds: 5));
+        await tester.pumpWidget(const SizedBox.shrink());
+
+        // Without a clip length the session credits nothing, which keeps the
+        // relay from estimating loops for time a later segment may credit.
+        final end = _viewEndEvents(analyticsService).single;
+        expect(end.watchDuration, const Duration(seconds: 5));
+        expect(end.loopCount, 0.0);
 
         await controller.close();
       },
@@ -1704,9 +1893,8 @@ void main() {
           }
         }
 
-        // 15s watched, two wrap-arounds seen.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
+        // 7s watched, one wrap-around seen.
+        now = now.add(const Duration(seconds: 7));
         await wrapOnce();
 
         isFeedVisible.value = false;
@@ -1714,22 +1902,19 @@ void main() {
         isFeedVisible.value = true;
         await tester.pump();
 
-        // 15s more, three further wrap-arounds.
-        now = now.add(const Duration(seconds: 15));
-        await wrapOnce();
-        await wrapOnce();
+        // 5s more, one further wrap-around.
+        now = now.add(const Duration(seconds: 5));
         await wrapOnce();
 
         await tester.pumpWidget(const SizedBox.shrink());
 
+        // 12s of a 6s clip is 2 loops however the session is split, and stays
+        // under the cap. Taking the larger of wraps and watch ratio per
+        // segment instead reports 7/6 + 1 = 2.17.
         final total = _viewEndEvents(
           analyticsService,
         ).fold<double>(0, (sum, event) => sum + (event.loopCount ?? 0));
-
-        // 30s of a 6s video is 5 loops however the session is split. Taking
-        // the larger of wraps and watch-ratio *per segment* instead of
-        // splitting the cumulative figure reports 2.5 + 3.0 = 5.5.
-        expect(total, closeTo(5, 0.001));
+        expect(total, closeTo(2, 0.001));
 
         isActive.dispose();
         isFeedVisible.dispose();

@@ -39,6 +39,7 @@ class PendingViewEvent {
     this.videoEventKind,
     this.totalDurationMs,
     this.loopCount,
+    this.creditedLoops,
     this.phase,
     this.appVersion,
     this.sourceDetail,
@@ -56,7 +57,14 @@ class PendingViewEvent {
   final String userPubkey;
   final int watchDurationMs;
   final int? totalDurationMs;
+
+  /// Rounded loop count, read only for a row with no [creditedLoops] and no
+  /// [totalDurationMs] to derive loops from.
   final int? loopCount;
+
+  /// Exact loop credit of an `end` row, zero included. Null on `start` rows
+  /// and on rows queued before the column existed.
+  final double? creditedLoops;
 
   /// Two-phase reporting phase ('start' or 'end'); null for legacy
   /// end-of-session rows that must replay without a phase tag.
@@ -84,6 +92,7 @@ class PendingViewEvent {
     int? watchDurationMs,
     int? totalDurationMs,
     int? loopCount,
+    double? creditedLoops,
     String? phase,
     String? appVersion,
     String? trafficSource,
@@ -104,6 +113,7 @@ class PendingViewEvent {
     watchDurationMs: watchDurationMs ?? this.watchDurationMs,
     totalDurationMs: totalDurationMs ?? this.totalDurationMs,
     loopCount: loopCount ?? this.loopCount,
+    creditedLoops: creditedLoops ?? this.creditedLoops,
     phase: phase ?? this.phase,
     appVersion: appVersion ?? this.appVersion,
     trafficSource: trafficSource ?? this.trafficSource,
@@ -143,6 +153,7 @@ class PendingViewEventsDao extends DatabaseAccessor<AppDatabase>
       watchDurationMs: event.watchDurationMs,
       totalDurationMs: Value(event.totalDurationMs),
       loopCount: Value(event.loopCount),
+      creditedLoops: Value(event.creditedLoops),
       phase: Value(event.phase),
       appVersion: Value(event.appVersion),
       trafficSource: event.trafficSource,
@@ -167,6 +178,7 @@ class PendingViewEventsDao extends DatabaseAccessor<AppDatabase>
       watchDurationMs: row.watchDurationMs,
       totalDurationMs: row.totalDurationMs,
       loopCount: row.loopCount,
+      creditedLoops: row.creditedLoops,
       phase: row.phase,
       appVersion: row.appVersion,
       trafficSource: row.trafficSource,
