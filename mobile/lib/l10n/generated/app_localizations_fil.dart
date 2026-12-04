@@ -4177,9 +4177,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'I-save na may Watermark';
 
   @override
-  String get dmAttachVideo => 'Maglakip ng video';
-
-  @override
   String get dmVideoUnavailable => 'Hindi mabuksan ang video';
 
   @override
@@ -4198,6 +4195,27 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video mula sa gallery mo';
+
+  @override
+  String get dmAttach => 'Maglakip';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draft mula sa library mo';
+
+  @override
+  String get dmDraftPickerTitle => 'Magpadala ng draft';
+
+  @override
+  String get dmComposerShowEmoji => 'Ipakita ang emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Ipakita ang keyboard';
+
+  @override
+  String get dmAttachGallery => 'Gallery';
+
+  @override
+  String get dmAttachRecordVideo => 'Mag-record ng video';
 
   @override
   String get dmClipBadge => 'Clip';

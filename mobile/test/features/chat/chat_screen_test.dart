@@ -740,6 +740,8 @@ void main() {
             );
             await tester.enterText(find.byType(TextField), 'keep this draft');
             await tester.pump();
+            // Lets the send button finish growing in.
+            await tester.pump(const Duration(milliseconds: 250));
             if (key == null) {
               await tester.tap(
                 find.bySemanticsLabel(

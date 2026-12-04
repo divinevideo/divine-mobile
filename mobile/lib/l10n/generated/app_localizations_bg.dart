@@ -4208,9 +4208,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Запази с воден знак';
 
   @override
-  String get dmAttachVideo => 'Прикачи видео';
-
-  @override
   String get dmVideoUnavailable => 'Видеото не можа да се отвори';
 
   @override
@@ -4229,6 +4226,27 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Видео от галерията ти';
+
+  @override
+  String get dmAttach => 'Прикачи';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Чернова от библиотеката ти';
+
+  @override
+  String get dmDraftPickerTitle => 'Изпрати чернова';
+
+  @override
+  String get dmComposerShowEmoji => 'Покажи емоджита';
+
+  @override
+  String get dmComposerShowKeyboard => 'Покажи клавиатурата';
+
+  @override
+  String get dmAttachGallery => 'Галерия';
+
+  @override
+  String get dmAttachRecordVideo => 'Запиши видео';
 
   @override
   String get dmClipBadge => 'Клип';

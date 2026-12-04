@@ -6959,12 +6959,6 @@ abstract class AppLocalizations {
   /// **'Save with Watermark'**
   String get shareSheetSaveWithWatermark;
 
-  /// Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it.
-  ///
-  /// In en, this message translates to:
-  /// **'Attach video'**
-  String get dmAttachVideo;
-
   /// Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing.
   ///
   /// In en, this message translates to:
@@ -7000,6 +6994,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Video from your gallery'**
   String get dmAttachVideoFromGallery;
+
+  /// Screen-reader label for the paper clip button in the DM composer. It opens a sheet to record a video, or to send a video from the gallery, a clip from the library, or an editable draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach'**
+  String get dmAttach;
+
+  /// Option in the DM composer's attach menu that lists the user's drafts, so they can send one to the other person as an editable project, with its original clips and edit history.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft from your library'**
+  String get dmAttachDraftFromLibrary;
+
+  /// Title of the sheet in a DM conversation that lists the user's drafts. Picking one asks them to confirm, then sends it to the other person as an editable draft.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a draft'**
+  String get dmDraftPickerTitle;
+
+  /// Screen-reader label for the smiley button in the DM composer. It replaces the keyboard with an emoji panel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show emoji'**
+  String get dmComposerShowEmoji;
+
+  /// Screen-reader label for the keyboard button that replaces the smiley in the DM composer while the emoji panel is open. It brings the keyboard back.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keyboard'**
+  String get dmComposerShowKeyboard;
+
+  /// Name under a tile in the DM composer's attach sheet. It opens the phone's gallery to pick a video to send.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery'**
+  String get dmAttachGallery;
+
+  /// Screen-reader label for the Camera tile in the DM composer's attach sheet. It opens the camera to record a video to send in the conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a video'**
+  String get dmAttachRecordVideo;
 
   /// Short label on an encrypted video message in a DM thread marking it as a raw clip the sender shared from their clip library, as opposed to a finished video.
   ///

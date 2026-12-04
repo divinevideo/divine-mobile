@@ -4151,9 +4151,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Spara med vattenmärke';
 
   @override
-  String get dmAttachVideo => 'Bifoga video';
-
-  @override
   String get dmVideoUnavailable => 'Det gick inte att öppna videon';
 
   @override
@@ -4172,6 +4169,27 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video från ditt galleri';
+
+  @override
+  String get dmAttach => 'Bifoga';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Utkast från ditt bibliotek';
+
+  @override
+  String get dmDraftPickerTitle => 'Skicka ett utkast';
+
+  @override
+  String get dmComposerShowEmoji => 'Visa emojier';
+
+  @override
+  String get dmComposerShowKeyboard => 'Visa tangentbordet';
+
+  @override
+  String get dmAttachGallery => 'Galleri';
+
+  @override
+  String get dmAttachRecordVideo => 'Spela in en video';
 
   @override
   String get dmClipBadge => 'Klipp';

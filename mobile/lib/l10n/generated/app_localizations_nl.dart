@@ -4173,9 +4173,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Opslaan met watermerk';
 
   @override
-  String get dmAttachVideo => 'Video toevoegen';
-
-  @override
   String get dmVideoUnavailable => 'Video kon niet worden geopend';
 
   @override
@@ -4194,6 +4191,27 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video uit je galerij';
+
+  @override
+  String get dmAttach => 'Toevoegen';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Concept uit je bibliotheek';
+
+  @override
+  String get dmDraftPickerTitle => 'Concept versturen';
+
+  @override
+  String get dmComposerShowEmoji => 'Emoji tonen';
+
+  @override
+  String get dmComposerShowKeyboard => 'Toetsenbord tonen';
+
+  @override
+  String get dmAttachGallery => 'Galerij';
+
+  @override
+  String get dmAttachRecordVideo => 'Video opnemen';
 
   @override
   String get dmClipBadge => 'Clip';

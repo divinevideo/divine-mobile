@@ -44,6 +44,8 @@ import 'package:openvine/providers/watermark_download_provider.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_view.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_clip_recorder.dart';
+import 'package:openvine/screens/inbox/conversation/dm_draft_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
@@ -6470,18 +6472,26 @@ void main() {
         failure: failure,
       );
 
+      DivineVideoClip libraryClip(String id) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('${tempDir.path}/$id.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime.utc(2026, 9, 28),
+        targetAspectRatio: models.AspectRatio.square,
+        originalAspectRatio: 9 / 16,
+      );
+
       Future<void> attachGalleryVideo(WidgetTester tester) async {
         await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
+          find.bySemanticsIdentifier('dm_attach_button'),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(l10n.dmAttachVideoFromGallery));
+        await tester.tap(find.bySemanticsIdentifier('dm_attach_gallery'));
         await tester.pumpAndSettle();
       }
 
-      testWidgets('offers a library clip beside a gallery video', (
-        tester,
-      ) async {
+      testWidgets('offers the camera, a gallery video, library clips and a '
+          'draft', (tester) async {
         await tester.pumpWidget(
           buildSubject(
             state: const ConversationState(status: ConversationStatus.loaded),
@@ -6490,13 +6500,60 @@ void main() {
         await tester.pump();
 
         await tester.tap(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
+          find.bySemanticsIdentifier('dm_attach_button'),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text(l10n.dmAttachClipFromLibrary), findsOneWidget);
-        expect(find.text(l10n.dmAttachVideoFromGallery), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.dmAttachRecordVideo), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachVideoFromGallery),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachClipFromLibrary),
+          findsOneWidget,
+        );
+        expect(
+          find.bySemanticsLabel(l10n.dmAttachDraftFromLibrary),
+          findsOneWidget,
+        );
         expect(find.text(l10n.dmAttachReuseNotice), findsOneWidget);
+      });
+
+      testWidgets('picking a draft hands the conversation partner to the '
+          'draft picker', (tester) async {
+        final calls = <({String recipientPubkey, String recipientName})>[];
+        await tester.pumpWidget(
+          buildSubject(
+            state: const ConversationState(status: ConversationStatus.loaded),
+            extraOverrides: [
+              dmDraftPickerProvider.overrideWithValue((
+                _,
+                _, {
+                required recipientPubkey,
+                required recipientName,
+              }) async {
+                calls.add((
+                  recipientPubkey: recipientPubkey,
+                  recipientName: recipientName,
+                ));
+              }),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.bySemanticsIdentifier('dm_attach_button'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.bySemanticsIdentifier('dm_attach_draft'));
+        await tester.pumpAndSettle();
+
+        expect(calls, hasLength(1));
+        expect(calls.single.recipientPubkey, equals(otherPubkey));
+        expect(calls.single.recipientName, isNotEmpty);
+        verifyNever(
+          () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
+        );
       });
 
       testWidgets(
@@ -6532,15 +6589,6 @@ void main() {
       );
 
       group('picking clips from the library', () {
-        DivineVideoClip libraryClip(String id) => DivineVideoClip(
-          id: id,
-          video: EditorVideo.file('${tempDir.path}/$id.mp4'),
-          duration: const Duration(seconds: 3),
-          recordedAt: DateTime.utc(2026, 9, 28),
-          targetAspectRatio: models.AspectRatio.square,
-          originalAspectRatio: 9 / 16,
-        );
-
         Future<void> attachLibraryClips(
           WidgetTester tester,
           List<DivineVideoClip>? picked,
@@ -6558,10 +6606,10 @@ void main() {
           await tester.pump();
 
           await tester.tap(
-            find.bySemanticsIdentifier('dm_attach_video_button'),
+            find.bySemanticsIdentifier('dm_attach_button'),
           );
           await tester.pumpAndSettle();
-          await tester.tap(find.text(l10n.dmAttachClipFromLibrary));
+          await tester.tap(find.bySemanticsIdentifier('dm_attach_clipLibrary'));
           await tester.pumpAndSettle();
         }
 
@@ -6590,6 +6638,62 @@ void main() {
           tester,
         ) async {
           await attachLibraryClips(tester, null);
+
+          verifyNever(
+            () =>
+                mockBloc.add(any(that: isA<ConversationClipsSendRequested>())),
+          );
+        });
+      });
+
+      group('recording with the camera', () {
+        Future<void> attachRecording(
+          WidgetTester tester,
+          List<DivineVideoClip>? recorded,
+        ) async {
+          await tester.pumpWidget(
+            buildSubject(
+              state: const ConversationState(
+                status: ConversationStatus.loaded,
+              ),
+              extraOverrides: [
+                dmClipRecorderProvider.overrideWithValue(
+                  (_, _) async => recorded,
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+
+          await tester.tap(find.bySemanticsIdentifier('dm_attach_button'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.bySemanticsIdentifier('dm_attach_camera'));
+          await tester.pumpAndSettle();
+        }
+
+        testWidgets('adds $ConversationClipsSendRequested with the recipient '
+            'and the recorded takes', (tester) async {
+          final takes = [libraryClip('take-a')];
+
+          await attachRecording(tester, takes);
+
+          verify(
+            () => mockBloc.add(
+              any(
+                that: isA<ConversationClipsSendRequested>()
+                    .having(
+                      (event) => event.recipientPubkey,
+                      'recipientPubkey',
+                      otherPubkey,
+                    )
+                    .having((event) => event.clips, 'clips', equals(takes)),
+              ),
+            ),
+          ).called(1);
+        });
+
+        testWidgets('adds nothing when the camera is closed', (tester) async {
+          await attachRecording(tester, null);
 
           verifyNever(
             () =>
@@ -6735,7 +6839,7 @@ void main() {
           () => mockBloc.add(any(that: isA<ConversationVideoSendRequested>())),
         ).called(2);
         expect(
-          find.bySemanticsIdentifier('dm_attach_video_button'),
+          find.bySemanticsIdentifier('dm_attach_button'),
           findsOneWidget,
         );
       });

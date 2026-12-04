@@ -4095,9 +4095,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Filigranlı Kaydet';
 
   @override
-  String get dmAttachVideo => 'Video ekle';
-
-  @override
   String get dmVideoUnavailable => 'Video açılamadı';
 
   @override
@@ -4116,6 +4113,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Galerinden video';
+
+  @override
+  String get dmAttach => 'Ekle';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Kütüphanenden taslak';
+
+  @override
+  String get dmDraftPickerTitle => 'Taslak gönder';
+
+  @override
+  String get dmComposerShowEmoji => 'Emojileri göster';
+
+  @override
+  String get dmComposerShowKeyboard => 'Klavyeyi göster';
+
+  @override
+  String get dmAttachGallery => 'Galeri';
+
+  @override
+  String get dmAttachRecordVideo => 'Video kaydet';
 
   @override
   String get dmClipBadge => 'Klip';

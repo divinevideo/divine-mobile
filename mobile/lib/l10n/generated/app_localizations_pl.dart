@@ -4275,9 +4275,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Zapisz ze znakiem wodnym';
 
   @override
-  String get dmAttachVideo => 'Dołącz wideo';
-
-  @override
   String get dmVideoUnavailable => 'Nie udało się otworzyć tego filmu';
 
   @override
@@ -4296,6 +4293,27 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Film z twojej galerii';
+
+  @override
+  String get dmAttach => 'Dołącz';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Wersja robocza z twojej biblioteki';
+
+  @override
+  String get dmDraftPickerTitle => 'Wyślij wersję roboczą';
+
+  @override
+  String get dmComposerShowEmoji => 'Pokaż emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Pokaż klawiaturę';
+
+  @override
+  String get dmAttachGallery => 'Galeria';
+
+  @override
+  String get dmAttachRecordVideo => 'Nagraj wideo';
 
   @override
   String get dmClipBadge => 'Klip';

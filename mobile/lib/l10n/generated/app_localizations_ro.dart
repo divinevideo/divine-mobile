@@ -4274,9 +4274,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Salvează cu filigran';
 
   @override
-  String get dmAttachVideo => 'Atașează videoclipul';
-
-  @override
   String get dmVideoUnavailable => 'Nu am putut deschide acest videoclip';
 
   @override
@@ -4295,6 +4292,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Videoclip din galeria ta';
+
+  @override
+  String get dmAttach => 'Atașează';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Ciornă din biblioteca ta';
+
+  @override
+  String get dmDraftPickerTitle => 'Trimite o ciornă';
+
+  @override
+  String get dmComposerShowEmoji => 'Arată emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Arată tastatura';
+
+  @override
+  String get dmAttachGallery => 'Galerie';
+
+  @override
+  String get dmAttachRecordVideo => 'Înregistrează un videoclip';
 
   @override
   String get dmClipBadge => 'Clip';

@@ -4146,9 +4146,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Simpan dengan Tera Air';
 
   @override
-  String get dmAttachVideo => 'Lampirkan video';
-
-  @override
   String get dmVideoUnavailable => 'Tidak dapat membuka video ini';
 
   @override
@@ -4167,6 +4164,27 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video daripada galeri anda';
+
+  @override
+  String get dmAttach => 'Lampirkan';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draf daripada pustaka anda';
+
+  @override
+  String get dmDraftPickerTitle => 'Hantar draf';
+
+  @override
+  String get dmComposerShowEmoji => 'Tunjukkan emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Tunjukkan papan kekunci';
+
+  @override
+  String get dmAttachGallery => 'Galeri';
+
+  @override
+  String get dmAttachRecordVideo => 'Rakam video';
 
   @override
   String get dmClipBadge => 'Klip';

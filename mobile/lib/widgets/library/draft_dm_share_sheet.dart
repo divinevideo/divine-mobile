@@ -29,6 +29,55 @@ Future<void> showDraftDmShare(
   BuildContext context,
   WidgetRef ref,
   String draftId,
+) => runDraftDmShareSession(context, ref, (owner, ownsSession) async {
+  final selected = await NewMessageSheet.show(
+    context,
+    currentUserPubkey: owner,
+    allowGroups: false,
+  );
+  if (!context.mounted || !ownsSession() || selected?.length != 1) return;
+  final recipient = selected!.single;
+  if (pubkeysEqual(owner, recipient.pubkey)) return;
+
+  final name = dmPeerDisplayName(
+    context,
+    pubkeyHex: recipient.pubkey,
+    isVanished: ref.read(profileVanishedProvider(recipient.pubkey)),
+    moderation: ref.read(moderationPresentationProvider(recipient.pubkey)),
+    profile: recipient,
+  );
+  final conversationId = await confirmDraftDmShare(
+    context,
+    ref,
+    draftId: draftId,
+    senderPubkey: owner,
+    recipientPubkey: recipient.pubkey,
+    recipientName: name,
+    ownsSession: ownsSession,
+  );
+
+  if (!context.mounted || !ownsSession() || conversationId == null) return;
+  unawaited(
+    ConversationRouteData(
+      id: conversationId,
+      $extra: [recipient.pubkey],
+    ).push<void>(context),
+  );
+});
+
+/// Runs [share] for the signed-in account, while it stays signed in.
+///
+/// [share] receives that account and a check that turns false once the
+/// account signs out or changes, or [context] unmounts: a draft export takes
+/// long enough for either, and sending under the next account would put one
+/// person's project in another person's outbox.
+///
+/// Does nothing, beyond saying why, when messaging needs a confirmed email or
+/// no account can send yet.
+Future<void> runDraftDmShareSession(
+  BuildContext context,
+  WidgetRef ref,
+  Future<void> Function(String owner, bool Function() ownsSession) share,
 ) async {
   if (!ensureEmailConfirmedToMessage(context)) return;
 
@@ -56,69 +105,62 @@ Future<void> showDraftDmShare(
       context.mounted && !retired && auth.currentPublicKeyHex == owner;
 
   try {
-    final selected = await NewMessageSheet.show(
-      context,
-      currentUserPubkey: owner,
-      allowGroups: false,
-    );
-    if (!context.mounted || !ownsSession() || selected?.length != 1) return;
-    final recipient = selected!.single;
-    if (pubkeysEqual(owner, recipient.pubkey)) return;
-
-    final name = dmPeerDisplayName(
-      context,
-      pubkeyHex: recipient.pubkey,
-      isVanished: ref.read(profileVanishedProvider(recipient.pubkey)),
-      moderation: ref.read(moderationPresentationProvider(recipient.pubkey)),
-      profile: recipient,
-    );
-    final loadDraft = context.read<DraftsLibraryBloc>().loadDraftForShare;
-    final sendPolicy = ref.read(dmSendPolicyProvider);
-    final outbox = ref.read(videoDmOutboxProvider);
-    final conversationId = await VineBottomSheet.show<String>(
-      context: context,
-      scrollable: false,
-      enableDrag: false,
-      title: Text(context.l10n.libraryDraftShareConfirm(name)),
-      body: DraftDmShareConfirmation(draftId: draftId),
-      contentWrapper: (sheetContext, child) {
-        final route = ModalRoute.of(sheetContext);
-        return BlocProvider(
-          create: (_) => DraftDmShareCubit(
-            senderPubkey: owner,
-            recipientPubkey: recipient.pubkey,
-            loadDraft: loadDraft,
-            exportDraft: (draft) {
-              final transfer = ref.read(draftTransferServiceProvider);
-              return getTemporaryDirectory().then(
-                (directory) =>
-                    transfer.exportDraft(draft, temporaryDirectory: directory),
-              );
-            },
-            readCoverBlurhash: (draft) =>
-                ref.read(draftTransferServiceProvider).readCoverBlurhash(draft),
-            ownsSession: () => route?.isCurrent == true && ownsSession(),
-            sendPolicy: sendPolicy,
-            isBlocked: (pubkey) => ref
-                .read(contentBlocklistRepositoryProvider)
-                .isBlocked(pubkey.toLowerCase()),
-            outbox: outbox,
-          ),
-          child: child,
-        );
-      },
-    );
-
-    if (!context.mounted || !ownsSession() || conversationId == null) return;
-    unawaited(
-      ConversationRouteData(
-        id: conversationId,
-        $extra: [recipient.pubkey],
-      ).push<void>(context),
-    );
+    await share(owner, ownsSession);
   } finally {
     session.close();
   }
+}
+
+/// Confirms what is shared and queues [draftId] for [recipientPubkey].
+///
+/// Resolves to the conversation the draft was queued in, or null when the
+/// person cancels or [ownsSession] turns false. Reads the draft through the
+/// [DraftsLibraryBloc] above [context].
+Future<String?> confirmDraftDmShare(
+  BuildContext context,
+  WidgetRef ref, {
+  required String draftId,
+  required String senderPubkey,
+  required String recipientPubkey,
+  required String recipientName,
+  required bool Function() ownsSession,
+}) {
+  final loadDraft = context.read<DraftsLibraryBloc>().loadDraftForShare;
+  final sendPolicy = ref.read(dmSendPolicyProvider);
+  final outbox = ref.read(videoDmOutboxProvider);
+  return VineBottomSheet.show<String>(
+    context: context,
+    scrollable: false,
+    enableDrag: false,
+    title: Text(context.l10n.libraryDraftShareConfirm(recipientName)),
+    body: DraftDmShareConfirmation(draftId: draftId),
+    contentWrapper: (sheetContext, child) {
+      final route = ModalRoute.of(sheetContext);
+      return BlocProvider(
+        create: (_) => DraftDmShareCubit(
+          senderPubkey: senderPubkey,
+          recipientPubkey: recipientPubkey,
+          loadDraft: loadDraft,
+          exportDraft: (draft) {
+            final transfer = ref.read(draftTransferServiceProvider);
+            return getTemporaryDirectory().then(
+              (directory) =>
+                  transfer.exportDraft(draft, temporaryDirectory: directory),
+            );
+          },
+          readCoverBlurhash: (draft) =>
+              ref.read(draftTransferServiceProvider).readCoverBlurhash(draft),
+          ownsSession: () => route?.isCurrent == true && ownsSession(),
+          sendPolicy: sendPolicy,
+          isBlocked: (pubkey) => ref
+              .read(contentBlocklistRepositoryProvider)
+              .isBlocked(pubkey.toLowerCase()),
+          outbox: outbox,
+        ),
+        child: child,
+      );
+    },
+  );
 }
 
 @visibleForTesting

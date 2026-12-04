@@ -4159,9 +4159,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'واٹر مارک کے ساتھ محفوظ کریں';
 
   @override
-  String get dmAttachVideo => 'ویڈیو منسلک کریں';
-
-  @override
   String get dmVideoUnavailable => 'یہ ویڈیو نہیں کھل سکی';
 
   @override
@@ -4180,6 +4177,27 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'آپ کی گیلری سے ویڈیو';
+
+  @override
+  String get dmAttach => 'منسلک کریں';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'آپ کی لائبریری سے مسودہ';
+
+  @override
+  String get dmDraftPickerTitle => 'مسودہ بھیجیں';
+
+  @override
+  String get dmComposerShowEmoji => 'ایموجی دکھائیں';
+
+  @override
+  String get dmComposerShowKeyboard => 'کی بورڈ دکھائیں';
+
+  @override
+  String get dmAttachGallery => 'گیلری';
+
+  @override
+  String get dmAttachRecordVideo => 'ویڈیو ریکارڈ کریں';
 
   @override
   String get dmClipBadge => 'کلپ';
