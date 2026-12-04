@@ -10409,11 +10409,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Immer nur ein Zeit-Effekt. Zwei zusammen sähen nach dem Export anders aus, deshalb haben wir den anderen hier ersetzt.';
+      'Immer nur ein Zeit-Effekt oder Datamosh. Zwei zusammen sähen nach dem Export anders aus, deshalb haben wir den anderen hier ersetzt.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Immer nur ein Zeit-Effekt. Zwei zusammen sähen nach dem Export anders aus.';
+      'Immer nur ein Zeit-Effekt oder Datamosh. Zwei zusammen sähen nach dem Export anders aus.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Im Takt';

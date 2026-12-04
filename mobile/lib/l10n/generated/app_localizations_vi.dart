@@ -10233,11 +10233,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Mỗi lúc chỉ một hiệu ứng Thời gian. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.';
+      'Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Mỗi lúc chỉ một hiệu ứng Thời gian. Dùng hai cùng lúc sẽ trông khác sau khi xuất.';
+      'Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Theo nhịp';

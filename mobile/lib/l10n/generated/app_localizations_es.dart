@@ -10387,11 +10387,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Solo un efecto de Tiempo a la vez. Dos juntos se verían distintos al exportar, así que aquí hemos reemplazado el otro.';
+      'Solo un efecto de Tiempo o Datamosh a la vez. Dos juntos se verían distintos al exportar, así que aquí hemos reemplazado el otro.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Solo un efecto de Tiempo a la vez. Dos juntos se verían distintos al exportar.';
+      'Solo un efecto de Tiempo o Datamosh a la vez. Dos juntos se verían distintos al exportar.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Al ritmo';

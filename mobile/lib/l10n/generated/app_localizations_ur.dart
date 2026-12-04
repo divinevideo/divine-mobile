@@ -10282,11 +10282,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'ایک وقت میں صرف ایک وقت والا ایفیکٹ۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
+      'ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'ایک وقت میں صرف ایک وقت والا ایفیکٹ۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے۔';
+      'ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے۔';
 
   @override
   String get videoEditorEffectsOnBeat => 'بیٹ کے ساتھ';

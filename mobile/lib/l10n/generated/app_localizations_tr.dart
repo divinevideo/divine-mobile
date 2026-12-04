@@ -10198,11 +10198,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Aynı anda tek bir Zaman efekti. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Aynı anda tek bir Zaman efekti. İkisi birlikte dışa aktarıldıktan sonra farklı görünür.';
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ritme göre';

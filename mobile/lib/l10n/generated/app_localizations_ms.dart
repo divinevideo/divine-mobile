@@ -10282,11 +10282,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Satu kesan Masa pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Satu kesan Masa pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.';
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ikut rentak';

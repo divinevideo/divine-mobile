@@ -10186,11 +10186,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Satu efek Waktu dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor, jadi kami mengganti efek lainnya di sini.';
+      'Satu efek Waktu atau Datamosh dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor, jadi kami mengganti efek lainnya di sini.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Satu efek Waktu dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor.';
+      'Satu efek Waktu atau Datamosh dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Sesuai ketukan';

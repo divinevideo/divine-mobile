@@ -10502,11 +10502,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Un singur efect Timp odată. Două împreună ar arăta altfel după export, așa că l-am înlocuit aici pe celălalt.';
+      'Un singur efect Timp sau Datamosh odată. Două împreună ar arăta altfel după export, așa că l-am înlocuit aici pe celălalt.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Un singur efect Timp odată. Două împreună ar arăta altfel după export.';
+      'Un singur efect Timp sau Datamosh odată. Două împreună ar arăta altfel după export.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Pe ritm';

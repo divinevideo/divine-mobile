@@ -10330,11 +10330,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Eén Tijd-effect tegelijk. Twee samen zien er na het exporteren anders uit, dus hebben we het andere hier vervangen.';
+      'Eén Tijd-effect of Datamosh tegelijk. Twee samen zien er na het exporteren anders uit, dus hebben we het andere hier vervangen.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Eén Tijd-effect tegelijk. Twee samen zien er na het exporteren anders uit.';
+      'Eén Tijd-effect of Datamosh tegelijk. Twee samen zien er na het exporteren anders uit.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Op de beat';

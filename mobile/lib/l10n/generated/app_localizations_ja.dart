@@ -9802,11 +9802,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '時間エフェクトは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わるので、ここではもう一方を置き換えました。';
+      '時間エフェクトとデータモッシュは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わるので、ここではもう一方を置き換えました。';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '時間エフェクトは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わります。';
+      '時間エフェクトとデータモッシュは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わります。';
 
   @override
   String get videoEditorEffectsOnBeat => 'ビートに合わせる';
