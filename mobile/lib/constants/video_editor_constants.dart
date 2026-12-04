@@ -82,6 +82,10 @@ class VideoEditorConstants {
   /// Unique history key for timeline marker positions.
   static const String timelineMarkersStateHistoryKey = 'timelineMarkers';
 
+  /// Unique history key for where a 60s recording is cut into its parts,
+  /// in milliseconds of the rendered video.
+  static const String seriesCutsStateHistoryKey = 'seriesCuts';
+
   /// Unique history key for the caption track (burn-in flag, preset,
   /// language, custom style, cues).
   static const String captionsStateHistoryKey = 'captions';

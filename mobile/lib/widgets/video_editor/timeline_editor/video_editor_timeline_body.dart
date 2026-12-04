@@ -369,7 +369,7 @@ class _SeriesCutMarkersState extends State<_SeriesCutMarkers> {
     );
 
     void commit(List<Duration> next) =>
-        context.read<ClipEditorBloc>().add(ClipEditorSeriesCutsChanged(next));
+        context.read<ClipEditorBloc>().add(ClipEditorSeriesCutsEdited(next));
 
     final shown = drag != null && drag.cuts.length == cuts.length
         ? drag.cuts

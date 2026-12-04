@@ -403,17 +403,39 @@ void main() {
 
     group(ClipEditorSeriesCutsChanged, () {
       blocTest<ClipEditorBloc, ClipEditorState>(
-        'keeps where the user cut the series',
+        'keeps the cuts without counting them as an edit',
         build: buildBloc,
         act: (bloc) => bloc.add(
           const ClipEditorSeriesCutsChanged([Duration(seconds: 4)]),
         ),
         expect: () => [
-          isA<ClipEditorState>().having(
-            (s) => s.seriesCuts,
-            'seriesCuts',
-            const [Duration(seconds: 4)],
-          ),
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 0),
+        ],
+      );
+    });
+
+    group(ClipEditorSeriesCutsEdited, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts and counts each edit, so it goes into the history',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 4)]))
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 5)])),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 1),
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 5),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 2),
         ],
       );
     });

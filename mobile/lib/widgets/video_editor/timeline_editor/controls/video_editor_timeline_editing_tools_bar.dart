@@ -169,7 +169,7 @@ class _SeriesCutButton extends StatelessWidget {
           onPressed: next == null
               ? null
               : () => context.read<ClipEditorBloc>().add(
-                  ClipEditorSeriesCutsChanged(next),
+                  ClipEditorSeriesCutsEdited(next),
                 ),
         );
       },

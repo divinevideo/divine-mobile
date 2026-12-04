@@ -410,7 +410,7 @@ void main() {
         // As far left as keeps the two parts after it within one post each.
         verify(
           () => clipBloc.add(
-            const ClipEditorSeriesCutsChanged([
+            const ClipEditorSeriesCutsEdited([
               Duration(milliseconds: 2400),
               Duration(milliseconds: 8700),
             ]),
