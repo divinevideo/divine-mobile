@@ -273,6 +273,8 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // run ahead of sync, and Search opens an unclaimed draft under the
     // viewer's own pubkey. A list followed before its author made it
     // private keeps Following, so the follower can still unfollow it.
+    final isViewersOwn =
+        isOwned || _isViewer(list?.pubkey ?? widget.authorPubkey);
     final canFollow =
         !isOwned &&
         !_isViewer(widget.authorPubkey) &&
@@ -312,6 +314,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           manageCubit: _manageCubit,
           listName: widget.listName,
           series: series,
+          offersSeriesStart: !isViewersOwn,
           seriesFollow: canFollow
               ? (isFollowing: isSubscribed, onToggle: _toggleSubscription)
               : null,
@@ -822,6 +825,7 @@ class _ListBody extends ConsumerWidget {
     required this.manageCubit,
     required this.listName,
     required this.series,
+    required this.offersSeriesStart,
     required this.seriesFollow,
     required this.header,
     required this.onExitVideoMode,
@@ -837,6 +841,11 @@ class _ListBody extends ConsumerWidget {
   /// The list when it is a series, so its tiles show their episode numbers;
   /// null for any other list.
   final CuratedList? series;
+
+  /// Whether the player may offer to start [series] from its first episode:
+  /// not on the viewer's own series, whose earlier episodes they need not
+  /// have watched on this device.
+  final bool offersSeriesStart;
 
   /// Following [series] from its episode strip, or null where the viewer
   /// cannot follow it.
@@ -864,6 +873,23 @@ class _ListBody extends ConsumerWidget {
 
     final activeVideoIndex = this.activeVideoIndex;
     if (activeVideoIndex != null && videos != null) {
+      final series = this.series;
+      final playsSeries =
+          series != null &&
+          ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
+      if (!playsSeries) {
+        return ListVideoPlayerMode(
+          videos: videos,
+          activeIndex: activeVideoIndex,
+          listName: listName,
+          onExit: onExitVideoMode,
+          unavailableMessage: context.l10n.curatedListVideoNotAvailable,
+          trafficSource: ViewTrafficSource.search,
+          followListUpdates: true,
+        );
+      }
+      // Only the series player reads these, so any other list does not
+      // rebuild its player when they change.
       final communityWarningsEnabled = ref.watch(
         isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
       );
@@ -880,11 +906,11 @@ class _ListBody extends ConsumerWidget {
         unavailableMessage: context.l10n.curatedListVideoNotAvailable,
         trafficSource: ViewTrafficSource.search,
         followListUpdates: true,
-        series: ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))
-            ? series
-            : null,
+        series: series,
         lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
-        startNudges: ref.watch(seriesStartNudgesProvider),
+        startNudges: offersSeriesStart
+            ? ref.watch(seriesStartNudgesProvider)
+            : null,
         seriesFollow: seriesFollow,
         isThumbnailWarned: (video) =>
             video.warnLabels.isNotEmpty ||

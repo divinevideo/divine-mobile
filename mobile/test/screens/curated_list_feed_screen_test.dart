@@ -20,6 +20,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
@@ -1996,7 +1997,7 @@ void main() {
               find.byType(ListVideoPlayerMode),
             );
             expect(mode.series, enabled ? equals(series) : isNull);
-            expect(mode.lastSeenAt, isNotNull);
+            expect(mode.lastSeenAt, enabled ? isNotNull : isNull);
           },
         );
       }
@@ -2011,6 +2012,11 @@ void main() {
               videoEvents: [part(1), part(2), part(3)],
               discoveredList: roadTrip(isSeries: true),
               initialListIndex: 2,
+              extraOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.seriesPlayer,
+                ).overrideWithValue(true),
+              ],
             ),
           );
           await tester.pump();
@@ -2085,6 +2091,34 @@ void main() {
         expect(mode.seriesFollow!.isFollowing, isTrue);
       });
 
+      testWidgets("offers to start someone else's series from its first "
+          'episode', (tester) async {
+        final nudges = (
+          wasShown: (String _) => false,
+          markShown: (String _) async {},
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            videoIds: references,
+            videoEvents: [part(1), part(2), part(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              isFeatureEnabledProvider(
+                FeatureFlag.seriesPlayer,
+              ).overrideWithValue(true),
+              seriesStartNudgesProvider.overrideWithValue(nudges),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final mode = tester.widget<ListVideoPlayerMode>(
+          find.byType(ListVideoPlayerMode),
+        );
+        expect(mode.startNudges, equals(nudges));
+      });
+
       testWidgets('offers no follow on your own series', (tester) async {
         when(
           () => mockService.isOwnedList('$author:external-list'),
@@ -2109,6 +2143,10 @@ void main() {
               isFeatureEnabledProvider(
                 FeatureFlag.seriesPlayer,
               ).overrideWithValue(true),
+              seriesStartNudgesProvider.overrideWithValue((
+                wasShown: (_) => false,
+                markShown: (_) async {},
+              )),
             ],
           ),
         );
@@ -2119,6 +2157,8 @@ void main() {
         );
         expect(mode.series, isNotNull);
         expect(mode.seriesFollow, isNull);
+        // Your earlier episodes need not be in this device's history.
+        expect(mode.startNudges, isNull);
 
         // The signed-in player leaves timers running; let them fire.
         await tester.pumpWidget(const SizedBox.shrink());
