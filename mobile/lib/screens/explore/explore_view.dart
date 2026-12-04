@@ -14,8 +14,10 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
@@ -294,10 +296,16 @@ class _ExploreViewState extends ConsumerState<ExploreView>
     // rechecked.
     final classicsAvailable =
         ref.watch(classicVinesAvailableProvider).value ?? false;
-    // Older Funnelcake deployments serve the regular recent feed for
-    // creators=new. Only builds targeting a verified deployment can show it.
+    // Production serves creators=new. Other deployments must opt in after
+    // verification because older APIs ignore the filter.
+    final usesProductionApi = ref.watch(
+      currentEnvironmentProvider.select(
+        (config) => config.apiBaseUrl == productionApiBaseUrl,
+      ),
+    );
     final newCreatorsAvailable =
-        ref.watch(buildConfigurationProvider).newDivinersBackendVerified &&
+        (usesProductionApi ||
+            ref.watch(buildConfigurationProvider).newDivinersBackendVerified) &&
         (ref.watch(funnelcakeAvailableProvider).value ?? false);
     final forYouAvailable = ref.watch(forYouAvailableProvider);
     final appsAvailable =

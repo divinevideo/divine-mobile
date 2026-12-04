@@ -20,6 +20,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/routing/notification_tap_target.dart';
 import 'package:openvine/observability/screen_frame_trace.dart';
@@ -27,6 +28,7 @@ import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
@@ -57,6 +59,15 @@ class _FakeFunnelcakeAvailable extends FunnelcakeAvailable {
 
   @override
   Future<bool> build() async => available;
+}
+
+class _FakeCurrentEnvironment extends CurrentEnvironmentNotifier {
+  _FakeCurrentEnvironment(this.environment);
+
+  final AppEnvironment environment;
+
+  @override
+  EnvironmentConfig build() => EnvironmentConfig(environment: environment);
 }
 
 class _MockCuratedListService extends Mock implements CuratedListService {}
@@ -237,6 +248,7 @@ void main() {
     GoRouter? router,
     bool classicsAvailable = false,
     bool funnelcakeAvailable = false,
+    AppEnvironment environment = AppEnvironment.production,
     BuildConfiguration? buildConfiguration,
     bool settle = true,
     FeaturedTabAudience audience = FeaturedTabAudience.unverified,
@@ -263,8 +275,6 @@ void main() {
           funnelcakeAvailableProvider.overrideWith(
             () => _FakeFunnelcakeAvailable(funnelcakeAvailable),
           ),
-          if (buildConfiguration != null)
-            buildConfigurationProvider.overrideWithValue(buildConfiguration),
           isFeatureEnabledProvider(
             FeatureFlag.integratedApps,
           ).overrideWithValue(false),
@@ -273,6 +283,11 @@ void main() {
           featuredTabAgeGateProvider.overrideWith(
             (ref) => ref.watch(_testFeaturedTabAgeGateProvider),
           ),
+          currentEnvironmentProvider.overrideWith(
+            () => _FakeCurrentEnvironment(environment),
+          ),
+          if (buildConfiguration != null)
+            buildConfigurationProvider.overrideWithValue(buildConfiguration),
         ],
         child: router == null
             ? MaterialApp(
@@ -613,7 +628,28 @@ void main() {
   });
 
   group('Explore New Diviners rollout', () {
-    testWidgets('opens Latest from a New Diviners link on a default build', (
+    testWidgets('shows New Diviners after Latest on production by default', (
+      tester,
+    ) async {
+      await pumpExplore(
+        tester,
+        repository: _StagedFeaturedTabsRepository(),
+        funnelcakeAvailable: true,
+        classicsAvailable: true,
+      );
+
+      final cubit = tester
+          .element(find.byType(TabBar))
+          .read<ExploreTabsCubit>();
+      final latestIndex = cubit.state.latestIndex;
+      expect(selectedTabName(tester), exploreLatestTabName);
+      expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
+      await tester.tap(find.text(_l10n.exploreTabNewDiviners));
+      await tester.pumpAndSettle();
+      expect(selectedTabName(tester), exploreNewTabName);
+    });
+
+    testWidgets('opens Latest from a New Diviners link on an unverified API', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -622,6 +658,7 @@ void main() {
           tester,
           repository: _StagedFeaturedTabsRepository(),
           funnelcakeAvailable: true,
+          environment: AppEnvironment.local,
           initialTabName: exploreNewTabName,
           initialTabSlug: exploreNewTabName,
         );
@@ -644,6 +681,7 @@ void main() {
         tester,
         repository: _StagedFeaturedTabsRepository(),
         funnelcakeAvailable: true,
+        environment: AppEnvironment.local,
         buildConfiguration: const BuildConfiguration(
           newDivinersBackendVerified: true,
         ),
@@ -658,13 +696,7 @@ void main() {
     testWidgets('keeps New Diviners hidden when Funnelcake is unavailable', (
       tester,
     ) async {
-      await pumpExplore(
-        tester,
-        repository: _StagedFeaturedTabsRepository(),
-        buildConfiguration: const BuildConfiguration(
-          newDivinersBackendVerified: true,
-        ),
-      );
+      await pumpExplore(tester, repository: _StagedFeaturedTabsRepository());
 
       expect(find.text(_l10n.exploreTabNewDiviners), findsNothing);
       expect(selectedTabName(tester), exploreLatestTabName);

@@ -4,12 +4,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/build_configuration.dart';
@@ -405,12 +407,12 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // A default build has no New Diviners tab before Popular.
-        final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+        final tabBar = find.byType(TabBar);
+        final controller = tester.widget<TabBar>(tabBar).controller!;
+        final tabs = tester.element(tabBar).read<ExploreTabsCubit>().state;
         expect(
-          tabBar.controller?.index,
-          equals(1),
-          reason: 'Popular follows Latest on a default build',
+          tabs.nameForIndex(controller.index),
+          explorePopularTabName,
         );
       },
     );
@@ -427,9 +429,6 @@ void main() {
               (ref) => Stream.value(ExploreScreen.pathForTab('new')),
             ),
             exploreTabVideosProvider.overrideWith((ref) => null),
-            buildConfigurationProvider.overrideWithValue(
-              const BuildConfiguration(newDivinersBackendVerified: true),
-            ),
             classicVinesAvailableProvider.overrideWith((ref) async => false),
             forYouAvailableProvider.overrideWithValue(false),
             curatedListsStateProvider.overrideWith(_FakeCuratedListsState.new),
