@@ -66,9 +66,15 @@ void main() {
       when(() => authService.isAuthenticated).thenReturn(true);
     });
 
-    SocialSignInCubit buildCubit() => SocialSignInCubit(
+    SocialSignInCubit buildCubit({
+      List<SocialProvider> displayOrder = const [
+        SocialProvider.apple,
+        SocialProvider.google,
+      ],
+    }) => SocialSignInCubit(
       repository: repository,
       authService: authService,
+      displayOrder: displayOrder,
     );
 
     const inProgressApple = SocialSignInState(
@@ -89,11 +95,17 @@ void main() {
         );
 
     group('initial state', () {
-      test('offers Apple before Google', () {
+      test('offers the providers in the given order', () {
         expect(buildCubit().state.availableProviders, [
           SocialProvider.apple,
           SocialProvider.google,
         ]);
+        expect(
+          buildCubit(
+            displayOrder: const [SocialProvider.google, SocialProvider.apple],
+          ).state.availableProviders,
+          [SocialProvider.google, SocialProvider.apple],
+        );
       });
 
       test('leaves out providers the device cannot use', () {

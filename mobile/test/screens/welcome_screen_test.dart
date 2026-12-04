@@ -937,18 +937,15 @@ void main() {
             tester.getTopLeft(find.widgetWithText(DivineButton, label)).dy;
 
         expect(tester.takeException(), isNull);
-        expect(
-          top('Continue as Test User'),
-          lessThan(top(l10n.authContinueWithApple)),
-        );
-        expect(
-          top(l10n.authContinueWithApple),
-          lessThan(top(l10n.authContinueWithGoogle)),
-        );
-        expect(
-          top(l10n.authContinueWithGoogle),
-          lessThan(top(l10n.authUseAnotherAccount)),
-        );
+        // Their order depends on the platform; SocialSignInScope's tests
+        // cover it.
+        for (final provider in [
+          l10n.authContinueWithApple,
+          l10n.authContinueWithGoogle,
+        ]) {
+          expect(top('Continue as Test User'), lessThan(top(provider)));
+          expect(top(provider), lessThan(top(l10n.authUseAnotherAccount)));
+        }
       });
 
       testWidgets('locks the other options while a provider sign-in runs', (

@@ -2,6 +2,7 @@
 // ABOUTME: the scope that provides their SocialSignInCubit and failure snackbar.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:keycast_flutter/keycast_flutter.dart' show SocialProvider;
@@ -14,6 +15,14 @@ import 'package:openvine/providers/social_sign_in_providers.dart';
 import 'package:openvine/screens/auth/social_mailbox_code_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+/// The order of the sign-in buttons on [platform]: Apple first on iOS, as
+/// Apple's guidelines show it, and Google first on Android, where it is the
+/// platform's own account.
+List<SocialProvider> socialProviderOrderFor(TargetPlatform platform) =>
+    platform == TargetPlatform.iOS
+    ? const [SocialProvider.apple, SocialProvider.google]
+    : const [SocialProvider.google, SocialProvider.apple];
 
 /// Provides the [SocialSignInCubit] that [SocialSignInButtons] read, and
 /// opens [SocialMailboxCodeScreen] when Keycast asks for an emailed code.
@@ -32,6 +41,7 @@ class SocialSignInScope extends ConsumerWidget {
         final cubit = SocialSignInCubit(
           repository: repository,
           authService: authService,
+          displayOrder: socialProviderOrderFor(defaultTargetPlatform),
         );
         runDetached(
           cubit.confirmProviders(),
