@@ -310,6 +310,7 @@ void main() {
             () => repository.fetchJoined(
               chainRoot: any(named: 'chainRoot'),
               hashtag: any(named: 'hashtag'),
+              firstVideo: any(named: 'firstVideo'),
               limit: any(named: 'limit'),
               filter: any(named: 'filter'),
             ),
@@ -367,6 +368,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -391,6 +393,7 @@ void main() {
           () => repository.fetchJoined(
             chainRoot: '34236:$_creator:normal-d',
             hashtag: 'desksetup',
+            firstVideo: any(named: 'firstVideo'),
             limit: StickerResponsesCubit.feedLimit,
             filter: any(named: 'filter'),
           ),
@@ -404,6 +407,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -422,10 +426,12 @@ void main() {
           ),
         ],
         verify: (_) {
+          // The video itself, which Funnelcake finds the chain by.
           verify(
             () => repository.fetchJoined(
               chainRoot: rootAddress,
               hashtag: 'desksetup',
+              firstVideo: root,
               limit: StickerResponsesCubit.feedLimit,
               filter: any(named: 'filter'),
             ),
@@ -452,6 +458,7 @@ void main() {
             () => repository.fetchJoined(
               chainRoot: any(named: 'chainRoot'),
               hashtag: any(named: 'hashtag'),
+              firstVideo: any(named: 'firstVideo'),
               limit: any(named: 'limit'),
               filter: any(named: 'filter'),
             ),
@@ -465,6 +472,7 @@ void main() {
                     () => repository.fetchJoined(
                       chainRoot: any(named: 'chainRoot'),
                       hashtag: any(named: 'hashtag'),
+                      firstVideo: any(named: 'firstVideo'),
                       limit: any(named: 'limit'),
                       filter: captureAny(named: 'filter'),
                     ),
@@ -481,6 +489,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -508,6 +517,7 @@ void main() {
             () => repository.fetchJoined(
               chainRoot: any(named: 'chainRoot'),
               hashtag: any(named: 'hashtag'),
+              firstVideo: any(named: 'firstVideo'),
               limit: any(named: 'limit'),
               filter: any(named: 'filter'),
             ),
@@ -523,10 +533,12 @@ void main() {
           act: (cubit) => cubit.load(),
           verify: (cubit) {
             expect(cubit.state.chainRoot, equals(first));
+            // The first video the chain start was confirmed by.
             verify(
               () => repository.fetchJoined(
                 chainRoot: first,
                 hashtag: 'desksetup',
+                firstVideo: root,
                 limit: StickerResponsesCubit.feedLimit,
                 filter: any(named: 'filter'),
               ),
@@ -545,6 +557,7 @@ void main() {
           verify: (cubit) {
             expect(cubit.state.status, equals(StickerResponsesStatus.loaded));
             expect(cubit.state.chainRoot, isNull);
+            // No confirmed first video, so Funnelcake is asked by the d tag.
             verify(
               () => repository.fetchJoined(
                 chainRoot: first,
@@ -576,6 +589,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -596,6 +610,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: rootAddress,
                 hashtag: 'desksetup',
+                firstVideo: any(named: 'firstVideo'),
                 limit: StickerResponsesCubit.feedLimit,
                 filter: any(named: 'filter'),
               ),
@@ -620,6 +635,7 @@ void main() {
           () => repository.fetchJoined(
             chainRoot: any(named: 'chainRoot'),
             hashtag: any(named: 'hashtag'),
+            firstVideo: any(named: 'firstVideo'),
             limit: any(named: 'limit'),
             filter: any(named: 'filter'),
           ),
@@ -795,6 +811,7 @@ void main() {
             () => repository.fetchJoined(
               chainRoot: any(named: 'chainRoot'),
               hashtag: any(named: 'hashtag'),
+              firstVideo: any(named: 'firstVideo'),
               limit: any(named: 'limit'),
               filter: any(named: 'filter'),
             ),
@@ -848,6 +865,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -890,6 +908,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),
@@ -991,6 +1010,7 @@ void main() {
               () => repository.fetchJoined(
                 chainRoot: any(named: 'chainRoot'),
                 hashtag: any(named: 'hashtag'),
+                firstVideo: any(named: 'firstVideo'),
                 limit: any(named: 'limit'),
                 filter: any(named: 'filter'),
               ),

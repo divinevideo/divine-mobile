@@ -117,6 +117,7 @@ class StickerResponsesCubit extends Cubit<StickerResponsesState>
           responses = await _repository.fetchJoined(
             chainRoot: chain.read,
             hashtag: hashtag,
+            firstVideo: first,
             limit: feedLimit,
             filter: _filter,
           );

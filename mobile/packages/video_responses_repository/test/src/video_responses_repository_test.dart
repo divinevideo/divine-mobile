@@ -191,6 +191,7 @@ void main() {
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(_rootVideo());
     registerFallbackValue(VideoResponseType.replies);
+    registerFallbackValue(Duration.zero);
   });
 
   setUp(() {
@@ -250,6 +251,19 @@ void main() {
       ).thenAnswer(
         (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
       );
+
+  void freshConnectionsAnswer(List<Event> events, {bool timedOut = false}) {
+    when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
+    when(
+      () => nostrClient.queryEventsOnFreshConnections(
+        any(),
+        timeout: any(named: 'timeout'),
+        requiredRelays: any(named: 'requiredRelays'),
+      ),
+    ).thenAnswer(
+      (_) async => (events: events, timedOut: timedOut, noRelays: false),
+    );
+  }
 
   group(VideoResponsesRepository, () {
     group('fetchReplies', () {
@@ -551,6 +565,66 @@ void main() {
             hashtag: 'desksetup',
           ),
         ).called(1);
+      });
+
+      group('with the first video', () {
+        setUp(() {
+          when(() => funnelcake.isAvailable).thenReturn(true);
+          when(
+            () => funnelcake.getVideoResponses(
+              videoId: any(named: 'videoId'),
+              type: any(named: 'type'),
+              hashtag: any(named: 'hashtag'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async => const VideoResponsesResponse(videos: [], total: 0),
+          );
+        });
+
+        test('asks Funnelcake by its event id, as Funnelcake takes a hex d '
+            'tag for an event id it does not know', () async {
+          await repository(withFunnelcake: true).fetchJoined(
+            chainRoot: _rootAddress,
+            hashtag: 'desksetup',
+            firstVideo: VideoEvent.fromNostrEvent(_rootVideo()),
+          );
+
+          verify(
+            () => funnelcake.getVideoResponses(
+              videoId: _rootId,
+              type: VideoResponseType.joined,
+              hashtag: 'desksetup',
+            ),
+          ).called(1);
+        });
+
+        test('asks by the d tag when the first video is at another address, '
+            'which answers do not cite', () async {
+          // A Kind 34235 video's chain goes by the 34236 key Divine gave it.
+          await repository(withFunnelcake: true).fetchJoined(
+            chainRoot: _rootAddress,
+            hashtag: 'desksetup',
+            firstVideo: VideoEvent.fromNostrEvent(
+              _video(
+                id: 100,
+                createdAt: 500,
+                pubkey: _creator,
+                dTag: 'root-d',
+                kind: 34235,
+              ),
+              permissive: true,
+            ),
+          );
+
+          verify(
+            () => funnelcake.getVideoResponses(
+              videoId: 'root-d',
+              type: VideoResponseType.joined,
+              hashtag: 'desksetup',
+            ),
+          ).called(1);
+        });
       });
 
       test("drops Funnelcake's answers that do not join the chain", () async {
@@ -1226,8 +1300,10 @@ void main() {
           equals(const RepliesCuration()),
         );
       });
-      test('fails when the read timed out and found nothing', () async {
+      test('fails when the read timed out and found nothing, also over new '
+          'connections', () async {
         curationAnswers(const [], timedOut: true);
+        freshConnectionsAnswer(const [], timedOut: true);
 
         // Read as "nothing curated", the creator's next pin would publish a
         // curation without the replies they hid.
@@ -1238,6 +1314,54 @@ void main() {
           ),
           throwsA(isA<RepliesCurationUnavailableException>()),
         );
+        verify(
+          () => nostrClient.queryEventsOnFreshConnections(
+            any(),
+            timeout: any(named: 'timeout'),
+            requiredRelays: any(named: 'requiredRelays'),
+          ),
+        ).called(1);
+      });
+
+      test('asks again over new connections when the shared one timed out '
+          'with nothing', () async {
+        // Divine's relay answers the shared connection's requests in order,
+        // so behind a profile's long replay this read times out.
+        curationAnswers(const [], timedOut: true);
+        freshConnectionsAnswer([
+          _curationEvent(
+            createdAt: 1000,
+            tags: [
+              ['e', _hex(201), '', 'hidden'],
+            ],
+          ),
+        ]);
+
+        expect(
+          await repository().fetchCuration(
+            creatorPubkey: _creator,
+            videoAddress: _rootAddress,
+          ),
+          equals(RepliesCuration(hiddenIds: {_hex(201)})),
+        );
+        final captured = verify(
+          () => nostrClient.queryEventsOnFreshConnections(
+            captureAny(),
+            timeout: any(named: 'timeout'),
+            requiredRelays: captureAny(named: 'requiredRelays'),
+          ),
+        ).captured;
+        final filter = (captured.first as List<Filter>).single;
+        expect(filter.authors, equals([_creator]));
+        expect(
+          filter.d,
+          equals([
+            'divine:replies:$_rootAddress',
+            'divine:hidden-commenters',
+          ]),
+        );
+        // Asked even while its shared connection is reconnecting.
+        expect(captured.last, equals([_relay]));
       });
 
       test('fails when no relay could be asked', () async {
@@ -1276,6 +1400,13 @@ void main() {
             videoAddress: _rootAddress,
           ),
           equals(RepliesCuration(hiddenIds: {_hex(201)})),
+        );
+        verifyNever(
+          () => nostrClient.queryEventsOnFreshConnections(
+            any(),
+            timeout: any(named: 'timeout'),
+            requiredRelays: any(named: 'requiredRelays'),
+          ),
         );
       });
 
@@ -1338,6 +1469,7 @@ void main() {
         curationAnswers([
           _hiddenAuthorsEvent(createdAt: 1000, authors: [_hex(301)]),
         ], timedOut: true);
+        freshConnectionsAnswer(const [], timedOut: true);
 
         // Read as "nothing curated", the video's hidden replies would show.
         await expectLater(

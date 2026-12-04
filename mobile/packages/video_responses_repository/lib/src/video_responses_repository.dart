@@ -146,6 +146,9 @@ class VideoResponsesRepository {
   /// The marker on the `a` tag an Add yours answer names its chain with.
   static const String _mentionMarker = 'mention';
 
+  /// How long a curation read that timed out is given over new connections.
+  static const Duration _curationRetryTimeout = Duration(seconds: 5);
+
   /// The video replies to the video [videoId] names, published at
   /// [videoAddress] when it is addressable: the newest first, at most
   /// [limit] of them, and how many there are.
@@ -193,9 +196,15 @@ class VideoResponsesRepository {
   ///
   /// [filter], the viewer's, runs before each person's answer is picked, so a
   /// person whose newest answer it leaves out still shows by an older one.
+  ///
+  /// [firstVideo], the video at [chainRoot] when the caller has it, lets
+  /// Funnelcake find the chain by its event id. Funnelcake takes a d tag of
+  /// 64 hex characters, the kind Divine gives, for an event id it does not
+  /// know, so without it every Divine chain is read from the relays.
   Future<VideoResponses> fetchJoined({
     required String chainRoot,
     required String hashtag,
+    VideoEvent? firstVideo,
     int limit = 20,
     List<VideoEvent> Function(List<VideoEvent> answers)? filter,
   }) async {
@@ -203,13 +212,17 @@ class VideoResponsesRepository {
 
     final dTag = chainRoot.split(':').skip(2).join(':');
     final server = await _fetchFromServer(
-      videoId: dTag,
+      // Only the video answers cite: Funnelcake looks for those naming the
+      // address of the event it finds.
+      videoId: firstVideo != null && firstVideo.addressableId == chainRoot
+          ? firstVideo.id
+          : dTag,
       type: VideoResponseType.joined,
       hashtag: hashtag,
       limit: limit,
     );
-    // The server asks by the d tag, which another author's video may share,
-    // so what it returns is checked as the relays' answers are.
+    // A d tag may be another author's video's too, so what the server returns
+    // is checked as the relays' answers are.
     if (server != null) return _joinedOf(server, joined, filter: filter);
 
     final read = await _nostrClient.readEvents([
@@ -504,25 +517,41 @@ class VideoResponsesRepository {
   /// replies to the video at [videoAddress], the ones they hid, and the
   /// accounts whose replies they hide on all their videos.
   ///
+  /// A read that times out without the curation is asked once more over new
+  /// connections.
+  ///
   /// Throws a [RepliesCurationUnavailableException] when the relays timed out
-  /// or none could be asked and nothing came back.
+  /// there too, or none could be asked, and nothing came back.
   Future<RepliesCuration> fetchCuration({
     required String creatorPubkey,
     required String videoAddress,
   }) async {
     final dTag = RepliesCuration.dTagFor(videoAddress);
     final key = '$creatorPubkey:$dTag';
-    final (:events, :timedOut, :noRelays) = await _nostrClient
-        .queryEventsDetailed([
-          Filter(
-            kinds: [RepliesCuration.kind],
-            authors: [creatorPubkey],
-            d: [dTag, RepliesCuration.hiddenAuthorsDTag],
-          ),
-        ]);
-    final eligible = events
-        .where((event) => _isCurationBy(event, creatorPubkey, dTag))
-        .toList();
+    final filter = Filter(
+      kinds: [RepliesCuration.kind],
+      authors: [creatorPubkey],
+      d: [dTag, RepliesCuration.hiddenAuthorsDTag],
+    );
+    var (:events, :timedOut, :noRelays) = await _nostrClient
+        .queryEventsDetailed([filter]);
+    bool isCuration(Event event) => _isCurationBy(event, creatorPubkey, dTag);
+    // Divine's relay answers one connection's requests in order, so this read
+    // waits behind a long one on the shared connection, such as the replay a
+    // profile opens with, and times out; a new connection is answered at once.
+    // The configured relays are asked even when their shared connection is
+    // reconnecting after it stayed silent.
+    if (timedOut && !noRelays && !events.any(isCuration)) {
+      final retry = await _nostrClient.queryEventsOnFreshConnections(
+        [filter],
+        timeout: _curationRetryTimeout,
+        requiredRelays: _nostrClient.configuredRelays,
+      );
+      events = [...events, ...retry.events];
+      timedOut = retry.timedOut;
+      noRelays = retry.noRelays;
+    }
+    final eligible = events.where(isCuration).toList();
     final authorLists = events
         .where(
           (event) => _isCurationBy(
