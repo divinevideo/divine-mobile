@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 40** (see `app_database.dart`).
+**Version: 41** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -668,3 +668,16 @@ historical target below 39. The column is in the `beforeOpen` repair probe.
 Version 40 adds nullable `conversations.last_message_id`. The exact ID travels
 with a preview when it is selected. Earlier snapshots use their sender, content
 and timestamp only when exactly one visible message matches.
+
+## Version 41: exact loop credit for queued views
+
+Version 41 adds nullable `pending_view_events.credited_loops`: the exact loop
+credit of a queued `end` row, so a replay sends the same fractional or zero
+credit a direct publish would. `start` rows and rows queued before v41 keep
+NULL, and their replay derives loops as before: from watch time, or from the
+rounded `loop_count` when no clip length was stored, with a non-positive result
+sent without a `loops` tag. The column is added
+through `_migrateVersionedColumns` and is in the `beforeOpen` repair probe.
+Because an upgrading open skips the `beforeOpen` repair, the v41 step also
+recreates `pending_view_events` and its two indexes when a v40 database is
+missing them, before the column is added.

@@ -1665,7 +1665,7 @@ class PendingViewEvents extends Table {
   /// Exact loop credit of an `end` row, zero included.
   ///
   /// Null on `start` rows and on rows queued before this column existed,
-  /// which derive their loops from watch time instead.
+  /// whose replay derives loops as it did when they were queued.
   RealColumn get creditedLoops => real().nullable().named('credited_loops')();
 
   /// Two-phase reporting phase: `start` or `end`.

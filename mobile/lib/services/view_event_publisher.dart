@@ -191,8 +191,9 @@ class ViewEventPublisher {
           ['source', source.tagValue, sourceDetail]
         else
           ['source', source.tagValue],
-        // Explicit zero on an end segment keeps the relay from estimating
-        // more loops from watch time after the session's credit is exhausted.
+        // An end segment sends its credit even at zero, so the relay adds no
+        // loops the session did not credit instead of estimating them from
+        // watch time. Start reports never carry loops.
         if (loopCount != null &&
             (phase == ViewEventPhase.end
                 ? loopCount >= 0
