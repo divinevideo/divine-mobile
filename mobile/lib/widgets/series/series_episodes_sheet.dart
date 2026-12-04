@@ -293,7 +293,9 @@ class _SeriesPageLink extends StatelessWidget {
             widthFactor: 1,
             child: Text(
               label,
-              style: VineTheme.labelLargeFont(color: VineTheme.vineGreen),
+              style: VineTheme.labelLargeFont(
+                color: context.vineColors.accentPositive,
+              ),
             ),
           ),
         ),
@@ -360,7 +362,7 @@ class _EpisodeRow extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: VineTheme.labelLargeFont(
                       color: isPlaying
-                          ? VineTheme.vineGreen
+                          ? colors.accentPositive
                           : colors.secondaryText,
                     ),
                   ),
@@ -464,14 +466,16 @@ class _PlayingLabel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 4,
       children: [
-        const DivineIcon(
+        DivineIcon(
           icon: DivineIconName.play,
           size: 16,
-          color: VineTheme.vineGreen,
+          color: context.vineColors.accentPositive,
         ),
         Text(
           context.l10n.seriesSheetPlaying,
-          style: VineTheme.labelSmallFont(color: VineTheme.vineGreen),
+          style: VineTheme.labelSmallFont(
+            color: context.vineColors.accentPositive,
+          ),
         ),
       ],
     );
@@ -526,7 +530,7 @@ class _RowThumb extends ConsumerWidget {
         decoration: BoxDecoration(
           borderRadius: radius,
           border: isPlaying
-              ? Border.all(color: VineTheme.vineGreen, width: 2)
+              ? Border.all(color: context.vineColors.accentPositive, width: 2)
               : null,
         ),
         child: ClipRRect(

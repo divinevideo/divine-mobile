@@ -92,11 +92,13 @@ void main() {
       int episodes = 3,
       int currentIndex = 1,
       List<VideoEvent>? videos,
+      ThemeData? theme,
     }) async {
       final series = _series(episodes);
       final cubit = SeriesEpisodeStripCubit(
         lastSeenAt: (videoId) =>
-            videoId == 'ep-1-event' ? DateTime.utc(2026, 12) : null,
+            // After the episodes, which come out in November of this year.
+            videoId == 'ep-1-event' ? DateTime(DateTime.now().year, 12) : null,
       );
       addTearDown(cubit.close);
       cubit.playerChanged(
@@ -106,7 +108,7 @@ void main() {
       );
       await tester.pumpWidget(
         testMaterialApp(
-          theme: VineTheme.theme,
+          theme: theme ?? VineTheme.theme,
           home: BlocProvider.value(
             value: cubit,
             child: Builder(
@@ -294,13 +296,16 @@ void main() {
           addTearDown(cubit.close);
           final controller = ScrollController();
           addTearDown(controller.dispose);
+          // The app reads its size from the view, not from a MediaQuery
+          // above it, so the view itself is made short.
+          tester.view.physicalSize = const Size(390, 500);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
 
           await tester.pumpWidget(
             MediaQuery(
-              data: const MediaQueryData(
-                size: Size(390, 500),
-                textScaler: TextScaler.linear(2),
-              ),
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
               child: testMaterialApp(
                 theme: VineTheme.theme,
                 home: BlocProvider.value(
@@ -329,6 +334,17 @@ void main() {
           expect(tester.takeException(), isNull);
         },
       );
+
+      testWidgets('the playing episode in the accent of the light appearance', (
+        tester,
+      ) async {
+        await openSheet(tester, theme: VineTheme.lightTheme);
+
+        expect(
+          tester.widget<Text>(find.text(l10n.seriesSheetPlaying)).style?.color,
+          VineTheme.lightColors.accentPositive,
+        );
+      });
 
       testWidgets('which episode plays and which were watched', (
         tester,
