@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -21,6 +22,17 @@ class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _ActiveRepository extends Notifier<VideosRepository> {
+  _ActiveRepository(this.initial);
+
+  final VideosRepository initial;
+
+  @override
+  VideosRepository build() => initial;
+
+  void replace(VideosRepository repository) => state = repository;
+}
 
 void main() {
   group(NewVideosFeed, () {
@@ -42,12 +54,16 @@ void main() {
       ).thenReturn(false);
     });
 
-    ProviderContainer createContainer({bool overrideAppReady = true}) {
+    ProviderContainer createContainer({
+      bool overrideAppReady = true,
+      Override? repositoryOverride,
+    }) {
       final container = ProviderContainer(
         overrides: [
           ...getStandardTestOverrides(),
           if (overrideAppReady) appReadyProvider.overrideWithValue(true),
-          videosRepositoryProvider.overrideWithValue(videosRepository),
+          repositoryOverride ??
+              videosRepositoryProvider.overrideWithValue(videosRepository),
           videoEventServiceProvider.overrideWithValue(videoEventService),
           contentBlocklistRepositoryProvider.overrideWithValue(
             blocklistRepository,
@@ -756,6 +772,136 @@ void main() {
           ),
         ).called(1);
       });
+
+      test('keeps the loaded feed and cursor when refresh fails', () async {
+        stubNewCreators(
+          first: HomeFeedResult(
+            videos: _videos(1, idPrefix: 'debut'),
+            hasMore: true,
+            paginationCursor: 'p:original',
+          ),
+          next: HomeFeedResult(videos: _videos(1, idPrefix: 'more')),
+        );
+        final container = createContainer();
+        final provider = newVideosFeedProvider(PublicationFeed.newCreators);
+        await container.read(provider.future);
+        when(
+          () => videosRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+          ),
+        ).thenThrow(Exception('offline'));
+
+        await container.read(provider.notifier).refresh();
+
+        final stale = container.read(provider).requireValue;
+        expect(stale.videos.map((video) => video.id), ['debut-0']);
+        expect(stale.error, contains('offline'));
+        await container.read(provider.notifier).loadMore();
+        expect(
+          container.read(provider).requireValue.videos.map((video) => video.id),
+          ['debut-0', 'more-0'],
+        );
+        verify(
+          () => videosRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+            cursor: 'p:original',
+          ),
+        ).called(1);
+      });
+
+      test('still reports an error when retrying an unavailable API', () async {
+        when(
+          () => videosRepository.getNewCreatorVideos(
+            limit: any(named: 'limit'),
+          ),
+        ).thenThrow(Exception('offline'));
+        final container = createContainer();
+        final provider = newVideosFeedProvider(PublicationFeed.newCreators);
+        expect(
+          (await container.read(provider.future)).error,
+          contains('offline'),
+        );
+
+        await container.read(provider.notifier).refresh();
+
+        final failed = container.read(provider).requireValue;
+        expect(failed.error, contains('offline'));
+        expect(failed.isRefreshing, isFalse);
+      });
+
+      test(
+        'starts a new page window when its video repository changes',
+        () async {
+          stubNewCreators(
+            first: HomeFeedResult(
+              videos: _videos(1, idPrefix: 'production'),
+              hasMore: true,
+              paginationCursor: 'p:production',
+            ),
+          );
+          final oldPage = Completer<HomeFeedResult>();
+          final oldPageStarted = Completer<void>();
+          when(
+            () => videosRepository.getNewCreatorVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:production',
+            ),
+          ).thenAnswer((_) {
+            oldPageStarted.complete();
+            return oldPage.future;
+          });
+          final localRepository = _MockVideosRepository();
+          when(
+            () =>
+                localRepository.getNewCreatorVideos(limit: any(named: 'limit')),
+          ).thenAnswer(
+            (_) async => HomeFeedResult(
+              videos: _videos(1, idPrefix: 'local'),
+              hasMore: true,
+              paginationCursor: 'p:local',
+            ),
+          );
+          when(
+            () => localRepository.getNewCreatorVideos(
+              limit: any(named: 'limit'),
+              cursor: 'p:local',
+            ),
+          ).thenAnswer(
+            (_) async =>
+                HomeFeedResult(videos: _videos(1, idPrefix: 'local-more')),
+          );
+          final active = NotifierProvider<_ActiveRepository, VideosRepository>(
+            () => _ActiveRepository(videosRepository),
+          );
+          final container = createContainer(
+            repositoryOverride: videosRepositoryProvider.overrideWith(
+              (ref) => ref.watch(active),
+            ),
+          );
+          final provider = newVideosFeedProvider(PublicationFeed.newCreators);
+          await container.read(provider.future);
+          final pendingPage = container.read(provider.notifier).loadMore();
+          await oldPageStarted.future;
+
+          container.read(active.notifier).replace(localRepository);
+          final fresh = await container.read(provider.future);
+          oldPage.complete(
+            HomeFeedResult(videos: _videos(1, idPrefix: 'stale')),
+          );
+          await pendingPage;
+
+          expect(fresh.videos.map((video) => video.id), ['local-0']);
+          await container.read(provider.notifier).loadMore();
+          expect(
+            container
+                .read(provider)
+                .requireValue
+                .videos
+                .map((video) => video.id),
+            ['local-0', 'local-more-0'],
+          );
+        },
+      );
 
       test('stops instead of refetching page one without a cursor', () async {
         stubNewCreators(

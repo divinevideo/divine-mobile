@@ -39,12 +39,18 @@ class NewVideosFeed extends _$NewVideosFeed {
   int? _nextCursor;
   String? _paginationCursor;
   int _paginationGeneration = 0;
+  VideosRepository? _newCreatorsRepository;
   final _enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
+
+  VideosRepository get _videosRepository =>
+      _newCreatorsRepository ?? ref.read(videosRepositoryProvider);
 
   @override
   Future<VideoFeedState> build(PublicationFeed feed) async {
     _nextCursor = null;
     _paginationCursor = null;
+    _newCreatorsRepository = null;
+    ref.onDispose(() => _paginationGeneration++);
 
     ref.watch(contentFilterVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
@@ -59,7 +65,9 @@ class NewVideosFeed extends _$NewVideosFeed {
     );
 
     if (!isAppReady) {
-      if (state.hasValue && state.value != null) {
+      if (feed == PublicationFeed.latest &&
+          state.hasValue &&
+          state.value != null) {
         final existing = state.value!;
         if (existing.videos.isNotEmpty) {
           return existing.copyWith(videos: _filterVideos(existing.videos));
@@ -68,18 +76,22 @@ class NewVideosFeed extends _$NewVideosFeed {
       return const VideoFeedState(videos: [], hasMoreContent: true);
     }
 
+    // New Diviners cursors belong to the repository that issued them.
+    // Replacing its API client starts a fresh window.
+    if (feed == PublicationFeed.newCreators) {
+      _newCreatorsRepository = ref.watch(videosRepositoryProvider);
+    }
     return _loadFirstPage();
   }
 
-  Future<VideoFeedState> _loadFirstPage({
-    bool bypassRepositoryCache = false,
-  }) async {
+  Future<VideoFeedState> _loadFirstPage({bool isRefresh = false}) async {
+    final generation = _paginationGeneration;
     try {
-      final videosRepository = ref.read(videosRepositoryProvider);
+      final videosRepository = _videosRepository;
       final page = switch (feed) {
         PublicationFeed.latest => await videosRepository.getNewVideos(
           limit: AppConstants.paginationBatchSize,
-          skipCache: bypassRepositoryCache,
+          skipCache: isRefresh,
         ),
         PublicationFeed.newCreators =>
           await videosRepository.getNewCreatorVideos(
@@ -88,11 +100,10 @@ class NewVideosFeed extends _$NewVideosFeed {
       };
       final videos = page.videos;
 
-      if (!ref.mounted) {
+      if (!ref.mounted || generation != _paginationGeneration) {
         return const VideoFeedState(videos: [], hasMoreContent: true);
       }
 
-      _paginationGeneration++;
       _nextCursor = getOldestTimestamp(videos);
       _paginationCursor = page.paginationCursor;
 
@@ -131,6 +142,7 @@ class NewVideosFeed extends _$NewVideosFeed {
         name: 'NewVideosFeedProvider',
         category: LogCategory.video,
       );
+      if (isRefresh) rethrow;
       return VideoFeedState(
         videos: const [],
         hasMoreContent: false,
@@ -141,9 +153,11 @@ class NewVideosFeed extends _$NewVideosFeed {
 
   /// Load more videos for pagination.
   Future<void> loadMore() async {
+    final paginationGeneration = _paginationGeneration;
     final currentState = await future;
 
-    if (!ref.mounted || currentState.isLoadingMore) return;
+    if (!ref.mounted || paginationGeneration != _paginationGeneration) return;
+    if (currentState.isLoadingMore || currentState.isRefreshing) return;
     if (!currentState.hasMoreContent) return;
 
     // New pages only by the server's cursor. Without one, asking again would
@@ -154,11 +168,10 @@ class NewVideosFeed extends _$NewVideosFeed {
       return;
     }
 
-    final paginationGeneration = _paginationGeneration;
     state = AsyncData(currentState.copyWith(isLoadingMore: true));
 
     try {
-      final videosRepository = ref.read(videosRepositoryProvider);
+      final videosRepository = _videosRepository;
       while (true) {
         final requestedUntil = _nextCursor;
         final requestedCursor = _paginationCursor;
@@ -229,22 +242,25 @@ class NewVideosFeed extends _$NewVideosFeed {
     }
   }
 
-  /// Refresh the feed by resetting cursor and rebuilding.
+  /// Rebuild the feed and replace its pagination window on success.
   Future<void> refresh() async {
+    if (state.isLoading) return;
+
     Log.info(
       'NewVideosFeed: Refreshing',
       name: 'NewVideosFeedProvider',
       category: LogCategory.video,
     );
 
-    _nextCursor = null;
-    _paginationCursor = null;
+    // Supersede pending pages, preserving the last good cursor on failure.
+    final generation = ++_paginationGeneration;
 
     await staleWhileRevalidate(
-      getCurrentState: () => state,
-      isMounted: () => ref.mounted,
+      getCurrentState: () =>
+          state.whenData((feed) => feed.copyWith(isLoadingMore: false)),
+      isMounted: () => ref.mounted && generation == _paginationGeneration,
       setState: (s) => state = s,
-      fetchFresh: () => _loadFirstPage(bypassRepositoryCache: true),
+      fetchFresh: () => _loadFirstPage(isRefresh: true),
     );
   }
 
@@ -265,13 +281,18 @@ class NewVideosFeed extends _$NewVideosFeed {
   void _scheduleEnrichment(List<VideoEvent> videos) {
     if (videos.isEmpty) return;
 
+    final generation = _paginationGeneration;
     enrichVideosInBackground(
       videos,
       nostrService: ref.read(nostrServiceProvider),
       callerName: 'NewVideosFeedProvider',
       attemptTracker: _enrichmentAttemptTracker,
       onEnriched: (enrichedVideos) {
-        if (!ref.mounted || !state.hasValue) return;
+        if (!ref.mounted ||
+            generation != _paginationGeneration ||
+            !state.hasValue) {
+          return;
+        }
 
         final currentState = state.value;
         if (currentState == null || currentState.videos.isEmpty) return;
