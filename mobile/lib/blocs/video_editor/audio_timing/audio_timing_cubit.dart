@@ -370,8 +370,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   static Duration _duration(double seconds) =>
       Duration(microseconds: (seconds * 1e6).round());
 
-  /// Called when playback completes — restarts from the beginning
-  /// to implement manual looping.
+  /// Called when playback completes: restarts a player that stopped at the
+  /// clip's end even though it loops ([AudioClipPlayer.setLooping]).
   Future<void> _onPlaybackCompleted() async {
     await _clipPlayer.seek(Duration.zero);
     await _clipPlayer.play();
