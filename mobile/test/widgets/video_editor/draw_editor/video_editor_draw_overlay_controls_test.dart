@@ -486,46 +486,42 @@ void main() {
         expect(frameBar.center.dx, 200);
       });
 
-      testWidgets('keeps the settings clear of the next frame arrow on a '
-          'narrow preview', (tester) async {
-        when(
-          () => mockBloc.state,
-        ).thenReturn(const VideoEditorDrawState(frameMode: true));
-        final errors = await pumpCollectingErrors(
+      for (final (width, textScale) in [
+        (225.0, 1.0),
+        (265.0, 3.0),
+        (210.0, 3.0),
+      ]) {
+        testWidgets('keeps the settings and both full-size frame arrows apart '
+            'on a ${width.round()} wide preview at ${textScale}x text', (
           tester,
-          buildWidget(width: 225),
-        );
+        ) async {
+          when(
+            () => mockBloc.state,
+          ).thenReturn(const VideoEditorDrawState(frameMode: true));
+          final errors = await pumpCollectingErrors(
+            tester,
+            buildWidget(
+              width: width,
+              textScaler: TextScaler.linear(textScale),
+            ),
+          );
 
-        final settings = tester.getRect(
-          find.byType(VideoEditorDrawFrameSettingsButton),
-        );
-        final next = tester.getRect(nextArrow());
-        expect(tester.getRect(previousArrow()).left, greaterThanOrEqualTo(0));
-        expect(next.right, lessThanOrEqualTo(settings.left));
-        expect(next.width, greaterThanOrEqualTo(48));
-        expect(next.height, greaterThanOrEqualTo(48));
-        expect(errorsFromFrameBar(errors), isEmpty);
-      });
-
-      testWidgets('keeps the next frame arrow on a narrow preview at a large '
-          'text size', (tester) async {
-        when(
-          () => mockBloc.state,
-        ).thenReturn(const VideoEditorDrawState(frameMode: true));
-        final errors = await pumpCollectingErrors(
-          tester,
-          buildWidget(width: 265, textScaler: const TextScaler.linear(3)),
-        );
-
-        final settings = tester.getRect(
-          find.byType(VideoEditorDrawFrameSettingsButton),
-        );
-        final next = tester.getRect(nextArrow());
-        expect(next.right, lessThanOrEqualTo(settings.left));
-        expect(next.width, greaterThanOrEqualTo(48));
-        expect(next.height, greaterThanOrEqualTo(48));
-        expect(errorsFromFrameBar(errors), isEmpty);
-      });
+          final settings = tester.getRect(
+            find.byType(VideoEditorDrawFrameSettingsButton),
+          );
+          final previous = tester.getRect(previousArrow());
+          final next = tester.getRect(nextArrow());
+          for (final arrow in [previous, next]) {
+            expect(arrow.width, greaterThanOrEqualTo(48));
+            expect(arrow.height, greaterThanOrEqualTo(48));
+            expect(arrow.overlaps(settings), isFalse);
+          }
+          expect(previous.left, greaterThanOrEqualTo(0));
+          expect(next.right, lessThanOrEqualTo(width));
+          expect(settings.right, lessThanOrEqualTo(width));
+          expect(errorsFromFrameBar(errors), isEmpty);
+        });
+      }
 
       testWidgets('keeps the brush size slider clear of the bottom bar', (
         tester,

@@ -72,12 +72,11 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
   }
 }
 
-/// The frame bar beside the animation settings button, in one row so a narrow
-/// preview squeezes the frame bar's counter instead of stacking the gear over
-/// its next arrow.
+/// The frame bar, centered, with the animation settings button at its right.
 ///
-/// Where there is room, a leading slot as wide as the gear keeps the bar
-/// centered; a narrow preview gives that room to the bar instead.
+/// A preview too narrow for the bar between two gear-wide slots puts the gear
+/// on its own line above, so the gear never covers the next arrow and the
+/// arrows keep their full tap targets; only the bar's counter shrinks.
 class _FrameControlsRow extends StatelessWidget {
   const _FrameControlsRow();
 
@@ -89,18 +88,29 @@ class _FrameControlsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final centered =
+        final fitsInOneRow =
             constraints.maxWidth - 2 * (_settingsButtonWidth + _spacing) >=
             VideoEditorDrawFrameBar.preferredMinWidth;
-        return Row(
+        if (!fitsInOneRow) {
+          return const Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .end,
+            spacing: _spacing,
+            children: [
+              VideoEditorDrawFrameSettingsButton(),
+              Center(heightFactor: 1, child: VideoEditorDrawFrameBar()),
+            ],
+          );
+        }
+        return const Row(
           spacing: _spacing,
           crossAxisAlignment: .end,
           children: [
-            if (centered) const SizedBox(width: _settingsButtonWidth),
-            const Expanded(
+            SizedBox(width: _settingsButtonWidth),
+            Expanded(
               child: Center(heightFactor: 1, child: VideoEditorDrawFrameBar()),
             ),
-            const VideoEditorDrawFrameSettingsButton(),
+            VideoEditorDrawFrameSettingsButton(),
           ],
         );
       },
