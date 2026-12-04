@@ -196,6 +196,9 @@ class DetachedClipRenderPass {
         audioEnergies: audioEnergies,
       ),
       imageBytesWithCropping: true,
+      // On the editor's grid, as the main export: the layers above the
+      // detached clips include drawings shown for a single frame.
+      constantFrameRate: VideoEditorConstants.editorFps,
       qualityConfig: VideoQualityConfig.custom(
         bitrate: VideoEditorConstants.quality.bitrate,
         resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
