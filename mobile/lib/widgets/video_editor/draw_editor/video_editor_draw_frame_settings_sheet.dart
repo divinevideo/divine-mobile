@@ -292,9 +292,11 @@ class _OptionSegment extends StatelessWidget {
         enabled: onTap != null,
         selected: selected,
         label: semanticLabel,
-        child: GestureDetector(
+        // An InkWell rather than a bare tap handler, so a keyboard can focus
+        // and pick the option too.
+        child: InkWell(
           onTap: onTap,
-          behavior: HitTestBehavior.opaque,
+          borderRadius: BorderRadius.circular(10),
           child: Container(
             constraints: const BoxConstraints(minHeight: _minTapTarget),
             alignment: Alignment.center,

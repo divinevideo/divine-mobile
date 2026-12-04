@@ -3,6 +3,7 @@
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -161,6 +162,22 @@ void main() {
         await tapIcon(tester, DivineIconName.check);
 
         expect(drawBloc.state.frameLength, DrawFrameLength.toEnd);
+      });
+
+      testWidgets('picks a frame option with the keyboard', (tester) async {
+        await openSheet(tester);
+
+        await tester.tap(find.text(l10n.videoEditorDrawFrameModeLabel));
+        await tester.pumpAndSettle();
+        Focus.of(
+          tester.element(find.text(l10n.videoEditorStopMotionFramesCount(1))),
+        ).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        await tapIcon(tester, DivineIconName.check);
+
+        expect(drawBloc.state.frameLength, DrawFrameLength.one);
       });
 
       testWidgets('changes nothing when cancelled', (tester) async {
