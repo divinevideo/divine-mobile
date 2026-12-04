@@ -402,18 +402,32 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
         return ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
       }
       if (feedState.status == ProfileFeedStatus.failure) {
-        return ProfileVideosLoadFailed(
-          isOwnProfile: isOwnProfile,
-          scrollViewKey: _scrollViewKey,
+        return Column(
+          children: [
+            ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+            Expanded(
+              child: ProfileVideosLoadFailed(
+                isOwnProfile: isOwnProfile,
+                scrollViewKey: _scrollViewKey,
+              ),
+            ),
+          ],
         );
       }
       if (!isOwnProfile || feedState.unavailablePinnedCoordinates.isEmpty) {
-        return ProfileTabEmptyState(
-          scrollViewKey: _scrollViewKey,
-          title: context.l10n.profileNoVideosTitle,
-          subtitle: isOwnProfile
-              ? context.l10n.profileNoVideosOwnSubtitle
-              : context.l10n.profileNoVideosOtherSubtitle,
+        return Column(
+          children: [
+            ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+            Expanded(
+              child: ProfileTabEmptyState(
+                scrollViewKey: _scrollViewKey,
+                title: context.l10n.profileNoVideosTitle,
+                subtitle: isOwnProfile
+                    ? context.l10n.profileNoVideosOwnSubtitle
+                    : context.l10n.profileNoVideosOtherSubtitle,
+              ),
+            ),
+          ],
         );
       }
     }

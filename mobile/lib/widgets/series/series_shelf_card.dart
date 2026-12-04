@@ -20,6 +20,7 @@ class SeriesShelfCard extends StatelessWidget {
     required this.episodeCountLabel,
     this.imageUrl,
     this.firstEpisode,
+    this.hideFirstEpisodeThumbnail = false,
     this.progress,
     this.onTap,
     super.key,
@@ -49,6 +50,10 @@ class SeriesShelfCard extends StatelessWidget {
   /// [imageUrl]; with neither, the cover is a plain placeholder.
   final VideoEvent? firstEpisode;
 
+  /// Whether [firstEpisode]'s thumbnail must be withheld behind a content
+  /// warning.
+  final bool hideFirstEpisodeThumbnail;
+
   /// How far along the series the viewer is, from 0 to 1, or null to leave
   /// the progress bar out.
   final double? progress;
@@ -60,56 +65,77 @@ class SeriesShelfCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final progress = this.progress;
+    final onTap = this.onTap;
     return Semantics(
       button: true,
       label: '$title, $meta',
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            AspectRatio(
-              aspectRatio: coverAspectRatio,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _Cover(imageUrl: imageUrl, firstEpisode: firstEpisode),
-                    PositionedDirectional(
-                      start: 6,
-                      bottom: 10,
-                      child: _EpisodeCountBadge(label: episodeCountLabel),
-                    ),
-                    if (progress != null)
-                      PositionedDirectional(
-                        start: 0,
-                        end: 0,
-                        bottom: 0,
-                        child: _ProgressBar(filled: progress),
+      child: FocusableActionDetector(
+        enabled: onTap != null,
+        mouseCursor: onTap != null
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
+        actions: onTap == null
+            ? null
+            : <Type, Action<Intent>>{
+                ActivateIntent: CallbackAction<ActivateIntent>(
+                  onInvoke: (_) {
+                    onTap();
+                    return null;
+                  },
+                ),
+              },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              AspectRatio(
+                aspectRatio: coverAspectRatio,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _Cover(
+                        imageUrl: imageUrl,
+                        firstEpisode: firstEpisode,
+                        hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
                       ),
-                  ],
+                      PositionedDirectional(
+                        start: 6,
+                        bottom: 10,
+                        child: _EpisodeCountBadge(label: episodeCountLabel),
+                      ),
+                      if (progress != null)
+                        PositionedDirectional(
+                          start: 0,
+                          end: 0,
+                          bottom: 0,
+                          child: _ProgressBar(filled: progress),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: VineTheme.titleSmallFont(color: colors.onSurface),
-            ),
-            Text(
-              meta,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
-            ),
-          ],
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VineTheme.titleSmallFont(color: colors.onSurface),
+              ),
+              Text(
+                meta,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -117,15 +143,24 @@ class SeriesShelfCard extends StatelessWidget {
 }
 
 class _Cover extends StatelessWidget {
-  const _Cover({required this.imageUrl, required this.firstEpisode});
+  const _Cover({
+    required this.imageUrl,
+    required this.firstEpisode,
+    required this.hideFirstEpisodeThumbnail,
+  });
 
   final String? imageUrl;
   final VideoEvent? firstEpisode;
+  final bool hideFirstEpisodeThumbnail;
 
   @override
   Widget build(BuildContext context) {
     final firstEpisode = this.firstEpisode;
-    final placeholder = firstEpisode == null
+    final withholdFallback =
+        firstEpisode == null ||
+        hideFirstEpisodeThumbnail ||
+        firstEpisode.warnLabels.isNotEmpty;
+    final placeholder = withholdFallback
         ? ColoredBox(color: context.vineColors.surfaceContainer)
         // Its thumbnail, or its blurhash while there is none.
         : VideoThumbnailWidget(video: firstEpisode);

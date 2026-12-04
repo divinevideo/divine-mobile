@@ -63,7 +63,7 @@ void main() {
     ).thenAnswer((_) async => series);
 
     void answerEpisodes(List<VideoEvent> episodes) => when(
-      () => videosRepository.getVideosForList(any()),
+      () => videosRepository.getVideosForList(any(), includeFeedShape: false),
     ).thenAnswer((_) async => episodes);
 
     setUp(() {
@@ -131,7 +131,7 @@ void main() {
             () => videosRepository.getVideosForList([
               ...story.seriesEpisodes,
               ...diary.seriesEpisodes,
-            ]),
+            ], includeFeedShape: false),
           ).called(1);
         },
       );
@@ -146,7 +146,10 @@ void main() {
           SeriesShelfState(status: SeriesShelfStatus.loaded),
         ],
         verify: (_) => verifyNever(
-          () => videosRepository.getVideosForList(any()),
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: any(named: 'includeFeedShape'),
+          ),
         ),
       );
 
@@ -169,7 +172,10 @@ void main() {
         setUp: () {
           answerSeries([story]);
           when(
-            () => videosRepository.getVideosForList(any()),
+            () => videosRepository.getVideosForList(
+              any(),
+              includeFeedShape: false,
+            ),
           ).thenThrow(Exception('offline'));
         },
         build: buildCubit,
@@ -217,7 +223,10 @@ void main() {
           SeriesShelfState(status: SeriesShelfStatus.loading),
         ],
         verify: (_) => verifyNever(
-          () => videosRepository.getVideosForList(any()),
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: any(named: 'includeFeedShape'),
+          ),
         ),
       );
     });

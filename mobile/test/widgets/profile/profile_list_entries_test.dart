@@ -103,14 +103,21 @@ void main() {
         expect(merged.map(_idOf), ['video:plain', 'video:story']);
       });
 
-      test('leaves out the video lists marked as a series', () {
+      test('leaves out public series while keeping private series', () {
+        final privateSeries = _video('draft-story', at, series: true).copyWith(
+          isPublic: false,
+        );
         final merged = mergeProfileLists(
-          videoLists: videoLists,
+          videoLists: [...videoLists, privateSeries],
           peopleLists: [_people('p', at)],
           leaveOutSeries: true,
         );
 
-        expect(merged.map(_idOf), ['video:plain', 'people:p']);
+        expect(merged.map(_idOf), [
+          'video:plain',
+          'video:draft-story',
+          'people:p',
+        ]);
       });
     });
   });

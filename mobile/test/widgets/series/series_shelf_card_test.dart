@@ -2,6 +2,7 @@
 // ABOUTME: count badge, the progress bar and what a screen reader announces.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
@@ -29,6 +30,7 @@ void main() {
       VoidCallback? onTap,
       String? imageUrl,
       VideoEvent? firstEpisode,
+      bool hideFirstEpisodeThumbnail = false,
     }) => MaterialApp(
       theme: VineTheme.theme,
       localizationsDelegates: appLocalizationsDelegates,
@@ -45,6 +47,7 @@ void main() {
               onTap: onTap,
               imageUrl: imageUrl,
               firstEpisode: firstEpisode,
+              hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
             ),
           ),
         ),
@@ -112,6 +115,29 @@ void main() {
         );
       });
 
+      testWidgets('withholds fallback art when the first episode is warned', (
+        tester,
+      ) async {
+        final warnedEpisode = _firstEpisode.copyWith(
+          warnLabels: const ['nudity'],
+        );
+        await tester.pumpWidget(buildSubject(firstEpisode: warnedEpisode));
+
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
+      testWidgets('withholds fallback art when hideFirstEpisodeThumbnail is '
+          'set', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            firstEpisode: _firstEpisode,
+            hideFirstEpisodeThumbnail: true,
+          ),
+        );
+
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+      });
+
       testWidgets('a plain placeholder before the episodes are read', (
         tester,
       ) async {
@@ -138,6 +164,20 @@ void main() {
         await tester.pumpWidget(buildSubject(onTap: () => taps++));
 
         await tester.tap(find.byType(SeriesShelfCard));
+
+        expect(taps, equals(1));
+      });
+
+      testWidgets('calls onTap when focused and activated with keyboard', (
+        tester,
+      ) async {
+        var taps = 0;
+        await tester.pumpWidget(buildSubject(onTap: () => taps++));
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
 
         expect(taps, equals(1));
       });

@@ -72,7 +72,7 @@ void main() {
         () => seenVideos.lastSeenAt(any()),
       ).thenAnswer((invocation) => lastSeen[invocation.positionalArguments[0]]);
       when(
-        () => videosRepository.getVideosForList(any()),
+        () => videosRepository.getVideosForList(any(), includeFeedShape: false),
       ).thenAnswer((_) async => const []);
       when(
         () => goRouter.push<void>(any(), extra: any(named: 'extra')),
@@ -152,9 +152,10 @@ void main() {
         tester,
       ) async {
         answerSeries([_series('story', 3)]);
-        when(() => videosRepository.getVideosForList(any())).thenAnswer(
-          (_) async => [_episode('story-1'), _episode('story-2')],
-        );
+        when(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
         lastSeen = {'story-2-event': DateTime.utc(2026, 12)};
 
         await pumpShelf(tester);
@@ -177,13 +178,24 @@ void main() {
     });
 
     group('navigation', () {
-      testWidgets('"See all" opens every series by the creator', (
-        tester,
-      ) async {
-        answerSeries([for (var i = 0; i < 4; i++) _series('s$i', 2)]);
+      testWidgets('"See all" opens every series by the creator and refreshes '
+          'progress on return', (tester) async {
+        answerSeries([
+          _series('story', 3),
+          for (var i = 1; i < 4; i++) _series('s$i', 2),
+        ]);
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+          ),
+        ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
         await pumpShelf(tester);
+        expect(find.text(l10n.seriesSheetEpisodeCount(3, '3')), findsOneWidget);
 
+        lastSeen = {'story-2-event': DateTime.utc(2026, 12)};
         await tester.tap(find.text(l10n.seriesShelfSeeAll));
+        await tester.pump();
 
         verify(
           () => goRouter.push<void>(
@@ -191,14 +203,16 @@ void main() {
             extra: any(named: 'extra'),
           ),
         ).called(1);
+        expect(find.text(l10n.seriesShelfProgress('2', '3')), findsOneWidget);
       });
 
       testWidgets('a card opens its series and, on the way back, shows '
           'what the viewer watched meanwhile', (tester) async {
         answerSeries([_series('story', 3)]);
-        when(() => videosRepository.getVideosForList(any())).thenAnswer(
-          (_) async => [_episode('story-1'), _episode('story-2')],
-        );
+        when(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
         await pumpShelf(tester);
         expect(find.text(l10n.seriesSheetEpisodeCount(3, '3')), findsOneWidget);
 

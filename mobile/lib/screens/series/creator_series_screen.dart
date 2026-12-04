@@ -3,9 +3,12 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
@@ -13,7 +16,7 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// Every series the creator with [creatorPubkey] made, with how far the
 /// viewer got in each.
-class CreatorSeriesScreen extends StatelessWidget {
+class CreatorSeriesScreen extends ConsumerWidget {
   /// Creates a [CreatorSeriesScreen].
   const CreatorSeriesScreen({required this.creatorPubkey, super.key});
 
@@ -21,14 +24,26 @@ class CreatorSeriesScreen extends StatelessWidget {
   final String creatorPubkey;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final enabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.seriesPlayer),
+    );
     return Scaffold(
       backgroundColor: context.vineColors.surfaceContainerHigh,
       appBar: const _AppBar(),
-      body: SeriesShelfScope(
-        creatorPubkey: creatorPubkey,
-        child: const CreatorSeriesView(),
-      ),
+      body: enabled
+          ? SeriesShelfScope(
+              creatorPubkey: creatorPubkey,
+              child: const CreatorSeriesView(),
+            )
+          : Center(
+              child: Text(
+                context.l10n.seriesShelfEmpty,
+                style: VineTheme.bodyLargeFont(
+                  color: context.vineColors.onSurfaceVariant,
+                ),
+              ),
+            ),
     );
   }
 }

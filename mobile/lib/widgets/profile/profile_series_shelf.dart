@@ -10,7 +10,9 @@ import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -160,13 +162,17 @@ class _ShelfHeader extends StatelessWidget {
           ),
           if (showSeeAll)
             _SeeAllLink(
-              onTap: () => runDetached(
-                CreatorSeriesRouteData(pubkey: creatorPubkey)
-                    .push<void>(context),
-                'open every series of a creator',
-                logName: 'SeriesShelf',
-                category: LogCategory.ui,
-              ),
+              onTap: () {
+                final cubit = context.read<SeriesShelfCubit>();
+                runDetached(
+                  CreatorSeriesRouteData(pubkey: creatorPubkey)
+                      .push<void>(context)
+                      .then((_) => cubit.refreshProgress()),
+                  'open every series of a creator',
+                  logName: 'SeriesShelf',
+                  category: LogCategory.ui,
+                );
+              },
             ),
         ],
       ),
@@ -188,16 +194,27 @@ class _SeeAllLink extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              label,
-              style: VineTheme.labelLargeFont(color: context.vineColors.link),
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        actions: <Type, Action<Intent>>{
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onTap();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: VineTheme.labelLargeFont(color: context.vineColors.link),
+              ),
             ),
           ),
         ),
@@ -210,7 +227,7 @@ class _SeeAllLink extends StatelessWidget {
 /// back, updates how far the viewer got.
 ///
 /// Reads the nearest [SeriesShelfCubit].
-class SeriesShelfEntryCard extends StatelessWidget {
+class SeriesShelfEntryCard extends ConsumerWidget {
   /// Creates a [SeriesShelfEntryCard].
   const SeriesShelfEntryCard({required this.entry, super.key});
 
@@ -232,11 +249,28 @@ class SeriesShelfEntryCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final format = NumberFormat.decimalPattern(l10n.localeName);
     final total = entry.episodeCount;
     final furthest = entry.furthestWatchedEpisode;
+    final firstEpisode = entry.firstEpisode;
+    final communityWarningsEnabled = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    final communityWarned =
+        firstEpisode != null &&
+        communityWarningsEnabled &&
+        ref
+            .watch(communityContentLabelServiceProvider)
+            .warnLabelsFor(firstEpisode)
+            .isNotEmpty;
+    final filterWarned =
+        firstEpisode != null &&
+        ref
+                .watch(contentFilterServiceProvider)
+                .getPreferenceForLabels(firstEpisode.contentWarningLabels) ==
+            ContentFilterPreference.warn;
     return SeriesShelfCard(
       title: entry.list.name,
       meta: furthest == null
@@ -247,7 +281,11 @@ class SeriesShelfEntryCard extends StatelessWidget {
             ),
       episodeCountLabel: format.format(total),
       imageUrl: entry.list.imageUrl,
-      firstEpisode: entry.firstEpisode,
+      firstEpisode: firstEpisode,
+      hideFirstEpisodeThumbnail:
+          communityWarned ||
+          filterWarned ||
+          (firstEpisode?.warnLabels.isNotEmpty ?? false),
       progress: entry.progress,
       onTap: () => runDetached(
         _open(context),

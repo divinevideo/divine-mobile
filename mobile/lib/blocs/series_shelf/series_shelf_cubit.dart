@@ -64,7 +64,7 @@ class SeriesShelfCubit extends Cubit<SeriesShelfState>
     try {
       episodes = await _videosRepository.getVideosForList([
         for (final list in series) ...list.seriesEpisodes,
-      ]);
+      ], includeFeedShape: false);
     } on Exception catch (error, stackTrace) {
       // The cards stay up with their episode counts.
       addError(error, stackTrace);
