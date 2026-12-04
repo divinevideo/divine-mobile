@@ -1239,6 +1239,138 @@ class NostrClient {
     }
   }
 
+  /// How long [queryEventsHedged] waits for the shared connections before it
+  /// asks over new ones as well.
+  ///
+  /// A new connection to Divine's relay answers in about 0.7 s, while a read
+  /// queued on the shared connection behind the reads a profile's feed opens
+  /// with took 3.6 s on a phone.
+  static const Duration hedgeDelay = Duration(milliseconds: 500);
+
+  /// Reads [filters] on the shared connections and, when they have not
+  /// answered within [hedgeDelay], over new connections as well
+  /// ([queryEventsOnFreshConnections]): the first read that answers is taken
+  /// and the other ends.
+  ///
+  /// Divine's relay answers one connection's requests in order (#9335), so on
+  /// a shared connection a read waits behind whatever was asked before it,
+  /// such as the reads a profile's feed opens with, while a new connection is
+  /// answered at once. The new connections ask every configured relay, even
+  /// one whose shared connection is down. Use this for a read someone is
+  /// waiting to see: it can cost one new connection per relay.
+  ///
+  /// A read answers when every relay it asked did, or when it returned an
+  /// event [isAnswer] accepts. The shared read waits for every relay too
+  /// (`requireAllRelaysSettled`), so one cut short by a dropped socket or a
+  /// relay's `CLOSED` is no answer unless it holds such an event. Each read
+  /// gets [timeout].
+  ///
+  /// The result holds the events of every read that ended by the time one
+  /// answered, each event once even when both reads returned it. `timedOut`
+  /// says neither answered, and `noRelays` that neither could ask a relay.
+  ///
+  /// Throws whatever either read or [isAnswer] throws, which ends the other.
+  Future<({List<Event> events, bool timedOut, bool noRelays})>
+  queryEventsHedged(
+    List<Filter> filters, {
+    bool Function(Event event)? isAnswer,
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    bool answered(({List<Event> events, bool timedOut, bool noRelays}) read) =>
+        (!read.timedOut && !read.noRelays) ||
+        (isAnswer != null && read.events.any(isAnswer));
+
+    final sharedScope = ReadScope();
+    final shared = _inScope(
+      sharedScope,
+      () => queryEventsDetailed(
+        filters,
+        timeout: timeout,
+        requireAllRelaysSettled: true,
+      ),
+    );
+    final events = <Event>[];
+    final seen = <String>{};
+    void collect(List<Event> read) =>
+        events.addAll(read.where((event) => seen.add(event.id)));
+    ({List<Event> events, bool timedOut, bool noRelays})? early;
+    try {
+      early = await shared.timeout(hedgeDelay);
+    } on TimeoutException {
+      // Not answered yet: asked over new connections too, below.
+    }
+    // Outside the try, so a TimeoutException from isAnswer is not taken for
+    // the hedge timer.
+    final sharedEnded = early != null;
+    if (early != null) {
+      if (answered(early)) {
+        return (events: early.events, timedOut: false, noRelays: false);
+      }
+      collect(early.events);
+    }
+
+    final freshScope = ReadScope();
+    final fresh = _inScope(
+      freshScope,
+      () => queryEventsOnFreshConnections(
+        filters,
+        timeout: timeout,
+        requiredRelays: configuredRelays,
+      ),
+    );
+    final reads = [if (!sharedEnded) shared, fresh];
+    final first =
+        Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+    var unanswered = reads.length;
+    var noRelays = true;
+    for (final read in reads) {
+      read
+          .then(
+            (read) {
+              if (first.isCompleted) return;
+              collect(read.events);
+              noRelays = noRelays && read.noRelays;
+              final bool isAnswered;
+              try {
+                isAnswered = answered(read);
+              } on Object catch (error, stackTrace) {
+                first.completeError(error, stackTrace);
+                return;
+              }
+              if (isAnswered) {
+                first.complete((
+                  events: events,
+                  timedOut: false,
+                  noRelays: false,
+                ));
+              } else if (--unanswered == 0) {
+                first.complete((
+                  events: events,
+                  timedOut: true,
+                  noRelays: noRelays,
+                ));
+              }
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              if (!first.isCompleted) first.completeError(error, stackTrace);
+            },
+          )
+          .ignore();
+    }
+    try {
+      return await first.future;
+    } finally {
+      sharedScope.end();
+      freshScope.end();
+    }
+  }
+
+  /// Runs [read] in [scope], which also ends when the caller's scope does.
+  static Future<T> _inScope<T>(ReadScope scope, Future<T> Function() read) {
+    final leaveParent = ReadScope.current?.onEnd(scope.end);
+    return scope.run(read).whenComplete(() => leaveParent?.call());
+  }
+
   /// `CLOSED` categories [queryEventsDetailed] never settles on: `error` and
   /// `other` may be transient, and `auth-required` asks for NIP-42 rather than
   /// answering, so the gate may open moments later once a remote signer

@@ -3,7 +3,6 @@
 
 import 'dart:async';
 
-import 'package:fake_async/fake_async.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -192,7 +191,6 @@ void main() {
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(_rootVideo());
     registerFallbackValue(VideoResponseType.replies);
-    registerFallbackValue(Duration.zero);
   });
 
   setUp(() {
@@ -238,36 +236,26 @@ void main() {
     );
   }
 
+  /// Answers the curation reads: a fetch's and the one a save starts from.
   void curationAnswers(
     List<Event> events, {
     bool timedOut = false,
     bool noRelays = false,
-  }) =>
-      when(
-        () => nostrClient.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
-      ).thenAnswer(
-        (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
-      );
-
-  void freshConnectionsAnswer(
-    List<Event> events, {
-    bool timedOut = false,
-    bool noRelays = false,
   }) {
-    when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
+    final read = (events: events, timedOut: timedOut, noRelays: noRelays);
     when(
-      () => nostrClient.queryEventsOnFreshConnections(
+      () => nostrClient.queryEventsHedged(
         any(),
-        timeout: any(named: 'timeout'),
-        requiredRelays: any(named: 'requiredRelays'),
+        isAnswer: any(named: 'isAnswer'),
       ),
-    ).thenAnswer(
-      (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
-    );
+    ).thenAnswer((_) async => read);
+    when(
+      () => nostrClient.queryEventsDetailed(
+        any(),
+        useCache: any(named: 'useCache'),
+        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+      ),
+    ).thenAnswer((_) async => read);
   }
 
   group(VideoResponsesRepository, () {
@@ -1278,13 +1266,11 @@ void main() {
           curation,
           equals(RepliesCuration(pinnedId: _hex(202), hiddenIds: {_hex(203)})),
         );
-        // Every relay has to answer: a read a dropped socket or a relay's
-        // CLOSED cut short could miss a hide.
         final filter =
             (verify(
-                      () => nostrClient.queryEventsDetailed(
+                      () => nostrClient.queryEventsHedged(
                         captureAny(),
-                        requireAllRelaysSettled: true,
+                        isAnswer: any(named: 'isAnswer'),
                       ),
                     ).captured.single
                     as List<Filter>)
@@ -1310,10 +1296,40 @@ void main() {
           equals(const RepliesCuration()),
         );
       });
-      test('fails when the read timed out and found nothing, also over new '
-          'connections', () async {
+      test("takes a read as answered once it holds this video's "
+          'curation', () async {
+        curationAnswers(const []);
+
+        await repository().fetchCuration(
+          creatorPubkey: _creator,
+          videoAddress: _rootAddress,
+        );
+
+        final isAnswer =
+            verify(
+                  () => nostrClient.queryEventsHedged(
+                    any(),
+                    isAnswer: captureAny(named: 'isAnswer'),
+                  ),
+                ).captured.single
+                as bool Function(Event);
+        expect(isAnswer(_curationEvent(createdAt: 1000)), isTrue);
+        // Neither the hidden accounts, nor someone else's curation, nor an
+        // unsigned one say what the creator pinned and hid.
+        expect(
+          isAnswer(_hiddenAuthorsEvent(createdAt: 1000, authors: [_hex(301)])),
+          isFalse,
+        );
+        expect(
+          isAnswer(_curationEvent(createdAt: 1000, pubkey: _viewer)),
+          isFalse,
+        );
+        expect(isAnswer(_ineligibleCuration('signature', 1000)), isFalse);
+      });
+
+      test('fails when no read was answered and none found the '
+          'curation', () async {
         curationAnswers(const [], timedOut: true);
-        freshConnectionsAnswer(const [], timedOut: true);
 
         // Read as "nothing curated", the creator's next pin would publish a
         // curation without the replies they hid.
@@ -1322,256 +1338,21 @@ void main() {
             creatorPubkey: _creator,
             videoAddress: _rootAddress,
           ),
-          throwsA(isA<RepliesCurationUnavailableException>()),
-        );
-        verify(
-          () => nostrClient.queryEventsOnFreshConnections(
-            any(),
-            timeout: any(named: 'timeout'),
-            requiredRelays: any(named: 'requiredRelays'),
-          ),
-        ).called(1);
-      });
-
-      test('asks again over new connections when the shared one timed out '
-          'with nothing', () async {
-        // Divine's relay answers the shared connection's requests in order,
-        // so behind a profile's long replay this read times out.
-        curationAnswers(const [], timedOut: true);
-        freshConnectionsAnswer([
-          _curationEvent(
-            createdAt: 1000,
-            tags: [
-              ['e', _hex(201), '', 'hidden'],
-            ],
-          ),
-        ]);
-
-        expect(
-          await repository().fetchCuration(
-            creatorPubkey: _creator,
-            videoAddress: _rootAddress,
-          ),
-          equals(RepliesCuration(hiddenIds: {_hex(201)})),
-        );
-        final captured = verify(
-          () => nostrClient.queryEventsOnFreshConnections(
-            captureAny(),
-            timeout: any(named: 'timeout'),
-            requiredRelays: captureAny(named: 'requiredRelays'),
-          ),
-        ).captured;
-        final filter = (captured.first as List<Filter>).single;
-        expect(filter.authors, equals([_creator]));
-        expect(
-          filter.d,
-          equals([
-            'divine:replies:$_rootAddress',
-            'divine:hidden-commenters',
-          ]),
-        );
-        // Asked even while its shared connection is reconnecting.
-        expect(captured.last, equals([_relay]));
-      });
-
-      group('while the shared connections have not answered', () {
-        late Completer<_Read> shared;
-        late ReadScope sharedScope;
-
-        setUp(() {
-          // The shared read answers when the test says, or, once its scope
-          // ends, as its deadline would. Made in the read, so it completes in
-          // the test's fake time.
-          when(
-            () => nostrClient.queryEventsDetailed(
-              any(),
-              useCache: any(named: 'useCache'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          throwsA(
+            isA<RepliesCurationUnavailableException>().having(
+              (e) => e.toString(),
+              'toString',
+              equals(
+                'RepliesCurationUnavailableException: The relays did not '
+                'answer',
+              ),
             ),
-          ).thenAnswer((_) {
-            shared = Completer();
-            sharedScope = ReadScope.current!
-              ..onEnd(() {
-                if (!shared.isCompleted) {
-                  shared.complete(
-                    (events: const <Event>[], timedOut: true, noRelays: false),
-                  );
-                }
-              });
-            return shared.future;
-          });
-        });
-
-        test('asks over new connections too once the hedge delay passed, and '
-            'ends the shared read when they answer first', () {
-          fakeAsync((async) {
-            freshConnectionsAnswer([
-              _curationEvent(
-                createdAt: 1000,
-                tags: [
-                  ['e', _hex(201), '', 'hidden'],
-                ],
-              ),
-            ]);
-            RepliesCuration? curation;
-            unawaited(
-              repository()
-                  .fetchCuration(
-                    creatorPubkey: _creator,
-                    videoAddress: _rootAddress,
-                  )
-                  .then((value) => curation = value),
-            );
-
-            async.elapse(
-              VideoResponsesRepository.curationHedgeDelay -
-                  const Duration(milliseconds: 1),
-            );
-            verifyNever(
-              () => nostrClient.queryEventsOnFreshConnections(
-                any(),
-                timeout: any(named: 'timeout'),
-                requiredRelays: any(named: 'requiredRelays'),
-              ),
-            );
-            async.elapse(const Duration(milliseconds: 1));
-
-            expect(curation, equals(RepliesCuration(hiddenIds: {_hex(201)})));
-            // Its request no longer holds up the shared connection.
-            expect(sharedScope.isEnded, isTrue);
-          });
-        });
-
-        test('takes the shared answer when it comes first, and closes the new '
-            'connections', () {
-          fakeAsync((async) {
-            when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
-            late ReadScope freshScope;
-            when(
-              () => nostrClient.queryEventsOnFreshConnections(
-                any(),
-                timeout: any(named: 'timeout'),
-                requiredRelays: any(named: 'requiredRelays'),
-              ),
-            ).thenAnswer((_) {
-              freshScope = ReadScope.current!;
-              return Completer<_Read>().future;
-            });
-            RepliesCuration? curation;
-            unawaited(
-              repository()
-                  .fetchCuration(
-                    creatorPubkey: _creator,
-                    videoAddress: _rootAddress,
-                  )
-                  .then((value) => curation = value),
-            );
-
-            async.elapse(VideoResponsesRepository.curationHedgeDelay);
-            shared.complete((
-              events: [
-                _curationEvent(
-                  createdAt: 1000,
-                  tags: [
-                    ['e', _hex(202), '', 'hidden'],
-                  ],
-                ),
-              ],
-              timedOut: false,
-              noRelays: false,
-            ));
-            async.flushMicrotasks();
-
-            expect(curation, equals(RepliesCuration(hiddenIds: {_hex(202)})));
-            expect(freshScope.isEnded, isTrue);
-          });
-        });
-
-        test('fails with what the new connections threw, and ends the shared '
-            'read', () {
-          fakeAsync((async) {
-            when(() => nostrClient.configuredRelays).thenReturn(const [_relay]);
-            when(
-              () => nostrClient.queryEventsOnFreshConnections(
-                any(),
-                timeout: any(named: 'timeout'),
-                requiredRelays: any(named: 'requiredRelays'),
-              ),
-            ).thenAnswer((_) async => throw StateError('closing'));
-            Object? error;
-            unawaited(
-              repository()
-                  .fetchCuration(
-                    creatorPubkey: _creator,
-                    videoAddress: _rootAddress,
-                  )
-                  .then<void>((_) {}, onError: (Object e) => error = e),
-            );
-
-            async.elapse(VideoResponsesRepository.curationHedgeDelay);
-
-            expect(error, isA<StateError>());
-            expect(sharedScope.isEnded, isTrue);
-          });
-        });
-
-        test(
-          'waits for the shared answer when the new connections time out',
-          () {
-            fakeAsync((async) {
-              freshConnectionsAnswer(const [], timedOut: true);
-              RepliesCuration? curation;
-              unawaited(
-                repository()
-                    .fetchCuration(
-                      creatorPubkey: _creator,
-                      videoAddress: _rootAddress,
-                    )
-                    .then((value) => curation = value),
-              );
-
-              async.elapse(VideoResponsesRepository.curationHedgeDelay);
-              expect(curation, isNull);
-              shared.complete((
-                events: const <Event>[],
-                timedOut: false,
-                noRelays: false,
-              ));
-              async.flushMicrotasks();
-
-              expect(curation, equals(const RepliesCuration()));
-            });
-          },
+          ),
         );
       });
-
-      test(
-        'asks over new connections when no relay took the shared read',
-        () async {
-          // Their shared connections may all be reconnecting.
-          curationAnswers(const [], noRelays: true);
-          freshConnectionsAnswer([
-            _curationEvent(
-              createdAt: 1000,
-              tags: [
-                ['e', _hex(201), '', 'hidden'],
-              ],
-            ),
-          ]);
-
-          expect(
-            await repository().fetchCuration(
-              creatorPubkey: _creator,
-              videoAddress: _rootAddress,
-            ),
-            equals(RepliesCuration(hiddenIds: {_hex(201)})),
-          );
-        },
-      );
 
       test('fails when no relay could be asked', () async {
         curationAnswers(const [], noRelays: true);
-        freshConnectionsAnswer(const [], noRelays: true);
 
         await expectLater(
           repository().fetchCuration(
@@ -1606,13 +1387,6 @@ void main() {
             videoAddress: _rootAddress,
           ),
           equals(RepliesCuration(hiddenIds: {_hex(201)})),
-        );
-        verifyNever(
-          () => nostrClient.queryEventsOnFreshConnections(
-            any(),
-            timeout: any(named: 'timeout'),
-            requiredRelays: any(named: 'requiredRelays'),
-          ),
         );
       });
 
@@ -1675,7 +1449,6 @@ void main() {
         curationAnswers([
           _hiddenAuthorsEvent(createdAt: 1000, authors: [_hex(301)]),
         ], timedOut: true);
-        freshConnectionsAnswer(const [], timedOut: true);
 
         // Read as "nothing curated", the video's hidden replies would show.
         await expectLater(
@@ -3348,5 +3121,3 @@ void main() {
     });
   });
 }
-
-typedef _Read = ({List<Event> events, bool timedOut, bool noRelays});
