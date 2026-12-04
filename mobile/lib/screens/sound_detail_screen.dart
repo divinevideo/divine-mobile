@@ -634,6 +634,7 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
     final colors = context.vineColors;
     final l10n = context.l10n;
     final hasCreditDetails = _license != null || isEdited || _sourceUrl != null;
+    const creditTapTarget = BoxConstraints(minHeight: kMinInteractiveDimension);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, kListHeroBottomPadding),
       child: Column(
@@ -648,12 +649,15 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
             ),
           ),
           if (profileCreditPubkey != null)
-            ListAuthorByline(
-              authorPubkey: profileCreditPubkey,
-              name: _artistName,
-              bylineFor: l10n.soundCreatorBy,
-              semanticsIdentifier: _soundDetailCreatorAttributionIdentifier,
-              onTap: () => context.pushOtherProfile(profileCreditPubkey),
+            ConstrainedBox(
+              constraints: creditTapTarget,
+              child: ListAuthorByline(
+                authorPubkey: profileCreditPubkey,
+                name: _artistName,
+                bylineFor: l10n.soundCreatorBy,
+                semanticsIdentifier: _soundDetailCreatorAttributionIdentifier,
+                onTap: () => context.pushOtherProfile(profileCreditPubkey),
+              ),
             )
           else if (_artistName case final artistName?)
             Text(
@@ -661,11 +665,14 @@ class _SoundHeroState extends ConsumerState<_SoundHero> {
               style: VineTheme.labelLargeFont(color: colors.secondaryText),
             ),
           if (showsSeparatePublisher)
-            ListAuthorByline(
-              authorPubkey: sound.pubkey,
-              bylineFor: l10n.soundSharedBy,
-              semanticsIdentifier: _soundDetailPublisherAttributionIdentifier,
-              onTap: () => context.pushOtherProfile(sound.pubkey),
+            ConstrainedBox(
+              constraints: creditTapTarget,
+              child: ListAuthorByline(
+                authorPubkey: sound.pubkey,
+                bylineFor: l10n.soundSharedBy,
+                semanticsIdentifier: _soundDetailPublisherAttributionIdentifier,
+                onTap: () => context.pushOtherProfile(sound.pubkey),
+              ),
             ),
           if (_metadataText(l10n) case final metadata when metadata.isNotEmpty)
             Text(

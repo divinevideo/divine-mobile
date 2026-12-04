@@ -836,7 +836,7 @@ void main() {
         expect(find.text('Shared by Publisher Pat'), findsOneWidget);
       });
 
-      testWidgets('uses distinct semantics for creator and publisher credits', (
+      testWidgets('gives creator and publisher credits separate tap targets', (
         tester,
       ) async {
         const creatorPubkey =
@@ -878,14 +878,13 @@ void main() {
 
         expect(find.text('By Alice Beats'), findsOneWidget);
         expect(find.text('Shared by Publisher Pat'), findsOneWidget);
-        expect(
-          find.bySemanticsIdentifier('sound_detail_creator_attribution'),
-          findsOneWidget,
-        );
-        expect(
-          find.bySemanticsIdentifier('sound_detail_publisher_attribution'),
-          findsOneWidget,
-        );
+        for (final role in ['creator', 'publisher']) {
+          final credit = find.bySemanticsIdentifier(
+            'sound_detail_${role}_attribution',
+          );
+          expect(credit, findsOneWidget);
+          expect(tester.getSize(credit).height, greaterThanOrEqualTo(48));
+        }
       });
 
       testWidgets('does not profile-link draft-local imported audio', (
