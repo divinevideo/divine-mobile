@@ -76,7 +76,9 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
 ///
 /// A preview too narrow for the bar between two gear-wide slots puts the gear
 /// on its own line above, so the gear never covers the next arrow and the
-/// arrows keep their full tap targets; only the bar's counter shrinks.
+/// arrows keep their full tap targets; only the bar's counter shrinks. That
+/// line keeps the gear at the left, clear of the brush size slider on the
+/// right, which a short preview stretches down to it.
 class _FrameControlsRow extends StatelessWidget {
   const _FrameControlsRow();
 
@@ -94,7 +96,7 @@ class _FrameControlsRow extends StatelessWidget {
         if (!fitsInOneRow) {
           return const Column(
             mainAxisSize: .min,
-            crossAxisAlignment: .end,
+            crossAxisAlignment: .start,
             spacing: _spacing,
             children: [
               VideoEditorDrawFrameSettingsButton(),

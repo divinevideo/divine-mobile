@@ -80,6 +80,7 @@ void main() {
       Widget canvas = const SizedBox.shrink(),
       bool disableAnimations = false,
       double width = 400,
+      double height = 600,
       TextScaler textScaler = TextScaler.noScaling,
     }) {
       return MaterialApp(
@@ -125,7 +126,7 @@ void main() {
                   canvas,
                   SizedBox(
                     width: width,
-                    height: 600,
+                    height: height,
                     child: const VideoEditorDrawOverlayControls(),
                   ),
                 ],
@@ -522,6 +523,27 @@ void main() {
           expect(errorsFromFrameBar(errors), isEmpty);
         });
       }
+
+      testWidgets('keeps the settings clear of the brush size slider on a '
+          'short, narrow preview', (tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(frameMode: true));
+        await pumpCollectingErrors(
+          tester,
+          buildWidget(
+            width: 210,
+            height: 373,
+            textScaler: const TextScaler.linear(3),
+          ),
+        );
+
+        final settings = tester.getRect(
+          find.byType(VideoEditorDrawFrameSettingsButton),
+        );
+        final slider = tester.getRect(find.byType(VideoEditorVerticalSlider));
+        expect(settings.overlaps(slider), isFalse);
+      });
 
       testWidgets('keeps the brush size slider clear of the bottom bar', (
         tester,
