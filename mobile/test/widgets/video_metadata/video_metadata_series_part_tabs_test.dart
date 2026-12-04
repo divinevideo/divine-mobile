@@ -71,7 +71,6 @@ void main() {
         );
       }
       expect(find.text('00:06–00:12'), findsOneWidget);
-      expect(find.text(l10n.videoMetadataSeriesPartsHint), findsOneWidget);
     });
 
     testWidgets('opens the tapped part', (tester) async {
@@ -102,6 +101,21 @@ void main() {
         ),
       );
       semantics.dispose();
+    });
+  });
+
+  group(VideoMetadataSeriesPartsHint, () {
+    testWidgets('says every part posts as its own video', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.pumpWidget(
+        const MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: VideoMetadataSeriesPartsHint()),
+        ),
+      );
+
+      expect(find.text(l10n.videoMetadataSeriesPartsHint), findsOneWidget);
     });
   });
 
@@ -151,6 +165,62 @@ void main() {
           Duration.zero,
           Duration(seconds: 4),
           Duration(milliseconds: 10300),
+        ]),
+      );
+    });
+
+    testWidgets('cuts the length the clips render to while they render', (
+      tester,
+    ) async {
+      DivineVideoClip clip(String id, int seconds) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('$id.mp4'),
+        duration: Duration(seconds: seconds),
+        recordedAt: DateTime(2025),
+        targetAspectRatio: models.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+      );
+      late List<VideoSeriesPartWindow> windows;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            clipManagerProvider.overrideWith(
+              () => _ClipManager(
+                ClipManagerState(
+                  clips: [clip('a', 8), clip('b', 7)],
+                  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                  seriesCuts: const [Duration(seconds: 4)],
+                ),
+              ),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _VideoEditor(VideoEditorProviderState()),
+            ),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              windows = videoSeriesPartWindowsOf(ref);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(
+        windows,
+        equals(const [
+          VideoSeriesPartWindow(
+            start: Duration.zero,
+            end: Duration(seconds: 4),
+          ),
+          VideoSeriesPartWindow(
+            start: Duration(seconds: 4),
+            end: Duration(milliseconds: 10300),
+          ),
+          VideoSeriesPartWindow(
+            start: Duration(milliseconds: 10300),
+            end: Duration(seconds: 15),
+          ),
         ]),
       );
     });
