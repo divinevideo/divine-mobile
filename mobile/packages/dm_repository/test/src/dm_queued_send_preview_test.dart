@@ -1,5 +1,5 @@
 // ABOUTME: An inbox row shows a sent message from the moment it is queued,
-// ABOUTME: not once relays accept it, and only while the send can still go out.
+// ABOUTME: not once relays accept it, and only while the send is pending.
 
 import 'dart:async';
 import 'dart:convert';
@@ -172,9 +172,11 @@ void main() {
       String content, {
       required int createdAt,
       List<List<String>> tags = const [],
+      String? id,
+      DateTime? queuedAt,
     }) async {
       final send = OutgoingDm(
-        id: 'queued-$createdAt',
+        id: id ?? 'queued-$createdAt',
         conversationId: conversationId,
         recipientPubkey: peer,
         content: content,
@@ -188,7 +190,7 @@ void main() {
         }),
         recipientWrapStatus: OutgoingWrapStatus.pending,
         selfWrapStatus: OutgoingWrapStatus.pending,
-        queuedAt: DateTime.now(),
+        queuedAt: queuedAt ?? DateTime.now(),
         ownerPubkey: owner,
       );
       await queue.enqueue(send);
@@ -213,6 +215,7 @@ void main() {
         expect(published, isEmpty, reason: 'no relay has the send yet');
         expect(row.lastMessageContent, equals('on my way'));
         expect(row.lastMessageSenderPubkey, equals(owner));
+        expect(row.lastMessageIsVideoShare, isFalse);
 
         final delivered = repository.recoverFullSend(
           rumorId: queued.queuedRumorId!,
@@ -276,6 +279,36 @@ void main() {
       expect(split.requests, isEmpty);
       expect(split.followed.single.lastMessageContent, equals('thank you!'));
     });
+
+    test(
+      'keeps a replied request out of requests when the peer writes again',
+      () async {
+        await store(
+          'love your loops',
+          sender: peer,
+          sentAt: 1700000000,
+          userHasSent: false,
+        );
+        await queueSend('thank you!', createdAt: 1700000100);
+        await store(
+          'you are welcome',
+          sender: peer,
+          sentAt: 1700000200,
+          userHasSent: false,
+        );
+
+        final split = DmRepository.classifyPotentialRequests(
+          await repository.watchPotentialRequests().first,
+          userPubkey: owner,
+          isFollowing: (_) => false,
+        );
+        expect(split.requests, isEmpty);
+        expect(
+          split.followed.single.lastMessageContent,
+          equals('you are welcome'),
+        );
+      },
+    );
 
     test('gives the preview back when the sender cancels the send', () async {
       await store('see you at 8', sender: peer, sentAt: 1700000000);
@@ -359,6 +392,46 @@ void main() {
         expect((await inboxRow()).lastMessageContent, equals('ten minutes'));
       },
     );
+
+    test('keeps the stored preview when the queue cannot be read', () async {
+      await store('see you at 8', sender: peer, sentAt: 1700000000);
+      final send = await queueSend('on my way', createdAt: 1700000100);
+      // A status this build does not know, as a newer build can leave behind.
+      await db.customStatement(
+        'UPDATE outgoing_dms SET recipient_wrap_status = ? WHERE id = ?',
+        ['superseded', send.id],
+      );
+
+      expect((await inboxRow()).lastMessageContent, equals('see you at 8'));
+    });
+
+    test('previews the newer of two queued sends', () async {
+      await store('see you at 8', sender: peer, sentAt: 1700000000);
+      await queueSend('on my way', createdAt: 1700000100);
+      await queueSend('ten minutes', createdAt: 1700000101);
+
+      expect((await inboxRow()).lastMessageContent, equals('ten minutes'));
+    });
+
+    test('previews the later of two sends queued in the same second', () async {
+      await store('see you at 8', sender: peer, sentAt: 1700000000);
+      // `queued_at` is stored in whole seconds, so these two tie on it.
+      final tap = DateTime.utc(2026, 12, 4, 12, 0, 0, 100);
+      await queueSend(
+        'on my way',
+        createdAt: 1700000100,
+        id: 'first',
+        queuedAt: tap,
+      );
+      await queueSend(
+        'ten minutes',
+        createdAt: 1700000100,
+        id: 'second',
+        queuedAt: tap.add(const Duration(milliseconds: 800)),
+      );
+
+      expect((await inboxRow()).lastMessageContent, equals('ten minutes'));
+    });
 
     test('keeps a newer incoming message over an older queued send', () async {
       await queueSend('on my way', createdAt: 1700000100);

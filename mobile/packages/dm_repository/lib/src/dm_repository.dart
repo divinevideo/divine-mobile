@@ -13074,11 +13074,13 @@ class DmRepository {
   /// When [limit] is provided, only the top [limit] conversations are
   /// watched. Omit for all conversations.
   ///
-  /// A message the user has sent shows as its conversation's last message
-  /// from the moment it is queued, as it does in the thread, and not only
-  /// once relays accept it. It stops showing if the send fails. This holds
-  /// for every conversation stream here; one-shot reads such as
-  /// [getConversations] return the stored rows.
+  /// A text message the user has sent shows as its conversation's last
+  /// message from the moment it is queued, as it does in the thread, and not
+  /// only once relays accept it. It stops showing if the send fails or is
+  /// cancelled, except a new conversation's first message, which is stored
+  /// with the conversation when it is queued. A video message shows once it
+  /// is sent. This holds for every conversation stream here; one-shot reads
+  /// such as [getConversations] return the stored rows.
   Stream<List<DmConversation>> watchConversations({int? limit}) {
     final owner = _ownerPubkey;
     if (owner == null) return Stream.value(const <DmConversation>[]);
@@ -13200,10 +13202,11 @@ class DmRepository {
   /// without pagination since the list is typically small and needed in full.
   /// [unreadOnly] narrows it as it does for [watchAcceptedConversations].
   ///
-  /// A row whose reply is on its way carries that reply as its last message
-  /// and `currentUserHasSent`, as [watchConversations] describes, so
-  /// [classifyPotentialRequests] moves it out of Message requests at once. A
-  /// reply that fails leaves the row a request.
+  /// A row whose reply is on its way carries `currentUserHasSent`, and that
+  /// reply as its last message unless a newer message came in, as
+  /// [watchConversations] describes, so [classifyPotentialRequests] moves it
+  /// out of Message requests at once. A reply that fails leaves the row a
+  /// request.
   Stream<List<DmConversation>> watchPotentialRequests({
     bool unreadOnly = false,
   }) {
@@ -14374,6 +14377,7 @@ class DmRepository {
                   queue
                       .watchAllForOwner(owner)
                       .map(_newestUnsentSends)
+                      .onErrorReturnWith(_noUnsentSendsWhenUnreadable)
                       .distinct(_sameUnsentSends),
                   (rows, unsent) => (rows: rows, unsent: unsent),
                 ),
@@ -14414,6 +14418,11 @@ class DmRepository {
       final row = rows[i];
       final send = unsent[row.id];
       if (send == null) continue;
+      // Sent in, so no longer a request, whichever message the row shows.
+      conversations[i] = conversations[i].copyWith(
+        currentUserHasSent: true,
+        isDismissed: false,
+      );
       final shownSince = await _storedPreviewSentAt(row, owner);
       if (shownSince != null && send.createdAt < shownSince) continue;
       conversations[i] = conversations[i].copyWith(
@@ -14426,8 +14435,6 @@ class DmRepository {
           row.lastMessageTimestamp ?? send.createdAt,
         ),
         lastMessageSenderPubkey: owner,
-        currentUserHasSent: true,
-        isDismissed: false,
       );
       raised.add(row.id);
     }
@@ -14458,10 +14465,9 @@ class DmRepository {
       };
       if (!onItsWay) continue;
       final current = newest[send.conversationId];
-      if (current == null ||
-          send.createdAt > current.createdAt ||
-          (send.createdAt == current.createdAt &&
-              send.queuedAt.isAfter(current.queuedAt))) {
+      // Rows arrive in queue order, and `queued_at` keeps whole seconds, so of
+      // two sends in the same second the later row wins.
+      if (current == null || send.createdAt >= current.createdAt) {
         newest[send.conversationId] = send;
       }
     }
@@ -14477,6 +14483,25 @@ class DmRepository {
   ) =>
       a.length == b.length &&
       a.entries.every((entry) => b[entry.key]?.id == entry.value.id);
+
+  /// No queued sends to show, for a queue that cannot be read.
+  ///
+  /// The conversation streams then show the stored previews, as before queued
+  /// sends were shown. Otherwise one unreadable row, such as a status a newer
+  /// build wrote, fails every conversation stream and empties the Messages
+  /// list, where it used to fail only its own thread.
+  static Map<String, OutgoingDm> _noUnsentSendsWhenUnreadable(
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    Log.error(
+      'Inbox shows stored previews only: the outgoing queue could not be read',
+      category: LogCategory.system,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return const {};
+  }
 
   /// When the message in [row]'s stored preview was written, to order it
   /// against an unsent one.
