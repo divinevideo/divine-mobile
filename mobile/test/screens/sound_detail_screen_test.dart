@@ -2038,16 +2038,37 @@ void main() {
           id: 'sound1',
           title: 'Awesome Beat',
         );
+        final videos = [
+          for (var i = 0; i < 8; i++)
+            createTestVideoEvent(id: 'video$i', title: 'Sound video $i'),
+        ];
+        SharedPreferences.setMockInitialValues({});
+        final sharedPreferences = await SharedPreferences.getInstance();
+        for (final video in videos) {
+          when(() => mockVideoEventService.getVideoById(video.id))
+              .thenReturn(video);
+        }
+        when(() => mockVideoEventService.shouldHideVideo(any()))
+            .thenReturn(false);
+        when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
+            .thenReturn(false);
+        when(() => mockVideoEventService.removedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        when(() => mockVideoEventService.deletionTombstonesChanged)
+            .thenAnswer((_) => const Stream.empty());
 
         await tester.pumpWidget(
           createTestWidget(
             child: SoundDetailScreen(sound: testSound),
+            videoEventService: mockVideoEventService,
             overrides: [
+              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
               soundUsageCountProvider(
                 testSound.id,
-              ).overrideWith((ref) => Future.value(0)),
+              ).overrideWith((ref) async => videos.length),
               videosUsingSoundProvider(testSound.id).overrideWith(
-                (ref) => Future<List<String>>.error(Exception('offline')),
+                (ref) async => [for (final video in videos) video.id],
               ),
               audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
             ],
@@ -2056,22 +2077,23 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        final titleBefore = tester.getTopLeft(find.text('Awesome Beat')).dy;
-        final actionsBefore = tester.getTopLeft(find.text('Preview')).dy;
+        final title = find.text('Awesome Beat').hitTestable();
+        final preview = find.text('Preview').hitTestable();
+        final lastVideo = find.text('Sound video 7');
+        expect(title, findsOneWidget);
+        expect(preview, findsOneWidget);
+        expect(lastVideo.hitTestable(), findsNothing);
 
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -300));
-        await tester.pump();
+        await tester.scrollUntilVisible(
+          lastVideo,
+          250,
+          scrollable: find.byType(Scrollable),
+        );
+        await tester.pumpAndSettle();
 
-        // One scroll view for the whole page: the hero is not a fixed pane
-        // that would squeeze the videos on a short screen.
-        expect(
-          tester.getTopLeft(find.text('Awesome Beat')).dy,
-          lessThan(titleBefore),
-        );
-        expect(
-          tester.getTopLeft(find.text('Preview')).dy,
-          lessThan(actionsBefore),
-        );
+        expect(lastVideo.hitTestable(), findsOneWidget);
+        expect(title, findsNothing);
+        expect(preview, findsNothing);
       });
 
       testWidgets('reused original sound queries usage/grid by recovered id', (
