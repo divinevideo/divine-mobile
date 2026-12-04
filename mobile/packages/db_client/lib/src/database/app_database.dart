@@ -180,7 +180,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 40;
+  int get schemaVersion => 41;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -853,7 +853,7 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
-  /// Adds the v37, v38, and v40 columns, or drops them again from a database
+  /// Adds newer columns, or drops them again from a database
   /// opened at an earlier [version] (only a migration test does); see
   /// [_withholdV31Columns].
   Future<void> _migrateVersionedColumns(int version) async {
@@ -872,6 +872,7 @@ class AppDatabase extends _$AppDatabase {
         'INTEGER NOT NULL DEFAULT 0 CHECK (is_video_share IN (0, 1))',
       ),
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
+      (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       if (version >= added) {
@@ -1727,6 +1728,7 @@ class AppDatabase extends _$AppDatabase {
           watch_duration_ms INTEGER NOT NULL,
           total_duration_ms INTEGER,
           loop_count INTEGER,
+          credited_loops REAL,
           phase TEXT,
           app_version TEXT,
           traffic_source TEXT NOT NULL,
@@ -2126,6 +2128,7 @@ class AppDatabase extends _$AppDatabase {
         'video_event_kind',
         'phase',
         'app_version',
+        if (schemaVersion >= 41) 'credited_loops',
       ],
       'pending_reports': [
         'moderation_payload',

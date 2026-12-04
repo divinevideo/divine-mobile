@@ -894,7 +894,7 @@ void main() {
         },
       );
 
-      test('omits loops tag when loopCount is 0', () async {
+      test('publishes zero loop credit on end reports', () async {
         final video = createTestVideoEvent(
           id: 'no_loop_video_id',
           pubkey: creatorPubkey,
@@ -905,6 +905,7 @@ void main() {
           startSeconds: 0,
           endSeconds: 10,
           loopCount: 0.0,
+          phase: ViewEventPhase.end,
         );
 
         final captured = verify(
@@ -917,7 +918,9 @@ void main() {
 
         final tags = captured[0] as List<List<String>>;
         final loopsTags = tags.where((t) => t[0] == 'loops').toList();
-        expect(loopsTags, isEmpty);
+        expect(loopsTags, [
+          ['loops', '0.0'],
+        ]);
       });
 
       test('omits loops tag when loopCount is null', () async {

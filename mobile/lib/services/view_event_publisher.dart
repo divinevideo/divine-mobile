@@ -191,9 +191,12 @@ class ViewEventPublisher {
           ['source', source.tagValue, sourceDetail]
         else
           ['source', source.tagValue],
-        // Loop count as playthrough fraction (optional, omitted if null or <= 0).
-        // Fractional to preserve partial passes (median 0.75) per spec.
-        if (phase != ViewEventPhase.start && loopCount != null && loopCount > 0)
+        // Explicit zero on an end segment keeps the relay from estimating
+        // more loops from watch time after the session's credit is exhausted.
+        if (loopCount != null &&
+            (phase == ViewEventPhase.end
+                ? loopCount >= 0
+                : phase == null && loopCount > 0))
           ['loops', loopCount.toString()],
         // App version, so reporting regressions attribute to a release.
         if (version.isNotEmpty) ['version', version],

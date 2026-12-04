@@ -74,6 +74,7 @@ void main() {
       PendingViewEventStatus status = PendingViewEventStatus.pending,
       int watchDurationMs = 2500,
       int totalDurationMs = 6000,
+      double? creditedLoops,
       int retryCount = 0,
       DateTime? lastAttemptAt,
       String eventVideoPubkey = videoPubkey,
@@ -96,6 +97,7 @@ void main() {
         watchDurationMs: watchDurationMs,
         totalDurationMs: totalDurationMs,
         loopCount: 1,
+        creditedLoops: creditedLoops,
         trafficSource: 'home',
         sourceDetail: 'following',
         status: status,
@@ -760,6 +762,38 @@ void main() {
           appVersion: any(named: 'appVersion'),
         ),
       ).called(1);
+    });
+
+    test('replays the exact remaining loop credit, including zero', () async {
+      for (final (id, credit) in [('remaining', 0.25), ('exhausted', 0.0)]) {
+        await dao.enqueue(
+          makeEvent(
+            id: id,
+            watchDurationMs: 5000,
+            totalDurationMs: 67,
+            creditedLoops: credit,
+            phase: 'end',
+          ),
+        );
+      }
+
+      await makeService().sweep();
+
+      final credits = verify(
+        () => publisher.publishViewEvent(
+          video: any(named: 'video'),
+          startSeconds: 0,
+          endSeconds: 5,
+          source: any(named: 'source'),
+          sourceDetail: any(named: 'sourceDetail'),
+          loopCount: captureAny(named: 'loopCount'),
+          phase: ViewEventPhase.end,
+          appVersion: any(named: 'appVersion'),
+        ),
+      ).captured;
+      expect(credits, unorderedEquals([0.25, 0.0]));
+      expect(await dao.getById('remaining'), isNull);
+      expect(await dao.getById('exhausted'), isNull);
     });
 
     test('counts a clip under a second as a second long', () async {

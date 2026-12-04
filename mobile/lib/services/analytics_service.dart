@@ -1054,6 +1054,7 @@ class AnalyticsService implements BackgroundAwareService {
           watchDurationMs: watchDuration.inMilliseconds,
           totalDurationMs: totalDuration?.inMilliseconds,
           loopCount: loopCount?.round(),
+          creditedLoops: loopCount,
           trafficSource: trafficSource.tagValue,
           sourceDetail: sourceDetail,
           status: PendingViewEventStatus.pending,

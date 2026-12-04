@@ -166,22 +166,9 @@ class ViewEventRetryService {
             _ => null,
           };
 
-          double? fractionalLoops;
-          if (phase != ViewEventPhase.start) {
-            // Derive loops from the queued watch time and the same minimum
-            // clip length as the tracker. The tracker sends whole watched
-            // seconds to the queue, while direct publishing can use its
-            // fractional loop count.
-            final totalDurationMs = row.totalDurationMs;
-            if (totalDurationMs != null && totalDurationMs > 0) {
-              fractionalLoops = loopsInPlayback(
-                watched: Duration(milliseconds: row.watchDurationMs),
-                clipLength: Duration(milliseconds: totalDurationMs),
-              );
-            } else {
-              fractionalLoops = row.loopCount?.toDouble();
-            }
-          }
+          final fractionalLoops = phase == ViewEventPhase.start
+              ? null
+              : _loopCredit(row);
           final success = await _viewEventPublisher.publishViewEvent(
             video: video,
             startSeconds: 0,
@@ -214,6 +201,20 @@ class ViewEventRetryService {
     } finally {
       _isSweeping = false;
     }
+  }
+
+  double? _loopCredit(PendingViewEvent row) {
+    // Exact credit may be zero after the session reaches its cap. Older
+    // rows only stored a rounded count, so retain their original estimate.
+    final credited = row.creditedLoops;
+    if (credited != null) return credited;
+
+    final durationMs = row.totalDurationMs;
+    if (durationMs == null || durationMs <= 0) return row.loopCount?.toDouble();
+    return loopsInPlayback(
+      watched: Duration(milliseconds: row.watchDurationMs),
+      clipLength: Duration(milliseconds: durationMs),
+    );
   }
 
   VideoEvent _toVideoEvent(PendingViewEvent row) {

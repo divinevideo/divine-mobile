@@ -478,8 +478,27 @@ void main() {
       expect(message.recipientAcceptedEnvironment, 'staging');
     });
 
-    test('current schema version is 40', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 40);
+    test('v41 preserves legacy queued views without exact loop credit', () async {
+      final schema = await verifier.schemaAt(40);
+      schema.rawDatabase.execute(
+        'INSERT INTO pending_view_events '
+        '(id, video_id, video_pubkey, user_pubkey, watch_duration_ms, '
+        'total_duration_ms, loop_count, traffic_source, status, created_at, phase) '
+        "VALUES ('pending', 'video', 'author', 'viewer', 5000, 67, 5, "
+        "'home', 'pending', 0, 'end')",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 41);
+
+      expect(db.schemaVersion, 41);
+      final row = await db.pendingViewEventsDao.getById('pending');
+      expect(row, isNotNull);
+      expect(row!.loopCount, 5);
+      expect(row.watchDurationMs, 5000);
+      expect(row.phase, 'end');
+      expect(row.creditedLoops, isNull);
     });
 
     test('v40 preserves a legacy preview without asserting a message ID', () async {

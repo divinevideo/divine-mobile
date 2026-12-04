@@ -1134,7 +1134,7 @@ void main() {
         eventType: 'view_end',
         watchDuration: const Duration(milliseconds: 2500),
         totalDuration: const Duration(seconds: 6),
-        loopCount: 1,
+        loopCount: 0.25,
         trafficSource: ViewTrafficSource.home,
         sourceDetail: 'following',
       );
@@ -1156,7 +1156,7 @@ void main() {
       );
       expect(retryable.single.watchDurationMs, 2500);
       expect(retryable.single.totalDurationMs, 6000);
-      expect(retryable.single.loopCount, 1);
+      expect(retryable.single.creditedLoops, 0.25);
       expect(retryable.single.trafficSource, 'home');
       expect(retryable.single.sourceDetail, 'following');
       expect(retryService.sweepCount, 1);
