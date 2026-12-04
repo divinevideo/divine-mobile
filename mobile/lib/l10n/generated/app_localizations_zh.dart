@@ -11721,6 +11721,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorAudioSegmentInstruction => '为你的视频选择音频片段';
 
   @override
+  String get videoEditorAudioSnapToBeat => '吸附到节拍';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 拍',
+    );
+    return '$seconds 秒 · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => '循环长度';
+
+  @override
   String get videoEditorAudioCategoryCommunity => '社区';
 
   @override

@@ -12559,6 +12559,23 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wähle den Audiobereich für dein Video aus';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'Im Takt einrasten';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Beats',
+      one: '1 Beat',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Loop-Länge';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Community';
 
   @override

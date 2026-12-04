@@ -641,6 +641,29 @@ void main() {
       });
     });
 
+    group('setLooping', () {
+      setUp(() {
+        when(
+          () => mockAudioPlayer.setLoopMode(LoopMode.one),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockAudioPlayer.setLoopMode(LoopMode.off),
+        ).thenAnswer((_) async {});
+      });
+
+      test('loops the clip in the player when looping', () async {
+        await player.setLooping(looping: true);
+
+        verify(() => mockAudioPlayer.setLoopMode(LoopMode.one)).called(1);
+      });
+
+      test('plays the clip once when not looping', () async {
+        await player.setLooping(looping: false);
+
+        verify(() => mockAudioPlayer.setLoopMode(LoopMode.off)).called(1);
+      });
+    });
+
     group('setVolume', () {
       setUp(() {
         when(() => mockAudioPlayer.setVolume(any())).thenAnswer((_) async {});

@@ -1336,6 +1336,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     var result = await AudioSelectionBottomSheet.show(
       context,
       videoSoundMatch: _videoSoundMatchCubit,
+      enableLoopLength: true,
     );
     if (!mounted || result == null) return;
 
@@ -1351,10 +1352,16 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     final audioDuration = Duration(milliseconds: (durationSecs * 1000).toInt());
     final clipDuration = _clipEditorBloc.state.totalDuration;
     const maxDuration = VideoEditorConstants.maxDuration;
+    // A loop the timing screen made shorter ends where the user set it.
+    final loopEnd = result.endTime;
+    final loopLength = loopEnd != null && loopEnd > result.startTime
+        ? loopEnd - result.startTime
+        : null;
     final endTime = [
       audioDuration,
       clipDuration,
       maxDuration,
+      ?loopLength,
     ].reduce((a, b) => a < b ? a : b);
 
     result = result.copyWith(

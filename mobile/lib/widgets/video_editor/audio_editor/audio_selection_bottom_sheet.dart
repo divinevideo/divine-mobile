@@ -69,6 +69,7 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
     this.localAudioImportService,
     this.pickAudioFile,
     this.videoSoundMatch,
+    this.enableLoopLength = false,
     @visibleForTesting this.audioService,
     @visibleForTesting this.telemetry,
     super.key,
@@ -84,14 +85,22 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
   /// The editor finds them as it opens, so they are usually there before the
   /// picker is; without a video, as in the camera, there is none.
   final VideoSoundMatchCubit? videoSoundMatch;
+
+  /// Whether the timing screen a picked song opens lets its loop be shorter
+  /// than the longest video. Only the editor does: the camera records its
+  /// takes against the whole sound.
+  final bool enableLoopLength;
   final AudioPlaybackService? audioService;
   final SoundPickerTelemetry? telemetry;
 
   /// Presents the picker as a full-height sheet, closed by dragging it down.
   /// It has no title row, so the lists get the room.
+  ///
+  /// [enableLoopLength] is passed on to the sheet.
   static Future<AudioEvent?> show(
     BuildContext context, {
     VideoSoundMatchCubit? videoSoundMatch,
+    bool enableLoopLength = false,
   }) {
     return VineBottomSheet.show<AudioEvent>(
       context: context,
@@ -111,6 +120,7 @@ class AudioSelectionBottomSheet extends ConsumerStatefulWidget {
       buildScrollBody: (scrollController) => AudioSelectionBottomSheet(
         scrollController: scrollController,
         videoSoundMatch: videoSoundMatch,
+        enableLoopLength: enableLoopLength,
       ),
     );
   }
@@ -1013,6 +1023,7 @@ class _AudioSelectionBottomSheetState
           pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
             sound: sound,
             enableDeleteButton: false,
+            enableLoopLength: widget.enableLoopLength,
           ),
         ),
       );

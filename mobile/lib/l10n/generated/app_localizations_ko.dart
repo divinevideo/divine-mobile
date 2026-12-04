@@ -11865,6 +11865,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorAudioSegmentInstruction => '동영상에 사용할 오디오 구간을 선택하세요';
 
   @override
+  String get videoEditorAudioSnapToBeat => '비트에 스냅';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count박',
+    );
+    return '$seconds초 · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => '루프 길이';
+
+  @override
   String get videoEditorAudioCategoryCommunity => '커뮤니티';
 
   @override

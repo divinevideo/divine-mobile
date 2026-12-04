@@ -12717,6 +12717,23 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ వీడియో కోసం ఆడియో విభాగాన్ని ఎంచుకోండి';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'బీట్‌కు జత చేయి';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count బీట్‌లు',
+      one: '1 బీట్',
+    );
+    return '$seconds సె · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'లూప్ పొడవు';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'సంఘం';
 
   @override

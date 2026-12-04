@@ -4,6 +4,7 @@
 
 import 'dart:typed_data';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,13 +13,33 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/audio_timing/audio_timing_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/sound_rhythm.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/providers/sound_rhythm_provider.dart';
 import 'package:openvine/screens/video_editor/video_audio_editor_timing_screen.dart';
+import 'package:openvine/services/video_editor/sound_rhythm_service.dart';
+import 'package:openvine/utils/beat_detection.dart';
 import 'package:openvine/widgets/stereo_waveform_painter.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/video_editor_audio_chip.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sound_service/sound_service.dart';
 
 class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
+
+/// Hands every analysed sound the same [rhythm], without reading it.
+class _FakeSoundRhythmService implements SoundRhythmService {
+  _FakeSoundRhythmService();
+
+  SoundRhythm rhythm = SoundRhythm.none;
+
+  @override
+  Stream<SoundRhythm> analyze(
+    AudioEvent sound, {
+    required Duration length,
+    required Duration around,
+  }) => Stream.value(rhythm);
+}
 
 /// Mock ProVideoEditor to prevent calls to native platform.
 class _MockProVideoEditor extends ProVideoEditor {
@@ -155,8 +176,13 @@ void main() {
     late _MockProVideoEditor mockEditor;
     late _MockAudioClipPlayer mockClipPlayer;
     late ProVideoEditor originalProVideoEditor;
+    late _FakeSoundRhythmService rhythmService;
+    late SharedPreferences sharedPreferences;
 
-    setUp(() {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      sharedPreferences = await SharedPreferences.getInstance();
+      rhythmService = _FakeSoundRhythmService();
       originalProVideoEditor = ProVideoEditor.instance;
       mockEditor = _MockProVideoEditor();
       ProVideoEditor.instance = mockEditor;
@@ -166,6 +192,9 @@ void main() {
       ).thenAnswer((_) => const Stream.empty());
       when(() => mockClipPlayer.setClip(any())).thenAnswer((_) async {});
       when(() => mockClipPlayer.play()).thenAnswer((_) async {});
+      when(
+        () => mockClipPlayer.setLooping(looping: any(named: 'looping')),
+      ).thenAnswer((_) async {});
       when(() => mockClipPlayer.pause()).thenAnswer((_) async {});
       when(() => mockClipPlayer.stop()).thenAnswer((_) async {});
       when(() => mockClipPlayer.dispose()).thenAnswer((_) async {});
@@ -179,11 +208,16 @@ void main() {
       AudioEvent? sound,
       Locale? locale,
       bool enableDeleteButton = true,
+      bool enableLoopLength = true,
     }) {
       final testSound =
           sound ?? _createTestAudioEvent(title: 'Test Audio', duration: 10.0);
 
       return ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+          soundRhythmServiceProvider.overrideWithValue(rhythmService),
+        ],
         child: MaterialApp(
           locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
@@ -192,6 +226,7 @@ void main() {
             sound: testSound,
             clipPlayer: mockClipPlayer,
             enableDeleteButton: enableDeleteButton,
+            enableLoopLength: enableLoopLength,
           ),
         ),
       );
@@ -626,6 +661,145 @@ void main() {
       verify(() => mockClipPlayer.stop()).called(1);
       expect(tester.takeException(), isNull);
       expect(find.byType(VideoAudioEditorTimingScreen), findsOneWidget);
+    });
+
+    group('loop length', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      const steadyRhythm = SoundRhythm(
+        onsets: [],
+        tempo: BeatTempo(
+          beat: Duration(milliseconds: 500),
+          confidence: 0.9,
+        ),
+        isComplete: true,
+      );
+
+      testWidgets('shows its handle only where the length can change', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(enableLoopLength: false));
+        await tester.pump();
+
+        expect(
+          find.byKey(VideoAudioEditorTimingScreen.loopLengthHandleKey),
+          findsNothing,
+        );
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        expect(
+          find.byKey(VideoAudioEditorTimingScreen.loopLengthHandleKey),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('shortens the loop by as far as its handle is dragged', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        final selection = find.byKey(
+          VideoAudioEditorTimingScreen.waveformSelectionKey,
+        );
+        final before = tester.getSize(selection).width;
+
+        await tester.drag(
+          find.byKey(VideoAudioEditorTimingScreen.loopLengthHandleKey),
+          const Offset(-120, 0),
+        );
+        await tester.pump();
+
+        // tester.drag first moves past the drag slop, which the handle
+        // does not count.
+        expect(
+          before - tester.getSize(selection).width,
+          closeTo(120 - kDragSlopDefault, 1),
+        );
+      });
+
+      testWidgets('steps a beat at a time for a screen reader and counts the '
+          'beats of a steady sound', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await sharedPreferences.setBool(
+          AudioTimingCubit.snapToBeatPrefsKey,
+          true,
+        );
+        rhythmService.rhythm = steadyRhythm;
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        final handle = find.semantics.byLabel(
+          l10n.videoEditorAudioLoopLengthSemanticLabel,
+        );
+
+        tester.semantics.decrease(handle);
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoEditorAudioLoopLengthBeats('6.0', 12)),
+          findsOneWidget,
+        );
+
+        tester.semantics.decrease(handle);
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoEditorAudioLoopLengthBeats('5.5', 11)),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
+    });
+
+    group('snap to beat', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      testWidgets('is off until turned on, and remembers being turned on', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        expect(
+          tester.widget<DivineSwitchTile>(find.byType(DivineSwitchTile)).value,
+          isFalse,
+        );
+
+        await tester.tap(find.text(l10n.videoEditorAudioSnapToBeat));
+        await tester.pump();
+
+        expect(
+          sharedPreferences.getBool(AudioTimingCubit.snapToBeatPrefsKey),
+          isTrue,
+        );
+      });
+
+      testWidgets('says the beat is still being found', (tester) async {
+        rhythmService.rhythm = SoundRhythm.none;
+        await sharedPreferences.setBool(
+          AudioTimingCubit.snapToBeatPrefsKey,
+          true,
+        );
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoEditorEffectsOnBeatFinding),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('says a sound has no beat to snap to', (tester) async {
+        rhythmService.rhythm = const SoundRhythm(onsets: [], isComplete: true);
+        await sharedPreferences.setBool(
+          AudioTimingCubit.snapToBeatPrefsKey,
+          true,
+        );
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoBeat), findsOneWidget);
+      });
     });
   });
 }

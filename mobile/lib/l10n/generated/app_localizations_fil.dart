@@ -12504,6 +12504,23 @@ class AppLocalizationsFil extends AppLocalizations {
       'Piliin ang audio segment para sa video mo';
 
   @override
+  String get videoEditorAudioSnapToBeat => 'I-snap sa beat';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count na beat',
+      one: '$count beat',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Haba ng loop';
+
+  @override
   String get videoEditorAudioCategoryCommunity => 'Community';
 
   @override
