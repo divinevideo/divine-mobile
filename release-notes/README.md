@@ -125,8 +125,13 @@ baseline. Because GitHub Latest drives the in-app update prompt for every
 install source, store users can see a prompt before their store has the
 version; see the limitation below.
 
-Each tick also reads Divine's newest release from the Zapstore relay, counting
-only events signed by Divine's Zapstore key. When Zapstore is behind GitHub
+Each tick also reads Divine's releases from the Zapstore relay. Only events
+whose NIP-01 id and BIP-340 signature verify for Divine's Zapstore key count,
+so a relay can withhold a release but cannot invent one. The tick asks for the
+newest releases and, separately, for the exact versions it cares about, so a
+truncated newest-first answer cannot make Zapstore look behind. An empty or
+unreadable answer is reported as a failure, never read as "not published".
+When Zapstore is behind GitHub
 Latest, the train dispatches `zapstore-publish` for that exact tag. Before the
 signer runs, Codemagic verifies that the release is stable, still Latest,
 tagged at the dispatched commit and serving the dispatched arm64 digest.
@@ -134,12 +139,13 @@ Nothing is rebuilt or uploaded. GitHub Latest qualifies only with a stable
 version claim, a tag on `main` and both original APK digests. This catch-up
 recovers releases that were promoted on GitHub without their Zapstore step.
 
-Candidate distribution and catch-up share one journal and hold. Only one
-signing job runs at a time. A lost dispatch response is reconciled by its
-exact provider label; it never triggers a blind second signing job. Confirmed
-failed jobs retry the same files up to three attempts, after which
-distribution is held for investigation. Catch-up completes only when the
-relay shows the version. No retry rebuilds APKs or replaces release assets,
+Only one signing job runs at a time. A lost dispatch response is reconciled by
+its exact provider label; it never triggers a blind second signing job.
+Confirmed failed jobs retry the same files up to three attempts. Candidate
+distribution and catch-up then hold separately: a held candidate also stops
+catch-up, but a held catch-up never stops GitHub candidate publishing, and a
+finished catch-up job waiting on the relay does not count as a running one.
+Catch-up completes only when the relay shows the version. No retry rebuilds APKs or replaces release assets,
 notes or tag targets.
 
 The tick fails, naming the channel, when GitHub Latest is behind the newest

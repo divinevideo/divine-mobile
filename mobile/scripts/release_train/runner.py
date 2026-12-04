@@ -271,8 +271,8 @@ def execute_plan(plan, state, snapshot, store, provider):
         old = state.get("operations", {}).get(key)
         if old and old["status"] not in {"deferred", "acknowledged"}:
             continue
-        # Direct distribution has its own hold; a Play hold blocks only Play.
-        scope = "android-distribution" if action["kind"] in SIGNING_KINDS else action["platform"]
+        # Each signing kind has its own hold; a Play hold blocks only Play.
+        scope = action["kind"] if action["kind"] in SIGNING_KINDS else action["platform"]
         if state.get("holds", {}).get(scope) is not None:
             continue
         try:
@@ -284,7 +284,7 @@ def execute_plan(plan, state, snapshot, store, provider):
             plan.setdefault("errors", []).append(action["platform"] + ": " + str(error))
             plan["actions"].remove(raw)
             continue
-        if scope == "android-distribution" and state.get("holds", {}).get(scope) is not None:
+        if scope in SIGNING_KINDS and state.get("holds", {}).get(scope) is not None:
             continue
         public_beta_release = is_public_beta_release(action)
         operation = state.setdefault("operations", {})[key] = {
@@ -1124,10 +1124,14 @@ class Runtime:
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             direct["github"] = {"error": "GitHub latest stable release could not be read"}
         from release_train import zapstore
+        versions = {b["version"] for b in snapshot.get("distribution", {}).get("downloads", [])}
+        if direct["github"].get("version"):
+            versions.add(direct["github"]["version"])
         try:
-            direct["zapstore"] = zapstore.latest_release()
-        except ProviderError:
-            direct["zapstore"] = {"error": "Zapstore relay could not be read"}
+            direct["zapstore"] = zapstore.observe(versions)
+        except ProviderError as error:
+            # An unreadable or empty answer is surfaced, never read as "not published".
+            direct["zapstore"] = {"error": str(error)}
 
     def github_latest(self):
         from release_train.android_distribution import APK_NAMES
@@ -1859,7 +1863,7 @@ def main(env=os.environ):
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(text)
     active_holds = any(
-        levels.get("android" if p == "android-distribution" else p) not in {"off", "dry-run"}
+        levels.get("android" if p in SIGNING_KINDS else p) not in {"off", "dry-run"}
         for p in state.get("holds", {})
     )
     return 1 if plan["errors"] or active_holds else 0

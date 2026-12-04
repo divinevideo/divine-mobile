@@ -30,7 +30,8 @@ def behind_snapshot():
     snap["direct"] = {
         "github": {"version": "1.0.29", "sha": TAG_SHA, "verified": True, "problem": "",
                    "published_at": snap["now"] - 3600, "arm64_sha256": ARM64},
-        "zapstore": {"version": "1.0.23", "created_at": snap["now"] - 60 * 86400},
+        "zapstore": {"version": "1.0.23", "created_at": snap["now"] - 60 * 86400,
+                     "has": {"1.0.29": False}},
     }
     return snap
 
@@ -70,11 +71,17 @@ class CatchUpPlanTest(unittest.TestCase):
         self.assertEqual(len(catch_ups(plan)), 1)
 
     def test_nothing_to_do_when_zapstore_has_the_latest_stable(self):
-        for zapstore in ("1.0.29", "1.0.30"):
+        for zapstore in ("1.0.29", "1.0.30", "truncated"):
             snap = behind_snapshot()
-            snap["direct"]["zapstore"]["version"] = zapstore
+            if zapstore == "truncated":
+                # The newest-first answer was cut short, but the exact query found it.
+                snap["direct"]["zapstore"]["has"]["1.0.29"] = True
+            else:
+                snap["direct"]["zapstore"]["version"] = zapstore
             with self.subTest(zapstore=zapstore):
-                self.assertEqual(catch_ups(plan_tick(snap, {}, LEVELS)), [])
+                plan = plan_tick(snap, {}, LEVELS)
+                self.assertEqual(catch_ups(plan), [])
+                self.assertFalse([e for e in plan["errors"] if "lags" in e])
 
     def test_unreadable_or_unverified_state_never_dispatches(self):
         for broken in ("relay", "github", "unverified", "level", "dry-run"):
@@ -115,6 +122,72 @@ class CatchUpPlanTest(unittest.TestCase):
                 self.assertEqual(catch_ups(plan_tick(snap, {}, LEVELS)), [])
 
 
+class CatchUpCannotBlockGitHubTest(unittest.TestCase):
+    """A Zapstore or relay problem must never hold GitHub candidate publishing."""
+
+    def candidate_snapshot(self):
+        snap = behind_snapshot()
+        snap["distribution"] = approved_snapshot()["distribution"]
+        snap["distribution"]["downloads"][0]["version"] = "1.0.30"
+        return snap
+
+    def held_catch_up(self, status="deferred"):
+        return {"holds": {"zapstore-catch-up": KEY}, "operations": {KEY: {
+            "status": status, "started_at": 1, "action": {
+                "kind": "zapstore-catch-up", "platform": "android", "version": "1.0.29",
+                "sha": TAG_SHA, "arm64_sha256": ARM64, "attempt": 3}}}}
+
+    def test_catch_up_hold_does_not_block_candidate_publishing(self):
+        for status in ("deferred", "ambiguous", "started"):
+            state = self.held_catch_up(status)
+            with self.subTest(status=status):
+                plan = plan_tick(self.candidate_snapshot(), state, LEVELS)
+                self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+                self.assertTrue(any("zapstore-catch-up" in e for e in plan["errors"]))
+
+    def test_exhausted_relay_misreads_hold_only_catch_up(self):
+        state = {}
+        snap = behind_snapshot()
+        execute_plan(plan_tick(snap, state, LEVELS), state, snap, Store(), Dispatcher())
+        for attempt in (1, 2, 3):
+            snap = behind_snapshot()
+            snap["cm"] = [{"id": "zapstore-job", "platform": "zapstore-catch-up", "version": "1.0.29",
+                           "sha": TAG_SHA, "attempt": attempt, "status": "finished"}]
+            reconcile_operations(state, snap)
+            execute_plan(plan_tick(snap, state, LEVELS), state, snap, Store(), Dispatcher())
+        self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
+        plan = plan_tick(self.candidate_snapshot(), state, LEVELS)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+
+    def test_finished_unconfirmed_catch_up_job_does_not_block_candidates(self):
+        state = {}
+        snap = behind_snapshot()
+        execute_plan(plan_tick(snap, state, LEVELS), state, snap, Store(), Dispatcher())
+        snap = self.candidate_snapshot()
+        snap["cm"] = [{"id": "zapstore-job", "platform": "zapstore-catch-up", "version": "1.0.29",
+                       "sha": TAG_SHA, "attempt": 1, "status": "finished"}]
+        snap["direct"]["zapstore"] = {"error": "Zapstore relay could not be read"}
+        reconcile_operations(state, snap)
+        plan = plan_tick(snap, state, LEVELS)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+        self.assertTrue(any("Zapstore relay could not be read" in e for e in plan["errors"]))
+
+    def test_running_catch_up_job_still_blocks_a_second_signing_job(self):
+        state = {}
+        snap = behind_snapshot()
+        execute_plan(plan_tick(snap, state, LEVELS), state, snap, Store(), Dispatcher())
+        snap = self.candidate_snapshot()
+        plan = plan_tick(snap, state, LEVELS)
+        self.assertEqual(plan["actions"], [])
+
+    def test_unreadable_relay_is_an_error_and_candidates_still_publish(self):
+        snap = self.candidate_snapshot()
+        snap["direct"]["zapstore"] = {"error": "Zapstore relay returned no Divine release"}
+        plan = plan_tick(snap, {}, LEVELS)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+        self.assertIn("Zapstore: Zapstore relay returned no Divine release", plan["errors"])
+
+
 class CatchUpJournalTest(unittest.TestCase):
     def dispatched(self):
         state, store, provider = {}, Store(), Dispatcher()
@@ -143,14 +216,14 @@ class CatchUpJournalTest(unittest.TestCase):
             "kind": "zapstore-catch-up", "platform": "android", "version": "1.0.29",
             "sha": TAG_SHA, "arm64_sha256": ARM64, "attempt": 1}}}}
         reconcile_operations(state, behind_snapshot())
-        self.assertEqual(state["holds"], {"android-distribution": KEY})
+        self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
         self.assertEqual(catch_ups(plan_tick(behind_snapshot(), state, LEVELS)), [])
 
     def test_relay_confirmation_completes_the_catch_up(self):
         state = self.dispatched()
         snap = behind_snapshot()
         snap["cm"] = [self.job("finished")]
-        snap["direct"]["zapstore"]["version"] = "1.0.29"
+        snap["direct"]["zapstore"]["has"]["1.0.29"] = True
         reconcile_operations(state, snap)
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
@@ -176,16 +249,16 @@ class CatchUpJournalTest(unittest.TestCase):
                 execute_plan(plan, state, snap, Store(), Dispatcher())
             else:
                 self.assertEqual(catch_ups(plan), [])
-                self.assertEqual(state["holds"], {"android-distribution": KEY})
+                self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
 
     def test_acknowledged_hold_retries_the_same_tag(self):
         from release_train.runner import acknowledge
-        state = {"holds": {"android-distribution": KEY}, "operations": {KEY: {
+        state = {"holds": {"zapstore-catch-up": KEY}, "operations": {KEY: {
             "status": "ambiguous", "started_at": 1, "action": {
                 "kind": "zapstore-catch-up", "platform": "android", "version": "1.0.29",
                 "sha": TAG_SHA, "arm64_sha256": ARM64, "attempt": 1}}}}
         acknowledge(state, KEY, behind_snapshot())
-        self.assertNotIn("android-distribution", state.get("holds", {}))
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
         self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(behind_snapshot(), state, LEVELS))], [2])
 
     def test_finished_job_that_did_not_reach_the_relay_counts_as_failed(self):
@@ -234,6 +307,31 @@ class CatchUpRuntimeTest(unittest.TestCase):
         with self.assertRaises(ProviderError):
             runtime.prepare_action(action, snap)
         self.assertEqual(runtime.calls, [])
+
+    def test_relay_is_asked_about_github_latest_and_candidates_exactly(self):
+        from unittest.mock import patch
+        from release_train import zapstore
+        runtime = self.runtime()
+        runtime.github_latest = lambda: {"version": "1.0.29", "sha": TAG_SHA, "verified": True}
+        snap = {"distribution": {"downloads": [{"version": "1.0.38"}, {"version": "1.0.37"}]}}
+        asked = []
+
+        def observe(versions):
+            asked.append(sorted(versions))
+            return {"version": "1.0.23", "created_at": 1, "has": {v: False for v in versions}}
+
+        with patch.object(zapstore, "observe", observe):
+            runtime.collect_direct(snap)
+        self.assertEqual(asked, [["1.0.29", "1.0.37", "1.0.38"]])
+        self.assertEqual(snap["direct"]["zapstore"]["has"]["1.0.29"], False)
+
+        def unreadable(versions):
+            raise ProviderError("Zapstore relay returned no signed Divine release")
+
+        with patch.object(zapstore, "observe", unreadable):
+            runtime.collect_direct(snap)
+        self.assertEqual(snap["direct"]["zapstore"],
+                         {"error": "Zapstore relay returned no signed Divine release"})
 
     def test_catch_up_jobs_are_listed_by_their_label(self):
         from release_train.runner import Runtime, CM_APP_ID
@@ -292,60 +390,133 @@ class FakeSocket:
     def close(self):
         pass
 
+    def requests(self):
+        """Decode the masked client frames after the handshake."""
+        data, found = self.sent.split(b"\r\n\r\n", 1)[1], []
+        while data:
+            length, offset = data[1] & 0x7F, 2
+            if length == 126:
+                length, offset = struct.unpack(">H", data[2:4])[0], 4
+            mask, body = data[offset:offset + 4], data[offset + 4:offset + 4 + length]
+            found.append(json.loads(bytes(b ^ mask[i % 4] for i, b in enumerate(body))))
+            data = data[offset + 4 + length:]
+        return found
 
-def release_event(version, pubkey=None, app="co.openvine.app", created_at=1):
-    from release_train.zapstore import PUBLISHER
-    return {"kind": 30063, "pubkey": pubkey or PUBLISHER, "created_at": created_at,
-            "tags": [["d", f"{app}@{version}"], ["i", app], ["version", version]]}
+
+TEST_SECRET = 0xB7E151628AED2A6ABF7158809CF4F3C762E7160F38B4DA56A784D9045190CFEF
+
+
+def sign(event, secret=TEST_SECRET):
+    """BIP-340 signing, for fixtures only; the client only verifies."""
+    import hashlib
+    from release_train import zapstore as z
+    point = z._mul(z.G, secret)
+    d = secret if point[1] % 2 == 0 else z.N - secret
+    pubkey = point[0].to_bytes(32, "big")
+    event = dict(event, pubkey=pubkey.hex())
+    event["id"] = z.event_id(event)
+    message = bytes.fromhex(event["id"])
+    aux = hashlib.sha256(b"aux" + message).digest()
+    t = (d ^ int.from_bytes(z._tagged("BIP0340/aux", aux), "big")).to_bytes(32, "big")
+    k0 = int.from_bytes(z._tagged("BIP0340/nonce", t + pubkey + message), "big") % z.N
+    r_point = z._mul(z.G, k0)
+    k = k0 if r_point[1] % 2 == 0 else z.N - k0
+    r = r_point[0].to_bytes(32, "big")
+    e = int.from_bytes(z._tagged("BIP0340/challenge", r + pubkey + message), "big") % z.N
+    event["sig"] = (r + ((k + e * d) % z.N).to_bytes(32, "big")).hex()
+    return event
+
+
+def test_publisher():
+    from release_train import zapstore as z
+    return z._mul(z.G, TEST_SECRET)[0].to_bytes(32, "big").hex()
+
+
+def release_event(version, app="co.openvine.app", created_at=1):
+    return sign({"kind": 30063, "created_at": created_at, "content": "notes",
+                 "tags": [["d", f"{app}@{version}"], ["i", app], ["version", version]]})
 
 
 class ZapstoreRelayTest(unittest.TestCase):
-    def read(self, events, *, extra=()):
+    def read(self, latest, exact=(), versions=("1.0.29",)):
         from release_train import zapstore
-        frames = [frame(json.dumps(["EVENT", "divine", e])) for e in events]
-        frames += list(extra) + [frame(json.dumps(["EOSE", "divine"]))]
+        frames = [frame(json.dumps(["EVENT", "divine-latest", e])) for e in latest]
+        frames.append(frame(json.dumps(["EOSE", "divine-latest"])))
+        if versions:
+            frames += [frame(json.dumps(["EVENT", "divine-exact", e])) for e in exact]
+            frames.append(frame(json.dumps(["EOSE", "divine-exact"])))
         socket = FakeSocket(frames)
-        return zapstore.latest_release(connect=lambda: socket), socket
+        result = zapstore.observe(versions, connect=lambda: socket, publisher=test_publisher())
+        return result, socket
 
-    def test_newest_version_from_the_divine_publisher_only(self):
-        result, socket = self.read([
-            release_event("1.0.20", created_at=5), release_event("1.0.23", created_at=4),
-            release_event("1.0.99", pubkey="a" * 64), release_event("1.0.98", app="other.app"),
-        ])
-        self.assertEqual(result, {"version": "1.0.23", "created_at": 4})
-        self.assertIn(b"Sec-WebSocket-Key", socket.sent)
-
-    def test_request_filters_by_publisher_kind_and_app(self):
+    def test_bip340_reference_vector_and_live_divine_event_verify(self):
         from release_train import zapstore
-        _, socket = self.read([])
-        payload = socket.sent.split(b"\r\n\r\n", 1)[1]
-        self.assertEqual(payload[0], 0x81)
-        length, offset = payload[1] & 0x7F, 2
-        if length == 126:
-            length, offset = struct.unpack(">H", payload[2:4])[0], 4
-        self.assertTrue(payload[1] & 0x80, "client frames must be masked")
-        mask, body = payload[offset:offset + 4], payload[offset + 4:offset + 4 + length]
-        text = bytes(b ^ mask[i % 4] for i, b in enumerate(body)).decode()
-        request = json.loads(text)
-        self.assertEqual(request[0], "REQ")
-        self.assertEqual(request[2], {"kinds": [30063], "authors": [zapstore.PUBLISHER],
-                                      "#i": ["co.openvine.app"]})
+        self.assertTrue(zapstore.schnorr_verify(
+            bytes.fromhex("F9308A019258C31049344F85F89D5229B531C845836F99B08601F113BCE036F9"),
+            bytes(32),
+            bytes.fromhex("E907831F80848D1069A5371B402410364BDF1C5F8307B0084C55F1CE2DCA8215"
+                          "25F66A4A85EA8B71E482A74F382D2CE5EBEEE8FDB2172F477DF4900D310536C0")))
+        live = json.loads((Path(__file__).parent / "fixtures/zapstore_release_1.0.15.json").read_text())
+        self.assertEqual(live["pubkey"], zapstore.PUBLISHER)
+        self.assertTrue(zapstore.verified(live, zapstore.PUBLISHER))
+        tampered = dict(live, content=live["content"] + " ")
+        self.assertFalse(zapstore.verified(tampered, zapstore.PUBLISHER))
 
-    def test_no_release_and_fragmented_or_control_frames(self):
-        result, _ = self.read([], extra=[frame(b"", opcode=0x9)])
-        self.assertEqual(result, {"version": None, "created_at": None})
-        message = json.dumps(["EVENT", "divine", release_event("1.0.29")])
-        result, _ = self.read([], extra=[frame(message[:10], fin=False),
-                                         frame(message[10:], opcode=0x0)])
+    def test_newest_signed_version_from_the_publisher_only(self):
+        other = sign({"kind": 30063, "created_at": 9, "content": "",
+                      "tags": [["d", "co.openvine.app@1.0.99"], ["i", "co.openvine.app"],
+                               ["version", "1.0.99"]]}, secret=12345)
+        result, _ = self.read([release_event("1.0.20", created_at=5),
+                               release_event("1.0.23", created_at=4),
+                               release_event("1.0.98", app="other.app"), other])
+        self.assertEqual((result["version"], result["created_at"]), ("1.0.23", 4))
+        self.assertEqual(result["has"], {"1.0.29": False})
+
+    def test_forged_or_unsigned_events_never_count(self):
+        forged = release_event("1.0.29")
+        forged["tags"] = [["d", "co.openvine.app@1.0.30"], ["i", "co.openvine.app"],
+                          ["version", "1.0.30"]]
+        unsigned = dict(release_event("1.0.29"), sig="")
+        wrong_id = dict(release_event("1.0.29"), id="0" * 64)
+        result, _ = self.read([release_event("1.0.23"), forged, unsigned, wrong_id],
+                              exact=[forged, unsigned, wrong_id], versions=("1.0.29", "1.0.30"))
+        self.assertEqual(result["version"], "1.0.23")
+        self.assertEqual(result["has"], {"1.0.29": False, "1.0.30": False})
+
+    def test_exact_version_query_survives_a_truncated_newest_first_answer(self):
+        result, socket = self.read([release_event("1.0.15")], exact=[release_event("1.0.29")])
+        self.assertEqual(result["has"], {"1.0.29": True})
+        latest, exact = [r for r in socket.requests() if r[0] == "REQ"]
+        self.assertEqual(latest[0:2], ["REQ", "divine-latest"])
+        self.assertEqual(latest[2]["authors"], [test_publisher()])
+        self.assertEqual(latest[2]["kinds"], [30063])
+        self.assertEqual(latest[2]["#i"], ["co.openvine.app"])
+        self.assertGreater(latest[2]["limit"], 0)
+        self.assertEqual(exact[2]["#d"], ["co.openvine.app@1.0.29"])
+        self.assertEqual(exact[2]["authors"], [test_publisher()])
+
+    def test_empty_or_all_invalid_answer_is_unreadable_not_none(self):
+        from release_train.providers import ProviderError
+        for latest in ([], [dict(release_event("1.0.23"), sig="00" * 64)]):
+            with self.subTest(latest=len(latest)), self.assertRaises(ProviderError):
+                self.read(latest)
+
+    def test_fragmented_and_control_frames(self):
+        from release_train import zapstore
+        message = json.dumps(["EVENT", "divine-latest", release_event("1.0.29")])
+        frames = [frame(b"", opcode=0x9), frame(message[:10], fin=False),
+                  frame(message[10:], opcode=0x0), frame(json.dumps(["EOSE", "divine-latest"]))]
+        socket = FakeSocket(frames)
+        result = zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
         self.assertEqual(result["version"], "1.0.29")
 
     def test_relay_failures_raise(self):
         from release_train import zapstore
-        for frames in ([frame(json.dumps(["CLOSED", "divine", "error: blocked"]))],
+        for frames in ([frame(json.dumps(["CLOSED", "divine-latest", "error: blocked"]))],
                        [frame(b"", opcode=0x8)], []):
             socket = FakeSocket(frames)
             with self.subTest(frames=frames), self.assertRaises(ProviderError):
-                zapstore.latest_release(connect=lambda: socket)
+                zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
 
 
 class CatchUpPublisherTest(unittest.TestCase):

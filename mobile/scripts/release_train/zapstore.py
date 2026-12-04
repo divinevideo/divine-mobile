@@ -1,12 +1,15 @@
-"""Read Divine's newest published Zapstore release from the Zapstore relay.
+"""Read Divine's published Zapstore releases from the Zapstore relay.
 
 The tick runs on a plain runner image, so this is a minimal read-only
-WebSocket client: one REQ, collect until EOSE, then close. It never signs or
-publishes; signing stays in Codemagic.
+WebSocket client and BIP-340 verifier. Only events whose NIP-01 id and
+Schnorr signature check out for Divine's key count, so a relay can withhold
+releases but cannot invent one. It never signs or publishes; signing stays
+in Codemagic.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import socket
@@ -23,8 +26,81 @@ APP_ID = "co.openvine.app"
 # Only its events count: anyone can publish a release event naming our app.
 PUBLISHER = "c4a39f1291291d452405cd8ddd798c4a29a3858c52cd0d843f1f6852cf17682e"
 RELEASE_KIND = 30063
+# Far above the releases published so far; the exact-version query below
+# does not depend on it.
+LATEST_LIMIT = 500
 TIMEOUT_SECONDS = 20
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+
+P = 2**256 - 2**32 - 977
+N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141
+G = (0x79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798,
+     0x483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8)
+
+
+def _add(a, b):
+    if a is None:
+        return b
+    if b is None:
+        return a
+    if a[0] == b[0] and (a[1] + b[1]) % P == 0:
+        return None
+    if a == b:
+        slope = 3 * a[0] * a[0] * pow(2 * a[1], -1, P) % P
+    else:
+        slope = (b[1] - a[1]) * pow(b[0] - a[0], -1, P) % P
+    x = (slope * slope - a[0] - b[0]) % P
+    return x, (slope * (a[0] - x) - a[1]) % P
+
+
+def _mul(point, scalar):
+    result = None
+    while scalar:
+        if scalar & 1:
+            result = _add(result, point)
+        point = _add(point, point)
+        scalar >>= 1
+    return result
+
+
+def _tagged(tag, message):
+    digest = hashlib.sha256(tag.encode()).digest()
+    return hashlib.sha256(digest + digest + message).digest()
+
+
+def schnorr_verify(pubkey, message, signature):
+    """BIP-340 verification of a 64-byte signature over a 32-byte message."""
+    if len(pubkey) != 32 or len(message) != 32 or len(signature) != 64:
+        return False
+    x = int.from_bytes(pubkey, "big")
+    r = int.from_bytes(signature[:32], "big")
+    s = int.from_bytes(signature[32:], "big")
+    if x >= P or r >= P or s >= N:
+        return False
+    y = pow((pow(x, 3, P) + 7) % P, (P + 1) // 4, P)
+    if (y * y - x ** 3 - 7) % P:
+        return False
+    point = (x, y if y % 2 == 0 else P - y)
+    e = int.from_bytes(_tagged("BIP0340/challenge", signature[:32] + pubkey + message), "big") % N
+    rr = _add(_mul(G, s), _mul(point, N - e))
+    return rr is not None and rr[1] % 2 == 0 and rr[0] == r
+
+
+def event_id(event):
+    """NIP-01 id: sha256 of the canonical serialization."""
+    data = json.dumps([0, event["pubkey"], event["created_at"], event["kind"],
+                       event["tags"], event["content"]],
+                      separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
+def verified(event, publisher):
+    try:
+        return (event.get("pubkey") == publisher and event.get("id") == event_id(event)
+                and schnorr_verify(bytes.fromhex(publisher), bytes.fromhex(event["id"]),
+                                   bytes.fromhex(event.get("sig") or "")))
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _connect():
@@ -106,29 +182,45 @@ class _WebSocket:
                 return message.decode()
 
 
-def newest_release(events):
-    newest = None
-    for event in events:
-        tags = [t for t in event.get("tags", []) if isinstance(t, list) and len(t) >= 2]
-        versions = [t[1] for t in tags if t[0] == "version"]
-        if (event.get("kind") != RELEASE_KIND or event.get("pubkey") != PUBLISHER
-                or ["i", APP_ID] not in [t[:2] for t in tags] or len(versions) != 1):
-            continue
-        try:
-            version = parse_version(versions[0])
-        except ValueError:
-            continue
-        if ["d", f"{APP_ID}@{versions[0]}"] not in [t[:2] for t in tags]:
-            continue
-        if newest is None or version > newest[0]:
-            newest = (version, versions[0], event.get("created_at"))
-    if newest is None:
-        return {"version": None, "created_at": None}
-    return {"version": newest[1], "created_at": newest[2]}
+def _release(event, publisher):
+    """The (Version, text) this signed Divine release event announces, or None."""
+    if not isinstance(event, dict) or event.get("kind") != RELEASE_KIND:
+        return None
+    tags = [t for t in event.get("tags", []) if isinstance(t, list) and len(t) >= 2]
+    versions = [t[1] for t in tags if t[0] == "version"]
+    if (["i", APP_ID] not in [t[:2] for t in tags] or len(versions) != 1
+            or ["d", f"{APP_ID}@{versions[0]}"] not in [t[:2] for t in tags]):
+        return None
+    try:
+        version = parse_version(versions[0])
+    except ValueError:
+        return None
+    return (version, versions[0]) if verified(event, publisher) else None
 
 
-def latest_release(connect=_connect):
-    """Return Divine's newest Zapstore release, or raise ProviderError."""
+def _query(ws, subscription, filters):
+    ws.send(0x1, json.dumps(["REQ", subscription, filters]).encode())
+    events = []
+    while True:
+        message = json.loads(ws.receive())
+        if not isinstance(message, list) or not message:
+            continue
+        if message[0] == "EVENT" and len(message) == 3 and message[1] == subscription:
+            events.append(message[2])
+        elif message[0] == "EOSE" and message[1:2] == [subscription]:
+            ws.send(0x1, json.dumps(["CLOSE", subscription]).encode())
+            return events
+        elif message[0] == "CLOSED":
+            raise ProviderError("Zapstore relay refused the release query")
+
+
+def observe(versions=(), connect=_connect, publisher=PUBLISHER):
+    """Return Divine's newest signed Zapstore release and which `versions` exist.
+
+    Raises ProviderError when the relay cannot be read. Divine has published
+    releases before, so an answer with no valid release is a misread, never
+    "nothing published".
+    """
     try:
         sock = connect()
     except OSError:
@@ -136,25 +228,25 @@ def latest_release(connect=_connect):
     try:
         ws = _WebSocket(sock, time.monotonic() + TIMEOUT_SECONDS)
         ws.handshake()
-        subscription = "divine"
-        ws.send(0x1, json.dumps(["REQ", subscription, {
-            "kinds": [RELEASE_KIND], "authors": [PUBLISHER], "#i": [APP_ID]}]).encode())
-        events = []
-        while True:
-            message = json.loads(ws.receive())
-            if not isinstance(message, list) or not message:
-                continue
-            if message[0] == "EVENT" and len(message) == 3 and message[1] == subscription:
-                events.append(message[2])
-            elif message[0] == "EOSE" and message[1:2] == [subscription]:
-                break
-            elif message[0] == "CLOSED":
-                raise ProviderError("Zapstore relay refused the release query")
-        try:
-            ws.send(0x1, json.dumps(["CLOSE", subscription]).encode())
-        except OSError:
-            pass  # The answer is complete; a failed courtesy CLOSE changes nothing.
-        return newest_release(events)
+        found = {}
+        for event in _query(ws, "divine-latest", {
+                "kinds": [RELEASE_KIND], "authors": [publisher], "#i": [APP_ID],
+                "limit": LATEST_LIMIT}):
+            if release := _release(event, publisher):
+                found[release] = event.get("created_at")
+        if not found:
+            raise ProviderError("Zapstore relay returned no signed Divine release")
+        newest = max(found)
+        wanted = sorted(set(versions))
+        present = {text for _, text in found}
+        if wanted:
+            # Exact lookups do not depend on the relay's newest-first limit.
+            present |= {release[1] for event in _query(ws, "divine-exact", {
+                "kinds": [RELEASE_KIND], "authors": [publisher],
+                "#d": [f"{APP_ID}@{v}" for v in wanted]})
+                if (release := _release(event, publisher))}
+        return {"version": newest[1], "created_at": found[newest],
+                "has": {v: v in present for v in wanted}}
     except (OSError, ValueError, UnicodeDecodeError):
         raise ProviderError("Zapstore relay answer could not be read") from None
     finally:
