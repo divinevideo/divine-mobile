@@ -296,6 +296,9 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
       (event, emit) =>
           emit(state.copyWith(maxOutputDuration: event.maxOutputDuration)),
     );
+    on<ClipEditorSeriesCutsChanged>(
+      (event, emit) => emit(state.copyWith(seriesCuts: event.cuts)),
+    );
     on<ClipEditorClipRemoved>(_onClipRemoved);
     on<ClipEditorClipInserted>(_onClipInserted);
     on<ClipEditorClipUpdated>(_onClipUpdated);
