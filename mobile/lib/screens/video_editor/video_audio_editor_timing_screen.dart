@@ -1133,7 +1133,8 @@ class _LoopLengthHandle extends StatelessWidget {
         onHorizontalDragEnd: (_) => callbacks.onDragEnd(),
         onHorizontalDragCancel: callbacks.onDragEnd,
         child: Align(
-          // Centred on the selection's right border, 2 px inside its edge.
+          // Over the selection's right border: in the 48 px box that starts
+          // 36 px before the edge, the 8 px handle's centre is 3.6 px inside.
           alignment: const Alignment(0.42, 0),
           child: Container(
             width: 8,
