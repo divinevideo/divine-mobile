@@ -14,19 +14,24 @@ void main() {
       Widget? thumbnail,
       VoidCallback? onTap,
       String? semanticLabel,
+      ThemeData? theme,
+      TextDirection textDirection = TextDirection.ltr,
     }) {
       return MaterialApp(
-        theme: VineTheme.theme,
+        theme: theme ?? VineTheme.theme,
         home: Scaffold(
           body: Center(
-            child: DivineEpisodeThumb(
-              episodeLabel: '4',
-              status: status,
-              progress: progress,
-              isNew: isNew,
-              thumbnail: thumbnail,
-              onTap: onTap,
-              semanticLabel: semanticLabel,
+            child: Directionality(
+              textDirection: textDirection,
+              child: DivineEpisodeThumb(
+                episodeLabel: '4',
+                status: status,
+                progress: progress,
+                isNew: isNew,
+                thumbnail: thumbnail,
+                onTap: onTap,
+                semanticLabel: semanticLabel,
+              ),
             ),
           ),
         ),
@@ -120,6 +125,51 @@ void main() {
         expect(dot(), findsOneWidget);
       });
 
+      testWidgets('the number in the text color of the light surface while '
+          'there is no picture', (tester) async {
+        await tester.pumpWidget(buildSubject(theme: VineTheme.lightTheme));
+
+        expect(
+          tester.widget<Text>(find.text('4')).style?.color,
+          VineTheme.lightColors.primaryText,
+        );
+      });
+
+      testWidgets('a white number over a picture', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            theme: VineTheme.lightTheme,
+            thumbnail: const SizedBox(key: Key('picture')),
+          ),
+        );
+
+        expect(
+          tester.widget<Text>(find.text('4')).style?.color,
+          VineTheme.whiteText,
+        );
+      });
+
+      testWidgets('the number at the start and the dot at the end in a '
+          'right-to-left layout', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(isNew: true, textDirection: TextDirection.rtl),
+        );
+
+        final thumb = tester.getRect(find.byType(DivineEpisodeThumb));
+        final dot = find.byWidgetPredicate(
+          (widget) => switch (widget) {
+            Container(decoration: BoxDecoration(shape: BoxShape.circle)) =>
+              true,
+            _ => false,
+          },
+        );
+        expect(
+          tester.getRect(find.text('4')).center.dx,
+          greaterThan(thumb.center.dx),
+        );
+        expect(tester.getRect(dot).center.dx, lessThan(thumb.center.dx));
+      });
+
       testWidgets('a touch target at least 48 wide', (tester) async {
         await tester.pumpWidget(buildSubject());
 
@@ -156,11 +206,35 @@ void main() {
 
       testWidgets('falls back to the episode label', (tester) async {
         final handle = tester.ensureSemantics();
-        await tester.pumpWidget(buildSubject());
+        await tester.pumpWidget(buildSubject(onTap: () {}));
 
         expect(
           tester.getSemantics(find.byType(DivineEpisodeThumb)),
-          isSemantics(label: '4', isButton: true, hasSelectedState: true),
+          isSemantics(
+            label: '4',
+            isButton: true,
+            hasSelectedState: true,
+            hasTapAction: true,
+          ),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('announces a thumb that takes no tap as no button', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          buildSubject(status: DivineEpisodeThumbStatus.current),
+        );
+
+        expect(
+          tester.getSemantics(find.byType(DivineEpisodeThumb)),
+          isSemantics(
+            label: '4',
+            isSelected: true,
+            hasSelectedState: true,
+          ),
         );
         handle.dispose();
       });

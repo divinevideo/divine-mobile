@@ -90,7 +90,8 @@ class DivineEpisodeThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: true,
+      // The playing episode takes no tap, so it is not announced as a button.
+      button: onTap != null,
       selected: status == DivineEpisodeThumbStatus.current,
       label: semanticLabel ?? episodeLabel,
       excludeSemantics: true,
@@ -148,17 +149,20 @@ class _Picture extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(color: context.vineColors.containerLow),
-                  ?thumbnail,
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x00000000), VineTheme.scrim50],
-                        stops: [0.5, 1],
+                  // The scrim keeps the white number legible over a picture.
+                  if (thumbnail case final thumbnail?) ...[
+                    thumbnail,
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x00000000), VineTheme.scrim50],
+                          stops: [0.5, 1],
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                   if (status == DivineEpisodeThumbStatus.watched)
                     const ColoredBox(color: DivineEpisodeThumb.watchedDim),
                 ],
@@ -174,17 +178,23 @@ class _Picture extends StatelessWidget {
                 ),
               ),
             ),
-          Positioned(
-            left: 6,
+          PositionedDirectional(
+            start: 6,
             bottom: 6,
             child: MediaQuery.withNoTextScaling(
               child: Text(
                 episodeLabel,
-                style: VineTheme.labelSmallFont(color: VineTheme.whiteText),
+                style: VineTheme.labelSmallFont(
+                  // Without a picture the number sits on the bare surface.
+                  color: thumbnail == null
+                      ? context.vineColors.primaryText
+                      : VineTheme.whiteText,
+                ),
               ),
             ),
           ),
-          if (isNew) const Positioned(top: 5, right: 5, child: _NewDot()),
+          if (isNew)
+            const PositionedDirectional(top: 5, end: 5, child: _NewDot()),
         ],
       ),
     );

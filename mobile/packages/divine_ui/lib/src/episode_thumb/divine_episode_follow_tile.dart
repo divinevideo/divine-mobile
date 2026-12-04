@@ -95,8 +95,8 @@ class DivineEpisodeFollowTile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Positioned(
-                        left: 6,
+                      PositionedDirectional(
+                        start: 6,
                         bottom: 6,
                         child: MediaQuery.withNoTextScaling(
                           child: Text(

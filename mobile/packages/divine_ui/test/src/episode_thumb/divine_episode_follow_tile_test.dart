@@ -2,6 +2,7 @@
 // ABOUTME: series' last episode that follows the series.
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,16 +13,20 @@ void main() {
       ThemeData? theme,
       VoidCallback? onTap,
       String? semanticLabel,
+      TextDirection textDirection = TextDirection.ltr,
     }) {
       return MaterialApp(
         theme: theme ?? VineTheme.theme,
         home: Scaffold(
           body: Center(
-            child: DivineEpisodeFollowTile(
-              episodeLabel: '13',
-              isFollowing: isFollowing,
-              onTap: onTap,
-              semanticLabel: semanticLabel,
+            child: Directionality(
+              textDirection: textDirection,
+              child: DivineEpisodeFollowTile(
+                episodeLabel: '13',
+                isFollowing: isFollowing,
+                onTap: onTap,
+                semanticLabel: semanticLabel,
+              ),
             ),
           ),
         ),
@@ -52,9 +57,14 @@ void main() {
       ) async {
         await tester.pumpWidget(buildSubject());
 
+        // A dash per stroke, not one closed outline.
+        const muted = VineTheme.darkColors;
         expect(
           outline(),
-          isNot(paintsExactlyCountTimes(#drawPath, 1)),
+          paints
+            ..path(color: muted.outlineMuted)
+            ..path(color: muted.outlineMuted)
+            ..path(color: muted.outlineMuted),
         );
         expect(bellColor(tester), VineTheme.darkColors.onSurfaceVariant);
       });
@@ -82,10 +92,28 @@ void main() {
       testWidgets('repaints its outline when following changes', (
         tester,
       ) async {
+        CustomPainter painter() =>
+            tester.renderObject<RenderCustomPaint>(outline()).painter!;
         await tester.pumpWidget(buildSubject());
+        final dashed = painter();
+        await tester.pumpWidget(buildSubject());
+        expect(painter().shouldRepaint(dashed), isFalse);
+
         await tester.pumpWidget(buildSubject(isFollowing: true));
 
-        expect(outline(), paintsExactlyCountTimes(#drawPath, 1));
+        expect(painter().shouldRepaint(dashed), isTrue);
+      });
+
+      testWidgets('keeps the number at the start in a right-to-left layout', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(textDirection: TextDirection.rtl),
+        );
+
+        final tile = tester.getRect(find.byType(DivineEpisodeFollowTile));
+        final number = tester.getRect(find.text('13'));
+        expect(number.center.dx, greaterThan(tile.center.dx));
       });
 
       testWidgets('the same height as an episode thumb', (tester) async {
