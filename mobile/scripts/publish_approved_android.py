@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish original approved Android downloads before the existing Zapstore signer."""
+"""Publish original gated Android downloads before the existing Zapstore signer."""
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +14,8 @@ import urllib.request
 from pathlib import Path
 
 from publish_github_release import GitHub, publish, record_stable_claim
-from release_train.android_distribution import manifest_digest, validate_downloads, receipt_matches
+from release_train.android_distribution import (
+    APPROVAL_GATES, manifest_digest, receipt_matches, validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
 from release_train.providers import ArtifactRedirect, ProviderError, request_json
 
@@ -70,7 +71,7 @@ def download_artifact(url, destination):
 def github_notes(build, bundle):
     english = next(n["text"] for n in bundle["google_play"] if n["language"] == "en-US")
     return (f"# Divine {build['version']} for Android\n\n{english}\n\n"
-            "Android downloads from the same candidate published on Google Play.\n\n"
+            "Android downloads of the original signed candidate also submitted to Google Play.\n\n"
             f"Changes since Android {bundle['baseline']['version']}.\n")
 
 
@@ -104,14 +105,14 @@ def publish_approved(env, ledger, cm, github, *, download=download_artifact, now
         f"{env['DISTRIBUTION_ATTEMPT']}-{env['APPROVAL_OBSERVED_AT']}.json")
     now = time.time() if now is None else now
     observed = approval.get("observed_at")
-    if (approval.get("schema") != 1 or approval.get("play_state") != "PUBLISHED"
+    if (approval.get("schema") != 2 or approval.get("gates") != APPROVAL_GATES
             or approval.get("ci_verified") is not True
             or any(approval.get(k) != build[k] for k in build)
             or approval.get("manifest_sha256") != manifest_digest(record)
             or not isinstance(observed, (int, float))
             or observed != int(env["APPROVAL_OBSERVED_AT"])
             or not 0 <= now - observed <= 3600):
-        raise ProviderError("Play approval is stale, incomplete or differs from original APK identity")
+        raise ProviderError("Candidate approval is stale, incomplete or differs from original APK identity")
     provenance = ledger.read_json(f"releases/android/{build['version']}+{build['number']}.json")
     if (provenance.get("platform") != "android"
             or provenance.get("release_version") != f"{build['version']}+{build['number']}"

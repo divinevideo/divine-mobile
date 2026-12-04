@@ -11,6 +11,14 @@ from release_train.release_notes import bundle_from_env
 
 APK_NAMES = ("app-arm64-v8a-release.apk", "app-armeabi-v7a-release.apk")
 KIND = "android-distribution"
+# Codemagic jobs that sign for Zapstore. One may run at a time.
+SIGNING_KINDS = (KIND,)
+SIGNING_PLATFORMS = (KIND,)
+HOUR = 3600
+# Mirrors Play's internal soak and production cadence, without asking Play.
+DISTRIBUTION_SOAK = 6 * HOUR
+DISTRIBUTION_INTERVAL = 48 * HOUR
+APPROVAL_GATES = ["source-ci", "retained-apks"]
 
 
 def receipt_matches(receipt, build):
@@ -20,41 +28,88 @@ def receipt_matches(receipt, build):
                     ("number", "version", "sha", "manifest_sha256")))
 
 
+def _in_flight(operation):
+    return operation.get("status") not in {"done", "superseded"} and not (
+        operation.get("retryable") or operation.get("status") == "acknowledged")
+
+
+def _newer(build, version):
+    from release_train.versions import parse_version
+
+    return version is None or parse_version(build["version"]) > parse_version(version)
+
+
 def plan_distribution(snapshot, state, levels):
+    """Distribute a scheduled candidate on its own gates, never on Play review.
+
+    A candidate qualifies once its exact source passed Mobile CI on main and
+    its original signed APKs were retained by the scheduled build. Play holds,
+    rejections and unreadable Play state block only Play.
+    """
     from release_train.coordinator import ACTIVE
     from release_train.versions import parse_version
 
     result = {"actions": [], "proposed": [], "reasons": [], "errors": []}
-    android = snapshot.get("android", {})
-    data = snapshot.get("distribution", {})
-    if (levels.get("android") not in {"production", "dry-run"}
-            or android.get("error") or not android.get("lifecycle_complete")
-            or state.get("holds", {}).get("android")):
+    if levels.get("android") not in {"production", "dry-run"}:
         return result
-    if data.get("error") or state.get("holds", {}).get(KIND):
-        result["errors"].append("Android distribution held: " +
-                                str(data.get("error") or state["holds"][KIND]))
+    if state.get("holds", {}).get(KIND):
+        result["errors"].append("Android distribution held: acknowledge " +
+                                str(state["holds"][KIND]) + " after inspecting the signing job")
         return result
-    if not android.get("production"):
-        return result
-    newest = max(android["production"], key=lambda b: (parse_version(b["version"]), b["number"]))
-    matches = [b for b in data.get("downloads", []) if all(
-        b.get(k) == newest.get(k) for k in ("number", "version", "sha"))]
-    if not newest.get("ci_verified") or len(matches) != 1:
-        result["reasons"].append("Android distribution: waiting for verified original APK evidence")
-        return result
-    build = matches[0]
-    if receipt_matches(data.get("receipts", {}).get(str(build["number"])), build):
-        return result
-    if any(b.get("platform") == KIND and b.get("status") in ACTIVE for b in snapshot.get("cm", [])):
+    if any(b.get("platform") in SIGNING_PLATFORMS and b.get("status") in ACTIVE
+           for b in snapshot.get("cm", [])):
         result["reasons"].append("Android distribution: signing job is active")
         return result
-    operation = state.get("operations", {}).get(f"{KIND}:android:{build['number']}", {})
-    if operation and not (operation.get("retryable") or operation.get("status") == "acknowledged"):
+    operations = {key: op for key, op in state.get("operations", {}).items()
+                  if op["action"]["kind"] in SIGNING_KINDS}
+    if any(_in_flight(op) for op in operations.values()):
+        result["reasons"].append("Android distribution: waiting for the dispatched signing job")
         return result
-    attempt = operation.get("action", {}).get("attempt", 0) + 1
-    action = {"kind": KIND, "platform": "android", "build": build, "attempt": attempt}
-    result["proposed" if levels["android"] == "dry-run" else "actions"].append(action)
+    data = snapshot.get("distribution", {})
+    github = snapshot.get("direct", {}).get("github", {})
+    if data.get("error"):
+        result["errors"].append("Android distribution held: " + str(data["error"]))
+        return result
+    if github.get("error"):
+        result["errors"].append("Android distribution: " + str(github["error"]))
+        return result
+    now = snapshot["now"]
+    latest = github.get("version")
+    receipts = data.get("receipts", {})
+    gated = [b for b in data.get("downloads", []) if b.get("ci_verified")
+             and str(b["number"]) not in receipts]
+
+    def queue(build, attempt):
+        action = {"kind": KIND, "platform": "android", "build": build, "attempt": attempt}
+        result["proposed" if levels["android"] == "dry-run" else "actions"].append(action)
+
+    # Finish a confirmed-failed attempt before starting another version.
+    for op in operations.values():
+        prior = op["action"]
+        if prior["kind"] != KIND or _in_flight(op) or op.get("status") in {"done", "superseded"}:
+            continue
+        build = next((b for b in gated if all(b.get(k) == prior["build"].get(k)
+                      for k in ("number", "version", "sha"))), None)
+        if build and (latest is None or parse_version(build["version"]) >= parse_version(latest)):
+            queue(build, prior.get("attempt", 0) + 1)
+            return result
+    fresh = [b for b in gated if _newer(b, latest)]
+    soaked = [b for b in fresh if now - b.get("recorded_at", now) >= DISTRIBUTION_SOAK]
+    if not soaked:
+        result["reasons"].append(
+            "Android distribution: waiting for a soaked CI-verified scheduled candidate "
+            "with retained original APKs" if not fresh else
+            "Android distribution: candidate soaks 6 hours after its build")
+        return result
+    build = max(soaked, key=lambda b: (parse_version(b["version"]), b["number"]))
+    last = max((op.get("started_at", 0) for op in operations.values()
+                if op["action"]["kind"] == KIND
+                and op["action"]["build"]["number"] != build["number"]), default=0)
+    if now - last < DISTRIBUTION_INTERVAL:
+        result["reasons"].append(
+            "Android distribution: wait 48 hours after the last direct release")
+        return result
+    queue(build, 1)
     return result
 
 
