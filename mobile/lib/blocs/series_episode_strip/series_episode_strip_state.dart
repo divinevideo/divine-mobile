@@ -52,6 +52,7 @@ class SeriesEpisodeStripState extends Equatable {
     this.seenWhenOpened = const {},
     this.startNudgeEpisode,
     this.startNudgeDecided = false,
+    this.landingEpisode,
   });
 
   /// One slot per episode, in the series' order.
@@ -70,6 +71,10 @@ class SeriesEpisodeStripState extends Equatable {
   /// comes at most once per opening.
   final bool startNudgeDecided;
 
+  /// The number of the episode the series opened on, once one played; the
+  /// offer to start from the first episode is only made there.
+  final int? landingEpisode;
+
   /// The index in [slots] of the episode playing, or null when none is.
   int? get currentSlotIndex {
     final index = slots.indexWhere(
@@ -84,5 +89,6 @@ class SeriesEpisodeStripState extends Equatable {
     seenWhenOpened,
     startNudgeEpisode,
     startNudgeDecided,
+    landingEpisode,
   ];
 }

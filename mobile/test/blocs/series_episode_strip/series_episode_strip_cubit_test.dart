@@ -82,6 +82,24 @@ void main() {
         expect([for (final slot in slots) slot.playerIndex], [0, null, 1]);
       });
 
+      test("numbers the episodes in the series order, not the player's", () {
+        final cubit = buildCubit(['ep-1', 'ep-2', 'ep-3']);
+        addTearDown(cubit.close);
+        final first = _episode('ep-1');
+        final third = _episode('ep-3');
+
+        cubit.playerChanged(
+          series: series,
+          videos: [third, first],
+          currentIndex: 0,
+        );
+
+        final slots = cubit.state.slots;
+        expect([for (final slot in slots) slot.video], [first, null, third]);
+        expect([for (final slot in slots) slot.playerIndex], [1, null, 0]);
+        expect(cubit.state.currentSlotIndex, equals(2));
+      });
+
       test('marks the episode playing and the ones watched', () {
         lastSeen = {'ep-1-event': _at(_visit)};
         final cubit = buildCubit(['ep-1', 'ep-2', 'ep-3']);
@@ -328,6 +346,25 @@ void main() {
           expect(store.wasShown(series.authorScopedId), isFalse);
         },
       );
+
+      test('gives it up when dismissed before episode 1 arrives', () async {
+        final cubit = buildNudgingCubit();
+        addTearDown(cubit.close);
+        cubit.playerChanged(
+          series: series,
+          videos: videos.sublist(1),
+          currentIndex: 1,
+        );
+
+        // The viewer opens the episodes sheet, which would cover the offer.
+        cubit.dismissStartNudge();
+        cubit.playerChanged(series: series, videos: videos, currentIndex: 2);
+        await pumpEventQueue();
+
+        expect(cubit.state.slots.first.playerIndex, equals(0));
+        expect(cubit.state.startNudgeEpisode, isNull);
+        expect(store.wasShown(series.authorScopedId), isFalse);
+      });
 
       test('does not offer it without a store to remember it in', () {
         series = _series(dTags);

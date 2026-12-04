@@ -54,7 +54,6 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
   final Duration startNudgeDuration;
 
   Timer? _startNudgeTimer;
-  int? _landingEpisode;
 
   /// Updates the strip for the episodes of [series] and the player's
   /// [videos], with the one at [currentIndex] playing.
@@ -105,13 +104,14 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
 
     var startNudgeEpisode = state.startNudgeEpisode;
     var startNudgeDecided = state.startNudgeDecided;
+    var landingEpisode = state.landingEpisode;
     final current = slots.indexWhere(
       (slot) => slot.progress == SeriesEpisodeProgress.playing,
     );
     if (!startNudgeDecided && current >= 0) {
       final currentNumber = slots[current].number;
-      _landingEpisode ??= currentNumber;
-      if (currentNumber != _landingEpisode) {
+      landingEpisode ??= currentNumber;
+      if (currentNumber != landingEpisode) {
         // Viewer left the landing episode before episode 1 arrived.
         startNudgeDecided = true;
       } else if (!_canOfferStart(series, slots, current, seenWhenOpened)) {
@@ -133,19 +133,24 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
         seenWhenOpened: seenWhenOpened,
         startNudgeEpisode: startNudgeEpisode,
         startNudgeDecided: startNudgeDecided,
+        landingEpisode: landingEpisode,
       ),
     );
   }
 
-  /// Takes down the offer to start from the first episode.
+  /// Takes down the offer to start from the first episode, or gives it up
+  /// when it is not up yet, as when the viewer opens the episodes sheet
+  /// before the first episode has loaded: an offer made under the sheet
+  /// would be used up unseen.
   void dismissStartNudge() {
     _startNudgeTimer?.cancel();
-    if (state.startNudgeEpisode == null) return;
+    if (state.startNudgeDecided && state.startNudgeEpisode == null) return;
     emitIfOpen(
       SeriesEpisodeStripState(
         slots: state.slots,
         seenWhenOpened: state.seenWhenOpened,
         startNudgeDecided: true,
+        landingEpisode: state.landingEpisode,
       ),
     );
   }
