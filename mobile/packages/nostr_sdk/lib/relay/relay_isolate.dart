@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:clock/clock.dart';
+
 import 'client_connected.dart';
 import 'relay.dart';
 import 'relay_isolate_worker.dart';
@@ -31,70 +33,77 @@ class RelayIsolate extends Relay {
 
   Completer<bool>? relayConnectResultComplete;
 
+  bool _disposed = false;
+  bool _connectionIsFresh = true;
+  // A reply from a socket being torn down cannot complete the next dial.
+  int _connectionAttempt = 0;
+
+  @override
+  bool get connectionIsFresh => _connectionIsFresh;
+
   @override
   Future<bool> doConnect() async {
-    if (subToMainReceivePort == null) {
-      relayStatus.connected = ClientConnected.connecting;
-      getRelayInfo(url);
-
-      // never run isolate, begin to run
-      subToMainReceivePort = ReceivePort("relay_stm_$url");
-      subToMainListener(subToMainReceivePort!);
-
-      relayConnectResultComplete = Completer();
-      isolate = await Isolate.spawn(
-        RelayIsolateWorker.runRelayIsolate,
-        RelayIsolateConfig(
-          url: url,
-          subToMainSendPort: subToMainReceivePort!.sendPort,
-          eventCheck: eventSignCheck,
-          network: relayNetwork,
-        ),
-      );
-      // isolate has run and return a completer.future, wait for subToMain msg to complete this completer.
-      return await relayConnectResultComplete!.future;
-    } else {
-      // the isolate had bean run
-      if (relayStatus.connected == ClientConnected.connected) {
-        // relay has bean connected, return true, but also send a connect message.
-        mainToSubSendPort!.send(RelayIsolateMsgs.connect);
-        return true;
-      } else {
-        // haven't connected
-        if (relayConnectResultComplete != null) {
-          return relayConnectResultComplete!.future;
-        } else {
-          // this maybe relay had disconnect after connected, try to connected again.
-          if (mainToSubSendPort != null) {
-            relayStatus.connected = ClientConnected.connecting;
-            // send connect msg
-            mainToSubSendPort!.send(RelayIsolateMsgs.connect);
-            // wait connected msg.
-            relayConnectResultComplete = Completer();
-            return await relayConnectResultComplete!.future;
-          }
-        }
-      }
+    if (_disposed) return false;
+    if (relayStatus.connected == ClientConnected.connected) {
+      _connectionIsFresh = false;
+      return true;
     }
+    final connecting = relayConnectResultComplete;
+    if (connecting != null) return connecting.future;
 
-    return false;
+    _connectionIsFresh = true;
+    _connectionAttempt++;
+    relayStatus.connected = ClientConnected.connecting;
+    final result = relayConnectResultComplete = Completer();
+    if (subToMainReceivePort == null) {
+      getRelayInfo(url);
+      final port = subToMainReceivePort = ReceivePort("relay_stm_$url");
+      subToMainListener(port);
+      try {
+        final spawned = await Isolate.spawn(
+          RelayIsolateWorker.runRelayIsolate,
+          RelayIsolateConfig(
+            url: url,
+            subToMainSendPort: port.sendPort,
+            eventCheck: eventSignCheck,
+            network: relayNetwork,
+          ),
+        );
+        if (_disposed) {
+          spawned.kill();
+        } else {
+          isolate = spawned;
+        }
+      } catch (_) {
+        port.close();
+        subToMainReceivePort = null;
+        rethrow;
+      }
+    } else {
+      _sendConnect();
+    }
+    return result.future;
+  }
+
+  void _sendConnect() {
+    mainToSubSendPort?.send((RelayIsolateMsgs.connect, _connectionAttempt));
   }
 
   @override
   Future<void> disconnect() async {
-    if (relayStatus.connected != ClientConnected.disconnect) {
-      relayStatus.connected = ClientConnected.disconnect;
-      if (mainToSubSendPort != null) {
-        mainToSubSendPort!.send(RelayIsolateMsgs.disConnect);
-      }
-    }
+    if (relayStatus.connected == ClientConnected.disconnect) return;
+    relayStatus.connected = ClientConnected.disconnect;
+    _connectionAttempt++;
+    _relayConnectComplete(false);
+    mainToSubSendPort?.send((RelayIsolateMsgs.disConnect, _connectionAttempt));
+    relayStatusCallback?.call();
   }
 
   /// Sends a message to the relay via its isolate.
   ///
   /// [skipReconnect] is accepted for API compatibility with [Relay.send]
-  /// but has no effect here — isolate relays manage their own connection
-  /// lifecycle inside the worker isolate.
+  /// but has no effect here: the worker isolate never redials on its own, so
+  /// the owner reconnects through [connect].
   @override
   Future<bool> send(
     List message, {
@@ -102,7 +111,7 @@ class RelayIsolate extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
-    if (deadline != null && !DateTime.now().isBefore(deadline)) {
+    if (deadline != null && !clock.now().isBefore(deadline)) {
       return false;
     }
 
@@ -117,7 +126,7 @@ class RelayIsolate extends Relay {
       // Defensive serialization: Ensure all data is JSON-serializable
       final sanitizedMessage = sanitizeForJson(message);
       final encoded = jsonEncode(sanitizedMessage);
-      if (deadline != null && !DateTime.now().isBefore(deadline)) {
+      if (deadline != null && !clock.now().isBefore(deadline)) {
         return false;
       }
       mainToSubSendPort!.send(encoded);
@@ -166,17 +175,13 @@ class RelayIsolate extends Relay {
 
   void subToMainListener(ReceivePort receivePort) {
     receivePort.listen((message) {
-      if (message is int) {
-        // this is const msg.
-        // print("msg is $message $url");
-        if (message == RelayIsolateMsgs.connected) {
-          // print("$url receive connected status!");
+      if (message case (final int status, final int attempt)) {
+        if (attempt != _connectionAttempt) return;
+        if (status == RelayIsolateMsgs.connected) {
           relayStatus.connected = ClientConnected.connected;
-          if (relayStatusCallback != null) {
-            relayStatusCallback!();
-          }
+          relayStatusCallback?.call();
           _relayConnectComplete(true);
-        } else if (message == RelayIsolateMsgs.disConnected) {
+        } else if (status == RelayIsolateMsgs.disConnected) {
           onError("Websocket error $url", reconnect: true);
           _relayConnectComplete(false);
         }
@@ -184,6 +189,7 @@ class RelayIsolate extends Relay {
         onMessage!(this, message);
       } else if (message is SendPort) {
         mainToSubSendPort = message;
+        if (relayConnectResultComplete != null) _sendConnect();
       }
     });
   }
@@ -197,9 +203,12 @@ class RelayIsolate extends Relay {
 
   @override
   void dispose() {
-    if (isolate != null) {
-      isolate!.kill();
-    }
+    _disposed = true;
+    _relayConnectComplete(false);
+    subToMainReceivePort?.close();
+    mainToSubSendPort = null;
+    isolate?.kill();
+    super.dispose();
   }
 }
 

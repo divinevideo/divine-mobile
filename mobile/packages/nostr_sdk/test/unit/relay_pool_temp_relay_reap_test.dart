@@ -1,10 +1,13 @@
-// ABOUTME: Pins which disconnected temp relays the idle sweep may reap.
+// ABOUTME: Pins which temp relays, connected or not, the idle sweep may reap.
 // ABOUTME: Reaping disposes the relay, so it must not cut off a reconnect a
 // ABOUTME: caller is still waiting on, nor a socket that never got to open.
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:nostr_sdk/relay/client_connected.dart';
+
+import '../support/test_relay_server.dart';
 
 /// A relay that never manages to connect — the shape of an entry sitting in
 /// reconnect backoff, or one whose first `connect()` has not landed yet.
@@ -44,6 +47,46 @@ void main() {
         tempRelaySweepInterval: const Duration(hours: 1),
       );
     }
+
+    test('reaps an idle live temp relay without redialing it', () async {
+      final server = await TestRelayServer.start();
+      addTearDown(server.close);
+      var now = DateTime.now();
+
+      await withClock(Clock(() => now), () async {
+        final signer = LocalNostrSigner(
+          '0000000000000000000000000000000000000000000000000000000000000001',
+        );
+        Relay makeRelay(String url) => RelayBase(url, RelayStatus(url));
+        final pool = RelayPool(
+          Nostr(signer, [], makeRelay),
+          [],
+          makeRelay,
+          tempRelaySweepInterval: const Duration(hours: 1),
+        );
+        addTearDown(() => pool.removeTempRelay(server.url));
+        final relay = pool.checkAndGenTempRelay(server.url) as RelayBase;
+
+        final deadline = DateTime.now().add(const Duration(seconds: 3));
+        while (relay.lastActivityAt == null) {
+          if (DateTime.now().isAfter(deadline)) {
+            fail('temp relay did not connect');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(server.openConnectionCount, 1);
+
+        now = now.add(const Duration(seconds: 119));
+        pool.sweepIdleTempRelays();
+        expect(pool.tempRelayUrls, contains(server.url));
+
+        now = now.add(const Duration(seconds: 1));
+        pool.sweepIdleTempRelays();
+        expect(pool.tempRelayUrls, isEmpty);
+        expect(pool.hasTempRelaySweepScheduled, isFalse);
+        expect(server.connectionCount, 1);
+      });
+    });
 
     test('reaps a disconnected temp relay that is holding nothing', () async {
       final pool = buildPool(idleTimeout: Duration.zero);

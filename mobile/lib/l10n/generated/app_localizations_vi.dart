@@ -1365,7 +1365,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get exploreTabClassics => 'Kinh điển';
 
   @override
+  String get exploreTabLatest => 'Mới nhất';
+
+  @override
   String get exploreTabNew => 'Mới';
+
+  @override
+  String get exploreTabNewDiviners => 'Diviners mới';
 
   @override
   String get exploreTabPopular => 'Phổ biến';
@@ -5216,9 +5222,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get navExploreClassics => 'Kinh điển';
 
   @override
-  String get navExploreNewVideos => 'Video mới';
-
-  @override
   String get navExploreTrending => 'Thịnh hành';
 
   @override
@@ -7808,7 +7811,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Quay lại sau để xem nội dung mới nhé';
 
   @override
-  String get newVideosTabEmptyTitle => 'Chưa có video trong Video mới';
+  String get newDivinersTabEmptyTitle => 'Chưa có video trong Diviners mới';
+
+  @override
+  String get latestVideosTabEmptyTitle => 'Chưa có video trong Mới nhất';
 
   @override
   String get popularVideosContextTitle => 'Video phổ biến';

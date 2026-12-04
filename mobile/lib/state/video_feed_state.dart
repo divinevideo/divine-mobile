@@ -17,6 +17,7 @@ class VideoFeedState extends Equatable {
     this.containsRecommendations = false,
     this.error,
     this.lastUpdated,
+    this.sourceApiBaseUrl,
     Map<String, Set<String>> videoListSources = const {},
     Set<String> listOnlyVideoIds = const {},
     this.totalVideoCount,
@@ -54,6 +55,9 @@ class VideoFeedState extends Equatable {
 
   /// Timestamp of last update
   final DateTime? lastUpdated;
+
+  /// API origin associated with an endpoint-specific feed window.
+  final String? sourceApiBaseUrl;
 
   /// Maps video IDs to the set of curated list IDs they appear in
   /// Used to show "From list: X" attribution chip on videos
@@ -116,6 +120,7 @@ class VideoFeedState extends Equatable {
       lastUpdated: identical(lastUpdated, unsetCopyWithArgument)
           ? this.lastUpdated
           : lastUpdated as DateTime?,
+      sourceApiBaseUrl: sourceApiBaseUrl,
       videoListSources: videoListSources ?? _videoListSources,
       listOnlyVideoIds: listOnlyVideoIds ?? _listOnlyVideoIds,
       totalVideoCount: identical(totalVideoCount, unsetCopyWithArgument)
@@ -135,6 +140,7 @@ class VideoFeedState extends Equatable {
     containsRecommendations,
     error,
     lastUpdated,
+    sourceApiBaseUrl,
     _videoListSources,
     _listOnlyVideoIds,
     totalVideoCount,

@@ -19,16 +19,26 @@ class RelayBase extends Relay {
   StreamSubscription<String>? _messageSubscription;
   StreamSubscription<String>? _errorSubscription;
   final WebSocketChannelFactory? _channelFactory;
+  final WebSocketConfig _connectionConfig;
 
+  /// [connectionConfig] configures the connection manager created on the
+  /// first connect.
   RelayBase(
     super.url,
     super.relayStatus, {
     WebSocketChannelFactory? channelFactory,
+    WebSocketConfig connectionConfig = WebSocketConfig.defaultConfig,
     super.diagnosticsSink,
-  }) : _channelFactory = channelFactory;
+  }) : _channelFactory = channelFactory,
+       _connectionConfig = connectionConfig;
 
-  /// Tracks whether doConnect is in progress to avoid duplicate onConnected calls
-  bool _isConnecting = false;
+  /// Tracks active [doConnect] calls by token so neither a superseded
+  /// handshake finishing early nor one stalled on a slow dial can corrupt
+  /// [_isConnecting] for a later connect or [forceReconnect].
+  int _nextConnectToken = 0;
+  final Set<int> _activeConnectTokens = <int>{};
+
+  bool get _isConnecting => _activeConnectTokens.isNotEmpty;
 
   /// Whether [dispose] has run.
   ///
@@ -63,16 +73,21 @@ class RelayBase extends Relay {
     }
     _connectionIsFresh = true;
 
+    final connectToken = ++_nextConnectToken;
+    _activeConnectTokens.add(connectToken);
     try {
-      _isConnecting = true;
       getRelayInfo(url);
       log("Connect begin: $url");
 
       // Create connection manager if needed
       _connectionManager ??= WebSocketConnectionManager(
         url: url,
+        config: _connectionConfig,
         channelFactory:
-            _channelFactory ?? const PlatformWebSocketChannelFactory(),
+            _channelFactory ??
+            PlatformWebSocketChannelFactory(
+              connectionTimeout: _connectionConfig.connectionTimeout,
+            ),
         logger: (msg) {
           log("[$url] $msg");
           diagnose(
@@ -89,20 +104,43 @@ class RelayBase extends Relay {
       // Connect
       final result = await _connectionManager!.connect();
 
-      if (result) {
+      final manager = _connectionManager;
+      if (_disposed || manager == null) {
+        relayStatus.connected = ClientConnected.disconnect;
+        return false;
+      }
+
+      if (!_activeConnectTokens.contains(connectToken)) {
+        return false;
+      }
+
+      if (result && manager.isConnected) {
         log("Connect complete: $url");
         // Explicitly set connected status here since the stream listener
         // may not have processed the state change yet when we return
         relayStatus.connected = ClientConnected.connected;
+        return true;
       }
 
-      _isConnecting = false;
-      return result;
+      // Only sync non-connected states here: if another path already
+      // connected the socket, leave the transition to stateStream.listen so
+      // wasDisconnected stays true and onConnected() runs.
+      switch (manager.state) {
+        case ConnectionState.connecting:
+          relayStatus.connected = ClientConnected.connecting;
+        case ConnectionState.disconnected:
+          relayStatus.connected = ClientConnected.disconnect;
+        case ConnectionState.connected:
+          break;
+      }
+
+      return false;
     } catch (e) {
-      _isConnecting = false;
       log("Connect error: $e");
       onError(e.toString(), reconnect: true);
       return false;
+    } finally {
+      _activeConnectTokens.remove(connectToken);
     }
   }
 
@@ -147,11 +185,16 @@ class RelayBase extends Relay {
 
     // Listen for state changes
     _stateSubscription = _connectionManager!.stateStream.listen((state) {
+      if (_disposed) return;
+      final manager = _connectionManager;
       final wasDisconnected =
           relayStatus.connected != ClientConnected.connected;
 
       switch (state) {
         case ConnectionState.connected:
+          if (!(manager?.isConnected ?? false)) {
+            return;
+          }
           relayStatus.connected = ClientConnected.connected;
           // Flush pending messages on reconnection, but NOT during initial connect
           // (relay.connect() will call onConnected after doConnect returns)
@@ -164,6 +207,9 @@ class RelayBase extends Relay {
             onConnected(source: 'stateStream-reconnect');
           }
         case ConnectionState.connecting:
+          if (manager?.state != ConnectionState.connecting) {
+            return;
+          }
           relayStatus.connected = ClientConnected.connecting;
         case ConnectionState.disconnected:
           relayStatus.connected = ClientConnected.disconnect;
@@ -279,6 +325,7 @@ class RelayBase extends Relay {
 
   @override
   Future<void> disconnect() async {
+    _activeConnectTokens.clear();
     relayStatus.connected = ClientConnected.disconnect;
     await _connectionManager?.disconnect();
   }
@@ -314,9 +361,6 @@ class RelayBase extends Relay {
     return lastInbound == null || !lastInbound.isAfter(since);
   }
 
-  /// Starts the socket's normal reconnect backoff without a frame to send.
-  void scheduleReconnect() => _connectionManager?.scheduleReconnect();
-
   /// Force-cycle the underlying WebSocket connection.
   ///
   /// Unlike [connect], this bypasses [doConnect]'s already-connected
@@ -324,6 +368,7 @@ class RelayBase extends Relay {
   /// connection starts unauthenticated, so the auth flag is reset the same
   /// way [Relay.connect] resets it.
   Future<bool> forceReconnect() async {
+    _activeConnectTokens.clear();
     final manager = _connectionManager;
     relayStatus.authed = false;
     if (manager == null) return connect();
@@ -333,6 +378,7 @@ class RelayBase extends Relay {
   @override
   void dispose() {
     _disposed = true;
+    _activeConnectTokens.clear();
     _stateSubscription?.cancel();
     _messageSubscription?.cancel();
     _errorSubscription?.cancel();

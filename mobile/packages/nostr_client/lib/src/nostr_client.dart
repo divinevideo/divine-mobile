@@ -1582,13 +1582,12 @@ class NostrClient {
     // A temp relay outside the pool answers on its own socket, so a lookup
     // that names one keeps its no-wait path. A temp relay that IS a pool
     // member does not: RelayPool resolves it to the pooled relay object, and
-    // with the pool idled out (the SDK drops every socket after 90s of
-    // silence and nothing reconnects it unasked) nobody takes the REQ. The DM
-    // history drain dials the account's own kind-10050 inbox this way, and
-    // for a divine account that list is the pool itself — so every page it
-    // issued into an idle pool failed within milliseconds as "no relay
-    // answered", and the Retry that re-issued the same page could never
-    // recover. See #8550.
+    // with the pool disconnected and nothing reconnecting it unasked, nobody
+    // takes the REQ. The DM history drain dials the account's own kind-10050
+    // inbox this way, and for a divine account that list is the pool itself —
+    // so every page it issued into an idle pool failed within milliseconds as
+    // "no relay answered", and the Retry that re-issued the same page could
+    // never recover. See #8550.
     final canAnswerWithoutPool =
         _relayManager.connectedRelays.isEmpty &&
         _hasRelayOutsidePool(effectiveTempRelays);

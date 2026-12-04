@@ -864,8 +864,13 @@ void main() {
         addTearDown(session.dispose);
 
         await session.start();
+        await _waitUntil(() => relay.receivedMessages.any(_isReqMessage));
         final info = session.info!;
         final secret = info.optionalSecret!;
+        final response = await _encryptedResponseEvent(
+          clientPubkey: info.clientPubkey!,
+          result: secret,
+        );
         // The connect URL legitimately carries the secret and is logged at
         // start(); drop those lines so the assertion only covers RESPONSE
         // handling — the surface the #3760 redaction contract guards.
@@ -874,14 +879,7 @@ void main() {
         final wait = session.waitForConnection(
           timeout: const Duration(seconds: 5),
         );
-        relay.push([
-          'EVENT',
-          'sub',
-          await _encryptedResponseEvent(
-            clientPubkey: info.clientPubkey!,
-            result: secret,
-          ),
-        ]);
+        expect(relay.deliverToSubscribers(response), 1);
         final result = await wait;
 
         expect(result, isNotNull, reason: 'a matching secret should connect');

@@ -14,6 +14,9 @@ import 'package:unified_logger/unified_logger.dart';
 
 const eventRouterBatchFlushThreshold = 50;
 
+/// Default for [EventRouterConfig.rememberedEventIdCapacity].
+const eventRouterRememberedEventIdCapacity = 5000;
+
 enum EventIngestionPriority { visible, normal, background }
 
 class EventRouterConfig {
@@ -22,6 +25,7 @@ class EventRouterConfig {
     this.maxBatchSize = eventRouterBatchFlushThreshold,
     this.autoStart = true,
     this.maxQueueDepth,
+    this.rememberedEventIdCapacity = eventRouterRememberedEventIdCapacity,
   });
 
   final Duration flushDelay;
@@ -35,6 +39,12 @@ class EventRouterConfig {
   /// low-priority events (background, then normal, then visible only if it
   /// alone exceeds the cap) once the total exceeds this depth.
   final int? maxQueueDepth;
+
+  /// How many accepted event ids [EventRouter.handleEventOnce] remembers so a
+  /// relay replaying an event does not queue another write for it.
+  ///
+  /// Forgetting the oldest id costs at most one redundant, idempotent write.
+  final int rememberedEventIdCapacity;
 }
 
 typedef EventRouterYield = Future<void> Function();
@@ -61,6 +71,9 @@ class EventRouter {
   final Queue<Event> _visibleQueue = Queue<Event>();
   final Queue<Event> _normalQueue = Queue<Event>();
   final Queue<Event> _backgroundQueue = Queue<Event>();
+
+  /// Ids accepted by [handleEventOnce], oldest first.
+  final LinkedHashSet<String> _acceptedEventIds = LinkedHashSet<String>();
   Timer? _batchTimer;
   bool _isProcessingBatch = false;
   bool _disposed = false;
@@ -82,6 +95,23 @@ class EventRouter {
     }
   }
 
+  /// Queues [event] like [handleEvent], unless an earlier [handleEventOnce]
+  /// for the same id is still queued or was persisted.
+  ///
+  /// For relay subscriptions, which replay stored events on every reconnect.
+  /// An id is accepted again once its pending write is dropped or its batch
+  /// fails, so a later delivery can still persist it.
+  void handleEventOnce(
+    Event event, {
+    EventIngestionPriority priority = EventIngestionPriority.normal,
+  }) {
+    if (_disposed || !_acceptedEventIds.add(event.id)) return;
+    if (_acceptedEventIds.length > _config.rememberedEventIdCapacity) {
+      _acceptedEventIds.remove(_acceptedEventIds.first);
+    }
+    handleEvent(event, priority: priority);
+  }
+
   /// Drops the oldest low-priority events until the total queued count is back
   /// within [EventRouterConfig.maxQueueDepth]. No-op when the cap is null.
   ///
@@ -101,7 +131,7 @@ class EventRouter {
       } else {
         queue = _visibleQueue;
       }
-      queue.removeFirst();
+      _acceptedEventIds.remove(queue.removeFirst().id);
       dropped++;
     }
 
@@ -157,6 +187,7 @@ class EventRouter {
           .where((event) => !eventIds.contains(event.id))
           .toList();
       dropped += queue.length - survivors.length;
+      _forgetEvents(queue.where((event) => eventIds.contains(event.id)));
       queue
         ..clear()
         ..addAll(survivors);
@@ -174,6 +205,8 @@ class EventRouter {
     // the database may be closing, so there is nothing to shed.
     if (_disposed) return 0;
     final dropped = _backgroundQueue.length + _normalQueue.length;
+    _forgetEvents(_backgroundQueue);
+    _forgetEvents(_normalQueue);
     _backgroundQueue.clear();
     _normalQueue.clear();
     _droppedEventCount += dropped;
@@ -186,6 +219,9 @@ class EventRouter {
     }
     return dropped;
   }
+
+  void _forgetEvents(Iterable<Event> events) =>
+      _acceptedEventIds.removeAll(events.map((event) => event.id));
 
   void _scheduleProcessing({bool immediate = false}) {
     if (_disposed || _isProcessingBatch) return;
@@ -257,6 +293,7 @@ class EventRouter {
         category: LogCategory.system,
       );
     } catch (e, stackTrace) {
+      _forgetEvents(batch);
       Log.error(
         'Failed to process event batch: $e',
         name: 'EventRouter',

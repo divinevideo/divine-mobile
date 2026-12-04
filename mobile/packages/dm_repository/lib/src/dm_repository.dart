@@ -12992,6 +12992,14 @@ class DmRepository {
   ///
   /// When [limit] is provided, only the top [limit] conversations are
   /// watched. Omit for all conversations.
+  ///
+  /// A text message the user has sent shows as its conversation's last
+  /// message from the moment it is queued, as it does in the thread, and not
+  /// only once relays accept it. It stops showing if the send fails or is
+  /// cancelled, except a new conversation's first message, which is stored
+  /// with the conversation when it is queued. A video message shows once it
+  /// is sent. This holds for every conversation stream here; one-shot reads
+  /// such as [getConversations] return the stored rows.
   Stream<List<DmConversation>> watchConversations({int? limit}) {
     final owner = _ownerPubkey;
     if (owner == null) return Stream.value(const <DmConversation>[]);
@@ -13104,6 +13112,12 @@ class DmRepository {
   /// follow state) is applied by [classifyPotentialRequests]. Returned
   /// without pagination since the list is typically small and needed in full.
   /// [unreadOnly] narrows it as it does for [watchAcceptedConversations].
+  ///
+  /// A row whose reply is on its way carries `currentUserHasSent`, and that
+  /// reply as its last message unless a newer message came in, as
+  /// [watchConversations] describes, so [classifyPotentialRequests] moves it
+  /// out of Message requests at once. A reply that fails leaves the row a
+  /// request.
   Stream<List<DmConversation>> watchPotentialRequests({
     bool unreadOnly = false,
   }) {
@@ -13139,6 +13153,11 @@ class DmRepository {
   /// user's own and so marks the conversation sent. A conversation with no
   /// participants at all is omitted from both lists, as
   /// [watchAcceptedConversations] omits it.
+  ///
+  /// A conversation the user has sent in is never a request, so one that
+  /// carries `currentUserHasSent` goes to the followed list whoever is in it.
+  /// The stored rows here never do; [watchPotentialRequests] marks one while
+  /// the user's reply is on its way, before relays accept it.
   static ({List<DmConversation> followed, List<DmConversation> requests})
   classifyPotentialRequests(
     List<DmConversation> potentialRequests, {
@@ -13178,7 +13197,7 @@ class DmRepository {
       //
       final allFollowed = otherPubkeys.every(isFollowing);
 
-      if (allFollowed) {
+      if (conversation.currentUserHasSent || allFollowed) {
         followed.add(conversation);
       } else {
         if (_classifyDiagnostics) {
@@ -14253,11 +14272,203 @@ class DmRepository {
     Stream<List<ConversationRow>> Function() watchRows,
   ) {
     final maintenance = _ensurePostAuthMaintenance();
-    return Stream.fromFuture(
-          maintenance,
+    final queue = _outgoingDmsDao;
+    return Stream.fromFuture(maintenance)
+        .asyncExpand(
+          (_) => queue == null
+              ? watchRows().map(
+                  (rows) => (rows: rows, unsent: const <String, OutgoingDm>{}),
+                )
+              : Rx.combineLatest2(
+                  watchRows(),
+                  queue
+                      .watchAllForOwner(owner)
+                      .map(_newestUnsentSends)
+                      .onErrorReturnWith(_noUnsentSendsWhenUnreadable)
+                      .distinct(_sameUnsentSends),
+                  (rows, unsent) => (rows: rows, unsent: unsent),
+                ),
         )
-        .asyncExpand((_) => watchRows())
-        .asyncMap((rows) => _withPreviewCitations(rows, owner));
+        .asyncMap(
+          (snapshot) => _withUnsentSends(snapshot.rows, snapshot.unsent, owner),
+        );
+  }
+
+  /// Shows each conversation's newest unsent message as its last message
+  /// from the moment it is queued, rather than once a relay accepts it.
+  ///
+  /// The thread shows a queued send at once, from [watchOutgoing], but the
+  /// stored preview is written only when the send is persisted, after the
+  /// recipient's relays answer. Every inbox row trailed its thread by that
+  /// round trip, about a second.
+  ///
+  /// Derived from the queue rather than stored, so nothing has to be undone:
+  /// a send the sender cancels or the send policy discards leaves the queue,
+  /// and its preview goes with it. A send that failed, was refused by the
+  /// policy with its row kept, or was stopped as a record is not shown either
+  /// (see [_newestUnsentSends]): the tile has no delivery state, so it would
+  /// read as delivered.
+  ///
+  /// The row reads as it will once the send is persisted: the user has sent
+  /// in it, so it is no longer a message request, and a dismissal is lifted.
+  /// Read state stays as stored, so a send that fails does not hide an unread
+  /// message from the badge.
+  Future<List<DmConversation>> _withUnsentSends(
+    List<ConversationRow> rows,
+    Map<String, OutgoingDm> unsent,
+    String owner,
+  ) async {
+    final conversations = await _withPreviewCitations(rows, owner);
+    if (unsent.isEmpty) return conversations;
+    final raised = <String>{};
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final send = unsent[row.id];
+      if (send == null) continue;
+      // Sent in, so no longer a request, whichever message the row shows.
+      conversations[i] = conversations[i].copyWith(
+        currentUserHasSent: true,
+        isDismissed: false,
+      );
+      final shownSince = await _storedPreviewSentAt(row, owner);
+      if (shownSince != null && send.createdAt < shownSince) continue;
+      conversations[i] = conversations[i].copyWith(
+        lastMessageContent: send.content,
+        lastMessageIsVideoShare:
+            send.replyToId == null &&
+            DmSharedVideoCitation.parse(_rumorTagsOf(send)) != null,
+        lastMessageTimestamp: max(
+          send.createdAt,
+          row.lastMessageTimestamp ?? send.createdAt,
+        ),
+        lastMessageSenderPubkey: owner,
+      );
+      raised.add(row.id);
+    }
+    return _raisedToTheirPlace(conversations, raised);
+  }
+
+  /// The newest text message still on its way to its recipient, per
+  /// conversation.
+  ///
+  /// Only `pending` is shown: a send in flight, or one no relay has answered
+  /// yet. `failed` reads "Failed to send" in the thread, whether or not the
+  /// retry sweep tries it again, and a send that ran out of retries stays
+  /// `failed` until a manual Resend: shown here, it would read as delivered.
+  /// `sent` is already the stored preview.
+  /// `blocked` is a send the policy refused, kept only as the sender's copy,
+  /// and `cancelled` a delivery the sender stopped. Only text messages are
+  /// queued.
+  static Map<String, OutgoingDm> _newestUnsentSends(List<OutgoingDm> queued) {
+    final newest = <String, OutgoingDm>{};
+    for (final send in queued) {
+      if (send.messageKind != EventKind.privateDirectMessage) continue;
+      final onItsWay = switch (send.recipientWrapStatus) {
+        OutgoingWrapStatus.pending => true,
+        OutgoingWrapStatus.failed ||
+        OutgoingWrapStatus.sent ||
+        OutgoingWrapStatus.blocked ||
+        OutgoingWrapStatus.cancelled => false,
+      };
+      if (!onItsWay) continue;
+      final current = newest[send.conversationId];
+      // Rows arrive in queue order, and `queued_at` keeps whole seconds, so of
+      // two sends in the same second the later row wins.
+      if (current == null || send.createdAt >= current.createdAt) {
+        newest[send.conversationId] = send;
+      }
+    }
+    return newest;
+  }
+
+  /// Whether [a] and [b] show the same send in every conversation. Retry
+  /// bookkeeping (attempt time, retry count) rewrites a pending row without
+  /// changing what the inbox shows, so it does not re-read the conversations.
+  static bool _sameUnsentSends(
+    Map<String, OutgoingDm> a,
+    Map<String, OutgoingDm> b,
+  ) =>
+      a.length == b.length &&
+      a.entries.every((entry) => b[entry.key]?.id == entry.value.id);
+
+  /// No queued sends to show, for a queue that cannot be read.
+  ///
+  /// The conversation streams then show the stored previews, as before queued
+  /// sends were shown. Otherwise one unreadable row, such as a status a newer
+  /// build wrote, fails every conversation stream and empties the Messages
+  /// list, where it used to fail only its own thread.
+  static Map<String, OutgoingDm> _noUnsentSendsWhenUnreadable(
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    Log.error(
+      'Inbox shows stored previews only: the outgoing queue could not be read',
+      category: LogCategory.system,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    return const {};
+  }
+
+  /// When the message in [row]'s stored preview was written, to order it
+  /// against an unsent one.
+  ///
+  /// A received message's preview time is when it was written. One of the
+  /// user's own sends is previewed from when relays accepted it, which can be
+  /// after a later message was queued: two sends in quick succession would
+  /// show the first again once it is confirmed. Its stored message carries
+  /// the time it was written, as the thread orders it.
+  Future<int?> _storedPreviewSentAt(ConversationRow row, String owner) async {
+    final id = row.lastMessageId;
+    final sender = row.lastMessageSenderPubkey;
+    if (id != null && sender != null && pubkeysEqual(sender, owner)) {
+      final stored = await _directMessagesDao.getMessageById(
+        id,
+        ownerPubkey: owner,
+      );
+      if (stored != null) return stored.createdAt;
+    }
+    return row.lastMessageTimestamp;
+  }
+
+  /// The tags of [send]'s rumor, or none when the stored rumor is unreadable.
+  static List<List<String>> _rumorTagsOf(OutgoingDm send) {
+    final Object? rumor;
+    try {
+      rumor = jsonDecode(send.rumorEventJson);
+    } on FormatException {
+      return const [];
+    }
+    final tags = rumor is Map<String, dynamic> ? rumor['tags'] : null;
+    if (tags is! List) return const [];
+    return [
+      for (final tag in tags)
+        if (tag is List) tag.whereType<String>().toList(),
+    ];
+  }
+
+  /// Moves each conversation in [raised] up to where its new last message
+  /// sorts, leaving the order of the rest as the store returned it: newest
+  /// last message first.
+  static List<DmConversation> _raisedToTheirPlace(
+    List<DmConversation> conversations,
+    Set<String> raised,
+  ) {
+    if (raised.isEmpty) return conversations;
+    final ordered = [
+      for (final conversation in conversations)
+        if (!raised.contains(conversation.id)) conversation,
+    ];
+    // In reverse, so raised rows that tie keep their order among themselves.
+    for (final conversation in conversations.reversed) {
+      if (!raised.contains(conversation.id)) continue;
+      final at = conversation.lastMessageTimestamp!;
+      final index = ordered.indexWhere(
+        (other) => (other.lastMessageTimestamp ?? -1) <= at,
+      );
+      ordered.insert(index == -1 ? ordered.length : index, conversation);
+    }
+    return ordered;
   }
 
   bool _hasVideoCitation(String? tagsJson) =>

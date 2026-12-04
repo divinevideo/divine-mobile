@@ -4,14 +4,17 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -57,6 +60,33 @@ class _DelayedFunnelcakeAvailable extends FunnelcakeAvailable {
     if (_checked) return recheck;
     _checked = true;
     return true;
+  }
+}
+
+/// Stands in for funnelcakeApiClientProvider. A new client, as after an
+/// environment switch, makes Funnelcake availability reload rather than
+/// refresh, and a reload drops the previous value from `asData`.
+final _funnelcakeClientChanges =
+    NotifierProvider<_FunnelcakeClientChanges, int>(
+      _FunnelcakeClientChanges.new,
+    );
+
+class _FunnelcakeClientChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void replaceClient() => state++;
+}
+
+class _ReloadingFunnelcakeAvailable extends FunnelcakeAvailable {
+  _ReloadingFunnelcakeAvailable(this.recheck);
+
+  final Future<bool> recheck;
+
+  @override
+  Future<bool> build() async {
+    if (ref.watch(_funnelcakeClientChanges) == 0) return true;
+    return recheck;
   }
 }
 
@@ -377,13 +407,12 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // With Classics, ForYou, and Apps disabled, the tab order is:
-        // new(0), popular(1), categories(2), lists(3).
-        final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+        final tabBar = find.byType(TabBar);
+        final controller = tester.widget<TabBar>(tabBar).controller!;
+        final tabs = tester.element(tabBar).read<ExploreTabsCubit>().state;
         expect(
-          tabBar.controller?.index,
-          equals(1),
-          reason: 'Popular tab should be selected at index 1',
+          tabs.nameForIndex(controller.index),
+          explorePopularTabName,
         );
       },
     );
@@ -420,9 +449,76 @@ void main() {
       final tabBar = tester.widget<TabBar>(find.byType(TabBar));
       expect(
         tabBar.controller?.index,
-        equals(0),
-        reason: 'New tab should be selected at index 0',
+        equals(1),
+        reason: 'New tab should be selected at index 1, after Latest',
       );
     });
+
+    testWidgets(
+      'keeps New Diviners selected while Funnelcake availability reloads',
+      (tester) async {
+        final availabilityRecheck = Completer<bool>();
+        await tester.pumpWidget(
+          testProviderScope(
+            additionalOverrides: [
+              appForegroundProvider.overrideWith(_FakeAppForeground.new),
+              videoEventServiceProvider.overrideWithValue(videoEventService),
+              routerLocationStreamProvider.overrideWith(
+                (ref) => Stream.value(ExploreScreen.pathForTab('new')),
+              ),
+              exploreTabVideosProvider.overrideWith((ref) => null),
+              buildConfigurationProvider.overrideWithValue(
+                const BuildConfiguration(newDivinersBackendVerified: true),
+              ),
+              funnelcakeAvailableProvider.overrideWith(
+                () => _ReloadingFunnelcakeAvailable(availabilityRecheck.future),
+              ),
+              classicVinesAvailableProvider.overrideWith((ref) async => false),
+              forYouAvailableProvider.overrideWithValue(false),
+              curatedListsStateProvider.overrideWith(
+                _FakeCuratedListsState.new,
+              ),
+              isFeatureEnabledProvider(
+                FeatureFlag.integratedApps,
+              ).overrideWithValue(false),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: ExploreScreen(initialTabName: 'new')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final newDivinersTab = find.descendant(
+          of: find.byType(TabBar),
+          matching: find.text(l10n.exploreTabNewDiviners),
+        );
+        int? selectedIndex() =>
+            tester.widget<TabBar>(find.byType(TabBar)).controller?.index;
+
+        expect(newDivinersTab, findsOneWidget);
+        expect(selectedIndex(), equals(1));
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ExploreScreen)),
+        );
+        container.read(_funnelcakeClientChanges.notifier).replaceClient();
+        await tester.pump();
+        await tester.pump();
+
+        expect(container.read(funnelcakeAvailableProvider).isLoading, isTrue);
+        expect(newDivinersTab, findsOneWidget);
+        expect(selectedIndex(), equals(1));
+
+        availabilityRecheck.complete(true);
+        await tester.pumpAndSettle();
+
+        expect(newDivinersTab, findsOneWidget);
+        expect(selectedIndex(), equals(1));
+      },
+    );
   });
 }
