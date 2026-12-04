@@ -148,5 +148,21 @@ void main() {
         );
       });
     });
+
+    group('NewVideoSeries.forRecording', () {
+      test("is named after the first part's trimmed title", () {
+        expect(
+          NewVideoSeries.forRecording('  Road trip ', untitled: 'New series'),
+          const NewVideoSeries(name: 'Road trip'),
+        );
+      });
+
+      test('falls back to the untitled name for a blank title', () {
+        expect(
+          NewVideoSeries.forRecording('   ', untitled: 'New series'),
+          const NewVideoSeries(name: 'New series'),
+        );
+      });
+    });
   });
 }
