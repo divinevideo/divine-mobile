@@ -10,10 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -45,18 +48,30 @@ class _ListsState extends CuratedListsState {
 
 /// Keeps the editor's series as the field sets it.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial);
+  _EditorNotifier(this._initial, {this.title = ''});
 
   final VideoSeriesSelection? _initial;
+  final String title;
 
   @override
   VideoEditorProviderState build() =>
-      VideoEditorProviderState(seriesSelection: _initial);
+      VideoEditorProviderState(seriesSelection: _initial, title: title);
 
   @override
   void setSeriesSelection(VideoSeriesSelection? selection) => state = state
       .copyWith(seriesSelection: selection, clearSeriesSelection: true)
       .copyWith(seriesSelection: selection);
+}
+
+/// A session that renders [maxOutputDuration] at most.
+class _ClipManager extends ClipManagerNotifier {
+  _ClipManager(this._maxOutputDuration);
+
+  final Duration _maxOutputDuration;
+
+  @override
+  ClipManagerState build() =>
+      ClipManagerState(maxOutputDuration: _maxOutputDuration);
 }
 
 void main() {
@@ -100,6 +115,9 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    bool sixtySeconds = false,
+    String title = '',
+    int seriesPartIndex = 0,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -115,9 +133,20 @@ void main() {
           myListsWithThumbnailsProvider.overrideWith(
             (ref) async => const <CuratedList>[],
           ),
-          videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          videoEditorProvider.overrideWith(
+            () => _EditorNotifier(current, title: title),
+          ),
+          clipManagerProvider.overrideWith(
+            () => _ClipManager(
+              sixtySeconds
+                  ? VideoEditorConstants.seriesMaxDuration
+                  : VideoEditorConstants.maxDuration,
+            ),
+          ),
         ],
-        home: const Scaffold(body: VideoMetadataSeriesSelector()),
+        home: Scaffold(
+          body: VideoMetadataSeriesSelector(seriesPartIndex: seriesPartIndex),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -132,6 +161,31 @@ void main() {
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.byType(VideoMetadataSeriesSelector));
     await tester.pumpAndSettle();
+  }
+
+  /// Shows a keyboard [height] logical pixels tall.
+  Future<void> openKeyboard(
+    WidgetTester tester, {
+    required double height,
+  }) async {
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: height * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+  }
+
+  /// The space between the description field and the bottom of the sheet,
+  /// or the top of a keyboard [keyboard] pixels tall.
+  double gapBelowFields(WidgetTester tester, {double keyboard = 0}) {
+    final description = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == l10n.listDescriptionLabel,
+    );
+    final sheetBottom = tester.getBottomLeft(find.byType(VineBottomSheet)).dy;
+    final fieldBottom = tester.getBottomLeft(description).dy;
+    return sheetBottom - keyboard - fieldBottom;
   }
 
   group(VideoMetadataSeriesSelector, () {
@@ -478,6 +532,45 @@ void main() {
         );
       });
 
+      testWidgets('fits the sheet to the form with the keyboard closed', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(gapBelowFields(tester), closeTo(16, 1));
+      });
+
+      testWidgets('raises the fields above the keyboard', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        await openKeyboard(tester, height: 600);
+
+        expect(gapBelowFields(tester, keyboard: 600), closeTo(16, 1));
+      });
+
+      testWidgets('gives the list its height back', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        final listHeight = tester.getSize(find.byType(VineBottomSheet)).height;
+        await openForm(tester);
+        expect(
+          tester.getSize(find.byType(VineBottomSheet)).height,
+          isNot(closeTo(listHeight, 1)),
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.commonBack));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSize(find.byType(VineBottomSheet)).height,
+          closeTo(listHeight, 1),
+        );
+      });
+
       testWidgets('creates nothing until the post goes out', (tester) async {
         await pumpField(tester);
         await openSheet(tester);
@@ -494,6 +587,116 @@ void main() {
             description: any(named: 'description'),
           ),
         );
+      });
+    });
+    group('60s recording', () {
+      Finder field(String label) => find.byWidgetPredicate(
+        (widget) =>
+            widget is TextField && widget.decoration?.labelText == label,
+      );
+
+      String nameTyped(WidgetTester tester) => tester
+          .widget<TextField>(field(l10n.videoSeriesNameLabel))
+          .controller!
+          .text;
+
+      testWidgets("names the new series after part 1's title", (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          sixtySeconds: true,
+          title: ' Road trip ',
+          seriesPartIndex: 2,
+        );
+
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Road trip', '3')),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoMetadataSeriesNone), findsNothing);
+      });
+
+      testWidgets('calls an untitled recording New series', (tester) async {
+        await pumpField(tester, sixtySeconds: true);
+
+        expect(
+          find.text(
+            l10n.videoMetadataSeriesValue(l10n.videoSeriesNewSeries, '1'),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('opens only the New series form, filled in', (tester) async {
+        await pumpField(tester, sixtySeconds: true, title: 'Road trip');
+        await openSheet(tester);
+
+        expect(field(l10n.videoSeriesNameLabel), findsOneWidget);
+        expect(nameTyped(tester), equals('Road trip'));
+        expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
+        expect(find.text('Shower thoughts'), findsNothing);
+        expect(find.text(l10n.videoSeriesPickerNoSeries), findsNothing);
+        expect(find.bySemanticsLabel(l10n.commonClose), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.commonBack), findsNothing);
+      });
+
+      testWidgets('fits the sheet to the form with the keyboard closed', (
+        tester,
+      ) async {
+        await pumpField(tester, sixtySeconds: true);
+        await openSheet(tester);
+
+        expect(gapBelowFields(tester), closeTo(16, 1));
+      });
+
+      testWidgets('raises the fields above the keyboard', (tester) async {
+        await pumpField(tester, sixtySeconds: true);
+        await openSheet(tester);
+
+        await openKeyboard(tester, height: 600);
+
+        expect(gapBelowFields(tester, keyboard: 600), closeTo(16, 1));
+      });
+
+      testWidgets('posts into the new series named on the form', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          sixtySeconds: true,
+          title: 'Road trip',
+        );
+        await openSheet(tester);
+
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Day one');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(seriesOf(container), const NewVideoSeries(name: 'Day one'));
+        expect(
+          find.text(l10n.videoMetadataSeriesValue('Day one', '1')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('closes on a back gesture and keeps the series', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          sixtySeconds: true,
+          current: const NewVideoSeries(name: 'Day one'),
+        );
+        await openSheet(tester);
+        expect(nameTyped(tester), equals('Day one'));
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(field(l10n.videoSeriesNameLabel), findsNothing);
+        expect(seriesOf(container), const NewVideoSeries(name: 'Day one'));
       });
     });
   });

@@ -298,7 +298,11 @@ class _VideoMetadataFormFieldsState
           if (showIdeas) PublishingIdeas(onApply: _applyIdea),
 
           if (showSeries)
-            const _InputWrapper(child: VideoMetadataSeriesSelector()),
+            _InputWrapper(
+              child: VideoMetadataSeriesSelector(
+                seriesPartIndex: widget.seriesPartIndex,
+              ),
+            ),
 
           if (widget.enableTags)
             const _InputWrapper(child: VideoMetadataTagsSelector()),

@@ -45,6 +45,22 @@ void main() {
       });
     });
 
+    group('initial', () {
+      test('starts from the name and description it is given', () {
+        final form = NewVideoSeriesFormCubit(
+          name: 'Road trip',
+          description: 'Day one',
+        );
+        addTearDown(form.close);
+
+        expect(form.state, (name: 'Road trip', description: 'Day one'));
+        expect(
+          form.series,
+          const NewVideoSeries(name: 'Road trip', description: 'Day one'),
+        );
+      });
+    });
+
     group('typing', () {
       blocTest<NewVideoSeriesFormCubit, ({String name, String description})>(
         'keeps what was typed in each field',

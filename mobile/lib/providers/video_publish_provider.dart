@@ -596,12 +596,10 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           return;
         }
         if (draft.seriesSelection == null) {
-          final title = draft.title.trim();
           draft = draft.copyWith(
-            seriesSelection: NewVideoSeries(
-              name: title.isNotEmpty
-                  ? title
-                  : currentAppL10n(sharedPreferences).videoSeriesNewSeries,
+            seriesSelection: NewVideoSeries.forRecording(
+              draft.title,
+              untitled: currentAppL10n(sharedPreferences).videoSeriesNewSeries,
             ),
             skipUpdateLastModified: true,
           );
