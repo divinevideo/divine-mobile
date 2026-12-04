@@ -75,23 +75,37 @@ class _PostButton extends ConsumerWidget {
     final isValidToPost = ref.watch(
       videoEditorProvider.select((s) => s.isValidToPost),
     );
+    final isPosting = ref.watch(
+      videoEditorProvider.select((s) => s.isPosting),
+    );
+    final l10n = context.l10n;
+    final String hint;
+    if (isPosting) {
+      hint = l10n.videoMetadataPostingVideoHint;
+    } else if (!isValidToPost) {
+      hint = l10n.videoMetadataFormNotReadyHint;
+    } else {
+      hint = l10n.videoMetadataPublishVideoHint;
+    }
 
     // Fade buttons when form is invalid
+    final enabled = isValidToPost && !isPosting;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: isValidToPost ? 1 : 0.32,
       child: Semantics(
         identifier: 'post_button',
-        label: context.l10n.videoMetadataPostSemanticLabel,
-        hint: context.l10n.videoMetadataPublishVideoHint,
+        label: l10n.videoMetadataPostSemanticLabel,
+        hint: hint,
         button: true,
-        enabled: isValidToPost,
+        enabled: enabled,
         excludeSemantics: true,
-        onTap: isValidToPost ? onTap : null,
+        onTap: enabled ? onTap : null,
         child: DivineButton(
-          onPressed: isValidToPost ? onTap : null,
+          onPressed: enabled ? onTap : null,
           expanded: true,
-          label: context.l10n.videoMetadataClassicDoneButton,
+          isLoading: isPosting,
+          label: l10n.videoMetadataClassicDoneButton,
         ),
       ),
     );
