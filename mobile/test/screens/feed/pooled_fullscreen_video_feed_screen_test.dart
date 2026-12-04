@@ -3448,6 +3448,45 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });
+
+      testWidgets("counts a move it asks for as the viewer's own", (
+        tester,
+      ) async {
+        final analytics = RecordingConsumptionAnalytics();
+        addTearDown(analytics.dispose);
+        final videos = createTestVideos();
+        late ValueChanged<int> jumpTo;
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: videos,
+            ),
+            additionalOverrides: [
+              consumptionAnalyticsTrackerProvider.overrideWithValue(
+                ConsumptionAnalyticsTracker(analytics: () => analytics),
+              ),
+            ],
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+        expect(analytics.eventNames, isNot(contains('feed_depth_recorded')));
+
+        jumpTo(2);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        // A move the viewer makes reaches the feed's depth; one the feed
+        // makes on its own does not.
+        expect(analytics.eventNames, contains('feed_depth_recorded'));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
     });
 
     group('BLoC event dispatching', () {

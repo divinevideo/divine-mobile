@@ -776,6 +776,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
     }
   }
 
+  /// A move asked for from the bar under the video, such as an episode
+  /// tapped in a series' strip. The viewer made it, so it counts as an
+  /// interaction: a player paused for inactivity plays the video it lands on.
+  void _jumpFromBottomBar(int index) {
+    unawaited(_feedVideosKey.currentState?.advanceFromUserAction(index));
+  }
+
   FeedAutoAdvanceSnapshot _autoAdvanceSnapshot(FullscreenFeedState state) {
     return FeedAutoAdvanceSnapshot(
       currentIndex: state.currentIndex,
@@ -1487,7 +1494,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                   FullscreenFeedBottomBarState(
                                     videos: state.videos,
                                     currentIndex: state.currentIndex,
-                                    jumpTo: _animateToPage,
+                                    jumpTo: _jumpFromBottomBar,
                                   ),
                                 ),
                               if (showCommentBar)
