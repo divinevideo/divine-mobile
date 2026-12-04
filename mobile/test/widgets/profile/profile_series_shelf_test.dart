@@ -1,11 +1,15 @@
 // ABOUTME: Tests for ProfileSeriesShelf: when it shows, its cards' detail
 // ABOUTME: lines, "See all", and opening a series or every series.
 
+import 'dart:async';
+
 import 'package:curated_list_repository/curated_list_repository.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -296,10 +300,10 @@ void main() {
         ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
       });
 
-      testWidgets('fetches the cover episode once, however often the card '
-          'rebuilds', (tester) async {
+      testWidgets('fetches the warnings of the episode that covers the card', (
+        tester,
+      ) async {
         await pumpShelf(tester, communityLabels: communityLabels);
-        await tester.pump();
         await tester.pump();
 
         final prefetched = verify(
@@ -309,6 +313,43 @@ void main() {
         expect((prefetched.single as VideoEvent).id, equals('story-1-event'));
         // Not warned, so the episode covers the card.
         expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
+      testWidgets('asks again when the shelf changes, as the service keeps a '
+          'warning only for a while', (tester) async {
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        verify(() => communityLabels.prefetch(any())).called(1);
+
+        lastSeen = {'story-1-event': DateTime.utc(2026, 12)};
+        tester
+            .element(find.byType(SeriesShelfCard))
+            .read<SeriesShelfCubit>()
+            .refreshProgress();
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text(l10n.seriesShelfProgress('1', '3')), findsOneWidget);
+        verify(() => communityLabels.prefetch(any())).called(1);
+      });
+
+      testWidgets('asks again on coming back from the series', (tester) async {
+        final watching = Completer<void>();
+        when(
+          () => goRouter.push<void>(any(), extra: any(named: 'extra')),
+        ).thenAnswer((_) => watching.future);
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        verify(() => communityLabels.prefetch(any())).called(1);
+
+        await tester.tap(find.byType(SeriesShelfCard));
+        await tester.pump();
+        verifyNever(() => communityLabels.prefetch(any()));
+
+        watching.complete();
+        await tester.pump();
+
+        verify(() => communityLabels.prefetch(any())).called(1);
       });
 
       testWidgets('withholds a cover the community warned about', (

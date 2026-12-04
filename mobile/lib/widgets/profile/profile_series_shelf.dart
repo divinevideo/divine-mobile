@@ -313,13 +313,14 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
   void didUpdateWidget(SeriesShelfEntryCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The first episode arrives after the card, once the episodes are read.
-    if (oldWidget.entry.firstEpisode?.id != entry.firstEpisode?.id) {
-      _prefetchCommunityLabels();
-    }
+    // Asking again on every change also renews a warning the service has
+    // dropped after its five minutes, or retries one it could not read.
+    _prefetchCommunityLabels();
   }
 
   /// Fetches the community warnings for the episode that covers the card, so
-  /// a warned cover is withheld. Idempotent inside the service.
+  /// a warned cover is withheld. Costs nothing while the service still holds
+  /// a fresh answer.
   void _prefetchCommunityLabels() {
     final firstEpisode = entry.firstEpisode;
     if (firstEpisode == null) return;
@@ -346,6 +347,8 @@ class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
       listId: list.id,
       $extra: CuratedListRouteExtra(listName: list.name, list: list),
     ).push<void>(context);
+    // The viewer may have been away longer than the service keeps a warning.
+    if (mounted) _prefetchCommunityLabels();
     cubit.refreshProgress();
   }
 
