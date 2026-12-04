@@ -353,8 +353,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
             );
           },
           // A sound that cannot be read, offline or in a format the platform
-          // cannot decode, leaves the selection unsnapped: an expected
-          // failure of reading media, not a defect.
+          // cannot decode, keeps snapping to what was read before: an
+          // expected failure of reading media, not a defect.
           onError: (Object error, StackTrace stackTrace) {
             Log.warning(
               'Could not read the beat of ${_sound.id}: $error',
