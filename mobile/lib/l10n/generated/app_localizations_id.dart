@@ -11862,6 +11862,32 @@ class AppLocalizationsId extends AppLocalizations {
       'Kecilkan suara yang dipilih saat ada yang bicara';
 
   @override
+  String get videoEditorFitClipsLabel => 'Sesuaikan klip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Sesuaikan klip dengan suara ini';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Lepaskan klip dari suara ini';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klip sudah pas dengan suara. Kalau kamu memangkas satu, yang lain ikut menyesuaikan.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Klip dilepas dari suara.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Terlalu banyak klip untuk suara ini.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klip terkunci ke suara ini';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Beri ruang untuk suara';
 
   @override

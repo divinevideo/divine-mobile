@@ -11289,6 +11289,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '有人说话时降低所选声音';
 
   @override
+  String get videoEditorFitClipsLabel => '适配片段';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => '让片段适配这个声音';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => '解除片段与这个声音的锁定';
+
+  @override
+  String get videoEditorClipsFitToSound => '片段已适配声音。修剪其中一个，其余片段会自动调整。';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => '已解除片段与声音的锁定。';
+
+  @override
+  String get videoEditorClipsCannotFitSound => '片段太多，无法适配这个声音。';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => '片段已锁定到这个声音';
+
+  @override
   String get videoEditorDuckingSheetTitle => '给人声让路';
 
   @override

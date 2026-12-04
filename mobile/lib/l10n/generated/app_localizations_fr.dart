@@ -12140,6 +12140,29 @@ class AppLocalizationsFr extends AppLocalizations {
       'Baisser le son sélectionné quand quelqu\'un parle';
 
   @override
+  String get videoEditorFitClipsLabel => 'Ajuster les clips';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Ajuster les clips à ce son';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Détacher les clips de ce son';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Les clips sont calés sur le son. Si tu en ajustes un, les autres s\'adaptent.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Clips détachés du son.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Trop de clips pour ce son.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'Clips liés à ce son';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Place aux voix';
 
   @override

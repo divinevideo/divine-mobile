@@ -11870,6 +11870,31 @@ class AppLocalizationsTr extends AppLocalizations {
       'Biri konuşurken seçili sesi kıs';
 
   @override
+  String get videoEditorFitClipsLabel => 'Klipleri sığdır';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Klipleri bu sese sığdır';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Kliplerin bu sesle bağını kaldır';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klipler sese uyuyor. Birini kırparsan diğerleri kendini ayarlar.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Kliplerin sesle bağı kaldırıldı.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Bu ses için çok fazla klip var.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'Klipler bu sese kilitli';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Seslere yer aç';
 
   @override

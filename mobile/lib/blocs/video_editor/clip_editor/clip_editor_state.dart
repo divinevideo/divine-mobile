@@ -82,6 +82,9 @@ class ClipEditorState extends Equatable {
     this.libraryImportRenderId,
     this.libraryImportProgress,
     this.lastLibraryImportResult,
+    this.soundLock,
+    this.soundLockTrimBase,
+    this.lastSoundFitResult,
   });
 
   /// Local copy of clips managed by this editor session.
@@ -427,6 +430,26 @@ class ClipEditorState extends Equatable {
   /// history (on success) or surface a failure snackbar.
   final ClipLibraryImportResult? lastLibraryImportResult;
 
+  /// The sound the video's length is locked to, or `null` when it is not.
+  ///
+  /// Kept while the lock pauses, so an undo that brings the fitted clips and
+  /// the sound back resumes it; see [isLockedToSound].
+  final ClipSoundLock? soundLock;
+
+  /// The clips as they were when a trim drag started on a video locked to a
+  /// sound, or `null` outside such a drag.
+  ///
+  /// Every update of the drag spreads its change against this snapshot, so
+  /// where the other clips land depends on where the handle is, not on the
+  /// path it took.
+  final List<DivineVideoClip>? soundLockTrimBase;
+
+  /// Last fit of the clips to a sound.
+  ///
+  /// Consumed by the widget layer, which commits a fit to editor history and
+  /// tells the user what happened.
+  final ClipSoundFitResult? lastSoundFitResult;
+
   /// Last completed transform render of a clip that already left the timeline.
   ///
   /// Separate from [lastTransformResult] because the two land in different
@@ -454,6 +477,37 @@ class ClipEditorState extends Equatable {
 
   /// Total wall-clock duration of all clips (respecting trim and playback speed).
   Duration get totalDuration => compositionDuration(clips);
+
+  /// Whether a trim of one clip is spread across the others so the video
+  /// keeps ending with its sound.
+  ///
+  /// The lock pauses, without being released, while the video and its sound
+  /// no longer end together: after an undo, a clip added or removed, a speed
+  /// change, or the sound trimmed or deleted. It resumes once they do again.
+  bool get isLockedToSound {
+    final lock = soundLock;
+    if (lock == null || !lock.soundEndsWithLock) return false;
+    return canFitClipsToSound(clips) && clipsFitSoundEnd(clips, lock.duration);
+  }
+
+  /// What the action bar of [sound] offers for fitting the clips to it:
+  /// releasing the lock when the video is locked to it, fitting when the
+  /// video runs as long as the sound or longer, and nothing otherwise.
+  SoundFitOffer soundFitOfferFor(AudioEvent sound) {
+    if (soundLock?.soundId == sound.id && isLockedToSound) {
+      return SoundFitOffer.locked;
+    }
+    final end = soundFitEndOf(sound);
+    if (end == null ||
+        !isSoundFitTarget(sound) ||
+        !canFitClipsToSound(clips) ||
+        end < soundFitTolerance) {
+      return SoundFitOffer.none;
+    }
+    return soundFitOutputDuration(clips) - end >= -soundFitTolerance
+        ? SoundFitOffer.fit
+        : SoundFitOffer.none;
+  }
 
   /// Whether the clips selected in multi-select can bounce as one boomerang:
   /// neighbours on the timeline, since the way back has to retrace exactly
@@ -595,6 +649,11 @@ class ClipEditorState extends Equatable {
     double? libraryImportProgress,
     bool clearLibraryImportProgress = false,
     ClipLibraryImportResult? lastLibraryImportResult,
+    ClipSoundLock? soundLock,
+    bool clearSoundLock = false,
+    List<DivineVideoClip>? soundLockTrimBase,
+    bool clearSoundLockTrimBase = false,
+    ClipSoundFitResult? lastSoundFitResult,
   }) {
     return ClipEditorState(
       clips: clips ?? this.clips,
@@ -738,6 +797,11 @@ class ClipEditorState extends Equatable {
           : (libraryImportProgress ?? this.libraryImportProgress),
       lastLibraryImportResult:
           lastLibraryImportResult ?? this.lastLibraryImportResult,
+      soundLock: clearSoundLock ? null : (soundLock ?? this.soundLock),
+      soundLockTrimBase: clearSoundLockTrimBase
+          ? null
+          : (soundLockTrimBase ?? this.soundLockTrimBase),
+      lastSoundFitResult: lastSoundFitResult ?? this.lastSoundFitResult,
     );
   }
 
@@ -832,6 +896,10 @@ class ClipEditorState extends Equatable {
     libraryImportProgress,
     // Identity-only: each ClipLibraryImportResult is a fresh instance.
     identityHashCode(lastLibraryImportResult),
+    soundLock,
+    soundLockTrimBase,
+    // Identity-only: each ClipSoundFitResult is a fresh instance.
+    identityHashCode(lastSoundFitResult),
   ];
 }
 
@@ -1379,3 +1447,67 @@ final class ClipLoopRepairDiscarded extends ClipLoopRepairResult {
 final class ClipLoopRepairFailure extends ClipLoopRepairResult {
   const ClipLoopRepairFailure(super.repair, super.operationId);
 }
+
+// === SOUND FIT ===
+
+/// The sound a video's length is locked to: [ClipEditorSoundFitRequested]
+/// trimmed the clips so the video ends at [duration], where the sound
+/// [soundId] ended.
+class ClipSoundLock extends Equatable {
+  const ClipSoundLock({
+    required this.soundId,
+    required this.duration,
+    required this.soundEnd,
+  });
+
+  /// Id of the sound the video was fitted to.
+  final String soundId;
+
+  /// Where the video ends while the lock holds: where the sound ended when it
+  /// was fitted.
+  final Duration duration;
+
+  /// Where the sound ends now, or `null` once it is gone. Updated by
+  /// [ClipEditorLockedSoundChanged].
+  final Duration? soundEnd;
+
+  /// Whether the sound still ends where the video was fitted to end.
+  bool get soundEndsWithLock {
+    final end = soundEnd;
+    return end != null && (end - duration).abs() <= soundFitTolerance;
+  }
+
+  ClipSoundLock withSoundEnd(Duration? soundEnd) => ClipSoundLock(
+    soundId: soundId,
+    duration: duration,
+    soundEnd: soundEnd,
+  );
+
+  @override
+  List<Object?> get props => [soundId, duration, soundEnd];
+}
+
+/// One-shot outcome of a [ClipEditorSoundFitRequested].
+///
+/// Emitted into [ClipEditorState.lastSoundFitResult] and identity-compared
+/// like every other one-shot result here.
+sealed class ClipSoundFitResult {}
+
+/// The clips are trimmed to the sound; [ClipEditorState.clips] already holds
+/// them and the video is locked to it.
+///
+/// [previousClips] is the list as it was immediately before, so the widget
+/// layer can move the timeline markers with the footage they sit on.
+final class ClipSoundFitSuccess extends ClipSoundFitResult {
+  ClipSoundFitSuccess({required this.previousClips});
+
+  final List<DivineVideoClip> previousClips;
+}
+
+/// The video already ended with the sound, so nothing was trimmed; it is
+/// locked to the sound now.
+final class ClipSoundFitAlreadyFitting extends ClipSoundFitResult {}
+
+/// The clips cannot fit the sound, even each at the shortest a clip may be,
+/// or the video is already shorter than it. Nothing changed.
+final class ClipSoundFitImpossible extends ClipSoundFitResult {}

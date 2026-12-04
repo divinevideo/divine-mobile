@@ -11905,6 +11905,33 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giảm âm thanh đã chọn khi có người nói';
 
   @override
+  String get videoEditorFitClipsLabel => 'Khớp clip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Khớp các clip với âm thanh này';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Bỏ khóa các clip khỏi âm thanh này';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Các clip đã khớp với âm thanh. Khi bạn cắt một clip, các clip khác sẽ tự điều chỉnh.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Đã bỏ khóa các clip khỏi âm thanh.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Quá nhiều clip cho âm thanh này.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Các clip đã khóa theo âm thanh này';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Nhường chỗ cho giọng nói';
 
   @override

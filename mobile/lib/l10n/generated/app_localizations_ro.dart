@@ -12194,6 +12194,33 @@ class AppLocalizationsRo extends AppLocalizations {
       'Coboară sunetul selectat cât timp vorbește cineva';
 
   @override
+  String get videoEditorFitClipsLabel => 'Potrivește clipurile';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Potrivește clipurile cu acest sunet';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Dezleagă clipurile de acest sunet';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Clipurile se potrivesc cu sunetul. Dacă tai unul, celelalte se ajustează.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Clipurile au fost dezlegate de sunet.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Prea multe clipuri pentru acest sunet.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clipuri legate de acest sunet';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Loc pentru voci';
 
   @override

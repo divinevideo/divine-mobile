@@ -11689,6 +11689,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => 'አንድ ሰው ሲናገር የተመረጠውን ድምፅ ይቀንሱ';
 
   @override
+  String get videoEditorFitClipsLabel => 'ቅንጥቦችን ማስማማት';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ ጋር ማስማማት';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ መለየት';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'ቅንጥቦቹ ከድምፁ ጋር ተስማምተዋል። አንዱን ሲከርክሙ ሌሎቹ ይስተካከላሉ።';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'ቅንጥቦቹ ከድምፁ ተለይተዋል።';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'ለዚህ ድምፅ በጣም ብዙ ቅንጥቦች አሉ።';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'ቅንጥቦቹ ከዚህ ድምፅ ጋር ተቆልፈዋል';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'ለድምፆች ቦታ ይስጡ';
 
   @override

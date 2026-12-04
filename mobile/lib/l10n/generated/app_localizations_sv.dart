@@ -11960,6 +11960,33 @@ class AppLocalizationsSv extends AppLocalizations {
       'Sänk valt ljud medan någon pratar';
 
   @override
+  String get videoEditorFitClipsLabel => 'Anpassa klipp';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Anpassa klippen efter det här ljudet';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Lås upp klippen från det här ljudet';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klippen passar ljudet. Trimmar du ett anpassar sig de andra.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Klippen är upplåsta från ljudet.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'För många klipp för det här ljudet.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klippen är låsta till det här ljudet';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Plats för röster';
 
   @override

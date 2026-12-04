@@ -12098,6 +12098,32 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ausgewählten Sound leiser machen, während jemand spricht';
 
   @override
+  String get videoEditorFitClipsLabel => 'Clips anpassen';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Clips an diesen Sound anpassen';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Clips von diesem Sound lösen';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Die Clips passen zum Sound. Trimmst du einen, passen sich die anderen an.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Clips vom Sound gelöst.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Zu viele Clips für diesen Sound.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clips an diesen Sound gekoppelt';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Platz für Stimmen';
 
   @override

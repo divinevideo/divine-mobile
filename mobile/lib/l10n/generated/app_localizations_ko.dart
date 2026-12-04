@@ -11427,6 +11427,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '누군가 말하는 동안 선택한 사운드 낮추기';
 
   @override
+  String get videoEditorFitClipsLabel => '클립 맞추기';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => '클립을 이 사운드에 맞추기';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => '클립과 이 사운드의 연결 해제';
+
+  @override
+  String get videoEditorClipsFitToSound => '클립을 사운드에 맞췄어요. 하나를 트림하면 나머지가 조정돼요.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => '클립과 사운드의 연결을 해제했어요.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => '이 사운드에 맞추기에는 클립이 너무 많아요.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => '클립이 이 사운드에 고정됨';
+
+  @override
   String get videoEditorDuckingSheetTitle => '목소리가 잘 들리게';
 
   @override

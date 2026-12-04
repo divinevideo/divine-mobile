@@ -20373,6 +20373,48 @@ abstract class AppLocalizations {
   /// **'Lower the selected sound while someone talks'**
   String get videoEditorDuckingSemanticLabel;
 
+  /// Caption of the button in a sound's timeline controls that trims every clip so the video ends where the sound ends, and keeps the video's length locked to it. Highlighted while the clips are locked to the sound; tapping it again unlocks them.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit clips'**
+  String get videoEditorFitClipsLabel;
+
+  /// Accessibility label for the Fit clips button in a sound's timeline controls, while the clips are not locked to that sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit the clips to this sound'**
+  String get videoEditorFitClipsSemanticLabel;
+
+  /// Accessibility label for the highlighted Fit clips button while the clips are locked to the selected sound; tapping it unlocks them and keeps their trims.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock the clips from this sound'**
+  String get videoEditorUnlockClipsSemanticLabel;
+
+  /// Snackbar shown after the clips were trimmed to end with the sound. While locked, lengthening or shortening one clip makes the other clips shorter or longer so the video keeps ending with the sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips fit the sound. Trim one and the others adjust.'**
+  String get videoEditorClipsFitToSound;
+
+  /// Snackbar shown after the user unlocked the clips from the sound. The clips keep their trims.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips unlocked from the sound.'**
+  String get videoEditorClipsUnlockedFromSound;
+
+  /// Snackbar shown when the clips cannot be trimmed short enough to end with the selected sound, because each clip keeps a minimum length.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many clips to fit this sound.'**
+  String get videoEditorClipsCannotFitSound;
+
+  /// Accessibility label for the small lock icon on a sound in the timeline, shown while the clips are locked to that sound's length.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips locked to this sound'**
+  String get videoEditorSoundLockedSemanticLabel;
+
   /// Title of the bottom sheet where a sound can be set to get quieter automatically while a voice-over talks, so the voice can be heard.
   ///
   /// In en, this message translates to:

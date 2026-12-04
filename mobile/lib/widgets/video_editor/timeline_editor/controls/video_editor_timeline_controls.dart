@@ -9,6 +9,8 @@ class VideoEditorTimelineControls extends StatelessWidget {
     required this.onDone,
     this.onDelete,
     this.onEdit,
+    this.onFitClips,
+    this.isFitClipsLocked = false,
     this.onFade,
     this.hasFade = false,
     this.fadeIcon = DivineIconName.speakerHigh,
@@ -86,6 +88,14 @@ class VideoEditorTimelineControls extends StatelessWidget {
 
   final VoidCallback? onDelete;
   final VoidCallback? onEdit;
+
+  /// Trims the clips so the video ends with the selected sound and locks it
+  /// there, or unlocks them when [isFitClipsLocked]. Sounds only.
+  final VoidCallback? onFitClips;
+
+  /// Whether the clips are locked to the selected sound, which highlights the
+  /// Fit clips action and makes it unlock them.
+  final bool isFitClipsLocked;
 
   /// Opens the fade in / fade out sheet. Sound and effect overlays only.
   final VoidCallback? onFade;
@@ -389,6 +399,17 @@ class VideoEditorTimelineControls extends StatelessWidget {
             type: hasVoiceEffect ? .primary : .secondary,
           ),
         if (equalizer != null && !equalizerWithClipAudio) equalizer,
+        if (onFitClips != null)
+          TimelineActionButton(
+            key: const ValueKey('fitClips'),
+            icon: .fitClips,
+            label: context.l10n.videoEditorFitClipsLabel,
+            semanticLabel: isFitClipsLocked
+                ? context.l10n.videoEditorUnlockClipsSemanticLabel
+                : context.l10n.videoEditorFitClipsSemanticLabel,
+            onPressed: onFitClips,
+            type: isFitClipsLocked ? .primary : .secondary,
+          ),
         if (onDuplicated != null)
           TimelineActionButton(
             key: const ValueKey('duplicated'),

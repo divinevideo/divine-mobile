@@ -33,6 +33,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
@@ -93,6 +94,16 @@ class _MockVoiceEffectService extends Mock implements VoiceEffectService {}
 
 class _MockAudioClipPlayer extends Mock implements AudioClipPlayer {}
 
+/// The editor provides the clip editor above the whole timeline; a sound's
+/// controls read it to offer fitting the clips to the sound.
+_MockClipEditorBloc _idleClipBloc() {
+  final bloc = _MockClipEditorBloc();
+  when(() => bloc.stream)
+      .thenAnswer((_) => const Stream<ClipEditorState>.empty());
+  when(() => bloc.state).thenReturn(const ClipEditorState());
+  return bloc;
+}
+
 void main() {
   group(TimelineOverlayControls, () {
     late _MockTimelineOverlayBloc overlayBloc;
@@ -134,8 +145,9 @@ void main() {
           providers: [
             BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
             BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
-            if (clipBloc != null)
-              BlocProvider<ClipEditorBloc>.value(value: clipBloc),
+            BlocProvider<ClipEditorBloc>.value(
+              value: clipBloc ?? _idleClipBloc(),
+            ),
             if (effectsCubit != null)
               BlocProvider<VideoEditorEffectsCubit>.value(value: effectsCubit),
             if (filterBloc != null)
@@ -186,7 +198,7 @@ void main() {
       );
     }
 
-    Widget build(TimelineOverlayItem item) {
+    Widget build(TimelineOverlayItem item, {ClipEditorBloc? clipBloc}) {
       // The editor screen provides the main bloc above the whole timeline;
       // the layer bar reads the playhead from it.
       final mainBloc = _MockVideoEditorMainBloc();
@@ -217,6 +229,9 @@ void main() {
                 providers: [
                   BlocProvider<TimelineOverlayBloc>.value(value: overlayBloc),
                   BlocProvider<VideoEditorMainBloc>.value(value: mainBloc),
+                  BlocProvider<ClipEditorBloc>.value(
+                    value: clipBloc ?? _idleClipBloc(),
+                  ),
                   BlocProvider.value(value: clipboard),
                 ],
                 child: TimelineOverlayControls(item: item),
@@ -928,6 +943,122 @@ void main() {
         tester.widget<TimelineActionButton>(duckingButton()).type,
         TimelineActionButtonType.primary,
       );
+    });
+
+    group('fit clips', () {
+      const item = TimelineOverlayItem(
+        id: 'sound-1',
+        type: TimelineOverlayType.sound,
+        startTime: Duration.zero,
+        endTime: Duration(seconds: 3),
+      );
+      final twoClips = [
+        for (final id in ['a', 'b'])
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('/documents/$id.mp4'),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+      ];
+      Finder fitButton(String semanticLabel) => find.byWidgetPredicate(
+        (w) => w is TimelineActionButton && w.semanticLabel == semanticLabel,
+      );
+
+      _MockClipEditorBloc clipBlocWith(ClipEditorState state) {
+        final bloc = _MockClipEditorBloc();
+        when(
+          () => bloc.stream,
+        ).thenAnswer((_) => const Stream<ClipEditorState>.empty());
+        when(() => bloc.state).thenReturn(state);
+        return bloc;
+      }
+
+      void stubSound({required Duration endTime}) {
+        when(() => overlayBloc.state).thenReturn(
+          TimelineOverlayState(
+            audioTracks: [
+              AudioEvent(
+                id: item.id,
+                pubkey: 'pub',
+                createdAt: 0,
+                duration: 30,
+                endTime: endTime,
+              ),
+            ],
+          ),
+        );
+      }
+
+      testWidgets('fits the clips to a sound that ends before the video', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 3));
+        final clipBloc = clipBlocWith(ClipEditorState(clips: twoClips));
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+        final fit = fitButton(l10n.videoEditorFitClipsSemanticLabel);
+        expect(
+          tester.widget<TimelineActionButton>(fit).type,
+          TimelineActionButtonType.secondary,
+        );
+        await _tapBarAction(tester, fit);
+
+        verify(
+          () => clipBloc.add(
+            const ClipEditorSoundFitRequested(
+              soundId: 'sound-1',
+              soundEnd: Duration(seconds: 3),
+            ),
+          ),
+        ).called(1);
+      });
+
+      testWidgets('is not offered for a sound that outlasts the video', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 6));
+        final clipBloc = clipBlocWith(ClipEditorState(clips: twoClips));
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+
+        expect(find.text(l10n.videoEditorFitClipsLabel), findsNothing);
+      });
+
+      testWidgets('shows the lock and releases it with a tap', (
+        tester,
+      ) async {
+        stubSound(endTime: const Duration(seconds: 3));
+        final clipBloc = clipBlocWith(
+          ClipEditorState(
+            clips: fitClipsToDuration(twoClips, const Duration(seconds: 3))!,
+            soundLock: const ClipSoundLock(
+              soundId: 'sound-1',
+              duration: Duration(seconds: 3),
+              soundEnd: Duration(seconds: 3),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(build(item, clipBloc: clipBloc));
+        final unlock = fitButton(l10n.videoEditorUnlockClipsSemanticLabel);
+        expect(
+          tester.widget<TimelineActionButton>(unlock).type,
+          TimelineActionButtonType.primary,
+        );
+        await _tapBarAction(tester, unlock);
+        await tester.pump();
+
+        verify(
+          () => clipBloc.add(const ClipEditorSoundLockReleased()),
+        ).called(1);
+        expect(
+          find.text(l10n.videoEditorClipsUnlockedFromSound),
+          findsOneWidget,
+        );
+      });
     });
 
     testWidgets('offers speed for a sound and highlights it once the sound '
