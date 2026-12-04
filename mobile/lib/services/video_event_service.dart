@@ -2693,12 +2693,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       final event = eventData;
 
-      // Route ALL events to database first (single source of truth)
+      // Route each raw event to the database once (single source of truth),
+      // ahead of the seen check: addVideoEvent marks ids seen without one.
       // Fire-and-forget: database writes shouldn't block event processing.
       // Tombstoned events are never re-persisted — a queued write that lands
       // after the purge would put the row straight back.
       if (persist && !_isKnownDeletedRawEvent(event)) {
-        _eventRouter?.handleEvent(event, priority: priority);
+        _eventRouter?.handleEventOnce(event, priority: priority);
       }
 
       // Fast-path de-duplication before logging and processing

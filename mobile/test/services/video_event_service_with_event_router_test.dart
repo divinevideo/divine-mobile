@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
@@ -14,6 +15,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:path/path.dart' as p;
+
+import '../helpers/test_pubkeys.dart';
 
 /// Mock NostrService that emits test events
 class MockNostrService implements NostrClient {
@@ -27,6 +30,9 @@ class MockNostrService implements NostrClient {
 
   @override
   int get connectedRelayCount => 1; // Pretend we have 1 relay connected
+
+  @override
+  String get publicKey => '';
 
   @override
   Stream<Event> subscribe(
@@ -127,6 +133,65 @@ void main() {
     test('exposes the injected EventRouter via eventRouter getter', () {
       expect(videoEventService.eventRouter, same(eventRouter));
     });
+
+    test(
+      'does not queue a replayed video for another database write',
+      () async {
+        final event = Event(
+          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+          34236,
+          [
+            ['d', 'replayed-video'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'Replayed video',
+        );
+        final id = event.id;
+
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        mockNostrService.emitEvent(event);
+        await settle();
+        expect(await db.nostrEventsDao.getEventById(id), isNotNull);
+
+        mockNostrService.emitEvent(Event.fromJson(event.toJson()));
+        await pumpEventQueue();
+
+        expect(eventRouter.queuedLength, isZero);
+      },
+    );
+
+    test(
+      'persists a video first added through addVideoEvent once its raw '
+      'event arrives, and routes it only once',
+      () async {
+        final event = Event(
+          testPubkeyFromSeed(1),
+          34236,
+          [
+            ['d', 'curated-video'],
+            ['url', 'https://example.com/curated.mp4'],
+          ],
+          'Curated video',
+        );
+        final id = event.id;
+
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        videoEventService.addVideoEvent(VideoEvent.fromNostrEvent(event));
+        expect(await db.nostrEventsDao.getEventById(id), isNull);
+
+        mockNostrService.emitEvent(event);
+        await settle();
+        expect(await db.nostrEventsDao.getEventById(id), isNotNull);
+
+        mockNostrService.emitEvent(Event.fromJson(event.toJson()));
+        await pumpEventQueue();
+        expect(eventRouter.queuedLength, isZero);
+      },
+    );
 
     test('Video events (kind 34236) are cached to NostrEvents table', () async {
       // Create test video event

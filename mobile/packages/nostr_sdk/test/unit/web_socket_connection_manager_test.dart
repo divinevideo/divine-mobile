@@ -2,12 +2,20 @@
 // ABOUTME: Tests connection lifecycle and on-demand reconnection logic.
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:crypto/crypto.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:nostr_sdk/relay/platform_websocket_factory.dart';
+import 'package:nostr_sdk/relay/relay_base.dart';
+import 'package:nostr_sdk/relay/relay_diagnostics.dart';
 import 'package:nostr_sdk/relay/web_socket_connection_manager.dart';
 import 'package:test/test.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+import '../support/test_relay_server.dart';
 
 /// Mock WebSocket sink for testing
 class MockWebSocketSink implements WebSocketSink {
@@ -72,8 +80,10 @@ class MockWebSocketChannel implements WebSocketChannel {
   @override
   int? get closeCode => _closeCode;
 
+  String? _closeReason;
+
   @override
-  String? get closeReason => null;
+  String? get closeReason => _closeReason;
 
   @override
   String? get protocol => null;
@@ -101,8 +111,9 @@ class MockWebSocketChannel implements WebSocketChannel {
   }
 
   /// Simulate the connection being closed by the server
-  void simulateClose() {
-    _closeCode = 1000;
+  void simulateClose({int code = 1000, String? reason}) {
+    _closeCode = code;
+    _closeReason = reason;
     _streamController.close();
   }
 
@@ -258,6 +269,77 @@ void main() {
       await manager.dispose();
     });
 
+    group('quiet relay connections', () {
+      test(
+        'detects a black-holed native connection using a control ping',
+        () async {
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(() => server.close(force: true));
+          final upgraded = Completer<Socket>();
+          final requests = server.listen((request) async {
+            final key = request.headers.value('sec-websocket-key');
+            final accept = sha1.convert(
+              ascii.encode('${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11'),
+            );
+            request.response
+              ..statusCode = HttpStatus.switchingProtocols
+              ..headers.set('connection', 'Upgrade')
+              ..headers.set('upgrade', 'websocket')
+              ..headers.set(
+                'sec-websocket-accept',
+                base64.encode(accept.bytes),
+              );
+            // Keep the raw socket so the peer cannot automatically reply PONG.
+            upgraded.complete(await request.response.detachSocket());
+          });
+          addTearDown(requests.cancel);
+
+          final channel = const PlatformWebSocketChannelFactory(
+            pingInterval: Duration(milliseconds: 50),
+          ).create(Uri.parse('ws://127.0.0.1:${server.port}'));
+          addTearDown(channel.sink.close);
+          await channel.ready;
+
+          final socket = await upgraded.future;
+          addTearDown(socket.destroy);
+          final closed = channel.stream.drain<void>();
+
+          final ping = await socket.first.timeout(const Duration(seconds: 2));
+          // FIN + opcode 0x9 is WebSocket PING.
+          expect(ping.first, 0x89);
+          await closed.timeout(const Duration(seconds: 2));
+          expect(channel.closeCode, WebSocketStatus.goingAway);
+        },
+      );
+
+      test(
+        'keeps a healthy native socket with no application frames',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          var now = DateTime.now();
+
+          await withClock(Clock(() => now), () async {
+            await countingPeriodicTimers((armed) async {
+              final liveManager = WebSocketConnectionManager(
+                url: server.url,
+                channelFactory: const PlatformWebSocketChannelFactory(),
+              );
+              addTearDown(liveManager.dispose);
+
+              expect(await liveManager.connect(), isTrue);
+              now = now.add(const Duration(minutes: 4));
+              expect(liveManager.checkHealth(), isTrue);
+              expect(server.connectionCount, 1);
+              expect(server.openConnectionCount, 1);
+              expect(server.receivedMessages, isEmpty);
+              expect(armed(), isZero);
+            });
+          });
+        },
+      );
+    });
+
     group('connection', () {
       test('connects successfully', () async {
         final result = await manager.connect();
@@ -402,6 +484,39 @@ void main() {
     });
 
     group('disconnection', () {
+      test('logs the close code and reason of a remote close', () async {
+        await manager.connect();
+
+        mockFactory.lastChannel!.simulateClose(reason: 'restarting');
+        await pumpEventQueue();
+
+        expect(
+          logMessages,
+          contains(
+            'Stream closed by remote (code: 1000, reason: "restarting")',
+          ),
+        );
+      });
+
+      test(
+        'names a 1001 close with no reason as a possible missed pong',
+        () async {
+          await manager.connect();
+
+          mockFactory.lastChannel!.simulateClose(code: 1001);
+          await pumpEventQueue();
+
+          final line = logMessages.singleWhere(
+            (m) => m.startsWith('Stream closed with code 1001'),
+          );
+          expect(line, contains('liveness ping timed out'));
+          expect(
+            RelayBase.connectionDiagnosticLevelFor(line),
+            equals(RelayDiagnosticLevel.warning),
+          );
+        },
+      );
+
       test('disconnects cleanly', () async {
         await manager.connect();
 
@@ -740,6 +855,412 @@ void main() {
         expect(staleManager.isConnected, isTrue);
         expect(await staleManager.send('["REQ","sub2",{}]'), isTrue);
         expect(freshChannel.sentMessages, contains('["REQ","sub2",{}]'));
+      });
+    });
+
+    group('reconnect guards', () {
+      WebSocketConnectionManager guardedManager(
+        MockWebSocketChannelFactory factory,
+        WebSocketConfig config,
+      ) => WebSocketConnectionManager(
+        url: 'wss://guarded.relay.com',
+        channelFactory: factory,
+        logger: logMessages.add,
+        config: config,
+      );
+
+      void disposeInFake(FakeAsync async, WebSocketConnectionManager m) {
+        var disposed = false;
+        unawaited(m.dispose().then((_) => disposed = true));
+        async
+          ..flushMicrotasks()
+          ..elapse(Duration.zero);
+        expect(disposed, isTrue);
+      }
+
+      test('a disconnect cancels a self-heal waiting in backoff, even after a '
+          'later connect fails', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(m.state, equals(ConnectionState.connected));
+
+            // The remote close parks a self-heal in its 100 ms backoff.
+            factory.lastChannel!.simulateClose();
+            async.elapse(Duration.zero);
+            unawaited(m.disconnect());
+            async.flushMicrotasks();
+
+            // A failed connect turns reconnects back on while the old
+            // backoff is still waiting.
+            factory.shouldFail = true;
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            factory.shouldFail = false;
+
+            async.elapse(const Duration(milliseconds: 300));
+
+            expect(factory.createdChannels, hasLength(1));
+            expect(m.state, equals(ConnectionState.disconnected));
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test(
+        'connect() while the initial-connect retry is running dials nothing',
+        () {
+          fakeAsync((async) {
+            final factory = MockWebSocketChannelFactory()..shouldFail = true;
+            final m = guardedManager(
+              factory,
+              const WebSocketConfig(
+                baseReconnectDelay: Duration(milliseconds: 100),
+                maxReconnectDelay: Duration(milliseconds: 100),
+                retryInitialConnection: true,
+              ),
+            );
+            try {
+              bool? first;
+              unawaited(m.connect().then((value) => first = value));
+              async.flushMicrotasks();
+              expect(first, isFalse);
+              factory.shouldFail = false;
+
+              bool? second;
+              unawaited(m.connect().then((value) => second = value));
+              async.flushMicrotasks();
+              expect(second, isFalse);
+              expect(factory.createdChannels, isEmpty);
+
+              async.elapse(const Duration(milliseconds: 150));
+
+              expect(factory.createdChannels, hasLength(1));
+              expect(m.state, equals(ConnectionState.connected));
+            } finally {
+              disposeInFake(async, m);
+            }
+          }, initialTime: DateTime.utc(2000));
+        },
+      );
+
+      test('connect() while self-heal is waiting in backoff supersedes it '
+          'instead of running two retry loops', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+              retryInitialConnection: true,
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(1));
+
+            // Remote drop at t=0 parks self-heal Loop 1 until t=100 ms.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 50));
+
+            // Explicit connect() at t=50 ms supersedes Loop 1, fails its own
+            // immediate dial, and starts retryInitialConnection Loop 2
+            // (waking at t=150 ms).
+            bool? second;
+            unawaited(m.connect().then((value) => second = value));
+            async.flushMicrotasks();
+            expect(second, isFalse);
+
+            // A further connect() while Loop 2 is running defers.
+            factory.shouldFail = false;
+            bool? third;
+            unawaited(m.connect().then((value) => third = value));
+            async.flushMicrotasks();
+            expect(third, isFalse);
+
+            // Advance to t=120 ms (past superseded Loop 1's wake at t=100 ms,
+            // before Loop 2's wake at t=150 ms): Loop 1 must exit without
+            // dialing.
+            async.elapse(const Duration(milliseconds: 70));
+            expect(factory.createdChannels, hasLength(1));
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // At t=150 ms, Loop 2 wakes and connects Socket 2.
+            async.elapse(const Duration(milliseconds: 50));
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(2));
+            expect(
+              logMessages.where((l) => l.contains('attempt 2/2')),
+              isEmpty,
+            );
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test('connect() while self-heal is waiting in backoff supersedes it '
+          'with default retryInitialConnection=false', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(factory.createdChannels, hasLength(1));
+
+            // Remote drop at t=0 parks self-heal Loop 1 until t=100 ms.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 50));
+
+            // Explicit connect() at t=50 ms supersedes Loop 1, fails its own
+            // dial, and restarts a single self-heal Loop 2 (waking at t=150).
+            bool? second;
+            unawaited(m.connect().then((value) => second = value));
+            async.flushMicrotasks();
+            expect(second, isFalse);
+
+            // Advance to t=120 ms (past superseded Loop 1's wake at t=100 ms,
+            // before Loop 2's wake at t=150 ms): Loop 1 must exit without
+            // dialing.
+            factory.shouldFail = false;
+            async.elapse(const Duration(milliseconds: 70));
+            expect(factory.createdChannels, hasLength(1));
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // At t=150 ms, Loop 2 wakes and connects Socket 2.
+            async.elapse(const Duration(milliseconds: 50));
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(2));
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test('an immediate drop after self-heal reconnect does not lose its '
+          'retry loop to the prior loop', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 100),
+              retryInitialConnection: true,
+            ),
+          );
+          var connects = 0;
+          final stateSub = m.stateStream.listen((state) {
+            if (state == ConnectionState.connected) {
+              connects++;
+              if (connects == 2) {
+                // Drop Socket 2 immediately on connect, before Loop 1's
+                // whenComplete runs.
+                factory.lastChannel!.simulateClose();
+              }
+            }
+          });
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(connects, 1);
+
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 120));
+            expect(connects, 2);
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // Loop 1's whenComplete must not have invalidated Loop 2, so
+            // Loop 2 connects Socket 3 once after its 100 ms backoff.
+            async.elapse(const Duration(milliseconds: 120));
+            expect(connects, 3);
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(3));
+          } finally {
+            unawaited(stateSub.cancel());
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test('a sleeping self-heal loop exits after send() reconnects and drops '
+          'again', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 3,
+              baseReconnectDelay: Duration(milliseconds: 100),
+              maxReconnectDelay: Duration(milliseconds: 400),
+              retryInitialConnection: true,
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            expect(factory.createdChannels, hasLength(1));
+
+            // Socket 1 drops at t=0; attempt 1 fails at t=100 ms, then Loop 1
+            // sleeps 200 ms until t=300 ms.
+            factory.shouldFail = true;
+            factory.lastChannel!.simulateClose();
+            async.elapse(const Duration(milliseconds: 120));
+            expect(factory.createdChannels, hasLength(1));
+
+            // At t=120 ms, send() runs an on-demand reconnect (100 ms delay)
+            // and connects Socket 2 at t=220 ms.
+            factory.shouldFail = false;
+            bool? sent;
+            unawaited(m.send('wake').then((value) => sent = value));
+            async.elapse(const Duration(milliseconds: 110));
+            expect(sent, isTrue);
+            expect(factory.createdChannels, hasLength(2));
+
+            // At t=230 ms, Socket 2 drops so Loop 2 sleeps 100 ms until t=330.
+            factory.lastChannel!.simulateClose();
+            async.flushMicrotasks();
+
+            // Advance to t=310 ms (past Loop 1's wake at t=300 ms, before
+            // Loop 2's wake at t=330 ms): superseded Loop 1 must exit without
+            // dialing or invalidating Loop 2.
+            async.elapse(const Duration(milliseconds: 80));
+            expect(factory.createdChannels, hasLength(2));
+            expect(m.state, equals(ConnectionState.disconnected));
+
+            // At t=330 ms, Loop 2 wakes and connects Socket 3.
+            async.elapse(const Duration(milliseconds: 40));
+            expect(m.state, equals(ConnectionState.connected));
+            expect(factory.createdChannels, hasLength(3));
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      test('idle drops spend the self-heal budget even after inbound '
+          'traffic', () {
+        fakeAsync((async) {
+          final factory = MockWebSocketChannelFactory();
+          final m = guardedManager(
+            factory,
+            const WebSocketConfig(
+              maxReconnectAttempts: 2,
+              baseReconnectDelay: Duration(milliseconds: 10),
+              maxReconnectDelay: Duration(milliseconds: 10),
+              heartbeatInterval: Duration(milliseconds: 20),
+              idleTimeout: Duration(milliseconds: 50),
+            ),
+          );
+          try {
+            unawaited(m.connect());
+            async.flushMicrotasks();
+            for (var cycle = 0; cycle < 6; cycle++) {
+              if (m.state == ConnectionState.connected) {
+                factory.lastChannel!.simulateMessage('["EOSE","feed"]');
+                async.flushMicrotasks();
+              }
+              async.elapse(const Duration(milliseconds: 100));
+            }
+
+            // The initial socket plus two self-heals, then the budget is
+            // spent: an idle drop is never proof the link was healthy.
+            expect(factory.createdChannels, hasLength(3));
+            expect(
+              logMessages,
+              contains(
+                'Self-heal reconnect budget exhausted for '
+                'wss://guarded.relay.com',
+              ),
+            );
+          } finally {
+            disposeInFake(async, m);
+          }
+        }, initialTime: DateTime.utc(2000));
+      });
+
+      for (final (quietFor, channels) in [
+        (const Duration(seconds: 91), 3),
+        (const Duration(seconds: 89), 2),
+      ]) {
+        test('a transport close after ${quietFor.inSeconds}s of silence '
+            '${channels == 3 ? 'resets' : 'does not reset'} the self-heal '
+            'budget', () {
+          fakeAsync((async) {
+            final factory = MockWebSocketChannelFactory();
+            final m = guardedManager(
+              factory,
+              const WebSocketConfig(
+                maxReconnectAttempts: 1,
+                baseReconnectDelay: Duration(milliseconds: 10),
+                maxReconnectDelay: Duration(milliseconds: 10),
+              ),
+            );
+            try {
+              unawaited(m.connect());
+              async
+                ..flushMicrotasks()
+                ..elapse(quietFor);
+
+              // Each self-healed socket is dropped as soon as it opens.
+              for (var drop = 0; drop < 3; drop++) {
+                if (m.state != ConnectionState.connected) break;
+                factory.lastChannel!.simulateClose();
+                async.elapse(const Duration(milliseconds: 50));
+              }
+
+              expect(factory.createdChannels, hasLength(channels));
+            } finally {
+              disposeInFake(async, m);
+            }
+          }, initialTime: DateTime.utc(2000));
+        });
+      }
+
+      test('keeps a pong-answering native socket open across pings', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        final live = WebSocketConnectionManager(
+          url: server.url,
+          channelFactory: const PlatformWebSocketChannelFactory(
+            pingInterval: Duration(milliseconds: 50),
+          ),
+          logger: logMessages.add,
+        );
+        addTearDown(live.dispose);
+
+        expect(await live.connect(), isTrue);
+        // Six ping intervals: a lost pong closes the socket within two.
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+
+        expect(live.state, equals(ConnectionState.connected));
+        expect(server.connectionCount, equals(1));
+        expect(server.openConnectionCount, equals(1));
       });
     });
 
@@ -1183,6 +1704,7 @@ void main() {
             url: 'wss://test.relay.com',
             channelFactory: factory,
             logger: logMessages.add,
+            config: const WebSocketConfig(idleTimeout: Duration(seconds: 90)),
           );
 
           expect(await reconnecting.connect(), isTrue);
@@ -1288,6 +1810,59 @@ void main() {
           reason: 'a disposed manager must not open another socket',
         );
         expect(manager.state, equals(ConnectionState.disconnected));
+      });
+
+      test('reconnect() cancelled by disconnect() while close is pending opens '
+          'no socket', () async {
+        await manager.connect();
+        final closeGate = mockFactory.lastChannel!.blockClose();
+
+        // Parks inside reconnect()'s close of the old channel.
+        final reconnecting = manager.reconnect();
+        await Future<void>.delayed(Duration.zero);
+
+        await manager.disconnect();
+        closeGate.complete();
+
+        expect(await reconnecting, isFalse);
+        expect(
+          mockFactory.createdChannels,
+          hasLength(1),
+          reason: 'a reconnect cancelled by disconnect() must not dial again',
+        );
+        expect(manager.state, equals(ConnectionState.disconnected));
+      });
+
+      test('reconnect() superseded by connect() while close is pending does '
+          'not overwrite the replacement socket', () async {
+        await manager.connect();
+        final closeGate = mockFactory.lastChannel!.blockClose();
+
+        // Parks inside reconnect()'s close of Socket 1 with state disconnected.
+        final reconnecting = manager.reconnect();
+        await Future<void>.delayed(Duration.zero);
+
+        // Concurrent connect() opens Socket 2 while Socket 1 is still closing.
+        expect(await manager.connect(), isTrue);
+        expect(mockFactory.createdChannels, hasLength(2));
+        final replacement = mockFactory.lastChannel!;
+
+        closeGate.complete();
+
+        expect(await reconnecting, isFalse);
+        expect(
+          mockFactory.createdChannels,
+          hasLength(2),
+          reason: 'a superseded reconnect() must not dial a third socket',
+        );
+        expect(replacement.isClosed, isFalse);
+        expect(manager.state, equals(ConnectionState.connected));
+
+        final received = <dynamic>[];
+        manager.messageStream.listen(received.add);
+        replacement.simulateMessage('replacement alive');
+        await Future<void>.delayed(Duration.zero);
+        expect(received, equals(['replacement alive']));
       });
 
       test(

@@ -6,7 +6,20 @@ import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:clock/clock.dart';
+import 'package:web_socket_channel/status.dart' as close_status;
 import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'relay_base_web.dart' if (dart.library.io) 'relay_base_io.dart';
+import 'web_socket_defaults.dart';
+
+export 'web_socket_defaults.dart' show defaultWebSocketConnectionTimeout;
+
+/// Default interval for native WebSocket ping/pong liveness checks.
+const defaultWebSocketPingInterval = Duration(seconds: 30);
+
+/// How long a connection that received nothing must have lasted for a
+/// transport close to clear the self-heal budget.
+const _quietConnectionStableAfter = Duration(seconds: 90);
 
 /// Connection state for the WebSocket
 enum ConnectionState { disconnected, connecting, connected }
@@ -61,22 +74,31 @@ class WebSocketConfig {
   /// Timeout for initial connection attempt
   final Duration connectionTimeout;
 
+  /// Start a bounded background retry after a failed explicit connect.
+  ///
+  /// Useful for a listener that must recover before it has sent anything.
+  final bool retryInitialConnection;
+
   /// Maximum time to wait for a WebSocket close handshake.
   final Duration closeTimeout;
 
-  /// Interval for heartbeat checks (0 to disable)
+  /// Interval for opt-in application-message inactivity checks.
   ///
-  /// When enabled, the connection manager periodically checks if the
-  /// connection appears idle (no messages received). If idle for longer
-  /// than [idleTimeout], the connection is considered dead and will be
-  /// disconnected.
+  /// The connection manager periodically checks if the connection appears
+  /// idle (no messages received). If idle for longer than [idleTimeout], the
+  /// connection is considered dead and will be disconnected. The check runs
+  /// only when both this and [idleTimeout] are non-zero; [Duration.zero]
+  /// disables it.
   final Duration heartbeatInterval;
 
   /// Maximum time without receiving a message before connection is
-  /// considered dead
+  /// considered dead.
   ///
-  /// Only applies when [heartbeatInterval] is non-zero.
-  /// Set to Duration.zero to disable idle detection.
+  /// [Duration.zero], the default, disables idle detection, including the
+  /// idle check in [WebSocketConnectionManager.checkHealth]: a live relay may
+  /// have no Nostr events to send. The default and platform channel factories
+  /// instead set a native ping interval, so a socket that misses a pong
+  /// closes, independently of Nostr traffic.
   final Duration idleTimeout;
 
   const WebSocketConfig({
@@ -84,10 +106,11 @@ class WebSocketConfig {
     this.baseReconnectDelay = const Duration(seconds: 2),
     this.maxReconnectDelay = const Duration(seconds: 8),
     this.reconnectBudget = const Duration(seconds: 30),
-    this.connectionTimeout = const Duration(seconds: 10),
+    this.connectionTimeout = defaultWebSocketConnectionTimeout,
+    this.retryInitialConnection = false,
     this.closeTimeout = const Duration(seconds: 2),
     this.heartbeatInterval = const Duration(seconds: 30),
-    this.idleTimeout = const Duration(seconds: 90),
+    this.idleTimeout = Duration.zero,
   });
 
   /// Default configuration
@@ -105,7 +128,10 @@ class DefaultWebSocketChannelFactory implements WebSocketChannelFactory {
 
   @override
   WebSocketChannel create(Uri uri) {
-    return WebSocketChannel.connect(uri);
+    return createWebSocketChannel(
+      uri,
+      pingInterval: defaultWebSocketPingInterval,
+    );
   }
 }
 
@@ -123,11 +149,10 @@ class DefaultWebSocketChannelFactory implements WebSocketChannelFactory {
 /// dropping the socket, it stays down until the next send or explicit
 /// connect.
 ///
-/// Idle Detection (heartbeat):
-/// - Tracks when the last message was received
-/// - Periodically checks if connection has been idle beyond [idleTimeout]
-/// - Forces disconnect when idle, then reconnects as above
-/// - Configure via [WebSocketConfig.heartbeatInterval] and [idleTimeout]
+/// Application inactivity checks are opt-in. The default and platform channel
+/// factories set a native ping interval, so a socket that misses a pong
+/// closes, independently of Nostr traffic; a custom factory gets no liveness
+/// check unless it sets one.
 ///
 /// Designed for testability with:
 /// - Injectable WebSocketChannelFactory for mocking
@@ -163,6 +188,24 @@ class WebSocketConnectionManager {
   ConnectionState _state = ConnectionState.disconnected;
   int _reconnectAttempts = 0;
   bool _shouldReconnect = true;
+
+  // A caller-requested disconnect ends every backoff loop started before it,
+  // even when a later connect() has already allowed reconnects again.
+  int _disconnectGeneration = 0;
+
+  // Monotonic counter incremented on every dial attempt, reconnect, and
+  // explicit disconnect so a reconnect() suspended in _closeChannel() can tell
+  // whether another connect/reconnect/disconnect superseded it.
+  int _dialEpoch = 0;
+
+  // Unique token for the currently active background reconnect loop
+  // (self-heal or retryInitialConnection). Only the loop holding this token
+  // may keep retrying or clear it; disconnect(), reconnect(), an explicit
+  // connect() superseding a sleeping self-heal, and a successful connect
+  // invalidate any earlier sleeping loop.
+  int _nextRetryToken = 0;
+  int? _activeRetryToken;
+  bool _activeRetryIsInitial = false;
 
   /// Self-heal reconnects attempted back-to-back after short-lived
   /// connections. Reset by a stable connection or an explicit connect, so
@@ -216,7 +259,7 @@ class WebSocketConnectionManager {
   /// Duration since last activity (or null if never connected)
   Duration? get idleDuration {
     if (_lastActivityAt == null) return null;
-    return DateTime.now().difference(_lastActivityAt!);
+    return clock.now().difference(_lastActivityAt!);
   }
 
   /// Whether the connection appears idle (no activity beyond timeout)
@@ -235,7 +278,11 @@ class WebSocketConnectionManager {
     developer.log('[WebSocketConnectionManager] $message');
   }
 
-  /// Connect to the WebSocket server
+  /// Connect to the WebSocket server.
+  ///
+  /// Returns false without dialing while already connecting or while a
+  /// [WebSocketConfig.retryInitialConnection] retry is running. If a self-heal
+  /// backoff is sleeping, this supersedes it and dials immediately.
   Future<bool> connect() async {
     if (_disposed) {
       log('Connect refused: $url - manager is disposed');
@@ -252,13 +299,41 @@ class WebSocketConnectionManager {
       return false;
     }
 
+    final generation = _disconnectGeneration;
+    if (_activeRetryToken != null && _activeRetryIsInitial) return false;
+
+    // Supersede any sleeping self-heal backoff before starting an immediate
+    // dial so the sleeping loop exits on wake instead of racing this connect.
+    final hadSelfHeal = _activeRetryToken != null && !_activeRetryIsInitial;
+    _activeRetryToken = null;
+    _activeRetryIsInitial = false;
+
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
-    return _doConnect();
+    final connected = await _doConnect();
+    if (!connected &&
+        (config.retryInitialConnection || hadSelfHeal) &&
+        generation == _disconnectGeneration &&
+        _shouldReconnect &&
+        _state == ConnectionState.disconnected) {
+      _startBackgroundRetry(isInitial: config.retryInitialConnection);
+    }
+    return connected;
   }
 
-  /// Starts the normal reconnect backoff without needing a frame to send.
-  void scheduleReconnect() => unawaited(_tryReconnect());
+  void _startBackgroundRetry({required bool isInitial}) {
+    final token = ++_nextRetryToken;
+    _activeRetryToken = token;
+    _activeRetryIsInitial = isInitial;
+    unawaited(
+      _tryReconnect(retryToken: token).whenComplete(() {
+        if (_activeRetryToken == token) {
+          _activeRetryToken = null;
+          _activeRetryIsInitial = false;
+        }
+      }),
+    );
+  }
 
   Future<bool> _doConnect({_ConnectionLimit? limit}) async {
     if (_disposed) {
@@ -268,6 +343,7 @@ class WebSocketConnectionManager {
 
     if (limit?.isExpired ?? false) return false;
 
+    _dialEpoch++;
     _setState(ConnectionState.connecting);
 
     WebSocketChannel? channel;
@@ -318,13 +394,14 @@ class WebSocketConnectionManager {
         cancelOnError: false,
       );
 
+      _activeRetryToken = null;
+      _activeRetryIsInitial = false;
       _setState(ConnectionState.connected);
       _reconnectAttempts = 0;
       _receivedMessageOnThisConnection = false;
 
       // Track connection time as initial activity
-      _lastActivityAt = DateTime.now();
-      _connectedAt = clock.now();
+      _lastActivityAt = _connectedAt = clock.now();
 
       // Start heartbeat timer if configured
       _startHeartbeat();
@@ -399,7 +476,7 @@ class WebSocketConnectionManager {
   }
 
   void _onMessage(dynamic message) {
-    _lastActivityAt = DateTime.now();
+    _lastActivityAt = clock.now();
     _receivedMessageOnThisConnection = true;
     if (_messageController.isClosed) return;
     if (message is String) {
@@ -416,11 +493,22 @@ class WebSocketConnectionManager {
   }
 
   void _onStreamDone() {
-    log('Stream closed by remote');
+    final code = _channel?.closeCode;
+    final reason = _channel?.closeReason ?? '';
+    // dart:io closes a socket whose ping went unanswered with 1001 and no
+    // reason, which otherwise reads exactly like an orderly relay close.
+    if (code == close_status.goingAway && reason.isEmpty) {
+      log(
+        'Stream closed with code 1001 and no reason: a liveness ping timed '
+        'out, or the relay went away',
+      );
+    } else {
+      log('Stream closed by remote (code: $code, reason: "$reason")');
+    }
     _handleDisconnect();
   }
 
-  void _handleDisconnect() {
+  void _handleDisconnect({bool dueToIdle = false}) {
     _stopHeartbeat();
 
     // Must close the sink, not just drop the reference: the idle heartbeat
@@ -435,13 +523,13 @@ class WebSocketConnectionManager {
 
     if (!_shouldReconnect) return;
 
-    // A connection that lasted and was either used or outlived the idle
-    // timeout was stable: the next self-heal starts a fresh budget. One that
+    // A connection that lasted and was either used or stayed up for a
+    // sustained period clears the budget on a transport failure. One that
     // accepted and immediately closed is not stable, and repeated short-lived
     // cycles are capped at [WebSocketConfig.maxReconnectAttempts] so a relay
     // that keeps dropping the socket cannot drive an unbounded dial loop
     // (#8992).
-    if (_closedConnectionWasStable()) {
+    if (!dueToIdle && _closedConnectionWasStable()) {
       _consecutiveSelfHealReconnects = 0;
     } else {
       _consecutiveSelfHealReconnects++;
@@ -453,7 +541,7 @@ class WebSocketConnectionManager {
 
     // A receive-only socket (a live REQ with nothing left to send) never
     // reaches the on-demand reconnect in send(), so repair it here (#8992).
-    unawaited(_tryReconnect());
+    _startBackgroundRetry(isInitial: false);
   }
 
   /// Whether the connection that just closed proved stable enough to clear
@@ -462,25 +550,30 @@ class WebSocketConnectionManager {
   /// Lasting at least one backoff interval is the floor: a socket that dies
   /// sooner was never useful, whatever it sent first — a NOTICE, CLOSED, or
   /// AUTH frame is a refusal, not work. Above that floor, inbound traffic or
-  /// a lifetime at least as long as the idle timeout proves the link was
-  /// doing something.
+  /// a sufficiently long lifetime indicates a stable connection.
   bool _closedConnectionWasStable() {
     final connectedAt = _connectedAt;
     if (connectedAt == null) return false;
     final age = clock.now().difference(connectedAt);
     if (age < config.baseReconnectDelay) return false;
     if (_receivedMessageOnThisConnection) return true;
-    if (config.idleTimeout == Duration.zero) return false;
-    return age >= config.idleTimeout;
+    // An actual transport close after a long quiet connection gets a fresh
+    // budget; the caller keeps an opt-in idle drop from ever resetting it.
+    return age >= _quietConnectionStableAfter;
   }
 
   /// Disconnect from the WebSocket server
   Future<void> disconnect() async {
     _shouldReconnect = false;
+    _disconnectGeneration++;
+    _dialEpoch++;
+    _activeRetryToken = null;
+    _activeRetryIsInitial = false;
     _stopHeartbeat();
 
-    await _closeChannel();
+    final closing = _closeChannel();
     _setState(ConnectionState.disconnected);
+    await closing;
     log('Disconnected from $url');
   }
 
@@ -627,13 +720,20 @@ class WebSocketConnectionManager {
 
   // --- Reconnection ---
 
-  Future<bool> _tryReconnect({_ConnectionLimit? callerLimit}) async {
+  Future<bool> _tryReconnect({
+    _ConnectionLimit? callerLimit,
+    int? retryToken,
+  }) async {
     final limit =
         callerLimit ??
         _ConnectionLimit.monotonic(config.reconnectBudget, _stopwatchFactory);
+    final generation = _disconnectGeneration;
     var attempts = 0;
     _reconnectAttempts = 0;
-    while (_shouldReconnect && _state == ConnectionState.disconnected) {
+    while (_shouldReconnect &&
+        generation == _disconnectGeneration &&
+        (retryToken == null || _activeRetryToken == retryToken) &&
+        _state == ConnectionState.disconnected) {
       if (limit.isExpired) return _stopAtReconnectLimit(limit);
       if (attempts >= config.maxReconnectAttempts) {
         log('Max reconnect attempts reached for $url');
@@ -663,7 +763,11 @@ class WebSocketConnectionManager {
       );
       await Future<void>.delayed(wait);
 
-      if (!_shouldReconnect) return false;
+      if (!_shouldReconnect ||
+          generation != _disconnectGeneration ||
+          (retryToken != null && _activeRetryToken != retryToken)) {
+        return false;
+      }
       if (limit.isExpired) {
         return _stopAtReconnectLimit(limit);
       }
@@ -743,6 +847,10 @@ class WebSocketConnectionManager {
     }
 
     resetReconnection();
+    final generation = ++_disconnectGeneration;
+    final epoch = ++_dialEpoch;
+    _activeRetryToken = null;
+    _activeRetryIsInitial = false;
     _shouldReconnect = true;
     _consecutiveSelfHealReconnects = 0;
     // Neither resetReconnection nor _closeChannel touches the heartbeat, so
@@ -750,15 +858,26 @@ class WebSocketConnectionManager {
     // Timer.periodic running with nothing to beat on. disconnect() and
     // _handleDisconnect both stop it; this is the sibling that did not.
     _stopHeartbeat();
-    await _closeChannel();
+    final closing = _closeChannel();
     _setState(ConnectionState.disconnected);
+    await closing;
+    if (_disposed ||
+        !_shouldReconnect ||
+        generation != _disconnectGeneration ||
+        epoch != _dialEpoch ||
+        _state != ConnectionState.disconnected) {
+      return false;
+    }
     return _doConnect();
   }
 
   // --- Heartbeat / Idle Detection ---
 
   void _startHeartbeat() {
-    if (config.heartbeatInterval == Duration.zero) return;
+    if (config.heartbeatInterval == Duration.zero ||
+        config.idleTimeout == Duration.zero) {
+      return;
+    }
 
     _heartbeatTimer?.cancel();
     _heartbeatTimer = Timer.periodic(config.heartbeatInterval, (_) {
@@ -781,7 +900,7 @@ class WebSocketConnectionManager {
         'Connection idle for ${idle.inSeconds}s (timeout: '
         '${config.idleTimeout.inSeconds}s), forcing disconnect',
       );
-      _handleDisconnect();
+      _handleDisconnect(dueToIdle: true);
     }
   }
 
@@ -794,7 +913,7 @@ class WebSocketConnectionManager {
 
     if (isIdle) {
       log('Health check failed: connection idle, forcing disconnect');
-      _handleDisconnect();
+      _handleDisconnect(dueToIdle: true);
       return false;
     }
 

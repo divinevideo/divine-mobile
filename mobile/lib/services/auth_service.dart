@@ -4209,7 +4209,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
 
   @override
   void onAppBackgrounded() {
-    // Pause bunker signer reconnection attempts when app goes to background
+    // Suspend idle bunker sockets while allowing pending approvals.
     if (_bunkerSigner != null) {
       Log.info(
         '📱 App backgrounded - pausing bunker signer',
@@ -4222,7 +4222,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
 
   @override
   void onAppResumed() {
-    // Resume bunker signer reconnection attempts when app returns
+    // Restore disconnected bunker sockets when the app returns.
     if (_bunkerSigner != null) {
       Log.info(
         '📱 App resumed - resuming bunker signer',
@@ -4299,7 +4299,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   @override
   void onExtendedBackground() {
     // For extended background, we keep the signer paused
-    // No additional action needed - pause() already stops reconnection attempts
+    // Idle sockets stay closed; an explicit signing request can wake them.
     Log.debug(
       '📱 Extended background - bunker signer remains paused',
       name: 'AuthService',

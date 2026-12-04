@@ -207,7 +207,7 @@ class NIP17MessageService {
     // Fail fast when the device has no connectivity. A publish while offline
     // only buffers the frame to a relay socket still stale-`connected`
     // (airplane mode is not detected synchronously — the WebSocket flips to
-    // disconnected only on an async OS close or the heartbeat idle timeout),
+    // disconnected only on an async OS close or a missed native pong),
     // so the OK-confirm path in [sendRumor] would misread it as a soft "frame
     // written, OK lost" send and keep the bubble looking sent. With no
     // connectivity the send definitively did not happen: return a hard
