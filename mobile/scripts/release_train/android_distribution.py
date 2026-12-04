@@ -57,7 +57,6 @@ def plan_distribution(snapshot, state, levels):
     rejections and unreadable Play state block only Play.
     """
     from release_train.coordinator import ACTIVE
-    from release_train.versions import parse_version
 
     result = {"actions": [], "proposed": [], "reasons": [], "errors": []}
     if levels.get("android") not in {"production", "dry-run"}:
