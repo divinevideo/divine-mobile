@@ -82,10 +82,12 @@ void main() {
       double width = 400,
       double height = 600,
       TextScaler textScaler = TextScaler.noScaling,
+      Locale? locale,
     }) {
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        locale: locale,
         builder: (context, child) => MediaQuery(
           data:
               MediaQuery.of(
@@ -524,26 +526,31 @@ void main() {
         });
       }
 
-      testWidgets('keeps the settings clear of the brush size slider on a '
-          'short, narrow preview', (tester) async {
-        when(
-          () => mockBloc.state,
-        ).thenReturn(const VideoEditorDrawState(frameMode: true));
-        await pumpCollectingErrors(
-          tester,
-          buildWidget(
-            width: 210,
-            height: 373,
-            textScaler: const TextScaler.linear(3),
-          ),
-        );
+      for (final locale in [const Locale('en'), const Locale('ar')]) {
+        testWidgets('keeps the settings clear of the brush size slider on a '
+            'short, narrow preview in $locale', (tester) async {
+          when(
+            () => mockBloc.state,
+          ).thenReturn(const VideoEditorDrawState(frameMode: true));
+          await pumpCollectingErrors(
+            tester,
+            buildWidget(
+              width: 210,
+              height: 373,
+              textScaler: const TextScaler.linear(3),
+              locale: locale,
+            ),
+          );
 
-        final settings = tester.getRect(
-          find.byType(VideoEditorDrawFrameSettingsButton),
-        );
-        final slider = tester.getRect(find.byType(VideoEditorVerticalSlider));
-        expect(settings.overlaps(slider), isFalse);
-      });
+          final settings = tester.getRect(
+            find.byType(VideoEditorDrawFrameSettingsButton),
+          );
+          final slider = tester.getRect(
+            find.byType(VideoEditorVerticalSlider),
+          );
+          expect(settings.overlaps(slider), isFalse);
+        });
+      }
 
       testWidgets('keeps the brush size slider clear of the bottom bar', (
         tester,

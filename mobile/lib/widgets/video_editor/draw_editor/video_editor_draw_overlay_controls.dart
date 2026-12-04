@@ -96,10 +96,14 @@ class _FrameControlsRow extends StatelessWidget {
         if (!fitsInOneRow) {
           return const Column(
             mainAxisSize: .min,
-            crossAxisAlignment: .start,
             spacing: _spacing,
             children: [
-              VideoEditorDrawFrameSettingsButton(),
+              // Left, not start: the slider sits at the right in right-to-left
+              // layouts too.
+              Align(
+                alignment: Alignment.centerLeft,
+                child: VideoEditorDrawFrameSettingsButton(),
+              ),
               Center(heightFactor: 1, child: VideoEditorDrawFrameBar()),
             ],
           );
