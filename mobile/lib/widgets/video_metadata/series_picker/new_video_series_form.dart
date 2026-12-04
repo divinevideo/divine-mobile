@@ -15,11 +15,16 @@ import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
+///
+/// The form is only as tall as its fields, and ends at the keyboard rather
+/// than running behind it, so a sheet that fits it leaves no gap below the
+/// description and keeps the field being typed in above the keyboard.
 class NewVideoSeriesForm extends StatefulWidget {
   /// Creates the form.
   const NewVideoSeriesForm({this.scrollController, this.footer, super.key});
 
-  /// Scrolls the form; a sheet passes its own so dragging the form resizes it.
+  /// Scrolls the fields when the sheet is shorter than they are, and tells
+  /// a sheet that fits itself to them how tall they are.
   final ScrollController? scrollController;
 
   /// Optional actions and visibility information for standalone creation.
@@ -71,7 +76,7 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           const SizedBox(height: 16),
           footer,
         ],
-      ],
+      ),
     );
   }
 }
