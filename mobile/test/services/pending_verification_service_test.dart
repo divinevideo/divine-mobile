@@ -14,8 +14,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _PublicationStore extends InMemorySharedPreferencesStore {
-  _PublicationStore() : super.empty();
+  _PublicationStore({this.optimisticOnFailure = false}) : super.empty();
 
+  final bool optimisticOnFailure;
+  final durableValues = <String, Object>{};
   bool refuseNext = false;
   bool throwOnRefusal = false;
   bool failReads = false;
@@ -24,10 +26,13 @@ class _PublicationStore extends InMemorySharedPreferencesStore {
   Future<bool> setValue(String valueType, String key, Object value) async {
     if (refuseNext) {
       refuseNext = false;
+      if (optimisticOnFailure) await super.setValue(valueType, key, value);
       if (throwOnRefusal) throw StateError('synthetic publication failure');
       return false;
     }
-    return super.setValue(valueType, key, value);
+    final result = await super.setValue(valueType, key, value);
+    durableValues[key] = value;
+    return result;
   }
 
   @override
@@ -80,6 +85,7 @@ void main() {
     late PendingVerificationService service;
     late SharedPreferences preferences;
     late SharedPreferencesStorePlatform originalStore;
+    late PendingVerificationStorageQueue queue;
 
     setUp(() async {
       originalStore = SharedPreferencesStorePlatform.instance;
@@ -87,7 +93,12 @@ void main() {
       preferences = await SharedPreferences.getInstance();
       storage = _MockFlutterSecureStorage();
       storedValues = <String, String>{};
-      service = PendingVerificationService(storage, preferences);
+      queue = PendingVerificationStorageQueue();
+      service = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: queue,
+      );
 
       when(
         () => storage.write(
@@ -121,69 +132,74 @@ void main() {
 
     for (final clear in [false, true]) {
       for (final throwsError in [false, true]) {
-        test(
-          'failed ${clear ? 'clear' : 'save'} publication '
-          '(${throwsError ? 'error' : 'false'}) preserves the durable slot',
-          () async {
-            final platform = _PublicationStore()..throwOnRefusal = throwsError;
-            SharedPreferencesStorePlatform.instance = platform;
-            await service.save(
-              deviceCode: 'original',
-              verifier: 'original-verifier',
-              email: 'original@example.com',
-            );
-            platform.refuseNext = true;
-            if (clear) {
-              await service.clear();
-            } else {
+        for (final optimistic in [false, true]) {
+          test(
+            'failed ${clear ? 'clear' : 'save'} publication '
+            '(${throwsError ? 'error' : 'false'}, platform cache $optimistic) '
+            'fences storage and preserves the durable slot',
+            () async {
+              final platform = _PublicationStore(
+                optimisticOnFailure: optimistic,
+              )..throwOnRefusal = throwsError;
+              SharedPreferencesStorePlatform.instance = platform;
+              await service.save(
+                deviceCode: 'original',
+                verifier: 'original-verifier',
+                email: 'original@example.com',
+              );
+              platform.refuseNext = true;
+              if (clear) {
+                await service.clear();
+              } else {
+                await expectLater(
+                  service.save(
+                    deviceCode: 'failed',
+                    verifier: 'failed-verifier',
+                    email: 'failed@example.com',
+                  ),
+                  throwsStateError,
+                );
+              }
+              expect(
+                platform
+                    .durableValues['flutter.pending_verification_committed_slot'],
+                'pending_verification_record_a',
+              );
+              final preserved = Map<String, String>.of(storedValues);
+              expect(preserved, contains('pending_verification_record_a'));
+              expect(await service.load(), isNull);
+              final recreated = PendingVerificationService(
+                storage,
+                preferences,
+                storageQueue: queue,
+              );
               await expectLater(
-                service.save(
-                  deviceCode: 'failed',
-                  verifier: 'failed-verifier',
-                  email: 'failed@example.com',
+                recreated.save(
+                  deviceCode: 'retired',
+                  verifier: 'retired-verifier',
+                  email: 'retired@example.com',
+                  isCurrentActivation: () => false,
                 ),
                 throwsStateError,
               );
-            }
-            expect(
-              (await platform
-                  .getAll())['flutter.pending_verification_committed_slot'],
-              'pending_verification_record_a',
-            );
-            expect((await service.load())?.deviceCode, 'original');
-            final entered = Completer<void>();
-            final release = Completer<void>();
-            var current = true;
-            when(
-              () => storage.write(
-                key: any(named: 'key'),
-                value: any(named: 'value'),
-              ),
-            ).thenAnswer((invocation) async {
-              final key = invocation.namedArguments[#key]! as String;
-              final value = invocation.namedArguments[#value]! as String;
-              entered.complete();
-              await release.future;
-              storedValues[key] = value;
-            });
-            final retiredSave = service.save(
-              deviceCode: 'retired',
-              verifier: 'retired-verifier',
-              email: 'retired@example.com',
-              isCurrentActivation: () => current,
-            );
-            await entered.future;
-            current = false;
-            release.complete();
-            await retiredSave;
-
-            expect((await service.load())?.deviceCode, 'original');
-            SharedPreferences.resetStatic();
-            final coldPreferences = await SharedPreferences.getInstance();
-            final cold = PendingVerificationService(storage, coldPreferences);
-            expect((await cold.load())?.deviceCode, 'original');
-          },
-        );
+              await recreated.clear();
+              expect(storedValues, preserved);
+              expect(await recreated.load(), isNull);
+              SharedPreferencesStorePlatform.instance =
+                  InMemorySharedPreferencesStore.withData(
+                    platform.durableValues,
+                  );
+              SharedPreferences.resetStatic();
+              final coldPreferences = await SharedPreferences.getInstance();
+              final cold = PendingVerificationService(
+                storage,
+                coldPreferences,
+                storageQueue: PendingVerificationStorageQueue(),
+              );
+              expect((await cold.load())?.deviceCode, 'original');
+            },
+          );
+        }
       }
     }
 
@@ -244,7 +260,11 @@ void main() {
 
       expect(await service.load(), isNull);
       expect(
-        await PendingVerificationService(storage, preferences).load(),
+        await PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: queue,
+        ).load(),
         isNull,
       );
     });
@@ -318,6 +338,7 @@ void main() {
         final restored = await PendingVerificationService(
           storage,
           preferences,
+          storageQueue: queue,
         ).load();
         expect(restored, isNotNull);
         expect(restored!.deviceCode, 'device123');
@@ -405,7 +426,11 @@ void main() {
         expect(storedValues, contains('pending_verification_record_a'));
         expect(await service.load(), isNull);
         expect(
-          await PendingVerificationService(storage, preferences).load(),
+          await PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: queue,
+          ).load(),
           isNull,
         );
         expect(await service.hasPending(), isFalse);
@@ -465,6 +490,7 @@ void main() {
         final pending = await PendingVerificationService(
           storage,
           preferences,
+          storageQueue: queue,
         ).load();
         expect(pending, isNotNull);
         expect(pending!.deviceCode, 'original-device');
@@ -487,7 +513,11 @@ void main() {
         await service.clear();
         expect(storedValues, contains('pending_verification_record_a'));
         expect(
-          await PendingVerificationService(storage, preferences).load(),
+          await PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: queue,
+          ).load(),
           isNull,
         );
       },
@@ -574,6 +604,7 @@ void main() {
           (await PendingVerificationService(
             storage,
             preferences,
+            storageQueue: queue,
           ).load())?.deviceCode,
           'committed-device',
         );

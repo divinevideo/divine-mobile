@@ -39,8 +39,17 @@ class PendingVerification {
 }
 
 /// Serializes the device-wide pending-verification keyspace across containers.
+/// An uncertain publication fences the keyspace for this process; replacing an
+/// account container must not replace this queue.
 class PendingVerificationStorageQueue {
   Future<void> _tail = Future<void>.value();
+  bool _publicationUncertain = false;
+
+  void _ensurePublicationCertain() {
+    if (_publicationUncertain) {
+      throw StateError('Pending verification publication requires restart');
+    }
+  }
 
   Future<T> run<T>(Future<T> Function() operation) async {
     final previous = _tail;
@@ -65,8 +74,8 @@ class PendingVerificationService {
   PendingVerificationService(
     this._storage,
     this._preferences, {
-    PendingVerificationStorageQueue? storageQueue,
-  }) : _storageQueue = storageQueue ?? PendingVerificationStorageQueue();
+    required PendingVerificationStorageQueue storageQueue,
+  }) : _storageQueue = storageQueue;
 
   final FlutterSecureStorage _storage;
   final SharedPreferences _preferences;
@@ -104,9 +113,10 @@ class PendingVerificationService {
     bool Function()? isCurrentActivation,
   }) => _storageQueue.run(() async {
     try {
-      // The legacy preferences setter mutates its cache even when native
-      // publication fails. Select the inactive slot only from durable evidence;
-      // a failed read stops this save before it can overwrite either slot.
+      _storageQueue._ensurePublicationCertain();
+      // Refresh the pointer before choosing a slot. Read failure stops this
+      // save before either slot can change. Reload alone cannot reconcile a
+      // failed publication: the device queue fences that case until restart.
       await _preferences.reload();
       if (isCurrentActivation?.call() == false) return;
       final createdAt = DateTime.now().toIso8601String();
@@ -126,9 +136,7 @@ class PendingVerificationService {
       if (isCurrentActivation?.call() == false) return;
       // Only a non-secret slot name goes into preferences. The complete
       // credential tuple is already durable before this commit point.
-      if (!await _preferences.setString(_committedSlotKey, slot)) {
-        throw StateError('Pending verification publication failed');
-      }
+      await _publishSlot(slot);
       await _removeRetiredInvite();
       Log.info(
         'Saved pending verification for ${redactEmailForLogs(email)}',
@@ -151,7 +159,9 @@ class PendingVerificationService {
   /// or data has expired (after the 24h verify window).
   Future<PendingVerification?> load() => _storageQueue.run(() async {
     try {
-      // Never restore a cache-only pointer from a failed save or clear.
+      _storageQueue._ensurePublicationCertain();
+      // The queue check above rejects failed publication, even on backends
+      // whose reload returns their own optimistic cache.
       await _preferences.reload();
       await _removeRetiredInvite();
       final slot = _preferences.getString(_committedSlotKey);
@@ -241,6 +251,21 @@ class PendingVerificationService {
   /// verify via email link later.
   Future<void> clear() => _storageQueue.run(_clearNow);
 
+  Future<void> _publishSlot(String slot) async {
+    try {
+      if (!await _preferences.setString(_committedSlotKey, slot)) {
+        throw StateError('Pending verification publication failed');
+      }
+    } catch (_) {
+      // Some platform backends also cache failed writes, so reload cannot
+      // prove which slot a restarted process will select. Keep BOTH secure
+      // slots unchanged and stop all readers/writers in this device scope.
+      // A new process reconstructs the pointer from its persisted backend.
+      _storageQueue._publicationUncertain = true;
+      rethrow;
+    }
+  }
+
   Future<void> _removeRetiredInvite() async {
     try {
       await _storage.delete(key: _retiredInviteCodeKey);
@@ -268,9 +293,8 @@ class PendingVerificationService {
 
   Future<void> _clearNow() async {
     try {
-      if (!await _preferences.setString(_committedSlotKey, 'none')) {
-        throw StateError('Pending verification clear publication failed');
-      }
+      _storageQueue._ensurePublicationCertain();
+      await _publishSlot('none');
       await _deletePendingData();
       Log.info(
         'Cleared pending verification',
