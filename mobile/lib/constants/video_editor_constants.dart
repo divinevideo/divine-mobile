@@ -145,12 +145,13 @@ class VideoEditorConstants {
   static const maxDuration = Duration(seconds: 6, milliseconds: 300);
 
   /// The longest recording the 60s mode takes. It is posted as a series
-  /// whose episodes are its [maxDuration] parts, the last one shorter.
+  /// whose episodes are parts of at most [maxDuration], cut where the user
+  /// placed the cuts or every [maxDuration] by default.
   static const seriesMaxDuration = Duration(seconds: 60);
 
-  /// The shortest last part a series keeps on its own; a shorter one joins
-  /// the part before it. Short enough that the joined part stays within the
-  /// feed's 7 s playback cap.
+  /// The shortest part a series posts: a cut closer than this to another is
+  /// dropped, and a last part this short shares the time of the part before
+  /// it instead, so no episode plays as a glitch.
   static const seriesMinPartDuration = Duration(milliseconds: 500);
 
   /// The most a stabilized clip zooms in to hide the borders that steadying

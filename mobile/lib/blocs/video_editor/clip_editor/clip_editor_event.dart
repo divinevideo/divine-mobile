@@ -35,6 +35,18 @@ class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
   List<Object?> get props => [maxOutputDuration];
 }
 
+/// The series of this session is now cut into parts at [cuts], positions
+/// in the rendered video. Sent when the user moves, adds or removes a cut,
+/// and when a restored draft brings its cuts.
+class ClipEditorSeriesCutsChanged extends ClipEditorEvent {
+  const ClipEditorSeriesCutsChanged(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
 /// Remove a clip by its ID.
 class ClipEditorClipRemoved extends ClipEditorEvent {
   const ClipEditorClipRemoved(this.clipId);

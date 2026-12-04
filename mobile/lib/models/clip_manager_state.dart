@@ -51,6 +51,7 @@ class ClipManagerState {
     this.libraryRevision = 0,
     this.durationLimit = VideoEditorConstants.maxDuration,
     this.maxOutputDuration = VideoEditorConstants.maxDuration,
+    this.seriesCuts = const [],
   });
 
   /// List of all recorded clips in order.
@@ -99,6 +100,11 @@ class ClipManagerState {
   /// video, because they may run longer than one video plays.
   bool get postsAsSeries =>
       maxOutputDuration > VideoEditorConstants.maxDuration;
+
+  /// Where the user cut a series into its parts, as positions in the
+  /// rendered video. Empty cuts it every [VideoEditorConstants.maxDuration];
+  /// see `videoSeriesPartWindows` for how they are read.
+  final List<Duration> seriesCuts;
 
   /// Cached merge-render output path.
   ///
@@ -181,6 +187,7 @@ class ClipManagerState {
     int? libraryRevision,
     Duration? durationLimit,
     Duration? maxOutputDuration,
+    List<Duration>? seriesCuts,
   }) {
     return ClipManagerState(
       clips: clips ?? this.clips,
@@ -205,6 +212,7 @@ class ClipManagerState {
       libraryRevision: libraryRevision ?? this.libraryRevision,
       durationLimit: durationLimit ?? this.durationLimit,
       maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
+      seriesCuts: seriesCuts ?? this.seriesCuts,
     );
   }
 }

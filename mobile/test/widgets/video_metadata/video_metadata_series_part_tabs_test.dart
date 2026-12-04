@@ -1,12 +1,39 @@
 import 'dart:typed_data';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as models;
 import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_part_tabs.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
+
+class _ClipManager extends ClipManagerNotifier {
+  _ClipManager(this._state);
+
+  final ClipManagerState _state;
+
+  @override
+  ClipManagerState build() => _state;
+}
+
+class _VideoEditor extends VideoEditorNotifier {
+  _VideoEditor(this._state);
+
+  final VideoEditorProviderState _state;
+
+  @override
+  VideoEditorProviderState build() => _state;
+}
 
 void main() {
   group(VideoMetadataSeriesPartTabs, () {
@@ -75,6 +102,57 @@ void main() {
         ),
       );
       semantics.dispose();
+    });
+  });
+
+  group('videoSeriesPartWindowsOf', () {
+    testWidgets('cuts the render where the user cut the series', (
+      tester,
+    ) async {
+      late List<VideoSeriesPartWindow> windows;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            clipManagerProvider.overrideWith(
+              () => _ClipManager(
+                ClipManagerState(
+                  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                  seriesCuts: const [Duration(seconds: 4)],
+                ),
+              ),
+            ),
+            videoEditorProvider.overrideWith(
+              () => _VideoEditor(
+                VideoEditorProviderState(
+                  finalRenderedClip: DivineVideoClip(
+                    id: 'render',
+                    video: EditorVideo.file('render.mp4'),
+                    duration: const Duration(seconds: 15),
+                    recordedAt: DateTime(2025),
+                    targetAspectRatio: models.AspectRatio.vertical,
+                    originalAspectRatio: 9 / 16,
+                  ),
+                ),
+              ),
+            ),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              windows = videoSeriesPartWindowsOf(ref);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      expect(
+        windows.map((window) => window.start),
+        equals(const [
+          Duration.zero,
+          Duration(seconds: 4),
+          Duration(milliseconds: 10300),
+        ]),
+      );
     });
   });
 }

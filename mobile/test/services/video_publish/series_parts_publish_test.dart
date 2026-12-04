@@ -31,6 +31,7 @@ DivineVideoClip _clip(String id, Duration duration) => DivineVideoClip(
 DivineVideoDraft _seriesDraft({
   Duration? thumbnailTimestamp,
   Map<int, VideoSeriesPartDetails> seriesParts = const {},
+  List<Duration> seriesCuts = const [],
   int seriesPartsPublished = 0,
   bool rendered = true,
 }) => DivineVideoDraft(
@@ -53,6 +54,7 @@ DivineVideoDraft _seriesDraft({
   seriesSelection: _series,
   maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
   seriesParts: seriesParts,
+  seriesCuts: seriesCuts,
   seriesPartsPublished: seriesPartsPublished,
 );
 
@@ -241,6 +243,34 @@ void main() {
         for (final part in published) {
           verify(() => drafts.deleteDraft(part.id)).called(1);
         }
+      });
+
+      test('cuts the parts where the user cut the series', () async {
+        await publisher().publish(
+          _seriesDraft(
+            seriesCuts: const [Duration(seconds: 4), Duration(seconds: 10)],
+          ),
+          (part) async => const PublishSuccess(),
+        );
+
+        expect(cuts.map((cut) => cut.$1), const [
+          VideoSeriesPartWindow(
+            start: Duration.zero,
+            end: Duration(seconds: 4),
+          ),
+          VideoSeriesPartWindow(
+            start: Duration(seconds: 4),
+            end: Duration(seconds: 10),
+          ),
+          VideoSeriesPartWindow(
+            start: Duration(seconds: 10),
+            end: Duration(milliseconds: 16300),
+          ),
+          VideoSeriesPartWindow(
+            start: Duration(milliseconds: 16300),
+            end: Duration(seconds: 20),
+          ),
+        ]);
       });
 
       test('counts each part out as soon as it is published', () async {

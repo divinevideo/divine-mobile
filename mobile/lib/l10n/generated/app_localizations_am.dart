@@ -15129,6 +15129,17 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoEditorSeriesAddCut => 'እዚህ ቁረጥ';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'ቁርጥን አስወግድ';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'በክፍል $first እና በክፍል $second መካከል ያለ ቁርጥ';
+  }
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'መለያዎችን ይፈልጉ ወይም ያክሉ';
 
   @override
