@@ -42,9 +42,21 @@ class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
-class _MockVideoEventService extends Mock implements VideoEventService {}
+class _MockVideoEventService extends Mock implements VideoEventService {
+  void Function(VideoEvent)? onVideoUpdated;
+
+  @override
+  VoidCallback addVideoUpdateListener(void Function(VideoEvent) callback) {
+    onVideoUpdated = callback;
+    return () => onVideoUpdated = null;
+  }
+}
 
 class _NoopVideoEventService extends Fake implements VideoEventService {
+  @override
+  VoidCallback addVideoUpdateListener(void Function(VideoEvent) callback) =>
+      () {};
+
   @override
   VideoEvent? getVideoById(String videoId) => null;
 
@@ -2594,6 +2606,71 @@ void main() {
     });
 
     group('Grid State And Deletion Regressions', () {
+      for (final showsSource in [false, true]) {
+        testWidgets(
+          'shows a published video edit in the ${showsSource ? 'source' : 'reuse'} grid',
+          (tester) async {
+            final video = createTestVideoEvent(
+              id: 'first_revision',
+              title: 'Original title',
+            ).copyWith(addressableDTag: 'editable-video');
+            final replacement = video.copyWith(
+              id: 'next_revision',
+              title: 'Edited title',
+              eventCreatedAt: video.nostrCreatedAt + 1,
+            );
+            final sound = showsSource
+                ? AudioEvent.fromVideoOriginalSound(video)
+                : createTestAudioEvent(id: 'sound1');
+            final soundEventId = sound.attributionEventId ?? sound.id;
+            SharedPreferences.setMockInitialValues({});
+            final sharedPreferences = await SharedPreferences.getInstance();
+
+            when(() => mockVideoEventService.getVideoById(video.id))
+                .thenReturn(video);
+            when(() => mockVideoEventService.shouldHideVideo(any()))
+                .thenReturn(false);
+            when(() => mockVideoEventService.isVideoEventKnownDeleted(any()))
+                .thenReturn(false);
+            when(() => mockVideoEventService.removedVideoIds)
+                .thenAnswer((_) => const Stream.empty());
+            when(() => mockVideoEventService.deletionTombstonesChanged)
+                .thenAnswer((_) => const Stream.empty());
+
+            await tester.pumpWidget(
+              createTestWidget(
+                child: SoundDetailScreen(
+                  sound: sound,
+                  sourceVideo: showsSource ? video : null,
+                ),
+                videoEventService: mockVideoEventService,
+                overrides: [
+                  sharedPreferencesProvider.overrideWithValue(
+                    sharedPreferences,
+                  ),
+                  nostrServiceProvider.overrideWithValue(mockNostrClient),
+                  soundUsageCountProvider(soundEventId)
+                      .overrideWith((ref) async => 1),
+                  videosUsingSoundProvider(soundEventId)
+                      .overrideWith((ref) async => [video.id]),
+                  audioPlaybackServiceProvider.overrideWithValue(
+                    mockAudioService,
+                  ),
+                ],
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text('Original title'), findsOneWidget);
+            mockVideoEventService.onVideoUpdated?.call(replacement);
+            await tester.pumpAndSettle();
+
+            expect(find.text('Edited title'), findsOneWidget);
+            expect(find.text('Original title'), findsNothing);
+          },
+        );
+      }
+
       testWidgets(
         'keeps saved-sound editor state and focus when videos finish loading',
         (tester) async {

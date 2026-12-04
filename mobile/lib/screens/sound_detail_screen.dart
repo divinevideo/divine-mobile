@@ -23,6 +23,7 @@ import 'package:openvine/router/nav_extensions.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/saved_sound_context_builder.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/video_update_stream.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
@@ -33,6 +34,8 @@ import 'package:provider/provider.dart' as inherited_provider;
 import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show isNewerVideoRevision, mergeRepublishedVideo;
 
 const _soundDetailCreatorAttributionIdentifier =
     'sound_detail_creator_attribution';
@@ -493,6 +496,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
                       videos: [widget.sourceVideo!],
                       headerSlivers: headerSlivers,
                       onVideoTap: _navigateToVideo,
+                      applyFeedFilter: false,
                       placeholder: _VideosEmptyState(
                         title: context.l10n.soundVideosUnavailable,
                         message: context.l10n.soundCouldNotLoadDetails,
@@ -825,17 +829,23 @@ class _ExternalLink extends StatelessWidget {
   }
 }
 
+final StreamProvider<VideoEvent> _soundVideoUpdatesProvider =
+    StreamProvider.autoDispose(
+      (ref) => videoUpdatesOf(ref.watch(videoEventServiceProvider)),
+    );
+
 /// The videos on the rounded panel, below [headerSlivers], with
 /// [placeholder] on the panel while there are none to show.
 ///
 /// The grid a list page uses: edge to edge, two columns on a phone, and each
 /// tile in its own video's shape.
-class _SoundVideoGrid extends ConsumerWidget {
+class _SoundVideoGrid extends ConsumerStatefulWidget {
   const _SoundVideoGrid({
     required this.videos,
     required this.headerSlivers,
     required this.onVideoTap,
     this.placeholder,
+    this.applyFeedFilter = true,
   });
 
   final List<VideoEvent> videos;
@@ -843,15 +853,57 @@ class _SoundVideoGrid extends ConsumerWidget {
   final void Function(List<VideoEvent> videos, int index) onVideoTap;
   final Widget? placeholder;
 
+  /// Applies feed visibility to reused videos. The source tile is a direct
+  /// reference and skips this filter.
+  final bool applyFeedFilter;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final placeholder = this.placeholder;
-    var visibleVideos = videos;
-    if (videos.isNotEmpty) {
+  ConsumerState<_SoundVideoGrid> createState() => _SoundVideoGridState();
+}
+
+class _SoundVideoGridState extends ConsumerState<_SoundVideoGrid> {
+  final _revisions = <String, VideoEvent>{};
+
+  void _onVideoUpdated(VideoEvent revision) {
+    final address = revision.addressableId;
+    if (address == null ||
+        !widget.videos.any(
+          (video) =>
+              video.addressableId == address &&
+              isNewerVideoRevision(revision, video),
+        )) {
+      return;
+    }
+    final previous = _revisions[address];
+    if (previous != null && !isNewerVideoRevision(revision, previous)) return;
+    setState(() => _revisions[address] = revision);
+  }
+
+  VideoEvent _withLatestRevision(VideoEvent video) {
+    final revision = _revisions[video.addressableId];
+    return revision != null && isNewerVideoRevision(revision, video)
+        ? mergeRepublishedVideo(video, revision)
+        : video;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = widget.placeholder;
+    var visibleVideos = widget.videos;
+    if (visibleVideos.isNotEmpty) {
       ref.watch(videoDeletionVersionProvider);
       final videoEventService = ref.watch(videoEventServiceProvider);
-      visibleVideos = videos
-          .where((video) => !videoEventService.isVideoEventKnownDeleted(video))
+      ref.listen(_soundVideoUpdatesProvider, (_, next) {
+        if (next.asData?.value case final revision?) _onVideoUpdated(revision);
+      });
+      visibleVideos = visibleVideos
+          .map(_withLatestRevision)
+          .where(
+            (video) =>
+                !videoEventService.isVideoEventKnownDeleted(video) &&
+                (!widget.applyFeedFilter ||
+                    !videoEventService.shouldHideVideo(video)),
+          )
           .toList();
     }
     return ComposableVideoGrid(
@@ -862,8 +914,8 @@ class _SoundVideoGrid extends ConsumerWidget {
         bottom: 4 + MediaQuery.paddingOf(context).bottom,
       ),
       backgroundColor: context.vineColors.surfaceContainerHigh,
-      headerSlivers: headerSlivers,
-      onVideoTap: (videos, index, _) => onVideoTap(videos, index),
+      headerSlivers: widget.headerSlivers,
+      onVideoTap: (videos, index, _) => widget.onVideoTap(videos, index),
       emptyBuilder: placeholder == null ? null : () => placeholder,
     );
   }
@@ -1097,14 +1149,6 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
         );
   }
 
-  /// The fetched videos for [ids] still allowed on screen, in their order.
-  List<VideoEvent> _visibleVideos(List<String> ids) {
-    final videoEventService = ref.read(videoEventServiceProvider);
-    return [
-      for (final id in ids) ?_videoEvents[id],
-    ].where((video) => !videoEventService.shouldHideVideo(video)).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -1120,7 +1164,7 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
     final fetched = videoIds.hasError || _isLoading ? null : videoIds.value;
     return _SoundVideoGrid(
       videos: fetched != null && identical(fetched, _fetchedIds)
-          ? _visibleVideos(fetched)
+          ? [for (final id in fetched) ?_videoEvents[id]]
           : const [],
       headerSlivers: widget.headerSlivers,
       onVideoTap: widget.onVideoTap,
