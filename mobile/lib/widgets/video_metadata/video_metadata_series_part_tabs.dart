@@ -138,9 +138,12 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsOf(WidgetRef ref) {
   final postsAsSeries = ref.watch(
     clipManagerProvider.select((state) => state.postsAsSeries),
   );
+  final cuts = ref.watch(
+    clipManagerProvider.select((state) => state.seriesCuts),
+  );
   final renderedDuration = ref.watch(
     videoEditorProvider.select((state) => state.finalRenderedClip?.duration),
   );
   if (!postsAsSeries || renderedDuration == null) return const [];
-  return videoSeriesPartWindows(renderedDuration);
+  return videoSeriesPartWindows(renderedDuration, cuts: cuts);
 }
