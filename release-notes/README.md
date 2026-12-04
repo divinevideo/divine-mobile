@@ -104,27 +104,48 @@ is not permission to rebuild or replace its existing downloads.
 
 ### Automated Android GitHub and Zapstore publication
 
-Scheduled Android candidates now retain the original ARM APKs, their SHA-256
-hashes and the validated source-bound notes during the original build. The
-coordinator waits for that exact candidate to be observed as **published on
-Google Play production**, with complete lifecycle reads, completed provenance
-and successful source CI. Drafts, submissions awaiting review, internal-only
-builds and rejected or unknown release state do not qualify.
+Scheduled Android candidates retain the original ARM APKs, their SHA-256
+hashes and the validated source-bound notes during the original build. A
+candidate qualifies for direct distribution on its own gates: Mobile CI
+passed on its exact source on `main`, its provenance is complete and its
+original APKs were retained. Google Play review and publication state are
+not consulted. Play rejected every update from 19 November 2026 on a console
+declaration form unrelated to the APK, and coupling direct downloads to Play
+left GitHub and Zapstore stale for weeks. A Play rejection, Play hold or
+unreadable Play state now blocks only Play, and is still reported as a tick
+failure.
 
-The existing `zapstore-publish` workflow then publishes those original APKs as
-a stable GitHub release before signing that exact release for Zapstore. It
+Direct distribution keeps Play's soak and cadence without asking Play: a
+candidate waits six hours after its build, and a new version goes out at most
+once every 48 hours. The newest qualifying candidate newer than GitHub Latest
+wins. The `zapstore-publish` workflow then publishes those original APKs as a
+stable GitHub release before signing that exact release for Zapstore. It
 reuses the retained English Android notes and identifies their original store
-baseline. It does not claim that iOS or macOS is available. This automatic path
-waits for Play availability; the independent manual channel policy below is
-unchanged.
+baseline. Because GitHub Latest drives the in-app update prompt for every
+install source, store users can see a prompt before their store has the
+version; see the limitation below.
 
-Distribution is journaled separately from native build and store submission
-budgets. A lost dispatch response is reconciled by its exact provider label;
-it never triggers a blind second signing job. Confirmed failed jobs can retry
-the same files up to three attempts, after which distribution is held for
-investigation. An unknown result or a finished job without its exact completion
-receipt also holds distribution. No retry rebuilds APKs or replaces release
-assets, notes or tag targets. Existing store rejection holds remain in force.
+Each tick also reads Divine's newest release from the Zapstore relay, counting
+only events signed by Divine's Zapstore key. When Zapstore is behind GitHub
+Latest, the train dispatches `zapstore-publish` for that exact tag. Before the
+signer runs, Codemagic verifies that the release is stable, still Latest,
+tagged at the dispatched commit and serving the dispatched arm64 digest.
+Nothing is rebuilt or uploaded. GitHub Latest qualifies only with a stable
+version claim, a tag on `main` and both original APK digests. This catch-up
+recovers releases that were promoted on GitHub without their Zapstore step.
+
+Candidate distribution and catch-up share one journal and hold. Only one
+signing job runs at a time. A lost dispatch response is reconciled by its
+exact provider label; it never triggers a blind second signing job. Confirmed
+failed jobs retry the same files up to three attempts, after which
+distribution is held for investigation. Catch-up completes only when the
+relay shows the version. No retry rebuilds APKs or replaces release assets,
+notes or tag targets.
+
+The tick fails, naming the channel, when GitHub Latest is behind the newest
+qualifying candidate, or Zapstore is behind it or behind GitHub Latest, for
+more than 24 hours. A candidate's clock starts once its soak and cadence have
+passed. Holds do not silence it.
 
 Older candidates without retained APK evidence are not automatically backfilled.
 Manual candidates retain their existing direct-download numbering and remain on
@@ -274,7 +295,9 @@ promotion. Other platforms need not delay them. Later platforms can be promoted
 again from the same beta: identical assets are skipped.
 
 This command promotes GitHub only; it does not require or perform store
-promotion. For Zapstore, run Codemagic's manual **Publish existing release to
+promotion. With the Android release level at `production`, the release train signs a
+newly promoted stable release for Zapstore on its next tick. To do it by hand,
+run Codemagic's manual **Publish existing release to
 Zapstore** workflow (`zapstore-publish`) from `main`. It uses the existing
 `zapstore_credentials` signing key and publishes only the stable GitHub release
 matching `mobile/pubspec.yaml`. Its shared publisher refuses a missing or
