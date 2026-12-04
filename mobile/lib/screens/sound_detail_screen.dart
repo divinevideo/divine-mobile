@@ -155,6 +155,68 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
   /// Cached reference to audio service for safe disposal
   AudioPlaybackService? _audioService;
 
+  /// Newer published revision of [SoundDetailScreen.sourceVideo], when edited
+  /// while this screen is open.
+  VideoEvent? _sourceVideoRevision;
+
+  @override
+  void didUpdateWidget(SoundDetailScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sourceVideo?.id != oldWidget.sourceVideo?.id ||
+        widget.sourceVideo?.addressableId !=
+            oldWidget.sourceVideo?.addressableId) {
+      _sourceVideoRevision = null;
+    }
+  }
+
+  VideoEvent? get _currentSourceVideo {
+    final source = widget.sourceVideo;
+    if (source == null) return null;
+    final revision = _sourceVideoRevision;
+    return revision != null &&
+            revision.addressableId == source.addressableId &&
+            isNewerVideoRevision(revision, source)
+        ? mergeRepublishedVideo(source, revision)
+        : source;
+  }
+
+  AudioEvent get _currentSound {
+    final sound = widget.sound;
+    final source = _currentSourceVideo;
+    if (!sound.isOriginalSound ||
+        source == null ||
+        identical(source, widget.sourceVideo)) {
+      return sound;
+    }
+    final reuseTerms = originalSoundReuseTerms(source);
+    return sound.copyWith(
+      allowsReuse: reuseTerms ?? false,
+      hasExplicitReuseConsent:
+          source.audioReuseConsent == AudioReuseConsent.granted ||
+          source.audioReuseConsent == AudioReuseConsent.declined,
+      requiresCurrentReuseVerification:
+          reuseTerms == true &&
+          source.audioReuseConsent == AudioReuseConsent.unspecified,
+    );
+  }
+
+  void _onSourceVideoUpdated(VideoEvent revision) {
+    final source = widget.sourceVideo;
+    final address = revision.addressableId;
+    if (source == null ||
+        address == null ||
+        source.addressableId != address ||
+        !isNewerVideoRevision(revision, source)) {
+      return;
+    }
+    final previous = _sourceVideoRevision;
+    if (previous != null && !isNewerVideoRevision(revision, previous)) return;
+    setState(() => _sourceVideoRevision = revision);
+    ref
+      ..invalidate(audioReuseTermsProvider(widget.sound))
+      ..invalidate(audioReuseConsentProvider(widget.sound));
+  }
+
   @override
   void dispose() {
     // Stop any playing preview when leaving the screen
@@ -273,13 +335,12 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
 
   Future<void> _saveSoundToLibrary() async {
     final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
+    final sound = _currentSound;
     var permitted = false;
     try {
-      ref.invalidate(audioReuseTermsProvider(widget.sound));
-      ref.invalidate(audioReuseConsentProvider(widget.sound));
-      permitted = await ref.read(
-        audioReuseConsentProvider(widget.sound).future,
-      );
+      ref.invalidate(audioReuseTermsProvider(sound));
+      ref.invalidate(audioReuseConsentProvider(sound));
+      permitted = await ref.read(audioReuseConsentProvider(sound).future);
     } on Exception catch (_) {
       permitted = false;
     }
@@ -305,13 +366,14 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     SavedSoundSaveResult? result;
     try {
       if (ref.read(authServiceProvider).currentPublicKeyHex != viewer) return;
+      final currentSourceVideo = _currentSourceVideo;
       result = await context.read<SavedSoundsBloc>().saveSound(
-        widget.sound,
-        sourceContext: widget.sourceVideo == null
+        _currentSound,
+        sourceContext: currentSourceVideo == null
             ? null
             : const SavedSoundContextBuilder().fromVideo(
-                widget.sourceVideo!,
-                creatorName: widget.sourceVideo!.authorName,
+                currentSourceVideo,
+                creatorName: currentSourceVideo.authorName,
               ),
       );
     } catch (_) {
@@ -338,7 +400,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
   /// Explicit consent is accepted directly. Older Kind 1063 events are
   /// verified against their exact source video and otherwise fail closed.
   bool _canReuseSound() {
-    final sound = widget.sound;
+    final sound = _currentSound;
     final knownTerms = audioReuseTermsFromEvent(sound);
     // Keep the synchronously knowable owner gate local so the button does not
     // disappear for a frame on the creator's own sound.
@@ -354,7 +416,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
   /// Public reuse terms for [SoundDetailScreen.sound], or `null` while legacy
   /// consent is still being verified.
   bool? _reuseTerms() {
-    final sound = widget.sound;
+    final sound = _currentSound;
     if (audioReuseTermsFromEvent(sound) == false) return false;
     return ref.watch(audioReuseTermsProvider(sound)).value;
   }
@@ -400,12 +462,21 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.sourceVideo != null) {
+      ref.listen(_soundVideoUpdatesProvider, (_, next) {
+        if (next.asData?.value case final revision?) {
+          _onSourceVideoUpdated(revision);
+        }
+      });
+    }
+    final currentSound = _currentSound;
+    final currentSourceVideo = _currentSourceVideo;
     // A reused original sound carries the source video's id behind a `video_`
     // prefix; query usage/grid by the recovered event id that real reuses tag
     // in their `["e", <id>, relay, "audio"]` reference, not the synthetic id.
-    final soundEventId = widget.sound.attributionEventId ?? widget.sound.id;
+    final soundEventId = currentSound.attributionEventId ?? currentSound.id;
     final showsSourceVideo =
-        widget.sound.isOriginalSound && widget.sourceVideo != null;
+        currentSound.isOriginalSound && currentSourceVideo != null;
     final usageCountAsync = ref.watch(soundUsageCountProvider(soundEventId));
     final canReuseSound = _canReuseSound();
     final reuseAllowed = _reuseTerms();
@@ -425,7 +496,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     final headerSlivers = <Widget>[
       SliverToBoxAdapter(
         child: _SoundHero(
-          sound: widget.sound,
+          sound: currentSound,
           usageCount: usageCountAsync.value,
           reuseAllowed: reuseAllowed,
         ),
@@ -493,7 +564,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
               // directly; otherwise query by the recovered audio event id.
               child: showsSourceVideo
                   ? _SoundVideoGrid(
-                      videos: [widget.sourceVideo!],
+                      videos: [currentSourceVideo],
                       headerSlivers: headerSlivers,
                       onVideoTap: _navigateToVideo,
                       applyFeedFilter: false,

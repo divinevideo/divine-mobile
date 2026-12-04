@@ -2672,6 +2672,184 @@ void main() {
       }
 
       testWidgets(
+        'updates displayed reuse terms and saved source metadata after a source edit',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final video =
+              createTestVideoEvent(
+                id: 'source_v1',
+                title: 'Original title',
+              ).copyWith(
+                addressableDTag: 'editable-source-video',
+                thumbnailUrl: 'https://example.com/original-cover.jpg',
+                rawTags: const {'allow_audio_reuse': 'false'},
+              );
+          final replacement = video.copyWith(
+            id: 'source_v2',
+            title: 'Edited title',
+            thumbnailUrl: 'https://example.com/edited-cover.jpg',
+            rawTags: const {'allow_audio_reuse': 'true'},
+            eventCreatedAt: video.nostrCreatedAt + 1,
+          );
+          final sound = AudioEvent.fromVideoOriginalSound(video);
+          final soundEventId = sound.attributionEventId ?? sound.id;
+          final mockAuth = createMockAuthService();
+          when(() => mockAuth.currentPublicKeyHex).thenReturn(video.pubkey);
+          SharedPreferences.setMockInitialValues({});
+          final sharedPreferences = await SharedPreferences.getInstance();
+          final savedSoundsService = SavedSoundsService(sharedPreferences);
+
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+
+          await tester.pumpWidget(
+            SavedSoundsScope(
+              service: savedSoundsService,
+              mediaProbe: _NoopSavedSoundMediaProbe(),
+              child: ProviderScope(
+                overrides: [
+                  ..._screenTestOverrides(
+                    videoEventService: mockVideoEventService,
+                  ),
+                  authServiceProvider.overrideWithValue(mockAuth),
+                  sharedPreferencesProvider.overrideWithValue(
+                    sharedPreferences,
+                  ),
+                  soundUsageCountProvider(
+                    soundEventId,
+                  ).overrideWith((ref) async => 1),
+                  videosUsingSoundProvider(
+                    soundEventId,
+                  ).overrideWith((ref) async => [video.id]),
+                  audioPlaybackServiceProvider.overrideWithValue(
+                    mockAudioService,
+                  ),
+                ],
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  theme: VineTheme.theme,
+                  home: SoundDetailScreen(sound: sound, sourceVideo: video),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.soundCreditOnly), findsOneWidget);
+          expect(find.text(l10n.soundRemixingAllowed), findsNothing);
+
+          mockVideoEventService.onVideoUpdated?.call(replacement);
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.soundRemixingAllowed), findsOneWidget);
+          expect(find.text(l10n.soundCreditOnly), findsNothing);
+
+          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.pumpAndSettle();
+
+          final saved = savedSoundsService.loadSavedSounds();
+          expect(saved, hasLength(1));
+          expect(saved.single.sourceContext?.videoEventId, equals('source_v2'));
+          expect(saved.single.sourceContext?.title, equals('Edited title'));
+          expect(
+            saved.single.sourceContext?.thumbnailUrl,
+            equals('https://example.com/edited-cover.jpg'),
+          );
+        },
+      );
+
+      testWidgets(
+        'withholds positive reuse label after a granting source edit when terms provider denies',
+        (tester) async {
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          final video =
+              createTestVideoEvent(
+                id: 'source_denied_v1',
+                title: 'Original title',
+              ).copyWith(
+                addressableDTag: 'denied-source-video',
+                rawTags: const {'allow_audio_reuse': 'true'},
+              );
+          final replacement = video.copyWith(
+            id: 'source_denied_v2',
+            title: 'Edited title',
+            rawTags: const {'allow_audio_reuse': 'true'},
+            eventCreatedAt: video.nostrCreatedAt + 1,
+          );
+          final sound = AudioEvent.fromVideoOriginalSound(video);
+          final soundEventId = sound.attributionEventId ?? sound.id;
+          final mockAuth = createMockAuthService();
+          when(() => mockAuth.currentPublicKeyHex).thenReturn(video.pubkey);
+          SharedPreferences.setMockInitialValues({});
+          final sharedPreferences = await SharedPreferences.getInstance();
+
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                vanishedProfilePubkeysProvider.overrideWith(
+                  (ref) => Stream.value(const <String>{}),
+                ),
+                subscribedListVideoCacheProvider.overrideWithValue(null),
+                videoEventServiceProvider.overrideWithValue(
+                  mockVideoEventService,
+                ),
+                authServiceProvider.overrideWithValue(mockAuth),
+                sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+                audioReuseTermsProvider.overrideWith((ref, _) async => false),
+                audioReuseConsentProvider.overrideWith((ref, _) async => true),
+                soundUsageCountProvider(
+                  soundEventId,
+                ).overrideWith((ref) async => 1),
+                videosUsingSoundProvider(
+                  soundEventId,
+                ).overrideWith((ref) async => [video.id]),
+                audioPlaybackServiceProvider.overrideWithValue(
+                  mockAudioService,
+                ),
+              ],
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                theme: VineTheme.theme,
+                home: SoundDetailScreen(sound: sound, sourceVideo: video),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text(l10n.soundCreditOnly), findsOneWidget);
+          expect(find.text(l10n.soundRemixingAllowed), findsNothing);
+          expect(find.text(l10n.soundUseSound), findsOneWidget);
+
+          mockVideoEventService.onVideoUpdated?.call(replacement);
+          await tester.pumpAndSettle();
+
+          expect(find.text('Edited title'), findsOneWidget);
+          expect(find.text(l10n.soundCreditOnly), findsOneWidget);
+          expect(find.text(l10n.soundRemixingAllowed), findsNothing);
+          expect(find.text(l10n.soundUseSound), findsOneWidget);
+        },
+      );
+
+      testWidgets(
         'keeps saved-sound editor state and focus when videos finish loading',
         (tester) async {
           final testSound = createTestAudioEvent(id: 'sound1');
