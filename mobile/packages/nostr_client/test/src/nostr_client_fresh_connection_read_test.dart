@@ -769,6 +769,54 @@ void main() {
       });
     });
 
+    test('throws a TimeoutException isAnswer throws before hedgeDelay, and '
+        'opens no new connection', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+        );
+        final thrown = TimeoutException('isAnswer');
+        var calls = 0;
+
+        Object? error;
+        Duration? took;
+        unawaited(
+          h.client
+              .queryEventsHedged(
+                [_list],
+                timeout: const Duration(milliseconds: 250),
+                isAnswer: (_) {
+                  if (calls++ == 0) throw thrown;
+                  return true;
+                },
+              )
+              .then<void>(
+                (_) {},
+                onError: (Object e) {
+                  error = e;
+                  took = async.elapsed;
+                },
+              ),
+        );
+        async.elapse(const Duration(seconds: 90));
+
+        expect(error, same(thrown));
+        expect(took, lessThan(NostrClient.hedgeDelay));
+        expect(calls, equals(1));
+        expect(h.opened, isEmpty);
+      });
+    });
+
     test('asks over new connections at once when no relay took the shared '
         'read', () {
       fakeAsync((async) {
