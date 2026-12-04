@@ -10,20 +10,6 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
 
-/// Says what the part tabs are for: every part posts as its own video.
-class VideoMetadataSeriesPartsHint extends StatelessWidget {
-  /// Creates the hint.
-  const VideoMetadataSeriesPartsHint({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      context.l10n.videoMetadataSeriesPartsHint,
-      style: VineTheme.bodyMediumFont(color: context.vineColors.secondaryText),
-    );
-  }
-}
-
 /// One tab per part of a 60s recording, above the form that edits the
 /// open part's title, caption and cover.
 class VideoMetadataSeriesPartTabs extends StatelessWidget {
