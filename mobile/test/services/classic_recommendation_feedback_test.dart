@@ -188,6 +188,29 @@ void main() {
     );
 
     test(
+      'credited loops classify a segment shorter than a whole second',
+      () async {
+        await analytics.initialize();
+        // 900 ms of a 67 ms clip reports zero whole seconds, so only its
+        // credit says how far the viewer got.
+        await analytics.trackDetailedVideoViewWithUser(
+          _video,
+          userId: null,
+          source: 'mobile',
+          eventType: 'view_end',
+          loopCount: 0.9,
+          watchDuration: Duration.zero,
+          totalDuration: const Duration(milliseconds: 67),
+        );
+        await Future<void>.value();
+        expect(
+          outcomes.whereType<ClassicFeedInteraction>().map((v) => v.signal),
+          [ClassicFeedSignal.completed],
+        );
+      },
+    );
+
+    test(
       'confirmed likes tune recommendations until the reaction is retracted',
       () async {
         await analytics.initialize();
