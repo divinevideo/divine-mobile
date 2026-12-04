@@ -923,6 +923,33 @@ void main() {
         ]);
       });
 
+      test('omits zero loops on a legacy report without a phase', () async {
+        final video = createTestVideoEvent(
+          id: 'legacy_no_loop_video_id',
+          pubkey: creatorPubkey,
+        );
+
+        // A pre-phase replay has no session budget behind its zero, so the
+        // relay should estimate loops from the watch time instead.
+        await publisher.publishViewEvent(
+          video: video,
+          startSeconds: 0,
+          endSeconds: 10,
+          loopCount: 0.0,
+        );
+
+        final captured = verify(
+          () => mockAuth.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: captureAny(named: 'tags'),
+          ),
+        ).captured;
+
+        final tags = captured[0] as List<List<String>>;
+        expect(tags.where((t) => t[0] == 'loops'), isEmpty);
+      });
+
       test('omits loops tag when loopCount is null', () async {
         final video = createTestVideoEvent(
           id: 'null_loop_video_id',
