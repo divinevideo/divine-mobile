@@ -2337,6 +2337,16 @@ class AppLocalizationsTe extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ఎపిసోడ్ $episode నుంచి మొదలుపెడుతున్నారా?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ఎపిసోడ్ $first నుంచి మొదలుపెట్టండి';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

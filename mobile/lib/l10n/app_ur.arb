@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "سیریز کا صفحہ",
   "seriesSheetPlaying": "چل رہی ہے",
   "seriesStripShowAllEpisodes": "تمام اقساط دکھائیں",
+  "seriesStartNudgeMessage": "قسط {episode} سے شروع؟",
+  "seriesStartNudgeAction": "قسط {first} سے شروع کریں",
   "videoSeriesNotCreated": "آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
   "videoSeriesScheduled": "اقساط فوراً پوسٹ ہوتی ہیں، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ ابھی پوسٹ کریں یا اسے سیریز سے نکال دیں۔",
   "videoMetadataSeriesLabel": "سیریز",

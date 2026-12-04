@@ -463,7 +463,8 @@ class _RowThumb extends StatelessWidget {
                   imageUrl: thumbnailUrl,
                   memCacheWidth: _thumbnailCacheWidth,
                 ),
-              if (isWatched) const ColoredBox(color: _watchedDim),
+              if (isWatched)
+                const ColoredBox(color: DivineEpisodeThumb.watchedDim),
               if (isWatched)
                 const _WatchedBar(fraction: 1)
               else if (isPlaying)
@@ -474,9 +475,6 @@ class _RowThumb extends StatelessWidget {
       ),
     );
   }
-
-  /// Darkens a watched episode's picture, as in the design.
-  static const _watchedDim = Color(0x73000000);
 
   /// Decodes thumbnails near their drawn size at 3x.
   static const _thumbnailCacheWidth = 120;

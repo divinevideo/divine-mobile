@@ -2322,6 +2322,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Започваш от епизод $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Започни от епизод $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

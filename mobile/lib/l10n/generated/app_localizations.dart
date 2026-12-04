@@ -3833,6 +3833,18 @@ abstract class AppLocalizations {
   /// **'Show all episodes'**
   String get seriesStripShowAllEpisodes;
 
+  /// Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.
+  ///
+  /// In en, this message translates to:
+  /// **'Jumping in at Ep {episode}?'**
+  String seriesStartNudgeMessage(String episode);
+
+  /// Action of the banner offering to start a series from its first episode; first is the already formatted number 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from Ep {first}'**
+  String seriesStartNudgeAction(String first);
+
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
   /// In en, this message translates to:

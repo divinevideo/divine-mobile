@@ -54,6 +54,9 @@ class DivineEpisodeThumb extends StatelessWidget {
   /// The thumb's full height: picture, gap and bar.
   static const double height = thumbnailHeight + barGap + barHeight;
 
+  /// Darkens a watched episode's picture, as in the design.
+  static const watchedDim = Color(0x73000000);
+
   /// The episode number, already formatted for the viewer's locale.
   final String episodeLabel;
 
@@ -157,7 +160,7 @@ class _Picture extends StatelessWidget {
                     ),
                   ),
                   if (status == DivineEpisodeThumbStatus.watched)
-                    const ColoredBox(color: _watchedDim),
+                    const ColoredBox(color: DivineEpisodeThumb.watchedDim),
                 ],
               ),
             ),
@@ -186,9 +189,6 @@ class _Picture extends StatelessWidget {
       ),
     );
   }
-
-  /// Darkens a watched episode's picture, as in the design.
-  static const _watchedDim = Color(0x73000000);
 }
 
 class _NewDot extends StatelessWidget {

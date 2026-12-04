@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "صفحة السلسلة",
   "seriesSheetPlaying": "قيد التشغيل",
   "seriesStripShowAllEpisodes": "عرض كل الحلقات",
+  "seriesStartNudgeMessage": "البدء من الحلقة {episode}؟",
+  "seriesStartNudgeAction": "البدء من الحلقة {first}",
   "videoSeriesNotCreated": "تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.",
   "videoSeriesScheduled": "تُنشر الحلقات فورًا، لذا لا يمكن تحديد وقت نشر لهذه الحلقة. انشرها الآن أو أزلها من السلسلة.",
   "videoMetadataSeriesLabel": "السلسلة",

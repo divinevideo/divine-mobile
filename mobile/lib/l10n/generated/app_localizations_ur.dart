@@ -2292,6 +2292,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'قسط $episode سے شروع؟';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'قسط $first سے شروع کریں';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

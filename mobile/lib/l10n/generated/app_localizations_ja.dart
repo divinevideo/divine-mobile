@@ -2121,6 +2121,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return '第$episode話から見ますか？';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '第$first話から見る';
+  }
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

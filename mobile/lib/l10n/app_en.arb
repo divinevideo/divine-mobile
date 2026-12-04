@@ -1767,6 +1767,24 @@
   "@seriesStripShowAllEpisodes": {
     "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."
   },
+  "seriesStartNudgeMessage": "Jumping in at Ep {episode}?",
+  "@seriesStartNudgeMessage": {
+    "description": "Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStartNudgeAction": "Start from Ep {first}",
+  "@seriesStartNudgeAction": {
+    "description": "Action of the banner offering to start a series from its first episode; first is the already formatted number 1.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."

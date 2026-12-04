@@ -2315,6 +2315,16 @@ class AppLocalizationsPt extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Ver todos os episódios';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Vai começar pelo ep. $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Começar pelo ep. $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Não foi possível criar sua série. Verifique sua conexão e tente novamente.';
 

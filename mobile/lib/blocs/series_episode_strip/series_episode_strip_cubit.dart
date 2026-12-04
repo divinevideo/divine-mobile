@@ -1,9 +1,13 @@
 // ABOUTME: Lays out a series' episode strip: one slot per episode in the
 // ABOUTME: creator's order, which ones were watched, which plays and which are new.
 
+import 'dart:async';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
 
 part 'series_episode_strip_state.dart';
@@ -11,19 +15,45 @@ part 'series_episode_strip_state.dart';
 /// Looks up when a video was last watched, or null when it never was.
 typedef LastSeenLookup = DateTime? Function(String videoId);
 
+/// Remembers which series already offered to start from the first episode:
+/// whether one with a given id did, and recording that it now has.
+typedef SeriesStartNudges = ({
+  bool Function(String seriesId) wasShown,
+  Future<void> Function(String seriesId) markShown,
+});
+
 /// Maps the player's videos onto the episodes of a series.
 ///
 /// Every episode keeps its number, so one that has not loaded leaves a gap.
 /// An episode is new when it is not watched and came out after the latest
 /// time the viewer watched any episode of the series, as that stood when the
 /// series opened. Nothing is new for a viewer who has never watched it.
-class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState> {
+///
+/// Given [startNudges], it offers once per series to start from the first
+/// episode, when the series opens on a later one and no earlier episode was
+/// watched. The offer stays up for [startNudgeDuration], until the viewer
+/// leaves that episode, or until [dismissStartNudge].
+class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
+    with CloseGuardedEmit<SeriesEpisodeStripState> {
   /// Creates a [SeriesEpisodeStripCubit].
-  SeriesEpisodeStripCubit({required LastSeenLookup lastSeenAt})
-    : _lastSeenAt = lastSeenAt,
-      super(const SeriesEpisodeStripState());
+  SeriesEpisodeStripCubit({
+    required LastSeenLookup lastSeenAt,
+    SeriesStartNudges? startNudges,
+    this.startNudgeDuration = defaultStartNudgeDuration,
+  }) : _lastSeenAt = lastSeenAt,
+       _startNudges = startNudges,
+       super(const SeriesEpisodeStripState());
+
+  /// How long the offer to start from the first episode stays up.
+  static const defaultStartNudgeDuration = Duration(seconds: 8);
 
   final LastSeenLookup _lastSeenAt;
+  final SeriesStartNudges? _startNudges;
+
+  /// How long the offer to start from the first episode stays up.
+  final Duration startNudgeDuration;
+
+  Timer? _startNudgeTimer;
 
   /// Updates the strip for the episodes of [series] and the player's
   /// [videos], with the one at [currentIndex] playing.
@@ -72,7 +102,79 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState> {
       );
     }
 
-    emit(SeriesEpisodeStripState(slots: slots, seenWhenOpened: seenWhenOpened));
+    var startNudgeEpisode = state.startNudgeEpisode;
+    var startNudgeDecided = state.startNudgeDecided;
+    final current = slots.indexWhere(
+      (slot) => slot.progress == SeriesEpisodeProgress.playing,
+    );
+    if (!startNudgeDecided && current >= 0) {
+      startNudgeDecided = true;
+      if (_offersStart(series, slots, current, seenWhenOpened)) {
+        startNudgeEpisode = slots[current].number;
+        _rememberStartNudge(series);
+      }
+    } else if (startNudgeEpisode != null &&
+        (current < 0 || slots[current].number != startNudgeEpisode)) {
+      startNudgeEpisode = null;
+      _startNudgeTimer?.cancel();
+    }
+
+    emit(
+      SeriesEpisodeStripState(
+        slots: slots,
+        seenWhenOpened: seenWhenOpened,
+        startNudgeEpisode: startNudgeEpisode,
+        startNudgeDecided: startNudgeDecided,
+      ),
+    );
+  }
+
+  /// Takes down the offer to start from the first episode.
+  void dismissStartNudge() {
+    _startNudgeTimer?.cancel();
+    if (state.startNudgeEpisode == null) return;
+    emitIfOpen(
+      SeriesEpisodeStripState(
+        slots: state.slots,
+        seenWhenOpened: state.seenWhenOpened,
+        startNudgeDecided: true,
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() {
+    _startNudgeTimer?.cancel();
+    return super.close();
+  }
+
+  /// Whether to offer the first episode to a viewer landing on the slot at
+  /// [current]: one past the first, with the first loaded, no earlier
+  /// episode watched, and no offer made for [series] before.
+  bool _offersStart(
+    CuratedList series,
+    List<SeriesEpisodeSlot> slots,
+    int current,
+    Map<String, DateTime?> seenWhenOpened,
+  ) {
+    final startNudges = _startNudges;
+    if (startNudges == null || current == 0) return false;
+    if (slots.first.playerIndex == null) return false;
+    for (final slot in slots.take(current)) {
+      final video = slot.video;
+      if (video != null && seenWhenOpened[video.id] != null) return false;
+    }
+    return !startNudges.wasShown(series.authorScopedId);
+  }
+
+  void _rememberStartNudge(CuratedList series) {
+    _startNudgeTimer = Timer(startNudgeDuration, dismissStartNudge);
+    runDetached(
+      _startNudges!.markShown(series.authorScopedId),
+      'remember the series start nudge',
+      logName: 'SeriesEpisodeStripCubit',
+      category: LogCategory.ui,
+    );
   }
 
   static DateTime? _latest(Iterable<DateTime?> times) {

@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "シリーズページ",
   "seriesSheetPlaying": "再生中",
   "seriesStripShowAllEpisodes": "すべてのエピソードを表示",
+  "seriesStartNudgeMessage": "第{episode}話から見ますか？",
+  "seriesStartNudgeAction": "第{first}話から見る",
   "videoSeriesNotCreated": "シリーズを作成できませんでした。接続を確認して、もう一度お試しください。",
   "videoSeriesScheduled": "エピソードはすぐに公開されるため、投稿時間は設定できません。今すぐ投稿するか、シリーズから外してください。",
   "videoMetadataSeriesLabel": "シリーズ",

@@ -2348,6 +2348,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Arată toate episoadele';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Începi cu episodul $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Începe cu ep. $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 

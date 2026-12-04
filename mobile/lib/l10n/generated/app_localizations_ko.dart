@@ -2132,6 +2132,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get seriesStripShowAllEpisodes => '모든 에피소드 보기';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode화부터 볼까요?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first화부터 보기';
+  }
+
+  @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override

@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "Strona serii",
   "seriesSheetPlaying": "Odtwarzanie",
   "seriesStripShowAllEpisodes": "Pokaż wszystkie odcinki",
+  "seriesStartNudgeMessage": "Zaczynasz od odcinka {episode}?",
+  "seriesStartNudgeAction": "Zacznij od odc. {first}",
   "videoSeriesNotCreated": "Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.",
   "videoSeriesScheduled": "Odcinki publikują się od razu, więc ten nie może mieć godziny publikacji. Opublikuj go teraz albo usuń go z serii.",
   "videoMetadataSeriesLabel": "Seria",

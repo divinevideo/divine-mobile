@@ -2258,6 +2258,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Xem tất cả các tập';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Bắt đầu từ tập $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Xem từ tập $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 

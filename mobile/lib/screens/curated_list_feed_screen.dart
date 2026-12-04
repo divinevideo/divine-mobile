@@ -18,6 +18,7 @@ import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -845,6 +846,7 @@ class _ListBody extends ConsumerWidget {
             ? series
             : null,
         lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
+        startNudges: ref.watch(seriesStartNudgesProvider),
       );
     }
 

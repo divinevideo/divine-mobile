@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "Trang loạt video",
   "seriesSheetPlaying": "Đang phát",
   "seriesStripShowAllEpisodes": "Xem tất cả các tập",
+  "seriesStartNudgeMessage": "Bắt đầu từ tập {episode}?",
+  "seriesStartNudgeAction": "Xem từ tập {first}",
   "videoSeriesNotCreated": "Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.",
   "videoSeriesScheduled": "Các tập được đăng ngay, nên tập này không thể đặt giờ đăng. Hãy đăng ngay bây giờ hoặc bỏ nó khỏi loạt video.",
   "videoMetadataSeriesLabel": "Loạt video",

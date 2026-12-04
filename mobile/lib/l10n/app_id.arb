@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "Halaman seri",
   "seriesSheetPlaying": "Sedang diputar",
   "seriesStripShowAllEpisodes": "Tampilkan semua episode",
+  "seriesStartNudgeMessage": "Langsung mulai di Ep {episode}?",
+  "seriesStartNudgeAction": "Mulai dari Ep {first}",
   "videoSeriesNotCreated": "Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.",
   "videoSeriesScheduled": "Episode langsung tayang, jadi yang ini tidak bisa punya waktu posting. Posting sekarang atau keluarkan dari seri.",
   "videoMetadataSeriesLabel": "Seri",

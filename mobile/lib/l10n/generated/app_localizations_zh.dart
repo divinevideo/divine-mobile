@@ -2135,6 +2135,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get seriesStripShowAllEpisodes => '显示全部剧集';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return '从第 $episode 集开始看？';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '从第 $first 集开始';
+  }
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

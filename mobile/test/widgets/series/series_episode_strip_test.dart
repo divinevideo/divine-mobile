@@ -1,5 +1,5 @@
 // ABOUTME: Widget tests for SeriesEpisodeStrip: its episode thumbs, their
-// ABOUTME: labels and progress, jumping to an episode and following the player.
+// ABOUTME: labels and progress, jumping, following the player and the start nudge.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,9 +9,12 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/series/series_episodes_sheet.dart';
+import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -46,6 +49,9 @@ CuratedList _series(int episodes) => CuratedList(
   ],
 );
 
+SeriesStartNudges nudgesOf(SeriesStartNudgeStore store) =>
+    (wasShown: store.wasShown, markShown: store.markShown);
+
 void main() {
   group(SeriesEpisodeStrip, () {
     late Map<String, DateTime> lastSeen;
@@ -67,6 +73,7 @@ void main() {
       required CuratedList series,
       required List<VideoEvent> videos,
       int currentIndex = 0,
+      SeriesStartNudges? startNudges,
     }) {
       return testMaterialApp(
         theme: VineTheme.theme,
@@ -76,6 +83,7 @@ void main() {
             child: BlocProvider(
               create: (_) => SeriesEpisodeStripCubit(
                 lastSeenAt: (videoId) => lastSeen[videoId],
+                startNudges: startNudges,
               ),
               child: PlaybackProgressScope(
                 progress: progress,
@@ -360,6 +368,133 @@ void main() {
           thumb(tester, '2').status,
           equals(DivineEpisodeThumbStatus.current),
         );
+      });
+    });
+
+    group('start nudge', () {
+      late SeriesStartNudgeStore store;
+      final videos = [_episode(1), _episode(2), _episode(3)];
+      final message = l10n.seriesStartNudgeMessage('3');
+      final action = l10n.seriesStartNudgeAction('1');
+
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        store = SeriesStartNudgeStore(
+          await SharedPreferences.getInstance(),
+          owner: testPubkeyFromSeed(2),
+        );
+      });
+
+      testWidgets('offers the first episode above the strip to a viewer '
+          'landing on a later one', (tester) async {
+        // The design's phone frame.
+        tester.view
+          ..physicalSize = const Size(402, 874)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            currentIndex: 2,
+            startNudges: nudgesOf(store),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(message), findsOneWidget);
+        expect(find.text(action), findsOneWidget);
+        final banner = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(DivineSnackbarContainer),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final strip = tester.getRect(find.byType(SeriesEpisodeStrip));
+        expect(banner.bottom, strip.top - SeriesStartNudge.gap);
+        expect(banner.left, SeriesStartNudge.sideMargin);
+        expect(banner.right, strip.right - SeriesStartNudge.sideMargin);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('starts from the first episode when its action is tapped', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            currentIndex: 2,
+            startNudges: nudgesOf(store),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+
+        expect(jumps, [0]);
+        expect(find.text(message), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      testWidgets('goes away on its own after a while', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            currentIndex: 2,
+            startNudges: nudgesOf(store),
+          ),
+        );
+        await tester.pump();
+        expect(find.text(message), findsOneWidget);
+
+        await tester.pump(SeriesEpisodeStripCubit.defaultStartNudgeDuration);
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsNothing);
+      });
+
+      testWidgets('goes away when the episodes sheet opens', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            currentIndex: 2,
+            startNudges: nudgesOf(store),
+          ),
+        );
+        await tester.pump();
+        expect(find.text(message), findsOneWidget);
+
+        await tester.drag(
+          find.byType(SeriesEpisodeStrip),
+          const Offset(0, -80),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SeriesEpisodesSheet), findsOneWidget);
+        expect(find.text(message), findsNothing);
+      });
+
+      testWidgets('is not offered on the first episode', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            startNudges: nudgesOf(store),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byType(DivineEpisodeThumb), findsNWidgets(3));
+        expect(find.byType(DivineSnackbarContainer), findsNothing);
       });
     });
   });

@@ -11,6 +11,7 @@ import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.d
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/series/series_episodes_sheet.dart';
+import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -18,7 +19,8 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 ///
 /// Reads its slots from the nearest [SeriesEpisodeStripCubit], which it keeps
 /// in step with [series] and [player], and the playing episode's progress from the
-/// nearest [PlaybackProgressScope]. Keeps the playing episode in view.
+/// nearest [PlaybackProgressScope]. Keeps the playing episode in view, and
+/// shows the cubit's offer to start from the first episode above itself.
 class SeriesEpisodeStrip extends StatefulWidget {
   /// Creates a [SeriesEpisodeStrip].
   const SeriesEpisodeStrip({
@@ -66,6 +68,10 @@ class SeriesEpisodeStrip extends StatefulWidget {
 class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
   final _scrollController = ScrollController();
 
+  /// Places the start nudge above the strip, over the player.
+  final _startNudgeLink = LayerLink();
+  final _startNudgePortal = OverlayPortalController();
+
   /// How far up the current vertical drag has gone.
   double _dragDistance = 0;
 
@@ -75,6 +81,7 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
   Future<void> _openSheet() async {
     if (_isSheetOpen) return;
     _isSheetOpen = true;
+    context.read<SeriesEpisodeStripCubit>().dismissStartNudge();
     await SeriesEpisodesSheet.show(
       context,
       series: widget.series,
@@ -120,6 +127,7 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
   @override
   void initState() {
     super.initState();
+    _startNudgePortal.show();
     _reportPlayer();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -183,71 +191,82 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
     final slots = context.select(
       (SeriesEpisodeStripCubit cubit) => cubit.state.slots,
     );
-    return BlocListener<SeriesEpisodeStripCubit, SeriesEpisodeStripState>(
-      listenWhen: (previous, current) =>
-          current.currentSlotIndex != null &&
-          previous.currentSlotIndex != current.currentSlotIndex,
-      listener: (context, state) =>
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _scrollTo(state.currentSlotIndex!);
-          }),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: (_) => _dragDistance = 0,
-        onVerticalDragUpdate: _onDragUpdate,
-        onVerticalDragEnd: _onDragEnd,
-        child: ColoredBox(
-          color: context.vineColors.surface,
-          child: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.only(
-              bottom: SeriesEpisodeStrip.minBottomPadding,
-            ),
-            child: Semantics(
-              container: true,
-              label: context.l10n.seriesStripLabel,
-              customSemanticsActions: {
-                CustomSemanticsAction(
-                  label: context.l10n.seriesStripShowAllEpisodes,
-                ): () =>
-                    _openSheet().ignore(),
-              },
-              child: SizedBox(
-                height:
-                    SeriesEpisodeStrip.topPadding + DivineEpisodeThumb.height,
-                child: Stack(
-                  children: [
-                    NotificationListener<Notification>(
-                      onNotification: _onScrollMetrics,
-                      child: ListView.separated(
-                        controller: _scrollController,
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsetsDirectional.only(
-                          start: SeriesEpisodeStrip.sidePadding,
-                          end: SeriesEpisodeStrip.sidePadding,
-                          top: SeriesEpisodeStrip.topPadding,
+    return CompositedTransformTarget(
+      link: _startNudgeLink,
+      child: OverlayPortal(
+        controller: _startNudgePortal,
+        overlayChildBuilder: (_) => SeriesStartNudge(
+          link: _startNudgeLink,
+          onJump: widget.player.jumpTo,
+        ),
+        child: BlocListener<SeriesEpisodeStripCubit, SeriesEpisodeStripState>(
+          listenWhen: (previous, current) =>
+              current.currentSlotIndex != null &&
+              previous.currentSlotIndex != current.currentSlotIndex,
+          listener: (context, state) =>
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _scrollTo(state.currentSlotIndex!);
+              }),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragStart: (_) => _dragDistance = 0,
+            onVerticalDragUpdate: _onDragUpdate,
+            onVerticalDragEnd: _onDragEnd,
+            child: ColoredBox(
+              color: context.vineColors.surface,
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.only(
+                  bottom: SeriesEpisodeStrip.minBottomPadding,
+                ),
+                child: Semantics(
+                  container: true,
+                  label: context.l10n.seriesStripLabel,
+                  customSemanticsActions: {
+                    CustomSemanticsAction(
+                      label: context.l10n.seriesStripShowAllEpisodes,
+                    ): () =>
+                        _openSheet().ignore(),
+                  },
+                  child: SizedBox(
+                    height:
+                        SeriesEpisodeStrip.topPadding +
+                        DivineEpisodeThumb.height,
+                    child: Stack(
+                      children: [
+                        NotificationListener<Notification>(
+                          onNotification: _onScrollMetrics,
+                          child: ListView.separated(
+                            controller: _scrollController,
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsetsDirectional.only(
+                              start: SeriesEpisodeStrip.sidePadding,
+                              end: SeriesEpisodeStrip.sidePadding,
+                              top: SeriesEpisodeStrip.topPadding,
+                            ),
+                            itemCount: slots.length,
+                            separatorBuilder: (_, _) => const SizedBox(
+                              width:
+                                  SeriesEpisodeStrip.pitch -
+                                  DivineEpisodeThumb.minTouchWidth,
+                            ),
+                            itemBuilder: (context, index) => _EpisodeItem(
+                              slot: slots[index],
+                              onJump: widget.player.jumpTo,
+                            ),
+                          ),
                         ),
-                        itemCount: slots.length,
-                        separatorBuilder: (_, _) => const SizedBox(
-                          width:
-                              SeriesEpisodeStrip.pitch -
-                              DivineEpisodeThumb.minTouchWidth,
+                        _EdgeFade(
+                          edge: _Edge.start,
+                          isVisible: _overflow.start,
                         ),
-                        itemBuilder: (context, index) => _EpisodeItem(
-                          slot: slots[index],
-                          onJump: widget.player.jumpTo,
+                        _EdgeFade(
+                          edge: _Edge.end,
+                          isVisible: _overflow.end,
                         ),
-                      ),
+                      ],
                     ),
-                    _EdgeFade(
-                      edge: _Edge.start,
-                      isVisible: _overflow.start,
-                    ),
-                    _EdgeFade(
-                      edge: _Edge.end,
-                      isVisible: _overflow.end,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

@@ -2239,6 +2239,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ከክፍል $episode ይጀምራሉ?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ከክፍል $first ይጀምሩ';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 

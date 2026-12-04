@@ -37,6 +37,7 @@ import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/services/share_recents_store.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -136,6 +137,46 @@ void main() {
         ]);
       },
     );
+
+    group('series start nudges', () {
+      test('account removal clears only its own remembered nudges', () async {
+        final removed = testPubkeyFromSeed(301);
+        final kept = testPubkeyFromSeed(302);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(removed), [
+          'series-a',
+        ]);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(kept), [
+          'series-b',
+        ]);
+
+        await service.deleteAccountData(
+          removed,
+          userNpub: NostrKeyUtils.encodePubKey(removed),
+          preserveActiveSession: true,
+        );
+
+        expect(
+          prefs.containsKey(SeriesStartNudgeStore.storageKey(removed)),
+          isFalse,
+        );
+        expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(kept)), [
+          'series-b',
+        ]);
+      });
+
+      test("an account switch keeps every account's nudges", () async {
+        final owner = testPubkeyFromSeed(303);
+        await prefs.setStringList(SeriesStartNudgeStore.storageKey(owner), [
+          'series-a',
+        ]);
+
+        await service.clearUserSpecificData(isIdentityChange: true);
+
+        expect(prefs.getStringList(SeriesStartNudgeStore.storageKey(owner)), [
+          'series-a',
+        ]);
+      });
+    });
 
     group('unbound account projections', () {
       final choices = <String, Object>{

@@ -50,6 +50,8 @@ class SeriesEpisodeStripState extends Equatable {
   const SeriesEpisodeStripState({
     this.slots = const [],
     this.seenWhenOpened = const {},
+    this.startNudgeEpisode,
+    this.startNudgeDecided = false,
   });
 
   /// One slot per episode, in the series' order.
@@ -60,6 +62,14 @@ class SeriesEpisodeStripState extends Equatable {
   /// episode, so watching one now does not change what counts as new.
   final Map<String, DateTime?> seenWhenOpened;
 
+  /// The episode the viewer landed on, while the strip offers to start the
+  /// series from the first one instead; null when it does not.
+  final int? startNudgeEpisode;
+
+  /// Whether the offer to start from the first episode was decided, so it
+  /// comes at most once per opening.
+  final bool startNudgeDecided;
+
   /// The index in [slots] of the episode playing, or null when none is.
   int? get currentSlotIndex {
     final index = slots.indexWhere(
@@ -69,5 +79,10 @@ class SeriesEpisodeStripState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [slots, seenWhenOpened];
+  List<Object?> get props => [
+    slots,
+    seenWhenOpened,
+    startNudgeEpisode,
+    startNudgeDecided,
+  ];
 }

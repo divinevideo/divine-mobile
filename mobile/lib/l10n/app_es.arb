@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "Página de la serie",
   "seriesSheetPlaying": "Reproduciendo",
   "seriesStripShowAllEpisodes": "Ver todos los episodios",
+  "seriesStartNudgeMessage": "¿Arrancás por el episodio {episode}?",
+  "seriesStartNudgeAction": "Empezar por el ep. {first}",
   "videoSeriesNotCreated": "No pudimos crear tu serie. Revisá tu conexión y probá de nuevo.",
   "videoSeriesScheduled": "Los episodios salen al momento, así que este no puede tener hora de publicación. Publicalo ahora o sacalo de la serie.",
   "videoMetadataSeriesLabel": "Serie",

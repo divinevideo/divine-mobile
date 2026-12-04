@@ -2270,6 +2270,16 @@ class AppLocalizationsMs extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Tunjukkan semua episod';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Mula pada Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Mula dari Ep $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

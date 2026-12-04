@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "የተከታታዩ ገጽ",
   "seriesSheetPlaying": "እየተጫወተ ነው",
   "seriesStripShowAllEpisodes": "ሁሉንም ክፍሎች አሳይ",
+  "seriesStartNudgeMessage": "ከክፍል {episode} ይጀምራሉ?",
+  "seriesStartNudgeAction": "ከክፍል {first} ይጀምሩ",
   "videoSeriesNotCreated": "ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
   "videoSeriesScheduled": "ክፍሎች ወዲያውኑ ይለጠፋሉ፣ ስለዚህ ይህ ክፍል የመለጠፊያ ሰዓት ሊኖረው አይችልም። አሁን ይለጥፉት ወይም ከተከታታዩ ያስወግዱት።",
   "videoMetadataSeriesLabel": "ተከታታይ",

@@ -2227,6 +2227,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode. bölümden mi başlıyorsun?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first. bölümden başla';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 

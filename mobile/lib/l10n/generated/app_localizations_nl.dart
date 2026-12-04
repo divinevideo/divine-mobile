@@ -2307,6 +2307,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Alle afleveringen tonen';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Begin je bij aflevering $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Begin bij afl. $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

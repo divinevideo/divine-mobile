@@ -70,6 +70,8 @@
   "seriesSheetSeriesPage": "Seri sayfası",
   "seriesSheetPlaying": "Oynatılıyor",
   "seriesStripShowAllEpisodes": "Tüm bölümleri göster",
+  "seriesStartNudgeMessage": "{episode}. bölümden mi başlıyorsun?",
+  "seriesStartNudgeAction": "{first}. bölümden başla",
   "videoSeriesNotCreated": "Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.",
   "videoSeriesScheduled": "Bölümler hemen yayınlanır, bu yüzden bu bölümün paylaşım saati olamaz. Şimdi paylaş ya da seriden çıkar.",
   "videoMetadataSeriesLabel": "Seri",

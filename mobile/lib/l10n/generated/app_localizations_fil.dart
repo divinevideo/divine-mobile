@@ -2290,6 +2290,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
 
   @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Tatalon ka sa Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Simulan sa Ep $first';
+  }
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

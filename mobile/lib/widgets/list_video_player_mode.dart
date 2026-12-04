@@ -23,7 +23,8 @@ import 'package:rxdart/rxdart.dart';
 /// whole route, so the user sees a single back button and hardware back
 /// stays consistent with it. The feed's bar carries [listName]; nothing else
 /// is drawn over the player. Given a [series] and [lastSeenAt], its episode
-/// strip takes the comment bar's place under the player.
+/// strip takes the comment bar's place under the player, and with
+/// [startNudges] it offers once per series to start from the first episode.
 ///
 /// [unavailableMessage] takes the player's place when [activeIndex] no
 /// longer names a video, as after the list shrank under it.
@@ -38,6 +39,7 @@ class ListVideoPlayerMode extends StatefulWidget {
     this.followListUpdates = false,
     this.series,
     this.lastSeenAt,
+    this.startNudges,
     super.key,
   });
 
@@ -56,6 +58,9 @@ class ListVideoPlayerMode extends StatefulWidget {
 
   /// When the viewer last watched a video, for the episode strip.
   final LastSeenLookup? lastSeenAt;
+
+  /// Remembers which series offered to start from the first episode.
+  final SeriesStartNudges? startNudges;
 
   @override
   State<ListVideoPlayerMode> createState() => _ListVideoPlayerModeState();
@@ -150,7 +155,10 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
       content = series == null || lastSeenAt == null
           ? player
           : BlocProvider(
-              create: (_) => SeriesEpisodeStripCubit(lastSeenAt: lastSeenAt),
+              create: (_) => SeriesEpisodeStripCubit(
+                lastSeenAt: lastSeenAt,
+                startNudges: widget.startNudges,
+              ),
               child: PlaybackProgressScope(
                 progress: _playbackProgress,
                 child: player,
