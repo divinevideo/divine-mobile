@@ -3294,6 +3294,202 @@ final class ShaderVideoEffectTests: XCTestCase {
       allThrough.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000) === frame)
   }
 
+  func testHandheldSwayDrawsWhatTheAndroidShaderDraws() {
+    let cases: [(intensity: Double, seconds: Double, speed: Double, roll: Double, loopUs: Int64)] =
+      [
+        (1.0, 0, 1, 1, 6_300_000), (0.6, 2.3, 1, 1, 6_300_000), (1.0, 1.7, 2, 2, 3_000_000),
+        (0.8, 0.4, 0.25, 0, 1_500_000),
+      ]
+    for (intensity, seconds, speed, roll, loopUs) in cases {
+      let effect = HandheldSwayVideoEffect(params: [
+        "intensity": intensity, "speed": speed, "roll": roll, "durationUs": loopUs,
+      ])
+      let sway = HandheldSway(loopUs: loopUs, speed: speed, roll: roll)
+      let at = sway.at(Int64(seconds * 1_000_000)).map { $0 * intensity }
+      let bound = sway.bound.map { $0 * intensity }
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        let q = self.handheldSwaySource(
+          px, py, size: (Double(self.width), Double(self.height)), sway: at, bound: bound)
+        return self.tap(q.x, q.y)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // The sway moves the checkerboard's sharp edges by fractions of a pixel,
+      // which the GPU's filtering rounds; a change to the move, the roll or
+      // the zoom moves far more.
+      XCTAssertLessThan(
+        difference.worst, 0.006, "intensity \(intensity), \(seconds) s, speed \(speed)")
+    }
+  }
+
+  func testHandheldSwayMovesAndRollsAsTheKotlinAndDartSwaysDo() {
+    // Worked out independently of all three; the Kotlin and Dart tests pin the
+    // same numbers, so the tile sways as the renderers do.
+    let sway = HandheldSway(loopUs: 6_300_000, speed: 1, roll: 1)
+    let expected: [Double] = [0.0015288649057218378, -0.01025036732397785, 0.019858391371625754]
+    let bound: [Double] = [0.0303, 0.02525, 0.035255650890285456]
+    for c in 0..<3 {
+      XCTAssertEqual(sway.at(1_234_567)[c], expected[c], accuracy: 1e-12)
+      XCTAssertEqual(sway.bound[c], bound[c], accuracy: 1e-12)
+    }
+    let other = HandheldSway(loopUs: 2_000_000, speed: 1.5, roll: 0.5)
+    let otherExpected: [Double] = [
+      -0.014400219954924565, 0.024472138325193925, 0.010043468997558883,
+    ]
+    for c in 0..<3 {
+      XCTAssertEqual(other.at(700_000)[c], otherExpected[c], accuracy: 1e-12)
+    }
+    // A window of unknown length loops over the longest video.
+    XCTAssertEqual(
+      HandheldSway(loopUs: 0, speed: 1, roll: 1).at(1_234_567),
+      HandheldSway(loopUs: HandheldSway.defaultLoopUs, speed: 1, roll: 1).at(1_234_567))
+  }
+
+  func testHandheldSwayEndsEachLoopWhereItBegan() {
+    for loopUs: Int64 in [1_500_000, 3_000_000, 6_300_000] {
+      let sway = HandheldSway(loopUs: loopUs, speed: 1, roll: 1)
+      for c in 0..<3 {
+        XCTAssertEqual(sway.at(0)[c], sway.at(loopUs)[c], accuracy: 1e-12)
+        XCTAssertEqual(sway.at(250_000)[c], sway.at(loopUs + 250_000)[c], accuracy: 1e-12)
+      }
+      // In between it does move.
+      XCTAssertGreaterThan(abs(sway.at(loopUs / 2)[0] - sway.at(0)[0]), 1e-4)
+    }
+    // So the frames on either side of the seam match.
+    let effect = HandheldSwayVideoEffect(params: ["intensity": 1, "durationUs": 3_000_000])
+    let sway = HandheldSway(loopUs: 3_000_000, speed: 1, roll: 1)
+    let start = sway.at(0)
+    let first = eachPixel { (px: Double, py: Double) -> [Double] in
+      let q = self.handheldSwaySource(
+        px, py, size: (Double(self.width), Double(self.height)), sway: start,
+        bound: sway.bound)
+      return self.tap(q.x, q.y)
+    }
+    XCTAssertLessThan(compare(effect, seconds: 3, first).worst, 0.006)
+  }
+
+  func testHandheldSwayNeverShowsAnEdgeOfTheFrame() {
+    let sizes: [(Double, Double)] = [(144, 256), (256, 144), (100, 100), (1080, 1920)]
+    for (speed, roll) in [(1.0, 1.0), (2.0, 2.0), (0.25, 0.0)] {
+      let sway = HandheldSway(loopUs: 3_000_000, speed: speed, roll: roll)
+      for size in sizes {
+        for t in stride(from: Int64(0), to: 3_000_000, by: 5_000) {
+          for (px, py) in [(0, 0), (size.0, 0), (0, size.1), (size.0, size.1)] {
+            let q = handheldSwaySource(px, py, size: size, sway: sway.at(t), bound: sway.bound)
+            XCTAssertTrue(
+              q.x >= -1e-9 && q.x <= size.0 + 1e-9 && q.y >= -1e-9 && q.y <= size.1 + 1e-9,
+              "\(size), \(t) us, corner \(px), \(py)")
+          }
+        }
+        // Only just enough: 12.5% on a portrait video at the default roll.
+        XCTAssertLessThan(
+          handheldSwayZoom(size: size, bound: sway.bound), roll > 1 ? 1.2 : 1.13, "\(size)")
+      }
+    }
+  }
+
+  func testSpeedLinesDrawWhatTheAndroidShaderDraws() {
+    let cases: [(params: [String: Any], seconds: Double)] = [
+      (["intensity": 1.0, "durationUs": 6_300_000], 0.3),
+      (
+        [
+          "intensity": 0.7, "color": 0xFFFF_3B30, "count": 96, "width": 1.5, "reach": 0.9,
+          "centerX": 0.3, "centerY": 0.7, "durationUs": 2_000_000,
+        ], 1.1
+      ),
+      (
+        [
+          "intensity": 1.0, "count": 16, "width": 0.4, "reach": 0.2, "speed": 2,
+          "durationUs": 3_000_000,
+        ], 2.95
+      ),
+      (["intensity": 0.9, "count": 64, "beatsUs": [0, 1_000_000]], 1.15),
+      (["intensity": 1.0, "beatsUs": [0, 1_000_000], "centerX": 0.8], 1.03),
+    ]
+    for (params, seconds) in cases {
+      let effect = SpeedLinesVideoEffect(params: params)
+      let effectTimeUs = Int64(seconds * 1_000_000)
+      let beats = BlurHits.beats(params)
+      let lines = setting(params, "count", 48)
+      let lineWidth = setting(params, "width", 1)
+      let reach = setting(params, "reach", 0.55)
+      let center = [setting(params, "centerX", 0.5), setting(params, "centerY", 0.5)]
+      let color = settingColor(params, "color", 0xFFFF_FFFF)
+      let intensity = setting(params, "intensity", 1)
+      let clock = SpeedLines.clock(
+        effectTimeUs: effectTimeUs, loopUs: Int64(setting(params, "durationUs", 0)),
+        speed: setting(params, "speed", 1))
+      let burst = SpeedLines.burst(beatsUs: beats, effectTimeUs: effectTimeUs)
+      let expected = eachPixel { (px: Double, py: Double) -> [Double] in
+        let cover = self.speedLinesCover(
+          px, py, lines: lines, lineWidth: lineWidth, reach: reach, center: center,
+          clock: clock, burst: burst)
+        return self.mix(self.tap(px, py), color, cover * intensity)
+      }
+      let difference = compare(effect, seconds: seconds, expected)
+      // The lines' soft edges are a pixel wide, where the GPU's single
+      // precision rounds; a change to the lines, their rush or their fade
+      // moves far more.
+      XCTAssertLessThan(difference.worst, 0.01, "\(params), \(seconds) s")
+    }
+  }
+
+  func testSpeedLinesCoverUnderAQuarterOfThePictureSoTheyDoNotFlash() {
+    // White lines on black, as many, as thick and as long as they go: the
+    // picture's mean is the share of it they cover.
+    let black = CIImage(color: CIColor(red: 0, green: 0, blue: 0)).cropped(to: frame.extent)
+    let fullest: [String: Any] = ["intensity": 1.0, "count": 96, "width": 1.5, "reach": 0.9]
+    var onTheBeat = fullest
+    onTheBeat["beatsUs"] = [0]
+    var most: Double = 0
+    for ms in stride(from: 0, through: 560, by: 20) {
+      let effect = SpeedLinesVideoEffect(params: onTheBeat)
+      most = max(most, meanRed(effect, on: black, effectTimeUs: Int64(ms) * 1_000))
+    }
+    let allTheTime = SpeedLinesVideoEffect(params: fullest)
+    for ms in stride(from: 0, to: 2_000, by: 50) {
+      most = max(most, meanRed(allTheTime, on: black, effectTimeUs: Int64(ms) * 1_000))
+    }
+    XCTAssertLessThan(most, 0.25)
+    // They do draw.
+    XCTAssertGreaterThan(most, 0.05)
+  }
+
+  func testSpeedLinesRushInOnEachBeatAndAreGoneBetweenThem() {
+    let beats: [Int64] = [200_000, 900_000, 1_400_000]
+    XCTAssertEqual(SpeedLines.burst(beatsUs: nil, effectTimeUs: 5_000_000), [-1, 0])
+    XCTAssertEqual(SpeedLines.burst(beatsUs: beats, effectTimeUs: 199_999), [-1, 0])
+    XCTAssertEqual(SpeedLines.burst(beatsUs: beats, effectTimeUs: 200_000), [0, 0])
+    let later = SpeedLines.burst(beatsUs: beats, effectTimeUs: 1_300_000)
+    XCTAssertEqual(later[0], 0.4, accuracy: 1e-12)
+    XCTAssertEqual(later[1], 1)
+    let effect = SpeedLinesVideoEffect(params: ["intensity": 0.8, "beatsUs": beats])
+    XCTAssertTrue(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 100_000) === frame)
+    XCTAssertFalse(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 300_000) === frame)
+    // Gone 0.56 s after the beat, before the next.
+    XCTAssertTrue(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 800_000) === frame)
+    XCTAssertFalse(effect.render(frame, history: [], timeUs: 0, effectTimeUs: 950_000) === frame)
+  }
+
+  func testSpeedLinesFitAWholeNumberOfLivesIntoTheLoop() {
+    // 6.3 s at 0.5 s a life is 12.6 lives: 13 fit.
+    XCTAssertEqual(SpeedLines.clock(effectTimeUs: 0, loopUs: 6_300_000, speed: 1), [0, 13])
+    XCTAssertEqual(
+      SpeedLines.clock(effectTimeUs: 3_150_000, loopUs: 6_300_000, speed: 1), [6.5, 13])
+    XCTAssertEqual(
+      SpeedLines.clock(effectTimeUs: 6_300_000, loopUs: 6_300_000, speed: 1), [0, 13])
+    XCTAssertEqual(
+      SpeedLines.clock(effectTimeUs: 9_450_000, loopUs: 6_300_000, speed: 1), [6.5, 13])
+    // Twice as fast, twice as many; at least one, however slow.
+    let fast = SpeedLines.clock(effectTimeUs: 3_276_000, loopUs: 6_300_000, speed: 2)
+    XCTAssertEqual(fast[0], 13, accuracy: 1e-9)
+    XCTAssertEqual(fast[1], 25)
+    XCTAssertEqual(SpeedLines.clock(effectTimeUs: 300_000, loopUs: 600_000, speed: 0.25), [0.5, 1])
+    // A window of unknown length loops over the longest video.
+    XCTAssertEqual(
+      SpeedLines.clock(effectTimeUs: 1_000_000, loopUs: 0, speed: 1),
+      SpeedLines.clock(effectTimeUs: 1_000_000, loopUs: SpeedLines.defaultLoopUs, speed: 1))
+  }
+
   func testEightBitDrawsWhatTheAndroidShaderDraws() {
     let cases: [(intensity: Double, settings: [String: Any])] = [
       (1.0, [:]), (0.45, [:]), (0.8, ["size": 2.5, "levels": 4]),
@@ -3700,8 +3896,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       FisheyeVideoEffect(pinch: true, params: ["intensity": 0]),
       HeatHazeVideoEffect(params: ["intensity": 0]),
       ShatteredGlassVideoEffect(params: ["intensity": 0]),
+      HandheldSwayVideoEffect(params: ["intensity": 0]),
       ZoomBlurVideoEffect(params: ["intensity": 0]),
       SpinBlurVideoEffect(params: ["intensity": 0]),
+      SpeedLinesVideoEffect(params: ["intensity": 0]),
       BassHitVideoEffect(style: .shockwave, params: ["intensity": 0]),
       BassHitVideoEffect(style: .subwoofer, params: ["intensity": 0]),
       BlastVideoEffect(style: .plasma, params: ["intensity": 0, "strikesUs": [1_000_000]]),
@@ -5622,6 +5820,99 @@ final class ShaderVideoEffectTests: XCTestCase {
     let bottom: Double = hash1(ix, y0) + (hash1(ix + 1, y0) - hash1(ix, y0)) * fx
     let top: Double = hash1(ix, y1) + (hash1(ix + 1, y1) - hash1(ix, y1)) * fx
     return bottom + (top - bottom) * fy
+  }
+
+  /// The zoom the handheld sway's kernel picks for a frame of `size` swaying
+  /// as far as `bound`.
+  private func handheldSwayZoom(size: (Double, Double), bound: [Double]) -> Double {
+    let (w, h) = size
+    let s: Double = min(w, h)
+    let mx: Double = bound[0] * s
+    let my: Double = bound[1] * s
+    let lean: Double = sin(bound[2])
+    return max(1 + (2 * mx + (h + 2 * my) * lean) / w, 1 + (2 * my + (w + 2 * mx) * lean) / h)
+  }
+
+  /// Where the handheld sway's kernel reads the frame for the point `px`,
+  /// `py` of a frame of `size`.
+  private func handheldSwaySource(
+    _ px: Double, _ py: Double, size: (Double, Double), sway: [Double], bound: [Double]
+  ) -> (x: Double, y: Double) {
+    let (w, h) = size
+    let s: Double = min(w, h)
+    let zoom: Double = handheldSwayZoom(size: size, bound: bound)
+    let dx: Double = (px - w / 2 - sway[0] * s) / zoom
+    let dy: Double = (py - h / 2 - sway[1] * s) / zoom
+    let co: Double = cos(sway[2])
+    let si: Double = sin(sway[2])
+    return (w / 2 + co * dx + si * dy, h / 2 + co * dy - si * dx)
+  }
+
+  /// How much of the point `px`, `py` the speed lines cover, from 0 to 1.
+  private func speedLinesCover(
+    _ px: Double, _ py: Double, lines: Double, lineWidth: Double, reach: Double,
+    center: [Double], clock: [Double], burst: [Double]
+  ) -> Double {
+    let w = Double(width)
+    let h = Double(height)
+    let (cx, cy) = centerOf(center)
+    let vx: Double = px - cx
+    let vy: Double = py - cy
+    let r: Double = hypot(vx, vy)
+    if r < 1 { return 0 }
+    let ux: Double = vx / r
+    let uy: Double = vy / r
+    let ex: Double = ux > 0 ? (w - cx) / ux : (ux < 0 ? -cx / ux : 1e6)
+    let ey: Double = uy > 0 ? (h - cy) / uy : (uy < 0 ? -cy / uy : 1e6)
+    let rho: Double = r / max(min(ex, ey), 1)
+    let slot: Double = 2 * Double.pi / lines
+    let a: Double = atan2(vy, vx) + Double.pi
+    let k0: Double = (a / slot).rounded(.down)
+    var cover: Double = 0
+    for j in -1...1 {
+      var k: Double = k0 + Double(j)
+      k -= lines * (k / lines).rounded(.down)
+      let age: Double
+      let seed: Double
+      if burst[0] >= 0 {
+        age = (burst[0] - 0.06 * hash1(k, -1)) / 0.5
+        seed = burst[1]
+      } else {
+        let tau: Double = clock[0] + hash1(k, -2)
+        let life: Double = tau.rounded(.down)
+        age = tau - life
+        seed = life - clock[1] * (life / clock[1]).rounded(.down)
+      }
+      guard age >= 0, age < 1 else { continue }
+      let tip: Double = 1 - reach * (0.55 + 0.45 * hash1(k + 157, seed))
+      var rush: Double = min(age / 0.25, 1)
+      rush = 1 - (1 - rush) * (1 - rush)
+      let front: Double = 1 + (tip - 1) * rush
+      let fade: Double = 1 - smoothstep(0.25, 1, age)
+      let spread: Double = 0.35 + 0.65 * hash1(k + 313, seed)
+      let hw: Double = 0.15 * lineWidth * slot * spread * max(rho - front, 0) / (1 - tip)
+      var d: Double = a - (k + 0.5 + 0.7 * (hash1(k, seed) - 0.5)) * slot
+      d -= 2 * Double.pi * (d / (2 * Double.pi) + 0.5).rounded(.down)
+      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5) * fade)
+    }
+    return cover
+  }
+
+  /// The mean red of what `effect` draws on `image` `effectTimeUs` after it
+  /// started.
+  private func meanRed(_ effect: ShaderVideoEffect, on image: CIImage, effectTimeUs: Int64)
+    -> Double
+  {
+    let output = effect.render(image, history: [], timeUs: 0, effectTimeUs: effectTimeUs)
+    var drawn = [Float](repeating: 0, count: width * height * 4)
+    drawn.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: width * 16,
+        bounds: image.extent, format: .RGBAf, colorSpace: nil)
+    }
+    var sum: Double = 0
+    for i in stride(from: 0, to: drawn.count, by: 4) { sum += Double(drawn[i]) }
+    return sum / Double(width * height)
   }
 
   private func shatteredGlass(

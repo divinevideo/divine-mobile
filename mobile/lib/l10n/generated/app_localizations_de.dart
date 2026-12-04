@@ -10082,6 +10082,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Dreh-Unschärfe';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Handkamera';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Tempolinien';
+
+  @override
   String get videoEditorEffectShockwave => 'Druckwelle';
 
   @override
@@ -10658,6 +10664,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Mehr Emojis';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Neigung';
 
   @override
   String get videoEditorEffectSettingStrength => 'Stärke';

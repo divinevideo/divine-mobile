@@ -9859,6 +9859,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Blur Putar';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Goyang Kamera Genggam';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Garis Kecepatan';
+
+  @override
   String get videoEditorEffectShockwave => 'Gelombang Kejut';
 
   @override
@@ -10434,6 +10440,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Emoji lainnya';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Kemiringan';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';

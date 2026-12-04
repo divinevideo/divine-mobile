@@ -34,6 +34,7 @@ import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
@@ -55,6 +56,7 @@ import co.openvine.app.videoeffects.PrismVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
+import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
@@ -215,8 +217,10 @@ class MainActivity : FlutterFragmentActivity() {
         TunnelVideoEffect.register()
         HeatHazeVideoEffect.register()
         ShatteredGlassVideoEffect.register()
+        HandheldSwayVideoEffect.register()
         ZoomBlurVideoEffect.register()
         SpinBlurVideoEffect.register()
+        SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()

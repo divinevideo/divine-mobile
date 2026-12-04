@@ -9382,6 +9382,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSpinBlur => '旋转模糊';
 
   @override
+  String get videoEditorEffectHandheldSway => '手持晃动';
+
+  @override
+  String get videoEditorEffectSpeedLines => '速度线';
+
+  @override
   String get videoEditorEffectShockwave => '冲击波';
 
   @override
@@ -9954,6 +9960,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => '更多表情';
+
+  @override
+  String get videoEditorEffectSettingRoll => '倾斜';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';

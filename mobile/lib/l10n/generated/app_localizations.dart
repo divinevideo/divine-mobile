@@ -16695,6 +16695,18 @@ abstract class AppLocalizations {
   /// **'Spin Blur'**
   String get videoEditorEffectSpinBlur;
 
+  /// Name of a video effect: the picture drifts and rolls slightly, as if filmed with a camera held in the hand. Calmer than the Shake effect.
+  ///
+  /// In en, this message translates to:
+  /// **'Handheld Sway'**
+  String get videoEditorEffectHandheldSway;
+
+  /// Name of a video effect: comic-style lines rush in from the edges of the picture towards its centre, as in a manga or comic to show speed or shock.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed Lines'**
+  String get videoEditorEffectSpeedLines;
+
   /// Name of a video effect for heavy music: on each hit a ring of pressure races from the centre to the edges, bending the picture like a lens, while the picture punches in and rattles.
   ///
   /// In en, this message translates to:
@@ -17822,6 +17834,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More emoji'**
   String get videoEditorEffectSettingMoreEmoji;
+
+  /// Label of the slider in the Handheld Sway video effect's settings that sets how far the picture rolls, turning slightly to either side around its middle as a hand-held camera does.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll'**
+  String get videoEditorEffectSettingRoll;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///

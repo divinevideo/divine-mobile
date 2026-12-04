@@ -152,6 +152,15 @@ const zoomBlurVideoEffectId = 'divine.zoomBlur';
 /// the native `SpinBlurVideoEffect` on Android, iOS and macOS.
 const spinBlurVideoEffectId = 'divine.spinBlur';
 
+/// The id Divine's handheld sway is registered under with pro_video_editor,
+/// by the native `HandheldSwayVideoEffect` on Android, iOS and macOS, which
+/// move the picture the way the Dart `HandheldSway` does.
+const handheldSwayVideoEffectId = 'divine.handheldSway';
+
+/// The id Divine's speed lines are registered under with pro_video_editor, by
+/// the native `SpeedLinesVideoEffect` on Android, iOS and macOS.
+const speedLinesVideoEffectId = 'divine.speedLines';
+
 /// The ids Divine's bass hits are registered under with pro_video_editor, the
 /// shockwave and the subwoofer, both drawn by the native `BassHitVideoEffect`
 /// on Android, iOS and macOS.
@@ -722,6 +731,19 @@ class EditorEffectType {
   /// the beat.
   static const spinBlur = EditorEffectType.custom(spinBlurVideoEffectId);
 
+  /// Handheld sway: the picture drifts and rolls slightly, as if filmed by
+  /// hand, more calmly than the shake. Over its window it ends where it
+  /// began; see [loopingEffectWindowUs].
+  static const handheldSway = EditorEffectType.custom(
+    handheldSwayVideoEffectId,
+  );
+
+  /// Speed lines: comic-style lines rush in from the edges towards a centre,
+  /// all the time or in a burst on each beat. They cover well under a quarter
+  /// of the picture, so they do not flash, but on the beat they keep a third
+  /// of a second between bursts (see [_beatSpacedVideoEffectIds]).
+  static const speedLines = EditorEffectType.custom(speedLinesVideoEffectId);
+
   /// Shockwave: a ring of pressure races from the centre past the corners,
   /// bending the picture like a lens and splitting its colours, while the
   /// picture punches in and rattles, all the time or on the beat.
@@ -969,8 +991,10 @@ class EditorEffectType {
     spiralTunnel,
     heatHaze,
     shatteredGlass,
+    handheldSway,
     zoomBlur,
     spinBlur,
+    speedLines,
     shockwave,
     subwoofer,
     plasma,
@@ -1047,8 +1071,8 @@ class EditorEffectType {
   /// have a hit, the stutter holds frames for a moment after each beat, the
   /// tunnels take one step deeper on each beat, disco and laser change colour
   /// and direction on each beat, shattered glass breaks anew on each beat,
-  /// and a firework bursts on each beat;
-  /// the others play all through their window.
+  /// a firework bursts on each beat, and the speed lines rush in together on
+  /// each beat; the others play all through their window.
   bool get supportsOnBeat => builtIn != null
       ? canFireOnBeat(builtIn!)
       : customId == zoomBlurVideoEffectId ||
@@ -1065,7 +1089,8 @@ class EditorEffectType {
             customId == laserVideoEffectId ||
             customId == lightningVideoEffectId ||
             customId == policeLightsVideoEffectId ||
-            customId == fireworksVideoEffectId;
+            customId == fireworksVideoEffectId ||
+            customId == speedLinesVideoEffectId;
 
   /// Whether this type reads earlier frames as well as the current one: the
   /// [EditorEffectCategory.time] effects. See
@@ -1129,8 +1154,10 @@ class EditorEffectType {
       lightningVideoEffectId ||
       lensFlareVideoEffectId ||
       policeLightsVideoEffectId => EditorEffectCategory.light,
+      handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
+      speedLinesVideoEffectId ||
       shockwaveVideoEffectId ||
       subwooferVideoEffectId ||
       plasmaVideoEffectId ||
@@ -1392,7 +1419,9 @@ class EditorVideoEffect extends Equatable {
   /// The param an intro or outro, and an effect that fades, reads how long
   /// its window lasts from, when it is rendered, in microseconds, so it is
   /// fully revealed or covered, or faded out, right where the window ends.
-  /// See [customVideoEffectRenderParams].
+  /// The handheld sway and the speed lines repeat over it, so they loop
+  /// without a jump; see [loopingEffectWindowUs]. See
+  /// [customVideoEffectRenderParams].
   static const durationParam = 'durationUs';
 
   /// The param a flashing custom effect, lightning, a blast or the police
@@ -1702,12 +1731,14 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [tunnelPeriodUs]), the camcorder the glyphs of its date stamp, under
 /// [EditorVideoEffect.stampParam] (see [camcorderStampGlyphs]), and an intro
 /// or outro how long its window lasts, under
-/// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]). One on the
-/// beat also gets the times it fires at, under [EditorVideoEffect.beatsParam]:
-/// the [beats] of the exported video that fall in its window, as microseconds
-/// after its start. Disco, laser, the fireworks and shattered glass skip
-/// beats closer than [minimumFlashGap] to the one before, as flashing effects
-/// do; see [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
+/// [EditorVideoEffect.durationParam] (see [introOutroDurationUs]), as do the
+/// handheld sway and the speed lines, which repeat over it (see
+/// [loopingEffectWindowUs]). One on the beat also gets the times it fires
+/// at, under [EditorVideoEffect.beatsParam]: the [beats] of the exported
+/// video that fall in its window, as microseconds after its start. Disco,
+/// laser, the fireworks, shattered glass and the speed lines skip beats
+/// closer than [minimumFlashGap] to the one before, as flashing effects do;
+/// see [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
@@ -1896,6 +1927,16 @@ Map<String, Object?>? _customVideoEffectRenderParams(
         EditorVideoEffect.stampParam: camcorderStampGlyphs(effect.params),
       };
     }
+    if (_loopingVideoEffectIds.contains(effect.id)) {
+      return {
+        ...effect.params,
+        EditorVideoEffect.durationParam: loopingEffectWindowUs(
+          effect,
+          timelineMap,
+          toPlayer: toPlayer,
+        ),
+      };
+    }
     if (effect.id != tunnelVideoEffectId &&
         effect.id != spiralTunnelVideoEffectId) {
       return effect.params;
@@ -1943,13 +1984,25 @@ const Set<String> _partyLightVideoEffectIds = {
 };
 
 /// The custom effects on the beat that keep their beats [minimumFlashGap]
-/// apart without flashing: the party lights, and shattered glass, whose bright
-/// cracks appear with each beat and fade out after it. The cracks are thin and
-/// light little of the picture, so it does not flash, but on a fast song they
-/// would still light up more than three times a second.
+/// apart without flashing: the party lights, shattered glass, whose bright
+/// cracks appear with each beat and fade out after it, and the speed lines,
+/// which rush in together on each beat and fade out after it. The cracks are
+/// thin and the lines cover well under a quarter of the picture, so neither
+/// flashes, but on a fast song they would still light up more than three
+/// times a second.
 const Set<String> _beatSpacedVideoEffectIds = {
   ..._partyLightVideoEffectIds,
   shatteredGlassVideoEffectId,
+  speedLinesVideoEffectId,
+};
+
+/// The custom effects that repeat over their window when they play all
+/// through it, so one over the whole video ends where it began and loops
+/// without a jump: the handheld sway and the speed lines; see
+/// [loopingEffectWindowUs].
+const Set<String> _loopingVideoEffectIds = {
+  handheldSwayVideoEffectId,
+  speedLinesVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the
@@ -2250,6 +2303,28 @@ int shatteredGlassCells(double size) =>
 /// end of the video has covered the picture by its last frame. An intro or
 /// outro reveals or covers the picture over exactly this long.
 int introOutroDurationUs(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap, {
+  Duration Function(Duration editorTime)? toPlayer,
+}) => math.max(
+  1,
+  _renderedWindow(
+    effect,
+    timelineMap,
+    toPlayer: toPlayer,
+  ).rendered.inMicroseconds,
+);
+
+/// How long the window of the handheld sway or the speed lines [effect]
+/// lasts, in microseconds, on the time its renderer counts in: the exported
+/// video, or the player's timeline when [toPlayer] maps onto one.
+///
+/// Both repeat over exactly this long when they play all through it: the
+/// sway drifts along a closed path through its noise (see the native
+/// `HandheldSway`), and the speed lines fit a whole number of rushes into it.
+/// The window ends where the video loops at the latest, so one over the whole
+/// video ends where it began and loops without a jump.
+int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,

@@ -10043,6 +10043,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Ротационно размазване';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Люлеене на ръчна камера';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Линии на скоростта';
+
+  @override
   String get videoEditorEffectShockwave => 'Ударна вълна';
 
   @override
@@ -10620,6 +10626,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Още емоджи';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Наклон';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';
