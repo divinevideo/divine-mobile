@@ -123,6 +123,7 @@ void main() {
         () => repository.fetchJoined(
           chainRoot: any(named: 'chainRoot'),
           hashtag: any(named: 'hashtag'),
+          firstVideo: any(named: 'firstVideo'),
           limit: any(named: 'limit'),
           filter: any(named: 'filter'),
         ),
@@ -600,6 +601,7 @@ void main() {
           () => repository.fetchJoined(
             chainRoot: _video.addressableId!,
             hashtag: 'desksetup',
+            firstVideo: any(named: 'firstVideo'),
             limit: any(named: 'limit'),
             filter: any(named: 'filter'),
           ),
