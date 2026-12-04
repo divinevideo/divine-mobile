@@ -19,6 +19,13 @@ import 'package:openvine/l10n/l10n.dart';
 class VideoEditorDrawFrameBar extends StatelessWidget {
   const VideoEditorDrawFrameBar({super.key});
 
+  /// The width of the arrows and the counter at its usual size; narrower,
+  /// the counter shrinks while the arrows keep their tap targets.
+  static const double preferredMinWidth = 2 * _arrowWidth + _counterMinWidth;
+
+  static const double _arrowWidth = 48;
+  static const double _counterMinWidth = 88;
+
   @override
   Widget build(BuildContext context) {
     final (frameMode, frameIndex) = context.select(
@@ -70,20 +77,27 @@ class VideoEditorDrawFrameBar extends StatelessWidget {
                 ? () => step(forward: false)
                 : null,
           ),
-          Semantics(
-            label: l10n.videoEditorDrawFrameIndicatorSemanticLabel(
-              current,
-              total,
-            ),
-            liveRegion: true,
-            excludeSemantics: true,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 88),
-              child: Text(
-                l10n.videoEditorDrawFrameIndicator(current, total),
-                textAlign: .center,
-                maxLines: 1,
-                style: VineTheme.labelLargeFont(color: VineTheme.whiteText),
+          Flexible(
+            child: Semantics(
+              label: l10n.videoEditorDrawFrameIndicatorSemanticLabel(
+                current,
+                total,
+              ),
+              liveRegion: true,
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: _counterMinWidth),
+                // Only the counter shrinks in a narrow preview or at a large
+                // text size; the arrows keep their tap targets.
+                child: FittedBox(
+                  fit: .scaleDown,
+                  child: Text(
+                    l10n.videoEditorDrawFrameIndicator(current, total),
+                    textAlign: .center,
+                    maxLines: 1,
+                    style: VineTheme.labelLargeFont(color: VineTheme.whiteText),
+                  ),
+                ),
               ),
             ),
           ),

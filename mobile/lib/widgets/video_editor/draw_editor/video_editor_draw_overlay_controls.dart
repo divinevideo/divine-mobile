@@ -37,9 +37,6 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
   /// The gap between the frame controls and the bottom bar below them.
   static const double _gap = 12;
 
-  /// The width of the small [VideoEditorDrawFrameSettingsButton].
-  static const double _settingsButtonWidth = 48;
-
   @override
   Widget build(BuildContext context) {
     final isCensorMode = context.select(
@@ -65,34 +62,48 @@ class VideoEditorDrawOverlayControls extends StatelessWidget {
             alignment: .bottomCenter,
             child: Padding(
               padding: .only(left: 16, right: 16, bottom: _gap),
-              // One row, so a narrow preview shrinks the frame bar instead of
-              // stacking the gear over its next arrow. The leading slot as wide
-              // as the gear keeps the bar centered.
-              child: Row(
-                spacing: 8,
-                crossAxisAlignment: .end,
-                children: [
-                  SizedBox(width: _settingsButtonWidth),
-                  Expanded(
-                    child: Center(
-                      heightFactor: 1,
-                      // Shrinks the whole bar, arrows included, rather than
-                      // overflowing a short side-by-side preview or a large
-                      // text size.
-                      child: FittedBox(
-                        fit: .scaleDown,
-                        child: VideoEditorDrawFrameBar(),
-                      ),
-                    ),
-                  ),
-                  VideoEditorDrawFrameSettingsButton(),
-                ],
-              ),
+              child: _FrameControlsRow(),
             ),
           ),
         ],
         _TopBar(isCensorMode: isCensorMode),
       ],
+    );
+  }
+}
+
+/// The frame bar beside the animation settings button, in one row so a narrow
+/// preview squeezes the frame bar's counter instead of stacking the gear over
+/// its next arrow.
+///
+/// Where there is room, a leading slot as wide as the gear keeps the bar
+/// centered; a narrow preview gives that room to the bar instead.
+class _FrameControlsRow extends StatelessWidget {
+  const _FrameControlsRow();
+
+  /// The width of the small [VideoEditorDrawFrameSettingsButton].
+  static const double _settingsButtonWidth = 48;
+  static const double _spacing = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final centered =
+            constraints.maxWidth - 2 * (_settingsButtonWidth + _spacing) >=
+            VideoEditorDrawFrameBar.preferredMinWidth;
+        return Row(
+          spacing: _spacing,
+          crossAxisAlignment: .end,
+          children: [
+            if (centered) const SizedBox(width: _settingsButtonWidth),
+            const Expanded(
+              child: Center(heightFactor: 1, child: VideoEditorDrawFrameBar()),
+            ),
+            const VideoEditorDrawFrameSettingsButton(),
+          ],
+        );
+      },
     );
   }
 }

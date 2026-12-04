@@ -440,6 +440,35 @@ void main() {
     });
 
     group('Animation', () {
+      Finder nextArrow() =>
+          find.bySemanticsLabel(l10n.videoEditorDrawNextFrameSemanticLabel);
+      Finder previousArrow() =>
+          find.bySemanticsLabel(l10n.videoEditorDrawPreviousFrameSemanticLabel);
+
+      /// Pumps [widget] and returns the errors it reported, so a test can
+      /// tell the frame bar's from the top toolbar's, which overflows a
+      /// narrow preview on its own.
+      Future<List<FlutterErrorDetails>> pumpCollectingErrors(
+        WidgetTester tester,
+        Widget widget,
+      ) async {
+        final errors = <FlutterErrorDetails>[];
+        final previous = FlutterError.onError;
+        FlutterError.onError = errors.add;
+        try {
+          await tester.pumpWidget(widget);
+        } finally {
+          FlutterError.onError = previous;
+        }
+        return errors;
+      }
+
+      Iterable<FlutterErrorDetails> errorsFromFrameBar(
+        List<FlutterErrorDetails> errors,
+      ) => errors.where(
+        (error) => error.toString().contains('VideoEditorDrawFrameBar'),
+      );
+
       testWidgets('sits its settings and frame bar just above the bottom '
           'bar', (tester) async {
         when(
@@ -462,39 +491,40 @@ void main() {
         when(
           () => mockBloc.state,
         ).thenReturn(const VideoEditorDrawState(frameMode: true));
-        await tester.pumpWidget(buildWidget(width: 225));
+        final errors = await pumpCollectingErrors(
+          tester,
+          buildWidget(width: 225),
+        );
 
         final settings = tester.getRect(
           find.byType(VideoEditorDrawFrameSettingsButton),
         );
-        final frameBar = tester.getRect(find.byType(VideoEditorDrawFrameBar));
-        expect(frameBar.left, greaterThanOrEqualTo(0));
-        expect(frameBar.right, lessThanOrEqualTo(settings.left));
-        // The top toolbar, outside this change, overflows a preview this
-        // narrow; the frame bar's place is asserted above.
-        tester.takeException();
+        final next = tester.getRect(nextArrow());
+        expect(tester.getRect(previousArrow()).left, greaterThanOrEqualTo(0));
+        expect(next.right, lessThanOrEqualTo(settings.left));
+        expect(next.width, greaterThanOrEqualTo(48));
+        expect(next.height, greaterThanOrEqualTo(48));
+        expect(errorsFromFrameBar(errors), isEmpty);
       });
 
       testWidgets('keeps the next frame arrow on a narrow preview at a large '
           'text size', (tester) async {
-        final l10n = lookupAppLocalizations(const Locale('en'));
         when(
           () => mockBloc.state,
         ).thenReturn(const VideoEditorDrawState(frameMode: true));
-        await tester.pumpWidget(
+        final errors = await pumpCollectingErrors(
+          tester,
           buildWidget(width: 265, textScaler: const TextScaler.linear(3)),
         );
 
         final settings = tester.getRect(
           find.byType(VideoEditorDrawFrameSettingsButton),
         );
-        final next = tester.getRect(
-          find.bySemanticsLabel(l10n.videoEditorDrawNextFrameSemanticLabel),
-        );
+        final next = tester.getRect(nextArrow());
         expect(next.right, lessThanOrEqualTo(settings.left));
-        // The top toolbar, outside this change, overflows at this size; the
-        // arrow's place is asserted above.
-        tester.takeException();
+        expect(next.width, greaterThanOrEqualTo(48));
+        expect(next.height, greaterThanOrEqualTo(48));
+        expect(errorsFromFrameBar(errors), isEmpty);
       });
 
       testWidgets('keeps the brush size slider clear of the bottom bar', (
