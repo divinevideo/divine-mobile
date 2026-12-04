@@ -366,7 +366,6 @@ void main() {
         final mockBlocklist = _MockContentBlocklistRepository();
         when(() => mockBlocklist.hasBlockedUs(authorPubkey)).thenReturn(true);
         when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-        when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
         when(() => mockBlocklist.currentState).thenReturn(
           ContentPolicyState(
             currentUserPubkey: 'b' * 64,
@@ -408,7 +407,6 @@ void main() {
       final mockBlocklist = _MockContentBlocklistRepository();
       when(() => mockBlocklist.hasBlockedUs(any())).thenReturn(false);
       when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-      when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
       when(
         () => mockBlocklist.currentState,
       ).thenReturn(ContentPolicyState.empty());
@@ -440,7 +438,6 @@ void main() {
       final mock = _MockContentBlocklistRepository();
       when(() => mock.hasBlockedUs(authorPubkey)).thenReturn(blocksUs);
       when(() => mock.isBlocked(any())).thenReturn(false);
-      when(() => mock.isFollowSevered(any())).thenReturn(false);
       when(() => mock.currentState).thenReturn(
         ContentPolicyState(
           currentUserPubkey: 'b' * 64,
@@ -559,7 +556,6 @@ void main() {
       final mockBlocklist = _MockContentBlocklistRepository();
       when(() => mockBlocklist.hasBlockedUs(any())).thenReturn(false);
       when(() => mockBlocklist.isBlocked(any())).thenReturn(false);
-      when(() => mockBlocklist.isFollowSevered(any())).thenReturn(false);
       when(
         () => mockBlocklist.currentState,
       ).thenReturn(ContentPolicyState.empty());

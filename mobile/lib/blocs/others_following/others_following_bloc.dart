@@ -48,9 +48,7 @@ class OthersFollowingBloc
   List<String> _filterPubkeys(List<String> pubkeys) {
     final targetPubkey = state.targetPubkey;
     final hideCurrentUser =
-        targetPubkey != null &&
-        (_blocklistRepository.isBlocked(targetPubkey) ||
-            _blocklistRepository.isFollowSevered(targetPubkey));
+        targetPubkey != null && _blocklistRepository.isBlocked(targetPubkey);
 
     return pubkeys
         .where(

@@ -860,7 +860,7 @@ void main() {
         expect(rosterOrder(tester), equals([_busiest, _busy, _quiet]));
 
         await blocklist.blockUser(_busy);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(rosterOrder(tester), equals([_busiest, _quiet]));
       });
