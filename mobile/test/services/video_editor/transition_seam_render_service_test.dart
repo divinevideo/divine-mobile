@@ -1271,6 +1271,78 @@ void main() {
       );
     });
 
+    test('compresses only the blend of a dissolve seam, as the export '
+        'does', () {
+      // 500ms dissolve on 3s clips → the seam plays a 500ms lead-in of A, the
+      // 500ms blend of the editor's [2500, 3500], and a 500ms lead-out of B.
+      final clipA = clip('a', transition: dissolve);
+      final clipB = clip('b');
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipA,
+          clipB,
+          dissolve,
+          const TransitionSeam(
+            path: '/tmp/seam.mp4',
+            duration: Duration(milliseconds: 1500),
+            tailConsumed: Duration(milliseconds: 1000),
+            headConsumed: Duration(milliseconds: 1000),
+          ),
+        );
+      final timeline = SeamTimeline([clipA, clipB], service);
+
+      expect(
+        timeline.compositeToTimeline(const Duration(milliseconds: 2250)),
+        equals(const Duration(milliseconds: 2250)),
+      );
+      expect(
+        timeline.compositeToTimeline(const Duration(milliseconds: 3250)),
+        equals(const Duration(milliseconds: 3750)),
+      );
+      final export = TransitionTimelineMap.fromClips([clipA, clipB]);
+      for (var ms = 0; ms <= 6000; ms += 10) {
+        final position = Duration(milliseconds: ms);
+        expect(
+          timeline.timelineToComposite(position),
+          equals(export.editorToOutput(position)),
+          reason: 'preview left the export at editor ${ms}ms',
+        );
+      }
+    });
+
+    test('takes what frame rounding leaves of a seam from its blend', () {
+      // The encoder ended the 1500ms seam a frame early. The lead-in and
+      // lead-out still play 1:1; only the blend is a frame shorter.
+      final clipA = clip('a', transition: dissolve);
+      final clipB = clip('b');
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipA,
+          clipB,
+          dissolve,
+          const TransitionSeam(
+            path: '/tmp/seam.mp4',
+            duration: Duration(milliseconds: 1467),
+            tailConsumed: Duration(milliseconds: 1000),
+            headConsumed: Duration(milliseconds: 1000),
+          ),
+        );
+      final timeline = SeamTimeline([clipA, clipB], service);
+
+      expect(
+        timeline.compositeToTimeline(const Duration(milliseconds: 2250)),
+        equals(const Duration(milliseconds: 2250)),
+      );
+      expect(
+        timeline.compositeToTimeline(const Duration(milliseconds: 3217)),
+        equals(const Duration(milliseconds: 3750)),
+      );
+      expect(
+        timeline.compositeToTimeline(const Duration(milliseconds: 5467)),
+        equals(const Duration(seconds: 6)),
+      );
+    });
+
     test('splits a short middle clip between two clamped overlaps instead of '
         'replaying it, keeping the editor axis monotonic (#5487)', () {
       DivineVideoClip sized(

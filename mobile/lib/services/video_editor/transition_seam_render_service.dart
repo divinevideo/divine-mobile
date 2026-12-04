@@ -702,9 +702,9 @@ class TransitionSeamRenderService {
 /// timeline (clips at full length). A clip body maps 1:1, or — when a
 /// pre-rendered speed body is spliced in — by that file's real duration (which
 /// encoder frame-rounding can nudge off `playbackDuration`); each seam maps to
-/// the region straddling its clip boundary, so the on-screen transition lines
-/// up with the editor playhead. Identity when neither a seam nor a speed body
-/// is spliced.
+/// the region straddling its clip boundary, compressed only where it blends,
+/// so the on-screen transition lines up with the editor playhead and with the
+/// export. Identity when neither a seam nor a speed body is spliced.
 class SeamTimeline {
   SeamTimeline(
     List<DivineVideoClip> clips,
@@ -772,11 +772,13 @@ class SeamTimeline {
 
       TransitionSeam? outgoing;
       var tailPb = Duration.zero;
+      var outgoingBlend = Duration.zero;
       final transition = clamped[clip.id];
       if (i + 1 < n && transition != null) {
         outgoing = seams.cached(clip, clips[i + 1], transition);
         if (outgoing != null) {
           tailPb = clip.tailPlaybackSpan(outgoing.tailConsumed);
+          if (transition.type.isOverlap) outgoingBlend = transition.duration;
         }
       }
 
@@ -815,14 +817,13 @@ class SeamTimeline {
         );
         final editorStart = _maxDur(boundary - tailPb, editorCursor);
         final editorEnd = _maxDur(boundary + nextHeadPb, editorStart);
-        _segments.add(
-          _Segment(
-            composite,
-            composite + outgoing.duration,
-            editorStart,
-            editorEnd,
-            isSeam: true,
-          ),
+        _addSeam(
+          composite,
+          outgoing.duration,
+          editorStart,
+          editorEnd,
+          boundary: boundary,
+          blend: outgoingBlend,
         );
         composite += outgoing.duration;
         editorCursor = editorEnd;
@@ -852,6 +853,72 @@ class SeamTimeline {
   }
 
   final List<_Segment> _segments = [];
+
+  /// Maps a rendered seam that plays [seamDuration] from [composite] in place
+  /// of the editor span from [editorStart] to [editorEnd] around [boundary].
+  ///
+  /// An overlap seam holds an unblended lead-in, the [blend] and an unblended
+  /// lead-out. Like the export ([TransitionTimelineMap]), only the blend is
+  /// compressed: the editor's `2×blend` around the boundary plays in
+  /// `blend`, while the lead-in and lead-out play 1:1. Mapping the whole seam
+  /// linearly instead put the preview up to half a blend off the export
+  /// around every overlap. A dip (no [blend]), or a seam whose length doesn't
+  /// leave room for both leads, maps linearly.
+  void _addSeam(
+    Duration composite,
+    Duration seamDuration,
+    Duration editorStart,
+    Duration editorEnd, {
+    required Duration boundary,
+    required Duration blend,
+  }) {
+    final blendStart = boundary - blend;
+    final blendEnd = boundary + blend;
+    final leadIn = blendStart - editorStart;
+    final leadOut = editorEnd - blendEnd;
+    // What the encoder's frame rounding leaves of the seam falls to the blend.
+    final playedBlend = seamDuration - leadIn - leadOut;
+    if (blend <= Duration.zero ||
+        leadIn.isNegative ||
+        leadOut.isNegative ||
+        playedBlend <= Duration.zero) {
+      _segments.add(
+        _Segment(
+          composite,
+          composite + seamDuration,
+          editorStart,
+          editorEnd,
+          isSeam: true,
+        ),
+      );
+      return;
+    }
+    final blendComposite = composite + leadIn;
+    final leadOutComposite = blendComposite + playedBlend;
+    _segments.addAll([
+      _Segment(
+        composite,
+        blendComposite,
+        editorStart,
+        blendStart,
+        isSeam: true,
+      ),
+      _Segment(
+        blendComposite,
+        leadOutComposite,
+        blendStart,
+        blendEnd,
+        isSeam: true,
+      ),
+      _Segment(
+        leadOutComposite,
+        composite + seamDuration,
+        blendEnd,
+        editorEnd,
+        isSeam: true,
+      ),
+    ]);
+  }
 
   /// Scales the editor side of the segments so they end at [axis].
   ///
