@@ -5,6 +5,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/semantic_ids.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:yaml/yaml.dart';
 
@@ -17,6 +19,12 @@ VideoRecorderMode? _modeOf(Object? id) {
   }
   return null;
 }
+
+/// Whether the wheel of a build left at its flag defaults, as the Maestro
+/// flows run, offers [mode]: 60s needs video series on.
+bool _offeredByDefault(VideoRecorderMode mode) =>
+    mode != VideoRecorderMode.sixtySeconds ||
+    const BuildConfiguration().getDefault(FeatureFlag.videoSeries);
 
 /// The modes whose wheel entries are tapped under [node], in the order
 /// Maestro reaches them.
@@ -64,17 +72,17 @@ void main() {
         expect(
           taps,
           orderedEquals(
-            VideoRecorderMode.values.sublist(
-              VideoRecorderMode.capture.index + 1,
-              target.index + 1,
-            ),
+            VideoRecorderMode.values
+                .sublist(VideoRecorderMode.capture.index + 1, target.index + 1)
+                .where(_offeredByDefault),
           ),
           reason:
               '$path selects ${target.name} starting from Capture, where the '
               'recorder opens after a clearState. The wheel is a lazy '
               'ListView that only builds entries near the armed one, so each '
               "tap has to land on the armed entry's neighbour: tap every "
-              'entry in between, in the order VideoRecorderMode declares.',
+              'entry the wheel offers in between, in the order '
+              'VideoRecorderMode declares.',
         );
       }
     });
