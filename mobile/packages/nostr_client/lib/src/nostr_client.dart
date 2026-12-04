@@ -1266,10 +1266,10 @@ class NostrClient {
   /// gets [timeout].
   ///
   /// The result holds the events of every read that ended by the time one
-  /// answered. `timedOut` says neither answered, and `noRelays` that neither
-  /// could ask a relay.
+  /// answered, each event once even when both reads returned it. `timedOut`
+  /// says neither answered, and `noRelays` that neither could ask a relay.
   ///
-  /// Throws whatever either read throws, which ends the other.
+  /// Throws whatever either read or [isAnswer] throws, which ends the other.
   Future<({List<Event> events, bool timedOut, bool noRelays})>
   queryEventsHedged(
     List<Filter> filters, {
@@ -1290,13 +1290,16 @@ class NostrClient {
       ),
     );
     final events = <Event>[];
+    final seen = <String>{};
+    void collect(List<Event> read) =>
+        events.addAll(read.where((event) => seen.add(event.id)));
     var sharedEnded = false;
     try {
       final early = await shared.timeout(hedgeDelay);
       if (answered(early)) {
         return (events: early.events, timedOut: false, noRelays: false);
       }
-      events.addAll(early.events);
+      collect(early.events);
       sharedEnded = true;
     } on TimeoutException {
       // Not answered yet: asked over new connections too, below.
@@ -1321,9 +1324,16 @@ class NostrClient {
           .then(
             (read) {
               if (first.isCompleted) return;
-              events.addAll(read.events);
+              collect(read.events);
               noRelays = noRelays && read.noRelays;
-              if (answered(read)) {
+              final bool isAnswered;
+              try {
+                isAnswered = answered(read);
+              } on Object catch (error, stackTrace) {
+                first.completeError(error, stackTrace);
+                return;
+              }
+              if (isAnswered) {
                 first.complete((
                   events: events,
                   timedOut: false,

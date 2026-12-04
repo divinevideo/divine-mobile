@@ -96,7 +96,7 @@ class _SpySigner extends LocalNostrSigner {
 /// opens a new connection answering after [freshAnswerAfter] (never when
 /// null), recorded in the returned `opened` list. A new connection to a url in
 /// [silentFresh] never answers, and one to a url in [refusingFresh] cannot
-/// send its REQ.
+/// send its REQ. The relays are [configured], [connected] when not given.
 ({NostrClient client, List<_Connection> opened}) _client(
   FakeAsync async, {
   required List<_Connection> pooled,
@@ -105,6 +105,7 @@ class _SpySigner extends LocalNostrSigner {
   Set<String> silentFresh = const {},
   Set<String> refusingFresh = const {},
   List<String>? connected,
+  List<String>? configured,
   NostrSigner? signer,
   EventVerifyWorkerSpawner? eventVerifyWorkerSpawner,
 }) {
@@ -127,7 +128,7 @@ class _SpySigner extends LocalNostrSigner {
   final urls = connected ?? [for (final relay in pooled) relay.url];
   final relayManager = _MockRelayManager();
   when(() => relayManager.connectedRelays).thenReturn(urls);
-  when(() => relayManager.configuredRelays).thenReturn(urls);
+  when(() => relayManager.configuredRelays).thenReturn(configured ?? urls);
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
   when(() => relayManager.diagnosticsSink).thenReturn(null);
   when(relayManager.initialize).thenAnswer((_) async {});
@@ -709,6 +710,65 @@ void main() {
       });
     });
 
+    test('holds an event both reads returned once', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+          silentFresh: {_otherUrl},
+        );
+
+        final r = hedged(async, h.client);
+
+        expect(r.timedOut, isTrue);
+        expect(r.events.map((e) => e.id), [list.id]);
+      });
+    });
+
+    test('throws what isAnswer throws once both reads are running, and ends '
+        'them', () {
+      fakeAsync((async) {
+        final h = _client(
+          async,
+          pooled: [
+            _Connection(
+              _homeUrl,
+              events: [list],
+              answerAfter: const Duration(milliseconds: 100),
+            ),
+            _Connection(_otherUrl, events: const []),
+          ],
+          events: [list],
+          freshAnswerAfter: const Duration(milliseconds: 100),
+          silentFresh: {_otherUrl},
+        );
+
+        Object? error;
+        unawaited(
+          h.client
+              .queryEventsHedged(
+                [_list],
+                isAnswer: (_) => throw StateError('isAnswer'),
+              )
+              .then<void>((_) {}, onError: (Object e) => error = e),
+        );
+        async.elapse(const Duration(seconds: 90));
+
+        expect(error, isA<StateError>());
+        expect(h.opened, isNotEmpty);
+        expect(h.opened.every((c) => c.disconnected), isTrue);
+      });
+    });
+
     test('asks over new connections at once when no relay took the shared '
         'read', () {
       fakeAsync((async) {
@@ -716,7 +776,8 @@ void main() {
         final h = _client(
           async,
           pooled: const [],
-          connected: const [_homeUrl],
+          connected: const [],
+          configured: const [_homeUrl],
           events: [list],
           freshAnswerAfter: const Duration(milliseconds: 300),
         );
