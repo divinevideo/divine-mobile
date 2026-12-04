@@ -496,6 +496,20 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Persists where a 60s recording is cut into its parts in the editor's
+  /// history metadata, so undo puts the cuts before it back.
+  void setSeriesCuts(List<Duration> cuts) {
+    addHistory(
+      meta: {
+        ...stateManager.activeMeta,
+        VideoEditorConstants.seriesCutsStateHistoryKey: [
+          for (final cut in cuts) cut.inMilliseconds,
+        ],
+      },
+    );
+    setState(() {});
+  }
+
   /// Persists both clip and audio-track volumes in a single history entry.
   ///
   /// Canonical history write for volume changes. Creates one undo point that

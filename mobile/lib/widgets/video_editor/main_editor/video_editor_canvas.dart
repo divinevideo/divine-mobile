@@ -109,6 +109,16 @@ class VideoEditorCanvas extends StatelessWidget {
   /// Creates a [VideoEditorCanvas].
   const VideoEditorCanvas({super.key});
 
+  /// The cuts of a 60s recording a history change puts back: the entry's own
+  /// [entryCuts], or, when undo or redo reaches an entry from before the
+  /// session's first cut edit, the default cuts. Null leaves the cuts as they
+  /// are, for any other change of an entry without cuts.
+  @visibleForTesting
+  static List<Duration>? seriesCutsAfterHistoryChange(
+    List<Duration>? entryCuts, {
+    required ClipHistoryDirection direction,
+  }) => entryCuts ?? (direction == ClipHistoryDirection.none ? null : const []);
+
   /// Overlays restored from history belong to that history's clips, not an
   /// uncommitted trim shown by the live preview. Legacy entries without clip
   /// metadata retain the existing live-duration behavior.
@@ -2629,6 +2639,17 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       ),
     );
 
+    // Undo and redo put a 60s recording's cuts back.
+    final seriesCuts = VideoEditorCanvas.seriesCutsAfterHistoryChange(
+      editor.stateManager.seriesCuts,
+      direction: direction,
+    );
+    if (seriesCuts != null) {
+      context.read<ClipEditorBloc>().add(
+        ClipEditorSeriesCutsChanged(seriesCuts),
+      );
+    }
+
     context.read<VideoEditorEffectsCubit>()
       ..syncBeatSource(
         sounds: editor.stateManager.audioTracks,
@@ -3602,6 +3623,15 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               current.timelineMarkersRevision,
           listener: (context, state) {
             scope.requireEditor.setTimelineMarkers(state.timelineMarkers);
+          },
+        ),
+        // Moving, adding or removing a cut of a 60s recording is an undo
+        // step of its own.
+        BlocListener<ClipEditorBloc, ClipEditorState>(
+          listenWhen: (previous, current) =>
+              previous.seriesCutsRevision != current.seriesCutsRevision,
+          listener: (context, state) {
+            scope.requireEditor.setSeriesCuts(state.seriesCuts);
           },
         ),
         // A reverse or a stabilization swaps the clip's file for a new one

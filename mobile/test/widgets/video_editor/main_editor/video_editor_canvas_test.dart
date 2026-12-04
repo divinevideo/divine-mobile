@@ -35,6 +35,50 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ClipTransition, ClipTransitionType, EditorVideo, SegmentKeyframe;
 
 void main() {
+  group('VideoEditorCanvas.seriesCutsAfterHistoryChange', () {
+    const cuts = [Duration(seconds: 4)];
+
+    test("puts back the entry's own cuts on any change", () {
+      for (final direction in ClipHistoryDirection.values) {
+        expect(
+          VideoEditorCanvas.seriesCutsAfterHistoryChange(
+            cuts,
+            direction: direction,
+          ),
+          cuts,
+          reason: direction.name,
+        );
+      }
+    });
+
+    test('goes back to the default cuts when undo or redo reaches an entry '
+        'from before the first cut edit', () {
+      for (final direction in [
+        ClipHistoryDirection.undo,
+        ClipHistoryDirection.redo,
+      ]) {
+        expect(
+          VideoEditorCanvas.seriesCutsAfterHistoryChange(
+            null,
+            direction: direction,
+          ),
+          isEmpty,
+          reason: direction.name,
+        );
+      }
+    });
+
+    test('leaves the cuts alone on another change of such an entry', () {
+      expect(
+        VideoEditorCanvas.seriesCutsAfterHistoryChange(
+          null,
+          direction: ClipHistoryDirection.none,
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('VideoEditorCanvas.overlayHistoryDuration', () {
     test('does not clamp restored overlays to an uncommitted preview trim', () {
       final original = DivineVideoClip(

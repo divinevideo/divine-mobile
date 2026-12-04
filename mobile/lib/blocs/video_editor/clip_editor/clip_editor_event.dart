@@ -36,10 +36,23 @@ class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
 }
 
 /// The series of this session is now cut into parts at [cuts], positions
-/// in the rendered video. Sent when the user moves, adds or removes a cut,
-/// and when a restored draft brings its cuts.
+/// in the rendered video. Sent when a restored draft brings its cuts and
+/// when undo or redo puts earlier ones back; see [ClipEditorSeriesCutsEdited]
+/// for the user's own edits.
 class ClipEditorSeriesCutsChanged extends ClipEditorEvent {
   const ClipEditorSeriesCutsChanged(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
+/// The user moved, added or removed a cut, leaving the series cut at
+/// [cuts]. Unlike [ClipEditorSeriesCutsChanged] this is an edit, which goes
+/// into the editor's undo history.
+class ClipEditorSeriesCutsEdited extends ClipEditorEvent {
+  const ClipEditorSeriesCutsEdited(this.cuts);
 
   final List<Duration> cuts;
 
