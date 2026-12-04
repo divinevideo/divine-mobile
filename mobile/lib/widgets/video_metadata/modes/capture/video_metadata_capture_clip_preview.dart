@@ -13,9 +13,11 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_cover_screen.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_series_part_tabs.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Video clip preview widget with thumbnail and play button.
 ///
@@ -89,7 +91,9 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
     );
     final clip = state.finalRenderedClip ?? clips.first;
     final isReady = state.finalRenderedClip != null;
-    final part = _openPart(context, ref);
+    final parts = _seriesParts(ref);
+    final part = _openPart(context, parts);
+    final renderedPath = state.finalRenderedClip?.video?.file?.path;
 
     final aspectRatio = clip.targetAspectRatio.value;
     final maxSize = this.maxSize;
@@ -126,6 +130,11 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
                       : null,
                   child: Stack(
                     children: [
+                      if (renderedPath != null && parts.length > 1)
+                        _LaterPartCoversPreloader(
+                          videoPath: renderedPath,
+                          parts: parts.sublist(1),
+                        ),
                       // Video thumbnail or placeholder
                       ExcludeSemantics(
                         child: AnimatedSwitcher(
@@ -138,23 +147,19 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
 
                           duration: const Duration(milliseconds: 150),
                           child: part != null && part.index > 0
-                              ? _LaterPartCover(
-                                  key: ValueKey(part.index),
-                                  part: part,
-                                  clip: clip,
-                                )
+                              // A later part's cover is a frame of the
+                              // render, so there is none until it is done.
+                              ? isReady
+                                    ? _LaterPartCover(
+                                        key: ValueKey(part.index),
+                                        part: part,
+                                        clip: clip,
+                                      )
+                                    : const _PreviewPlaceholder()
                               : clip.thumbnailPath != null
                               ? // Video thumbnail image
                                 VideoMetadataCapturePreviewThumbnail(clip: clip)
-                              : // Fallback placeholder
-                                ColoredBox(
-                                  color: context.vineColors.onSurfaceMuted,
-                                  child: const DivineIcon(
-                                    icon: .playCircle,
-                                    size: 64,
-                                    color: VineTheme.whiteText,
-                                  ),
-                                ),
+                              : const _PreviewPlaceholder(),
                         ),
                       ),
                       // Processing overlay with edit-cover icon
@@ -195,6 +200,23 @@ class VideoMetadataCaptureClipPreview extends ConsumerWidget {
   }
 }
 
+/// Stands in for a cover there is no frame for yet.
+class _PreviewPlaceholder extends StatelessWidget {
+  const _PreviewPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: context.vineColors.onSurfaceMuted,
+      child: const DivineIcon(
+        icon: .playCircle,
+        size: 64,
+        color: VineTheme.whiteText,
+      ),
+    );
+  }
+}
+
 /// The part of a 60s recording the metadata screen has open, and the frame
 /// it shows as its cover.
 class _OpenPart {
@@ -209,27 +231,106 @@ class _OpenPart {
   final Duration coverTimestamp;
 }
 
-/// The open part when the rendered video posts as a series, else null.
-_OpenPart? _openPart(BuildContext context, WidgetRef ref) {
+/// Every part when the rendered video posts as a series, with the frame
+/// each shows as its cover; empty when it posts as a single video.
+List<_OpenPart> _seriesParts(WidgetRef ref) {
   final windows = videoSeriesPartWindowsOf(ref);
-  if (windows.length < 2) return null;
+  if (windows.length < 2) return const [];
+  final firstCover = ref.watch(
+    videoEditorProvider.select((state) => state.thumbnailTimestamp),
+  );
+  final details = ref.watch(
+    videoEditorProvider.select((state) => state.seriesParts),
+  );
+  return [
+    for (final (index, window) in windows.indexed)
+      _OpenPart(
+        index: index,
+        window: window,
+        coverTimestamp: window.clamp(
+          (index == 0 ? firstCover : details[index]?.coverTimestamp) ??
+              window.defaultCoverTimestamp,
+        ),
+      ),
+  ];
+}
+
+/// The open one of [parts], or null when the video posts as a single one.
+_OpenPart? _openPart(BuildContext context, List<_OpenPart> parts) {
+  if (parts.isEmpty) return null;
   final activeIndex = context.select(
     (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
   );
-  final index = activeIndex < windows.length ? activeIndex : 0;
-  final window = windows[index];
-  final picked = ref.watch(
-    videoEditorProvider.select(
-      (state) => index == 0
-          ? state.thumbnailTimestamp
-          : state.seriesParts[index]?.coverTimestamp,
-    ),
-  );
-  return _OpenPart(
-    index: index,
-    window: window,
-    coverTimestamp: window.clamp(picked ?? window.defaultCoverTimestamp),
-  );
+  return parts[activeIndex < parts.length ? activeIndex : 0];
+}
+
+/// Reads the cover of every part in [parts] from the render at [videoPath]
+/// as soon as it is there, and decodes each, so opening a part shows its
+/// cover at once instead of loading it.
+class _LaterPartCoversPreloader extends StatefulWidget {
+  const _LaterPartCoversPreloader({
+    required this.videoPath,
+    required this.parts,
+  });
+
+  final String videoPath;
+  final List<_OpenPart> parts;
+
+  @override
+  State<_LaterPartCoversPreloader> createState() =>
+      _LaterPartCoversPreloaderState();
+}
+
+class _LaterPartCoversPreloaderState extends State<_LaterPartCoversPreloader> {
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _LaterPartCoversPreloader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A cover already shown or being read is not read again.
+    _load();
+  }
+
+  void _load() {
+    final cubit = context.read<VideoSeriesPartsCubit>();
+    for (final part in widget.parts) {
+      runDetached(
+        cubit.loadCover(
+          index: part.index,
+          videoPath: widget.videoPath,
+          timestamp: part.coverTimestamp,
+        ),
+        'read the cover of a series part',
+        logName: 'VideoMetadataCaptureClipPreview',
+        category: LogCategory.video,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<VideoSeriesPartsCubit, VideoSeriesPartsState>(
+      listenWhen: (previous, current) => previous.covers != current.covers,
+      listener: (context, state) {
+        for (final cover in state.covers.values) {
+          if (cover.bytes case final bytes?) {
+            // The same bytes the cover shows, so its image is decoded already.
+            runDetached(
+              precacheImage(MemoryImage(bytes), context),
+              'decode the cover of a series part',
+              logName: 'VideoMetadataCaptureClipPreview',
+              category: LogCategory.video,
+            );
+          }
+        }
+      },
+      child: const SizedBox.shrink(),
+    );
+  }
 }
 
 /// The cover of a part after the first, read from the rendered video.

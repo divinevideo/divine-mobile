@@ -14,6 +14,7 @@ const _sidePreviewKey = Key('side-preview');
 const _detailsKey = Key('details');
 const _bottomBarKey = Key('bottom-bar');
 const _headerKey = Key('header');
+const _pinnedKey = Key('pinned-header');
 
 void main() {
   group(VideoMetadataLayout, () {
@@ -23,6 +24,7 @@ void main() {
       bool largeScreenLayout = true,
       FakeViewPadding padding = FakeViewPadding.zero,
       Widget? header,
+      Widget? pinnedHeader,
       List<Widget> details = const [SizedBox(key: _detailsKey, height: 300)],
       Widget bottomBar = const SizedBox(
         key: _bottomBarKey,
@@ -52,6 +54,7 @@ void main() {
               child: AdaptiveLayoutScope(
                 child: VideoMetadataLayout(
                   header: header,
+                  pinnedHeader: pinnedHeader,
                   preview: const SizedBox(key: _previewKey, height: 200),
                   sidePreview: (maxSize) =>
                       SizedBox.fromSize(key: _sidePreviewKey, size: maxSize),
@@ -145,6 +148,46 @@ void main() {
           header.bottom,
           lessThanOrEqualTo(rectOf(tester, _detailsKey).top),
         );
+      });
+
+      testWidgets('keeps the pinned header at the top while the details '
+          'scroll on a phone', (tester) async {
+        await pumpLayout(
+          tester,
+          window: const Size(402, 874),
+          header: const SizedBox(key: _headerKey, height: 80),
+          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
+          details: const [SizedBox(key: _detailsKey, height: 2000)],
+        );
+        expect(rectOf(tester, _pinnedKey).top, equals(80));
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pump();
+
+        expect(rectOf(tester, _pinnedKey).top, equals(0));
+        expect(find.byKey(_headerKey), findsNothing);
+        expect(
+          rectOf(tester, _detailsKey).top,
+          lessThan(rectOf(tester, _pinnedKey).bottom),
+        );
+      });
+
+      testWidgets('keeps the pinned header at the top while the details '
+          'scroll in a wide landscape window', (tester) async {
+        await pumpLayout(
+          tester,
+          window: const Size(1194, 834),
+          header: const SizedBox(key: _headerKey, height: 80),
+          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
+          details: const [SizedBox(key: _detailsKey, height: 2000)],
+        );
+
+        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+        await tester.pump();
+
+        final pinned = rectOf(tester, _pinnedKey);
+        expect(pinned.top, equals(0));
+        expect(pinned.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
       });
 
       testWidgets('ends at a status bar column', (tester) async {

@@ -23,6 +23,7 @@ class VideoMetadataLayout extends StatefulWidget {
     required this.details,
     required this.bottomBar,
     this.header,
+    this.pinnedHeader,
     this.padding = EdgeInsets.zero,
     super.key,
   });
@@ -43,7 +44,13 @@ class VideoMetadataLayout extends StatefulWidget {
   /// details, beside the preview pane, in a wide landscape window.
   final Widget? header;
 
-  /// Padding of the scroll view the preview and details share on phones.
+  /// What follows [header] and stays at the top of the scroll view once the
+  /// screen scrolls up to it, so it is in reach wherever the form is
+  /// scrolled.
+  final Widget? pinnedHeader;
+
+  /// Padding around the preview and the details on phones, below the
+  /// headers.
   final EdgeInsetsGeometry padding;
 
   /// The share of the width the preview pane takes, up to
@@ -82,23 +89,31 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
       top: false,
       child: KeyedSubtree(key: _bottomBarKey, child: widget.bottomBar),
     );
+    final headers = [
+      if (widget.header case final header?) SliverToBoxAdapter(child: header),
+      if (widget.pinnedHeader case final pinned?)
+        PinnedHeaderSliver(child: pinned),
+    ];
     if (!context.adaptiveLayout.isWideLandscape) {
       return Column(
         spacing: 12,
         children: [
           Expanded(
-            child: SingleChildScrollView(
+            child: CustomScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: widget.padding,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ?widget.header,
-                  widget.preview,
-                  details,
-                ],
-              ),
+              slivers: [
+                ...headers,
+                SliverPadding(
+                  padding: widget.padding,
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [widget.preview, details],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           bottomBar,
@@ -133,20 +148,18 @@ class _VideoMetadataLayoutState extends State<VideoMetadataLayout> {
                 spacing: 12,
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
+                    child: CustomScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.only(
-                        top: VideoMetadataLayout.previewPaneInset,
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ?widget.header,
-                          details,
-                        ],
-                      ),
+                      slivers: [
+                        const SliverPadding(
+                          padding: EdgeInsets.only(
+                            top: VideoMetadataLayout.previewPaneInset,
+                          ),
+                        ),
+                        ...headers,
+                        SliverToBoxAdapter(child: details),
+                      ],
                     ),
                   ),
                   bottomBar,

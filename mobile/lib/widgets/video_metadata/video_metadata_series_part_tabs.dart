@@ -4,10 +4,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
+
+/// Says what the part tabs are for: every part posts as its own video.
+class VideoMetadataSeriesPartsHint extends StatelessWidget {
+  /// Creates the hint.
+  const VideoMetadataSeriesPartsHint({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      context.l10n.videoMetadataSeriesPartsHint,
+      style: VineTheme.bodyMediumFont(color: context.vineColors.secondaryText),
+    );
+  }
+}
 
 /// One tab per part of a 60s recording, above the form that edits the
 /// open part's title, caption and cover.
@@ -23,39 +38,23 @@ class VideoMetadataSeriesPartTabs extends StatelessWidget {
     final activeIndex = context.select(
       (VideoSeriesPartsCubit cubit) => cubit.state.activeIndex,
     );
-    return Column(
-      mainAxisSize: .min,
-      crossAxisAlignment: .stretch,
-      spacing: 12,
-      children: [
-        Padding(
-          padding: const .symmetric(horizontal: 16),
-          child: Text(
-            context.l10n.videoMetadataSeriesPartsHint,
-            style: VineTheme.bodyMediumFont(
-              color: context.vineColors.secondaryText,
+    return SingleChildScrollView(
+      scrollDirection: .horizontal,
+      padding: const .symmetric(horizontal: 16),
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final (index, window) in windows.indexed)
+            _PartTab(
+              number: index + 1,
+              count: windows.length,
+              window: window,
+              isSelected: index == activeIndex,
+              onTap: () =>
+                  context.read<VideoSeriesPartsCubit>().selectPart(index),
             ),
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: .horizontal,
-          padding: const .symmetric(horizontal: 16),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final (index, window) in windows.indexed)
-                _PartTab(
-                  number: index + 1,
-                  count: windows.length,
-                  window: window,
-                  isSelected: index == activeIndex,
-                  onTap: () =>
-                      context.read<VideoSeriesPartsCubit>().selectPart(index),
-                ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -132,18 +131,32 @@ class _PartTab extends StatelessWidget {
   }
 }
 
-/// The parts the rendered video posts as when it is a 60s recording, or
-/// none while it is rendering or when it posts as a single video.
+/// The parts a 60s recording posts as, or none when it posts as a single
+/// video.
+///
+/// While the video renders, the parts come from the length the clips will
+/// render to, so the creator can already write every part's title and
+/// caption. Once it is rendered, they come from the render itself.
 List<VideoSeriesPartWindow> videoSeriesPartWindowsOf(WidgetRef ref) {
   final postsAsSeries = ref.watch(
     clipManagerProvider.select((state) => state.postsAsSeries),
   );
+  if (!postsAsSeries) return const [];
   final cuts = ref.watch(
     clipManagerProvider.select((state) => state.seriesCuts),
   );
   final renderedDuration = ref.watch(
     videoEditorProvider.select((state) => state.finalRenderedClip?.duration),
   );
-  if (!postsAsSeries || renderedDuration == null) return const [];
-  return videoSeriesPartWindows(renderedDuration, cuts: cuts);
+  final Duration total =
+      renderedDuration ??
+      ref.watch(
+        clipManagerProvider.select(
+          (state) => TransitionTimelineMap.fromClips(
+            state.clips,
+            maxOutputDuration: state.maxOutputDuration,
+          ).loopPoint,
+        ),
+      );
+  return videoSeriesPartWindows(total, cuts: cuts);
 }
