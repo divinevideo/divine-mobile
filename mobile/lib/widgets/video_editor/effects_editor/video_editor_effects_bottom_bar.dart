@@ -275,7 +275,7 @@ double stutterTileShift(double loopValue) {
 }
 
 /// The handheld sway tile: the thumbnail sways as the effect sways the picture,
-/// three times as far, so a tile that small shows it; see
+/// twice as far, so a tile that small shows it; see
 /// [handheldSwayTileOf].
 ///
 /// With reduced motion it stands still, moved and rolled as at
@@ -339,7 +339,7 @@ class _HandheldSwayTileState extends State<HandheldSwayTile>
 const handheldSwayTileStill = 0.75;
 
 /// How many times as far as the effect the handheld sway tile sways.
-const _handheldSwayTileReach = 3.0;
+const _handheldSwayTileReach = 2.0;
 
 /// The sway the handheld sway tile sways with: the effect's at its default
 /// settings, over the tile's loop.

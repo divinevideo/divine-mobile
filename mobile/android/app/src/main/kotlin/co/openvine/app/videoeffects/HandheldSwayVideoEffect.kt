@@ -7,6 +7,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
 import kotlin.math.sin
 
 /**
@@ -93,10 +94,11 @@ void main() {
  * The circle's length is how many cells of noise the sway passes in one loop,
  * so it drifts as fast whatever the loop's length and comes back to where it
  * began at the loop's end. Each channel is centred on its average over the
- * loop, so the picture sways around where it stands, and [bound] holds the
- * furthest it goes. [speed] scales how fast it drifts and [roll] how far it
- * rolls, as shares of the default. A loop of zero or less lasts
- * [DEFAULT_LOOP_US].
+ * loop, so the picture sways around where it stands, and scaled so that its
+ * furthest point over the loop is its reach, so it sways as far on a short
+ * video as on a long one; [bound] holds that. [speed] scales how fast it
+ * drifts and [roll] how far it rolls, as shares of the default. A loop of zero
+ * or less lasts [DEFAULT_LOOP_US].
  */
 class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
 
@@ -106,10 +108,12 @@ class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
 
     private val mean = DoubleArray(3)
 
+    private val spread = DoubleArray(3)
+
     /**
      * The furthest the picture moves sideways and up or down, as shares of the
      * frame's shorter side, and rolls, in radians, over the loop at full
-     * intensity.
+     * intensity: the reaches, widened by [BOUND_MARGIN].
      */
     val bound = DoubleArray(3)
 
@@ -117,7 +121,8 @@ class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
         val samples = Array(BOUND_SAMPLES) { raw(it.toDouble() / BOUND_SAMPLES) }
         for (c in 0 until 3) mean[c] = samples.sumOf { it[c] } / BOUND_SAMPLES
         for (c in 0 until 3) {
-            bound[c] = BOUND_MARGIN * samples.maxOf { abs(it[c] - mean[c]) } * scales[c]
+            spread[c] = max(samples.maxOf { abs(it[c] - mean[c]) }, MINIMUM_SPREAD)
+            bound[c] = BOUND_MARGIN * scales[c]
         }
     }
 
@@ -128,7 +133,7 @@ class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
      */
     fun at(effectTimeUs: Long): DoubleArray {
         val raw = raw(effectTimeUs.toDouble() / loopUs)
-        return DoubleArray(3) { (raw[it] - mean[it]) * scales[it] }
+        return DoubleArray(3) { (raw[it] - mean[it]) / spread[it] * scales[it] }
     }
 
     /** The three channels [share] of the way through the loop, from -1 to 1. */
@@ -148,13 +153,13 @@ class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
 
     companion object {
         /**
-         * How far the picture moves at full intensity: sideways and up or
+         * The furthest the picture moves at full intensity: sideways and up or
          * down, as shares of the frame's shorter side, and the roll, in
-         * radians (1.5°).
+         * radians (2°).
          */
-        const val REACH_X = 0.025
-        const val REACH_Y = 0.02
-        const val ROLL_RADIANS = 1.5 * PI / 180
+        const val REACH_X = 0.03
+        const val REACH_Y = 0.025
+        const val ROLL_RADIANS = 2 * PI / 180
 
         /** Cells of noise the drift and the wobble pass each second at the default speed. */
         const val DRIFT_CELLS_PER_SECOND = 0.6
@@ -175,12 +180,18 @@ class HandheldSway(loopUs: Long, private val speed: Double, roll: Double) {
         )
 
         /**
-         * How many moments of the loop the average and [bound] are taken
-         * over, and how much [bound] is widened to cover the peaks between
-         * them.
+         * How many moments of the loop the average and the furthest point are
+         * taken over, and how much [bound] is widened to cover the peaks
+         * between them.
          */
         const val BOUND_SAMPLES = 256
         const val BOUND_MARGIN = 1.01
+
+        /**
+         * The least a channel is taken to move over the loop, so one that
+         * barely moves is not blown up from nothing.
+         */
+        const val MINIMUM_SPREAD = 1e-9
 
         /** The loop of a sway whose window is unknown: the longest video. */
         const val DEFAULT_LOOP_US = 6_300_000L

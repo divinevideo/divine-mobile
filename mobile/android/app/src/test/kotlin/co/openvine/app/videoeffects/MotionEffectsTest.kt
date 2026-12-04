@@ -16,18 +16,18 @@ class MotionEffectsTest {
         // Worked out independently of all three; the Swift and Dart tests pin
         // the same numbers, so the tile sways as the renderers do.
         assertArrayEquals(
-            doubleArrayOf(0.0006191863032146958, -0.005534550116741951, 0.013049735861933124),
+            doubleArrayOf(0.0015288649057218378, -0.01025036732397785, 0.019858391371625754),
             sway.at(1_234_567),
             1e-12,
         )
         assertArrayEquals(
-            doubleArrayOf(0.01227142105047359, 0.013633403177741211, 0.023167885210285653),
+            doubleArrayOf(0.0303, 0.02525, 0.035255650890285456),
             sway.bound,
             1e-12,
         )
         val other = HandheldSway(2_000_000, 1.5, 0.5)
         assertArrayEquals(
-            doubleArrayOf(-0.005122970468659467, 0.010450543329210018, 0.0036917765441301805),
+            doubleArrayOf(-0.014400219954924565, 0.024472138325193925, 0.010043468997558883),
             other.at(700_000),
             1e-12,
         )
@@ -62,6 +62,23 @@ class MotionEffectsTest {
     }
 
     @Test
+    fun handheldSwaySwaysAsFarOnAShortVideoAsOnALongOne() {
+        for (loopUs in longArrayOf(1_000_000, 2_300_000, 6_300_000)) {
+            for (speed in doubleArrayOf(0.25, 1.0)) {
+                val sway = HandheldSway(loopUs, speed, 1.0)
+                var x = 0.0
+                var roll = 0.0
+                for (t in 0L until loopUs step 5_000) {
+                    x = max(x, abs(sway.at(t)[0]))
+                    roll = max(roll, abs(sway.at(t)[2]))
+                }
+                assertTrue("$loopUs us at $speed", x > 0.97 * HandheldSway.REACH_X)
+                assertTrue("$loopUs us at $speed", roll > 0.97 * HandheldSway.ROLL_RADIANS)
+            }
+        }
+    }
+
+    @Test
     fun handheldSwaySwaysAroundWhereThePictureStands() {
         val sway = HandheldSway(6_300_000, 1.0, 1.0)
         val sum = DoubleArray(3)
@@ -84,7 +101,7 @@ class MotionEffectsTest {
         }
 
         assertTrue(fastestStep(2.0) > 1.5 * fastestStep(1.0))
-        assertTrue(fastestStep(0.25) < 0.5 * fastestStep(1.0))
+        assertTrue(fastestStep(0.25) < 0.75 * fastestStep(1.0))
     }
 
     @Test

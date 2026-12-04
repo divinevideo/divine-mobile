@@ -10,16 +10,16 @@ void main() {
         final sway = HandheldSway(loopSeconds: 6.3);
         final at = sway.at(1.234567);
 
-        expect(at.x, closeTo(0.0006191863032146958, 1e-12));
-        expect(at.y, closeTo(-0.005534550116741951, 1e-12));
-        expect(at.roll, closeTo(0.013049735861933124, 1e-12));
+        expect(at.x, closeTo(0.0015288649057218378, 1e-12));
+        expect(at.y, closeTo(-0.01025036732397785, 1e-12));
+        expect(at.roll, closeTo(0.019858391371625754, 1e-12));
 
         final other = HandheldSway(loopSeconds: 2, speed: 1.5, roll: 0.5);
         final otherAt = other.at(0.7);
 
-        expect(otherAt.x, closeTo(-0.005122970468659467, 1e-12));
-        expect(otherAt.y, closeTo(0.010450543329210018, 1e-12));
-        expect(otherAt.roll, closeTo(0.0036917765441301805, 1e-12));
+        expect(otherAt.x, closeTo(-0.014400219954924565, 1e-12));
+        expect(otherAt.y, closeTo(0.024472138325193925, 1e-12));
+        expect(otherAt.roll, closeTo(0.010043468997558883, 1e-12));
       });
 
       test('ends each loop where it began, and moves in between', () {
@@ -35,6 +35,29 @@ void main() {
             (sway.at(loopSeconds / 2).x - start.x).abs(),
             greaterThan(1e-4),
           );
+        }
+      });
+
+      test('sways as far on a short video as on a long one', () {
+        for (final loopSeconds in [1.0, 2.3, 6.3]) {
+          for (final speed in [0.25, 1.0]) {
+            final sway = HandheldSway(loopSeconds: loopSeconds, speed: speed);
+            var x = 0.0;
+            var roll = 0.0;
+            for (var ms = 0; ms < loopSeconds * 1000; ms += 5) {
+              final at = sway.at(ms / 1000);
+              if (at.x.abs() > x) x = at.x.abs();
+              if (at.roll.abs() > roll) roll = at.roll.abs();
+            }
+
+            final reason = '$loopSeconds s at speed $speed';
+            expect(x, greaterThan(0.97 * HandheldSway.reachX), reason: reason);
+            expect(
+              roll,
+              greaterThan(0.97 * HandheldSway.rollRadians),
+              reason: reason,
+            );
+          }
         }
       });
 
@@ -64,12 +87,12 @@ void main() {
     });
 
     group('bound', () {
-      test('is the furthest the sway goes, with a little room', () {
+      test('is how far the sway reaches, with a little room', () {
         final sway = HandheldSway(loopSeconds: 6.3);
 
-        expect(sway.bound.x, closeTo(0.01227142105047359, 1e-12));
-        expect(sway.bound.y, closeTo(0.013633403177741211, 1e-12));
-        expect(sway.bound.roll, closeTo(0.023167885210285653, 1e-12));
+        expect(sway.bound.x, closeTo(0.0303, 1e-12));
+        expect(sway.bound.y, closeTo(0.02525, 1e-12));
+        expect(sway.bound.roll, closeTo(0.035255650890285456, 1e-12));
       });
 
       test('holds every moment of the loop, and is not much wider', () {

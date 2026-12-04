@@ -3325,15 +3325,15 @@ final class ShaderVideoEffectTests: XCTestCase {
     // Worked out independently of all three; the Kotlin and Dart tests pin the
     // same numbers, so the tile sways as the renderers do.
     let sway = HandheldSway(loopUs: 6_300_000, speed: 1, roll: 1)
-    let expected: [Double] = [0.0006191863032146958, -0.005534550116741951, 0.013049735861933124]
-    let bound: [Double] = [0.01227142105047359, 0.013633403177741211, 0.023167885210285653]
+    let expected: [Double] = [0.0015288649057218378, -0.01025036732397785, 0.019858391371625754]
+    let bound: [Double] = [0.0303, 0.02525, 0.035255650890285456]
     for c in 0..<3 {
       XCTAssertEqual(sway.at(1_234_567)[c], expected[c], accuracy: 1e-12)
       XCTAssertEqual(sway.bound[c], bound[c], accuracy: 1e-12)
     }
     let other = HandheldSway(loopUs: 2_000_000, speed: 1.5, roll: 0.5)
     let otherExpected: [Double] = [
-      -0.005122970468659467, 0.010450543329210018, 0.0036917765441301805,
+      -0.014400219954924565, 0.024472138325193925, 0.010043468997558883,
     ]
     for c in 0..<3 {
       XCTAssertEqual(other.at(700_000)[c], otherExpected[c], accuracy: 1e-12)
@@ -3380,8 +3380,9 @@ final class ShaderVideoEffectTests: XCTestCase {
               "\(size), \(t) us, corner \(px), \(py)")
           }
         }
-        // Only just enough.
-        XCTAssertLessThan(handheldSwayZoom(size: size, bound: sway.bound), 1.12, "\(size)")
+        // Only just enough: 12.5% on a portrait video at the default roll.
+        XCTAssertLessThan(
+          handheldSwayZoom(size: size, bound: sway.bound), roll > 1 ? 1.2 : 1.13, "\(size)")
       }
     }
   }

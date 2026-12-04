@@ -876,7 +876,7 @@ void main() {
         loopSeconds: HandheldSwayTile.loop.inMicroseconds / 1e6,
       );
 
-      test("sways three times as far as the effect, through the effect's "
+      test("sways twice as far as the effect, through the effect's "
           'shader', () {
         final tile = handheldSwayTileOf(0.3);
         final at = sway.at(0.3 * sway.loopSeconds);
@@ -891,7 +891,7 @@ void main() {
             sway.bound.y,
             sway.bound.roll,
           ])
-            closeTo(3 * value, 1e-12),
+            closeTo(2 * value, 1e-12),
         ]);
       });
 

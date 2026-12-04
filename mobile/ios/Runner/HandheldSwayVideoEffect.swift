@@ -94,16 +94,18 @@ final class HandheldSwayVideoEffect: ShaderVideoEffect {
 /// The circle's length is how many cells of noise the sway passes in one loop,
 /// so it drifts as fast whatever the loop's length and comes back to where it
 /// began at the loop's end. Each channel is centred on its average over the
-/// loop, so the picture sways around where it stands, and ``bound`` holds the
-/// furthest it goes. `speed` scales how fast it drifts and `roll` how far it
-/// rolls, as shares of the default. A loop of zero or less lasts
-/// ``defaultLoopUs``.
+/// loop, so the picture sways around where it stands, and scaled so that its
+/// furthest point over the loop is its reach, so it sways as far on a short
+/// video as on a long one; ``bound`` holds that. `speed` scales how fast it
+/// drifts and `roll` how far it rolls, as shares of the default. A loop of zero
+/// or less lasts ``defaultLoopUs``.
 struct HandheldSway {
-  /// How far the picture moves at full intensity: sideways and up or down, as
-  /// shares of the frame's shorter side, and the roll, in radians (1.5°).
-  static let reachX = 0.025
-  static let reachY = 0.02
-  static let rollRadians = 1.5 * Double.pi / 180
+  /// The furthest the picture moves at full intensity: sideways and up or
+  /// down, as shares of the frame's shorter side, and the roll, in radians
+  /// (2°).
+  static let reachX = 0.03
+  static let reachY = 0.025
+  static let rollRadians = 2 * Double.pi / 180
 
   /// Cells of noise the drift and the wobble pass each second at the default
   /// speed, and the wobble's share of each channel.
@@ -119,10 +121,14 @@ struct HandheldSway {
     [174.5, 193.6, 172.4, 120.5],
   ]
 
-  /// How many moments of the loop the average and ``bound`` are taken over,
-  /// and how much ``bound`` is widened to cover the peaks between them.
+  /// How many moments of the loop the average and the furthest point are taken
+  /// over, and how much ``bound`` is widened to cover the peaks between them.
   static let boundSamples = 256
   static let boundMargin = 1.01
+
+  /// The least a channel is taken to move over the loop, so one that barely
+  /// moves is not blown up from nothing.
+  static let minimumSpread = 1e-9
 
   /// The loop of a sway whose window is unknown: the longest video.
   static let defaultLoopUs: Int64 = 6_300_000
@@ -131,10 +137,11 @@ struct HandheldSway {
   private let speed: Double
   private let scales: [Double]
   private let mean: [Double]
+  private let spread: [Double]
 
   /// The furthest the picture moves sideways and up or down, as shares of the
   /// frame's shorter side, and rolls, in radians, over the loop at full
-  /// intensity.
+  /// intensity: the reaches, widened by ``boundMargin``.
   let bound: [Double]
 
   init(loopUs: Int64, speed: Double, roll: Double) {
@@ -150,9 +157,10 @@ struct HandheldSway {
     self.speed = speed
     self.scales = scales
     self.mean = mean
-    bound = (0..<3).map { c in
-      Self.boundMargin * samples.reduce(0) { max($0, abs($1[c] - mean[c])) } * scales[c]
+    spread = (0..<3).map { c in
+      max(samples.reduce(0) { max($0, abs($1[c] - mean[c])) }, Self.minimumSpread)
     }
+    bound = scales.map { Self.boundMargin * $0 }
   }
 
   /// Where the picture stands `effectTimeUs` after the effect started, at full
@@ -161,7 +169,7 @@ struct HandheldSway {
   func at(_ effectTimeUs: Int64) -> [Double] {
     let raw = Self.raw(
       share: Double(effectTimeUs) / Double(loopUs), loopUs: loopUs, speed: speed)
-    return (0..<3).map { (raw[$0] - mean[$0]) * scales[$0] }
+    return (0..<3).map { (raw[$0] - mean[$0]) / spread[$0] * scales[$0] }
   }
 
   /// The three channels `share` of the way through the loop, from -1 to 1.
