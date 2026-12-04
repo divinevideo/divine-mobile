@@ -329,7 +329,8 @@ class _EpisodeRow extends StatelessWidget {
     final isWatched = slot.progress == SeriesEpisodeProgress.watched;
     final video = slot.video;
     return Semantics(
-      button: true,
+      // An episode that did not load takes no tap, so it is no button.
+      button: onTap != null,
       selected: isPlaying,
       label: switch (slot) {
         SeriesEpisodeSlot(video: null) => l10n.seriesStripEpisodeUnavailable(

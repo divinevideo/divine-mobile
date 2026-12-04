@@ -369,6 +369,14 @@ void main() {
           find.text(l10n.videoSeriesEpisodeBadgeSemanticLabel('3')),
           findsOneWidget,
         );
+        expect(
+          tester.getSemantics(row(l10n.seriesStripEpisodeUnavailable('3'))),
+          isSemantics(isButton: false, hasTapAction: false),
+        );
+        expect(
+          tester.getSemantics(row(l10n.seriesStripEpisodePlaying('2'))),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
         await tester.tap(row(l10n.seriesStripEpisodeUnavailable('3')));
         await tester.pumpAndSettle();
 
