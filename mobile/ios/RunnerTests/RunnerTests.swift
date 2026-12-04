@@ -5864,8 +5864,7 @@ final class ShaderVideoEffectTests: XCTestCase {
     let uy: Double = vy / r
     let ex: Double = ux > 0 ? (w - cx) / ux : (ux < 0 ? -cx / ux : 1e6)
     let ey: Double = uy > 0 ? (h - cy) / uy : (uy < 0 ? -cy / uy : 1e6)
-    let edge: Double = max(min(ex, ey), 1)
-    let rho: Double = r / edge
+    let rho: Double = r / max(min(ex, ey), 1)
     let slot: Double = 2 * Double.pi / lines
     let a: Double = atan2(vy, vx) + Double.pi
     let k0: Double = (a / slot).rounded(.down)
@@ -5894,8 +5893,7 @@ final class ShaderVideoEffectTests: XCTestCase {
       let hw: Double = 0.15 * lineWidth * slot * spread * max(rho - front, 0) / (1 - tip)
       var d: Double = a - (k + 0.5 + 0.7 * (hash1(k, seed) - 0.5)) * slot
       d -= 2 * Double.pi * (d / (2 * Double.pi) + 0.5).rounded(.down)
-      let drawn: Double = clamp((rho - front) * edge)
-      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5) * fade * drawn)
+      cover = max(cover, clamp(r * (hw - abs(d)) + 0.5) * fade)
     }
     return cover
   }
