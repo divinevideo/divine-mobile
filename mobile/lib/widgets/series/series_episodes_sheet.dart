@@ -501,16 +501,17 @@ class _RowThumb extends ConsumerWidget {
             .watch(communityContentLabelServiceProvider)
             .warnLabelsFor(video)
             .isNotEmpty;
-    final filterWarned =
+    ref.watch(contentFilterVersionProvider);
+    final filterRestricted =
         video != null &&
         ref
                 .watch(contentFilterServiceProvider)
-                .getPreferenceForLabels(video.contentWarningLabels) ==
-            ContentFilterPreference.warn;
+                .getPreferenceForLabels(video.contentWarningLabels) !=
+            ContentFilterPreference.show;
     final thumbnailUrl =
         hideThumbnail ||
             communityWarned ||
-            filterWarned ||
+            filterRestricted ||
             (video?.warnLabels.isNotEmpty ?? false)
         ? null
         : video?.thumbnailUrl;

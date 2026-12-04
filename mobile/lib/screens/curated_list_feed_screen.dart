@@ -853,6 +853,7 @@ class _ListBody extends ConsumerWidget {
       final communityLabels = communityWarningsEnabled
           ? ref.watch(communityContentLabelServiceProvider)
           : null;
+      ref.watch(contentFilterVersionProvider);
       final contentFilter = ref.watch(contentFilterServiceProvider);
       return ListVideoPlayerMode(
         videos: videos,
@@ -872,8 +873,8 @@ class _ListBody extends ConsumerWidget {
             video.warnLabels.isNotEmpty ||
             (communityLabels != null &&
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
-            contentFilter.getPreferenceForLabels(video.contentWarningLabels) ==
-                ContentFilterPreference.warn,
+            contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
+                ContentFilterPreference.show,
       );
     }
 
