@@ -59,18 +59,15 @@ DivineVideoDraft _seriesDraft({
 );
 
 const _windows = [
+  VideoSeriesPartWindow(start: Duration.zero, end: Duration(seconds: 6)),
   VideoSeriesPartWindow(
-    start: Duration.zero,
-    end: Duration(milliseconds: 6300),
-  ),
-  VideoSeriesPartWindow(
-    start: Duration(milliseconds: 6300),
-    end: Duration(milliseconds: 12600),
+    start: Duration(seconds: 6),
+    end: Duration(seconds: 12),
   ),
 ];
 
 SeriesPartVideo _video(String partId, {String? proof}) => (
-  clip: _clip(partId, const Duration(milliseconds: 6300)),
+  clip: _clip(partId, const Duration(seconds: 6)),
   proofManifestJson: proof,
 );
 
@@ -158,7 +155,8 @@ void main() {
 
       expect(part.title, 'The ridge');
       expect(part.description, 'Wind picks up');
-      expect(part.thumbnailTimestamp, const Duration(milliseconds: 2700));
+      // 9 s into the series is 3 s into part 2, which starts at 6 s.
+      expect(part.thumbnailTimestamp, const Duration(seconds: 3));
       expect(part.customThumbnailPath, isNull);
       expect(part.proofManifestJson, isNull);
     });
@@ -227,11 +225,11 @@ void main() {
         expect(cuts.map((cut) => cut.$1), [
           ..._windows,
           const VideoSeriesPartWindow(
-            start: Duration(milliseconds: 12600),
-            end: Duration(milliseconds: 18900),
+            start: Duration(seconds: 12),
+            end: Duration(seconds: 18),
           ),
           const VideoSeriesPartWindow(
-            start: Duration(milliseconds: 18900),
+            start: Duration(seconds: 18),
             end: Duration(seconds: 20),
           ),
         ]);
@@ -264,10 +262,10 @@ void main() {
           ),
           VideoSeriesPartWindow(
             start: Duration(seconds: 10),
-            end: Duration(milliseconds: 16300),
+            end: Duration(seconds: 16),
           ),
           VideoSeriesPartWindow(
-            start: Duration(milliseconds: 16300),
+            start: Duration(seconds: 16),
             end: Duration(seconds: 20),
           ),
         ]);
