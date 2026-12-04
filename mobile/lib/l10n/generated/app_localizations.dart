@@ -25156,6 +25156,24 @@ abstract class AppLocalizations {
   /// **'Cut between part {first} and part {second}'**
   String videoEditorSeriesCutSemanticLabel(String first, String second);
 
+  /// Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'60s Series'**
+  String get videoRecorderSixtySecondsMode;
+
+  /// Title of the sheet shown the first time the user opens the 60-second recording mode.
+  ///
+  /// In en, this message translates to:
+  /// **'A minute, in parts'**
+  String get videoRecorderSixtySecondsTitle;
+
+  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into parts of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.'**
+  String get videoRecorderSixtySecondsSubtitle;
+
   /// No description provided for @videoMetadataTagsPickerSearchHint.
   ///
   /// In en, this message translates to:

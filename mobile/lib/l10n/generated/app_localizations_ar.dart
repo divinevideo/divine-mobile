@@ -14903,6 +14903,16 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => 'سلسلة 60 ث';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'دقيقة واحدة على أجزاء';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى أجزاء تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'ابحث أو أضف وسوماً';
 
   @override

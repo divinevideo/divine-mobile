@@ -14551,6 +14551,16 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s ተከታታይ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'አንድ ደቂቃ፣ በክፍሎች';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'የDivine ቪዲዮዎች ቢበዛ 6.3 ሰከንድ ናቸው፣ ስለዚህ ደቂቃህ ተቆርጦ በቅደም ተከተል እንደ ተከታታይ በሚለጠፉ ክፍሎች ይከፈላል። ሌላ አቆራረጥ ትፈልጋለህ? በአርታዒው ውስጥ ቁርጦቹን አንቀሳቅስ ወይም ጨምር።';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'መለያዎችን ይፈልጉ ወይም ያክሉ';
 
   @override

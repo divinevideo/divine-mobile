@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "قص هنا",
   "videoEditorSeriesRemoveCut": "إزالة القص",
   "videoEditorSeriesCutSemanticLabel": "القص بين الجزء {first} والجزء {second}",
+  "videoRecorderSixtySecondsMode": "سلسلة 60 ث",
+  "videoRecorderSixtySecondsTitle": "دقيقة واحدة على أجزاء",
+  "videoRecorderSixtySecondsSubtitle": "مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى أجزاء تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.",
   "userPickerRemoveSelectionSemantics": "إزالة {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

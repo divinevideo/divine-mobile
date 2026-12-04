@@ -15178,6 +15178,16 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => 'Seria 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Minuta w częściach';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Filmy na Divine trwają maksymalnie 6,3 sekundy, więc Twoja minuta zostaje pocięta na części publikowane po kolei jako seria. Wolisz inne cięcia? Przesuń je lub dodaj w edytorze.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Szukaj lub dodaj tagi';
 
   @override

@@ -14905,6 +14905,16 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => 'Siri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Satu minit, dalam bahagian';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine paling lama 6.3 saat, jadi minit anda dipotong kepada bahagian yang disiarkan mengikut urutan sebagai satu siri. Mahu potongan lain? Alihkan atau tambah potongan dalam editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambah tag';
 
   @override

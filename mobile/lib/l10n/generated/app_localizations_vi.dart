@@ -14847,6 +14847,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => 'Loạt 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Một phút, chia thành phần';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine dài tối đa 6,3 giây, nên một phút của bạn được cắt thành các phần và đăng theo thứ tự thành một loạt. Muốn cắt khác? Hãy di chuyển hoặc thêm điểm cắt trong trình chỉnh sửa.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';
 
   @override

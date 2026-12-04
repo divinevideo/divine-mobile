@@ -14052,6 +14052,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60秒系列';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '一分钟，分段发布';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 视频最长 6.3 秒，所以你的一分钟会被剪成几个部分，按顺序作为系列发布。想换个剪法？在编辑器中移动或添加剪切点。';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '搜索或添加标签';
 
   @override

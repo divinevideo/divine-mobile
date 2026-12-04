@@ -12348,6 +12348,18 @@
       }
     }
   },
+  "videoRecorderSixtySecondsMode": "60s Series",
+  "@videoRecorderSixtySecondsMode": {
+    "description": "Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other."
+  },
+  "videoRecorderSixtySecondsTitle": "A minute, in parts",
+  "@videoRecorderSixtySecondsTitle": {
+    "description": "Title of the sheet shown the first time the user opens the 60-second recording mode."
+  },
+  "videoRecorderSixtySecondsSubtitle": "Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.",
+  "@videoRecorderSixtySecondsSubtitle": {
+    "description": "Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into parts of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor."
+  },
   "videoMetadataTagsPickerSearchHint": "Search or add tags",
   "videoMetadataTagsPickerEmptyHint": "Add tags to help people discover your video",
   "videoMetadataTagsPickerNoResults": "No matching tags",

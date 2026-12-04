@@ -14902,6 +14902,16 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s سیریز';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'ایک منٹ، حصوں میں';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine ویڈیوز زیادہ سے زیادہ 6.3 سیکنڈ کی ہوتی ہیں، اس لیے آپ کا منٹ حصوں میں کاٹا جاتا ہے جو ترتیب سے ایک سیریز کے طور پر پوسٹ ہوتے ہیں۔ مختلف کٹ چاہییں؟ ایڈیٹر میں کٹ کھسکائیں یا مزید شامل کریں۔';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'ٹیگز تلاش یا شامل کریں';
 
   @override

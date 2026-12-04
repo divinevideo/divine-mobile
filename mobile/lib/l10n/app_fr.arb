@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Couper ici",
   "videoEditorSeriesRemoveCut": "Supprimer la coupe",
   "videoEditorSeriesCutSemanticLabel": "Coupe entre la partie {first} et la partie {second}",
+  "videoRecorderSixtySecondsMode": "Série 60s",
+  "videoRecorderSixtySecondsTitle": "Une minute, en parties",
+  "videoRecorderSixtySecondsSubtitle": "Les vidéos Divine durent 6,3 secondes maximum, alors ta minute est coupée en parties publiées dans l’ordre comme une série. Envie d’autres coupes ? Déplace-les ou ajoutes-en dans l’éditeur.",
   "userPickerRemoveSelectionSemantics": "Retirer {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

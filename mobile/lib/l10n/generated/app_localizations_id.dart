@@ -14798,6 +14798,17 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => 'Seri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Satu menit, dalam beberapa bagian';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine berdurasi maksimal 6,3 detik, jadi menitmu dipotong menjadi bagian-bagian yang diposting berurutan sebagai seri. Mau potongan lain? Geser atau tambahkan potongan di editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';
 
   @override

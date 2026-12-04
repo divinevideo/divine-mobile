@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Tnij tutaj",
   "videoEditorSeriesRemoveCut": "Usuń cięcie",
   "videoEditorSeriesCutSemanticLabel": "Cięcie między częścią {first} a częścią {second}",
+  "videoRecorderSixtySecondsMode": "Seria 60s",
+  "videoRecorderSixtySecondsTitle": "Minuta w częściach",
+  "videoRecorderSixtySecondsSubtitle": "Filmy na Divine trwają maksymalnie 6,3 sekundy, więc Twoja minuta zostaje pocięta na części publikowane po kolei jako seria. Wolisz inne cięcia? Przesuń je lub dodaj w edytorze.",
   "userPickerRemoveSelectionSemantics": "Usuń {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

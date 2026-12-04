@@ -15026,6 +15026,16 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s поредица';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Една минута, на части';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на части, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'Търсене или добавяне на тагове';
 

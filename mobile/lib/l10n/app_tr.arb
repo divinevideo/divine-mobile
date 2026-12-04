@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Buradan kes",
   "videoEditorSeriesRemoveCut": "Kesimi kaldır",
   "videoEditorSeriesCutSemanticLabel": "{first}. ve {second}. bölüm arasındaki kesim",
+  "videoRecorderSixtySecondsMode": "60s Seri",
+  "videoRecorderSixtySecondsTitle": "Bir dakika, bölümler halinde",
+  "videoRecorderSixtySecondsSubtitle": "Divine videoları en fazla 6,3 saniye sürer, bu yüzden dakikan sırayla bir seri olarak paylaşılan bölümlere kesilir. Farklı kesimler mi istiyorsun? Düzenleyicide kesimleri taşı veya yenilerini ekle.",
   "userPickerRemoveSelectionSemantics": "{name} kaldır",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Taie aici",
   "videoEditorSeriesRemoveCut": "Elimină tăietura",
   "videoEditorSeriesCutSemanticLabel": "Tăietură între partea {first} și partea {second}",
+  "videoRecorderSixtySecondsMode": "Serie 60s",
+  "videoRecorderSixtySecondsTitle": "Un minut, în părți",
+  "videoRecorderSixtySecondsSubtitle": "Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în părți publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.",
   "userPickerRemoveSelectionSemantics": "Elimină {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

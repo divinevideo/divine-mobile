@@ -14216,6 +14216,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60秒シリーズ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1分をパートに分けて';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divineの動画は最長6.3秒なので、1分の動画はパートに分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'タグを検索または追加';
 
   @override

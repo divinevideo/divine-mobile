@@ -15020,6 +15020,17 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s Series';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Isang minuto, hinati sa mga bahagi';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Hanggang 6.3 segundo lang ang mga video sa Divine, kaya hinahati ang minuto mo sa mga bahaging ipo-post nang sunod-sunod bilang isang serye. Gusto mo ng ibang putol? Ilipat o magdagdag ng putol sa editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Maghanap o magdagdag ng tag';
 
   @override

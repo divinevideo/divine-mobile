@@ -14235,6 +14235,16 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60초 시리즈';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1분을 파트로 나눠서';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 영상은 최대 6.3초라서, 1분 영상은 파트로 잘려 시리즈로 순서대로 게시돼요. 다르게 자르고 싶다면 편집기에서 자르기를 옮기거나 추가해 보세요.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => '태그 검색 또는 추가';
 
   @override

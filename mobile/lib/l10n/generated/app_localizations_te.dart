@@ -15235,6 +15235,16 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s సిరీస్';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'ఒక నిమిషం, భాగాలుగా';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine వీడియోలు గరిష్టంగా 6.3 సెకన్లు, కాబట్టి మీ నిమిషం భాగాలుగా కత్తిరించబడి సిరీస్‌గా వరుసగా పోస్ట్ అవుతుంది. వేరే చోట కత్తిరించాలా? ఎడిటర్‌లో కట్‌లను జరపండి లేదా జోడించండి.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint =>
       'ట్యాగ్‌లను శోధించండి లేదా జోడించండి';
 

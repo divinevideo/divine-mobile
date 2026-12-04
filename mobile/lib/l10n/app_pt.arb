@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Cortar aqui",
   "videoEditorSeriesRemoveCut": "Remover corte",
   "videoEditorSeriesCutSemanticLabel": "Corte entre a parte {first} e a parte {second}",
+  "videoRecorderSixtySecondsMode": "Série 60s",
+  "videoRecorderSixtySecondsTitle": "Um minuto, em partes",
+  "videoRecorderSixtySecondsSubtitle": "Os vídeos do Divine duram até 6,3 segundos, então o seu minuto é cortado em partes publicadas em ordem como uma série. Quer outros cortes? Mova ou adicione cortes no editor.",
   "userPickerRemoveSelectionSemantics": "Remover {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

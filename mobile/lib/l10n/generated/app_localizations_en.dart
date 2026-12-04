@@ -14980,6 +14980,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s Series';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'A minute, in parts';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Search or add tags';
 
   @override

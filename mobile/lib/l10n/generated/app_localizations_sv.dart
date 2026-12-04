@@ -14910,6 +14910,16 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get videoRecorderSixtySecondsMode => '60s-serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'En minut, i delar';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-videor är högst 6,3 sekunder, så din minut klipps i delar som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.';
+
+  @override
   String get videoMetadataTagsPickerSearchHint => 'Sök eller lägg till taggar';
 
   @override

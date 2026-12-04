@@ -4236,6 +4236,9 @@
   "videoEditorSeriesAddCut": "여기서 자르기",
   "videoEditorSeriesRemoveCut": "자르기 삭제",
   "videoEditorSeriesCutSemanticLabel": "파트 {first}와 파트 {second} 사이 자르기",
+  "videoRecorderSixtySecondsMode": "60초 시리즈",
+  "videoRecorderSixtySecondsTitle": "1분을 파트로 나눠서",
+  "videoRecorderSixtySecondsSubtitle": "Divine 영상은 최대 6.3초라서, 1분 영상은 파트로 잘려 시리즈로 순서대로 게시돼요. 다르게 자르고 싶다면 편집기에서 자르기를 옮기거나 추가해 보세요.",
   "userPickerRemoveSelectionSemantics": "{name} 제거",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Hier knippen",
   "videoEditorSeriesRemoveCut": "Knip verwijderen",
   "videoEditorSeriesCutSemanticLabel": "Knip tussen deel {first} en deel {second}",
+  "videoRecorderSixtySecondsMode": "60s-serie",
+  "videoRecorderSixtySecondsTitle": "Een minuut, in delen",
+  "videoRecorderSixtySecondsSubtitle": "Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in delen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.",
   "userPickerRemoveSelectionSemantics": "{name} verwijderen",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

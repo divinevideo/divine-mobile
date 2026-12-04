@@ -4683,6 +4683,9 @@
   "videoEditorSeriesAddCut": "Klipp här",
   "videoEditorSeriesRemoveCut": "Ta bort klipp",
   "videoEditorSeriesCutSemanticLabel": "Klipp mellan del {first} och del {second}",
+  "videoRecorderSixtySecondsMode": "60s-serie",
+  "videoRecorderSixtySecondsTitle": "En minut, i delar",
+  "videoRecorderSixtySecondsSubtitle": "Divine-videor är högst 6,3 sekunder, så din minut klipps i delar som publiceras i ordning som en serie. Vill du klippa annorlunda? Flytta eller lägg till klipp i redigeraren.",
   "userPickerRemoveSelectionSemantics": "Ta bort {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {
