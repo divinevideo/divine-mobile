@@ -6,49 +6,48 @@ Duration _ms(int milliseconds) => Duration(milliseconds: milliseconds);
 
 void main() {
   group('videoSeriesPartWindows', () {
-    test('cuts a minute into 6.3 s parts and a shorter last part', () {
+    test('cuts a full minute into ten 6 s parts', () {
       final windows = videoSeriesPartWindows(const Duration(seconds: 60));
 
       expect(windows, hasLength(10));
       expect(
-        windows.first,
-        equals(VideoSeriesPartWindow(start: Duration.zero, end: _ms(6300))),
+        windows.map((w) => w.duration),
+        everyElement(VideoEditorConstants.seriesPartDuration),
       );
       expect(
         windows[1],
-        equals(VideoSeriesPartWindow(start: _ms(6300), end: _ms(12600))),
+        equals(VideoSeriesPartWindow(start: _ms(6000), end: _ms(12000))),
       );
-      expect(
-        windows.last,
-        equals(
-          VideoSeriesPartWindow(
-            start: _ms(56700),
-            end: const Duration(seconds: 60),
-          ),
-        ),
-      );
+      expect(windows.last.end, equals(const Duration(seconds: 60)));
     });
 
-    test('ends exactly on the last part when the length is a multiple', () {
-      final windows = videoSeriesPartWindows(_ms(12600));
+    test('gives the last part the rest, up to one post', () {
+      // A full take renders a little longer than the minute.
+      final windows = videoSeriesPartWindows(_ms(60110));
 
-      expect(windows.map((w) => w.duration), equals([_ms(6300), _ms(6300)]));
+      expect(windows, hasLength(10));
+      expect(windows.first.duration, equals(_ms(6000)));
+      expect(
+        windows.last,
+        equals(VideoSeriesPartWindow(start: _ms(54000), end: _ms(60110))),
+      );
     });
 
     test('shares a last sliver with the part before it', () {
-      // 33 ms past two parts, as a render that runs a frame long produces.
-      final windows = videoSeriesPartWindows(_ms(12633));
+      // 6.433 s left after the first part: too long for one post, and a
+      // 6 s cut would leave 433 ms.
+      final windows = videoSeriesPartWindows(_ms(12433));
 
       expect(
         windows.map((w) => w.duration),
-        equals([_ms(6300), _ms(3166), _ms(3167)]),
+        equals([_ms(6000), _ms(3216), _ms(3217)]),
       );
-      expect(windows.last.end, equals(_ms(12633)));
+      expect(windows.last.end, equals(_ms(12433)));
     });
 
     test('keeps a last part longer than the sliver limit on its own', () {
       final total =
-          _ms(12600) + VideoEditorConstants.seriesMinPartDuration + _ms(1);
+          _ms(12000) + VideoEditorConstants.seriesMinPartDuration + _ms(1);
 
       final windows = videoSeriesPartWindows(total);
 
@@ -86,12 +85,12 @@ void main() {
       );
     });
 
-    test('cuts a stretch longer than one post every 6.3 s', () {
-      final windows = videoSeriesPartWindows(_ms(20000), cuts: [_ms(2000)]);
+    test('cuts a stretch longer than one post every 6 s', () {
+      final windows = videoSeriesPartWindows(_ms(21000), cuts: [_ms(2000)]);
 
       expect(
         windows.map((w) => w.duration),
-        equals([_ms(2000), _ms(6300), _ms(6300), _ms(5400)]),
+        equals([_ms(2000), _ms(6000), _ms(6000), _ms(6000), _ms(1000)]),
       );
     });
 
@@ -133,7 +132,7 @@ void main() {
     test('lists the default cuts of a video', () {
       expect(
         videoSeriesCuts(_ms(15000)),
-        equals([_ms(6300), _ms(12600)]),
+        equals([_ms(6000), _ms(12000)]),
       );
     });
   });
