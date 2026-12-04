@@ -17,6 +17,7 @@ import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
+import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Builds the [SeriesShelfCubit] for [creatorPubkey], re-created when any of
@@ -194,27 +195,16 @@ class _SeeAllLink extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: onTap,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              onTap();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                label,
-                style: VineTheme.labelLargeFont(color: context.vineColors.link),
-              ),
+      child: SeriesTapTarget(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              label,
+              style: VineTheme.labelLargeFont(color: context.vineColors.link),
             ),
           ),
         ),
@@ -227,12 +217,58 @@ class _SeeAllLink extends StatelessWidget {
 /// back, updates how far the viewer got.
 ///
 /// Reads the nearest [SeriesShelfCubit].
-class SeriesShelfEntryCard extends ConsumerWidget {
+class SeriesShelfEntryCard extends ConsumerStatefulWidget {
   /// Creates a [SeriesShelfEntryCard].
   const SeriesShelfEntryCard({required this.entry, super.key});
 
   /// The series and how far the viewer got.
   final SeriesShelfSeries entry;
+
+  @override
+  ConsumerState<SeriesShelfEntryCard> createState() =>
+      _SeriesShelfEntryCardState();
+}
+
+class _SeriesShelfEntryCardState extends ConsumerState<SeriesShelfEntryCard> {
+  SeriesShelfSeries get entry => widget.entry;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fires now and again whenever the service is rebuilt, which it is once
+    // its repository becomes ready; a prefetch before then is a no-op.
+    ref.listenManual(
+      communityContentLabelServiceProvider,
+      (_, _) => _prefetchCommunityLabels(),
+      fireImmediately: true,
+    );
+  }
+
+  @override
+  void didUpdateWidget(SeriesShelfEntryCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The first episode arrives after the card, once the episodes are read.
+    if (oldWidget.entry.firstEpisode?.id != entry.firstEpisode?.id) {
+      _prefetchCommunityLabels();
+    }
+  }
+
+  /// Fetches the community warnings for the episode that covers the card, so
+  /// a warned cover is withheld. Idempotent inside the service.
+  void _prefetchCommunityLabels() {
+    final firstEpisode = entry.firstEpisode;
+    if (firstEpisode == null) return;
+    final enabled = ref.read(
+      isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+    );
+    if (!enabled) return;
+    runDetached(
+      ref.read(communityContentLabelServiceProvider).prefetch(firstEpisode),
+      'prefetch community content warnings for series cover',
+      logName: 'SeriesShelf',
+      category: LogCategory.ui,
+    );
+  }
 
   Future<void> _open(BuildContext context) async {
     final cubit = context.read<SeriesShelfCubit>();
@@ -249,7 +285,7 @@ class SeriesShelfEntryCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final format = NumberFormat.decimalPattern(l10n.localeName);
     final total = entry.episodeCount;
@@ -261,14 +297,6 @@ class SeriesShelfEntryCard extends ConsumerWidget {
     final communityLabels = communityWarningsEnabled
         ? ref.watch(communityContentLabelServiceProvider)
         : null;
-    if (firstEpisode != null && communityLabels != null) {
-      runDetached(
-        communityLabels.prefetch(firstEpisode),
-        'prefetch community content warnings for series cover',
-        logName: 'SeriesShelf',
-        category: LogCategory.ui,
-      );
-    }
     final communityWarned =
         firstEpisode != null &&
         communityLabels != null &&

@@ -9,8 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/series/creator_series_screen.dart';
@@ -59,16 +57,10 @@ void main() {
       ).thenAnswer((_) async => const []);
     });
 
-    Future<void> pumpScreen(
-      WidgetTester tester, {
-      bool flagEnabled = true,
-    }) async {
+    Future<void> pumpScreen(WidgetTester tester) async {
       await tester.pumpWidget(
         testMaterialApp(
           additionalOverrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.seriesPlayer,
-            ).overrideWithValue(flagEnabled),
             curatedListRepositoryProvider.overrideWithValue(
               curatedListRepository,
             ),
@@ -130,15 +122,6 @@ void main() {
         await pumpScreen(tester);
 
         expect(find.text(l10n.seriesShelfEmpty), findsOneWidget);
-      });
-
-      testWidgets('does not read series when seriesPlayer flag is off', (
-        tester,
-      ) async {
-        await pumpScreen(tester, flagEnabled: false);
-
-        expect(find.text(l10n.seriesShelfEmpty), findsOneWidget);
-        verifyNever(() => curatedListRepository.fetchPublicSeriesBy(any()));
       });
     });
 

@@ -4,6 +4,7 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/widgets/series/series_tap_target.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -65,77 +66,60 @@ class SeriesShelfCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.vineColors;
     final progress = this.progress;
-    final onTap = this.onTap;
     return Semantics(
       button: true,
       label: '$title, $meta',
       excludeSemantics: true,
       onTap: onTap,
-      child: FocusableActionDetector(
-        enabled: onTap != null,
-        mouseCursor: onTap != null
-            ? SystemMouseCursors.click
-            : MouseCursor.defer,
-        actions: onTap == null
-            ? null
-            : <Type, Action<Intent>>{
-                ActivateIntent: CallbackAction<ActivateIntent>(
-                  onInvoke: (_) {
-                    onTap();
-                    return null;
-                  },
-                ),
-              },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
-            children: [
-              AspectRatio(
-                aspectRatio: coverAspectRatio,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _Cover(
-                        imageUrl: imageUrl,
-                        firstEpisode: firstEpisode,
-                        hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
-                      ),
+      child: SeriesTapTarget(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8,
+          children: [
+            AspectRatio(
+              aspectRatio: coverAspectRatio,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _Cover(
+                      imageUrl: imageUrl,
+                      firstEpisode: firstEpisode,
+                      hideFirstEpisodeThumbnail: hideFirstEpisodeThumbnail,
+                    ),
+                    PositionedDirectional(
+                      start: 6,
+                      bottom: 10,
+                      child: _EpisodeCountBadge(label: episodeCountLabel),
+                    ),
+                    if (progress != null)
                       PositionedDirectional(
-                        start: 6,
-                        bottom: 10,
-                        child: _EpisodeCountBadge(label: episodeCountLabel),
+                        start: 0,
+                        end: 0,
+                        bottom: 0,
+                        child: _ProgressBar(filled: progress),
                       ),
-                      if (progress != null)
-                        PositionedDirectional(
-                          start: 0,
-                          end: 0,
-                          bottom: 0,
-                          child: _ProgressBar(filled: progress),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.titleSmallFont(color: colors.onSurface),
-              ),
-              Text(
-                meta,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
-              ),
-            ],
-          ),
+            ),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VineTheme.titleSmallFont(color: colors.onSurface),
+            ),
+            Text(
+              meta,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: VineTheme.bodySmallFont(color: colors.onSurfaceVariant),
+            ),
+          ],
         ),
       ),
     );

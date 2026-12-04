@@ -10,10 +10,13 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/series/series_shelf_card.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
@@ -26,6 +29,9 @@ class _MockCuratedListRepository extends Mock
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _MockSeenVideosService extends Mock implements SeenVideosService {}
+
+class _MockCommunityContentLabelService extends Mock
+    implements CommunityContentLabelService {}
 
 final String _creator = testPubkeyFromSeed(1);
 
@@ -83,7 +89,11 @@ void main() {
       () => curatedListRepository.fetchPublicSeriesBy(_creator),
     ).thenAnswer((_) async => series);
 
-    Future<void> pumpShelf(WidgetTester tester, {bool enabled = true}) async {
+    Future<void> pumpShelf(
+      WidgetTester tester, {
+      bool enabled = true,
+      CommunityContentLabelService? communityLabels,
+    }) async {
       await tester.pumpWidget(
         MockGoRouterProvider(
           goRouter: goRouter,
@@ -97,6 +107,14 @@ void main() {
               ),
               videosRepositoryProvider.overrideWithValue(videosRepository),
               seenVideosServiceProvider.overrideWithValue(seenVideos),
+              if (communityLabels != null) ...[
+                isFeatureEnabledProvider(
+                  FeatureFlag.communityContentWarnings,
+                ).overrideWithValue(true),
+                communityContentLabelServiceProvider.overrideWith(
+                  (_) => communityLabels,
+                ),
+              ],
             ],
             home: Scaffold(
               body: SingleChildScrollView(
@@ -230,6 +248,50 @@ void main() {
           ),
         ).called(1);
         expect(find.text(l10n.seriesShelfProgress('1', '3')), findsOneWidget);
+      });
+    });
+
+    group('community warnings', () {
+      late _MockCommunityContentLabelService communityLabels;
+
+      setUp(() {
+        communityLabels = _MockCommunityContentLabelService();
+        registerFallbackValue(_episode('fallback'));
+        when(() => communityLabels.prefetch(any())).thenAnswer((_) async {});
+        when(() => communityLabels.warnLabelsFor(any())).thenReturn({});
+        answerSeries([_series('story', 3)]);
+        when(
+          () =>
+              videosRepository.getVideosForList(any(), includeFeedShape: false),
+        ).thenAnswer((_) async => [_episode('story-1'), _episode('story-2')]);
+      });
+
+      testWidgets('fetches the cover episode once, however often the card '
+          'rebuilds', (tester) async {
+        await pumpShelf(tester, communityLabels: communityLabels);
+        await tester.pump();
+        await tester.pump();
+
+        final prefetched = verify(
+          () => communityLabels.prefetch(captureAny()),
+        ).captured;
+        expect(prefetched, hasLength(1));
+        expect((prefetched.single as VideoEvent).id, equals('story-1-event'));
+        // Not warned, so the episode covers the card.
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      });
+
+      testWidgets('withholds a cover the community warned about', (
+        tester,
+      ) async {
+        when(
+          () => communityLabels.warnLabelsFor(any()),
+        ).thenReturn({'nudity'});
+
+        await pumpShelf(tester, communityLabels: communityLabels);
+
+        expect(find.byType(SeriesShelfCard), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
     });
   });
