@@ -12,6 +12,7 @@ class ClipEditorState extends Equatable {
     this.clips = const [],
     this.maxOutputDuration = VideoEditorConstants.maxDuration,
     this.seriesCuts = const [],
+    this.seriesCutsRevision = 0,
     this.currentClipIndex = 0,
     this.splitPosition = Duration.zero,
     this.isEditing = false,
@@ -101,6 +102,10 @@ class ClipEditorState extends Equatable {
   /// the rendered video; empty cuts it every
   /// [VideoEditorConstants.maxDuration]. See `videoSeriesPartWindows`.
   final List<Duration> seriesCuts;
+
+  /// Goes up each time the user edits [seriesCuts], so the widget layer
+  /// writes the edit into the undo history, and only then.
+  final int seriesCutsRevision;
 
   /// Index of the currently active/selected clip (0-based).
   final int currentClipIndex;
@@ -570,6 +575,7 @@ class ClipEditorState extends Equatable {
     List<DivineVideoClip>? clips,
     Duration? maxOutputDuration,
     List<Duration>? seriesCuts,
+    int? seriesCutsRevision,
     int? currentClipIndex,
     Duration? splitPosition,
     bool? isEditing,
@@ -673,6 +679,7 @@ class ClipEditorState extends Equatable {
       clips: clips ?? this.clips,
       maxOutputDuration: maxOutputDuration ?? this.maxOutputDuration,
       seriesCuts: seriesCuts ?? this.seriesCuts,
+      seriesCutsRevision: seriesCutsRevision ?? this.seriesCutsRevision,
       currentClipIndex: currentClipIndex ?? this.currentClipIndex,
       splitPosition: splitPosition ?? this.splitPosition,
       isEditing: isEditing ?? this.isEditing,
@@ -826,6 +833,7 @@ class ClipEditorState extends Equatable {
     clips,
     maxOutputDuration,
     seriesCuts,
+    seriesCutsRevision,
     currentClipIndex,
     splitPosition,
     isEditing,
