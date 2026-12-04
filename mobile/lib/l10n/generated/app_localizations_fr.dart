@@ -1990,6 +1990,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoActionReport => 'Signaler la vidéo';
 
   @override
+  String get videoActionSave => 'Enregistrer la vidéo';
+
+  @override
   String get videoActionEditLabel => 'Modifier';
 
   @override

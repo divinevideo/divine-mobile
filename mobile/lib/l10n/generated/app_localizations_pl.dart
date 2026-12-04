@@ -2000,6 +2000,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoActionReport => 'Zgłoś wideo';
 
   @override
+  String get videoActionSave => 'Zapisz wideo';
+
+  @override
   String get videoActionEditLabel => 'Edytuj';
 
   @override

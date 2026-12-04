@@ -1813,6 +1813,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoActionReport => '举报视频';
 
   @override
+  String get videoActionSave => '保存视频';
+
+  @override
   String get videoActionEditLabel => '编辑';
 
   @override

@@ -1243,6 +1243,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "వీడియోను నివేదించండి",
+  "videoActionSave": "వీడియోను సేవ్ చేయండి",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },

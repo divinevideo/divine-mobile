@@ -1051,6 +1051,7 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
           labelWhenZero: context.l10n.videoActionShareLabel,
           onPressed: onInteracted,
         ),
+        SaveActionButton.preview(onInteracted: onInteracted),
         VideoActionButton(
           icon: DivineIconName.flag,
           semanticIdentifier: 'report_button',
@@ -1123,6 +1124,10 @@ class VideoOverlayActionColumn extends ConsumerWidget {
             onInteracted: onInteracted,
           ),
           ShareActionButton(video: video, onInteracted: onInteracted),
+          if (isPreviewMode)
+            SaveActionButton.preview(onInteracted: onInteracted)
+          else
+            SaveActionButton(video: video, onInteracted: onInteracted),
           if (!isOwnVideo) ...[
             ReportActionButton(video: video, onInteracted: onInteracted),
             // Gate the slot itself so a build that cannot offer the action

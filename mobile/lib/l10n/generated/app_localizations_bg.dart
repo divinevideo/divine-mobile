@@ -1979,6 +1979,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoActionReport => 'Подай сигнал за видеото';
 
   @override
+  String get videoActionSave => 'Запази видеото';
+
+  @override
   String get videoActionEditLabel => 'Редактирай';
 
   @override
