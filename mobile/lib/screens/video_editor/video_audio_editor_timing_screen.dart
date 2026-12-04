@@ -1026,6 +1026,11 @@ class _AudioWaveformSelector extends StatelessWidget {
                             pixelsPerSecond: pixelsPerSecond,
                             loopLeft: selectionLeft,
                             loopRight: selectionLeft + effectiveSelectionWidth,
+                            outsideColor: context
+                                .vineColors
+                                .accentChipYellow
+                                .onContainer
+                                .withValues(alpha: 0.4),
                           ),
                         ),
                       ),
@@ -1163,6 +1168,7 @@ class _BeatTicksPainter extends CustomPainter {
     required this.pixelsPerSecond,
     required this.loopLeft,
     required this.loopRight,
+    required this.outsideColor,
   });
 
   /// Where the beats fall in the sound, in order.
@@ -1177,6 +1183,10 @@ class _BeatTicksPainter extends CustomPainter {
   /// Where the loop starts and ends on the strip, in pixels.
   final double loopLeft;
   final double loopRight;
+
+  /// The faint marks' color. They stand on the page's background, which
+  /// changes with the appearance; the bright ones stand on the selection.
+  final Color outsideColor;
 
   /// The selection's border, which the marks stand on.
   static const _border = 4.0;
@@ -1200,7 +1210,7 @@ class _BeatTicksPainter extends CustomPainter {
       ..color = VineTheme.accentYellow
       ..strokeWidth = 2;
     final outside = Paint()
-      ..color = VineTheme.accentYellow.withValues(alpha: 0.4)
+      ..color = outsideColor
       ..strokeWidth = 2;
     final bottom = size.height - _border;
     final from = _firstAtOrAfter(startSecs - loopLeft / pixelsPerSecond);
@@ -1238,7 +1248,8 @@ class _BeatTicksPainter extends CustomPainter {
       startSecs != oldDelegate.startSecs ||
       pixelsPerSecond != oldDelegate.pixelsPerSecond ||
       loopLeft != oldDelegate.loopLeft ||
-      loopRight != oldDelegate.loopRight;
+      loopRight != oldDelegate.loopRight ||
+      outsideColor != oldDelegate.outsideColor;
 }
 
 /// The "Snap to beat" switch, with the loop's length or how reading the
