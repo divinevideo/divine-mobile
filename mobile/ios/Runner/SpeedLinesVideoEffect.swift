@@ -74,9 +74,15 @@ final class SpeedLinesVideoEffect: ShaderVideoEffect {
     let shows = beatsUs == nil || (0...SpeedLines.lastBurstSeconds).contains(burst[0])
     let strength = intensity * fade.at(effectTimeUs)
     guard shows, strength > 0 else { return nil }
-    return [strength, lines, width, reach] + center
-      + SpeedLines.clock(effectTimeUs: effectTimeUs, loopUs: loopUs, speed: speed)
-      + color + [0] + burst
+    // Appended step by step: one long `+` chain of array literals times out
+    // the release type checker on macOS.
+    var values: [Double] = [strength, lines, width, reach]
+    values += center
+    values += SpeedLines.clock(effectTimeUs: effectTimeUs, loopUs: loopUs, speed: speed)
+    values += color
+    values.append(0)
+    values += burst
+    return values
   }
 
   static let function = "divineSpeedLines"
