@@ -9733,6 +9733,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'የማሽከርከር ብዥታ';
 
   @override
+  String get videoEditorEffectHandheldSway => 'የእጅ ካሜራ መወዛወዝ';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'የፍጥነት መስመሮች';
+
+  @override
   String get videoEditorEffectShockwave => 'የግፊት ሞገድ';
 
   @override
@@ -10305,6 +10311,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'ተጨማሪ ኢሞጂዎች';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'ማዘንበል';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';

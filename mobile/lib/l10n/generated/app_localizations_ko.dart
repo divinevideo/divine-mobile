@@ -9500,6 +9500,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSpinBlur => '스핀 블러';
 
   @override
+  String get videoEditorEffectHandheldSway => '핸드헬드 카메라';
+
+  @override
+  String get videoEditorEffectSpeedLines => '집중선';
+
+  @override
   String get videoEditorEffectShockwave => '충격파';
 
   @override
@@ -10072,6 +10078,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => '이모지 더 보기';
+
+  @override
+  String get videoEditorEffectSettingRoll => '기울기';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';

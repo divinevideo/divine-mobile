@@ -90,6 +90,48 @@ void main() {
       });
     });
 
+    test('starts the handheld sway at its default roll and speed, and the '
+        'speed lines white, from the middle, at their default look', () {
+      expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {
+        EffectSettingKeys.roll: 1,
+        EffectSettingKeys.speed: 1,
+      });
+      expect(effectSettingValuesOf(EditorEffectType.speedLines, const {}), {
+        EffectSettingKeys.color: 0xFFFFFFFF,
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+        EffectSettingKeys.count: 48,
+        EffectSettingKeys.width: 1,
+        EffectSettingKeys.reach: 0.55,
+        EffectSettingKeys.speed: 1,
+      });
+    });
+
+    test('keeps the speed lines between 16 and 96, whole', () {
+      final count =
+          effectSettingOf(EditorEffectType.speedLines, EffectSettingKeys.count)!
+              as EffectSliderSetting;
+
+      expect(count.read(3), 16);
+      expect(count.read(1000), 96);
+      expect(count.read(52.4), 52);
+    });
+
+    test("shows the speed lines' speed only while they play all the time, as "
+        'the beat sets when they rush in', () {
+      final speed = effectSettingOf(
+        EditorEffectType.speedLines,
+        EffectSettingKeys.speed,
+      )!;
+      final values = effectSettingValuesOf(
+        EditorEffectType.speedLines,
+        const {},
+      );
+
+      expect(speed.isShown(values, onBeat: false), isTrue);
+      expect(speed.isShown(values, onBeat: true), isFalse);
+    });
+
     test('starts the drops at their default look', () {
       expect(
         effectSettingValuesOf(EditorEffectType.drops, const {}),

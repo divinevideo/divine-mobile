@@ -18,7 +18,9 @@ abstract final class EffectSettingKeys {
   static const centerY = 'centerY';
 
   /// How far a hit spreads: at 1 a ring passes the farthest corner, and a
-  /// subwoofer's cone is half the shorter side wide.
+  /// subwoofer's cone is half the shorter side wide. For the speed lines, how
+  /// far in from the edge the longest of them reach, as a share of the way to
+  /// their centre.
   static const reach = 'reach';
 
   /// How hard a hit rattles the picture, how far it punches in and how far
@@ -141,6 +143,9 @@ abstract final class EffectSettingKeys {
 
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
+
+  /// How far the handheld sway rolls the picture, as a share of the default.
+  static const roll = 'roll';
 }
 
 /// The settings of [type] beyond its intensity, in the order they show; empty
@@ -170,6 +175,8 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       heatHazeVideoEffectId => _heatHazeSettings,
       shatteredGlassVideoEffectId => _shatteredGlassSettings,
       zoomBlurVideoEffectId || spinBlurVideoEffectId => _centerSettings,
+      handheldSwayVideoEffectId => _handheldSwaySettings,
+      speedLinesVideoEffectId => _speedLinesSettings,
       lightLeakVideoEffectId => _lightLeakSettings,
       lightRaysVideoEffectId => _lightRaysSettings,
       anamorphicVideoEffectId => _anamorphicSettings,
@@ -553,6 +560,78 @@ const _smokeBurstSettings = <EffectSetting>[
 ];
 
 const _centerSettings = <EffectSetting>[_centerX, _centerY];
+
+/// How far the handheld sway rolls the picture, from not at all to twice as
+/// far, and how fast it drifts, from a quarter to twice its pace.
+const _handheldSwaySettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.roll,
+    label: EffectSettingLabel.roll,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    min: 0.25,
+    max: 2,
+  ),
+];
+
+/// The speed lines' colour, white by default, where they point, how many
+/// there are (16 to 96, in steps of 8), how thick they are (40% to 150% of
+/// the default) and how far in the longest reach, from a fifth to nine tenths
+/// of the way from the edge to their centre; off the beat also how fast they
+/// rush in. At their thickest and longest they still cover under a quarter of
+/// the picture, so they do not flash.
+const _speedLinesSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFFFFF,
+  ),
+  _centerX,
+  _centerY,
+  EffectSliderSetting(
+    key: EffectSettingKeys.count,
+    label: EffectSettingLabel.count,
+    group: EffectSettingGroup.look,
+    defaultValue: 48,
+    min: 16,
+    max: 96,
+    divisions: 10,
+    unit: EffectSliderUnit.count,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.width,
+    label: EffectSettingLabel.width,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.4,
+    max: 1.5,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.reach,
+    label: EffectSettingLabel.reach,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.55,
+    min: 0.2,
+    max: 0.9,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.speed,
+    label: EffectSettingLabel.speed,
+    group: EffectSettingGroup.motion,
+    defaultValue: 1,
+    min: 0.25,
+    max: 2,
+    shownWhen: _whenNotOnBeat,
+  ),
+];
 
 const _fisheyeSettings = <EffectSetting>[
   _centerX,

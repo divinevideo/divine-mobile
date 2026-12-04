@@ -86,6 +86,7 @@ enum EffectSettingLabel {
   softness,
   shape,
   emoji,
+  roll,
 
   /// The adjustments of a colour filter.
   brightness,

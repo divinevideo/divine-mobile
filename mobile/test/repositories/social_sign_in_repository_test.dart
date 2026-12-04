@@ -324,7 +324,7 @@ void main() {
 
         final result = await repository.confirmMailboxCode(
           challenge,
-          ' 0123456789abcdef ',
+          ' 482913 ',
           ensureCurrent: () {},
         );
 
@@ -338,7 +338,7 @@ void main() {
             rawNonce: 'raw-nonce',
             authorizationCode: 'apple-code',
             mailboxProof: true,
-            mailboxCode: '0123456789abcdef',
+            mailboxCode: '482913',
             verifier: 'pkce-verifier',
           ),
         ).called(1);
@@ -360,7 +360,7 @@ void main() {
         await expectLater(
           repository.confirmMailboxCode(
             challenge,
-            'ffffffffffffffff',
+            '000000',
             ensureCurrent: () {},
           ),
           throwsA(
@@ -381,7 +381,7 @@ void main() {
         await expectLater(
           repository.confirmMailboxCode(
             challenge,
-            '0123456789abcdef',
+            '482913',
             ensureCurrent: () => throw const _Retired(),
           ),
           throwsA(isA<_Retired>()),

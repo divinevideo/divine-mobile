@@ -9912,6 +9912,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Mờ xoay';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Máy quay cầm tay';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Đường tốc độ';
+
+  @override
   String get videoEditorEffectShockwave => 'Sóng xung kích';
 
   @override
@@ -10487,6 +10493,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Thêm emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Độ nghiêng';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';

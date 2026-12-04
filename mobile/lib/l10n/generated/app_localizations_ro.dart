@@ -10180,6 +10180,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'Estompare rotativă';
 
   @override
+  String get videoEditorEffectHandheldSway => 'Cameră din mână';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Linii de viteză';
+
+  @override
   String get videoEditorEffectShockwave => 'Undă de șoc';
 
   @override
@@ -10757,6 +10763,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Mai multe emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Înclinare';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';

@@ -9960,6 +9960,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSpinBlur => 'اسپن بلر';
 
   @override
+  String get videoEditorEffectHandheldSway => 'ہینڈہیلڈ کیمرا';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'رفتار کی لکیریں';
+
+  @override
   String get videoEditorEffectShockwave => 'جھٹکے کی لہر';
 
   @override
@@ -10537,6 +10543,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'مزید ایموجی';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'جھکاؤ';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';

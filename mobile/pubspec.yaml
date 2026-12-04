@@ -604,6 +604,7 @@ flutter:
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/handheld.frag
+    - shaders/handheld_sway.frag
     - shaders/heat_haze.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
@@ -628,6 +629,7 @@ flutter:
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/shattered_glass.frag
+    - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag

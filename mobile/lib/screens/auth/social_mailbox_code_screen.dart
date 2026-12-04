@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/social_sign_in/social_sign_in_cubit.dart';
@@ -42,6 +43,9 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     super.dispose();
   }
 
+  bool get _isComplete =>
+      SocialSignInCubit.isMailboxCodeShaped(_controller.text);
+
   void _submit() =>
       context.read<SocialSignInCubit>().submitMailboxCode(_controller.text);
 
@@ -51,6 +55,7 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
     final state = context.watch<SocialSignInCubit>().state;
     final isConfirming =
         state.status == SocialSignInStatus.confirmingMailboxCode;
+    final isComplete = _isComplete;
 
     return MultiBlocListener(
       listeners: [
@@ -120,16 +125,24 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
                             controller: _controller,
                             label: l10n.authSocialMailboxCodeLabel,
                             enabled: !isConfirming,
-                            // Hex letters and digits: no autocorrect, no
-                            // capital letters, no suggestion bar.
-                            keyboardType: TextInputType.visiblePassword,
+                            keyboardType: TextInputType.number,
                             textInputAction: TextInputAction.done,
                             autocorrect: false,
                             autofillHints: const [AutofillHints.oneTimeCode],
+                            // A pasted "482 913" loses only its spacing. Any
+                            // other stray character stays visible, so a
+                            // mangled paste is never silently rewritten into
+                            // six digits that cost a sign-in attempt.
+                            inputFormatters: [
+                              FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                            ],
+                            onChanged: (_) => setState(() {}),
                             errorText: state.mailboxCodeRejected
                                 ? l10n.authSocialMailboxCodeInvalid
                                 : null,
-                            onSubmitted: (_) => _submit(),
+                            onSubmitted: (_) {
+                              if (_isComplete) _submit();
+                            },
                           ),
                         ],
                       ),
@@ -140,7 +153,7 @@ class _SocialMailboxCodeScreenState extends State<SocialMailboxCodeScreen> {
                     label: l10n.authSocialMailboxCodeSubmit,
                     expanded: true,
                     isLoading: isConfirming,
-                    onPressed: _submit,
+                    onPressed: isComplete ? _submit : null,
                   ),
                   const SizedBox(height: 16),
                 ],

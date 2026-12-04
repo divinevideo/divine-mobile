@@ -31,6 +31,8 @@
 		C6EE28CDADF84677B9B0832C /* FlutedGlassVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77358128B37775028E0C5A8D /* FlutedGlassVideoEffect.swift */; };
 		B9D6B217AA921D0528602017 /* TunnelVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75DF6B7F5C9617F4CB9CD876 /* TunnelVideoEffect.swift */; };
 		495DC4052CF32D6F0303EE62 /* HeatHazeVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71BE1D3B3AFB855859C02536 /* HeatHazeVideoEffect.swift */; };
+		86C42D77A8DD60AFE529A0B2 /* SpeedLinesVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */; };
+		7D271CED97391C4DB056CE2B /* HandheldSwayVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */; };
 		58F680AA7AF70BD6E4BC7586 /* ShatteredGlassVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */; };
 		E643D7ED41609CAECBDE60D9 /* LightRaysVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */; };
 		8FCB8EEF354AACD2B31528B4 /* AnamorphicVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */; };
@@ -201,6 +203,8 @@
 		77358128B37775028E0C5A8D /* FlutedGlassVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = FlutedGlassVideoEffect.swift; sourceTree = "<group>"; };
 		75DF6B7F5C9617F4CB9CD876 /* TunnelVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TunnelVideoEffect.swift; sourceTree = "<group>"; };
 		71BE1D3B3AFB855859C02536 /* HeatHazeVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HeatHazeVideoEffect.swift; sourceTree = "<group>"; };
+		00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SpeedLinesVideoEffect.swift; sourceTree = "<group>"; };
+		34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = HandheldSwayVideoEffect.swift; sourceTree = "<group>"; };
 		92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ShatteredGlassVideoEffect.swift; sourceTree = "<group>"; };
 		98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LightRaysVideoEffect.swift; sourceTree = "<group>"; };
 		90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AnamorphicVideoEffect.swift; sourceTree = "<group>"; };
@@ -515,6 +519,8 @@
 				77358128B37775028E0C5A8D /* FlutedGlassVideoEffect.swift */,
 				75DF6B7F5C9617F4CB9CD876 /* TunnelVideoEffect.swift */,
 				71BE1D3B3AFB855859C02536 /* HeatHazeVideoEffect.swift */,
+				00A8359CBCA16E8EA30E55DD /* SpeedLinesVideoEffect.swift */,
+				34EEF6AA056A7B22A5FC3D49 /* HandheldSwayVideoEffect.swift */,
 				92C0A938552CDC5A9CD1BC13 /* ShatteredGlassVideoEffect.swift */,
 				98DCCD1B4FE91217318DA362 /* LightRaysVideoEffect.swift */,
 				90591D699B2A7411E10B64AF /* AnamorphicVideoEffect.swift */,
@@ -1061,6 +1067,8 @@
 				C6EE28CDADF84677B9B0832C /* FlutedGlassVideoEffect.swift in Sources */,
 				B9D6B217AA921D0528602017 /* TunnelVideoEffect.swift in Sources */,
 				495DC4052CF32D6F0303EE62 /* HeatHazeVideoEffect.swift in Sources */,
+				86C42D77A8DD60AFE529A0B2 /* SpeedLinesVideoEffect.swift in Sources */,
+				7D271CED97391C4DB056CE2B /* HandheldSwayVideoEffect.swift in Sources */,
 				58F680AA7AF70BD6E4BC7586 /* ShatteredGlassVideoEffect.swift in Sources */,
 				E643D7ED41609CAECBDE60D9 /* LightRaysVideoEffect.swift in Sources */,
 				8FCB8EEF354AACD2B31528B4 /* AnamorphicVideoEffect.swift in Sources */,

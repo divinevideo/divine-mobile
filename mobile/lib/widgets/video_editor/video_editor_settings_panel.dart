@@ -285,6 +285,7 @@ String effectSettingLabel(
   EffectSettingLabel.softness => l10n.videoEditorEffectSettingSoftness,
   EffectSettingLabel.shape => l10n.videoEditorEffectSettingShape,
   EffectSettingLabel.emoji => l10n.videoEditorEffectSettingEmoji,
+  EffectSettingLabel.roll => l10n.videoEditorEffectSettingRoll,
   EffectSettingLabel.brightness => l10n.videoEditorTuneBrightness,
   EffectSettingLabel.contrast => l10n.videoEditorTuneContrast,
   EffectSettingLabel.saturation => l10n.videoEditorTuneSaturation,
