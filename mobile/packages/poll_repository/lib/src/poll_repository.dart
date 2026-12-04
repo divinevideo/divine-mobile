@@ -44,6 +44,10 @@ class PollVoteException implements Exception {
 /// what arrived, so a large poll can count low. A vote the viewer cast here
 /// counts as theirs before the relays return it, which can take minutes; see
 /// [castVoteKept].
+///
+/// The relays are read hedged ([NostrClient.queryEventsHedged]): a read the
+/// shared connections have not answered in time is asked over new ones too,
+/// so the reads a profile's feed opens with do not hold the poll up.
 class PollRepository {
   /// Creates the repository, reading and publishing through [nostrClient],
   /// signing votes with [signEvent] and telling the viewer's own vote by
@@ -111,7 +115,7 @@ class PollRepository {
     }
 
     final serverTally = _fetchServerTally(client, pollId);
-    final fromRelays = await _nostrClient.queryEvents([
+    final fromRelays = await _readRelays(pollId, authorPubkey, [
       Filter(ids: [pollId], kinds: [Poll.eventKind]),
       if (viewerPubkey != null)
         Filter(kinds: [Poll.voteKind], e: [pollId], authors: [viewerPubkey]),
@@ -183,7 +187,7 @@ class PollRepository {
     // A vote read twice, or also cast here, counts once: each pubkey's latest.
     final events = [
       ...known,
-      ...await _nostrClient.queryEvents([
+      ...await _readRelays(pollId, authorPubkey, [
         Filter(ids: [pollId], kinds: [Poll.eventKind]),
         Filter(kinds: [Poll.voteKind], e: [pollId], limit: maxVotesRead),
         // The viewer's own vote may be older than every vote read above.
@@ -199,6 +203,21 @@ class PollRepository {
       poll: poll,
       results: PollResults.tally(poll, events, viewerPubkey: viewerPubkey),
     );
+  }
+
+  /// What the relays hold for [filters]. A read that holds the poll [pollId]
+  /// by [authorPubkey] counts as answered, and what arrived counts even when
+  /// no read was answered.
+  Future<List<Event>> _readRelays(
+    String pollId,
+    String authorPubkey,
+    List<Filter> filters,
+  ) async {
+    final read = await _nostrClient.queryEventsHedged(
+      filters,
+      isAnswer: (event) => event.id == pollId && event.pubkey == authorPubkey,
+    );
+    return read.events;
   }
 
   static String _voteKey(String? viewerPubkey, String pollId) =>
