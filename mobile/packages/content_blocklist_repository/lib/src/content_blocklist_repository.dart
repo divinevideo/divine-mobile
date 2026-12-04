@@ -526,11 +526,12 @@ class ContentBlocklistRepository {
     }
   }
 
-  /// Deletes the list [_retiredSeveredFollowersPrefsKey] names for [pubkey],
-  /// and its un-namespaced copy from before per-account keys.
+  /// Deletes [pubkey]'s copy of the retired [_retiredSeveredFollowersPrefsKey]
+  /// list, and the un-namespaced copy from before per-account keys, whichever
+  /// account wrote it.
   ///
-  /// Failures are logged and swallowed: nothing reads the value any more, so
-  /// a copy left behind changes no behaviour.
+  /// Failures are logged and swallowed: nothing consults the value any more,
+  /// so a copy left behind changes no behaviour.
   Future<void> _dropRetiredSeveredFollowers(String pubkey) async {
     final prefs = _prefs;
     if (prefs == null) return;
