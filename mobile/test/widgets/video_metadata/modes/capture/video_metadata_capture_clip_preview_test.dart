@@ -1,19 +1,24 @@
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart' show AspectRatio;
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide AspectRatio;
 import 'package:models/models.dart' as models;
+import 'package:openvine/blocs/video_series_parts/video_series_parts_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
+import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_preview_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -124,6 +129,122 @@ void main() {
       // Processing overlay should be present
       expect(find.byType(VideoEditorProcessingOverlay), findsOneWidget);
     });
+
+    testWidgets(
+      'shows a placeholder for a later part of a 60s recording until it is '
+      'rendered',
+      (tester) async {
+        final framesRead = <Duration>[];
+        final parts = VideoSeriesPartsCubit(
+          readFrame: (_, timestamp) async {
+            framesRead.add(timestamp);
+            return null;
+          },
+        )..selectPart(1);
+        addTearDown(parts.close);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              // 10 s posts as two parts.
+              clipManagerProvider.overrideWith(
+                () => _MockClipManagerNotifier(
+                  [testClip],
+                  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                ),
+              ),
+              videoEditorProvider.overrideWith(
+                () => _MockVideoEditorNotifier(VideoEditorProviderState()),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: BlocProvider.value(
+                  value: parts,
+                  child: const VideoMetadataCaptureClipPreview(),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIcon &&
+                widget.icon == DivineIconName.playCircle,
+          ),
+          findsOneWidget,
+        );
+        // Neither the first clip's thumbnail nor a frame of the clips.
+        expect(find.byType(VideoMetadataCapturePreviewThumbnail), findsNothing);
+        expect(framesRead, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'reads the cover of every later part of a 60s recording once it is '
+      'rendered',
+      (tester) async {
+        final framesRead = <(String, Duration)>[];
+        final parts = VideoSeriesPartsCubit(
+          readFrame: (path, timestamp) async {
+            framesRead.add((path, timestamp));
+            return null;
+          },
+        );
+        addTearDown(parts.close);
+        final render = DivineVideoClip(
+          id: 'render',
+          video: EditorVideo.file('render.mp4'),
+          duration: const Duration(seconds: 14),
+          recordedAt: DateTime.now(),
+          thumbnailPath: 'render.jpg',
+          targetAspectRatio: models.AspectRatio.square,
+          originalAspectRatio: 9 / 16,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              clipManagerProvider.overrideWith(
+                () => _MockClipManagerNotifier(
+                  [testClip],
+                  maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                ),
+              ),
+              videoEditorProvider.overrideWith(
+                () => _MockVideoEditorNotifier(
+                  VideoEditorProviderState(finalRenderedClip: render),
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: BlocProvider.value(
+                  value: parts,
+                  child: const VideoMetadataCaptureClipPreview(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 14 s posts as three parts; part 1's cover is the render's own.
+        final windows = videoSeriesPartWindows(const Duration(seconds: 14));
+        expect(framesRead, [
+          for (final window in windows.skip(1))
+            ('render.mp4', window.defaultCoverTimestamp),
+        ]);
+      },
+    );
 
     testWidgets('play button is disabled when no final rendered clip', (
       tester,
@@ -421,12 +542,17 @@ void main() {
 
 /// Mock clip manager notifier for testing
 class _MockClipManagerNotifier extends ClipManagerNotifier {
-  _MockClipManagerNotifier(this._clips);
+  _MockClipManagerNotifier(
+    this._clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) : _maxOutputDuration = maxOutputDuration;
 
   final List<DivineVideoClip> _clips;
+  final Duration _maxOutputDuration;
 
   @override
-  ClipManagerState build() => ClipManagerState(clips: _clips);
+  ClipManagerState build() =>
+      ClipManagerState(clips: _clips, maxOutputDuration: _maxOutputDuration);
 }
 
 /// Mock video editor notifier for testing
