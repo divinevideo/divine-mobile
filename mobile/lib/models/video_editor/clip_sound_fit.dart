@@ -38,8 +38,11 @@ const _solverSteps = 48;
 ///
 /// This is where the video starts over, so it is the length a sound has to
 /// match for the two to loop together.
+///
+/// The solvers below call this dozens of times per drag update, so clamped
+/// transitions are not logged here.
 Duration soundFitOutputDuration(List<DivineVideoClip> clips) =>
-    TransitionTimelineMap.fromClips(clips).outputDuration;
+    TransitionTimelineMap.fromClips(clips, logClamps: false).outputDuration;
 
 /// Whether a fit may change how long [clip] plays.
 ///

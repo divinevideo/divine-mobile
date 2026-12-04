@@ -110,7 +110,13 @@ typedef _Clamped = ({
 });
 
 /// [clampTransitions], with the flashes it keeps.
-_Clamped _clampAndSpace(List<DivineVideoClip> clips) {
+///
+/// [logClamps] off keeps a shrunk transition out of the log, for callers that
+/// evaluate many trial layouts per frame.
+_Clamped _clampAndSpace(
+  List<DivineVideoClip> clips, {
+  bool logClamps = true,
+}) {
   final n = clips.length;
   if (n == 0) return (transitions: const {}, flashes: const []);
 
@@ -161,12 +167,14 @@ _Clamped _clampAndSpace(List<DivineVideoClip> clips) {
       transition: clips[i].transition,
       demand: demand[i],
       scale: scale[i] < scale[i + 1] ? scale[i] : scale[i + 1],
+      log: logClamps,
     );
   }
   clamped[clips[n - 1].id] = _clampBoundary(
     transition: loopTransition,
     demand: loopDemand,
     scale: scale[n - 1] < scale[0] ? scale[n - 1] : scale[0],
+    log: logClamps,
   );
   return _withSpacedFlashes(clips, clamped);
 }
@@ -325,12 +333,14 @@ _Clamped _withSpacedFlashes(
 }
 
 /// Clamps [transition]'s duration to the room its boundary keeps after [scale]
-/// is applied to the requested per-side [demand], logging when it shrinks.
-/// Returns `null` when the boundary has no transition or no room.
+/// is applied to the requested per-side [demand], logging when it shrinks
+/// and [log] is set. Returns `null` when the boundary has no transition or no
+/// room.
 ClipTransition? _clampBoundary({
   required ClipTransition? transition,
   required Duration demand,
   required double scale,
+  required bool log,
 }) {
   if (transition == null || demand <= Duration.zero) return null;
   final finalConsumed = Duration(
@@ -342,13 +352,15 @@ ClipTransition? _clampBoundary({
     transition.type,
   );
   if (clampedDuration < transition.duration) {
-    Log.debug(
-      '✂️ Clamping transition ${transition.duration.inMilliseconds}ms '
-      'to ${clampedDuration.inMilliseconds}ms (avoids overlap on a '
-      'shared clip)',
-      name: _logName,
-      category: .video,
-    );
+    if (log) {
+      Log.debug(
+        '✂️ Clamping transition ${transition.duration.inMilliseconds}ms '
+        'to ${clampedDuration.inMilliseconds}ms (avoids overlap on a '
+        'shared clip)',
+        name: _logName,
+        category: .video,
+      );
+    }
     return transition.copyWith(duration: clampedDuration);
   }
   return transition;
@@ -549,8 +561,18 @@ class TransitionTimelineMap {
     required this.flashes,
   });
 
-  factory TransitionTimelineMap.fromClips(List<DivineVideoClip> clips) {
-    final (transitions: clamped, :flashes) = _clampAndSpace(clips);
+  /// The map for [clips], their transitions clamped to the room they have.
+  ///
+  /// [logClamps] off keeps transitions shrunk to fit out of the log, for
+  /// callers that build many trial maps in one gesture.
+  factory TransitionTimelineMap.fromClips(
+    List<DivineVideoClip> clips, {
+    bool logClamps = true,
+  }) {
+    final (transitions: clamped, :flashes) = _clampAndSpace(
+      clips,
+      logClamps: logClamps,
+    );
     var editorTotal = Duration.zero;
     for (final clip in clips) {
       editorTotal += clip.playbackDuration;

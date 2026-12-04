@@ -5,6 +5,7 @@ import 'package:models/models.dart' as model;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_sound_fit.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
         ClipTransition,
@@ -12,6 +13,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
         EditorVideo,
         VideoSpeedRamp,
         VideoSpeedRampPoint;
+import 'package:unified_logger/unified_logger.dart';
 
 DivineVideoClip _clip(
   String id,
@@ -488,6 +490,39 @@ void main() {
         ),
         isNull,
       );
+    });
+  });
+
+  group('soundFitOutputDuration', () {
+    test('leaves clamped transitions out of the log', () async {
+      final logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+      addTearDown(logCapture.clearAllLogs);
+      // A 300 ms dissolve between two 400 ms clips has to shrink.
+      final dissolve = const ClipTransition(type: ClipTransitionType.dissolve)
+          .copyWith(duration: const Duration(milliseconds: 300));
+      final clips = [
+        _clip('a', const Duration(milliseconds: 400), transition: dissolve),
+        _clip('b', const Duration(milliseconds: 400)),
+      ];
+      int clampEntries() => logCapture
+          .getRecentLogs()
+          .where((entry) => entry.message.contains('Clamping transition'))
+          .length;
+
+      // Positive control: the same clips log a clamp through the map itself.
+      TransitionTimelineMap.fromClips(clips);
+      final logged = clampEntries();
+      expect(logged, greaterThan(0));
+
+      final fitted = fitClipsToDuration(
+        clips,
+        const Duration(milliseconds: 500),
+      );
+      soundFitOutputDuration(clips);
+
+      expect(fitted, isNotNull);
+      expect(clampEntries(), equals(logged));
     });
   });
 
