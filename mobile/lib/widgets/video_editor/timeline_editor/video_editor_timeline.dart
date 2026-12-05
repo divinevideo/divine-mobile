@@ -112,8 +112,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   int _lastSeekMs = 0;
   static const _seekThrottleMs = 16;
 
-  /// How long the timeline glides to a playback position it did not scroll
-  /// to itself.
+  /// How long the timeline glides, while paused, to a position it did not
+  /// scroll to itself.
   static const _positionChaseDuration = Duration(milliseconds: 200);
 
   /// Whether a trim handle drag is in progress — disables scroll physics.
@@ -366,6 +366,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
               !_isUserScrolling && prev.currentPosition != curr.currentPosition,
           listener: (context, state) => _syncScrollToPosition(
             state.currentPosition,
+            isPlaying: state.isPlaying,
             isShortLoop: state.isShortLoop,
             isHidden: state.isEditingClipMotion,
           ),
@@ -536,8 +537,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
-    // A drag that grabs the timeline during playback can start without a
-    // ScrollStartNotification: when a playback-sync animateTo restarts
+    // A drag that grabs the timeline can start without a
+    // ScrollStartNotification: when a position-sync animateTo restarts
     // between touch-down and drag-start, the framework sees a
     // scrolling→scrolling activity transition and skips didStartScroll.
     // Drag-driven updates always carry dragDetails, so they detect the
@@ -1311,6 +1312,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
   void _syncScrollToPosition(
     Duration position, {
+    required bool isPlaying,
     required bool isShortLoop,
     required bool isHidden,
   }) {
@@ -1318,16 +1320,21 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
 
     final target = _positionToScrollOffset(position);
     final maxExtent = _scrollController.position.maxScrollExtent;
+    // While playing, the canvas gives the timeline the start of every video
+    // frame as the picture reaches it, so jumping there moves the timeline
+    // with the picture. A glide would ask for a frame on every display
+    // refresh: on a 120 Hz phone that redrew the editor 88 times a second for
+    // a 30 fps preview (#11766).
+    //
     // A short loop is over before the glide is: the next position arrives
     // while the glide is still heading for the last one, and the playhead
     // hovers mid-strip instead of sweeping. Jumping keeps it on the position
-    // the preview is showing. The canvas decides by the same predicate to
-    // feed these positions from its display-rate playhead ticker.
+    // the preview is showing.
     //
     // A hidden timeline has nothing to glide for, and while paused its
     // scroll drives the play time: gliding there from where a scrub that
     // did not move it started would run the play time back through it.
-    if (isShortLoop || isHidden) {
+    if (isPlaying || isShortLoop || isHidden) {
       _scrollController.jumpTo(target.clamp(0, maxExtent));
       return;
     }

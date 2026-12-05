@@ -96,7 +96,7 @@ class VideoEditorMainState extends Equatable {
   /// Used by BlocListener to trigger video player seekTo.
   final int seekCounter;
 
-  /// Current playback position reported by the video player.
+  /// Current playhead position on the editor timeline.
   final Duration currentPosition;
 
   /// Total duration of all clips reported by the video player.

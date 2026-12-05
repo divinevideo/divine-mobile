@@ -137,10 +137,11 @@ class VideoEditorScope extends InheritedWidget {
   /// dimming it.
   final ValueNotifier<Matrix4> zoomMatrixNotifier;
 
-  /// Notifier for the fine-grained editor play time (timeline space), updated
-  /// every playhead tick — the same value that drives the burned-in layers.
-  /// Canvas overlays (e.g. the CC caption pill) listen to this so they track
-  /// playback smoothly instead of the coarse `VideoEditorMainBloc` position.
+  /// Notifier for the editor play time (timeline space), updated every
+  /// playhead step — the same value that drives the burned-in layers — and by
+  /// the timeline while the user scrubs. Canvas overlays (e.g. the CC caption
+  /// pill) listen to this so they move with the layers and follow a scrub
+  /// before its seek lands.
   final ValueNotifier<Duration> playTimeNotifier;
 
   /// Whether [playTimeNotifier] is currently being advanced by playback.
