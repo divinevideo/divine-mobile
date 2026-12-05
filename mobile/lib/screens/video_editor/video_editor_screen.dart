@@ -62,6 +62,7 @@ import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/effect_shortcuts_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -70,7 +71,6 @@ import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
-import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/library_screen.dart';
@@ -1629,13 +1629,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
             drawEmoji: emojiPictureOf,
           ),
         ),
-        // The preferences are opened once at startup and never replaced, so
-        // reading them once here cannot capture a stale instance.
+        // Shared persistence owner so overlapping editors serialize writes to
+        // the favorite and recent effect preference keys.
         BlocProvider(
           create: (_) => EffectShortcutsCubit(
-            repository: EffectShortcutsRepository(
-              ref.read(sharedPreferencesProvider),
-            ),
+            repository: ref.read(effectShortcutsRepositoryProvider),
           ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),

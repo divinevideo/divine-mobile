@@ -4,6 +4,21 @@
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Per-[SharedPreferences] write queue and in-flight committed snapshots so
+/// multiple [EffectShortcutsRepository] instances over the same preferences
+/// cannot interleave writes or roll back another client's committed save.
+class _EffectShortcutsStore {
+  /// The last change started on this preferences instance, settled whether it
+  /// failed or not; null when idle.
+  Future<void>? lastChange;
+
+  /// Committed values captured before an in-flight write mutates the
+  /// [SharedPreferences] cache optimistically. Reads consult this map first
+  /// while a write for a key is pending, so another client opening mid-write
+  /// never observes an uncommitted value.
+  final Map<String, List<String>> committedWhileWriting = {};
+}
+
 /// The effects the effects picker shows before its categories: the ones the
 /// creator starred, and the ones they put on a video last.
 ///
@@ -34,19 +49,30 @@ class EffectShortcutsRepository {
   /// a wide screen.
   static const int maxRecent = 8;
 
+  static final Expando<_EffectShortcutsStore> _stores =
+      Expando<_EffectShortcutsStore>('EffectShortcutsStore');
+
   final SharedPreferences _prefs;
+
+  _EffectShortcutsStore get _store =>
+      _stores[_prefs] ??= _EffectShortcutsStore();
+
+  List<String> _read(String key) =>
+      _store.committedWhileWriting[key] ??
+      _prefs.getStringList(key) ??
+      const [];
 
   /// The favourite effects this build knows, in the order they were added.
   List<EditorEffectType> get favorites => _typesOf(_favoriteNames);
 
   /// The effects this build knows that were used last, the latest first, at
   /// most [maxRecent].
-  List<EditorEffectType> get recent => List.unmodifiable(
-    _typesOf(_prefs.getStringList(recentKey) ?? const []).take(maxRecent),
-  );
+  List<EditorEffectType> get recent =>
+      List.unmodifiable(_typesOf(_recentNames).take(maxRecent));
 
-  List<String> get _favoriteNames =>
-      _prefs.getStringList(favoritesKey) ?? const [];
+  List<String> get _favoriteNames => _read(favoritesKey);
+
+  List<String> get _recentNames => _read(recentKey);
 
   /// Stars [type], adding it to the end of the favourites, or takes it out
   /// of them when it is one already. Completes with whether [type] is a
@@ -54,6 +80,8 @@ class EffectShortcutsRepository {
   ///
   /// Each change waits for the one before and decides from what that one
   /// saved, so two quick toggles of one effect star it and take it out again.
+  /// Writes are serialized across every repository backed by the same
+  /// [SharedPreferences].
   ///
   /// Throws [EffectShortcutsWriteException] when the platform does not save
   /// the change, and whatever [SharedPreferences] throws. Either way the
@@ -78,48 +106,60 @@ class EffectShortcutsRepository {
   /// Throws [EffectShortcutsWriteException] when the platform does not save
   /// the change, and whatever [SharedPreferences] throws. Either way the
   /// recent effects stay as they were.
-  Future<void> recordUse(EditorEffectType type) => _inTurn(
-    () => _write(
+  Future<void> recordUse(EditorEffectType type) => _inTurn(() {
+    final previous = _recentNames;
+    return _write(
       recentKey,
-      _prefs.getStringList(recentKey) ?? const [],
+      previous,
       [
         type.name,
-        for (final other in recent)
+        for (final other in _typesOf(previous))
           if (other != type) other.name,
       ].take(maxRecent).toList(),
-    ),
-  );
+    );
+  });
 
-  /// Runs [change] once every change started before it has finished, failed
-  /// ones included.
+  /// Runs [change] once every change started before it on this
+  /// [SharedPreferences] instance has finished, failed ones included.
   Future<T> _inTurn<T>(Future<T> Function() change) {
-    final before = _lastChange;
+    final store = _store;
+    final before = store.lastChange;
     final result = before == null ? change() : before.then((_) => change());
-    _lastChange = result.then<void>((_) {}, onError: (Object _) {});
+    late final Future<void> settled;
+    settled = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(
+      () {
+        if (identical(store.lastChange, settled)) {
+          store.lastChange = null;
+        }
+      },
+    );
+    store.lastChange = settled;
     return result;
   }
-
-  /// The last change started, settled whether it failed or not; null before
-  /// the first. Made on the first change rather than up front, so it belongs
-  /// to the zone the changes run in.
-  Future<void>? _lastChange;
 
   /// Stores [next] under [key] in place of [previous].
   ///
   /// [SharedPreferences] serves a new value from its cache before the
   /// platform has saved it, and keeps serving it when the platform then
-  /// fails. So when the write fails, [previous] goes back into the cache, and
-  /// what is read stays what is saved.
+  /// fails. So while the write is in flight, reads return [previous], and when
+  /// the write fails, [previous] goes back into the cache so what is read
+  /// stays what is saved.
   Future<void> _write(
     String key,
     List<String> previous,
     List<String> next,
   ) async {
+    final store = _store;
+    store.committedWhileWriting[key] = previous;
     var saved = false;
     try {
       saved = await _prefs.setStringList(key, next);
     } finally {
-      if (!saved) await _putBack(key, previous);
+      try {
+        if (!saved) await _putBack(key, previous);
+      } finally {
+        store.committedWhileWriting.remove(key);
+      }
     }
     if (!saved) throw EffectShortcutsWriteException(key);
   }
