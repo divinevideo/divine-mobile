@@ -5569,37 +5569,53 @@ void main() {
     );
 
     group('loadCoordinatesAwardedTo', () {
+      final ownCoordinate = '30009:${_pubkey(1)}:scene-stealer';
+
       test(
         'returns the badges the user awarded to that one recipient',
         () async {
-          final ownCoordinate = '30009:${_pubkey(1)}:scene-stealer';
           final callCounts = _stubQueries(nostrClient, {
             'issuedTo:${_pubkey(2)}': [
-              _awardEvent(
-                id: _eventId(70),
-                issuerPubkey: _pubkey(1),
-                definitionCoordinate: ownCoordinate,
-                recipients: [_pubkey(2)],
+              _signed(
+                _awardEvent(
+                  id: _eventId(70),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: ownCoordinate,
+                  recipients: [_pubkey(2)],
+                ),
               ),
               // A relay that ignores the `p` filter.
-              _awardEvent(
-                id: _eventId(71),
-                issuerPubkey: _pubkey(1),
-                definitionCoordinate: '30009:${_pubkey(1)}:night-owl',
-                recipients: [_pubkey(3)],
+              _signed(
+                _awardEvent(
+                  id: _eventId(71),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: '30009:${_pubkey(1)}:night-owl',
+                  recipients: [_pubkey(3)],
+                ),
               ),
               // A relay that ignores the `authors` filter.
-              _awardEvent(
-                id: _eventId(72),
-                issuerPubkey: _pubkey(3),
-                definitionCoordinate: '30009:${_pubkey(3)}:copycat',
-                recipients: [_pubkey(2)],
+              _signed(
+                _awardEvent(
+                  id: _eventId(72),
+                  issuerPubkey: _pubkey(3),
+                  definitionCoordinate: '30009:${_pubkey(3)}:copycat',
+                  recipients: [_pubkey(2)],
+                ),
               ),
               // Signed by the user for a badge someone else issued.
+              _signed(
+                _awardEvent(
+                  id: _eventId(73),
+                  issuerPubkey: _pubkey(1),
+                  definitionCoordinate: '30009:${_pubkey(3)}:borrowed',
+                  recipients: [_pubkey(2)],
+                ),
+              ),
+              // Claims the user as author but carries no valid signature.
               _awardEvent(
-                id: _eventId(73),
+                id: _eventId(75),
                 issuerPubkey: _pubkey(1),
-                definitionCoordinate: '30009:${_pubkey(3)}:borrowed',
+                definitionCoordinate: '30009:${_pubkey(1)}:forged',
                 recipients: [_pubkey(2)],
               ),
               // Not a parsable award.
@@ -5619,6 +5635,39 @@ void main() {
           expect(callCounts, {'issuedTo:${_pubkey(2)}': 1});
         },
       );
+
+      for (final (label, result) in [
+        (
+          'did not finish',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.settledEarly,
+          ),
+        ),
+        (
+          'may have been capped',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            possiblyCapped: true,
+            hasCapEvidence: true,
+          ),
+        ),
+      ]) {
+        test('throws when the read $label', () async {
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer((_) async => result);
+
+          await expectLater(
+            repository.loadCoordinatesAwardedTo(_pubkey(2)),
+            throwsA(isA<BadgeReadIncompleteException>()),
+          );
+        });
+      }
     });
 
     group('loadCreatedBadges', () {

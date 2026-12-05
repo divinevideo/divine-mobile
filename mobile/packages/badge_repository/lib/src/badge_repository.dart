@@ -2652,32 +2652,47 @@ class BadgeRepository {
   /// awarded.
   ///
   /// Reads only this recipient's awards, so an older one still counts after
-  /// the user has published more awards than [loadCreatedBadges] reads.
+  /// the user has published more awards than [loadCreatedBadges] reads. Only
+  /// signature-verified awards count.
   ///
-  /// Throws [StateError] if there is no current pubkey.
+  /// Throws [StateError] if there is no current pubkey, and
+  /// [BadgeReadIncompleteException] when the relays did not finish the read
+  /// or may have capped it: a caller deciding whether to award again must
+  /// not mistake a missing answer for "not awarded".
   Future<Set<String>> loadCoordinatesAwardedTo(
     String recipientPubkey, {
     int limit = 100,
   }) async {
     final pubkey = _requireCurrentPubkey();
-    final events = await _nostrClient.queryEvents([
-      Filter(
-        authors: [pubkey],
-        kinds: [EventKind.badgeAward],
-        p: [recipientPubkey],
-        limit: limit,
-      ),
-    ]);
-    return {
-      for (final award
-          in events
-              .map(Nip58BadgeParser.parseAward)
-              .whereType<Nip58BadgeAward>())
-        if (award.event.pubkey == pubkey &&
-            award.recipientPubkeys.contains(recipientPubkey) &&
-            _isIssuedByBadgeOwner(award))
-          award.definitionCoordinate,
-    };
+    final result = await _nostrClient.readEvents(
+      [
+        Filter(
+          authors: [pubkey],
+          kinds: [EventKind.badgeAward],
+          p: [recipientPubkey],
+          limit: limit,
+        ),
+      ],
+      maxCollectedEvents: limit,
+    );
+    if (!result.isComplete || result.hasCapEvidence) {
+      throw const BadgeReadIncompleteException(
+        'Awards to this recipient could not be completely loaded',
+      );
+    }
+    final coordinates = <String>{};
+    for (final event in result.events) {
+      final award = Nip58BadgeParser.parseAward(event);
+      if (award == null ||
+          event.pubkey != pubkey ||
+          !award.recipientPubkeys.contains(recipientPubkey) ||
+          !_isIssuedByBadgeOwner(award) ||
+          !await _isVerifiedBadgeEvent(event)) {
+        continue;
+      }
+      coordinates.add(award.definitionCoordinate);
+    }
+    return coordinates;
   }
 
   Future<List<Nip58BadgeAward>> _queryAwardsForRecipient(String pubkey) async {
