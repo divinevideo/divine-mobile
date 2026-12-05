@@ -2760,6 +2760,8 @@
   "videoEditorEffectMotionOnly": "الحركة فقط",
   "videoEditorEffectStutter": "تقطّع",
   "videoEditorEffectTimeWarp": "التواء الزمن",
+  "videoEditorEffectCloneTrail": "أثر النسخ",
+  "videoEditorEffectTapeRewind": "ترجيع الشريط",
   "videoEditorEffectDatamosh": "داتاموش",
   "videoEditorEffectPixelSort": "فرز البكسلات",
   "videoEditorEffectFisheye": "عين السمكة",

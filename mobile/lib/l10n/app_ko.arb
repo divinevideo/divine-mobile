@@ -2313,6 +2313,8 @@
   "videoEditorEffectMotionOnly": "움직임만",
   "videoEditorEffectStutter": "스터터",
   "videoEditorEffectTimeWarp": "타임 워프",
+  "videoEditorEffectCloneTrail": "클론 트레일",
+  "videoEditorEffectTapeRewind": "테이프 되감기",
   "videoEditorEffectDatamosh": "데이터모시",
   "videoEditorEffectPixelSort": "픽셀 정렬",
   "videoEditorEffectFisheye": "피시아이",

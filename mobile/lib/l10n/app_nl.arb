@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Alleen beweging",
   "videoEditorEffectStutter": "Haperen",
   "videoEditorEffectTimeWarp": "Tijdvervorming",
+  "videoEditorEffectCloneTrail": "Klonenspoor",
+  "videoEditorEffectTapeRewind": "Band terugspoelen",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Pixelsortering",
   "videoEditorEffectFisheye": "Visoog",

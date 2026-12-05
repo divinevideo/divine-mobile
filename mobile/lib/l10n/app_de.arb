@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Nur Bewegung",
   "videoEditorEffectStutter": "Ruckeln",
   "videoEditorEffectTimeWarp": "Zeitkrümmung",
+  "videoEditorEffectCloneTrail": "Klonspur",
+  "videoEditorEffectTapeRewind": "Bandrücklauf",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Pixelsortierung",
   "videoEditorEffectFisheye": "Fischauge",

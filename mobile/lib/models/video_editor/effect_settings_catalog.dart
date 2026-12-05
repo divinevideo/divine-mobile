@@ -232,6 +232,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
+      cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
@@ -1517,6 +1518,26 @@ const _timeWarpSettings = <EffectSetting>[
       (value: 3, label: EffectSettingLabel.left),
     ],
     defaultValue: 0,
+  ),
+];
+
+/// How far apart in time the clones follow, from 40% to twice the default
+/// sixth of a second, and how small a difference from the background counts
+/// as part of a clone.
+const _cloneTrailSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.spacing,
+    label: EffectSettingLabel.spacing,
+    group: EffectSettingGroup.timing,
+    defaultValue: 1,
+    min: 0.4,
+    max: 2,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
   ),
 ];
 

@@ -2767,6 +2767,8 @@
   "videoEditorEffectMotionOnly": "Hanya Gerakan",
   "videoEditorEffectStutter": "Patah-patah",
   "videoEditorEffectTimeWarp": "Distorsi Waktu",
+  "videoEditorEffectCloneTrail": "Jejak Klon",
+  "videoEditorEffectTapeRewind": "Putar Balik Kaset",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Sortir Piksel",
   "videoEditorEffectFisheye": "Mata Ikan",

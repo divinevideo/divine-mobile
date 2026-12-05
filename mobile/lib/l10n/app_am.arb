@@ -3463,6 +3463,8 @@
   "videoEditorEffectMotionOnly": "እንቅስቃሴ ብቻ",
   "videoEditorEffectStutter": "መንተባተብ",
   "videoEditorEffectTimeWarp": "የጊዜ መጣመም",
+  "videoEditorEffectCloneTrail": "የቅጂዎች ዱካ",
+  "videoEditorEffectTapeRewind": "ቴፕ ወደኋላ",
   "videoEditorEffectDatamosh": "ዳታሞሽ",
   "videoEditorEffectPixelSort": "የፒክሰል ድርደራ",
   "videoEditorEffectFisheye": "ፊሽአይ",

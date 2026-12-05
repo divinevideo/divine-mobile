@@ -10073,6 +10073,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zakrzywienie czasu';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Smuga klonów';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Przewijanie taśmy';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

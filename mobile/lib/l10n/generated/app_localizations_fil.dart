@@ -9914,6 +9914,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Time Warp';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Clone Trail';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Tape Rewind';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

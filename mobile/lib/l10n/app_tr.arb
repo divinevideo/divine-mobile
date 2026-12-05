@@ -2767,6 +2767,8 @@
   "videoEditorEffectMotionOnly": "Sadece Hareket",
   "videoEditorEffectStutter": "Takılma",
   "videoEditorEffectTimeWarp": "Zaman Bükme",
+  "videoEditorEffectCloneTrail": "Klon İzi",
+  "videoEditorEffectTapeRewind": "Kaset Geri Sarma",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Piksel Sıralama",
   "videoEditorEffectFisheye": "Balık Gözü",

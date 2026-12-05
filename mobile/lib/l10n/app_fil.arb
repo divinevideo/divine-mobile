@@ -2132,6 +2132,8 @@
   "videoEditorEffectMotionOnly": "Galaw Lang",
   "videoEditorEffectStutter": "Stutter",
   "videoEditorEffectTimeWarp": "Time Warp",
+  "videoEditorEffectCloneTrail": "Clone Trail",
+  "videoEditorEffectTapeRewind": "Tape Rewind",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Pixel Sort",
   "videoEditorEffectFisheye": "Fisheye",

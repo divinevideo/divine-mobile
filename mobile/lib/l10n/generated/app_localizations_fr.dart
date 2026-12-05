@@ -10001,6 +10001,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsion temporelle';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Traînée de clones';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Rembobinage';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

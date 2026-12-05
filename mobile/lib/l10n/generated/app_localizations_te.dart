@@ -10111,6 +10111,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'టైమ్ వార్ప్';
 
   @override
+  String get videoEditorEffectCloneTrail => 'క్లోన్ ట్రెయిల్';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'టేప్ రివైండ్';
+
+  @override
   String get videoEditorEffectDatamosh => 'డేటామోష్';
 
   @override

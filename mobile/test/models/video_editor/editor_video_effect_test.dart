@@ -2344,7 +2344,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(105));
+      expect(custom, hasLength(107));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2397,6 +2397,8 @@ void main() {
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
         EditorEffectType.drops,
         EditorEffectType.pinch,
         EditorEffectType.heatHaze,
@@ -2528,6 +2530,8 @@ void main() {
         EditorEffectType.motionOnly,
         EditorEffectType.stutter,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
       ]);
       expect(
         [

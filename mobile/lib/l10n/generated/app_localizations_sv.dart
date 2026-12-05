@@ -9845,6 +9845,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Tidsförvrängning';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Klonspår';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Bandspolning';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

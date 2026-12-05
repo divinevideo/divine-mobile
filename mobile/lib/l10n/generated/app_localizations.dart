@@ -16479,6 +16479,18 @@ abstract class AppLocalizations {
   /// **'Time Warp'**
   String get videoEditorEffectTimeWarp;
 
+  /// Name of a video effect: solid copies of whatever moves follow it a moment apart, so a person walking leaves a row of clones of themselves behind. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Clone Trail'**
+  String get videoEditorEffectCloneTrail;
+
+  /// Name of a video effect: the picture runs backwards fast with the wobble and the rolling lines of an old video tape being rewound. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Tape Rewind'**
+  String get videoEditorEffectTapeRewind;
+
   /// Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch.
   ///
   /// In en, this message translates to:
@@ -17391,7 +17403,7 @@ abstract class AppLocalizations {
   /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
   String get videoEditorEffectsFlashingNotDuplicated;
 
-  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
+  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
   /// In en, this message translates to:
   /// **'One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.'**

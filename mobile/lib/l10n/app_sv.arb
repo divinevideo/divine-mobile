@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Bara rörelse",
   "videoEditorEffectStutter": "Hackig",
   "videoEditorEffectTimeWarp": "Tidsförvrängning",
+  "videoEditorEffectCloneTrail": "Klonspår",
+  "videoEditorEffectTapeRewind": "Bandspolning",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Pixelsortering",
   "videoEditorEffectFisheye": "Fisköga",

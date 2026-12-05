@@ -2760,6 +2760,8 @@
   "videoEditorEffectMotionOnly": "動きだけ",
   "videoEditorEffectStutter": "コマ落とし",
   "videoEditorEffectTimeWarp": "タイムワープ",
+  "videoEditorEffectCloneTrail": "クローントレイル",
+  "videoEditorEffectTapeRewind": "テープ巻き戻し",
   "videoEditorEffectDatamosh": "データモッシュ",
   "videoEditorEffectPixelSort": "ピクセルソート",
   "videoEditorEffectFisheye": "魚眼",
