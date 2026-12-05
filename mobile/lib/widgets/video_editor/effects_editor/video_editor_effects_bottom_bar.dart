@@ -519,6 +519,10 @@ const _blastTileSeconds = 0.17;
 /// smoke has spread about halfway out.
 const _smokeBurstTileSeconds = 0.3;
 
+/// How far the middle of the datamosh tile slides to the right each of its
+/// three steps, as a share of the thumbnail's shorter side.
+const _datamoshTileShift = 0.06;
+
 /// The lightning tile: its first bolt at full brightness, with the picture
 /// half lit by the flash, as just after a strike.
 final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
@@ -567,7 +571,10 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// each other; disco and laser show their
 /// first colours with the ball or the fan where it starts; the Time effects
 /// stand the thumbnail in for their earlier frames, shifted as if the picture
-/// moved to the right by their last value, a share of its width each frame;
+/// moved to the right by their last value, a share of its width each frame,
+/// and the datamosh stands it in for its reference, with the middle of the
+/// picture slid to the right as if it moved, so its blocks drag the pixels
+/// beside them along; the pixel sort sorts the thumbnail as natively;
 /// lightning shows its first bolt (see [lightningBolt]) just after it strikes;
 /// the lens flare flares on the brightest spot of the thumbnail at full
 /// sensitivity, so a dim one shows it too; the police lights show the
@@ -619,6 +626,23 @@ ShaderTile? shaderTileOf(
   timeWarpVideoEffectId => (
     asset: 'shaders/time_warp.frag',
     values: const [7.0, 0.009, 0.0, -1.0, 1.0],
+  ),
+  datamoshVideoEffectId => (
+    asset: 'shaders/datamosh.frag',
+    values: const [_datamoshTileShift],
+  ),
+  // At the default sensitivity, 0.5, a pixel needs a luma of 0.5 to be
+  // sorted, and at the default direction the streaks run down.
+  pixelSortVideoEffectId => (
+    asset: 'shaders/pixel_sort.frag',
+    values: [
+      1.0,
+      0.5,
+      ..._settingDefaults(type, const [EffectSettingKeys.length]),
+      0.0,
+      -1.0,
+      1.0,
+    ],
   ),
   fisheyeVideoEffectId => (
     asset: 'shaders/fisheye.frag',
@@ -1492,6 +1516,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
     timeWarpVideoEffectId => context.l10n.videoEditorEffectTimeWarp,
+    datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
+    pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
     pinchVideoEffectId => context.l10n.videoEditorEffectPinch,
     dropsVideoEffectId => context.l10n.videoEditorEffectDrops,

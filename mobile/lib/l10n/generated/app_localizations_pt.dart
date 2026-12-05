@@ -9944,6 +9944,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorção temporal';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Ordenação de pixels';
+
+  @override
   String get videoEditorEffectFisheye => 'Olho de peixe';
 
   @override
@@ -10380,11 +10386,11 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Só um efeito de Tempo de cada vez. Dois juntos ficariam diferentes depois de exportar, por isso substituímos o outro aqui.';
+      'Só um efeito de Tempo ou Datamosh de cada vez. Dois juntos ficariam diferentes depois de exportar, por isso substituímos o outro aqui.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Só um efeito de Tempo de cada vez. Dois juntos ficariam diferentes depois de exportar.';
+      'Só um efeito de Tempo ou Datamosh de cada vez. Dois juntos ficariam diferentes depois de exportar.';
 
   @override
   String get videoEditorEffectsOnBeat => 'No ritmo';

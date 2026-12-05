@@ -50,6 +50,7 @@ import co.openvine.app.videoeffects.PaintVideoEffect
 import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PixelSortVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
@@ -195,6 +196,7 @@ class MainActivity : FlutterFragmentActivity() {
         // Divine's own video effects, for the editor preview and the export (#9708).
         EchoVideoEffect.register()
         TimeVideoEffects.register()
+        PixelSortVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()

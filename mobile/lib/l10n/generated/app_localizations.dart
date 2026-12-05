@@ -16383,7 +16383,7 @@ abstract class AppLocalizations {
   /// **'Vignette'**
   String get videoEditorEffectVignette;
 
-  /// Name of a video effect imitating a damaged video stream ('datamosh'): in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
+  /// Name of a video effect imitating a damaged video stream: in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
   ///
   /// In en, this message translates to:
   /// **'Block Glitch'**
@@ -16484,6 +16484,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time Warp'**
   String get videoEditorEffectTimeWarp;
+
+  /// Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Datamosh'**
+  String get videoEditorEffectDatamosh;
+
+  /// Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Sort'**
+  String get videoEditorEffectPixelSort;
 
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///
@@ -17343,16 +17355,16 @@ abstract class AppLocalizations {
   /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
   String get videoEditorEffectsFlashingNotDuplicated;
 
-  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) replaced another Time effect where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
+  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
   /// In en, this message translates to:
-  /// **'One Time effect at a time. Two together would look different once exported, so we swapped out the other one here.'**
+  /// **'One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.'**
   String get videoEditorEffectsTimeReplaced;
 
-  /// Snack bar when the user tries to duplicate a Time video effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced.
+  /// Snack bar when the user tries to duplicate a Time video effect or the Datamosh effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced.
   ///
   /// In en, this message translates to:
-  /// **'One Time effect at a time. Two together would look different once exported.'**
+  /// **'One Time effect or Datamosh at a time. Two together would look different once exported.'**
   String get videoEditorEffectsTimeNotDuplicated;
 
   /// Switch in the video effects editor: the picked effect fires on every beat of the video's music (one zoom, flash or glitch per beat) instead of playing all the time. Keep it short.

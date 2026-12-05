@@ -283,9 +283,11 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   /// after it and the effect's kernel then read.
   ///
   /// It reads the frame as texture 0, as the effect's kernel does, writes
-  /// its texture as texture 1, and reads the earlier passes' textures from
-  /// texture 2 on, with the same buffer of values. Every run of the effect's
-  /// kernel runs its passes first, in the same command buffer.
+  /// its texture as texture 1, reads the effect's further inputs, such as
+  /// earlier frames, from texture 2 on, as the effect's kernel does, and the
+  /// earlier passes' textures after them, with the same buffer of values.
+  /// Every run of the effect's kernel runs its passes first, in the same
+  /// command buffer.
   struct Pass {
     let function: String
     let width: Int
@@ -393,7 +395,7 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       }
       try dispatch(
         pipeline(for: device, function: passFunction, source: code), on: commandBuffer,
-        textures: [source, texture] + passes, values: &values)
+        textures: [source, texture] + extras + passes, values: &values)
       passes.append(texture)
     }
 

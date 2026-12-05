@@ -9938,6 +9938,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Изкривено време';
 
   @override
+  String get videoEditorEffectDatamosh => 'Датамош';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Сортиране на пиксели';
+
+  @override
   String get videoEditorEffectFisheye => 'Рибешко око';
 
   @override
@@ -10374,11 +10380,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Само един ефект от „Време“ наведнъж. Два заедно биха изглеждали различно след експортиране, затова тук заменихме другия.';
+      'Само един ефект от „Време“ или „Датамош“ наведнъж. Два заедно биха изглеждали различно след експортиране, затова тук заменихме другия.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Само един ефект от „Време“ наведнъж. Два заедно биха изглеждали различно след експортиране.';
+      'Само един ефект от „Време“ или „Датамош“ наведнъж. Два заедно биха изглеждали различно след експортиране.';
 
   @override
   String get videoEditorEffectsOnBeat => 'В ритъм';

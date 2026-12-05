@@ -9850,6 +9850,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Herotan Masa';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Isih Piksel';
+
+  @override
   String get videoEditorEffectFisheye => 'Mata Ikan';
 
   @override
@@ -10285,11 +10291,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Satu kesan Masa pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Satu kesan Masa pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.';
+      'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ikut rentak';

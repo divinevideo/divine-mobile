@@ -10114,6 +10114,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'టైమ్ వార్ప్';
 
   @override
+  String get videoEditorEffectDatamosh => 'డేటామోష్';
+
+  @override
+  String get videoEditorEffectPixelSort => 'పిక్సెల్ సార్ట్';
+
+  @override
   String get videoEditorEffectFisheye => 'ఫిష్‌ఐ';
 
   @override
@@ -10549,11 +10555,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'ఒకసారి ఒక సమయం ఎఫెక్ట్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
+      'ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'ఒకసారి ఒక సమయం ఎఫెక్ట్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.';
+      'ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.';
 
   @override
   String get videoEditorEffectsOnBeat => 'బీట్‌కు అనుగుణంగా';

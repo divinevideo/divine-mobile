@@ -9622,6 +9622,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'የጊዜ መጣመም';
 
   @override
+  String get videoEditorEffectDatamosh => 'ዳታሞሽ';
+
+  @override
+  String get videoEditorEffectPixelSort => 'የፒክሰል ድርደራ';
+
+  @override
   String get videoEditorEffectFisheye => 'ፊሽአይ';
 
   @override
@@ -10056,11 +10062,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'አንድ የጊዜ ኢፌክት በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'አንድ የጊዜ ኢፌክት በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ።';
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ።';
 
   @override
   String get videoEditorEffectsOnBeat => 'ከምቱ ጋር';

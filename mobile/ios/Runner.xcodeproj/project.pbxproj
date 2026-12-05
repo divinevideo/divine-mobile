@@ -45,6 +45,8 @@
 		481A0146135A2703A3B43C68 /* LensFlareVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F20170D902E246848B2B1D77 /* LensFlareVideoEffect.swift */; };
 		CFBC519785CB1E695A551C92 /* PoliceLightsVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DF755D63627B03D8BF8C11B /* PoliceLightsVideoEffect.swift */; };
 		7E11B0A1C0DE4A1B9E2D3F02 /* TimeVideoEffects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E11B0A1C0DE4A1B9E2D3F01 /* TimeVideoEffects.swift */; };
+		CE7337FDB1A76A7104D2EC6C /* DatamoshVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 728B9337650682DB025E4264 /* DatamoshVideoEffect.swift */; };
+		21722F66AE2EEE6D6EB9216F /* PixelSortVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3B7A64082F63C86F61544B2 /* PixelSortVideoEffect.swift */; };
 		10C59DB5BE473BAEFF595D4F /* IntroOutroVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */; };
 		B9B5C812774B10BFFDB3B6B4 /* EightBitVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */; };
 		A02F891F3B3263D54D54ADED /* AnaglyphVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */; };
@@ -215,6 +217,8 @@
 		F20170D902E246848B2B1D77 /* LensFlareVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = LensFlareVideoEffect.swift; sourceTree = "<group>"; };
 		8DF755D63627B03D8BF8C11B /* PoliceLightsVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PoliceLightsVideoEffect.swift; sourceTree = "<group>"; };
 		7E11B0A1C0DE4A1B9E2D3F01 /* TimeVideoEffects.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeVideoEffects.swift; sourceTree = "<group>"; };
+		728B9337650682DB025E4264 /* DatamoshVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = DatamoshVideoEffect.swift; sourceTree = "<group>"; };
+		D3B7A64082F63C86F61544B2 /* PixelSortVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PixelSortVideoEffect.swift; sourceTree = "<group>"; };
 		FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IntroOutroVideoEffect.swift; sourceTree = "<group>"; };
 		B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = EightBitVideoEffect.swift; sourceTree = "<group>"; };
 		6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AnaglyphVideoEffect.swift; sourceTree = "<group>"; };
@@ -529,6 +533,8 @@
 				F20170D902E246848B2B1D77 /* LensFlareVideoEffect.swift */,
 				8DF755D63627B03D8BF8C11B /* PoliceLightsVideoEffect.swift */,
 				7E11B0A1C0DE4A1B9E2D3F01 /* TimeVideoEffects.swift */,
+				728B9337650682DB025E4264 /* DatamoshVideoEffect.swift */,
+				D3B7A64082F63C86F61544B2 /* PixelSortVideoEffect.swift */,
 				FBF385F940D6CB5D17D919A6 /* IntroOutroVideoEffect.swift */,
 				B88A20642EA46A86199B5636 /* EightBitVideoEffect.swift */,
 				6DA314775520081EF37670FE /* AnaglyphVideoEffect.swift */,
@@ -1075,6 +1081,8 @@
 				481A0146135A2703A3B43C68 /* LensFlareVideoEffect.swift in Sources */,
 				CFBC519785CB1E695A551C92 /* PoliceLightsVideoEffect.swift in Sources */,
 				7E11B0A1C0DE4A1B9E2D3F02 /* TimeVideoEffects.swift in Sources */,
+				CE7337FDB1A76A7104D2EC6C /* DatamoshVideoEffect.swift in Sources */,
+				21722F66AE2EEE6D6EB9216F /* PixelSortVideoEffect.swift in Sources */,
 				10C59DB5BE473BAEFF595D4F /* IntroOutroVideoEffect.swift in Sources */,
 				B9B5C812774B10BFFDB3B6B4 /* EightBitVideoEffect.swift in Sources */,
 				A02F891F3B3263D54D54ADED /* AnaglyphVideoEffect.swift in Sources */,

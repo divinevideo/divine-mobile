@@ -10076,6 +10076,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zakrzywienie czasu';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sortowanie pikseli';
+
+  @override
   String get videoEditorEffectFisheye => 'Rybie oko';
 
   @override
@@ -10512,11 +10518,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Tylko jeden efekt z grupy Czas naraz. Dwa razem wyglądałyby inaczej po eksporcie, więc zastąpiliśmy tutaj ten drugi.';
+      'Tylko jeden efekt z grupy Czas lub Datamosh naraz. Dwa razem wyglądałyby inaczej po eksporcie, więc zastąpiliśmy tutaj ten drugi.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Tylko jeden efekt z grupy Czas naraz. Dwa razem wyglądałyby inaczej po eksporcie.';
+      'Tylko jeden efekt z grupy Czas lub Datamosh naraz. Dwa razem wyglądałyby inaczej po eksporcie.';
 
   @override
   String get videoEditorEffectsOnBeat => 'W rytm';

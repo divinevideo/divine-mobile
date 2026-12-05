@@ -9389,6 +9389,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '타임 워프';
 
   @override
+  String get videoEditorEffectDatamosh => '데이터모시';
+
+  @override
+  String get videoEditorEffectPixelSort => '픽셀 정렬';
+
+  @override
   String get videoEditorEffectFisheye => '피시아이';
 
   @override
@@ -9823,11 +9829,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '시간 효과는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져서 여기서는 다른 효과를 바꿨어요.';
+      '시간 효과와 데이터모시는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져서 여기서는 다른 효과를 바꿨어요.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '시간 효과는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져요.';
+      '시간 효과와 데이터모시는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져요.';
 
   @override
   String get videoEditorEffectsOnBeat => '비트에 맞추기';

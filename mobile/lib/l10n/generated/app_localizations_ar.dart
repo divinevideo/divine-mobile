@@ -9869,6 +9869,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'التواء الزمن';
 
   @override
+  String get videoEditorEffectDatamosh => 'داتاموش';
+
+  @override
+  String get videoEditorEffectPixelSort => 'فرز البكسلات';
+
+  @override
   String get videoEditorEffectFisheye => 'عين السمكة';
 
   @override
@@ -10305,11 +10311,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'تأثير زمني واحد في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير، لذلك استبدلنا التأثير الآخر هنا.';
+      'تأثير زمني واحد أو داتاموش في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير، لذلك استبدلنا التأثير الآخر هنا.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'تأثير زمني واحد في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير.';
+      'تأثير زمني واحد أو داتاموش في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير.';
 
   @override
   String get videoEditorEffectsOnBeat => 'على الإيقاع';

@@ -9277,6 +9277,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '时空扭曲';
 
   @override
+  String get videoEditorEffectDatamosh => '数据融化';
+
+  @override
+  String get videoEditorEffectPixelSort => '像素排序';
+
+  @override
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override
@@ -9711,11 +9717,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '一次只能用一个时光效果。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。';
+      '时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '一次只能用一个时光效果。两个叠在一起，导出后会和预览不一样。';
+      '时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样。';
 
   @override
   String get videoEditorEffectsOnBeat => '卡点';
