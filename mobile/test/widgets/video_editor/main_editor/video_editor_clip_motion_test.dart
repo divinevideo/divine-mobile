@@ -171,8 +171,10 @@ void main() {
           ).copyWith(
             transition: const ClipTransition(type: ClipTransitionType.dissolve),
           );
-      // The 500ms wrap consumes 1s of the head and 1s of the tail.
-      expect(clipMotionAtPlayTime([clip], Duration.zero).scale, 2);
+      // The 500ms overlap wrap trims 500ms (1×blend) from the head to match
+      // export and 1s (lead-in + blend) from the tail, so display 0 shows the
+      // 500ms source frame (1 + (5 - 1) * 0.5 / 4 = 1.5).
+      expect(clipMotionAtPlayTime([clip], Duration.zero).scale, 1.5);
       expect(
         clipMotionAtPlayTime([clip], Duration.zero, applyLoopWrap: false).scale,
         1,
