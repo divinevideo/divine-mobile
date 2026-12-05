@@ -38,7 +38,6 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
 
   static const _maxRecommendationPagesPerLoad = 3;
   int _selectionVersion = 0;
-  String? _recommendationCursor;
 
   Future<void> _onLoadRequested(
     CategoriesLoadRequested event,
@@ -84,7 +83,6 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     final keepVideos =
         state.selectedCategory == event.category &&
         state.videosStatus == CategoriesVideosStatus.loaded;
-    if (!keepVideos) _recommendationCursor = null;
     emit(
       state.copyWith(
         selectedCategory: event.category,
@@ -95,6 +93,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         hasMoreVideos: !keepVideos || state.hasMoreVideos,
         isLoadingMore: false,
         isRefreshingVideos: keepVideos,
+        clearRecommendationCursor: !keepVideos,
       ),
     );
     await _loadVideosForSelection(
@@ -127,7 +126,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
       final page = isRanked
           ? await _loadRecommendedVideos(
               category,
-              cursor: _recommendationCursor,
+              cursor: state.recommendationCursor,
               existingVideos: state.videos,
               isCurrent: () => version == _selectionVersion && !emit.isDone,
             )
@@ -139,7 +138,6 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
             );
 
       if (version != _selectionVersion || emit.isDone) return;
-      if (isRanked) _recommendationCursor = page.nextCursor;
 
       // Deduplicate
       final existingIds = state.videos.map((v) => v.id).toSet();
@@ -152,6 +150,8 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
           videos: [...state.videos, ...uniqueNew],
           hasMoreVideos: page.hasMore,
           isLoadingMore: false,
+          recommendationCursor: isRanked ? page.nextCursor : null,
+          clearRecommendationCursor: isRanked && page.nextCursor == null,
         ),
       );
     } catch (error, stackTrace) {
@@ -170,7 +170,6 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
     }
 
     final version = ++_selectionVersion;
-    _recommendationCursor = null;
     final category = state.selectedCategory!;
     emit(
       state.copyWith(
@@ -180,6 +179,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         hasMoreVideos: true,
         isLoadingMore: false,
         isRefreshingVideos: false,
+        clearRecommendationCursor: true,
       ),
     );
     await _loadVideosForSelection(
@@ -192,7 +192,6 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
 
   void _onDeselected(CategoryDeselected event, Emitter<CategoriesState> emit) {
     ++_selectionVersion;
-    _recommendationCursor = null;
     emit(
       state.copyWith(
         isLoadingMore: false,
@@ -201,6 +200,7 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
         clearSelectedCategory: true,
         videosStatus: CategoriesVideosStatus.initial,
         videos: const [],
+        clearRecommendationCursor: true,
       ),
     );
   }
@@ -225,13 +225,14 @@ class CategoriesBloc extends Bloc<CategoriesEvent, CategoriesState> {
                 category: category.name,
               )).videos;
         if (version != _selectionVersion || emit.isDone) return;
-        _recommendationCursor = page.nextCursor;
         emit(
           state.copyWith(
             videosStatus: CategoriesVideosStatus.loaded,
             videos: _filterCurrentBlocks(videos),
             hasMoreVideos: page.hasMore,
             isRefreshingVideos: false,
+            recommendationCursor: page.nextCursor,
+            clearRecommendationCursor: page.nextCursor == null,
           ),
         );
         return;

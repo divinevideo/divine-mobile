@@ -796,6 +796,7 @@ void main() {
             'first-ranked-video',
           ]);
           expect(bloc.state.hasMoreVideos, isTrue);
+          expect(bloc.state.recommendationCursor, equals('second-page'));
           bloc.add(const CategoryVideosLoadMore());
           await pumpEventQueue();
         },
@@ -805,6 +806,7 @@ void main() {
             'next-ranked-video',
           ]);
           expect(bloc.state.hasMoreVideos, isFalse);
+          expect(bloc.state.recommendationCursor, isNull);
         },
       );
 
@@ -1321,10 +1323,12 @@ void main() {
 
     group('CategoryDeselected', () {
       blocTest<CategoriesBloc, CategoriesState>(
-        'clears selected category and videos',
+        'clears selected category, videos, and recommendation cursor',
         seed: () => const CategoriesState(
           selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
           videosStatus: CategoriesVideosStatus.loaded,
+          sortOrder: 'forYou',
+          recommendationCursor: 'next-page',
         ),
         build: () => CategoriesBloc(categoriesRepository: mockRepository),
         act: (bloc) => bloc.add(const CategoryDeselected()),
@@ -1336,7 +1340,12 @@ void main() {
                 'videosStatus',
                 CategoriesVideosStatus.initial,
               )
-              .having((s) => s.videos, 'videos', isEmpty),
+              .having((s) => s.videos, 'videos', isEmpty)
+              .having(
+                (s) => s.recommendationCursor,
+                'recommendationCursor',
+                isNull,
+              ),
         ],
       );
     });
