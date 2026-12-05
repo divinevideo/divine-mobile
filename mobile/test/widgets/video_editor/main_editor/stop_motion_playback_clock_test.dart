@@ -224,7 +224,7 @@ void main() {
         stopMotionClock.play(from: const Duration(milliseconds: 80));
         recorder.events.clear();
 
-        // The loop ends 20 ms later, before the next frame of the grid.
+        // The loop ends 20 ms later, where the next frame of the grid starts.
         await tester.pump(const Duration(milliseconds: 20));
         await tester.pump(frameDue);
 
