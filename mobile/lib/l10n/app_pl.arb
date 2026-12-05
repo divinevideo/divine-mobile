@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Przesyłanie zostało przerwane. Chcesz spróbować ponownie?",
   "publishErrorAccountChanged": "Ten film należy do innego konta. Wróć na tamto konto, żeby go opublikować.",
   "publishErrorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
+  "publishErrorSeriesEpisodeNotAdded": "Ta część jest już opublikowana, ale jeszcze nie ma jej w twojej serii. Spróbuj ponownie, żeby ją dodać.",
   "publishErrorRateLimited": "Zbyt wiele przesyłań w tej chwili. Poczekaj chwilę i spróbuj ponownie.",
   "publishErrorUploadSessionExpired": "Sesja przesyłania wygasła. Spróbuj ponownie.",
   "publishErrorPermissionDenied": "Divine nie ma uprawnień do przesyłania. Sprawdź uprawnienia aplikacji w ustawieniach i spróbuj ponownie.",

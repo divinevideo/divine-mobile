@@ -8609,6 +8609,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Etwas ist schiefgelaufen. Bitte versuch es erneut.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Dieser Teil ist online, aber noch nicht in deiner Serie. Versuch es noch mal, um ihn hinzuzufügen.';
+
+  @override
   String get publishErrorRateLimited =>
       'Zu viele Uploads gerade. Warte einen Moment und versuch es erneut.';
 

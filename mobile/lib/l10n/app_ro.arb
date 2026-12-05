@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Această încărcare a fost întreruptă. Vrei să încerci din nou?",
   "publishErrorAccountChanged": "Acest videoclip aparține altui cont. Comută înapoi la acel cont ca să îl postezi.",
   "publishErrorGeneric": "Ceva nu a mers bine. Încearcă din nou.",
+  "publishErrorSeriesEpisodeNotAdded": "Partea aceasta e publicată, dar nu e încă în seria ta. Încearcă din nou ca s-o adaugi.",
   "publishErrorRateLimited": "Prea multe încărcări chiar acum. Așteaptă o clipă și încearcă din nou.",
   "publishErrorUploadSessionExpired": "Sesiunea de încărcare a expirat. Încearcă din nou.",
   "publishErrorPermissionDenied": "Divine nu are permisiunea de a încărca. Verifică permisiunile aplicației în setări și încearcă din nou.",

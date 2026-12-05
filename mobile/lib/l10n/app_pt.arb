@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Este envio foi interrompido. Quer tentar de novo?",
   "publishErrorAccountChanged": "Este vídeo é de outra conta. Volte para essa conta para publicá-lo.",
   "publishErrorGeneric": "Algo deu errado. Tente novamente.",
+  "publishErrorSeriesEpisodeNotAdded": "Esta parte foi publicada, mas ainda não está na sua série. Tente novamente para adicioná-la.",
   "publishErrorRateLimited": "Muitos envios agora. Espere um momento e tente novamente.",
   "publishErrorUploadSessionExpired": "Sua sessão de envio expirou. Tente novamente.",
   "publishErrorPermissionDenied": "O Divine não tem permissão para enviar. Verifique as permissões do app nas suas configurações e tente novamente.",

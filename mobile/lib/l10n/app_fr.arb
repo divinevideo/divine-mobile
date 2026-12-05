@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Cet envoi a été interrompu. Tu veux réessayer ?",
   "publishErrorAccountChanged": "Cette vidéo appartient à un autre compte. Reviens sur ce compte pour la publier.",
   "publishErrorGeneric": "Un problème est survenu. Réessaie.",
+  "publishErrorSeriesEpisodeNotAdded": "Cette partie est en ligne, mais elle n'est pas encore dans ta série. Réessaie pour l'ajouter.",
   "publishErrorRateLimited": "Trop d'envois en ce moment. Réessaie dans un instant.",
   "publishErrorUploadSessionExpired": "Ta session d'envoi a expiré. Réessaie.",
   "publishErrorPermissionDenied": "Divine n'a pas l'autorisation d'envoyer. Vérifie les autorisations de l'application dans tes réglages et réessaie.",

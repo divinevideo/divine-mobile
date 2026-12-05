@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "تم قطع هذا الرفع. هل ترغب في المحاولة مرّة أخرى؟",
   "publishErrorAccountChanged": "هذا الفيديو يخصّ حسابًا آخر. ارجع إلى ذلك الحساب لنشره.",
   "publishErrorGeneric": "حدث خطأ ما. يرجى المحاولة مرّة أخرى.",
+  "publishErrorSeriesEpisodeNotAdded": "نُشر هذا الجزء، لكنه ليس في سلسلتك بعد. أعد المحاولة لإضافته.",
   "publishErrorRateLimited": "عمليات رفع كثيرة جدًا الآن. انتظر قليلًا وحاول مرّة أخرى.",
   "publishErrorUploadSessionExpired": "انتهت صلاحية جلسة الرفع. يرجى المحاولة مرّة أخرى.",
   "publishErrorPermissionDenied": "ليست لدى Divine صلاحية الرفع. تحقّق من أذونات التطبيق في إعدادات جهازك وحاول مرّة أخرى.",

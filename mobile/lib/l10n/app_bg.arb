@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Качването беше прекъснато. Искаш ли да опиташ пак?",
   "publishErrorAccountChanged": "Това видео е от друг профил. Върни се към него, за да го публикуваш.",
   "publishErrorGeneric": "Нещо се обърка. Опитай пак.",
+  "publishErrorSeriesEpisodeNotAdded": "Тази част е публикувана, но още не е в поредицата ти. Опитай пак, за да я добавиш.",
   "publishErrorRateLimited": "Твърде много качвания в момента. Изчакай малко и опитай пак.",
   "publishErrorUploadSessionExpired": "Сесията ти за качване изтече. Опитай пак.",
   "publishErrorPermissionDenied": "Divine няма разрешение да качва. Провери разрешенията на приложението в настройките и опитай пак.",

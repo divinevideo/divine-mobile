@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Deze upload is onderbroken. Wil je het opnieuw proberen?",
   "publishErrorAccountChanged": "Deze video hoort bij een ander account. Ga terug naar dat account om hem te posten.",
   "publishErrorGeneric": "Er ging iets mis. Probeer het opnieuw.",
+  "publishErrorSeriesEpisodeNotAdded": "Dit deel staat online, maar zit nog niet in je serie. Probeer het opnieuw om het toe te voegen.",
   "publishErrorRateLimited": "Te veel uploads op dit moment. Wacht even en probeer het opnieuw.",
   "publishErrorUploadSessionExpired": "Je uploadsessie is verlopen. Probeer het opnieuw.",
   "publishErrorPermissionDenied": "Divine heeft geen toestemming om te uploaden. Controleer de app-rechten in je instellingen en probeer het opnieuw.",
