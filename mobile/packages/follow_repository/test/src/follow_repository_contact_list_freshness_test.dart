@@ -75,6 +75,16 @@ void main() {
           indexerRelayUrls: const [],
         );
 
+    void stubOwnFollowingRead(QueryResult Function() result) {
+      when(
+        () => mockNostrClient.readEvents(
+          any(),
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async => result());
+    }
+
     setUpAll(() {
       registerFallbackValue(_MockEvent());
       registerFallbackValue(<Filter>[]);
@@ -92,6 +102,9 @@ void main() {
 
       when(() => mockNostrClient.hasKeys).thenReturn(true);
       when(() => mockNostrClient.publicKey).thenReturn(owner);
+      when(
+        () => mockNostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => owner);
       when(
         () => mockNostrClient.subscribe(
           any(),
@@ -138,6 +151,15 @@ void main() {
               events: [remote],
               timedOut: remote.createdAt == 1000,
               noRelays: false,
+            ),
+          );
+          stubOwnFollowingRead(
+            () => QueryResult(
+              events: [remote],
+              endedBy: remote.createdAt == 1000
+                  ? QueryEnd.deadline
+                  : QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
             ),
           );
           // The independent relay view has not received the withheld edit.
@@ -211,19 +233,13 @@ void main() {
         final repository = buildRepository();
         addTearDown(repository.dispose);
         await repository.initialize();
-        when(
-          () => mockNostrClient.queryEventsDetailed(
-            any(),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer(
-          (_) async => (
+        stubOwnFollowingRead(
+          () => QueryResult(
             events: [
               contactList(createdAt: 2000, follows: [alice]),
             ],
-            timedOut: false,
-            noRelays: false,
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
           ),
         );
 
@@ -268,19 +284,13 @@ void main() {
           followerRead.complete([]);
           await initialization;
         });
-        when(
-          () => mockNostrClient.queryEventsDetailed(
-            any(),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer(
-          (_) async => (
+        stubOwnFollowingRead(
+          () => QueryResult(
             events: [
               contactList(createdAt: 1000, follows: [alice]),
             ],
-            timedOut: false,
-            noRelays: false,
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
           ),
         );
 
@@ -308,20 +318,15 @@ void main() {
           confirmed.add,
         );
         addTearDown(subscription.cancel);
-        var timedOut = true;
-        when(
-          () => mockNostrClient.queryEventsDetailed(
-            any(),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer(
-          (_) async => (
+        var relayUnsent = true;
+        stubOwnFollowingRead(
+          () => QueryResult(
             events: [
               contactList(createdAt: 2000, follows: [alice]),
             ],
-            timedOut: timedOut,
-            noRelays: false,
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            unsentNetworkRelayCount: relayUnsent ? 1 : 0,
           ),
         );
 
@@ -330,7 +335,7 @@ void main() {
         expect(partial.data.pubkeys, [alice, bob]);
         expect(confirmed, isEmpty);
 
-        timedOut = false;
+        relayUnsent = false;
         final conclusive = await repository.watchMyFollowingCached().single;
         expect(conclusive.isLive, isTrue);
         expect(conclusive.data.pubkeys, [alice]);
@@ -365,19 +370,13 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final repository = buildRepository();
       addTearDown(repository.dispose);
-      when(
-        () => mockNostrClient.queryEventsDetailed(
-          any(),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          timeout: any(named: 'timeout'),
-        ),
-      ).thenAnswer(
-        (_) async => (
+      stubOwnFollowingRead(
+        () => QueryResult(
           events: [
             contactList(createdAt: 2000, follows: [alice, bob, alice]),
           ],
-          timedOut: false,
-          noRelays: false,
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
         ),
       );
 

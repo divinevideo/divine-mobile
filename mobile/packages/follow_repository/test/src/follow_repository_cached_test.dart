@@ -299,10 +299,6 @@ void main() {
     final local = 'a' * 64;
     final selected = 'b' * 64;
 
-    setUp(() {
-      when(() => mockNostrClient.publicKey).thenReturn(owner);
-    });
-
     FollowRepository createRepository() {
       final repository = FollowRepository(
         nostrClient: mockNostrClient,
@@ -318,7 +314,7 @@ void main() {
       bool timedOut = false,
     }) {
       when(
-        () => mockNostrClient.queryEventsDetailed(
+        () => mockNostrClient.readEvents(
           any(),
           requireAllRelaysSettled: true,
           timeout: any(named: 'timeout'),
@@ -326,7 +322,7 @@ void main() {
       ).thenAnswer((_) async {
         final queryOwner = mockNostrClient.publicKey;
         await gate?.future;
-        return (
+        return QueryResult(
           events: [
             if (pubkeys.isNotEmpty)
               Event(
@@ -339,11 +335,16 @@ void main() {
                 createdAt: 2000,
               ),
           ],
-          timedOut: timedOut,
-          noRelays: false,
+          endedBy: timedOut ? QueryEnd.deadline : QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
         );
       });
     }
+
+    setUp(() {
+      when(() => mockNostrClient.publicKey).thenReturn(owner);
+      stubRefresh();
+    });
 
     test('writes the cache with the profile-list TTL', () async {
       final repo = createRepository();
@@ -446,7 +447,7 @@ void main() {
           final results = repo.watchMyFollowingCached().toList();
           await pumpEventQueue();
           verify(
-            () => mockNostrClient.queryEventsDetailed(
+            () => mockNostrClient.readEvents(
               any(),
               requireAllRelaysSettled: true,
               timeout: any(named: 'timeout'),
@@ -736,7 +737,20 @@ void main() {
           ),
         );
 
-        await repo.watchMyFollowingCached().take(1).toList();
+        when(
+          () => mockNostrClient.readEvents(
+            any(),
+            requireAllRelaysSettled: true,
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+        await repo.watchMyFollowingCached().drain<void>();
 
         expect(dao.rawRead('current-user:my_following'), isNotNull);
         expect(dao.keys, isNotEmpty);

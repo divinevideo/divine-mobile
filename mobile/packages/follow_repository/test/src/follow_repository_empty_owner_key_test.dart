@@ -84,7 +84,10 @@ void main() {
     late List<Filter> sentFilters;
     late _CountRecordingFollowRepository repository;
 
-    setUpAll(() => registerFallbackValue(<Filter>[]));
+    setUpAll(() {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(Duration.zero);
+    });
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -102,6 +105,7 @@ void main() {
         () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
         ),
       ).thenAnswer((invocation) async {
         sentFilters.addAll(
@@ -156,7 +160,11 @@ void main() {
           final cached = FollowingSnapshot(pubkeys: ['d' * 64], count: 1);
           await dao.write(key: key, payload: cached.toJson());
           when(
-            () => nostrClient.readEvents(any(), requireAllRelaysSettled: true),
+            () => nostrClient.readEvents(
+              any(),
+              requireAllRelaysSettled: true,
+              timeout: any(named: 'timeout'),
+            ),
           ).thenAnswer(
             (_) async =>
                 const QueryResult(events: [], endedBy: QueryEnd.noRelay),

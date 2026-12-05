@@ -1147,22 +1147,27 @@ class FollowRepository {
 
   /// Cache-backed refresh of the current user's repository-owned follows.
   ///
-  /// Both phases use [followingPubkeys], including pending local edits. The
-  /// separate profile-list cache must never replace the repository's selected
-  /// contact list. A relay refresh updates that selection through the same
-  /// timestamp ordering and pending-edit reconciliation used before publishing.
+  /// Both phases prefer [followingPubkeys], including pending local edits.
+  /// The profile cache can fill in until the repository has selected a list.
+  /// A relay refresh uses the same timestamp ordering and pending-edit
+  /// reconciliation as a pre-publish read.
   ///
-  /// A replay requires an existing repository selection. A replay or
-  /// inconclusive refresh remains [CacheResult.cached]; only a conclusive read
-  /// is [CacheResult.live] and written to the profile cache.
+  /// A replay or inconclusive refresh remains [CacheResult.cached]. Only a
+  /// conclusive read is [CacheResult.live] and written to the profile cache.
   /// Ongoing changes arrive on [followingStream].
-  /// Resolves the account before reading the cache or contacting relays.
-  /// Emits an error when no account is signed in.
+  ///
+  /// Emits an error when no account can be resolved or an inconclusive
+  /// refresh returns no contact list. The disk snapshot stays available.
   Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() async* {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
     var refreshed = false;
-    bool isCurrentOwner() => !_isDisposed && owner == _nostrClient.publicKey;
+    bool isCurrentOwner() =>
+        !_isDisposed && _nostrClient.hasKeys && owner == _nostrClient.publicKey;
+    if (!isCurrentOwner()) return;
+    await _hydrateLocalFollowing(owner);
+    if (!isCurrentOwner()) return;
+
     FollowingSnapshot snapshot() {
       final pubkeys = followingPubkeys;
       return FollowingSnapshot(pubkeys: pubkeys, count: pubkeys.length);
@@ -1189,7 +1194,15 @@ class FollowRepository {
       if (result.isStale &&
           _followingProvenance == null &&
           current.pubkeys.isEmpty) {
-        return null;
+        final cached = _sanitizePubkeys(
+          result.data.pubkeys,
+          source: 'own Following cache',
+        );
+        return cached.isEmpty
+            ? null
+            : CacheResult.cached(
+                FollowingSnapshot(pubkeys: cached, count: cached.length),
+              );
       }
       return result.isLive && refreshed
           ? CacheResult.live(current)
@@ -3477,26 +3490,47 @@ class FollowRepository {
         _nostrClient.publicKey == pubkey;
     if (pubkey.isEmpty || !isCurrentOwner()) return false;
 
+    final filters = [
+      Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
+    ];
+    final List<Event> events;
+    final bool conclusive;
     if (forOwnFollowing) {
-      await _hydrateLocalFollowing(pubkey);
+      final result = await _nostrClient.readEvents(
+        filters,
+        requireAllRelaysSettled: true,
+        timeout: _contactListReadTimeout,
+      );
       if (!isCurrentOwner()) return false;
+      // Opening the profile list can trigger cleanup only from a settled read.
+      conclusive =
+          result.isComplete &&
+          result.answeredNetworkRelayCount > 0 &&
+          result.unsentNetworkRelayCount == 0 &&
+          !result.hasCapEvidence;
+      if (!conclusive) {
+        if (result.events.isEmpty) {
+          throw Exception(
+            'Following list refresh did not get a conclusive answer from '
+            'relays (${result.endedBy.name})',
+          );
+        }
+        return false;
+      }
+      events = result.events;
+    } else {
+      final result = await _nostrClient.queryEventsDetailed(
+        filters,
+        requireAllRelaysSettled: true,
+        timeout: _contactListReadTimeout,
+      );
+      if (!isCurrentOwner()) return false;
+      events = result.events;
+      conclusive = !result.timedOut && !result.noRelays;
     }
 
-    final result = await _nostrClient.queryEventsDetailed(
-      [
-        Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
-      ],
-      requireAllRelaysSettled: true,
-      timeout: _contactListReadTimeout,
-    );
-    if (!isCurrentOwner()) return false;
-
-    final conclusive = !result.timedOut && !result.noRelays;
-    // Opening the profile list can trigger cleanup only from a settled read.
-    if (forOwnFollowing && !conclusive) return false;
-
     Event? newest;
-    for (final event in result.events) {
+    for (final event in events) {
       if (event.pubkey != pubkey) continue;
       if (event.kind != EventKind.contactList) continue;
       newest = _pickBestContactList(newest, event);
