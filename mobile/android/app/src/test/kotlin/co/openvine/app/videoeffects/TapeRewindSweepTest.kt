@@ -6,17 +6,19 @@ import org.junit.Test
 class TapeRewindSweepTest {
 
     @Test
-    fun theIntensityStepsFiveToNineFramesBackPerEarlierFrame() {
+    fun theIntensityStepsFiveToEightFramesBackPerEarlierFrame() {
         assertEquals(5, TapeRewindSweep.stepOf(0f))
         assertEquals(7, TapeRewindSweep.stepOf(0.5f))
-        assertEquals(8, TapeRewindSweep.stepOf(0.7f))
-        assertEquals(9, TapeRewindSweep.stepOf(1f))
-        assertEquals(9, TapeRewindSweep.stepOf(3f))
+        assertEquals(7, TapeRewindSweep.stepOf(0.7f))
+        assertEquals(8, TapeRewindSweep.stepOf(1f))
+        assertEquals(8, TapeRewindSweep.stepOf(3f))
     }
 
+    // The preview keeps 64 frames, every frame of a 30 fps clip up to about
+    // 1.11x speed: 63 frames of the clip, 56.7 of the timeline at that speed.
     @Test
-    fun theFurthestSweepStaysWithinTheFramesThePreviewKeeps() {
-        assertEquals(63, TapeRewindSweep.EARLIER_FRAMES * TapeRewindSweep.stepOf(1f))
+    fun theFurthestSweepStaysWithinTheFramesThePreviewKeepsAtAnySpeed() {
+        assertEquals(56, TapeRewindSweep.EARLIER_FRAMES * TapeRewindSweep.stepOf(1f))
     }
 
     @Test
@@ -35,7 +37,7 @@ class TapeRewindSweepTest {
     }
 
     @Test
-    fun noiseCoversTheJumpBackToThePresent() {
+    fun theBandsTearWiderOverTheJumpBackToThePresent() {
         assertEquals(1f, TapeRewindSweep.burstOf(0L))
         assertEquals(0.5f, TapeRewindSweep.burstOf(1L))
         assertEquals(0f, TapeRewindSweep.burstOf(2L))

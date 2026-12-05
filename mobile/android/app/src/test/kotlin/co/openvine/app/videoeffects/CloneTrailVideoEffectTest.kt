@@ -18,12 +18,15 @@ class CloneTrailVideoEffectTest {
         assertEquals(2, CloneTrailVideoEffect.intervalOf(0.4f))
         assertEquals(5, CloneTrailVideoEffect.intervalOf(1f))
         assertEquals(8, CloneTrailVideoEffect.intervalOf(1.6f))
-        assertEquals(10, CloneTrailVideoEffect.intervalOf(2f))
+        assertEquals(9, CloneTrailVideoEffect.intervalOf(1.8f))
+        assertEquals(9, CloneTrailVideoEffect.intervalOf(2f))
     }
 
+    // Within the 56 frames TapeRewindSweepTest explains the preview keeps at
+    // any clip speed.
     @Test
-    fun theFurthestCopyStaysWithinTheFramesThePreviewKeeps() {
-        val furthest = CloneTrailVideoEffect.copiesOf(1f) * CloneTrailVideoEffect.intervalOf(2f)
-        assertEquals(60, furthest)
+    fun theFurthestCopyStaysWithinTheFramesThePreviewKeepsAtAnySpeed() {
+        val furthest = CloneTrailVideoEffect.copiesOf(1f) * CloneTrailVideoEffect.intervalOf(1.8f)
+        assertEquals(54, furthest)
     }
 }

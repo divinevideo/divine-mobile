@@ -22,8 +22,8 @@ uniform float uTime;
 // Which of the native noise patterns tears and snows the rows, 0 to 63.
 uniform float uNoise;
 
-// How much the bands widen as a sweep starts over: 1 on its first frame, 0.5
-// on its second, 0 after.
+// How much wider the bands tear as a sweep starts over: 1 on its first frame,
+// 0.5 on its second, 0 after.
 uniform float uBurst;
 
 uniform sampler2D uTexture;
@@ -48,9 +48,11 @@ float band(float v, float c, float h) {
   return 1.0 - smoothstep(0.3 * h, h, abs(fract(v - c + 0.5) - 0.5));
 }
 
-// `tracking` is how much of a band covers the row, `head` how close the row
-// lies to the bottom; both tear the row sideways by its own `jitter` and snow
-// on it.
+// `tracking` is how much of a band covers the row, widened as a sweep starts
+// over, and `steady` how much of the band at its usual width does; `head` is
+// how close the row lies to the bottom. A band tears the row sideways by its
+// own `jitter`, and only at its usual width darkens it and snows on it, so the
+// burst moves no brightness.
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
@@ -58,6 +60,7 @@ void main() {
   float row = floor(v * 240.0);
   float h = 0.03 + 0.2 * uBurst;
   float tracking = max(band(v, 0.3 - 0.45 * uTime, h), band(v, 0.8 - 0.7 * uTime, 0.6 * h));
+  float steady = max(band(v, 0.3 - 0.45 * uTime, 0.03), band(v, 0.8 - 0.7 * uTime, 0.018));
   float head = 1.0 - smoothstep(0.0, 0.05, v);
   float jitter = hash(vec2(row, uNoise)) - 0.5;
   float wobble = 0.004 * sin(6.2831853 * (3.0 * v + 1.3 * uTime))
@@ -72,8 +75,8 @@ void main() {
   color.b = mix(color.b, tape(vec2(x + 3.0 * smear, p.y)).b, 0.5);
   color = mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), 0.25);
   color = color * 0.9 + 0.05;
-  color *= 1.0 - 0.3 * tracking;
+  color *= 1.0 - 0.3 * steady;
   float specks = step(0.8, hash(vec2(floor(p.x / uSize.x * 160.0), row + 61.0 * uNoise)));
-  color = mix(color, vec3(0.95), 0.85 * specks * max(tracking, 0.5 * head));
+  color = mix(color, vec3(0.95), 0.85 * specks * max(steady, 0.5 * head));
   fragColor = vec4(color, 1.0);
 }

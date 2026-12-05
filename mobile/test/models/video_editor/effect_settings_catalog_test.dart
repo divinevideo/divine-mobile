@@ -241,7 +241,7 @@ void main() {
       expect(direction.choices.map((choice) => choice.value), [0, 1, 2, 3]);
     });
 
-    // The native CloneTrailVideoEffect clamps the spacing to 0.4–2, five
+    // The native CloneTrailVideoEffect clamps the spacing to 0.4–1.8, five
     // frames apart at 1, and reads no settings of the tape rewind.
     test('starts the clone trail at its default spacing and mid '
         'sensitivity, within the range the renderers read, and gives the '
@@ -255,7 +255,7 @@ void main() {
         EffectSettingKeys.spacing: 1,
         EffectSettingKeys.sensitivity: 0.5,
       });
-      expect((spacing.min, spacing.max), (0.4, 2));
+      expect((spacing.min, spacing.max), (0.4, 1.8));
       expect(effectSettingsOf(EditorEffectType.tapeRewind), isEmpty);
     });
 

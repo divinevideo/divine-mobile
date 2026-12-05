@@ -1521,9 +1521,10 @@ const _timeWarpSettings = <EffectSetting>[
   ),
 ];
 
-/// How far apart in time the clones follow, from 40% to twice the default
+/// How far apart in time the clones follow, from 40% to 1.8 times the default
 /// sixth of a second, and how small a difference from the background counts
-/// as part of a clone.
+/// as part of a clone. Six clones at the widest spacing reach 54 frames back,
+/// within what the Android preview keeps at any clip speed.
 const _cloneTrailSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.spacing,
@@ -1531,7 +1532,7 @@ const _cloneTrailSettings = <EffectSetting>[
     group: EffectSettingGroup.timing,
     defaultValue: 1,
     min: 0.4,
-    max: 2,
+    max: 1.8,
   ),
   EffectSliderSetting(
     key: EffectSettingKeys.sensitivity,

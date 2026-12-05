@@ -8056,7 +8056,8 @@ final class TimeVideoEffectsTests: XCTestCase {
     XCTAssertEqual(CloneTrailVideoEffect.copies(0), 2)
     XCTAssertEqual(CloneTrailVideoEffect.copies(1), 6)
     XCTAssertEqual(CloneTrailVideoEffect.interval(0.4), 2)
-    XCTAssertEqual(CloneTrailVideoEffect.interval(2), 10)
+    XCTAssertEqual(CloneTrailVideoEffect.interval(1.8), 9)
+    XCTAssertEqual(CloneTrailVideoEffect.interval(2), 9)
   }
 
   func testCloneTrailDrawsWhatMovedBehindTheSubjectNewestInFront() {
@@ -8104,7 +8105,7 @@ final class TimeVideoEffectsTests: XCTestCase {
   }
 
   func testTapeRewindReachesFurtherBackAsTheIntensityRises() {
-    for (intensity, step) in [(0.0, 5), (0.7, 8), (1.0, 9)] {
+    for (intensity, step) in [(0.0, 5), (0.7, 7), (1.0, 8)] {
       let effect = TapeRewindVideoEffect(params: ["intensity": intensity])
       XCTAssertEqual(
         effect.historyOffsetsUs, (1...7).map { TimeVideoEffects.frameOffsetUs(step * $0) },
@@ -8153,6 +8154,27 @@ final class TimeVideoEffectsTests: XCTestCase {
     XCTAssertTrue(
       fading.render(frame, history: history, timeUs: 0, effectTimeUs: 0) === frame,
       "before it fades in")
+  }
+
+  func testTapeRewindKeepsItsBrightnessAsASweepStartsOver() {
+    // As a sweep starts over, the lower band tears the rows from 7% to 53% of
+    // the height instead of 27% to 33%. A plain colour stays as bright in the
+    // torn rows, here 38% to 43%, as anywhere else, so the jump back does not
+    // flash.
+    func taped(_ c: [Double]) -> [Double] {
+      let luma = self.luma(c)
+      return c.map { ($0 + (luma - $0) * 0.25) * 0.9 + 0.05 }
+    }
+    let colors: [[Double]] = (0..<7).map { [0.9, 0.85, 0.8 - Double($0) / 20] }
+    let history: [CIImage?] = colors.map { color in image { _, _ in color } }
+    let effect = TapeRewindVideoEffect(params: ["intensity": 1.0])
+    let output = effect.render(
+      image { _, _ in [1, 1, 1] }, history: history, timeUs: 0, effectTimeUs: 0)
+    for y in [48, 51, 54] {
+      for x in [3, 36, 68] {
+        assertColor(color(output, x, y), taped(colors[0]), "at \(x), \(y)")
+      }
+    }
   }
 }
 
