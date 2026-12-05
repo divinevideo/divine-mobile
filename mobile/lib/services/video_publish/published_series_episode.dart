@@ -77,25 +77,27 @@ class PublishedSeriesEpisode {
   /// series. [pubkey] and [videoId] stand in for an event the publisher did
   /// not hand back.
   ///
+  /// Returns the episode's address (`34236:<pubkey>:<d-tag>`) when the series
+  /// does not hold it afterwards, so it can be added again with [addAgain],
+  /// or null when it does, or when [draft] goes out in no series.
+  ///
   /// Never throws: the video is out either way, so a failed append does not
   /// fail the publish.
-  Future<void> append(
+  Future<String?> append(
     DivineVideoDraft draft,
     Event? event,
     String pubkey,
     String? videoId,
   ) async {
-    final append = _append;
     final selection = draft.seriesSelection;
-    if (append == null || selection is! ExistingVideoSeries) return;
-    final series = _seriesAddress.firstMatch(selection.coordinate);
+    if (_append == null || selection is! ExistingVideoSeries) return null;
     final dTag = event != null ? event.dTagValue : videoId;
-    if (series == null || dTag == null || dTag.isEmpty) {
+    if (dTag == null || dTag.isEmpty) {
       Log.warning(
         'Published video has no address to add to ${selection.coordinate}',
         category: .video,
       );
-      return;
+      return null;
     }
     final kind = event?.kind ?? NIP71VideoKinds.getPreferredAddressableKind();
     final episode = '$kind:${event?.pubkey ?? pubkey}:$dTag';

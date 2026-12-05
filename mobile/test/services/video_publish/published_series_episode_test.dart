@@ -63,10 +63,12 @@ void main() {
 
     group('append', () {
       late List<(String, String)> appended;
+      late bool inSeries;
       late PublishedSeriesEpisode episode;
 
       setUp(() {
         appended = [];
+        inSeries = true;
         episode = PublishedSeriesEpisode(
           append: (seriesId, coordinate) async {
             appended.add((seriesId, coordinate));
@@ -80,7 +82,7 @@ void main() {
           ['d', 'episode-d-tag'],
         ], 'Episode');
 
-        await episode.append(
+        final notAdded = await episode.append(
           draft(ExistingVideoSeries(series)),
           event,
           creator,
@@ -90,7 +92,24 @@ void main() {
         expect(appended, [
           ('$creator:9c1d4e2a-series', '34236:$creator:episode-d-tag'),
         ]);
+        expect(notAdded, isNull);
       });
+
+      test(
+        'returns the address of an episode the series does not hold',
+        () async {
+          inSeries = false;
+
+          final notAdded = await episode.append(
+            draft(ExistingVideoSeries(series)),
+            null,
+            creator,
+            'upload-video-id',
+          );
+
+          expect(notAdded, '34236:$creator:upload-video-id');
+        },
+      );
 
       test('falls back to the upload when no event came back', () async {
         await episode.append(
@@ -127,14 +146,64 @@ void main() {
           append: (seriesId, coordinate) async => throw StateError('offline'),
         );
 
-        await expectLater(
-          failing.append(
-            draft(ExistingVideoSeries(series)),
-            null,
-            creator,
-            'upload-video-id',
-          ),
-          completes,
+        final notAdded = await failing.append(
+          draft(ExistingVideoSeries(series)),
+          null,
+          creator,
+          'upload-video-id',
+        );
+
+        expect(notAdded, '34236:$creator:upload-video-id');
+      });
+    });
+
+    group('addAgain', () {
+      const published = '34236:abc:episode-d-tag';
+
+      test('adds an episode published before to its series', () async {
+        final appended = <(String, String)>[];
+        final episode = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async {
+            appended.add((seriesId, coordinate));
+            return true;
+          },
+        );
+
+        final added = await episode.addAgain(
+          draft(ExistingVideoSeries(series)),
+          published,
+        );
+
+        expect(added, isTrue);
+        expect(appended, [('$creator:9c1d4e2a-series', published)]);
+      });
+
+      test('reports an episode the series still does not hold', () async {
+        final episode = PublishedSeriesEpisode(append: (_, _) async => false);
+
+        expect(
+          await episode.addAgain(draft(ExistingVideoSeries(series)), published),
+          isFalse,
+        );
+      });
+
+      test('reports a failed append without throwing', () async {
+        final episode = PublishedSeriesEpisode(
+          append: (_, _) async => throw StateError('offline'),
+        );
+
+        expect(
+          await episode.addAgain(draft(ExistingVideoSeries(series)), published),
+          isFalse,
+        );
+      });
+
+      test('adds nothing while series are off', () async {
+        const off = PublishedSeriesEpisode();
+
+        expect(
+          await off.addAgain(draft(ExistingVideoSeries(series)), published),
+          isFalse,
         );
       });
     });

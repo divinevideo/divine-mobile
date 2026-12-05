@@ -133,11 +133,15 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
               '(${result.runtimeType})',
               category: LogCategory.video,
             );
+            return false;
+          case SeriesAppendFailed():
+            return false;
+          // A series saved on this device with the episode is published by
+          // the list service's next sync.
           case SeriesEpisodeAppended() ||
               SeriesEpisodeAppendedLocally() ||
-              SeriesEpisodeAlreadyInSeries() ||
-              SeriesAppendFailed():
-            break;
+              SeriesEpisodeAlreadyInSeries():
+            return true;
         }
         return switch (result) {
           SeriesAppendFailed() ||
