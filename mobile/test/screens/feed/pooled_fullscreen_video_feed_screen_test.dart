@@ -419,6 +419,7 @@ void main() {
       bool loadMoreOnEndSwipe = false,
       bool fromMessage = false,
       VoidCallback? onBack,
+      FullscreenFeedBottomBarBuilder? bottomBarBuilder,
     }) {
       return MultiBlocProvider(
         providers: [
@@ -439,6 +440,7 @@ void main() {
           loadMoreOnEndSwipe: loadMoreOnEndSwipe,
           fromMessage: fromMessage,
           onBack: onBack,
+          bottomBarBuilder: bottomBarBuilder,
         ),
       );
     }
@@ -462,6 +464,7 @@ void main() {
       bool fromMessage = false,
       VoidCallback? onBack,
       Widget Function(Widget)? wrapContent,
+      FullscreenFeedBottomBarBuilder? bottomBarBuilder,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -477,6 +480,7 @@ void main() {
         loadMoreOnEndSwipe: loadMoreOnEndSwipe,
         fromMessage: fromMessage,
         onBack: onBack,
+        bottomBarBuilder: bottomBarBuilder,
       );
       Widget subject = content;
       if (scrollPlatform != null) {
@@ -3383,6 +3387,113 @@ void main() {
           expect(find.text('Animals'), findsOneWidget);
         },
       );
+    });
+
+    group('bottom bar', () {
+      testWidgets("takes the comment bar's place and sees the player", (
+        tester,
+      ) async {
+        final videos = createTestVideos();
+        final auth = createMockAuthService(
+          authState: AuthState.authenticated,
+          currentPublicKeyHex: testPubkey,
+        );
+        FullscreenFeedBottomBarState? seen;
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: videos,
+              currentIndex: 1,
+            ),
+            mockAuthService: auth,
+            additionalOverrides: [
+              pendingActionServiceProvider.overrideWithValue(null),
+            ],
+            bottomBarBuilder: (context, player) {
+              seen = player;
+              return const SizedBox(key: Key('bottom-bar'), height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+
+        expect(find.byKey(const Key('bottom-bar')), findsOneWidget);
+        expect(find.byType(InlineCommentComposerBar), findsNothing);
+        expect(seen?.videos, equals(videos));
+        expect(seen?.currentIndex, equals(1));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('moves the player to the video it asks for', (tester) async {
+        final videos = createTestVideos();
+        late ValueChanged<int> jumpTo;
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: videos,
+            ),
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+
+        jumpTo(2);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        verify(
+          () => mockBloc.add(const FullscreenFeedIndexChanged(2)),
+        ).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets("counts a move it asks for as the viewer's own", (
+        tester,
+      ) async {
+        final analytics = RecordingConsumptionAnalytics();
+        addTearDown(analytics.dispose);
+        final videos = createTestVideos();
+        late ValueChanged<int> jumpTo;
+
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: videos,
+            ),
+            additionalOverrides: [
+              consumptionAnalyticsTrackerProvider.overrideWithValue(
+                ConsumptionAnalyticsTracker(analytics: () => analytics),
+              ),
+            ],
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+        expect(analytics.eventNames, isNot(contains('feed_depth_recorded')));
+
+        jumpTo(2);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        // A move the viewer makes reaches the feed's depth; one the feed
+        // makes on its own does not.
+        expect(analytics.eventNames, contains('feed_depth_recorded'));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
     });
 
     group('BLoC event dispatching', () {

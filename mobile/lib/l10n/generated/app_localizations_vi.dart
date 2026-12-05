@@ -2200,6 +2200,93 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Các tập';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Tập $episode, đã xem';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Tập $episode, đang phát';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Tập $episode, chưa xem';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Tập $episode, mới';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Tập $episode, không khả dụng';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted tập',
+      one: '$formatted tập',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Trang loạt video';
+
+  @override
+  String get seriesSheetPlaying => 'Đang phát';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Xem tất cả các tập';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Bắt đầu từ tập $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Xem từ tập $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Nhận thông báo khi tập $episode ra mắt';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Loạt video';
+
+  @override
+  String get seriesShelfSeeAll => 'Xem tất cả';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Đã xem đến tập $episode/$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Chưa có loạt video nào';
+
+  @override
   String get videoSeriesNotCreated =>
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 

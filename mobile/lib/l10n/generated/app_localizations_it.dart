@@ -2271,6 +2271,94 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episodi';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episodio $episode, visto';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episodio $episode, in riproduzione';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episodio $episode, non ancora visto';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episodio $episode, nuovo';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episodio $episode, non disponibile';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episodi',
+      many: '$formatted episodi',
+      one: '$formatted episodio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Pagina della serie';
+
+  @override
+  String get seriesSheetPlaying => 'In riproduzione';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Mostra tutti gli episodi';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Parti dall’episodio $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Inizia dall’ep. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Ricevi una notifica quando esce l’episodio $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serie';
+
+  @override
+  String get seriesShelfSeeAll => 'Vedi tutte';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Fino all’ep. $episode di $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Ancora nessuna serie';
+
+  @override
   String get videoSeriesNotCreated =>
       'Non è stato possibile creare la tua serie. Controlla la connessione e riprova.';
 

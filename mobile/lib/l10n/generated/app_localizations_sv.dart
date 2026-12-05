@@ -2230,6 +2230,93 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Avsnitt';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Avsnitt $episode, sett';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Avsnitt $episode, spelas';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Avsnitt $episode, inte sett än';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Avsnitt $episode, nytt';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Avsnitt $episode, inte tillgängligt';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted avsnitt',
+      one: '$formatted avsnitt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seriesida';
+
+  @override
+  String get seriesSheetPlaying => 'Spelas';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Visa alla avsnitt';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Hoppar du in i avsnitt $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Börja från avsnitt $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Få en avisering när avsnitt $episode kommer';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serier';
+
+  @override
+  String get seriesShelfSeeAll => 'Visa alla';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Till avsnitt $episode av $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Inga serier än';
+
+  @override
   String get videoSeriesNotCreated =>
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 

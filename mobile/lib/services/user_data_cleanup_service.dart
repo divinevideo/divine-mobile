@@ -51,6 +51,7 @@ import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/services/share_recents_store.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -330,6 +331,7 @@ class UserDataCleanupService {
   static const List<String> identityChangePrefixes = [
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
+    SeriesStartNudgeStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
     FunnelcakeCreatorHighlightsRepository.invitePrefix,
@@ -528,6 +530,7 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(FindPeopleDismissalStore.storageKey(userPubkey));
+    await remove(SeriesStartNudgeStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
@@ -861,6 +864,7 @@ class UserDataCleanupService {
       for (final key in [
         SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
         FindPeopleDismissalStore.storageKey(userPubkey),
+        SeriesStartNudgeStore.storageKey(userPubkey),
         FollowingCacheRecord.storageKey(userPubkey),
         followingPrefetchMarkerKey(userPubkey),
         MinorAccountReviewStatusStore.storageKey(userPubkey),

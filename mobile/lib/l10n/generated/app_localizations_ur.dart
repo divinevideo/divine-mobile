@@ -2234,6 +2234,93 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'اقساط';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'قسط $episode، دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'قسط $episode، چل رہی ہے';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'قسط $episode، ابھی نہیں دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'قسط $episode، نئی';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'قسط $episode، دستیاب نہیں';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted اقساط',
+      one: '$formatted قسط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'سیریز کا صفحہ';
+
+  @override
+  String get seriesSheetPlaying => 'چل رہی ہے';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'قسط $episode سے شروع؟';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'قسط $first سے شروع کریں';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'قسط $episode آنے پر اطلاع حاصل کریں';
+  }
+
+  @override
+  String get seriesShelfTitle => 'سیریز';
+
+  @override
+  String get seriesShelfSeeAll => 'سب دیکھیں';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total میں سے قسط $episode تک';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
+
+  @override
   String get videoSeriesNotCreated =>
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 

@@ -132,6 +132,18 @@ void main() {
       );
     });
 
+    test('seriesPlayer is internal and off by default', () {
+      expect(FeatureFlag.seriesPlayer.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.seriesPlayer),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.seriesPlayer),
+        'FF_SERIES_PLAYER',
+      );
+    });
+
     test('should leave user-facing flags visible to users', () {
       expect(FeatureFlag.blueskyPublishing.audience, FeatureFlagAudience.user);
       // Parents opt in to Greenlight recording from the user-facing list;

@@ -2,6 +2,7 @@
 // ABOUTME: Covers divine.video host gating and every DeepLinkType branch
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
@@ -276,6 +277,34 @@ void main() {
       });
     });
 
+    group('series', () {
+      test("maps /series/:pubkey to the creator's series route", () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/series/$syntheticTestNpub'),
+          ),
+          equals(RoutePaths.creatorSeriesFor(syntheticTestPubkey)),
+        );
+      });
+
+      test('returns null for a creator that is not a key', () {
+        expect(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/series/not-a-pubkey'),
+          ),
+          isNull,
+        );
+      });
+
+      test('returns null for a custom-scheme series link with a non-key '
+          'creator', () {
+        expect(
+          customSchemeToRouterPath(Uri.parse('divine:///series/not-a-pubkey')),
+          isNull,
+        );
+      });
+    });
+
     group('hashtag', () {
       test('maps /hashtag/:tag to /hashtag/:tag', () {
         expect(
@@ -377,6 +406,12 @@ void main() {
       expect(
         customSchemeToRouterPath(Uri.parse('divine:///list/my-vines')),
         isNotNull,
+      );
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///series/$syntheticTestPubkey'),
+        ),
+        equals(RoutePaths.creatorSeriesFor(syntheticTestPubkey)),
       );
     });
 

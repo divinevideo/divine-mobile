@@ -2166,6 +2166,93 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episode';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episode $episode, sudah ditonton';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episode $episode, sedang diputar';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episode $episode, belum ditonton';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episode $episode, baru';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episode $episode, tidak tersedia';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episode',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Halaman seri';
+
+  @override
+  String get seriesSheetPlaying => 'Sedang diputar';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tampilkan semua episode';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Langsung mulai di Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Mulai dari Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan notifikasi saat episode $episode rilis';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Seri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sampai Ep $episode dari $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada seri';
+
+  @override
   String get videoSeriesNotCreated =>
       'Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.';
 

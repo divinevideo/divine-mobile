@@ -2267,6 +2267,93 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Folgen';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Folge $episode, angesehen';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Folge $episode, läuft';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Folge $episode, noch nicht angesehen';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Folge $episode, neu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Folge $episode, nicht verfügbar';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted Folgen',
+      one: '$formatted Folge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Serienseite';
+
+  @override
+  String get seriesSheetPlaying => 'Läuft';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Alle Folgen anzeigen';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Steigst du bei Folge $episode ein?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Ab Folge $first starten';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Benachrichtigen, wenn Folge $episode erscheint';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serien';
+
+  @override
+  String get seriesShelfSeeAll => 'Alle anzeigen';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Bei Folge $episode von $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Noch keine Serien';
+
+  @override
   String get videoSeriesNotCreated =>
       'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
 

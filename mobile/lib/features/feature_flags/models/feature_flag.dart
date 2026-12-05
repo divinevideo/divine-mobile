@@ -122,6 +122,13 @@ enum FeatureFlag {
         'sheet. Off until the purchase exists (#8278).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesPlayer(
+    'Series Player',
+    'Play a series with a strip of its episodes under the video: each '
+        "episode's number and how much of it you watched, and a tap to jump "
+        'to it. Off until watching and finding series are ready (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
   // User-facing: families can start the existing Greenlight consent flow from
   // Experimental Features, or opt in while already in account review.
   minorConsentInAppRecording(

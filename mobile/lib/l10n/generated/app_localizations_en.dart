@@ -2237,6 +2237,93 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episodes';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episode $episode, watched';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episode $episode, playing';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episode $episode, not watched yet';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episode $episode, new';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episode $episode, not available';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episodes',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Series page';
+
+  @override
+  String get seriesSheetPlaying => 'Playing';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Show all episodes';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Jumping in at Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Start from Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Get notified when episode $episode drops';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Series';
+
+  @override
+  String get seriesShelfSeeAll => 'See all';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Up to Ep $episode of $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'No series yet';
+
+  @override
   String get videoSeriesNotCreated =>
       'Couldn\'t create your series. Check your connection and try again.';
 

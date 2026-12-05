@@ -11,11 +11,16 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/curated_list_manage_posts/curated_list_manage_posts_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/list_providers.dart';
+import 'package:openvine/providers/series_start_nudge_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
@@ -34,6 +39,8 @@ import 'package:openvine/widgets/list_owner_action_tile.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/rounded_grid_viewport.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:openvine/widgets/series/series_notify_bell_scope.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -106,6 +113,16 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
 
   bool _isTogglingSubscription = false;
 
+  /// The videos playing while a video is open. Switching video sources during
+  /// playback keeps these up while the next source is loading instead of
+  /// closing and restarting the episode.
+  List<VideoEvent>? _playingVideos;
+
+  /// Keeps a discovered list on its navigation-time ids while fullscreen
+  /// playback stays open so following from the player never swaps in a partial
+  /// or differently-ordered stored stream mid-episode.
+  bool _pinFrozenSourceWhilePlaying = false;
+
   /// Live while manage-posts mode is active; each entry into the mode gets a
   /// fresh cubit so the captured service never outlives its auth session.
   CuratedListManagePostsCubit? _manageCubit;
@@ -158,12 +175,32 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // this screen never watches, and tiles stick (#8453 review).
     final localList = _localList();
     final frozenIds = _frozenIdsToLoad;
-    final useFrozenIds = frozenIds != null && localList == null;
+    final hasActivePlayback =
+        _activeVideoId != null || _pendingListIndex != null;
+    if (!hasActivePlayback) {
+      _pinFrozenSourceWhilePlaying = false;
+    } else if (frozenIds != null && localList == null) {
+      _pinFrozenSourceWhilePlaying = true;
+    }
+    final useFrozenIds =
+        frozenIds != null &&
+        (localList == null || _pinFrozenSourceWhilePlaying);
     final videosAsync = useFrozenIds
         ? ref.watch(videoEventsByIdsProvider(frozenIds))
         : ref.watch(curatedListVideoEventsProvider(_cacheListId));
-    final videos = videosAsync.hasError ? null : videosAsync.value;
+    final list = localList ?? widget.discoveredList;
     final activeVideoId = _activeVideoId;
+    final playingVideos = _playingVideos;
+    final keepsPlaying =
+        activeVideoId != null &&
+        playingVideos != null &&
+        !videosAsync.hasValue &&
+        !videosAsync.hasError;
+    final videos = keepsPlaying
+        ? playingVideos
+        : videosAsync.hasError
+        ? null
+        : videosAsync.value;
     final pendingIndex =
         activeVideoId == null && videos != null && !videosAsync.isLoading
         ? _pendingPlaybackIndex(videos, useFrozenIds: useFrozenIds)
@@ -172,6 +209,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     final activeVideoIndex = activeVideoId == null
         ? pendingIndex
         : videos?.indexWhere((video) => video.id == activeVideoId);
+    _playingVideos = activeVideoIndex == null ? null : videos;
 
     // Managing posts needs loaded, non-empty content: an empty list has
     // nothing to remove and an error view has no posts to manage.
@@ -192,7 +230,6 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           data: (_) => service?.isSubscribedToList(_cacheListId),
         ) ??
         false;
-    final list = localList ?? widget.discoveredList;
     final series = list != null && list.isSeries ? list : null;
     final isShareable = (list?.isPublic ?? false) && list?.pubkey != null;
     final reportTarget = _reportTarget(
@@ -246,6 +283,16 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
     // Someone else's private list opens only from a raw address and its
     // videos are sealed to its author, so there is nothing to follow or share.
     final isOthersPrivateList = !isOwned && list != null && !list.isPublic;
+    // Not owned in the store does not mean someone else's: a link can
+    // run ahead of sync, and Search opens an unclaimed draft under the
+    // viewer's own pubkey. A list followed before its author made it
+    // private keeps Following, so the follower can still unfollow it.
+    final isViewersOwn =
+        isOwned || _isViewer(list?.pubkey ?? widget.authorPubkey);
+    final canFollow =
+        !isOwned &&
+        !_isViewer(widget.authorPubkey) &&
+        (!isOthersPrivateList || isSubscribed);
     final headerButtons = <Widget>[
       if (isOwned)
         DivineButton(
@@ -256,13 +303,7 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
           expanded: true,
           onPressed: canManagePosts ? _enterManageMode : null,
         ),
-      // Not owned in the store does not mean someone else's: a link can
-      // run ahead of sync, and Search opens an unclaimed draft under the
-      // viewer's own pubkey. A list followed before its author made it
-      // private keeps Following, so the follower can still unfollow it.
-      if (!isOwned &&
-          !_isViewer(widget.authorPubkey) &&
-          (!isOthersPrivateList || isSubscribed))
+      if (canFollow)
         FollowListButton(
           isFollowing: isSubscribed,
           isBusy: _isTogglingSubscription,
@@ -281,39 +322,46 @@ class _CuratedListFeedScreenState extends ConsumerState<CuratedListFeedScreen> {
       body: PlayingListScope(
         authorPubkey: list?.pubkey ?? widget.authorPubkey,
         listId: widget.listId,
-        child: _ListBody(
-          videosAsync: videosAsync,
-          activeVideoIndex: activeVideoIndex,
-          manageCubit: _manageCubit,
-          listName: widget.listName,
+        child: SeriesNotifyBellScope(
           series: series,
-          header: _ListHeroHeader(
-            name: list?.name ?? widget.listName,
-            videoCount:
-                series?.seriesEpisodes.length ??
-                list?.videoEventIds.length ??
-                widget.videoIds?.length ??
-                0,
-            description: list?.description,
-            authorPubkey: isOwned ? null : widget.authorPubkey ?? list?.pubkey,
-            isPublic: list?.isPublic,
-            onAuthorTap: _openAuthorProfile,
-            actions: headerButtons,
+          builder: (seriesFollow) => _ListBody(
+            videosAsync: keepsPlaying ? AsyncData(playingVideos) : videosAsync,
+            activeVideoIndex: activeVideoIndex,
+            manageCubit: _manageCubit,
+            listName: widget.listName,
+            series: series,
+            offersSeriesStart: !isViewersOwn,
+            seriesFollow: seriesFollow,
+            header: _ListHeroHeader(
+              name: list?.name ?? widget.listName,
+              videoCount:
+                  series?.seriesEpisodes.length ??
+                  list?.videoEventIds.length ??
+                  widget.videoIds?.length ??
+                  0,
+              description: list?.description,
+              authorPubkey: isOwned
+                  ? null
+                  : widget.authorPubkey ?? list?.pubkey,
+              isPublic: list?.isPublic,
+              onAuthorTap: _openAuthorProfile,
+              actions: headerButtons,
+            ),
+            onExitVideoMode: _exitVideoMode,
+            onVideoTap: (videoList, index) {
+              final selected = videoList[index];
+              Log.info(
+                'Tapped video in curated list: ${selected.id}',
+                category: LogCategory.ui,
+              );
+              setState(() {
+                // A relay can insert a video before the next frame opens playback.
+                _activeVideoId = selected.id;
+                _pendingListIndex = null;
+              });
+            },
+            onRefresh: _refreshListVideos,
           ),
-          onExitVideoMode: _exitVideoMode,
-          onVideoTap: (videoList, index) {
-            final selected = videoList[index];
-            Log.info(
-              'Tapped video in curated list: ${selected.id}',
-              category: LogCategory.ui,
-            );
-            setState(() {
-              // A relay can insert a video before the next frame opens playback.
-              _activeVideoId = selected.id;
-              _pendingListIndex = null;
-            });
-          },
-          onRefresh: _refreshListVideos,
         ),
       ),
       bottomNavigationBar: _manageCubit == null
@@ -794,6 +842,8 @@ class _ListBody extends ConsumerWidget {
     required this.manageCubit,
     required this.listName,
     required this.series,
+    required this.offersSeriesStart,
+    required this.seriesFollow,
     required this.header,
     required this.onExitVideoMode,
     required this.onVideoTap,
@@ -808,6 +858,15 @@ class _ListBody extends ConsumerWidget {
   /// The list when it is a series, so its tiles show their episode numbers;
   /// null for any other list.
   final CuratedList? series;
+
+  /// Whether the player may offer to start [series] from its first episode:
+  /// not on the viewer's own series, whose earlier episodes they need not
+  /// have watched on this device.
+  final bool offersSeriesStart;
+
+  /// Following [series] from its episode strip, or null where the viewer
+  /// cannot follow it.
+  final SeriesFollowControl? seriesFollow;
 
   final Widget header;
   final VoidCallback onExitVideoMode;
@@ -831,6 +890,31 @@ class _ListBody extends ConsumerWidget {
 
     final activeVideoIndex = this.activeVideoIndex;
     if (activeVideoIndex != null && videos != null) {
+      final series = this.series;
+      final playsSeries =
+          series != null &&
+          ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
+      if (!playsSeries) {
+        return ListVideoPlayerMode(
+          videos: videos,
+          activeIndex: activeVideoIndex,
+          listName: listName,
+          onExit: onExitVideoMode,
+          unavailableMessage: context.l10n.curatedListVideoNotAvailable,
+          trafficSource: ViewTrafficSource.search,
+          followListUpdates: true,
+        );
+      }
+      // Only the series player reads these, so any other list does not
+      // rebuild its player when they change.
+      final communityWarningsEnabled = ref.watch(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+      );
+      final communityLabels = communityWarningsEnabled
+          ? ref.watch(communityContentLabelServiceProvider)
+          : null;
+      ref.watch(contentFilterVersionProvider);
+      final contentFilter = ref.watch(contentFilterServiceProvider);
       return ListVideoPlayerMode(
         videos: videos,
         activeIndex: activeVideoIndex,
@@ -839,6 +923,18 @@ class _ListBody extends ConsumerWidget {
         unavailableMessage: context.l10n.curatedListVideoNotAvailable,
         trafficSource: ViewTrafficSource.search,
         followListUpdates: true,
+        series: series,
+        lastSeenAt: ref.watch(seenVideosServiceProvider).lastSeenAt,
+        startNudges: offersSeriesStart
+            ? ref.watch(seriesStartNudgesProvider)
+            : null,
+        seriesFollow: seriesFollow,
+        isThumbnailWarned: (video) =>
+            video.warnLabels.isNotEmpty ||
+            (communityLabels != null &&
+                communityLabels.warnLabelsFor(video).isNotEmpty) ||
+            contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
+                ContentFilterPreference.show,
       );
     }
 

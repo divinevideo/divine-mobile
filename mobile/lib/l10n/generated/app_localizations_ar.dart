@@ -2235,6 +2235,97 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'الحلقات';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'الحلقة $episode، تمت مشاهدتها';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'الحلقة $episode، قيد التشغيل';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'الحلقة $episode، لم تتم مشاهدتها بعد';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'الحلقة $episode، جديدة';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'الحلقة $episode، غير متاحة';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted حلقة',
+      many: '$formatted حلقة',
+      few: '$formatted حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: 'لا توجد حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'صفحة السلسلة';
+
+  @override
+  String get seriesSheetPlaying => 'قيد التشغيل';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'عرض كل الحلقات';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'البدء من الحلقة $episode؟';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'البدء من الحلقة $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'تلقي إشعار عند صدور الحلقة $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'السلاسل';
+
+  @override
+  String get seriesShelfSeeAll => 'عرض الكل';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'حتى الحلقة $episode من $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'لا توجد سلاسل بعد';
+
+  @override
   String get videoSeriesNotCreated =>
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 

@@ -1321,6 +1321,71 @@ void main() {
       expect(emitted, everyElement(equals([episode.id])));
     });
 
+    test('keeps authoritative series episode order even when playOrder '
+        'reverses the list', () async {
+      const listId = 'reversed-series';
+      registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
+      final series = CuratedList(
+        id: listId,
+        name: 'Road trip',
+        pubkey: _ownerA,
+        videoEventIds: const [
+          '34236:$_ownerA:part-1',
+          '34236:$_ownerA:part-2',
+        ],
+        playOrder: PlayOrder.reverse,
+        createdAt: _frozenNow,
+        updatedAt: _frozenNow,
+        preservedTags: const [
+          ['series', 'true'],
+        ],
+      );
+      final ep1 = _video(
+        id: 'part-1-video',
+        pubkey: _ownerA,
+        dTag: 'part-1',
+      ).copyWith(eventKind: 34236);
+      final ep2 = _video(
+        id: 'part-2-video',
+        pubkey: _ownerA,
+        dTag: 'part-2',
+      ).copyWith(eventKind: 34236);
+      final service = _MockCuratedListService();
+      when(() => service.getListById(listId)).thenReturn(series);
+      final videoEventService = _MockVideoEventService();
+      final videosRepository = _MockVideosRepository();
+      when(() => videoEventService.discoveryVideos).thenReturn(const []);
+      when(() => videoEventService.homeFeedVideos).thenReturn(const []);
+      when(() => videoEventService.profileVideos).thenReturn(const []);
+      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
+      when(
+        () => videosRepository.watchVideosForList(
+          ['34236:$_ownerA:part-1', '34236:$_ownerA:part-2'],
+          includeFeedShape: false,
+          relayOnly: true,
+        ),
+      ).thenAnswer((_) => Stream.value([ep2, ep1]));
+      final container = ProviderContainer(
+        overrides: [
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          curatedListsStateProvider.overrideWith(
+            () => _StubCuratedListsState(service),
+          ),
+          curatedListVideosProvider(
+            listId,
+          ).overrideWith((ref) => series.videoEventIds.reversed.toList()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final provider = curatedListVideoEventsProvider(listId);
+      final emitted = await _emittedIds(container, provider, provider.future);
+
+      expect(emitted, isNotEmpty);
+      expect(emitted.last, equals([ep1.id, ep2.id]));
+    });
+
     test('reads the videos the pool lacks from the relays alone', () async {
       const listId = 'repository-list';
       final fetched = _video(id: _allowedVideoId, pubkey: _ownerA);

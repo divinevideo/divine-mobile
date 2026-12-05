@@ -3761,6 +3761,120 @@ abstract class AppLocalizations {
   /// **'Episode {episode}'**
   String videoSeriesEpisodeBadgeSemanticLabel(String episode);
 
+  /// Screen reader label of the strip of a series' episodes under the player.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes'**
+  String get seriesStripLabel;
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, watched'**
+  String seriesStripEpisodeWatched(String episode);
+
+  /// Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, playing'**
+  String seriesStripEpisodePlaying(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not watched yet'**
+  String seriesStripEpisodeNotWatched(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, new'**
+  String seriesStripEpisodeNew(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not available'**
+  String seriesStripEpisodeUnavailable(String episode);
+
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
+  String seriesSheetEpisodeCount(int count, String formatted);
+
+  /// Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.
+  ///
+  /// In en, this message translates to:
+  /// **'{episodes} · {author}'**
+  String seriesSheetSummary(String episodes, String author);
+
+  /// Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {loops}'**
+  String seriesSheetEpisodeMeta(String date, String loops);
+
+  /// Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series page'**
+  String get seriesSheetSeriesPage;
+
+  /// Beside the episode playing now, in a series' episodes sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get seriesSheetPlaying;
+
+  /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all episodes'**
+  String get seriesStripShowAllEpisodes;
+
+  /// Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.
+  ///
+  /// In en, this message translates to:
+  /// **'Jumping in at Ep {episode}?'**
+  String seriesStartNudgeMessage(String episode);
+
+  /// Action of the banner offering to start a series from its first episode; first is the already formatted number 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from Ep {first}'**
+  String seriesStartNudgeAction(String first);
+
+  /// Screen reader label of the bell tile after the last episode in a series' strip; tapping it follows the series, and screen readers also announce whether it is on. episode is the already formatted number of the next episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified when episode {episode} drops'**
+  String seriesStripNotifyNextEpisode(String episode);
+
+  /// Heading of the shelf of a creator's series on their profile, above their videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get seriesShelfTitle;
+
+  /// Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seriesShelfSeeAll;
+
+  /// Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to Ep {episode} of {total}'**
+  String seriesShelfProgress(String episode, String total);
+
+  /// Shown on the screen of every series a creator made when they have made none.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesShelfEmpty;
+
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
   /// In en, this message translates to:

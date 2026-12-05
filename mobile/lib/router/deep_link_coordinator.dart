@@ -445,6 +445,15 @@ class DeepLinkCoordinator {
                 category: LogCategory.ui,
               );
             }
+          case DeepLinkType.series:
+            final targetPath = deepLinkRouterPath(deepLink);
+            if (targetPath != null) {
+              _navigateToListRoute(
+                currentLocation: currentLocation,
+                targetPath: targetPath,
+                familyPrefix: '/series/',
+              );
+            }
           case DeepLinkType.challenge:
             final targetPath = deepLinkRouterPath(deepLink);
             if (targetPath != null) {
