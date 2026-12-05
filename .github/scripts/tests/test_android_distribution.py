@@ -460,6 +460,21 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(distribution_actions(plan), [])
         self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
 
+    def test_collect_distribution_records_failed_source_ci_as_unverified(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: False
+        snap = rejected_play_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertNotIn("error", snap["distribution"])
+        self.assertEqual(len(snap["distribution"]["downloads"]), 1)
+        self.assertFalse(snap["distribution"]["downloads"][0]["ci_verified"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+
     def test_missing_historical_evidence_cannot_be_invented_by_collection(self):
         from release_train.runner import Runtime
         self.assertTrue(hasattr(Runtime, "collect_distribution"), "Coordinator does not collect APK evidence")
@@ -693,11 +708,11 @@ class DistributionPolicyTest(unittest.TestCase):
         state = {"operations": {"android-distribution:android:120": {
             "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
                        "build": {"number": 120, "version": "1.0.0", "sha": "d" * 40}},
-            "status": "done", "started_at": 2000000000 - 3600}}}
+            "status": "done", "started_at": 2000000000 - 47 * 3600}}}
         result = plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"})
         self.assertEqual(distribution_actions(result), [])
         self.assertTrue(any("48 hours" in r for r in result["reasons"]))
-        state["operations"]["android-distribution:android:120"]["started_at"] = 2000000000 - 49 * 3600
+        state["operations"]["android-distribution:android:120"]["started_at"] = 2000000000 - 48 * 3600
         result = plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"})
         self.assertEqual(len(distribution_actions(result)), 1)
 

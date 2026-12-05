@@ -490,11 +490,93 @@ class ZapstoreRelayTest(unittest.TestCase):
 
     def test_bip340_reference_vector_and_live_divine_event_verify(self):
         from release_train import zapstore
-        self.assertTrue(zapstore.schnorr_verify(
-            bytes.fromhex("F9308A019258C31049344F85F89D5229B531C845836F99B08601F113BCE036F9"),
-            bytes(32),
-            bytes.fromhex("E907831F80848D1069A5371B402410364BDF1C5F8307B0084C55F1CE2DCA8215"
-                          "25F66A4A85EA8B71E482A74F382D2CE5EBEEE8FDB2172F477DF4900D310536C0")))
+        # All 15 official BIP-340 32-byte test vectors (indices 0-14: 5 valid, 10 invalid)
+        # from bitcoin/bips bip-0340/test-vectors.csv.
+        vectors = [
+            (0, True, "valid vector 0",
+             "F9308A019258C31049344F85F89D5229B531C845836F99B08601F113BCE036F9",
+             "0000000000000000000000000000000000000000000000000000000000000000",
+             "E907831F80848D1069A5371B402410364BDF1C5F8307B0084C55F1CE2DCA8215"
+             "25F66A4A85EA8B71E482A74F382D2CE5EBEEE8FDB2172F477DF4900D310536C0"),
+            (1, True, "valid vector 1",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "6896BD60EEAE296DB48A229FF71DFE071BDE413E6D43F917DC8DCF8C78DE3341"
+             "8906D11AC976ABCCB20B091292BFF4EA897EFCB639EA871CFA95F6DE339E4B0A"),
+            (2, True, "valid vector 2",
+             "DD308AFEC5777E13121FA72B9CC1B7CC0139715309B086C960E18FD969774EB8",
+             "7E2D58D8B3BCDF1ABADEC7829054F90DDA9805AAB56C77333024B9D0A508B75C",
+             "5831AAEED7B44BB74E5EAB94BA9D4294C49BCF2A60728D8B4C200F50DD313C1B"
+             "AB745879A5AD954A72C45A91C3A51D3C7ADEA98D82F8481E0E1E03674A6F3FB7"),
+            (3, True, "valid vector 3 (msg not reduced mod p or n)",
+             "25D1DFF95105F5253C4022F628A996AD3A0D95FBF21D468A1B33F8C160D8F517",
+             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+             "7EB0509757E246F19449885651611CB965ECC1A187DD51B64FDA1EDC9637D5EC"
+             "97582B9CB13DB3933705B32BA982AF5AF25FD78881EBB32771FC5922EFC66EA3"),
+            (4, True, "valid vector 4 (verification-only)",
+             "D69C3509BB99E412E68B0FE8544E72837DFA30746D8BE2AA65975F29D22DC7B9",
+             "4DF3C3F68FCC83B27E9D42C90431A72499F17875C81A599B566C9889B9696703",
+             "00000000000000000000003B78CE563F89A0ED9414F5AA28AD0D96D6795F9C63"
+             "76AFB1548AF603B3EB45C9F8207DEE1060CB71C04E80F593060B07D28308D7F4"),
+            (5, False, "public key not on the curve",
+             "EEFDEA4CDB677750A420FEE807EACF21EB9898AE79B9768766E4FAA04A2D4A34",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "6CFF5C3BA86C69EA4B7376F31A9BCB4F74C1976089B2D9963DA2E5543E177769"
+             "69E89B4C5564D00349106B8497785DD7D1D713A8AE82B32FA79D5F7FC407D39B"),
+            (6, False, "has_even_y(R) is false",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "FFF97BD5755EEEA420453A14355235D382F6472F8568A18B2F057A1460297556"
+             "3CC27944640AC607CD107AE10923D9EF7A73C643E166BE5EBEAFA34B1AC553E2"),
+            (7, False, "negated message",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "1FA62E331EDBC21C394792D2AB1100A7B432B013DF3F6FF4F99FCB33E0E1515F"
+             "28890B3EDB6E7189B630448B515CE4F8622A954CFE545735AAEA5134FCCDB2BD"),
+            (8, False, "negated s value",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "6CFF5C3BA86C69EA4B7376F31A9BCB4F74C1976089B2D9963DA2E5543E177769"
+             "961764B3AA9B2FFCB6EF947B6887A226E8D7C93E00C5ED0C1834FF0D0C2E6DA6"),
+            (9, False, "sG - eP is infinite (x=0)",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "0000000000000000000000000000000000000000000000000000000000000000"
+             "123DDA8328AF9C23A94C1FEECFD123BA4FB73476F0D594DCB65C6425BD186051"),
+            (10, False, "sG - eP is infinite (x=1)",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "0000000000000000000000000000000000000000000000000000000000000001"
+             "7615FBAF5AE28864013C099742DEADB4DBA87F11AC6754F93780D5A1837CF197"),
+            (11, False, "sig[0:32] is not an X coordinate on the curve",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "4A298DACAE57395A15D0795DDBFD1DCB564DA82B0F269BC70A74F8220429BA1D"
+             "69E89B4C5564D00349106B8497785DD7D1D713A8AE82B32FA79D5F7FC407D39B"),
+            (12, False, "sig[0:32] is equal to field size",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F"
+             "69E89B4C5564D00349106B8497785DD7D1D713A8AE82B32FA79D5F7FC407D39B"),
+            (13, False, "sig[32:64] is equal to curve order",
+             "DFF1D77F2A671C5F36183726DB2341BE58FEAE1DA2DECED843240F7B502BA659",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "6CFF5C3BA86C69EA4B7376F31A9BCB4F74C1976089B2D9963DA2E5543E177769"
+             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"),
+            (14, False, "public key exceeds field size",
+             "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC30",
+             "243F6A8885A308D313198A2E03707344A4093822299F31D0082EFA98EC4E6C89",
+             "6CFF5C3BA86C69EA4B7376F31A9BCB4F74C1976089B2D9963DA2E5543E177769"
+             "69E89B4C5564D00349106B8497785DD7D1D713A8AE82B32FA79D5F7FC407D39B"),
+        ]
+        for index, expected, comment, pubkey, msg, sig in vectors:
+            with self.subTest(index=index, comment=comment):
+                self.assertEqual(
+                    zapstore.schnorr_verify(
+                        bytes.fromhex(pubkey), bytes.fromhex(msg), bytes.fromhex(sig)
+                    ),
+                    expected,
+                )
         live = json.loads((Path(__file__).parent / "fixtures/zapstore_release_1.0.15.json").read_text())
         self.assertEqual(live["pubkey"], zapstore.PUBLISHER)
         self.assertTrue(zapstore.verified(live, zapstore.PUBLISHER))
@@ -552,7 +634,9 @@ class ZapstoreRelayTest(unittest.TestCase):
     def test_relay_failures_raise(self):
         from release_train import zapstore
         for frames in ([frame(json.dumps(["CLOSED", "divine-latest", "error: blocked"]))],
-                       [frame(b"", opcode=0x8)], []):
+                       [frame(b"", opcode=0x8)],
+                       [frame("not valid json")],
+                       []):
             socket = FakeSocket(frames)
             with self.subTest(frames=frames), self.assertRaises(ProviderError):
                 zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
@@ -694,6 +778,63 @@ class TrustedDigestTest(unittest.TestCase):
         latest = self.latest(ledger, "1.0.29", self.LEGACY_TAG_SHA, self.LEGACY_ARM64)
         self.assertFalse(latest["verified"])
 
+    def test_github_latest_rejects_tag_not_on_main(self):
+        from unittest.mock import patch
+        from release_train import runner
+        from release_train.runner import Runtime
+
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger()
+
+        class Gh:
+            def call(inner_self, method, path):
+                if path == "/releases/latest":
+                    return {"tag_name": "1.0.29", "draft": False, "prerelease": False,
+                            "published_at": "2026-11-16T21:15:26Z", "assets": [
+                                {"name": "app-arm64-v8a-release.apk", "digest": "sha256:" + self.LEGACY_ARM64},
+                                {"name": "app-armeabi-v7a-release.apk", "digest": "sha256:" + "e" * 64}]}
+                return {"object": {"type": "commit", "sha": self.LEGACY_TAG_SHA}}
+
+        runtime.gh = Gh()
+        off_main = subprocess.CompletedProcess([], 1)
+        with patch.object(runner.subprocess, "run", return_value=off_main) as run:
+            latest = runtime.github_latest()
+        run.assert_called_once_with(
+            ["git", "merge-base", "--is-ancestor", self.LEGACY_TAG_SHA, "origin/main"],
+            capture_output=True,
+            check=False,
+        )
+        self.assertFalse(latest["verified"])
+        self.assertIn("not on main", latest["problem"])
+
+    def test_github_latest_rejects_prerelease_draft_or_non_semver(self):
+        from release_train.runner import Runtime
+
+        cases = {
+            "prerelease": {"tag_name": "1.0.29", "draft": False, "prerelease": True},
+            "draft": {"tag_name": "1.0.29", "draft": True, "prerelease": False},
+            "non-semver": {"tag_name": "1.0.29-rc.1", "draft": False, "prerelease": False},
+        }
+        for name, release in cases.items():
+            runtime = Runtime.__new__(Runtime)
+            runtime.ledger = self.ledger()
+
+            class Gh:
+                def call(inner_self, method, path, release=release):
+                    if path == "/releases/latest":
+                        return release | {
+                            "published_at": "2026-11-16T21:15:26Z",
+                            "assets": [
+                                {"name": "app-arm64-v8a-release.apk", "digest": "sha256:" + self.LEGACY_ARM64},
+                                {"name": "app-armeabi-v7a-release.apk", "digest": "sha256:" + "e" * 64},
+                            ],
+                        }
+                    return {"object": {"type": "commit", "sha": self.LEGACY_TAG_SHA}}
+
+            runtime.gh = Gh()
+            with self.subTest(case=name), self.assertRaises(ProviderError):
+                runtime.github_latest()
+
 
 class CatchUpPublisherTest(unittest.TestCase):
     """The Codemagic step verifies GitHub before the shared signer runs."""
@@ -778,6 +919,43 @@ class CatchUpPublisherTest(unittest.TestCase):
             with self.subTest(files=list(files)), self.assertRaises(ProviderError):
                 self.publisher.verify_catch_up(self.env, self.github, MemoryLedgerStore(files))
             self.assertFalse(Path(self.env["CM_ENV"]).exists())
+
+    def test_main_dispatches_catch_up_verification_and_handles_record_arg(self):
+        import sys
+        from unittest.mock import patch
+
+        env = self.env | {"CM_REPO_SLUG": "divinevideo/divine-mobile"}
+        with patch.dict(os.environ, env, clear=True), \
+                patch.object(sys, "argv", ["publish_approved_android.py"]), \
+                patch.object(self.publisher, "GitHub", return_value=self.github), \
+                patch.object(self.publisher, "GhLedgerStore", return_value=self.ledger):
+            self.publisher.main()
+        self.assertEqual(
+            Path(self.env["CM_ENV"]).read_text(),
+            "ANDROID_DISTRIBUTION_VERSION=1.0.29\nANDROID_DISTRIBUTION_COMPLETE=false\n",
+        )
+
+        # Mismatched GitHub release must fail through main() without writing CM_ENV.
+        Path(self.env["CM_ENV"]).unlink()
+        bad_github = copy.deepcopy(self.github)
+        bad_github.latest = "1.0.30"
+        with patch.dict(os.environ, env, clear=True), \
+                patch.object(sys, "argv", ["publish_approved_android.py"]), \
+                patch.object(self.publisher, "GitHub", return_value=bad_github), \
+                patch.object(self.publisher, "GhLedgerStore", return_value=self.ledger):
+            with self.assertRaises(ProviderError):
+                self.publisher.main()
+        self.assertFalse(Path(self.env["CM_ENV"]).exists())
+
+        # `record` is a clean no-op for catch-up; unknown commands raise.
+        with patch.dict(os.environ, env, clear=True), \
+                patch.object(sys, "argv", ["publish_approved_android.py", "record"]):
+            self.publisher.main()
+        self.assertFalse(Path(self.env["CM_ENV"]).exists())
+        with patch.dict(os.environ, env, clear=True), \
+                patch.object(sys, "argv", ["publish_approved_android.py", "bogus"]):
+            with self.assertRaises(ProviderError):
+                self.publisher.main()
 
 
 class DirectDistributionLagTest(unittest.TestCase):
