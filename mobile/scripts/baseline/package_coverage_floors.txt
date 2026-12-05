@@ -62,6 +62,7 @@ permissions_service 22
 poll_repository 100
 profile_repository 100
 publishing_suggestions 100
+quest_api_client 100
 reposts_repository 100
 rsvp_repository 100
 sound_service 100
