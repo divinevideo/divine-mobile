@@ -2831,6 +2831,8 @@
   "videoEditorEffectMotionOnly": "Tylko ruch",
   "videoEditorEffectStutter": "Klatkowanie",
   "videoEditorEffectTimeWarp": "Zakrzywienie czasu",
+  "videoEditorEffectCloneTrail": "Smuga klonów",
+  "videoEditorEffectTapeRewind": "Przewijanie taśmy",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Sortowanie pikseli",
   "videoEditorEffectFisheye": "Rybie oko",

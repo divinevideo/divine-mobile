@@ -9846,6 +9846,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'وقت کا خم';
 
   @override
+  String get videoEditorEffectCloneTrail => 'کلون کا نشان';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'ٹیپ ریوائنڈ';
+
+  @override
   String get videoEditorEffectDatamosh => 'ڈیٹاموش';
 
   @override

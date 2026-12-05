@@ -9368,6 +9368,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'タイムワープ';
 
   @override
+  String get videoEditorEffectCloneTrail => 'クローントレイル';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'テープ巻き戻し';
+
+  @override
   String get videoEditorEffectDatamosh => 'データモッシュ';
 
   @override

@@ -4911,6 +4911,8 @@
   "videoEditorEffectMotionOnly": "Chỉ chuyển động",
   "videoEditorEffectStutter": "Giật hình",
   "videoEditorEffectTimeWarp": "Bẻ cong thời gian",
+  "videoEditorEffectCloneTrail": "Vệt nhân bản",
+  "videoEditorEffectTapeRewind": "Tua lại băng",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Sắp xếp điểm ảnh",
   "videoEditorEffectFisheye": "Mắt cá",

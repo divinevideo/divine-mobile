@@ -9847,6 +9847,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Herotan Masa';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Jejak Klon';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Putar Balik Pita';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

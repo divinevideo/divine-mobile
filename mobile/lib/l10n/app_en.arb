@@ -7489,6 +7489,14 @@
   "@videoEditorEffectTimeWarp": {
     "description": "Name of a video effect: each band of the picture, from top to bottom, comes from a slightly earlier moment, so moving people bend and stretch."
   },
+  "videoEditorEffectCloneTrail": "Clone Trail",
+  "@videoEditorEffectCloneTrail": {
+    "description": "Name of a video effect: solid copies of whatever moves follow it a moment apart, so a person walking leaves a row of clones of themselves behind. Keep it short."
+  },
+  "videoEditorEffectTapeRewind": "Tape Rewind",
+  "@videoEditorEffectTapeRewind": {
+    "description": "Name of a video effect: the picture runs backwards fast with the wobble and the rolling lines of an old video tape being rewound. Keep it short."
+  },
   "videoEditorEffectDatamosh": "Datamosh",
   "@videoEditorEffectDatamosh": {
     "description": "Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch."
@@ -8131,7 +8139,7 @@
   },
   "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
-    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
+    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
   },
   "videoEditorEffectsTimeNotDuplicated": "One Time effect or Datamosh at a time. Two together would look different once exported.",
   "@videoEditorEffectsTimeNotDuplicated": {

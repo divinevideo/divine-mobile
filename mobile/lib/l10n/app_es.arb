@@ -2839,6 +2839,8 @@
   "videoEditorEffectMotionOnly": "Solo movimiento",
   "videoEditorEffectStutter": "Entrecortado",
   "videoEditorEffectTimeWarp": "Distorsión temporal",
+  "videoEditorEffectCloneTrail": "Rastro de clones",
+  "videoEditorEffectTapeRewind": "Rebobinado de cinta",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Ordenar píxeles",
   "videoEditorEffectFisheye": "Ojo de pez",

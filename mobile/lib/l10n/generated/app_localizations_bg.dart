@@ -9935,6 +9935,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Изкривено време';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Следа от клонинги';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Превъртане на касета';
+
+  @override
   String get videoEditorEffectDatamosh => 'Датамош';
 
   @override

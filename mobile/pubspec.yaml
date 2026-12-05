@@ -594,6 +594,7 @@ flutter:
     - shaders/bricks.frag
     - shaders/camcorder.frag
     - shaders/chroma_key.frag
+    - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
@@ -635,6 +636,7 @@ flutter:
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
     - shaders/swirl.frag
+    - shaders/tape_rewind.frag
     - shaders/thermal.frag
     - shaders/tilt_shift.frag
     - shaders/time_split.frag

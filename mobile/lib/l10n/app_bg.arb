@@ -3073,6 +3073,8 @@
   "videoEditorEffectMotionOnly": "Само движение",
   "videoEditorEffectStutter": "Накъсване",
   "videoEditorEffectTimeWarp": "Изкривено време",
+  "videoEditorEffectCloneTrail": "Следа от клонинги",
+  "videoEditorEffectTapeRewind": "Превъртане на касета",
   "videoEditorEffectDatamosh": "Датамош",
   "videoEditorEffectPixelSort": "Сортиране на пиксели",
   "videoEditorEffectFisheye": "Рибешко око",

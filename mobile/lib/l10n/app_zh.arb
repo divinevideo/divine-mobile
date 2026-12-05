@@ -4911,6 +4911,8 @@
   "videoEditorEffectMotionOnly": "只留动态",
   "videoEditorEffectStutter": "抽帧",
   "videoEditorEffectTimeWarp": "时空扭曲",
+  "videoEditorEffectCloneTrail": "分身拖影",
+  "videoEditorEffectTapeRewind": "倒带",
   "videoEditorEffectDatamosh": "数据融化",
   "videoEditorEffectPixelSort": "像素排序",
   "videoEditorEffectFisheye": "鱼眼",

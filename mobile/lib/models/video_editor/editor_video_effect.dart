@@ -26,6 +26,8 @@ const longExposureVideoEffectId = 'divine.longExposure';
 const motionOnlyVideoEffectId = 'divine.motionOnly';
 const stutterVideoEffectId = 'divine.stutter';
 const timeWarpVideoEffectId = 'divine.timeWarp';
+const cloneTrailVideoEffectId = 'divine.cloneTrail';
+const tapeRewindVideoEffectId = 'divine.tapeRewind';
 
 /// The id Divine's datamosh is registered under with pro_video_editor, by the
 /// native `DatamoshVideoEffect` on Android, iOS and macOS. The picker lists it
@@ -573,6 +575,14 @@ class EditorEffectType {
   /// further back, so moving people bend and stretch, as in a slit-scan.
   static const timeWarp = EditorEffectType.custom(timeWarpVideoEffectId);
 
+  /// Clone trail: solid copies of the moving parts follow them a fixed time
+  /// apart, so a person walking leaves a row of clones behind.
+  static const cloneTrail = EditorEffectType.custom(cloneTrailVideoEffectId);
+
+  /// Tape rewind: the picture runs backwards fast in sweeps, with the
+  /// tracking lines and the wobble of a tape being rewound.
+  static const tapeRewind = EditorEffectType.custom(tapeRewindVideoEffectId);
+
   /// Datamosh: the picture goes without a refresh for a few frames and only
   /// the motion carries it on, so what moves drags its pixels along and what
   /// it leaves behind smears into what comes next, as in a video whose
@@ -971,6 +981,8 @@ class EditorEffectType {
     motionOnly,
     stutter,
     timeWarp,
+    cloneTrail,
+    tapeRewind,
     datamosh,
     pixelSort,
     fisheye,
@@ -1194,7 +1206,9 @@ class EditorEffectType {
       longExposureVideoEffectId ||
       motionOnlyVideoEffectId ||
       stutterVideoEffectId ||
-      timeWarpVideoEffectId => EditorEffectCategory.time,
+      timeWarpVideoEffectId ||
+      cloneTrailVideoEffectId ||
+      tapeRewindVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
       pixelSortVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||

@@ -9974,6 +9974,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zeitkrümmung';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Klonspur';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Bandrücklauf';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override

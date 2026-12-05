@@ -9751,6 +9751,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsi Waktu';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Jejak Klon';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Putar Balik Kaset';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
