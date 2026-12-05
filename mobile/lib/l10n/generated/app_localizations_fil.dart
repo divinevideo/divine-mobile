@@ -10193,6 +10193,36 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favorites';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Recent';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Idagdag ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Tanggalin ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return 'Naidagdag ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return 'Natanggal ang $effect sa favorites';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Hindi na-update ang favorites mo. Subukan ulit.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Kulay ng fade, itim hanggang puti';
 

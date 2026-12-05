@@ -9553,6 +9553,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => '结尾';
 
   @override
+  String get videoEditorEffectCategoryFavorites => '收藏';
+
+  @override
+  String get videoEditorEffectCategoryRecent => '最近使用';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '将$effect加入收藏';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '将$effect移出收藏';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '已将$effect加入收藏';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '已将$effect移出收藏';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed => '无法更新收藏，再试一次。';
+
+  @override
   String get videoEditorEffectShapeFadeColor => '淡化颜色，从黑到白';
 
   @override

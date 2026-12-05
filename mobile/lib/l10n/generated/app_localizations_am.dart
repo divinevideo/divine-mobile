@@ -9898,6 +9898,36 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'መዝጊያ';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'ተወዳጆች';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'የቅርብ ጊዜ';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effectን ወደ ተወዳጆች ያክሉ';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effectን ከተወዳጆች ያስወግዱ';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect ወደ ተወዳጆች ታክሏል';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect ከተወዳጆች ተወግዷል';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'ተወዳጆችዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'የመደብዘዝ ቀለም፣ ከጥቁር እስከ ነጭ';
 
   @override

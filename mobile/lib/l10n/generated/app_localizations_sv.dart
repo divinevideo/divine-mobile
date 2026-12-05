@@ -10124,6 +10124,36 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favoriter';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Senaste';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Lägg till $effect i favoriter';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Ta bort $effect från favoriter';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect har lagts till i favoriter';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect har tagits bort från favoriter';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Dina favoriter kunde inte uppdateras. Försök igen.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Toningsfärg, svart till vit';
 
   @override

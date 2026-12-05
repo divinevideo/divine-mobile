@@ -9665,6 +9665,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => '아웃트로';
 
   @override
+  String get videoEditorEffectCategoryFavorites => '즐겨찾기';
+
+  @override
+  String get videoEditorEffectCategoryRecent => '최근 사용';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effect 즐겨찾기에 추가';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effect 즐겨찾기에서 삭제';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect 즐겨찾기에 추가됨';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect 즐겨찾기에서 삭제됨';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      '즐겨찾기를 업데이트하지 못했어요. 다시 시도해 주세요.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => '페이드 색상, 검정에서 흰색';
 
   @override

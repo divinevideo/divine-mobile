@@ -10043,6 +10043,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Çıkış';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favoriler';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Son kullanılanlar';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Favorilere ekle: $effect';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Favorilerden çıkar: $effect';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return 'Favorilere eklendi: $effect';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return 'Favorilerden çıkarıldı: $effect';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Favorilerin güncellenemedi. Tekrar dene.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Geçiş Rengi, Siyahtan Beyaza';
 
   @override

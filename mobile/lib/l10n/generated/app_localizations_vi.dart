@@ -10077,6 +10077,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Kết thúc';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Yêu thích';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Gần đây';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Thêm $effect vào yêu thích';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Xóa $effect khỏi yêu thích';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return 'Đã thêm $effect vào yêu thích';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return 'Đã xóa $effect khỏi yêu thích';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Không cập nhật được mục yêu thích. Thử lại nhé.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Màu chuyển, từ đen sang trắng';
 
   @override

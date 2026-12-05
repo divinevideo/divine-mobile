@@ -17037,6 +17037,48 @@ abstract class AppLocalizations {
   /// **'Outro'**
   String get videoEditorEffectCategoryOutro;
 
+  /// Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get videoEditorEffectCategoryFavorites;
+
+  /// Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get videoEditorEffectCategoryRecent;
+
+  /// Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.
+  ///
+  /// In en, this message translates to:
+  /// **'Add {effect} to favorites'**
+  String videoEditorEffectAddToFavorites(String effect);
+
+  /// Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {effect} from favorites'**
+  String videoEditorEffectRemoveFromFavorites(String effect);
+
+  /// Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  ///
+  /// In en, this message translates to:
+  /// **'{effect} added to favorites'**
+  String videoEditorEffectAddedToFavorites(String effect);
+
+  /// Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  ///
+  /// In en, this message translates to:
+  /// **'{effect} removed from favorites'**
+  String videoEditorEffectRemovedFromFavorites(String effect);
+
+  /// Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update your favorites. Try again.'**
+  String get videoEditorEffectFavoriteFailed;
+
   /// Screen reader label of the slider while a fade intro or outro is picked: it sets the colour the picture fades from or to, black at the bottom of the slider, grey in between, white at the top.
   ///
   /// In en, this message translates to:

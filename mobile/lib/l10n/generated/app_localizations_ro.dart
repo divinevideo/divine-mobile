@@ -10344,6 +10344,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favorite';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Recente';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Adaugă $effect la favorite';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Elimină $effect din favorite';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect a fost adăugat la favorite';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect a fost eliminat din favorite';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Nu am putut actualiza favoritele. Încearcă din nou.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Culoarea tranziției, de la negru la alb';
 

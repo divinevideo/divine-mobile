@@ -7861,6 +7861,58 @@
   "@videoEditorEffectCategoryOutro": {
     "description": "Name of a group in the video effects picker: outros, effects that cover the picture at the end of the video, such as a fade out to black or curtains closing."
   },
+  "videoEditorEffectCategoryFavorites": "Favorites",
+  "@videoEditorEffectCategoryFavorites": {
+    "description": "Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last."
+  },
+  "videoEditorEffectCategoryRecent": "Recent",
+  "@videoEditorEffectCategoryRecent": {
+    "description": "Title over the row of effects the creator used last, at the top of the video effects picker under the Favorites tab."
+  },
+  "videoEditorEffectAddToFavorites": "Add {effect} to favorites",
+  "@videoEditorEffectAddToFavorites": {
+    "description": "Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.",
+    "placeholders": {
+      "effect": {
+        "type": "String",
+        "example": "VHS"
+      }
+    }
+  },
+  "videoEditorEffectRemoveFromFavorites": "Remove {effect} from favorites",
+  "@videoEditorEffectRemoveFromFavorites": {
+    "description": "Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.",
+    "placeholders": {
+      "effect": {
+        "type": "String",
+        "example": "VHS"
+      }
+    }
+  },
+  "videoEditorEffectAddedToFavorites": "{effect} added to favorites",
+  "@videoEditorEffectAddedToFavorites": {
+    "description": "Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "placeholders": {
+      "effect": {
+        "type": "String",
+        "example": "VHS"
+      }
+    }
+  },
+  "videoEditorEffectRemovedFromFavorites": "{effect} removed from favorites",
+  "@videoEditorEffectRemovedFromFavorites": {
+    "description": "Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "placeholders": {
+      "effect": {
+        "type": "String",
+        "example": "VHS"
+      }
+    }
+  },
+  "videoEditorEffectFavoriteFailed": "Couldn't update your favorites. Try again.",
+  "@videoEditorEffectFavoriteFailed": {
+    "description": "Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were."
+  },
   "videoEditorEffectShapeFadeColor": "Fade color, black to white",
   "@videoEditorEffectShapeFadeColor": {
     "description": "Screen reader label of the slider while a fade intro or outro is picked: it sets the colour the picture fades from or to, black at the bottom of the slider, grey in between, white at the top."

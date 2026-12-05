@@ -10214,6 +10214,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favorites';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Recent';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Add $effect to favorites';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Remove $effect from favorites';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect added to favorites';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect removed from favorites';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Couldn\'t update your favorites. Try again.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Fade color, black to white';
 
   @override

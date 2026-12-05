@@ -1,16 +1,20 @@
 // ABOUTME: Bottom bar of the video effects editor: a category picker of
-// ABOUTME: preview tiles, each showing its effect on the first clip.
+// ABOUTME: preview tiles, each showing its effect on the first clip, led by
+// ABOUTME: the creator's recent and favourite effects.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -22,6 +26,7 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -33,6 +38,13 @@ import 'package:unified_logger/unified_logger.dart';
 /// the timeline, the grid starts at that effect's section. While the picked
 /// effect's settings are open (see [VideoEditorEffectsState.showsSettings]),
 /// the [VideoEditorEffectSettingsPanel] takes the picker's place.
+///
+/// The categories are led by the creator's own effects, from the
+/// [EffectShortcutsCubit]: one row of the effects they used last, and their
+/// favourites under a Favorites tab, shown once there is one. Pressing and
+/// holding a tile stars its effect, or unstars it, with the feedback of
+/// [toggleFavoriteEffect]; a favourite's tile wears a small star, which pops
+/// when the effect is starred.
 ///
 /// Each tile shows its effect on the first clip's thumbnail, at full strength
 /// and at the start of the effect, where the glitch always bursts. An intro or
@@ -59,13 +71,22 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
     final showsSettings = context.select(
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
+    final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200).autoReduceMotion(context),
       child: showsSettings
           ? const VideoEditorEffectSettingsPanel()
-          : VideoEditorCategoryPicker<EditorEffectCategory, EditorEffectType>(
-              sections: _sections,
-              categoryLabel: _categoryLabel,
+          : VideoEditorCategoryPicker<Object, EditorEffectType>(
+              sections: {
+                if (shortcuts.recent.isNotEmpty)
+                  EffectShortcutSection.recent: shortcuts.recent,
+                if (shortcuts.favorites.isNotEmpty)
+                  EffectShortcutSection.favorites: shortcuts.favorites,
+                ..._sections,
+              },
+              sectionsWithoutTab: const {EffectShortcutSection.recent},
+              singleRowSections: const {EffectShortcutSection.recent},
+              categoryLabel: _sectionLabel,
               initialCategory: selectedType?.category,
               isSelected: (type) => type == selectedType,
               tileBuilder: (context, type, isSelected) => _EffectItem(
@@ -76,6 +97,18 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
             ),
     );
   }
+}
+
+/// The sections of the effects picker before its categories.
+enum EffectShortcutSection {
+  /// One row of the effects used last, the latest first. Shown once there is
+  /// one, under the tab of the section after it: the [favorites], or the
+  /// first category while there are none.
+  recent,
+
+  /// The creator's favourite effects, in the order they were added. Shown,
+  /// with a tab of its own, once there is one.
+  favorites,
 }
 
 /// The effects of each category, in picker order.
@@ -109,10 +142,18 @@ class _EffectItem extends StatelessWidget {
       (VideoEditorEffectsCubit cubit) =>
           cubit.state.emojiImages[EffectEmojiSetting.defaultEmoji],
     );
-    return VideoEditorCategoryPickerTile(
-      label: videoEffectLabel(context, type),
+    final isFavorite = context.select(
+      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
+    );
+    final label = videoEffectLabel(context, type);
+    final tile = VideoEditorCategoryPickerTile(
+      label: label,
       isSelected: isSelected,
       onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
+      onLongPress: () => toggleFavoriteEffect(context, type, label: label),
+      longPressHint: isFavorite
+          ? context.l10n.videoEditorEffectRemoveFromFavorites(label)
+          : context.l10n.videoEditorEffectAddToFavorites(label),
       preview: path == null || path.isEmpty
           ? const SizedBox.expand()
           : type == EditorEffectType.echo
@@ -143,6 +184,64 @@ class _EffectItem extends StatelessWidget {
                 child: _Thumbnail(path: path),
               ),
             },
+    );
+    // The badge stays in the tree, so it can pop when the effect is starred.
+    return Stack(
+      fit: .expand,
+      clipBehavior: .none,
+      children: [
+        tile,
+        _FavoriteBadge(isFavorite: isFavorite),
+      ],
+    );
+  }
+}
+
+/// The small star in the top corner of a favourite effect's tile. It pops in
+/// when the effect is starred on this tile; see [FavoritePop].
+class _FavoriteBadge extends StatelessWidget {
+  const _FavoriteBadge({required this.isFavorite});
+
+  final bool isFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    // The tile tells screen readers what a press and hold does instead.
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: .topCenter,
+          child: SizedBox.square(
+            dimension: VideoEditorCategoryPickerTile.previewSize,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: const .all(5),
+                child: FavoritePop(
+                  isFavorite: isFavorite,
+                  appear: true,
+                  child: isFavorite
+                      ? const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: VineTheme.scrim50,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: .all(2),
+                            child: DivineIcon(
+                              icon: .starFill,
+                              size: 12,
+                              color: VineTheme.accentYellow,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1618,6 +1717,16 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     _ => context.l10n.videoEditorEffectEcho,
   };
 }
+
+/// The localized name of the picker section [section]: an
+/// [EffectShortcutSection] or an [EditorEffectCategory].
+String _sectionLabel(BuildContext context, Object section) => switch (section) {
+  EffectShortcutSection.recent => context.l10n.videoEditorEffectCategoryRecent,
+  EffectShortcutSection.favorites =>
+    context.l10n.videoEditorEffectCategoryFavorites,
+  final EditorEffectCategory category => _categoryLabel(context, category),
+  _ => throw ArgumentError.value(section, 'section', 'Not a picker section'),
+};
 
 /// The localized name of [category].
 String _categoryLabel(

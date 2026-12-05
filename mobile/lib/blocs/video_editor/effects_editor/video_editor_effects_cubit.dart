@@ -355,7 +355,16 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// flashing effects in its window, and an effect that reads earlier frames
   /// other such effects (see [withoutExclusiveOverlaps]); `replaced` names the
   /// group whose effects it replaced, for the UI to explain.
-  ({List<EditorVideoEffect> effects, EditorEffectExclusiveGroup? replaced})
+  ///
+  /// `used` is the effect this put on the video: a new effect's type, or the
+  /// type an edited effect was switched to. It is `null` when nothing was
+  /// added and no effect turned into another, as when only an effect's
+  /// intensity or settings changed.
+  ({
+    List<EditorVideoEffect> effects,
+    EditorEffectExclusiveGroup? replaced,
+    EditorEffectType? used,
+  })
   confirm() {
     final selection = state.selection;
     final picked =
@@ -365,6 +374,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         : null;
     var effects = <EditorVideoEffect>[];
     String? committedId;
+    EditorEffectType? used;
     for (final entry in state.applied) {
       if (entry.id != state.editingId) {
         effects.add(entry);
@@ -383,6 +393,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         effects.add(entry);
         continue;
       }
+      if (entry.type != picked.type) used = picked.type;
       final keepsWindow = state.keepsWindowOf(entry, picked.type);
       effects.add(
         EditorVideoEffect.of(
@@ -399,6 +410,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     if (committedId == null && picked != null) {
       committedId = _createId();
       effects.add(picked.withId(committedId));
+      used = picked.type;
     }
 
     final separated = picked == null || committedId == null
@@ -422,6 +434,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     return (
       effects: effects,
       replaced: separated == null ? null : picked?.type.exclusiveGroup,
+      used: used,
     );
   }
 
