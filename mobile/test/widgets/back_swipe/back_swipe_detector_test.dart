@@ -256,6 +256,42 @@ void main() {
       );
 
       testWidgets(
+        'closes the page from mid-screen on a vertical pager',
+        (tester) async {
+          await pumpPlayer(tester, player: const _PagedPlayer());
+
+          final gesture = await _slowDrag(tester, start: _middle, by: 160);
+          expect(_openness(tester), closeTo(0.65, 0.001));
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'closes the page on a vertical pager after a pinch has ended',
+        (tester) async {
+          await pumpPlayer(tester, player: const _PagedPlayer());
+          final first = await tester.startGesture(_middle);
+          final second = await tester.startGesture(const Offset(300, 500));
+          await _slowMove(tester, first, by: 160);
+          await first.up();
+          await second.up();
+          await tester.pumpAndSettle();
+          expect(closed, isFalse);
+
+          final gesture = await _slowDrag(tester, start: _middle, by: 160);
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         'drags the page back with a mouse from the leading edge',
         (tester) async {
           await pumpPlayer(tester);
