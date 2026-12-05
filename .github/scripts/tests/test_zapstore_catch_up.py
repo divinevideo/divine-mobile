@@ -557,6 +557,63 @@ class ZapstoreRelayTest(unittest.TestCase):
             with self.subTest(frames=frames), self.assertRaises(ProviderError):
                 zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
 
+    def test_malformed_relay_events_and_deep_json_never_crash_the_tick(self):
+        from unittest.mock import patch
+        from release_train import zapstore
+        from release_train.runner import Runtime
+
+        malformed_events = {
+            "tags-null": {"kind": 30063, "tags": None},
+            "tags-int": {"kind": 30063, "tags": 123},
+            "non-list-tag-entry": {"kind": 30063, "tags": [None, 123, ["version", "1.0.29"]]},
+            "non-string-version-int": {
+                "kind": 30063,
+                "tags": [["i", "co.openvine.app"], ["d", "co.openvine.app@123"], ["version", 123]],
+            },
+            "non-string-version-null": {
+                "kind": 30063,
+                "tags": [["i", "co.openvine.app"], ["d", "co.openvine.app@None"], ["version", None]],
+            },
+            "non-string-version-list": {
+                "kind": 30063,
+                "tags": [["i", "co.openvine.app"], ["d", "co.openvine.app@['1.0.29']"], ["version", ["1.0.29"]]],
+            },
+        }
+        for name, event in malformed_events.items():
+            with self.subTest(only=name):
+                with self.assertRaises(ProviderError):
+                    self.read([event])
+            with self.subTest(alongside_valid=name):
+                result, _ = self.read([event, release_event("1.0.23")])
+                self.assertEqual(result["version"], "1.0.23")
+
+        # Deeply nested JSON triggers RecursionError inside json.loads.
+        deep_json = "[" * 5000 + "]" * 5000
+        with self.assertRaises(ProviderError):
+            zapstore.observe(
+                (),
+                connect=lambda: FakeSocket([frame(deep_json)]),
+                publisher=test_publisher(),
+            )
+
+        # Even if a relay error occurs inside collect_direct, it is recorded on
+        # snapshot["direct"]["zapstore"] rather than aborting the snapshot.
+        runtime = Runtime.__new__(Runtime)
+        runtime.github_latest = lambda: {"version": "1.0.29", "sha": TAG_SHA, "verified": True}
+        snap = {"distribution": {"downloads": []}}
+        real_observe = zapstore.observe
+        with patch.object(
+            zapstore,
+            "observe",
+            side_effect=lambda versions: real_observe(
+                versions,
+                connect=lambda: FakeSocket([frame(deep_json)]),
+                publisher=test_publisher(),
+            ),
+        ):
+            runtime.collect_direct(snap)
+        self.assertIn("error", snap["direct"]["zapstore"])
+
 
 class TrustedDigestTest(unittest.TestCase):
     """Catch-up signs only bytes the train retained or a reviewed legacy entry names."""

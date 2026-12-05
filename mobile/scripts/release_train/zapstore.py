@@ -99,7 +99,7 @@ def verified(event, publisher):
         return (event.get("pubkey") == publisher and event.get("id") == event_id(event)
                 and schnorr_verify(bytes.fromhex(publisher), bytes.fromhex(event["id"]),
                                    bytes.fromhex(event.get("sig") or "")))
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, RecursionError):
         return False
 
 
@@ -186,14 +186,18 @@ def _release(event, publisher):
     """The (Version, text) this signed Divine release event announces, or None."""
     if not isinstance(event, dict) or event.get("kind") != RELEASE_KIND:
         return None
-    tags = [t for t in event.get("tags", []) if isinstance(t, list) and len(t) >= 2]
+    raw_tags = event.get("tags")
+    if not isinstance(raw_tags, list):
+        return None
+    tags = [t for t in raw_tags if isinstance(t, list) and len(t) >= 2]
     versions = [t[1] for t in tags if t[0] == "version"]
     if (["i", APP_ID] not in [t[:2] for t in tags] or len(versions) != 1
+            or not isinstance(versions[0], str)
             or ["d", f"{APP_ID}@{versions[0]}"] not in [t[:2] for t in tags]):
         return None
     try:
         version = parse_version(versions[0])
-    except ValueError:
+    except (ValueError, TypeError):
         return None
     return (version, versions[0]) if verified(event, publisher) else None
 
@@ -247,7 +251,7 @@ def observe(versions=(), connect=_connect, publisher=PUBLISHER):
                 if (release := _release(event, publisher))}
         return {"version": newest[1], "created_at": found[newest],
                 "has": {v: v in present for v in wanted}}
-    except (OSError, ValueError, UnicodeDecodeError):
+    except (OSError, ValueError, UnicodeDecodeError, TypeError, RecursionError):
         raise ProviderError("Zapstore relay answer could not be read") from None
     finally:
         try:

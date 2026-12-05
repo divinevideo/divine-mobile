@@ -1143,6 +1143,8 @@ class Runtime:
         except ProviderError as error:
             # An unreadable or empty answer is surfaced, never read as "not published".
             direct["zapstore"] = {"error": str(error)}
+        except (KeyError, ValueError, TypeError, RecursionError):
+            direct["zapstore"] = {"error": "Zapstore relay answer could not be read"}
 
     def github_latest(self):
         from release_train.android_distribution import APK_NAMES, trusted_arm64
