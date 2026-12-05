@@ -471,6 +471,7 @@ class _MessageInputBarState extends State<MessageInputBar>
               child: panelActive
                   ? ComposerEmojiPanel(
                       controller: _controller,
+                      maxLength: dmComposerMaxCharacters,
                       bottomPadding: _systemBottomInset,
                     )
                   : null,

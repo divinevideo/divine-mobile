@@ -5,6 +5,7 @@ import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_picker_sheet.dart';
@@ -31,19 +32,29 @@ import 'package:pro_image_editor/pro_image_editor.dart' show EmojiEditorStyle;
 /// Uses the emoji list `pro_image_editor`'s emoji editor shows: every
 /// category in one scrolling list, with tabs that jump to a category and
 /// follow the scroll. It shares its recently used emoji with the reaction
-/// sheet. A pick goes in at the cursor of [controller], replacing any
-/// selection, and the delete key removes the character before the cursor,
-/// as a keyboard's would.
+/// sheet.
+///
+/// The panel edits [controller] itself, by the field's own rules, rather than
+/// letting the picker do it: the picker's delete key also removes the
+/// character before a selection, and its picks bypass the field's length
+/// limit. A pick replaces the selection, or goes in at the cursor, unless the
+/// text would then run past [maxLength]. The delete key removes the selection,
+/// or else the character before the cursor, as a keyboard's would; held, it
+/// removes the word before the cursor.
 class ComposerEmojiPanel extends StatelessWidget {
   /// Creates an emoji panel that types into [controller].
   const ComposerEmojiPanel({
     required this.controller,
+    required this.maxLength,
     this.bottomPadding = 0,
     super.key,
   });
 
   /// The composer's controller, which picked emoji are typed into.
   final TextEditingController controller;
+
+  /// The field's own limit, in characters, which a pick must not exceed.
+  final int maxLength;
 
   /// Room left free at the bottom, such as for the home indicator.
   ///
@@ -79,7 +90,13 @@ class ComposerEmojiPanel extends StatelessWidget {
         padding: EdgeInsets.only(bottom: bottomPadding),
         child: LayoutBuilder(
           builder: (context, constraints) => EmojiPicker(
-            textEditingController: controller,
+            onEmojiSelected: (_, emoji) => controller.value = _typeAtSelection(
+              controller.value,
+              emoji.emoji,
+              maxLength: maxLength,
+            ),
+            onBackspacePressed: () =>
+                controller.value = _deleteBackward(controller.value),
             config: Config(
               height: constraints.maxHeight,
               locale: Localizations.localeOf(context),
@@ -107,6 +124,8 @@ class ComposerEmojiPanel extends StatelessWidget {
                           config: config,
                           state: state,
                           tabController: tabController,
+                          onDeleteWord: () => controller.value =
+                              _deleteWordBackward(controller.value),
                         ),
               ),
               // The delete key sits in the category bar, and searching would
@@ -141,11 +160,15 @@ class _CategoryBar extends StatelessWidget {
     required this.config,
     required this.state,
     required this.tabController,
+    required this.onDeleteWord,
   });
 
   final Config config;
   final EmojiViewState state;
   final TabController tabController;
+
+  /// Removes the word before the cursor, for a held delete key.
+  final VoidCallback onDeleteWord;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +212,7 @@ class _CategoryBar extends StatelessWidget {
             type: DivineIconButtonType.ghostSecondary,
             size: DivineIconButtonSize.small,
             onPressed: state.onBackspacePressed,
-            onLongPress: state.onBackspaceLongPressed,
+            onLongPress: onDeleteWord,
             semanticLabel: context.l10n.commonDelete,
             semanticIdentifier: 'dm_emoji_backspace_button',
           ),
@@ -197,4 +220,71 @@ class _CategoryBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [value] with [text] in place of its selection, or at its cursor, unless
+/// the result would run past [maxLength] characters.
+///
+/// Applies the field's own `maxLength` rule, so a pick at the limit is
+/// refused as a typed character would be. A field that never had a cursor
+/// takes the text at its end.
+TextEditingValue _typeAtSelection(
+  TextEditingValue value,
+  String text, {
+  required int maxLength,
+}) {
+  final selection = _validSelection(value);
+  final typed = value.text.replaceRange(selection.start, selection.end, text);
+  final offset = selection.start + text.length;
+  return LengthLimitingTextInputFormatter(maxLength).formatEditUpdate(
+    value,
+    TextEditingValue(
+      text: typed,
+      selection: TextSelection.collapsed(offset: offset),
+    ),
+  );
+}
+
+/// [value] with its selection removed, or, when nothing is selected, the
+/// character before its cursor.
+TextEditingValue _deleteBackward(TextEditingValue value) {
+  final selection = _validSelection(value);
+  if (!selection.isCollapsed) return _withoutRange(value, selection);
+  final before = selection.textBefore(value.text);
+  if (before.isEmpty) return value;
+  final kept = before.characters.skipLast(1).toString();
+  return _withoutRange(
+    value,
+    TextRange(start: kept.length, end: selection.start),
+  );
+}
+
+/// [value] with its selection removed, or, when nothing is selected, the
+/// word before its cursor and the spaces in front of that word.
+TextEditingValue _deleteWordBackward(TextEditingValue value) {
+  final selection = _validSelection(value);
+  if (!selection.isCollapsed) return _withoutRange(value, selection);
+  final before = selection.textBefore(value.text).trimRight();
+  final lastSpace = before.lastIndexOf(' ');
+  final kept = lastSpace == -1
+      ? ''
+      : before.substring(0, lastSpace).trimRight();
+  return _withoutRange(
+    value,
+    TextRange(start: kept.length, end: selection.start),
+  );
+}
+
+/// The selection of [value], or a cursor at its end when it has none.
+TextSelection _validSelection(TextEditingValue value) => value.selection.isValid
+    ? value.selection
+    : TextSelection.collapsed(offset: value.text.length);
+
+/// [value] without the text in [range], with the cursor where it was.
+TextEditingValue _withoutRange(TextEditingValue value, TextRange range) {
+  if (range.isCollapsed) return value;
+  return TextEditingValue(
+    text: value.text.replaceRange(range.start, range.end, ''),
+    selection: TextSelection.collapsed(offset: range.start),
+  );
 }

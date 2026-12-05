@@ -408,6 +408,145 @@ void main() {
         expect(controller.text, equals('Hey'));
       });
 
+      group("editing by the field's rules", () {
+        Finder deleteKey() => find.bySemanticsLabel(l10n.commonDelete);
+
+        /// Opens the panel, then gives the field [value]: focusing the field
+        /// first would move a selection set before it.
+        Future<TextEditingController> openWith(
+          WidgetTester tester,
+          TextEditingValue value,
+        ) async {
+          final controller = await pumpBar(tester);
+          await tester.tap(toggle());
+          await tester.pumpAndSettle();
+          controller.value = value;
+          await tester.pump();
+          return controller;
+        }
+
+        testWidgets('the delete key removes only the selected text', (
+          tester,
+        ) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'abc',
+              selection: TextSelection(baseOffset: 1, extentOffset: 2),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('ac'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 1),
+          );
+        });
+
+        testWidgets('the delete key removes a whole emoji before the cursor', (
+          tester,
+        ) async {
+          const family = '👨‍👩‍👧';
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'Hi$family!',
+              selection: TextSelection.collapsed(offset: 'Hi$family'.length),
+            ),
+          );
+
+          await tester.tap(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('Hi!'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 2),
+          );
+        });
+
+        testWidgets('holding the delete key removes the word before the '
+            'cursor', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'see you soon',
+              selection: TextSelection.collapsed(offset: 12),
+            ),
+          );
+
+          await tester.longPress(deleteKey());
+          await tester.pump();
+
+          expect(controller.text, equals('see you'));
+        });
+
+        testWidgets('a pick replaces the selected text', (tester) async {
+          final controller = await openWith(
+            tester,
+            const TextEditingValue(
+              text: 'Hi there',
+              selection: TextSelection(baseOffset: 3, extentOffset: 8),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals('Hi 😀'));
+          expect(
+            controller.selection,
+            const TextSelection.collapsed(offset: 'Hi 😀'.length),
+          );
+        });
+
+        testWidgets('a pick is refused once the message is at the limit', (
+          tester,
+        ) async {
+          final full = 'a' * dmComposerMaxCharacters;
+          final controller = await openWith(
+            tester,
+            TextEditingValue(
+              text: full,
+              selection: TextSelection.collapsed(offset: full.length),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals(full));
+        });
+
+        testWidgets('a pick at the limit still replaces a selection', (
+          tester,
+        ) async {
+          final full = 'a' * dmComposerMaxCharacters;
+          final controller = await openWith(
+            tester,
+            TextEditingValue(
+              text: full,
+              selection: TextSelection(
+                baseOffset: full.length - 1,
+                extentOffset: full.length,
+              ),
+            ),
+          );
+
+          await tester.tap(find.text('😀'));
+          await tester.pump();
+
+          expect(controller.text, equals('${'a' * (full.length - 1)}😀'));
+          expect(
+            controller.text.characters.length,
+            equals(dmComposerMaxCharacters),
+          );
+        });
+      });
+
       testWidgets('the keyboard button brings the keyboard back', (
         tester,
       ) async {
