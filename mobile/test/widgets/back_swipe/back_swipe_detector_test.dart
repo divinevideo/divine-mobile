@@ -44,6 +44,18 @@ class _ListPlayer extends StatelessWidget {
   );
 }
 
+class _PagedPlayer extends StatelessWidget {
+  const _PagedPlayer();
+
+  @override
+  Widget build(BuildContext context) => _Player(
+    child: PageView(
+      scrollDirection: Axis.vertical,
+      children: const [SizedBox.expand(), SizedBox.expand()],
+    ),
+  );
+}
+
 /// A grid page with a player page swiped back from anywhere opened over it.
 class _Host extends StatelessWidget {
   const _Host({
@@ -152,7 +164,10 @@ void main() {
           await gesture.up();
           await tester.pumpAndSettle();
         },
-        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        variant: const TargetPlatformVariant({
+          TargetPlatform.iOS,
+          TargetPlatform.macOS,
+        }),
       );
 
       testWidgets(
@@ -189,7 +204,7 @@ void main() {
       );
 
       testWidgets(
-        'closes the page on a quick flick, however short',
+        'closes the page on a quick flick below the distance threshold',
         (tester) async {
           await pumpPlayer(tester);
 
@@ -283,9 +298,9 @@ void main() {
 
     group('leaves the page alone', () {
       testWidgets(
-        'once a drag has set off towards the leading edge',
+        'once a drag has set off towards the leading edge on a vertical pager',
         (tester) async {
-          await pumpPlayer(tester);
+          await pumpPlayer(tester, player: const _PagedPlayer());
 
           final gesture = await _slowDrag(tester, start: _middle, by: -40);
           await _slowMove(tester, gesture, by: 200);
@@ -338,9 +353,9 @@ void main() {
       );
 
       testWidgets(
-        'when a second finger makes the touch a pinch',
+        'when a second finger makes the touch a pinch on a vertical pager',
         (tester) async {
-          await pumpPlayer(tester);
+          await pumpPlayer(tester, player: const _PagedPlayer());
 
           final first = await tester.startGesture(_middle);
           final second = await tester.startGesture(const Offset(300, 500));
