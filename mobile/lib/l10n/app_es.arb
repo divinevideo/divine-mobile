@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Reportar a {displayName}",
+  "profileAwardBadgeDisplayName": "Entregar una insignia a {displayName}",
   "profileAddToListDisplayName": "Añadir {displayName} a una lista",
   "profileNoCollabsTitle": "Todavía no hay colabs",
   "profileCollabsOwnEmpty": "Los videos en los que colabores van a aparecer acá",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Elegí al menos a una persona.",
   "badgeAwardSubmitAction": "{count, plural, =0{Entregar insignia} =1{Entregar a 1 persona} other{Entregar a {count} personas}}",
+  "badgeAwardToProfileAction": "Entregar",
+  "badgeAwardToProfileAwarded": "Entregada",
+  "badgeAwardToProfileSuccess": "Insignia entregada",
   "profileBadgeAwardedBy": "Entregada por",
   "profileBadgeRecipients": "Destinatarios",
   "profileBadgeMoreRecipients": "+{count} más",

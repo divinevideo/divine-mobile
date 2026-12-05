@@ -676,6 +676,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName adlı kullanıcıya rozet ver';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName kişisini listeye ekle';
   }
@@ -13990,6 +13995,15 @@ class AppLocalizationsTr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Ver';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Verildi';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Rozet verildi';
 
   @override
   String get profileBadgeAwardedBy => 'Veren';

@@ -671,6 +671,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '给 $displayName 颁发徽章';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '把 $displayName 加入列表';
   }
@@ -13284,6 +13289,15 @@ class AppLocalizationsZh extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => '颁发';
+
+  @override
+  String get badgeAwardToProfileAwarded => '已颁发';
+
+  @override
+  String get badgeAwardToProfileSuccess => '徽章已颁发';
 
   @override
   String get profileBadgeAwardedBy => '颁发者';

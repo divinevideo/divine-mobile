@@ -5685,6 +5685,7 @@ void main() {
 
         expect(created.single.awardCount, 2);
         expect(created.single.recipientCount, 2);
+        expect(created.single.recipientPubkeys, {_pubkey(2), _pubkey(3)});
       });
 
       test('reports no awards for a definition nobody received', () async {
@@ -5704,6 +5705,7 @@ void main() {
 
         expect(created.single.awardCount, 0);
         expect(created.single.recipientCount, 0);
+        expect(created.single.recipientPubkeys, isEmpty);
         expect(created.single.imageUrl, 'https://media.divine.video/scene.png');
       });
 

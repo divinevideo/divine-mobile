@@ -474,6 +474,7 @@
     }
   },
   "profileReportDisplayName": "{displayName}ን ሪፖርት አድርግ",
+  "profileAwardBadgeDisplayName": "ለ{displayName} ባጅ ስጥ",
   "profileAddToListDisplayName": "{displayName}ን ወደ ዝርዝር ጨምር",
   "@profileAddToListDisplayName": {
     "placeholders": {
@@ -4604,6 +4605,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "ቢያንስ አንድ ሰው ምረጥ።",
   "badgeAwardSubmitAction": "{count, plural, =0{ባጅ ስጥ} =1{ለ{count} ሰው ስጥ} other{ለ{count} ሰዎች ስጥ}}",
+  "badgeAwardToProfileAction": "ስጥ",
+  "badgeAwardToProfileAwarded": "ተሰጥቷል",
+  "badgeAwardToProfileSuccess": "ባጁ ተሰጥቷል",
   "profileBadgeAwardedBy": "የሰጠው",
   "profileBadgeRecipients": "ተቀባዮች",
   "profileBadgeMoreRecipients": "+{count} ተጨማሪ",

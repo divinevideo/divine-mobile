@@ -727,6 +727,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'ለ$displayName ባጅ ስጥ';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayNameን ወደ ዝርዝር ጨምር';
   }
@@ -13759,6 +13764,15 @@ class AppLocalizationsAm extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'ስጥ';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'ተሰጥቷል';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'ባጁ ተሰጥቷል';
 
   @override
   String get profileBadgeAwardedBy => 'የሰጠው';

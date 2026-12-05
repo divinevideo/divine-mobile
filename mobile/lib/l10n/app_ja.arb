@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "{displayName}を報告",
+  "profileAwardBadgeDisplayName": "{displayName}にバッジを贈る",
   "profileAddToListDisplayName": "{displayName}をリストに追加",
   "profileNoCollabsTitle": "コラボ動画はまだないよ",
   "profileCollabsOwnEmpty": "あなたがコラボした動画がここに表示されるよ",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "少なくとも1人を選んでください。",
   "badgeAwardSubmitAction": "{count, plural, =0{バッジを贈る} other{{count}人に贈る}}",
+  "badgeAwardToProfileAction": "贈る",
+  "badgeAwardToProfileAwarded": "贈呈済み",
+  "badgeAwardToProfileSuccess": "バッジを贈りました",
   "profileBadgeAwardedBy": "贈った人",
   "profileBadgeRecipients": "受け取った人",
   "profileBadgeMoreRecipients": "他 {count} 人",

@@ -21,6 +21,7 @@ List<RouteBase> get $appRoutes => [
   $badgeVideosRouteData,
   $badgeEditRouteData,
   $badgeAwardRouteData,
+  $profileBadgeAwardRouteData,
   $accountStatusRouteData,
   $supportCenterRouteData,
   $bugReportRouteData,
@@ -501,6 +502,38 @@ mixin $BadgeAwardRouteData on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/badges/b/${Uri.encodeComponent(_self.naddr)}/award',
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $profileBadgeAwardRouteData => GoRouteData.$route(
+  path: '/badges/award-to/:npub',
+  name: 'badgeAwardToProfile',
+  hasOverriddenOnExit: false,
+  factory: $ProfileBadgeAwardRouteData._fromState,
+);
+
+mixin $ProfileBadgeAwardRouteData on GoRouteData {
+  static ProfileBadgeAwardRouteData _fromState(GoRouterState state) =>
+      ProfileBadgeAwardRouteData(npub: state.pathParameters['npub']!);
+
+  ProfileBadgeAwardRouteData get _self => this as ProfileBadgeAwardRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/badges/award-to/${Uri.encodeComponent(_self.npub)}',
   );
 
   @override

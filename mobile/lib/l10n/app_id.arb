@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Laporkan {displayName}",
+  "profileAwardBadgeDisplayName": "Berikan lencana ke {displayName}",
   "profileAddToListDisplayName": "Tambahkan {displayName} ke daftar",
   "profileNoCollabsTitle": "Belum Ada Kolaborasi",
   "profileCollabsOwnEmpty": "Video yang kamu kolaborasikan akan muncul di sini",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Pilih setidaknya satu orang.",
   "badgeAwardSubmitAction": "{count, plural, =0{Berikan lencana} =1{Berikan ke 1 orang} other{Berikan ke {count} orang}}",
+  "badgeAwardToProfileAction": "Berikan",
+  "badgeAwardToProfileAwarded": "Sudah diberikan",
+  "badgeAwardToProfileSuccess": "Lencana diberikan",
   "profileBadgeAwardedBy": "Diberikan oleh",
   "profileBadgeRecipients": "Penerima",
   "profileBadgeMoreRecipients": "+{count} lagi",

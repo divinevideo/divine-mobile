@@ -764,6 +764,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Przyznaj odznakę użytkownikowi $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Dodaj $displayName do listy';
   }
@@ -14355,6 +14360,15 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Przyznaj';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Przyznano';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Odznaka przyznana';
 
   @override
   String get profileBadgeAwardedBy => 'Przyznana przez';

@@ -746,6 +746,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Раздай знак на $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Добави $displayName към списък';
   }
@@ -14200,6 +14205,15 @@ class AppLocalizationsBg extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Раздай';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Раздаден';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Знакът е раздаден';
 
   @override
   String get profileBadgeAwardedBy => 'Раздаден от';

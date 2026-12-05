@@ -106,7 +106,7 @@ class CreatedBadgeViewData {
   const CreatedBadgeViewData({
     required this.definition,
     this.awardCount = 0,
-    this.recipientCount = 0,
+    this.recipientPubkeys = const {},
   });
 
   final Nip58BadgeDefinition definition;
@@ -114,8 +114,14 @@ class CreatedBadgeViewData {
   /// Number of award events published for this badge.
   final int awardCount;
 
+  /// Distinct pubkeys this badge was awarded to.
+  ///
+  /// Lets a surface that awards one person tell whether they already hold
+  /// it, without a second relay read.
+  final Set<String> recipientPubkeys;
+
   /// Number of distinct pubkeys awarded this badge.
-  final int recipientCount;
+  int get recipientCount => recipientPubkeys.length;
 
   String get coordinate => definition.coordinate;
 
@@ -1896,12 +1902,12 @@ class BadgeRepository {
               definition: definition,
               awardCount:
                   awardsByCoordinate[definition.coordinate]?.length ?? 0,
-              recipientCount: <String>{
+              recipientPubkeys: Set<String>.unmodifiable({
                 for (final award
                     in awardsByCoordinate[definition.coordinate] ??
                         const <Nip58BadgeAward>[])
                   ...award.recipientPubkeys,
-              }.length,
+              }),
             ),
         ]..sort(
           (left, right) => right.definition.event.createdAt.compareTo(

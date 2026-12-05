@@ -24,6 +24,7 @@ void main() {
     VoidCallback? onCopy,
     VoidCallback? onUnfollow,
     VoidCallback? onBlockTap,
+    VoidCallback? onAwardBadge,
     bool blockable = true,
   }) {
     return MaterialApp(
@@ -39,6 +40,7 @@ void main() {
           onBlockTap: blockable ? (onBlockTap ?? () {}) : null,
           onAddToList: onAddToList,
           onReport: onReport,
+          onAwardBadge: onAwardBadge,
         ),
       ),
     );
@@ -183,6 +185,29 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('hides Award a badge when onAwardBadge is null', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject());
+
+      expect(
+        find.text(l10n.profileAwardBadgeDisplayName(displayName)),
+        findsNothing,
+      );
+    });
+
+    testWidgets('tapping Award a badge invokes onAwardBadge', (tester) async {
+      var tapped = 0;
+      await tester.pumpWidget(buildSubject(onAwardBadge: () => tapped++));
+
+      await tester.tap(
+        find.text(l10n.profileAwardBadgeDisplayName(displayName)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tapped, equals(1));
+    });
+
     testWidgets('hides Add to list when onAddToList is null', (tester) async {
       await tester.pumpWidget(buildSubject());
 
@@ -225,6 +250,7 @@ void main() {
       required bool showReport,
       required bool showEmbedCode,
       bool showBlock = true,
+      bool showAwardBadge = false,
     }) async {
       await tester.pumpWidget(
         testMaterialApp(
@@ -237,6 +263,7 @@ void main() {
               showReport: showReport,
               showBlock: showBlock,
               showEmbedCode: showEmbedCode,
+              showAwardBadge: showAwardBadge,
             ),
           ),
         ),
@@ -264,13 +291,27 @@ void main() {
           find.text(l10n.profileReportDisplayName(displayName)),
           findsNothing,
         );
+        expect(
+          find.text(l10n.profileAwardBadgeDisplayName(displayName)),
+          findsNothing,
+        );
       },
     );
 
     testWidgets(
-      'other user shows Report and Block, hides Get embed code',
+      'other user shows Report, Block and Award a badge, hides Get embed code',
       (tester) async {
-        await pumpContent(tester, showReport: true, showEmbedCode: false);
+        await pumpContent(
+          tester,
+          showReport: true,
+          showEmbedCode: false,
+          showAwardBadge: true,
+        );
+
+        expect(
+          find.text(l10n.profileAwardBadgeDisplayName(displayName)),
+          findsOneWidget,
+        );
 
         expect(
           find.text(l10n.profileReportDisplayName(displayName)),

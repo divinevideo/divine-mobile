@@ -708,6 +708,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Trao huy hiệu cho $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Thêm $displayName vào danh sách';
   }
@@ -14027,6 +14032,15 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Trao';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Đã trao';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Đã trao huy hiệu';
 
   @override
   String get profileBadgeAwardedBy => 'Trao bởi';

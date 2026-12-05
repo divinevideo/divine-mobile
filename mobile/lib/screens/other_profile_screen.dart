@@ -26,6 +26,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
+import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/utils/clipboard_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -284,6 +285,7 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
             isBlocked: isBlocked,
             showAddToList: showAddToList,
             showReport: !isOwnProfile,
+            showAwardBadge: !isOwnProfile,
           );
         },
       ),
@@ -360,6 +362,10 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
             DivineSnackbarContainer.snackBar(l10n.profileUnblockedUser(name)),
           );
         }
+      case MoreSheetResult.awardBadge:
+        await ProfileBadgeAwardRouteData(
+          npub: NostrKeyUtils.encodePubKey(widget.pubkey),
+        ).push<void>(context);
       case MoreSheetResult.embedCode:
         // Not surfaced here: MoreSheetContent above never sets
         // showEmbedCode, so this branch is unreachable on another user's

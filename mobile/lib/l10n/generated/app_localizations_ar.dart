@@ -732,6 +732,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'امنح $displayName شارة';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'أضف $displayName إلى قائمة';
   }
@@ -14094,6 +14099,15 @@ class AppLocalizationsAr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'امنح';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'تم منحها';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'تم منح الشارة';
 
   @override
   String get profileBadgeAwardedBy => 'من منحها';

@@ -755,6 +755,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayNameకి బ్యాడ్జ్ ఇవ్వండి';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'జోడించండి \nజాబితాకు $displayName';
   }
@@ -14405,6 +14410,15 @@ class AppLocalizationsTe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'ఇవ్వండి';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'ఇచ్చారు';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'బ్యాడ్జ్ ఇవ్వబడింది';
 
   @override
   String get profileBadgeAwardedBy => 'ద్వారా ప్రదానం చేయబడింది';

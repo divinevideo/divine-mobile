@@ -462,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "Laporkan {displayName}",
+  "profileAwardBadgeDisplayName": "Berikan lencana kepada {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -6478,6 +6479,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Pilih sekurang-kurangnya seorang.",
   "badgeAwardSubmitAction": "{count, plural, =0{Berikan lencana} =1{Berikan kepada 1 orang} other{Berikan kepada {count} orang}}",
+  "badgeAwardToProfileAction": "Berikan",
+  "badgeAwardToProfileAwarded": "Sudah diberikan",
+  "badgeAwardToProfileSuccess": "Lencana diberikan",
   "profileBadgeAwardedBy": "Dianugerahkan oleh",
   "profileBadgeRecipients": "Penerima",
   "profileBadgeMoreRecipients": "+{count} lagi",

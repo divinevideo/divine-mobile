@@ -648,6 +648,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayNameにバッジを贈る';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayNameをリストに追加';
   }
@@ -13436,6 +13441,15 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => '贈る';
+
+  @override
+  String get badgeAwardToProfileAwarded => '贈呈済み';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'バッジを贈りました';
 
   @override
   String get profileBadgeAwardedBy => '贈った人';

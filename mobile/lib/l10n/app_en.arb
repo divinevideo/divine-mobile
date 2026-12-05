@@ -542,6 +542,15 @@
       }
     }
   },
+  "profileAwardBadgeDisplayName": "Award {displayName} a badge",
+  "@profileAwardBadgeDisplayName": {
+    "description": "Profile menu action that opens the list of the viewer's own badges to award one to this person.",
+    "placeholders": {
+      "displayName": {
+        "type": "String"
+      }
+    }
+  },
   "profileAddToListDisplayName": "Add {displayName} to a list",
   "@profileAddToListDisplayName": {
     "placeholders": {
@@ -11878,6 +11887,18 @@
         "type": "int"
       }
     }
+  },
+  "badgeAwardToProfileAction": "Award",
+  "@badgeAwardToProfileAction": {
+    "description": "Button on one badge row that awards that badge to the person whose profile the viewer came from."
+  },
+  "badgeAwardToProfileAwarded": "Awarded",
+  "@badgeAwardToProfileAwarded": {
+    "description": "Disabled button on a badge row when that person already holds the badge from the viewer."
+  },
+  "badgeAwardToProfileSuccess": "Badge awarded",
+  "@badgeAwardToProfileSuccess": {
+    "description": "Snackbar shown after a badge was awarded to one person from their profile."
   },
   "profileBadgeAwardedBy": "Awarded by",
   "profileBadgeRecipients": "Recipients",

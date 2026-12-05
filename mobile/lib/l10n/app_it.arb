@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Segnala {displayName}",
+  "profileAwardBadgeDisplayName": "Assegna un badge a {displayName}",
   "profileAddToListDisplayName": "Aggiungi {displayName} a una lista",
   "profileNoCollabsTitle": "Ancora nessuna collab",
   "profileCollabsOwnEmpty": "I video a cui collabori appariranno qui",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Scegli almeno una persona.",
   "badgeAwardSubmitAction": "{count, plural, =0{Assegna il badge} =1{Assegna a 1 persona} other{Assegna a {count} persone}}",
+  "badgeAwardToProfileAction": "Assegna",
+  "badgeAwardToProfileAwarded": "Assegnato",
+  "badgeAwardToProfileSuccess": "Badge assegnato",
   "profileBadgeAwardedBy": "Assegnato da",
   "profileBadgeRecipients": "Destinatari",
   "profileBadgeMoreRecipients": "+{count} altri",
