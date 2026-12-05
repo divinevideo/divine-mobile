@@ -2648,6 +2648,38 @@ class BadgeRepository {
     });
   }
 
+  /// Coordinates of the current user's badges that [recipientPubkey] was
+  /// awarded.
+  ///
+  /// Reads only this recipient's awards, so an older one still counts after
+  /// the user has published more awards than [loadCreatedBadges] reads.
+  ///
+  /// Throws [StateError] if there is no current pubkey.
+  Future<Set<String>> loadCoordinatesAwardedTo(
+    String recipientPubkey, {
+    int limit = 100,
+  }) async {
+    final pubkey = _requireCurrentPubkey();
+    final events = await _nostrClient.queryEvents([
+      Filter(
+        authors: [pubkey],
+        kinds: [EventKind.badgeAward],
+        p: [recipientPubkey],
+        limit: limit,
+      ),
+    ]);
+    return {
+      for (final award
+          in events
+              .map(Nip58BadgeParser.parseAward)
+              .whereType<Nip58BadgeAward>())
+        if (award.event.pubkey == pubkey &&
+            award.recipientPubkeys.contains(recipientPubkey) &&
+            _isIssuedByBadgeOwner(award))
+          award.definitionCoordinate,
+    };
+  }
+
   Future<List<Nip58BadgeAward>> _queryAwardsForRecipient(String pubkey) async {
     final events = await _nostrClient.queryEvents([
       Filter(kinds: [EventKind.badgeAward], p: [pubkey], limit: 100),

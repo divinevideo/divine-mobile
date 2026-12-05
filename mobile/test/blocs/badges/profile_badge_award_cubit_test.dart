@@ -42,6 +42,67 @@ void main() {
     );
 
     group('load', () {
+      setUp(() {
+        when(
+          () => repository.loadCoordinatesAwardedTo(_recipient),
+        ).thenAnswer((_) async => const {});
+      });
+
+      blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
+        'marks a badge held when only the recipient-scoped read has its award',
+        setUp: () {
+          // The created-badge rollup missed this award: it fell outside the
+          // capped window of every award the viewer published.
+          when(() => repository.loadCreatedBadges()).thenAnswer(
+            (_) async => [_created('scene-stealer'), _created('night-owl')],
+          );
+          when(
+            () => repository.loadCoordinatesAwardedTo(_recipient),
+          ).thenAnswer((_) async => {_heldCoordinate});
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        expect: () => [
+          isA<ProfileBadgeAwardState>()
+              .having(
+                (state) => state.awardedCoordinates,
+                'awardedCoordinates',
+                {_heldCoordinate},
+              )
+              .having(
+                (state) => {
+                  for (final badge in state.badges)
+                    badge.coordinate: badge.recipientPubkeys,
+                },
+                'recipients by badge',
+                {
+                  _heldCoordinate: {_recipient},
+                  _openCoordinate: <String>{},
+                },
+              ),
+        ],
+      );
+
+      blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
+        'emits failure when the recipient-scoped read fails',
+        setUp: () {
+          when(
+            () => repository.loadCreatedBadges(),
+          ).thenAnswer((_) async => [_created('night-owl')]);
+          when(
+            () => repository.loadCoordinatesAwardedTo(_recipient),
+          ).thenThrow(StateError('no current pubkey'));
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        expect: () => const [
+          ProfileBadgeAwardState(status: ProfileBadgeAwardStatus.loading),
+          ProfileBadgeAwardState(status: ProfileBadgeAwardStatus.failure),
+        ],
+        errors: () => [isA<StateError>()],
+      );
+
       blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
         'emits the viewer badges and marks the ones the recipient holds',
         setUp: () {

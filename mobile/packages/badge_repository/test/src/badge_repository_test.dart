@@ -5568,6 +5568,59 @@ void main() {
       },
     );
 
+    group('loadCoordinatesAwardedTo', () {
+      test(
+        'returns the badges the user awarded to that one recipient',
+        () async {
+          final ownCoordinate = '30009:${_pubkey(1)}:scene-stealer';
+          final callCounts = _stubQueries(nostrClient, {
+            'issuedTo:${_pubkey(2)}': [
+              _awardEvent(
+                id: _eventId(70),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: ownCoordinate,
+                recipients: [_pubkey(2)],
+              ),
+              // A relay that ignores the `p` filter.
+              _awardEvent(
+                id: _eventId(71),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: '30009:${_pubkey(1)}:night-owl',
+                recipients: [_pubkey(3)],
+              ),
+              // A relay that ignores the `authors` filter.
+              _awardEvent(
+                id: _eventId(72),
+                issuerPubkey: _pubkey(3),
+                definitionCoordinate: '30009:${_pubkey(3)}:copycat',
+                recipients: [_pubkey(2)],
+              ),
+              // Signed by the user for a badge someone else issued.
+              _awardEvent(
+                id: _eventId(73),
+                issuerPubkey: _pubkey(1),
+                definitionCoordinate: '30009:${_pubkey(3)}:borrowed',
+                recipients: [_pubkey(2)],
+              ),
+              // Not a parsable award.
+              _event(
+                id: _eventId(74),
+                pubkey: _pubkey(1),
+                kind: EventKind.badgeAward,
+              ),
+            ],
+          });
+
+          final coordinates = await repository.loadCoordinatesAwardedTo(
+            _pubkey(2),
+          );
+
+          expect(coordinates, {ownCoordinate});
+          expect(callCounts, {'issuedTo:${_pubkey(2)}': 1});
+        },
+      );
+    });
+
     group('loadCreatedBadges', () {
       test(
         'keeps the newest definition per identifier, newest first',
@@ -7822,6 +7875,11 @@ String _queryKey(Filter filter) {
       filter.authors?.isNotEmpty == true &&
       filter.d == null) {
     return 'created:${filter.authors!.single}';
+  }
+  if (filter.kinds?.contains(EventKind.badgeAward) == true &&
+      filter.authors?.isNotEmpty == true &&
+      filter.p?.isNotEmpty == true) {
+    return 'issuedTo:${filter.p!.single}';
   }
   if (filter.kinds?.contains(EventKind.badgeAward) == true &&
       filter.p?.contains(_pubkey(1)) == true) {

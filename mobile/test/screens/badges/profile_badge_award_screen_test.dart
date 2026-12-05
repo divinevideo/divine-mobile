@@ -33,6 +33,9 @@ void main() {
 
     setUp(() {
       repository = _MockBadgeRepository();
+      when(
+        () => repository.loadCoordinatesAwardedTo(any()),
+      ).thenAnswer((_) async => const {});
     });
 
     /// Pumps the screen behind a real [GoRouter], reached through its typed

@@ -32,16 +32,33 @@ class ProfileBadgeAwardCubit extends Cubit<ProfileBadgeAwardState>
       ),
     );
     try {
-      final badges = await _repository.loadCreatedBadges();
+      // The created-badge rollup reads a capped window of every award the
+      // viewer published, so an older award to this person can fall outside
+      // it. The recipient-scoped read keeps such a badge marked as held.
+      final badgesRead = _repository.loadCreatedBadges();
+      final heldRead = _repository.loadCoordinatesAwardedTo(_recipientPubkey);
+      // Future.wait rethrows the first original error, which keeps a
+      // reportable one reportable; Record.wait would wrap it.
+      await Future.wait<Object>([badgesRead, heldRead]);
+      final badges = await badgesRead;
+      final heldCoordinates = await heldRead;
+      final awardedCoordinates = {
+        ...heldCoordinates,
+        for (final badge in badges)
+          if (badge.recipientPubkeys.contains(_recipientPubkey))
+            badge.coordinate,
+      };
       emitIfOpen(
         state.copyWith(
           status: ProfileBadgeAwardStatus.loaded,
-          badges: badges,
-          awardedCoordinates: {
+          badges: [
             for (final badge in badges)
-              if (badge.recipientPubkeys.contains(_recipientPubkey))
-                badge.coordinate,
-          },
+              if (awardedCoordinates.contains(badge.coordinate))
+                _withRecipient(badge)
+              else
+                badge,
+          ],
+          awardedCoordinates: awardedCoordinates,
         ),
       );
     } catch (error, stackTrace) {
@@ -81,14 +98,7 @@ class ProfileBadgeAwardCubit extends Cubit<ProfileBadgeAwardState>
           badges: [
             for (final badge in state.badges)
               if (badge.coordinate == coordinate)
-                CreatedBadgeViewData(
-                  definition: badge.definition,
-                  awardCount: badge.awardCount + 1,
-                  recipientPubkeys: Set<String>.unmodifiable({
-                    ...badge.recipientPubkeys,
-                    _recipientPubkey,
-                  }),
-                )
+                _withRecipient(badge, newAwards: 1)
               else
                 badge,
           ],
@@ -101,5 +111,24 @@ class ProfileBadgeAwardCubit extends Cubit<ProfileBadgeAwardState>
         state.copyWith(actionStatus: ProfileBadgeAwardActionStatus.failure),
       );
     }
+  }
+
+  /// [badge] with the recipient among its holders, plus [newAwards] award
+  /// events published here.
+  CreatedBadgeViewData _withRecipient(
+    CreatedBadgeViewData badge, {
+    int newAwards = 0,
+  }) {
+    if (newAwards == 0 && badge.recipientPubkeys.contains(_recipientPubkey)) {
+      return badge;
+    }
+    return CreatedBadgeViewData(
+      definition: badge.definition,
+      awardCount: badge.awardCount + newAwards,
+      recipientPubkeys: Set<String>.unmodifiable({
+        ...badge.recipientPubkeys,
+        _recipientPubkey,
+      }),
+    );
   }
 }
