@@ -8365,6 +8365,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get publishErrorGeneric => 'Terjadi kesalahan. Silakan coba lagi.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bagian ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.';
+
+  @override
   String get publishErrorRateLimited =>
       'Terlalu banyak unggahan saat ini. Tunggu sebentar lalu coba lagi.';
 

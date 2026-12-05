@@ -8534,6 +8534,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get publishErrorGeneric => 'Нещо се обърка. Опитай пак.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Тази част е публикувана, но още не е в поредицата ти. Опитай пак, за да я добавиш.';
+
+  @override
   String get publishErrorRateLimited =>
       'Твърде много качвания в момента. Изчакай малко и опитай пак.';
 

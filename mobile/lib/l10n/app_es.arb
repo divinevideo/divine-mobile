@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Esta subida se interrumpió. ¿Querés intentar de nuevo?",
   "publishErrorAccountChanged": "Este video es de otra cuenta. Volvé a esa cuenta para publicarlo.",
   "publishErrorGeneric": "Algo salió mal. Intentá de nuevo.",
+  "publishErrorSeriesEpisodeNotAdded": "Esta parte ya está publicada, pero todavía no está en tu serie. Probá de nuevo para agregarla.",
   "publishErrorRateLimited": "Demasiadas subidas ahora mismo. Esperá un momento e intentá de nuevo.",
   "publishErrorUploadSessionExpired": "Tu sesión de subida expiró. Intentá de nuevo.",
   "publishErrorPermissionDenied": "Divine no tiene permiso para subir. Revisá los permisos de la app en tus ajustes e intentá de nuevo.",

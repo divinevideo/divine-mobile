@@ -8030,6 +8030,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get publishErrorGeneric => '問題が発生したよ。もう一回試してみて。';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'このパートは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。';
+
+  @override
   String get publishErrorRateLimited => '今はアップロードが多すぎるよ。少し待ってからもう一回試してみて。';
 
   @override

@@ -4554,6 +4554,7 @@ void main() {
           appendToSeries: (seriesId, episode) async {
             steps.add('append');
             appended.add((seriesId, episode));
+            return true;
           },
         );
       });
@@ -4742,6 +4743,7 @@ void main() {
       group('a 60s recording', () {
         late List<VideoSeriesPartWindow> cuts;
         late List<({String draftId, double progress})> reports;
+        late bool inSeries;
         late VideoPublishService minuteService;
 
         /// A 12 s render: a full part and a shorter one.
@@ -4757,6 +4759,7 @@ void main() {
         setUp(() {
           cuts = [];
           reports = [];
+          inSeries = true;
           when(
             () => mockDraftService.getDraftById(any()),
           ).thenAnswer((_) async => null);
@@ -4776,6 +4779,7 @@ void main() {
             appendToSeries: (seriesId, episode) async {
               steps.add('append');
               appended.add((seriesId, episode));
+              return inSeries;
             },
             cutSeriesPart: (draft, window, partId) async {
               cuts.add(window);
@@ -4841,6 +4845,40 @@ void main() {
           expect(result, isA<PublishError>());
           expect(steps, ['publish']);
           expect(cuts, hasLength(1));
+        });
+
+        test('stops at a part that is out but not in its series, keeping its '
+            'address for a retry', () async {
+          inSeries = false;
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.seriesEpisodeNotAdded,
+            ),
+          );
+          expect(steps, ['publish', 'append']);
+          expect(cuts, hasLength(1));
+          final saved =
+              verify(
+                    () => mockDraftService.saveDraft(captureAny()),
+                  ).captured
+                  .cast<DivineVideoDraft>()
+                  .where((d) => d.id == 'test_draft_id');
+          expect(
+            saved.map((draft) => draft.seriesEpisodeNotAdded),
+            contains('34236:$creator:episode-d-tag'),
+          );
+          expect(
+            saved.map((draft) => draft.seriesPartsPublished),
+            everyElement(0),
+          );
         });
       });
 

@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "ይህ ስቀላ ተቋርጧል። እንደገና መሞከር ይፈልጋሉ?",
   "publishErrorAccountChanged": "ይህ ቪዲዮ የሌላ መለያ ነው። ለመለጠፍ ወደዚያ መለያ ተመለስ።",
   "publishErrorGeneric": "የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።",
+  "publishErrorSeriesEpisodeNotAdded": "ይህ ክፍል ተለጥፏል፣ ነገር ግን ገና በተከታታዩ ውስጥ የለም። ለማከል እንደገና ይሞክሩ።",
   "publishErrorRateLimited": "አሁን በጣም ብዙ ስቀላዎች አሉ። ከአፍታ በኋላ እንደገና ይሞክሩ።",
   "publishErrorUploadSessionExpired": "የስቀላ ክፍለ ጊዜዎ አብቅቷል። እባክዎ እንደገና ይሞክሩ።",
   "publishErrorPermissionDenied": "Divine ለመስቀል ፈቃድ የለውም። በቅንብሮችዎ ውስጥ የመተግበሪያ ፈቃዶችን ይፈትሹ እና እንደገና ይሞክሩ።",

@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Naputol ang upload na ito. Gusto mo bang subukan ulit?",
   "publishErrorAccountChanged": "Sa ibang account ang video na ito. Bumalik sa account na iyon para i-post.",
   "publishErrorGeneric": "May nangyaring problema. Pakisubukan ulit.",
+  "publishErrorSeriesEpisodeNotAdded": "Na-post na ang bahaging ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.",
   "publishErrorRateLimited": "Masyadong maraming upload ngayon. Maghintay sandali at subukan ulit.",
   "publishErrorUploadSessionExpired": "Nag-expire ang iyong upload session. Pakisubukan ulit.",
   "publishErrorPermissionDenied": "Walang permission ang Divine para mag-upload. Tingnan ang app permissions sa iyong settings at subukan ulit.",

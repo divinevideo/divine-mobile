@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Uppladdningen avbröts. Vill du försöka igen?",
   "publishErrorAccountChanged": "Den här videon hör till ett annat konto. Byt tillbaka till det kontot för att posta den.",
   "publishErrorGeneric": "Något gick fel. Försök igen.",
+  "publishErrorSeriesEpisodeNotAdded": "Den här delen är uppe men finns inte i din serie än. Försök igen för att lägga till den.",
   "publishErrorRateLimited": "För många uppladdningar just nu. Vänta en stund och försök igen.",
   "publishErrorUploadSessionExpired": "Din uppladdningssession har gått ut. Försök igen.",
   "publishErrorPermissionDenied": "Divine har inte behörighet att ladda upp. Kontrollera appens behörigheter i dina inställningar och försök igen.",

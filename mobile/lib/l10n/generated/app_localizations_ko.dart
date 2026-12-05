@@ -8052,6 +8052,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get publishErrorGeneric => '문제가 생겼어요. 다시 시도해주세요.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      '이 파트는 올라갔지만 아직 시리즈에 들어가지 않았어요. 다시 시도해서 추가해 주세요.';
+
+  @override
   String get publishErrorRateLimited => '지금 업로드가 너무 많아요. 잠시 후 다시 시도해주세요.';
 
   @override

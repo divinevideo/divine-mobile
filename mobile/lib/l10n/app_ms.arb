@@ -4033,6 +4033,7 @@
   "publishErrorInterrupted": "Muat naik ini terganggu. Adakah anda mahu cuba lagi?",
   "publishErrorAccountChanged": "Video ini milik akaun lain. Tukar kembali ke akaun itu untuk menyiarkannya.",
   "publishErrorGeneric": "Sesuatu telah berlaku. Sila cuba lagi.",
+  "publishErrorSeriesEpisodeNotAdded": "Bahagian ini sudah disiarkan, tetapi belum ada dalam siri anda. Cuba lagi untuk menambahkannya.",
   "publishErrorRateLimited": "Terlalu banyak muat naik sekarang. Tunggu sebentar dan cuba lagi.",
   "publishErrorUploadSessionExpired": "Sesi muat naik anda tamat tempoh. Sila cuba lagi.",
   "publishErrorPermissionDenied": "Divine tidak mempunyai kebenaran untuk memuat naik. Semak kebenaran apl dalam tetapan anda dan cuba lagi.",

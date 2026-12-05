@@ -8464,6 +8464,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get publishErrorGeneric => 'حدث خطأ ما. يرجى المحاولة مرّة أخرى.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'نُشر هذا الجزء، لكنه ليس في سلسلتك بعد. أعد المحاولة لإضافته.';
+
+  @override
   String get publishErrorRateLimited =>
       'عمليات رفع كثيرة جدًا الآن. انتظر قليلًا وحاول مرّة أخرى.';
 

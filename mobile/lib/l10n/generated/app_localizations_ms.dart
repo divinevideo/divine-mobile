@@ -8453,6 +8453,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get publishErrorGeneric => 'Sesuatu telah berlaku. Sila cuba lagi.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bahagian ini sudah disiarkan, tetapi belum ada dalam siri anda. Cuba lagi untuk menambahkannya.';
+
+  @override
   String get publishErrorRateLimited =>
       'Terlalu banyak muat naik sekarang. Tunggu sebentar dan cuba lagi.';
 

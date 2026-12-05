@@ -8556,6 +8556,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get publishErrorGeneric => 'Qualcosa è andato storto. Riprova.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Questa parte è online, ma non è ancora nella tua serie. Riprova per aggiungerla.';
+
+  @override
   String get publishErrorRateLimited =>
       'Troppi caricamenti in questo momento. Aspetta un attimo e riprova.';
 

@@ -8448,6 +8448,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get publishErrorGeneric => 'Något gick fel. Försök igen.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Den här delen är uppe men finns inte i din serie än. Försök igen för att lägga till den.';
+
+  @override
   String get publishErrorRateLimited =>
       'För många uppladdningar just nu. Vänta en stund och försök igen.';
 

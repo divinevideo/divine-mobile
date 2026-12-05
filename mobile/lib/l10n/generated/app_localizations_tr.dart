@@ -8376,6 +8376,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.';
+
+  @override
   String get publishErrorRateLimited =>
       'Şu anda çok fazla yükleme var. Biraz bekleyip tekrar dene.';
 

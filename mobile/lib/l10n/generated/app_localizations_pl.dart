@@ -8660,6 +8660,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get publishErrorGeneric => 'Coś poszło nie tak. Spróbuj ponownie.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Ta część jest już opublikowana, ale jeszcze nie ma jej w twojej serii. Spróbuj ponownie, żeby ją dodać.';
+
+  @override
   String get publishErrorRateLimited =>
       'Zbyt wiele przesyłań w tej chwili. Poczekaj chwilę i spróbuj ponownie.';
 

@@ -8409,6 +8409,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get publishErrorGeneric => 'Có gì đó không ổn. Vui lòng thử lại.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Phần này đã được đăng nhưng chưa có trong loạt video của bạn. Hãy thử lại để thêm vào.';
+
+  @override
   String get publishErrorRateLimited =>
       'Hiện đang có quá nhiều lượt tải lên. Chờ một chút rồi thử lại.';
 

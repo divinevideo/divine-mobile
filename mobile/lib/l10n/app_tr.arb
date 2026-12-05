@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Bu yükleme yarıda kaldı. Tekrar denemek ister misin?",
   "publishErrorAccountChanged": "Bu video başka bir hesaba ait. Paylaşmak için o hesaba geri dön.",
   "publishErrorGeneric": "Bir şeyler ters gitti. Lütfen tekrar dene.",
+  "publishErrorSeriesEpisodeNotAdded": "Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.",
   "publishErrorRateLimited": "Şu anda çok fazla yükleme var. Biraz bekleyip tekrar dene.",
   "publishErrorUploadSessionExpired": "Yükleme oturumun sona erdi. Lütfen tekrar dene.",
   "publishErrorPermissionDenied": "Divine'in yükleme izni yok. Ayarlarından uygulama izinlerini kontrol edip tekrar dene.",

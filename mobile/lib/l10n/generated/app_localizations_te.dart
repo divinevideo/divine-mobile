@@ -8696,6 +8696,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఏదో తప్పు జరిగింది. దయచేసి మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'ఈ భాగం పోస్ట్ అయ్యింది, కానీ ఇంకా మీ సిరీస్‌లో లేదు. దాన్ని జోడించడానికి మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get publishErrorRateLimited =>
       'ప్రస్తుతం చాలా ఎక్కువ అప్‌లోడ్‌లు ఉన్నాయి. ఒక క్షణం వేచి ఉండి, మళ్లీ ప్రయత్నించండి.';
 

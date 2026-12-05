@@ -8534,6 +8534,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get publishErrorGeneric => 'Algo deu errado. Tente novamente.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Esta parte foi publicada, mas ainda não está na sua série. Tente novamente para adicioná-la.';
+
+  @override
   String get publishErrorRateLimited =>
       'Muitos envios agora. Espere um momento e tente novamente.';
 

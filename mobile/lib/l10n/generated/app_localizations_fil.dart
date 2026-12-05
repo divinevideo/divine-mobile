@@ -8507,6 +8507,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'May nangyaring problema. Pakisubukan ulit.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Na-post na ang bahaging ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.';
+
+  @override
   String get publishErrorRateLimited =>
       'Masyadong maraming upload ngayon. Maghintay sandali at subukan ulit.';
 

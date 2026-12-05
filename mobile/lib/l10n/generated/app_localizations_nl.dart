@@ -8493,6 +8493,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get publishErrorGeneric => 'Er ging iets mis. Probeer het opnieuw.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Dit deel staat online, maar zit nog niet in je serie. Probeer het opnieuw om het toe te voegen.';
+
+  @override
   String get publishErrorRateLimited =>
       'Te veel uploads op dit moment. Wacht even en probeer het opnieuw.';
 

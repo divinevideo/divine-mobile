@@ -8649,6 +8649,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get publishErrorGeneric => 'Ceva nu a mers bine. Încearcă din nou.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Partea aceasta e publicată, dar nu e încă în seria ta. Încearcă din nou ca s-o adaugi.';
+
+  @override
   String get publishErrorRateLimited =>
       'Prea multe încărcări chiar acum. Așteaptă o clipă și încearcă din nou.';
 

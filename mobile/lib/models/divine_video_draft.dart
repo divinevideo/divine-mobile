@@ -85,6 +85,7 @@ class DivineVideoDraft {
     this.seriesParts = const {},
     this.seriesCuts = const [],
     this.seriesPartsPublished = 0,
+    this.seriesEpisodeNotAdded,
   });
 
   factory DivineVideoDraft.create({
@@ -337,6 +338,10 @@ class DivineVideoDraft {
         final int count when count > 0 => count,
         _ => 0,
       },
+      seriesEpisodeNotAdded: switch (json['seriesEpisodeNotAdded']) {
+        final String episode when episode.isNotEmpty => episode,
+        _ => null,
+      },
       customThumbnailPath: resolvePath(
         json['customThumbnailPath'] as String?,
         documentsPath,
@@ -531,6 +536,12 @@ class DivineVideoDraft {
   /// retry goes on with the next part instead of posting the first again.
   final int seriesPartsPublished;
 
+  /// The address (`34236:<pubkey>:<d-tag>`) of the part after the
+  /// [seriesPartsPublished] ones when its video is out but its series does
+  /// not hold it yet. A retry adds it to the series before it counts the part,
+  /// and does not post the part again.
+  final String? seriesEpisodeNotAdded;
+
   /// Check if this draft has ProofMode data
   bool get hasProofMode => proofManifestJson != null;
 
@@ -604,6 +615,8 @@ class DivineVideoDraft {
     Map<int, VideoSeriesPartDetails>? seriesParts,
     List<Duration>? seriesCuts,
     int? seriesPartsPublished,
+    String? seriesEpisodeNotAdded,
+    bool clearSeriesEpisodeNotAdded = false,
     bool skipUpdateLastModified = false,
   }) => DivineVideoDraft(
     id: id ?? this.id,
@@ -680,6 +693,9 @@ class DivineVideoDraft {
     seriesParts: seriesParts ?? this.seriesParts,
     seriesCuts: seriesCuts ?? this.seriesCuts,
     seriesPartsPublished: seriesPartsPublished ?? this.seriesPartsPublished,
+    seriesEpisodeNotAdded: clearSeriesEpisodeNotAdded
+        ? null
+        : (seriesEpisodeNotAdded ?? this.seriesEpisodeNotAdded),
   );
 
   static const _sentinel = Object();
@@ -831,6 +847,8 @@ class DivineVideoDraft {
     if (seriesCuts.isNotEmpty)
       'seriesCutsMs': [for (final cut in seriesCuts) cut.inMilliseconds],
     if (seriesPartsPublished > 0) 'seriesPartsPublished': seriesPartsPublished,
+    if (seriesEpisodeNotAdded != null)
+      'seriesEpisodeNotAdded': seriesEpisodeNotAdded,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);

@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Unggahan ini terganggu. Mau coba lagi?",
   "publishErrorAccountChanged": "Video ini milik akun lain. Balik ke akun itu untuk mempostingnya.",
   "publishErrorGeneric": "Terjadi kesalahan. Silakan coba lagi.",
+  "publishErrorSeriesEpisodeNotAdded": "Bagian ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.",
   "publishErrorRateLimited": "Terlalu banyak unggahan saat ini. Tunggu sebentar lalu coba lagi.",
   "publishErrorUploadSessionExpired": "Sesi unggahanmu sudah berakhir. Silakan coba lagi.",
   "publishErrorPermissionDenied": "Divine tidak punya izin untuk mengunggah. Periksa izin aplikasi di pengaturanmu dan coba lagi.",

@@ -24,6 +24,14 @@ typedef CutSeriesPart = Future<SeriesPartVideo> Function(
   String partId,
 );
 
+/// Adds [episode], a part of [series] published before, to the end of the
+/// series, and completes with whether the series holds it now. Repeating it
+/// does not add the part twice.
+typedef AddSeriesEpisode = Future<bool> Function(
+  DivineVideoDraft series,
+  String episode,
+);
+
 /// The id of the draft that publishes part [index] of the series draft
 /// [seriesId].
 String seriesPartDraftId(String seriesId, int index) =>
@@ -75,6 +83,7 @@ DivineVideoDraft seriesPartDraft(
     seriesParts: const {},
     seriesCuts: const [],
     seriesPartsPublished: 0,
+    clearSeriesEpisodeNotAdded: true,
     sourceDraftId: series.id,
     skipUpdateLastModified: true,
   );
@@ -87,14 +96,31 @@ DivineVideoDraft seriesPartDraft(
 /// part stops the series: the parts before it stay out, the draft counts
 /// them in [DivineVideoDraft.seriesPartsPublished], and a retry goes on with
 /// the part that failed.
+///
+/// A part counts once its series holds it. A part that went out but is not
+/// in the series stops the series too: the draft keeps its address in
+/// [DivineVideoDraft.seriesEpisodeNotAdded], and a retry adds it to the series
+/// instead of posting it again.
 class SeriesPartsPublish {
-  /// Creates the publish. Without [cut] a series cannot be split and fails.
-  SeriesPartsPublish({required DraftStorageService drafts, CutSeriesPart? cut})
-    : _drafts = drafts,
-      _cut = cut;
+  /// Creates the publish. Without [cut] a series cannot be split and fails;
+  /// without [addEpisode] a part that is out but not in its series cannot be
+  /// added again.
+  SeriesPartsPublish({
+    required DraftStorageService drafts,
+    required void Function({required String draftId, required double progress})
+    onProgress,
+    CutSeriesPart? cut,
+    AddSeriesEpisode? addEpisode,
+  }) : _drafts = drafts,
+       _onProgress = onProgress,
+       _cut = cut,
+       _addEpisode = addEpisode;
 
   final DraftStorageService _drafts;
+  final void Function({required String draftId, required double progress})
+  _onProgress;
   final CutSeriesPart? _cut;
+  final AddSeriesEpisode? _addEpisode;
 
   /// The part publishing now, whose progress is its share of the series' bar.
   ({String partId, String seriesId, int index, int count})? _active;
@@ -113,6 +139,12 @@ class SeriesPartsPublish {
       draftId: active.seriesId,
       progress: (active.index + progress.clamp(0.0, 1.0)) / active.count,
     );
+  }
+
+  /// Reports [progress] of the draft [draftId], where [progressOf] shows it.
+  void report({required String draftId, required double progress}) {
+    final shown = progressOf(draftId, progress);
+    _onProgress(draftId: shown.draftId, progress: shown.progress);
   }
 
   /// Publishes, through [publishPart], every part of [series] that is not
@@ -144,6 +176,9 @@ class SeriesPartsPublish {
     final saved = await _drafts.getDraftById(series.id);
     var progressed = series.copyWith(
       seriesPartsPublished: saved?.seriesPartsPublished,
+      seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
+      clearSeriesEpisodeNotAdded:
+          saved != null && saved.seriesEpisodeNotAdded == null,
       skipUpdateLastModified: true,
     );
     final windows = videoSeriesPartWindows(
@@ -156,22 +191,55 @@ class SeriesPartsPublish {
       index < windows.length;
       index++
     ) {
-      final result = await _publishPart(
-        progressed,
-        index: index,
-        windows: windows,
-        cut: cut,
-        publishPart: publishPart,
-      );
-      if (result is! PublishSuccess) return result;
-      first ??= result;
+      if (progressed.seriesEpisodeNotAdded case final episode?) {
+        // The part is out already: add it to the series, without posting it
+        // a second time.
+        if (!await _addAgain(progressed, episode)) {
+          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+        }
+      } else {
+        final result = await _publishPart(
+          progressed,
+          index: index,
+          windows: windows,
+          cut: cut,
+          publishPart: publishPart,
+        );
+        if (result is! PublishSuccess) return result;
+        first ??= result;
+        if (result.seriesEpisodeNotAdded case final episode?) {
+          // Counting the part would leave it out of the series for good, and
+          // posting it again would post it twice: keep its address for a
+          // retry, and stop before a later part goes in ahead of it.
+          await _drafts.saveDraft(
+            progressed.copyWith(
+              seriesEpisodeNotAdded: episode,
+              skipUpdateLastModified: true,
+            ),
+          );
+          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+        }
+      }
       progressed = progressed.copyWith(
         seriesPartsPublished: index + 1,
+        clearSeriesEpisodeNotAdded: true,
         skipUpdateLastModified: true,
       );
       await _drafts.saveDraft(progressed);
     }
     return first ?? const PublishSuccess();
+  }
+
+  Future<bool> _addAgain(DivineVideoDraft series, String episode) async {
+    final added = await _addEpisode?.call(series, episode) ?? false;
+    if (!added) {
+      Log.warning(
+        'Part ${series.seriesPartsPublished + 1} of series ${series.id} is '
+        'out but not in its series',
+        category: LogCategory.video,
+      );
+    }
+    return added;
   }
 
   Future<PublishResult> _publishPart(

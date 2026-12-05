@@ -6317,6 +6317,10 @@
   "publishErrorAccountChanged": "This video belongs to a different account. Switch back to that account to post it.",
   "publishErrorScheduleRejected": "The relay couldn't hold this post for later. Pick another time or post it now.",
   "publishErrorGeneric": "Something went wrong. Please try again.",
+  "publishErrorSeriesEpisodeNotAdded": "This part is up, but it's not in your series yet. Try again to add it.",
+  "@publishErrorSeriesEpisodeNotAdded": {
+    "description": "Upload error when one part of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again."
+  },
   "publishErrorRateLimited": "Too many uploads right now. Wait a moment and try again.",
   "publishErrorUploadSessionExpired": "Your upload session expired. Please try again.",
   "publishErrorPermissionDenied": "Divine doesn’t have permission to upload. Check app permissions in your settings and try again.",

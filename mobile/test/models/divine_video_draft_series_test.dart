@@ -143,6 +143,25 @@ void main() {
         expect(_draft().toJson(), isNot(contains('seriesPartsPublished')));
       });
 
+      test('round-trips a part that is out but not in its series', () {
+        final episode = '34236:${'a' * 64}:part-two';
+        final draft = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ).copyWith(seriesPartsPublished: 1, seriesEpisodeNotAdded: episode);
+
+        final restored = DivineVideoDraft.fromJson(draft.toJson(), '/docs');
+
+        expect(restored.seriesEpisodeNotAdded, episode);
+        expect(
+          restored
+              .copyWith(clearSeriesEpisodeNotAdded: true)
+              .seriesEpisodeNotAdded,
+          isNull,
+        );
+        expect(draft.duplicate().seriesEpisodeNotAdded, isNull);
+        expect(_draft().toJson(), isNot(contains('seriesEpisodeNotAdded')));
+      });
+
       test('starts a duplicate with no parts out', () {
         final draft = _draft(
           maxOutputDuration: VideoEditorConstants.seriesMaxDuration,

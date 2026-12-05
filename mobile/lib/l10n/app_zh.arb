@@ -4033,6 +4033,7 @@
   "publishErrorInterrupted": "上传被中断。要重试吗？",
   "publishErrorAccountChanged": "这个视频属于另一个账号。切回那个账号才能发布。",
   "publishErrorGeneric": "出了点问题，请重试。",
+  "publishErrorSeriesEpisodeNotAdded": "这一部分已发布，但还没加入你的系列。请重试以添加。",
   "publishErrorRateLimited": "现在上传太多了。等一会儿再试。",
   "publishErrorUploadSessionExpired": "你的上传会话已过期，请重试。",
   "publishErrorPermissionDenied": "Divine 没有上传权限。请在设置中检查应用权限后重试。",

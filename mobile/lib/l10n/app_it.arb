@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Questo caricamento è stato interrotto. Vuoi riprovare?",
   "publishErrorAccountChanged": "Questo video appartiene a un altro account. Torna su quell'account per pubblicarlo.",
   "publishErrorGeneric": "Qualcosa è andato storto. Riprova.",
+  "publishErrorSeriesEpisodeNotAdded": "Questa parte è online, ma non è ancora nella tua serie. Riprova per aggiungerla.",
   "publishErrorRateLimited": "Troppi caricamenti in questo momento. Aspetta un attimo e riprova.",
   "publishErrorUploadSessionExpired": "La sessione di caricamento è scaduta. Riprova.",
   "publishErrorPermissionDenied": "Divine non ha il permesso di caricare. Controlla i permessi dell'app nelle impostazioni e riprova.",

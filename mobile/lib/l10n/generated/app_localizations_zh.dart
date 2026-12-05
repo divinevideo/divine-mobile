@@ -7953,6 +7953,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get publishErrorGeneric => '出了点问题，请重试。';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded => '这一部分已发布，但还没加入你的系列。请重试以添加。';
+
+  @override
   String get publishErrorRateLimited => '现在上传太多了。等一会儿再试。';
 
   @override

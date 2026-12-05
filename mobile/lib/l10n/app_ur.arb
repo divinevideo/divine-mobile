@@ -4033,6 +4033,7 @@
   "publishErrorInterrupted": "یہ اپلوڈ رک گیا۔ کیا آپ دوبارہ کوشش کرنا چاہیں گے؟",
   "publishErrorAccountChanged": "یہ ویڈیو کسی اور اکاؤنٹ کی ہے۔ اسے پوسٹ کرنے کے لیے اُسی اکاؤنٹ پر واپس جائیں۔",
   "publishErrorGeneric": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+  "publishErrorSeriesEpisodeNotAdded": "یہ حصہ پوسٹ ہو گیا ہے لیکن ابھی آپ کی سیریز میں نہیں ہے۔ اسے شامل کرنے کے لیے دوبارہ کوشش کریں۔",
   "publishErrorRateLimited": "ابھی بہت زیادہ اپلوڈز ہیں۔ تھوڑا انتظار کر کے دوبارہ کوشش کریں۔",
   "publishErrorUploadSessionExpired": "آپ کا اپلوڈ سیشن ختم ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
   "publishErrorPermissionDenied": "Divine کو اپلوڈ کرنے کی اجازت نہیں ہے۔ اپنی ترتیبات میں ایپ اجازتیں چیک کر کے دوبارہ کوشش کریں۔",

@@ -14126,6 +14126,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get publishErrorGeneric;
 
+  /// Upload error when one part of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again.
+  ///
+  /// In en, this message translates to:
+  /// **'This part is up, but it\'s not in your series yet. Try again to add it.'**
+  String get publishErrorSeriesEpisodeNotAdded;
+
   /// No description provided for @publishErrorRateLimited.
   ///
   /// In en, this message translates to:

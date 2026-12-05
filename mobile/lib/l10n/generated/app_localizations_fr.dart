@@ -8579,6 +8579,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get publishErrorGeneric => 'Un problème est survenu. Réessaie.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Cette partie est en ligne, mais elle n\'est pas encore dans ta série. Réessaie pour l\'ajouter.';
+
+  @override
   String get publishErrorRateLimited =>
       'Trop d\'envois en ce moment. Réessaie dans un instant.';
 

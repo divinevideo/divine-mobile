@@ -8257,6 +8257,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get publishErrorGeneric => 'የሆነ ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'ይህ ክፍል ተለጥፏል፣ ነገር ግን ገና በተከታታዩ ውስጥ የለም። ለማከል እንደገና ይሞክሩ።';
+
+  @override
   String get publishErrorRateLimited =>
       'አሁን በጣም ብዙ ስቀላዎች አሉ። ከአፍታ በኋላ እንደገና ይሞክሩ።';
 

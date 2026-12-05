@@ -8455,6 +8455,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'یہ حصہ پوسٹ ہو گیا ہے لیکن ابھی آپ کی سیریز میں نہیں ہے۔ اسے شامل کرنے کے لیے دوبارہ کوشش کریں۔';
+
+  @override
   String get publishErrorRateLimited =>
       'ابھی بہت زیادہ اپلوڈز ہیں۔ تھوڑا انتظار کر کے دوبارہ کوشش کریں۔';
 

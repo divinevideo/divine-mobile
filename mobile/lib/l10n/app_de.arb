@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Dieser Upload wurde unterbrochen. Möchtest du es erneut versuchen?",
   "publishErrorAccountChanged": "Dieses Video gehört zu einem anderen Konto. Wechsle zurück zu diesem Konto, um es zu posten.",
   "publishErrorGeneric": "Etwas ist schiefgelaufen. Bitte versuch es erneut.",
+  "publishErrorSeriesEpisodeNotAdded": "Dieser Teil ist online, aber noch nicht in deiner Serie. Versuch es noch mal, um ihn hinzuzufügen.",
   "publishErrorRateLimited": "Zu viele Uploads gerade. Warte einen Moment und versuch es erneut.",
   "publishErrorUploadSessionExpired": "Deine Upload-Sitzung ist abgelaufen. Bitte versuch es erneut.",
   "publishErrorPermissionDenied": "Divine hat keine Berechtigung zum Hochladen. Prüfe die App-Berechtigungen in den Einstellungen und versuch es erneut.",
