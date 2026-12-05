@@ -13,6 +13,7 @@ import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
+import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/detached_clip_window.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
@@ -29,7 +30,7 @@ import 'package:pro_image_editor/pro_image_editor.dart'
 /// detach, backdrop change, freeze frame, split-screen layout, detached-clip
 /// transform and reattach,
 /// remove, audio extraction, library save, library import, recorded chroma
-/// key, style paste — reports its
+/// key, style paste, fit to a sound — reports its
 /// outcome through a `last*Result` field on [ClipEditorState].
 /// The listeners below turn those into user-visible feedback and, for the
 /// operations that change the timeline, into one editor-history step.
@@ -61,7 +62,11 @@ class ClipEditorResultListeners extends StatelessWidget {
                                   child: _ClipLibraryImportResultListener(
                                     child: _CapturedChromaKeyBakeResultListener(
                                       child: _ClipStylePasteResultListener(
-                                        child: child,
+                                        child: _ClipSoundFitResultListener(
+                                          child: _LockedSoundListener(
+                                            child: child,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1233,6 +1238,89 @@ class _ClipStylePasteResultListener extends StatelessWidget {
       previousClips: previousClips,
       clips: clips,
       timelineMarkers: rebasedMarkers,
+    );
+  }
+}
+
+/// Listens to [ClipEditorState.lastSoundFitResult]: commits clips trimmed to a
+/// sound to editor history as one step, and tells the user what happened.
+///
+/// Markers move with the footage they sit on. The fit only shortens the
+/// video, so nothing that ran to the old end has to grow; sounds that came
+/// out of a clip follow it through [VideoEditorExtensions.setClipState].
+class _ClipSoundFitResultListener extends StatelessWidget {
+  const _ClipSoundFitResultListener({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<ClipEditorBloc, ClipEditorState>(
+      listenWhen: (prev, curr) =>
+          !identical(prev.lastSoundFitResult, curr.lastSoundFitResult) &&
+          curr.lastSoundFitResult != null,
+      listener: _onSoundFitResult,
+      child: child,
+    );
+  }
+
+  void _onSoundFitResult(BuildContext context, ClipEditorState state) {
+    final String message;
+    switch (state.lastSoundFitResult) {
+      case ClipSoundFitSuccess(:final previousClips):
+        final editor = VideoEditorScope.of(context).editor;
+        if (editor == null) return;
+        final overlayBloc = context.read<TimelineOverlayBloc>();
+        final markers = rebaseTimelineMarkersForClipState(
+          oldClips: previousClips,
+          newClips: state.clips,
+          markers: overlayBloc.state.timelineMarkers,
+        );
+        overlayBloc.add(TimelineMarkersRebased(markers));
+        editor.setClipState(state.clips, timelineMarkers: markers);
+        message = context.l10n.videoEditorClipsFitToSound;
+      case ClipSoundFitAlreadyFitting():
+        message = context.l10n.videoEditorClipsFitToSound;
+      case ClipSoundFitImpossible():
+        message = context.l10n.videoEditorClipsCannotFitSound;
+      case null:
+        return;
+    }
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(DivineSnackbarContainer.snackBar(message));
+  }
+}
+
+/// Tells [ClipEditorBloc] where the sound the video is locked to ends now,
+/// whenever the sounds change.
+///
+/// The bloc holds the clips but not the sounds. Without this a lock would
+/// keep spreading trims after its sound was trimmed, moved or deleted; with
+/// it the lock pauses, and resumes when an undo brings the sound back.
+class _LockedSoundListener extends StatelessWidget {
+  const _LockedSoundListener({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<TimelineOverlayBloc, TimelineOverlayState>(
+      listenWhen: (prev, curr) => prev.audioTracks != curr.audioTracks,
+      listener: (context, state) {
+        final clipEditorBloc = context.read<ClipEditorBloc>();
+        final lock = clipEditorBloc.state.soundLock;
+        if (lock == null) return;
+        final sound = state.audioTracks
+            .where((track) => track.id == lock.soundId)
+            .firstOrNull;
+        clipEditorBloc.add(
+          ClipEditorLockedSoundChanged(
+            sound == null ? null : soundFitEndOf(sound),
+          ),
+        );
+      },
+      child: child,
     );
   }
 }

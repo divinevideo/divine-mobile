@@ -6498,6 +6498,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmFormerModerationAccountName => 'የቀድሞ የቁጥጥር መለያ';
 
   @override
+  String get dmNoteToSelfName => 'እኔ';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'ይህ የDivine Moderation ማሳወቂያ ሊወገድ አይችልም።';
 
@@ -9637,6 +9640,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'የጊዜ መጣመም';
 
   @override
+  String get videoEditorEffectDatamosh => 'ዳታሞሽ';
+
+  @override
+  String get videoEditorEffectPixelSort => 'የፒክሰል ድርደራ';
+
+  @override
   String get videoEditorEffectFisheye => 'ፊሽአይ';
 
   @override
@@ -9743,6 +9752,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'የማሽከርከር ብዥታ';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'የእጅ ካሜራ መወዛወዝ';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'የፍጥነት መስመሮች';
 
   @override
   String get videoEditorEffectShockwave => 'የግፊት ሞገድ';
@@ -10065,11 +10080,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'አንድ የጊዜ ኢፌክት በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'አንድ የጊዜ ኢፌክት በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ።';
+      'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ።';
 
   @override
   String get videoEditorEffectsOnBeat => 'ከምቱ ጋር';
@@ -10317,6 +10332,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'ተጨማሪ ኢሞጂዎች';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'ማዘንበል';
 
   @override
   String get videoEditorEffectSettingStrength => 'ጥንካሬ';
@@ -11698,6 +11716,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => 'አንድ ሰው ሲናገር የተመረጠውን ድምፅ ይቀንሱ';
 
   @override
+  String get videoEditorFitClipsLabel => 'ቅንጥቦችን ማስማማት';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ ጋር ማስማማት';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => 'ቅንጥቦቹን ከዚህ ድምፅ መለየት';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'ቅንጥቦቹ ከድምፁ ጋር ተስማምተዋል። አንዱን ሲከርክሙ ሌሎቹ ይስተካከላሉ።';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'ቅንጥቦቹ ከድምፁ ተለይተዋል።';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'ለዚህ ድምፅ በጣም ብዙ ቅንጥቦች አሉ።';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'ቅንጥቦቹ ከዚህ ድምፅ ጋር ተቆልፈዋል';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'ለድምፆች ቦታ ይስጡ';
 
   @override
@@ -12145,6 +12185,23 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorAudioSegmentInstruction => 'ለቪዲዮዎ የድምጽ ክፍሉን ይምረጡ';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'ከምቱ ጋር አሰልፍ';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ምቶች',
+      one: '$count ምት',
+    );
+    return '$seconds ሰ · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'የሉፕ ርዝመት';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'ማህበረሰብ';

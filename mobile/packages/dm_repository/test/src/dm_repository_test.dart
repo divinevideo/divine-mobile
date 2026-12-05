@@ -1452,7 +1452,24 @@ void main() {
         );
       });
 
-      test('refuses a self-addressed recipient before any publish', () async {
+      test('sends a note to self to the sender', () async {
+        stubSendRumor(
+          (_, recipientPubkey) async => NIP17SendResult.success(
+            rumorEventId: _rumorEventId,
+            messageEventId: _giftWrapEventId,
+            recipientPubkey: recipientPubkey,
+          ),
+        );
+        when(
+          () => mockConversationsDao.getConversation(
+            any(),
+            ownerPubkey: any(named: 'ownerPubkey'),
+          ),
+        ).thenAnswer((_) async => null);
+        when(
+          () => mockNostrClient.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+
         final repository = createRepository();
 
         final result = await repository.sendMessage(
@@ -1460,30 +1477,20 @@ void main() {
           content: 'Note to self',
         );
 
-        expect(result.success, isFalse);
-        verifyNever(() => mockMessageService.canSendTo(any()));
-        verifyNever(
+        expect(result.success, isTrue);
+        verify(
           () => mockMessageService.sendRumor(
             rumorEvent: any(named: 'rumorEvent'),
-            recipientPubkey: any(named: 'recipientPubkey'),
+            recipientPubkey: _validPubkeyA,
             targetRelays: any(named: 'targetRelays'),
+            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
             onSelfWrapDue: any(named: 'onSelfWrapDue'),
+            recipientWrap: any(named: 'recipientWrap'),
+            publishRefusal: any(named: 'publishRefusal'),
           ),
-        );
-      });
-
-      test('refuses a self-addressed recipient in upper-case hex', () async {
-        final repository = createRepository();
-
-        final result = await repository.sendMessage(
-          recipientPubkey: _validPubkeyA.toUpperCase(),
-          content: 'Note to self',
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(() => mockMessageService.canSendTo(any()));
+        ).called(1);
       });
 
       test('sendMessage forwards additional NIP-17 tags', () async {
@@ -2221,9 +2228,8 @@ void main() {
         );
       });
 
-      // The one-to-one and file send paths refuse a self-addressed message
-      // (#8351, decided on #8261); the group path did not, so a group whose
-      // only recipient is the sender still published (#8699).
+      // A note to self goes through sendMessage, so a group whose only
+      // recipient is the sender is refused rather than sent as a group.
       test('refuses a group addressed only to the sender (#8699)', () async {
         final repository = createRepository(); // viewer is _validPubkeyA
 
@@ -17546,60 +17552,6 @@ void main() {
         );
       });
 
-      test('refuses a self-addressed recipient before any publish', () async {
-        final repository = createRepository();
-
-        final result = await repository.sendFileMessage(
-          recipientPubkey: _validPubkeyA,
-          fileUrl: 'https://blossom.example.com/file.enc',
-          fileMetadata: testFileMetadata,
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(
-          () => mockMessageService.sendPrivateMessage(
-            recipientPubkey: any(named: 'recipientPubkey'),
-            content: any(named: 'content'),
-            eventKind: any(named: 'eventKind'),
-            additionalTags: any(named: 'additionalTags'),
-            createdAt: any(named: 'createdAt'),
-            targetRelays: any(named: 'targetRelays'),
-            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
-            awaitRecipientOk: any(named: 'awaitRecipientOk'),
-            selfWrapOnSoftUnconfirmed: any(
-              named: 'selfWrapOnSoftUnconfirmed',
-            ),
-          ),
-        );
-      });
-
-      test('refuses a self-addressed recipient in upper-case hex', () async {
-        final repository = createRepository();
-
-        final result = await repository.sendFileMessage(
-          recipientPubkey: _validPubkeyA.toUpperCase(),
-          fileUrl: 'https://blossom.example.com/file.enc',
-          fileMetadata: testFileMetadata,
-        );
-
-        expect(result.success, isFalse);
-        verifyNever(
-          () => mockMessageService.sendPrivateMessage(
-            recipientPubkey: any(named: 'recipientPubkey'),
-            content: any(named: 'content'),
-            eventKind: any(named: 'eventKind'),
-            additionalTags: any(named: 'additionalTags'),
-            createdAt: any(named: 'createdAt'),
-            targetRelays: any(named: 'targetRelays'),
-            selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
-            awaitRecipientOk: any(named: 'awaitRecipientOk'),
-            selfWrapOnSoftUnconfirmed: any(
-              named: 'selfWrapOnSoftUnconfirmed',
-            ),
-          ),
-        );
-      });
-
       test('sends kind 15 event and persists with file metadata', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
@@ -23812,29 +23764,8 @@ void main() {
         expect(result.requests, isEmpty);
       });
 
-      // A participant set that collapses to the viewer alone is a
-      // self-conversation, which Divine does not support (#8261). It belongs
-      // in neither user-facing list: moving the unusable row from Messages to
-      // Message requests would only relocate the same broken experience.
-      test('self-only participants are hidden from both lists', () {
-        final conv = makeConversation(
-          id: 'conv1',
-          participantPubkeys: [_validPubkeyA],
-        );
-
-        final result = DmRepository.classifyPotentialRequests(
-          [conv],
-          userPubkey: _validPubkeyA,
-          isFollowing: (_) => false,
-        );
-
-        expect(result.followed, isEmpty);
-        expect(result.requests, isEmpty);
-      });
-
-      // `[self, self]` is the shape `_cleanupSelfConversations` targets and
-      // the one a pre-#2824 self-wrap persisted.
-      test('duplicated self participants are hidden from both lists', () {
+      // Nobody else is in a note to self to make it a request.
+      test('a note to self goes to the followed list', () {
         final conv = makeConversation(
           id: 'conv1',
           participantPubkeys: [_validPubkeyA, _validPubkeyA],
@@ -23846,11 +23777,11 @@ void main() {
           isFollowing: (_) => false,
         );
 
-        expect(result.followed, isEmpty);
+        expect(result.followed, equals([conv]));
         expect(result.requests, isEmpty);
       });
 
-      test('mixed-case duplicated self participants are hidden', () {
+      test('a note to self in mixed case goes to the followed list', () {
         final conv = makeConversation(
           id: 'conv1',
           participantPubkeys: [
@@ -23863,6 +23794,21 @@ void main() {
           [conv],
           userPubkey: _validPubkeyA,
           isFollowing: (_) => false,
+        );
+
+        expect(result.followed, equals([conv]));
+        expect(result.requests, isEmpty);
+      });
+
+      // Every caller resolves the counterparty through
+      // `dmConversationFirstPeer`, which throws on an empty list.
+      test('a conversation with no participants is hidden from both', () {
+        final conv = makeConversation(id: 'conv1', participantPubkeys: []);
+
+        final result = DmRepository.classifyPotentialRequests(
+          [conv],
+          userPubkey: _validPubkeyA,
+          isFollowing: (_) => true,
         );
 
         expect(result.followed, isEmpty);
@@ -24406,13 +24352,7 @@ void main() {
         expect(conversations.first.currentUserHasSent, isTrue);
       });
 
-      // A conversation that contains only the viewer is unusable: every caller
-      // resolves the counterparty by dropping the viewer, so the row renders
-      // as a chat with yourself. #8694 hid these from the request-derived
-      // lists, but an ALREADY-SENT legacy or malformed row arrives on this
-      // stream instead. Startup maintenance removes known rows; this remains
-      // as defense in depth for rows that reach the stream later.
-      test('omits a conversation that contains only the viewer', () async {
+      test('keeps a note to self beside a one-to-one', () async {
         final peerParticipants = [_validPubkeyA, _validPubkeyB]..sort();
         final peerId = DmRepository.computeConversationId(peerParticipants);
         final selfId = DmRepository.computeConversationId([
@@ -24455,8 +24395,10 @@ void main() {
             .watchAcceptedConversations()
             .first;
 
-        expect(conversations, hasLength(1));
-        expect(conversations.single.id, equals(peerId));
+        expect(
+          conversations.map((conversation) => conversation.id),
+          equals([selfId, peerId]),
+        );
       });
 
       // A row with no participants at all is not merely unusable, it
@@ -24477,38 +24419,6 @@ void main() {
               ownerPubkey: '',
               id: 'empty-participants',
               participantPubkeys: jsonEncode(const <String>[]),
-              isGroup: false,
-              isRead: true,
-              currentUserHasSent: true,
-              createdAt: 1700000000,
-            ),
-          ]),
-        );
-
-        final repository = createRepository();
-        final conversations = await repository
-            .watchAcceptedConversations()
-            .first;
-
-        expect(conversations, isEmpty);
-      });
-
-      // Same row shape, viewer stored under a different casing.
-      test('omits a self-only conversation whatever the casing', () async {
-        final selfId = DmRepository.computeConversationId([_validPubkeyA]);
-
-        when(
-          () => mockConversationsDao.watchAcceptedConversations(
-            limit: any(named: 'limit'),
-            ownerPubkey: any(named: 'ownerPubkey'),
-          ),
-        ).thenAnswer(
-          (_) => Stream.value([
-            ConversationRow(
-              isDismissed: false,
-              ownerPubkey: '',
-              id: selfId,
-              participantPubkeys: jsonEncode([_validPubkeyA.toUpperCase()]),
               isGroup: false,
               isRead: true,
               currentUserHasSent: true,
@@ -27105,151 +27015,6 @@ void main() {
           ),
         );
       });
-    });
-
-    group('_cleanupSelfConversations', () {
-      test(
-        'deletes every self-only participant shape case-insensitively',
-        () async {
-          final participantLists = [
-            [_validPubkeyA],
-            [_validPubkeyA, _validPubkeyA],
-            [
-              _validPubkeyA,
-              _validPubkeyA.toUpperCase(),
-              _validPubkeyA,
-            ],
-          ];
-          final selfConversationIds = [
-            for (final participants in participantLists)
-              DmRepository.computeConversationId(participants),
-          ];
-          final peerParticipants = [_validPubkeyA, _validPubkeyB]..sort();
-          final peerConversationId = DmRepository.computeConversationId(
-            peerParticipants,
-          );
-          var conversationReads = 0;
-
-          when(
-            () => mockConversationsDao.getAllConversations(
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer(
-            (_) async => conversationReads++ == 0
-                ? [
-                    for (var i = 0; i < participantLists.length; i++)
-                      ConversationRow(
-                        isDismissed: false,
-                        ownerPubkey: '',
-                        id: selfConversationIds[i],
-                        participantPubkeys: jsonEncode(participantLists[i]),
-                        isGroup: false,
-                        isRead: true,
-                        currentUserHasSent: false,
-                        createdAt: 1700000000,
-                      ),
-                    ConversationRow(
-                      isDismissed: false,
-                      ownerPubkey: '',
-                      id: peerConversationId,
-                      participantPubkeys: jsonEncode(peerParticipants),
-                      isGroup: false,
-                      isRead: true,
-                      currentUserHasSent: false,
-                      createdAt: 1700000000,
-                    ),
-                  ]
-                : [],
-          );
-
-          when(
-            () => mockDirectMessagesDao.deleteConversationMessages(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => 0);
-
-          when(
-            () => mockConversationsDao.deleteConversation(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => 1);
-
-          when(
-            () => mockNostrClient.unsubscribe(any()),
-          ).thenAnswer((_) async {});
-
-          final repository =
-              DmRepository(
-                nostrClient: mockNostrClient,
-                directMessagesDao: mockDirectMessagesDao,
-                conversationsDao: mockConversationsDao,
-              )..setCredentials(
-                userPubkey: _validPubkeyA,
-                signer: LocalNostrSigner(_validPrivateKey),
-                messageService: mockMessageService,
-              );
-
-          await repository.getConversations();
-
-          for (final conversationId in selfConversationIds) {
-            verify(
-              () => mockDirectMessagesDao.deleteConversationMessages(
-                conversationId,
-                ownerPubkey: _validPubkeyA,
-              ),
-            ).called(1);
-            verify(
-              () => mockConversationsDao.deleteConversation(
-                conversationId,
-                ownerPubkey: _validPubkeyA,
-              ),
-            ).called(1);
-          }
-          verifyNever(
-            () => mockConversationsDao.deleteConversation(
-              peerConversationId,
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          );
-        },
-      );
-
-      test(
-        'no-op when self-conversation does not exist',
-        () async {
-          when(
-            () => mockConversationsDao.getAllConversations(
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          ).thenAnswer((_) async => []);
-
-          when(
-            () => mockNostrClient.unsubscribe(any()),
-          ).thenAnswer((_) async {});
-
-          final repository =
-              DmRepository(
-                nostrClient: mockNostrClient,
-                directMessagesDao: mockDirectMessagesDao,
-                conversationsDao: mockConversationsDao,
-              )..setCredentials(
-                userPubkey: _validPubkeyA,
-                signer: LocalNostrSigner(_validPrivateKey),
-                messageService: mockMessageService,
-              );
-
-          await repository.getConversations();
-
-          verifyNever(
-            () => mockDirectMessagesDao.deleteConversationMessages(
-              any(),
-              ownerPubkey: any(named: 'ownerPubkey'),
-            ),
-          );
-        },
-      );
     });
 
     group('sendMessage - replyToId', () {

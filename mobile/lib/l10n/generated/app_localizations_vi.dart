@@ -6613,6 +6613,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Tài khoản kiểm duyệt cũ';
 
   @override
+  String get dmNoteToSelfName => 'Tôi';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Không thể xóa thông báo Divine Moderation này.';
 
@@ -9816,6 +9819,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Bẻ cong thời gian';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sắp xếp điểm ảnh';
+
+  @override
   String get videoEditorEffectFisheye => 'Mắt cá';
 
   @override
@@ -9922,6 +9931,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Mờ xoay';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Máy quay cầm tay';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Đường tốc độ';
 
   @override
   String get videoEditorEffectShockwave => 'Sóng xung kích';
@@ -10245,11 +10260,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Mỗi lúc chỉ một hiệu ứng Thời gian. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.';
+      'Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Mỗi lúc chỉ một hiệu ứng Thời gian. Dùng hai cùng lúc sẽ trông khác sau khi xuất.';
+      'Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Theo nhịp';
@@ -10499,6 +10514,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Thêm emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Độ nghiêng';
 
   @override
   String get videoEditorEffectSettingStrength => 'Cường độ';
@@ -11914,6 +11932,33 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giảm âm thanh đã chọn khi có người nói';
 
   @override
+  String get videoEditorFitClipsLabel => 'Khớp clip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Khớp các clip với âm thanh này';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Bỏ khóa các clip khỏi âm thanh này';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Các clip đã khớp với âm thanh. Khi bạn cắt một clip, các clip khác sẽ tự điều chỉnh.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Đã bỏ khóa các clip khỏi âm thanh.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Quá nhiều clip cho âm thanh này.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Các clip đã khóa theo âm thanh này';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Nhường chỗ cho giọng nói';
 
   @override
@@ -12368,6 +12413,22 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Chọn đoạn âm thanh cho video của bạn';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Bám theo nhịp';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nhịp',
+    );
+    return '$seconds giây · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Độ dài vòng lặp';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Cộng đồng';

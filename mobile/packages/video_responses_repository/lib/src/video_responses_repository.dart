@@ -193,9 +193,15 @@ class VideoResponsesRepository {
   ///
   /// [filter], the viewer's, runs before each person's answer is picked, so a
   /// person whose newest answer it leaves out still shows by an older one.
+  ///
+  /// [firstVideo], the video at [chainRoot] when the caller has it, lets
+  /// Funnelcake find the chain by its event id. Funnelcake takes a d tag of
+  /// 64 hex characters, the kind Divine gives, for an event id it does not
+  /// know, so without it every Divine chain is read from the relays.
   Future<VideoResponses> fetchJoined({
     required String chainRoot,
     required String hashtag,
+    VideoEvent? firstVideo,
     int limit = 20,
     List<VideoEvent> Function(List<VideoEvent> answers)? filter,
   }) async {
@@ -203,13 +209,17 @@ class VideoResponsesRepository {
 
     final dTag = chainRoot.split(':').skip(2).join(':');
     final server = await _fetchFromServer(
-      videoId: dTag,
+      // Funnelcake returns the answers that name the address of the event it
+      // finds, so the event id is used only when that address is chainRoot.
+      videoId: firstVideo != null && firstVideo.addressableId == chainRoot
+          ? firstVideo.id
+          : dTag,
       type: VideoResponseType.joined,
       hashtag: hashtag,
       limit: limit,
     );
-    // The server asks by the d tag, which another author's video may share,
-    // so what it returns is checked as the relays' answers are.
+    // A d tag may be another author's video's too, so what the server returns
+    // is checked as the relays' answers are.
     if (server != null) return _joinedOf(server, joined, filter: filter);
 
     final read = await _nostrClient.readEvents([
@@ -504,25 +514,33 @@ class VideoResponsesRepository {
   /// replies to the video at [videoAddress], the ones they hid, and the
   /// accounts whose replies they hide on all their videos.
   ///
-  /// Throws a [RepliesCurationUnavailableException] when the relays timed out
-  /// or none could be asked and nothing came back.
+  /// The read is hedged ([NostrClient.queryEventsHedged]): one the shared
+  /// connections have not answered in time, or that ended without the
+  /// curation before every relay answered, is asked over new connections as
+  /// well, so a profile's feed reads do not hold it up.
+  ///
+  /// Throws:
+  ///
+  /// * [RepliesCurationUnavailableException] when no read found this video's
+  ///   curation and none was answered by every relay it asked: no relay could
+  ///   be asked, or the shared read and the one over new connections both
+  ///   ended unfinished.
+  /// * Whatever either read throws, which ends the other.
   Future<RepliesCuration> fetchCuration({
     required String creatorPubkey,
     required String videoAddress,
   }) async {
     final dTag = RepliesCuration.dTagFor(videoAddress);
     final key = '$creatorPubkey:$dTag';
+    final filter = Filter(
+      kinds: [RepliesCuration.kind],
+      authors: [creatorPubkey],
+      d: [dTag, RepliesCuration.hiddenAuthorsDTag],
+    );
+    bool isCuration(Event event) => _isCurationBy(event, creatorPubkey, dTag);
     final (:events, :timedOut, :noRelays) = await _nostrClient
-        .queryEventsDetailed([
-          Filter(
-            kinds: [RepliesCuration.kind],
-            authors: [creatorPubkey],
-            d: [dTag, RepliesCuration.hiddenAuthorsDTag],
-          ),
-        ]);
-    final eligible = events
-        .where((event) => _isCurationBy(event, creatorPubkey, dTag))
-        .toList();
+        .queryEventsHedged([filter], isAnswer: isCuration);
+    final eligible = events.where(isCuration).toList();
     final authorLists = events
         .where(
           (event) => _isCurationBy(

@@ -22,6 +22,7 @@ final class CategoriesState extends Equatable {
     this.isRefreshing = false,
     this.isRefreshingVideos = false,
     this.sortOrder = 'trending',
+    this.recommendationCursor,
   });
 
   /// Status of the categories list fetch.
@@ -54,6 +55,9 @@ final class CategoriesState extends Equatable {
   /// Current sort order for category videos.
   final String sortOrder;
 
+  /// Opaque continuation for the next For You page, if the server has one.
+  final String? recommendationCursor;
+
   CategoriesState copyWith({
     CategoriesStatus? categoriesStatus,
     List<VideoCategory>? categories,
@@ -66,6 +70,8 @@ final class CategoriesState extends Equatable {
     bool? isRefreshing,
     bool? isRefreshingVideos,
     String? sortOrder,
+    String? recommendationCursor,
+    bool clearRecommendationCursor = false,
   }) {
     return CategoriesState(
       categoriesStatus: categoriesStatus ?? this.categoriesStatus,
@@ -80,6 +86,9 @@ final class CategoriesState extends Equatable {
       isRefreshing: isRefreshing ?? this.isRefreshing,
       isRefreshingVideos: isRefreshingVideos ?? this.isRefreshingVideos,
       sortOrder: sortOrder ?? this.sortOrder,
+      recommendationCursor: clearRecommendationCursor
+          ? null
+          : (recommendationCursor ?? this.recommendationCursor),
     );
   }
 
@@ -95,5 +104,6 @@ final class CategoriesState extends Equatable {
     isRefreshing,
     isRefreshingVideos,
     sortOrder,
+    recommendationCursor,
   ];
 }

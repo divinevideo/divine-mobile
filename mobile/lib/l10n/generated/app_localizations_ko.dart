@@ -6321,6 +6321,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmFormerModerationAccountName => '이전 검수 계정';
 
   @override
+  String get dmNoteToSelfName => '나';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       '이 Divine Moderation 알림은 삭제할 수 없습니다.';
 
@@ -9404,6 +9407,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '타임 워프';
 
   @override
+  String get videoEditorEffectDatamosh => '데이터모시';
+
+  @override
+  String get videoEditorEffectPixelSort => '픽셀 정렬';
+
+  @override
   String get videoEditorEffectFisheye => '피시아이';
 
   @override
@@ -9510,6 +9519,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => '스핀 블러';
+
+  @override
+  String get videoEditorEffectHandheldSway => '핸드헬드 카메라';
+
+  @override
+  String get videoEditorEffectSpeedLines => '집중선';
 
   @override
   String get videoEditorEffectShockwave => '충격파';
@@ -9832,11 +9847,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '시간 효과는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져서 여기서는 다른 효과를 바꿨어요.';
+      '시간 효과와 데이터모시는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져서 여기서는 다른 효과를 바꿨어요.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '시간 효과는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져요.';
+      '시간 효과와 데이터모시는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져요.';
 
   @override
   String get videoEditorEffectsOnBeat => '비트에 맞추기';
@@ -10084,6 +10099,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => '이모지 더 보기';
+
+  @override
+  String get videoEditorEffectSettingRoll => '기울기';
 
   @override
   String get videoEditorEffectSettingStrength => '강도';
@@ -11436,6 +11454,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '누군가 말하는 동안 선택한 사운드 낮추기';
 
   @override
+  String get videoEditorFitClipsLabel => '클립 맞추기';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => '클립을 이 사운드에 맞추기';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => '클립과 이 사운드의 연결 해제';
+
+  @override
+  String get videoEditorClipsFitToSound => '클립을 사운드에 맞췄어요. 하나를 트림하면 나머지가 조정돼요.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => '클립과 사운드의 연결을 해제했어요.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => '이 사운드에 맞추기에는 클립이 너무 많아요.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => '클립이 이 사운드에 고정됨';
+
+  @override
   String get videoEditorDuckingSheetTitle => '목소리가 잘 들리게';
 
   @override
@@ -11872,6 +11911,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorAudioSegmentInstruction => '동영상에 사용할 오디오 구간을 선택하세요';
+
+  @override
+  String get videoEditorAudioSnapToBeat => '비트에 스냅';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count박',
+    );
+    return '$seconds초 · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => '루프 길이';
 
   @override
   String get videoEditorAudioCategoryCommunity => '커뮤니티';

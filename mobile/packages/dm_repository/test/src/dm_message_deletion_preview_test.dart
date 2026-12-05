@@ -1,6 +1,7 @@
 // ABOUTME: Regression coverage for the inbox preview after a delete for
 // ABOUTME: everyone. Once a relay confirms the retraction, the conversation
-// ABOUTME: row shows the newest message that is still in the thread.
+// ABOUTME: row shows the newest message that is still in the thread, in a
+// ABOUTME: note to self too.
 
 import 'dart:convert';
 
@@ -312,6 +313,34 @@ void main() {
         reason:
             'the deleted message left the thread on confirmation, so the '
             'inbox row must stop quoting it',
+      );
+    });
+
+    // Nobody else is in a note to self, so the retraction goes to the
+    // sender: their other devices hold the message too.
+    test('is cleared once a note to self loses its only message', () async {
+      const noteToSelf = [_owner, _owner];
+      await seed(_fromOwner, participants: noteToSelf);
+
+      await deleteForEveryone(_fromOwner.id);
+
+      verify(
+        () => messageService.sendRumor(
+          rumorEvent: any(named: 'rumorEvent'),
+          recipientPubkey: _owner,
+          targetRelays: any(named: 'targetRelays'),
+          selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+          awaitRecipientOk: any(named: 'awaitRecipientOk'),
+          selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+          recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
+          selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
+          onSelfWrapDue: any(named: 'onSelfWrapDue'),
+        ),
+      ).called(1);
+      expect(await retractionStatus(_fromOwner.id), equals(_deletionSent));
+      expect(
+        await inboxPreview(participants: noteToSelf),
+        equals(_noPreview),
       );
     });
 

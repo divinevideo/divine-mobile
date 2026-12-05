@@ -782,12 +782,13 @@ Kind 22236 is an **ephemeral event** for tracking video views for analytics purp
 
 The schema below is the contract emitted by current Divine mobile. Two-phase
 counting landed relay-side in
-[divine-funnelcake#922](https://github.com/divinevideo/divine-funnelcake/pull/922).
-Fractional `loops` from the client did not: #922 derives loops from the
-`viewed` seconds itself and never reads the `loops` tag. The earlier proposal
-to read it,
-[divine-funnelcake#921](https://github.com/divinevideo/divine-funnelcake/pull/921),
-was closed unmerged.
+[divine-funnelcake#922](https://github.com/divinevideo/divine-funnelcake/pull/922),
+which derived loops from the `viewed` seconds. Funnelcake reads the client's
+`loops` tag on `end` events as of
+[divine-funnelcake#1641](https://github.com/divinevideo/divine-funnelcake/pull/1641),
+bounded to one loop per watched second plus one, and treats an explicit `0` as
+no loops as of
+[divine-funnelcake#1674](https://github.com/divinevideo/divine-funnelcake/pull/1674).
 
 ### Purpose
 
@@ -810,7 +811,7 @@ The `.content` field is optional and could contain a free-form note.
 | `e` | `["e", "<event-id>", "<relay-url>"]` | Event ID reference (specific version viewed) | **Required** |
 | `phase` | `["phase", "start"\|"end"]` | Two-phase session marker: `start` counts the view, `end` carries watch time and loops. Absent = legacy single-shot event | Optional |
 | `viewed` | `["viewed", "0", "<whole-seconds-watched>"]` | Elapsed whole playback seconds for this segment | **Required on `end` and legacy events; omitted on `start`** |
-| `loops` | `["loops", "<playthrough-fraction>"]` | Exact finite, non-negative playthrough count emitted by mobile, including partial loops. Funnelcake does not read this tag — it derives loops from `viewed` — so it is informational for other consumers | Optional |
+| `loops` | `["loops", "<loop-credit>"]` | Loop credit for this segment, a finite non-negative fraction. Mobile credits at most three loops per viewing session. An `end` segment carries `0` when it adds no credit: the budget is spent, the session's credit is already ahead of its watch time, or the player never reported the clip length. Its watch time then adds no loops. Never sent on `start`; on a legacy event without a phase, only a positive value is sent. Without the tag, Funnelcake derives loops from `viewed` | Optional |
 | `source` | `["source", "<source-type>"]` | Traffic source: `home`, `discovery`, `profile`, `share`, `search` | Optional |
 | `client` | `["client", "<name>", "31990:<app-pubkey>:<d-identifier>", "<relay-url>"]` | NIP-89 client attribution for Divine | Optional |
 | `version` | `["version", "<app-version>"]` | Version of the build that recorded the view (`PackageInfo.version`, e.g. `1.0.23`), so a view-reporting regression attributes to a release. A queued row replayed after an app update keeps the version stored when it was recorded; a row queued before that column existed replays without the tag. Kept separate from `client`, whose exact value keys Funnelcake's view-volume detector | Optional |
@@ -870,8 +871,9 @@ with no new playback emits nothing. An app kill mid-session still leaves the
   lifts still belongs to it. Scrolling away ends the session, and scrolling back
   starts a new one that reports its own `start`.
 - Funnelcake counts these phases as of divine-funnelcake#922: a `start` counts
-  the view and contributes zero loops, each `end` contributes
-  `viewed` seconds ÷ video duration as loops, and an event with no `phase` keeps
+  the view and contributes zero loops, each `end` contributes its `loops`
+  credit (bounded as above, divine-funnelcake#1641 and #1674) or, without the
+  tag, `viewed` seconds ÷ video duration, and an event with no `phase` keeps
   the legacy single-shot behaviour (`viewed` floored at one second)
 
 ---

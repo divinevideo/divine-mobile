@@ -34,6 +34,7 @@ import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
 import co.openvine.app.videoeffects.FlutedGlassVideoEffect
+import co.openvine.app.videoeffects.HandheldSwayVideoEffect
 import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
@@ -49,12 +50,14 @@ import co.openvine.app.videoeffects.PaintVideoEffect
 import co.openvine.app.videoeffects.PaperCutVideoEffect
 import co.openvine.app.videoeffects.ParticlesVideoEffect
 import co.openvine.app.videoeffects.PencilSketchVideoEffect
+import co.openvine.app.videoeffects.PixelSortVideoEffect
 import co.openvine.app.videoeffects.PoliceLightsVideoEffect
 import co.openvine.app.videoeffects.PopArtVideoEffect
 import co.openvine.app.videoeffects.PrismVideoEffect
 import co.openvine.app.videoeffects.RippleVideoEffect
 import co.openvine.app.videoeffects.RisoVideoEffect
 import co.openvine.app.videoeffects.ShatteredGlassVideoEffect
+import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
@@ -193,6 +196,7 @@ class MainActivity : FlutterFragmentActivity() {
         // Divine's own video effects, for the editor preview and the export (#9708).
         EchoVideoEffect.register()
         TimeVideoEffects.register()
+        PixelSortVideoEffect.register()
         FisheyeVideoEffect.register()
         DropsVideoEffect.register()
         LightLeakVideoEffect.register()
@@ -215,8 +219,10 @@ class MainActivity : FlutterFragmentActivity() {
         TunnelVideoEffect.register()
         HeatHazeVideoEffect.register()
         ShatteredGlassVideoEffect.register()
+        HandheldSwayVideoEffect.register()
         ZoomBlurVideoEffect.register()
         SpinBlurVideoEffect.register()
+        SpeedLinesVideoEffect.register()
         BassHitVideoEffect.register()
         BlastVideoEffect.register()
         ComicVideoEffect.register()

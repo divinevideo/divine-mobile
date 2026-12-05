@@ -23,8 +23,11 @@ const _blockedUsersPrefsKey = 'blocked_users_list';
 /// SharedPreferences key for our own kind-10000 muted authors
 const _mutedUsersPrefsKey = 'muted_users_list';
 
-/// SharedPreferences key for severed followers (follow broken by block)
-const _severedFollowersPrefsKey = 'severed_followers_list';
+/// Retired key under which earlier versions kept the accounts blocked on this
+/// device, hidden from follower lists even after an unblock. Nothing consults
+/// it any more; [ContentBlocklistRepository] deletes each account's copy when
+/// that account is adopted.
+const _retiredSeveredFollowersPrefsKey = 'severed_followers_list';
 
 /// SharedPreferences key for unblocks whose kind 10000 publish has not been
 /// confirmed, as `pubkey -> intent-recorded-at` in Unix seconds.
@@ -103,7 +106,6 @@ class ContentBlocklistRepository {
           };
     _loadBlockedUsers();
     _loadMutedUsers();
-    _loadSeveredFollowers();
     _loadPendingUnblocks();
     Log.info(
       'ContentBlocklistRepository initialized with '
@@ -176,16 +178,10 @@ class ContentBlocklistRepository {
   final Map<String, int> _latestBlockListEventCreatedAtByAuthor =
       <String, int>{};
 
-  // Followers whose follow relationship was severed by a block.
-  // Persists across unblocking so these users remain hidden from our
-  // followers list until they explicitly re-follow.
-  final Set<String> _severedFollowers = <String>{};
-
   // Persisted sets that migrate from legacy un-namespaced keys, by key.
   late final Map<String, Set<String>> _legacySetsByBase = {
     _blockedUsersPrefsKey: _runtimeBlocklist,
     _mutedUsersPrefsKey: _mutedPubkeys,
-    _severedFollowersPrefsKey: _severedFollowers,
   };
 
   // Scoped keys of the seeded account that already held data when this
@@ -315,7 +311,6 @@ class ContentBlocklistRepository {
       _pendingUnblocks.clear();
       _latestMuteListEventCreatedAtByAuthor.clear();
       _latestBlockListEventCreatedAtByAuthor.clear();
-      _severedFollowers.clear();
       // "Who blocks/mutes us" is meaningless for the incoming account.
       _blockAuthorWatch.clear();
       _muteAuthorWatch.clear();
@@ -333,13 +328,14 @@ class ContentBlocklistRepository {
     // account. Must run before _activeAccountPubkey is reassigned.
     unawaited(_migrateLegacyKeys(pubkey));
 
+    unawaited(_dropRetiredSeveredFollowers(pubkey));
+
     _activeAccountPubkey = pubkey;
     unawaited(_saveActiveAccountPubkey(pubkey));
 
     if (isSwitch || storedAccountDiffers) {
       _loadBlockedUsers();
       _loadMutedUsers();
-      _loadSeveredFollowers();
       _loadPendingUnblocks();
       Log.info(
         'Adopted new identity; blocklist state reset and reloaded '
@@ -530,6 +526,32 @@ class ContentBlocklistRepository {
     }
   }
 
+  /// Deletes [pubkey]'s copy of the retired [_retiredSeveredFollowersPrefsKey]
+  /// list, and the un-namespaced copy from before per-account keys, whichever
+  /// account wrote it.
+  ///
+  /// Failures are logged and swallowed: nothing consults the value any more,
+  /// so a copy left behind changes no behaviour.
+  Future<void> _dropRetiredSeveredFollowers(String pubkey) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    for (final key in [
+      _retiredSeveredFollowersPrefsKey,
+      '$_retiredSeveredFollowersPrefsKey.$pubkey',
+    ]) {
+      try {
+        if (prefs.getString(key) == null) continue;
+        await prefs.remove(key);
+      } on Object catch (e) {
+        Log.error(
+          'Failed to drop retired blocklist key $key: $e',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+      }
+    }
+  }
+
   /// Load persisted blocked users from SharedPreferences
   void _loadBlockedUsers() {
     final prefs = _prefs;
@@ -661,72 +683,6 @@ class ContentBlocklistRepository {
     } on Object catch (e) {
       Log.error(
         'Failed to persist muted authors: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  /// Load persisted severed followers from SharedPreferences
-  void _loadSeveredFollowers() {
-    final prefs = _prefs;
-    if (prefs == null) return;
-
-    final stored = prefs.getString(_scopedKey(_severedFollowersPrefsKey));
-    if (stored == null || stored.isEmpty) return;
-
-    try {
-      final list = (jsonDecode(stored) as List<dynamic>).cast<String>();
-      _severedFollowers.addAll(list);
-      Log.info(
-        'Loaded ${list.length} severed followers from persistence',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    } on Object catch (e) {
-      Log.error(
-        'Failed to load persisted severed followers: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  /// Save severed followers to SharedPreferences
-  ///
-  /// Awaits the platform write so the data survives an immediate app kill.
-  Future<void> _saveSeveredFollowers() async {
-    final prefs = _prefs;
-    if (prefs == null) return;
-
-    try {
-      final json = jsonEncode(_severedFollowers.toList());
-      await prefs.setString(_scopedKey(_severedFollowersPrefsKey), json);
-    } on Object catch (e) {
-      Log.error(
-        'Failed to persist severed followers: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
-  }
-
-  /// Check if a follower's relationship was severed by a block
-  ///
-  /// Returns true if the pubkey was added to severed followers when blocked.
-  /// This persists across unblocking so the user stays hidden from our
-  /// followers list until they explicitly re-follow.
-  bool isFollowSevered(String pubkey) => _severedFollowers.contains(pubkey);
-
-  /// Remove a pubkey from the severed followers set
-  ///
-  /// Call this when the user explicitly re-follows to restore them
-  /// in the followers list.
-  void removeSeveredFollower(String pubkey) {
-    if (_severedFollowers.remove(pubkey)) {
-      unawaited(_saveSeveredFollowers());
-      Log.debug(
-        'Removed severed follower: ${pubkeyForLogs(pubkey)}',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
@@ -1263,7 +1219,6 @@ class ContentBlocklistRepository {
     var skippedSelf = false;
     var hasEligibleTarget = false;
     final newlyBlocked = <String>[];
-    final newlySeveredFollowers = <String>[];
     var retiredPendingUnblock = false;
     // Confirmed unless a publish is attempted and comes back unconfirmed.
     var published = true;
@@ -1280,10 +1235,6 @@ class ContentBlocklistRepository {
       }
       retiredPendingUnblock =
           _pendingUnblocks.remove(pubkey) != null || retiredPendingUnblock;
-      if (!_severedFollowers.contains(pubkey) &&
-          !newlySeveredFollowers.contains(pubkey)) {
-        newlySeveredFollowers.add(pubkey);
-      }
     }
 
     if (skippedSelf) {
@@ -1318,13 +1269,6 @@ class ContentBlocklistRepository {
     }
     if (newlyBlocked.isEmpty && hasEligibleTarget && _muteListPublishPending) {
       published = await retryPendingMuteListPublish();
-    }
-
-    // Track as severed follower so they stay hidden from our followers
-    // list even after unblocking (until they explicitly re-follow).
-    if (newlySeveredFollowers.isNotEmpty) {
-      _severedFollowers.addAll(newlySeveredFollowers);
-      await _saveSeveredFollowers();
     }
 
     return published;
@@ -1453,7 +1397,8 @@ class ContentBlocklistRepository {
   /// [filterBlockedRequests], which is stricter. One-to-ones have a single
   /// other participant, so both rules agree on them.
   ///
-  /// Conversations with no participant but the viewer are dropped.
+  /// A note to yourself, whose participants are all the viewer, has nobody in
+  /// it to hide and stays. A conversation with no participants is dropped.
   ///
   /// Filters on [shouldFilterFromDms], not [shouldFilterFromFeeds]: a thread
   /// the viewer already received stays reachable even when the counterparty
@@ -1475,7 +1420,8 @@ class ContentBlocklistRepository {
   /// people (#10150). Once the viewer accepts, the thread follows
   /// [filterBlockedConversations] instead.
   ///
-  /// Conversations with no participant but the viewer are dropped.
+  /// A note to yourself, whose participants are all the viewer, has nobody in
+  /// it to hide and stays. A conversation with no participants is dropped.
   ///
   /// Filters on [shouldFilterFromDms], not [shouldFilterFromFeeds]: only the
   /// viewer's own lists hide anything, never lists other people publish
@@ -1498,8 +1444,7 @@ class ContentBlocklistRepository {
       final others = conversation.participantPubkeys.where(
         (pubkey) => !pubkeysEqual(pubkey, userPubkey),
       );
-      // Exclude self-conversations (no "other" participant found).
-      if (others.isEmpty) return false;
+      if (others.isEmpty) return conversation.participantPubkeys.isNotEmpty;
       final hidden = hideWhenAnyParticipantHidden
           ? others.any(shouldFilterFromDms)
           : others.every(shouldFilterFromDms);

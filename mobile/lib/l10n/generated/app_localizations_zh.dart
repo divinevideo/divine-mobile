@@ -6256,6 +6256,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmFormerModerationAccountName => '以前的审核账号';
 
   @override
+  String get dmNoteToSelfName => '我';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       '无法移除此 Divine Moderation 通知。';
 
@@ -9292,6 +9295,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '时空扭曲';
 
   @override
+  String get videoEditorEffectDatamosh => '数据融化';
+
+  @override
+  String get videoEditorEffectPixelSort => '像素排序';
+
+  @override
   String get videoEditorEffectFisheye => '鱼眼';
 
   @override
@@ -9398,6 +9407,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => '旋转模糊';
+
+  @override
+  String get videoEditorEffectHandheldSway => '手持晃动';
+
+  @override
+  String get videoEditorEffectSpeedLines => '速度线';
 
   @override
   String get videoEditorEffectShockwave => '冲击波';
@@ -9720,11 +9735,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '一次只能用一个时光效果。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。';
+      '时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '一次只能用一个时光效果。两个叠在一起，导出后会和预览不一样。';
+      '时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样。';
 
   @override
   String get videoEditorEffectsOnBeat => '卡点';
@@ -9972,6 +9987,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => '更多表情';
+
+  @override
+  String get videoEditorEffectSettingRoll => '倾斜';
 
   @override
   String get videoEditorEffectSettingStrength => '强度';
@@ -11298,6 +11316,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '有人说话时降低所选声音';
 
   @override
+  String get videoEditorFitClipsLabel => '适配片段';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => '让片段适配这个声音';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => '解除片段与这个声音的锁定';
+
+  @override
+  String get videoEditorClipsFitToSound => '片段已适配声音。修剪其中一个，其余片段会自动调整。';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => '已解除片段与声音的锁定。';
+
+  @override
+  String get videoEditorClipsCannotFitSound => '片段太多，无法适配这个声音。';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => '片段已锁定到这个声音';
+
+  @override
   String get videoEditorDuckingSheetTitle => '给人声让路';
 
   @override
@@ -11728,6 +11767,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorAudioSegmentInstruction => '为你的视频选择音频片段';
+
+  @override
+  String get videoEditorAudioSnapToBeat => '吸附到节拍';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 拍',
+    );
+    return '$seconds 秒 · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => '循环长度';
 
   @override
   String get videoEditorAudioCategoryCommunity => '社区';

@@ -32,17 +32,26 @@ class UnexpectedSocialSignInFailure implements Exception {
 /// leaves the screen; this cubit only reports progress and failures.
 class SocialSignInCubit extends Cubit<SocialSignInState>
     with CloseGuardedEmit<SocialSignInState> {
+  /// [displayOrder] is the order the buttons appear in; providers the
+  /// device cannot use are left out of it.
   SocialSignInCubit({
     required SocialSignInRepository repository,
     required AuthService authService,
+    required List<SocialProvider> displayOrder,
   }) : _repository = repository,
        _authService = authService,
+       _displayOrder = displayOrder,
        super(
-         SocialSignInState(availableProviders: _offeredBy(repository)),
+         SocialSignInState(
+           availableProviders: _offeredBy(repository, displayOrder),
+         ),
        );
 
-  static List<SocialProvider> _offeredBy(SocialSignInRepository repository) => [
-    for (final provider in _displayOrder)
+  static List<SocialProvider> _offeredBy(
+    SocialSignInRepository repository,
+    List<SocialProvider> displayOrder,
+  ) => [
+    for (final provider in displayOrder)
       if (repository.isAvailable(provider)) provider,
   ];
 
@@ -52,7 +61,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     await _repository.confirmAvailability();
     emitIfOpen(
       SocialSignInState(
-        availableProviders: _offeredBy(_repository),
+        availableProviders: _offeredBy(_repository, _displayOrder),
         status: state.status,
         activeProvider: state.activeProvider,
         failureReason: state.failureReason,
@@ -62,17 +71,24 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     );
   }
 
-  /// Apple first where it is offered, as Apple's guidelines show it.
-  static const List<SocialProvider> _displayOrder = [
-    SocialProvider.apple,
-    SocialProvider.google,
-  ];
-
+  final List<SocialProvider> _displayOrder;
   final SocialSignInRepository _repository;
   final AuthService _authService;
 
+  /// Digits in the code Keycast emails.
+  static const mailboxCodeLength = 6;
+
   /// The only shape Keycast accepts; anything else counts as a failed try.
-  static final RegExp _mailboxCodePattern = RegExp(r'^[0-9a-fA-F]{16}$');
+  static final RegExp _mailboxCodePattern = RegExp(
+    '^[0-9]{$mailboxCodeLength}\$',
+  );
+
+  /// Spacing copied along with the code, as in "482 913", is not part of it.
+  static final RegExp _whitespace = RegExp(r'\s');
+
+  /// Whether [code], ignoring spacing, has the shape Keycast accepts.
+  static bool isMailboxCodeShaped(String code) =>
+      _mailboxCodePattern.hasMatch(code.replaceAll(_whitespace, ''));
 
   Future<void> signIn(SocialProvider provider) async {
     if (state.isBusy || !state.availableProviders.contains(provider)) return;
@@ -119,18 +135,18 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
   /// Continues the paused sign-in with the [code] Keycast emailed.
   ///
   /// A wrong or expired code keeps the code screen open with
-  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not 16 hex
-  /// characters is rejected without asking Keycast, which would count it
-  /// against the account's sign-in attempts.
+  /// [SocialSignInState.mailboxCodeRejected] set. A code that is not six
+  /// digits is rejected without asking Keycast, which would count it against
+  /// the account's sign-in attempts.
   Future<void> submitMailboxCode(String code) async {
     final step = state.mailboxStep;
-    final trimmed = code.trim();
+    final normalized = code.replaceAll(_whitespace, '');
     if (state.status != SocialSignInStatus.awaitingMailboxCode ||
         step == null ||
-        trimmed.isEmpty) {
+        normalized.isEmpty) {
       return;
     }
-    if (!_mailboxCodePattern.hasMatch(trimmed)) {
+    if (!_mailboxCodePattern.hasMatch(normalized)) {
       emit(
         state.copyWith(
           status: SocialSignInStatus.awaitingMailboxCode,
@@ -152,7 +168,7 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
       try {
         result = await _repository.confirmMailboxCode(
           step.challenge,
-          code,
+          normalized,
           ensureCurrent: () => _ensureCurrent(step.attempt),
         );
       } on SocialSignInException catch (e) {
@@ -233,6 +249,13 @@ class SocialSignInCubit extends Cubit<SocialSignInState>
     } on SocialIdentityException catch (e) {
       switch (e.failure) {
         case SocialIdentityFailure.cancelled:
+          // On Android every way Apple's page closes reads as a cancel, so a
+          // broken rollout would otherwise leave no trace.
+          Log.info(
+            'Sign in with ${provider.name}: cancelled',
+            name: 'SocialSignInCubit',
+            category: LogCategory.auth,
+          );
           emitIfOpen(state.copyWith(status: SocialSignInStatus.idle));
         case SocialIdentityFailure.unavailable:
           _fail(provider, SocialSignInFailureReason.unavailable, e);

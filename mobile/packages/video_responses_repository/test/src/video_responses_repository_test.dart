@@ -236,20 +236,27 @@ void main() {
     );
   }
 
+  /// Answers the curation reads: a fetch's and the one a save starts from.
   void curationAnswers(
     List<Event> events, {
     bool timedOut = false,
     bool noRelays = false,
-  }) =>
-      when(
-        () => nostrClient.queryEventsDetailed(
-          any(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-        ),
-      ).thenAnswer(
-        (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
-      );
+  }) {
+    final read = (events: events, timedOut: timedOut, noRelays: noRelays);
+    when(
+      () => nostrClient.queryEventsHedged(
+        any(),
+        isAnswer: any(named: 'isAnswer'),
+      ),
+    ).thenAnswer((_) async => read);
+    when(
+      () => nostrClient.queryEventsDetailed(
+        any(),
+        useCache: any(named: 'useCache'),
+        requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+      ),
+    ).thenAnswer((_) async => read);
+  }
 
   group(VideoResponsesRepository, () {
     group('fetchReplies', () {
@@ -551,6 +558,66 @@ void main() {
             hashtag: 'desksetup',
           ),
         ).called(1);
+      });
+
+      group('with the first video', () {
+        setUp(() {
+          when(() => funnelcake.isAvailable).thenReturn(true);
+          when(
+            () => funnelcake.getVideoResponses(
+              videoId: any(named: 'videoId'),
+              type: any(named: 'type'),
+              hashtag: any(named: 'hashtag'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer(
+            (_) async => const VideoResponsesResponse(videos: [], total: 0),
+          );
+        });
+
+        test('asks Funnelcake by its event id, as Funnelcake takes a hex d '
+            'tag for an event id it does not know', () async {
+          await repository(withFunnelcake: true).fetchJoined(
+            chainRoot: _rootAddress,
+            hashtag: 'desksetup',
+            firstVideo: VideoEvent.fromNostrEvent(_rootVideo()),
+          );
+
+          verify(
+            () => funnelcake.getVideoResponses(
+              videoId: _rootId,
+              type: VideoResponseType.joined,
+              hashtag: 'desksetup',
+            ),
+          ).called(1);
+        });
+
+        test('asks by the d tag when the first video is at another address, '
+            'which answers do not cite', () async {
+          // A Kind 34235 video's chain goes by the 34236 key Divine gave it.
+          await repository(withFunnelcake: true).fetchJoined(
+            chainRoot: _rootAddress,
+            hashtag: 'desksetup',
+            firstVideo: VideoEvent.fromNostrEvent(
+              _video(
+                id: 100,
+                createdAt: 500,
+                pubkey: _creator,
+                dTag: 'root-d',
+                kind: 34235,
+              ),
+              permissive: true,
+            ),
+          );
+
+          verify(
+            () => funnelcake.getVideoResponses(
+              videoId: 'root-d',
+              type: VideoResponseType.joined,
+              hashtag: 'desksetup',
+            ),
+          ).called(1);
+        });
       });
 
       test("drops Funnelcake's answers that do not join the chain", () async {
@@ -1201,7 +1268,10 @@ void main() {
         );
         final filter =
             (verify(
-                      () => nostrClient.queryEventsDetailed(captureAny()),
+                      () => nostrClient.queryEventsHedged(
+                        captureAny(),
+                        isAnswer: any(named: 'isAnswer'),
+                      ),
                     ).captured.single
                     as List<Filter>)
                 .single;
@@ -1226,7 +1296,39 @@ void main() {
           equals(const RepliesCuration()),
         );
       });
-      test('fails when the read timed out and found nothing', () async {
+      test("takes a read as answered once it holds this video's "
+          'curation', () async {
+        curationAnswers(const []);
+
+        await repository().fetchCuration(
+          creatorPubkey: _creator,
+          videoAddress: _rootAddress,
+        );
+
+        final isAnswer =
+            verify(
+                  () => nostrClient.queryEventsHedged(
+                    any(),
+                    isAnswer: captureAny(named: 'isAnswer'),
+                  ),
+                ).captured.single
+                as bool Function(Event);
+        expect(isAnswer(_curationEvent(createdAt: 1000)), isTrue);
+        // Neither the hidden accounts, nor someone else's curation, nor an
+        // unsigned one say what the creator pinned and hid.
+        expect(
+          isAnswer(_hiddenAuthorsEvent(createdAt: 1000, authors: [_hex(301)])),
+          isFalse,
+        );
+        expect(
+          isAnswer(_curationEvent(createdAt: 1000, pubkey: _viewer)),
+          isFalse,
+        );
+        expect(isAnswer(_ineligibleCuration('signature', 1000)), isFalse);
+      });
+
+      test('fails when no read was answered and none found the '
+          'curation', () async {
         curationAnswers(const [], timedOut: true);
 
         // Read as "nothing curated", the creator's next pin would publish a
@@ -1236,7 +1338,16 @@ void main() {
             creatorPubkey: _creator,
             videoAddress: _rootAddress,
           ),
-          throwsA(isA<RepliesCurationUnavailableException>()),
+          throwsA(
+            isA<RepliesCurationUnavailableException>().having(
+              (e) => e.toString(),
+              'toString',
+              equals(
+                'RepliesCurationUnavailableException: The relays did not '
+                'answer',
+              ),
+            ),
+          ),
         );
       });
 

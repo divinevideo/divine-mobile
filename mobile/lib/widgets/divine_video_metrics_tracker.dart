@@ -2,6 +2,7 @@
 // ABOUTME: Publishes view analytics for native InfiniteVideoFeed playback sessions
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/widgets.dart';
@@ -109,6 +110,10 @@ class _DivineVideoMetricsTrackerState
   DateTime? _playIntervalStartedAt;
   bool _isPlaying = false;
 
+  /// Most loops one viewing session credits. Watch time past the cap is
+  /// still reported, with zero loops.
+  static const _maxCreditedLoops = 3.0;
+
   /// Cumulative watch time / completed-pass wraps for the session, and the
   /// amounts already flushed with an end event. An end segment reports the
   /// delta between them, so interrupting a session (comment sheet, tab
@@ -125,6 +130,9 @@ class _DivineVideoMetricsTrackerState
   /// second *per interruption* and drop sub-second segments entirely.
   int _watchSecondsReported = 0;
   double _wrapsTotal = 0;
+
+  /// Highest loop credit granted this session, at most [_maxCreditedLoops].
+  double _creditedLoops = 0;
 
   /// Cumulative loops already reported in an end segment, and the rounded
   /// loop total already handed to [SeenVideosService]. Both are cumulative
@@ -177,6 +185,7 @@ class _DivineVideoMetricsTrackerState
     final controllerChanged = oldWidget.controller != widget.controller;
     final wasTracking = oldWidget.isActive && oldWidget.isFeedVisible;
     final becameInactive = wasTracking && !_isTracking;
+    final leftCurrentVideo = oldWidget.isActive && !widget.isActive;
     final becameActive = !wasTracking && _isTracking;
 
     if (videoChanged) {
@@ -187,21 +196,17 @@ class _DivineVideoMetricsTrackerState
       _sessionSource = widget.trafficSource;
       _canReport = !widget.fromMessage;
       _resetTracking();
-    } else if (becameInactive) {
-      // Either way the visible segment ends, so report the delta so far.
-      _flushSegment(
-        widget.video,
-        productEndReason: ProductAnalyticsV2PlaybackEndReason.navigation,
-      );
-      if (!widget.isActive) {
-        // Scrolled away. The session is over; scrolling back is a fresh
-        // watch and must count its own view (#7231).
-        _resetViewSession();
+    } else {
+      // Any stop in tracking flushes the segment. Covering the clip keeps the
+      // session (#7243); leaving it ends the session even while covered, so a
+      // return counts a fresh view and loop budget (#7231).
+      if (becameInactive) {
+        _flushSegment(
+          widget.video,
+          productEndReason: ProductAnalyticsV2PlaybackEndReason.navigation,
+        );
       }
-      // Otherwise the item is still current and only the feed was covered
-      // (comment sheet, route push, tab switch, backgrounding). The session
-      // stays alive so watch time after the cover lifts is still counted
-      // against it rather than dropped (#7243).
+      if (leftCurrentVideo) _resetViewSession();
     }
 
     if (controllerChanged && !videoChanged && !becameInactive) {
@@ -302,9 +307,13 @@ class _DivineVideoMetricsTrackerState
 
     // Count completed loops via position wrap-around. Only meaningful once a
     // session has started; a stale pre-session position must not fabricate
-    // one.
+    // one. Stop at the cap: the session credits no more, and a refreshed
+    // server total may already include loops that reports credited from
+    // watch time.
     if (state.isPlaying &&
         _hasStartedPlayback &&
+        _loopsFlushed < _maxCreditedLoops &&
+        _wrapsTotal < _maxCreditedLoops &&
         _lastPosition != null &&
         position < _lastPosition! &&
         position < const Duration(seconds: 1) &&
@@ -426,11 +435,8 @@ class _DivineVideoMetricsTrackerState
   void _reportWatchSegment(VideoEvent video, Duration? totalDuration) {
     if (!_hasStartedPlayback || !_canReport) return;
 
-    // Both figures are derived from the session totals and only then split
-    // into a delta. Taking a per-segment maximum instead would double-credit
-    // at every flush seam: 30s of a 6s video split at 15s would report
-    // 2.5 + 3.0 = 5.5 loops. Truncating each segment's seconds independently
-    // would lose the remainder at every seam instead of once per session.
+    // Split cumulative totals into deltas so every flush shares the same
+    // loop budget and carries forward the remainder of a watched second.
     final cumulativeSeconds = _watchTotal.inSeconds;
     final deltaSeconds = cumulativeSeconds - _watchSecondsReported;
     final cumulativeLoops = _cumulativeLoops(totalDuration);
@@ -573,10 +579,11 @@ class _DivineVideoMetricsTrackerState
     });
   }
 
-  /// Loops for the whole session so far: counted wrap-arounds, or the
-  /// watch-time ratio when that is larger, so a wrap missed across a flush
-  /// seam does not lose the pass. The ratio divides by at least
-  /// [minimumLoopDuration], so a sub-second clip adds one loop per second.
+  /// Loops credited to the session so far, at most [_maxCreditedLoops]:
+  /// counted wrap-arounds, or the watch-time ratio when that is larger, so a
+  /// wrap missed across a flush seam does not lose the pass. The ratio
+  /// divides by at least [minimumLoopDuration]. The result never decreases
+  /// and is kept in [_creditedLoops].
   double _cumulativeLoops(Duration? totalDuration) {
     var loops = _wrapsTotal;
     if (totalDuration != null && totalDuration > Duration.zero) {
@@ -586,7 +593,12 @@ class _DivineVideoMetricsTrackerState
       );
       if (ratio > loops) loops = ratio;
     }
-    return loops;
+    // A corrected duration can lower the estimate; credit already granted
+    // this session stays.
+    return _creditedLoops = math.max(
+      _creditedLoops,
+      math.min(loops, _maxCreditedLoops),
+    );
   }
 
   /// Records the seen impression and the watch/loop accrued since the last
@@ -653,6 +665,7 @@ class _DivineVideoMetricsTrackerState
     _productPlaybackSessionId = null;
     _watchSecondsReported = 0;
     _wrapsTotal = 0;
+    _creditedLoops = 0;
     _loopsFlushed = 0;
     _seenLoopsRecorded = 0;
     _seenWatchRecorded = Duration.zero;

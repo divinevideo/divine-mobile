@@ -8,9 +8,9 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 /// Computes the locally visible follower count from an authoritative count and
 /// the known hidden followers.
 ///
-/// The server aggregate is not yet block-aware, so accounts the profile owner
-/// blocked or follow-severed are subtracted here until that calculation
-/// becomes canonical upstream (divinevideo/divine-funnelcake#1166).
+/// The server aggregate is not yet block-aware, so every row the caller hid
+/// for the viewer is subtracted here until that calculation becomes canonical
+/// upstream (divinevideo/divine-funnelcake#1166).
 ///
 /// The subtraction is deliberately *not* floored at [visiblePubkeyCount].
 /// That count traces back to the relay-merged union in `_fetchOrderedFollowers`
@@ -39,9 +39,7 @@ List<String> filterMyFollowerPubkeys({
   required ContentBlocklistRepository blocklistRepository,
 }) => pubkeys
     .where(
-      (pubkey) =>
-          !blocklistRepository.isBlocked(pubkey) &&
-          !blocklistRepository.isFollowSevered(pubkey),
+      (pubkey) => !blocklistRepository.isBlocked(pubkey),
     )
     .toList();
 

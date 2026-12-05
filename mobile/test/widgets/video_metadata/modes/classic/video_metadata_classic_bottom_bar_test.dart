@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui' show Tristate;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,7 +205,7 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
     });
 
-    testWidgets('a second tap while the post is going out does nothing', (
+    testWidgets('Done shows progress and disables taps while posting', (
       tester,
     ) async {
       final steps = <String>[];
@@ -249,14 +251,35 @@ void main() {
       );
 
       final done = find.text(l10n.videoMetadataClassicDoneButton);
+      final postButton = find.bySemanticsIdentifier('post_button');
+      final spinner = find.byType(DivineCircularProgressIndicator);
+      final idle = tester.getSemantics(postButton).getSemanticsData();
+      expect(spinner, findsNothing);
+      expect(idle.hint, l10n.videoMetadataPublishVideoHint);
+      expect(idle.hasAction(SemanticsAction.tap), isTrue);
+
       await tester.tap(done);
       await tester.pump();
-      await tester.tap(done);
+
+      expect(steps, ['series']);
+      expect(spinner, findsOneWidget);
+      final posting = tester.getSemantics(postButton).getSemanticsData();
+      expect(posting.hint, l10n.videoMetadataPostingVideoHint);
+      expect(posting.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(posting.hasAction(SemanticsAction.tap), isFalse);
+
+      await tester.tap(done, warnIfMissed: false);
       await tester.pump();
+      expect(steps, ['series']);
+
       creation.complete();
       await tester.pumpAndSettle();
 
       expect(steps, ['series', 'gallery', 'post']);
+      expect(spinner, findsNothing);
+      final completed = tester.getSemantics(postButton).getSemanticsData();
+      expect(completed.hint, l10n.videoMetadataPublishVideoHint);
+      expect(completed.hasAction(SemanticsAction.tap), isTrue);
     });
 
     testWidgets('explains why an episode cannot have a post time', (
@@ -411,6 +434,29 @@ void main() {
       );
 
       handle.dispose();
+    });
+
+    testWidgets('uses not-ready semantics hint when metadata is invalid', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VideoMetadataClassicBottomBar()),
+          ),
+        ),
+      );
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final semantics = tester
+          .getSemantics(find.bySemanticsIdentifier('post_button'))
+          .getSemanticsData();
+      expect(semantics.flagsCollection.isEnabled, Tristate.isFalse);
+      expect(semantics.hasAction(SemanticsAction.tap), isFalse);
+      expect(semantics.hint, l10n.videoMetadataFormNotReadyHint);
     });
   });
 }

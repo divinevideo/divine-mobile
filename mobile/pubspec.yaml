@@ -596,6 +596,7 @@ flutter:
     - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
+    - shaders/datamosh.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
@@ -603,6 +604,7 @@ flutter:
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/handheld.frag
+    - shaders/handheld_sway.frag
     - shaders/heat_haze.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
@@ -620,12 +622,14 @@ flutter:
     - shaders/paper_cut.frag
     - shaders/particles.frag
     - shaders/pencil_sketch.frag
+    - shaders/pixel_sort.frag
     - shaders/police_lights.frag
     - shaders/pop_art.frag
     - shaders/prism.frag
     - shaders/ripple.frag
     - shaders/riso.frag
     - shaders/shattered_glass.frag
+    - shaders/speed_lines.frag
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag

@@ -402,6 +402,122 @@ void main() {
       });
     });
 
+    // A note to yourself carries drafts between your own devices, so an own
+    // draft opens there and nowhere else.
+    group('an own shared draft', () {
+      final ownDraft = DmMessage(
+        id: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
+        conversationId:
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        senderPubkey: currentPubkey,
+        content: 'https://media.example.test/encrypted',
+        createdAt: 1,
+        giftWrapId:
+            'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+        messageKind: 15,
+        fileMetadata: DmFileMetadata(
+          fileType: DmFileMetadata.editableDraftMimeType,
+          encryptionAlgorithm: 'aes-gcm',
+          decryptionKey: '00' * 32,
+          decryptionNonce: '00' * 12,
+          fileHash: 'ab' * 32,
+        ),
+      );
+
+      testWidgets('opens in a note to yourself', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparty: currentPubkey,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [ownDraft],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.text(l10n.dmOpenDraft), findsOneWidget);
+      });
+
+      testWidgets('does not open in a chat with someone else', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [ownDraft],
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text(l10n.dmSharedDraft), findsWidgets);
+        expect(find.text(l10n.dmOpenDraft), findsNothing);
+      });
+    });
+
+    group('a note to yourself', () {
+      testWidgets('is named "Me" in its header, not with your own name', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparty: currentPubkey,
+            otherProfile: UserProfile(
+              pubkey: currentPubkey,
+              displayName: 'Alex',
+              rawData: const {},
+              createdAt: DateTime(2026),
+              eventId: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+            ),
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(ConversationAppBar),
+            matching: find.text(l10n.dmNoteToSelfName),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Alex'), findsNothing);
+      });
+
+      // Report and Block would act on the viewer's own account.
+      testWidgets('offers no Report or Block in its options, keeps Copy', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            counterparty: currentPubkey,
+            state: const ConversationState(status: ConversationStatus.loaded),
+          ),
+        );
+        await tester.pump();
+        await tester.tap(
+          find.bySemanticsLabel(l10n.inboxConversationOptionsLabel),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(MoreSheetContent), findsOneWidget);
+        expect(find.text(l10n.profileCopyPublicKey), findsOneWidget);
+        expect(
+          find.textContaining(l10n.profileBlockDisplayName('')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining(l10n.profileReportDisplayName('')),
+          findsNothing,
+        );
+      });
+    });
+
     group('options sheet unfollow', () {
       testWidgets('never follows the account when Unfollow is chosen', (
         tester,

@@ -182,6 +182,7 @@ class TimelineOverlayItemTile extends StatelessWidget {
                 ? _FadingOutSoundContent(item: item, color: foregroundColor)
                 : item.type == .sound
                 ? _SoundContent(
+                    soundId: item.id,
                     label: item.label,
                     color: foregroundColor,
                     currentDuration: item.duration,
@@ -535,6 +536,7 @@ class _FadingOutSoundContent extends StatelessWidget {
       outputEnd: outputEnd,
     );
     return _SoundContent(
+      soundId: item.id,
       label: item.label,
       color: color,
       currentDuration: item.duration,
@@ -560,6 +562,7 @@ class _FadingOutSoundContent extends StatelessWidget {
 /// clipping the tail — so the visible waveform matches what actually plays.
 class _SoundContent extends StatelessWidget {
   const _SoundContent({
+    required this.soundId,
     required this.label,
     required this.color,
     required this.currentDuration,
@@ -573,6 +576,9 @@ class _SoundContent extends StatelessWidget {
     this.playbackSpeed = 1,
     this.speedRamp,
   });
+
+  /// Id of the sound, which the lock badge checks the clips against.
+  final String soundId;
 
   final String label;
   final Color color;
@@ -624,11 +630,19 @@ class _SoundContent extends StatelessWidget {
         children: [
           Padding(
             padding: const .symmetric(horizontal: 8),
-            child: Text(
-              label,
-              style: VineTheme.labelMediumFont(color: color),
-              maxLines: 1,
-              overflow: .ellipsis,
+            child: Row(
+              spacing: 4,
+              children: [
+                _SoundLockBadge(soundId: soundId, color: color),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: VineTheme.labelMediumFont(color: color),
+                    maxLines: 1,
+                    overflow: .ellipsis,
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -657,6 +671,29 @@ class _SoundContent extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A lock before a sound's label while the clips are locked to its length,
+/// so trimming a clip and seeing the others move has a visible cause.
+class _SoundLockBadge extends StatelessWidget {
+  const _SoundLockBadge({required this.soundId, required this.color});
+
+  final String soundId;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final isLocked = context.select(
+      (ClipEditorBloc bloc) =>
+          bloc.state.soundLock?.soundId == soundId &&
+          bloc.state.isLockedToSound,
+    );
+    if (!isLocked) return const SizedBox.shrink();
+    return Semantics(
+      label: context.l10n.videoEditorSoundLockedSemanticLabel,
+      child: DivineIcon(icon: .lockSimple, size: 14, color: color),
     );
   }
 }

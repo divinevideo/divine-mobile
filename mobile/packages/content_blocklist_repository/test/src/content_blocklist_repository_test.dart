@@ -224,9 +224,8 @@ void main() {
       expect(filtered, hasLength(2));
     });
 
-    test('filterBlockedConversations excludes self-conversations', () {
+    group('a note to yourself', () {
       const userPubkey = 'current_user';
-
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final conversations = [
         DmConversation(
@@ -236,20 +235,30 @@ void main() {
           createdAt: now,
         ),
         DmConversation(
-          id: 'normal_conv',
-          participantPubkeys: const [userPubkey, 'other_user'],
+          id: 'empty_conv',
+          participantPubkeys: const [],
           isGroup: false,
           createdAt: now,
         ),
       ];
 
-      final filtered = service.filterBlockedConversations(
-        conversations,
-        userPubkey: userPubkey,
-      );
+      test('stays in the inbox, while a row naming nobody is dropped', () {
+        final filtered = service.filterBlockedConversations(
+          conversations,
+          userPubkey: userPubkey,
+        );
 
-      expect(filtered, hasLength(1));
-      expect(filtered.first.id, equals('normal_conv'));
+        expect(filtered.map((c) => c.id), ['self_conv']);
+      });
+
+      test('stays among requests, while a row naming nobody is dropped', () {
+        final filtered = service.filterBlockedRequests(
+          conversations,
+          userPubkey: userPubkey,
+        );
+
+        expect(filtered.map((c) => c.id), ['self_conv']);
+      });
     });
 
     test('should provide blocking stats', () {
@@ -1503,6 +1512,58 @@ void main() {
       service.dispose();
     });
 
+    test('deletes the severed-follower list an earlier version left '
+        'behind', () async {
+      SharedPreferences.setMockInitialValues({
+        'blocklist_active_pubkey': accountA,
+        'severed_followers_list': jsonEncode([someoneElse]),
+        'severed_followers_list.$accountA': jsonEncode([blockerX]),
+        'severed_followers_list.$accountB': jsonEncode([blockerX]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final service = ContentBlocklistRepository(prefs: prefs);
+
+      await service.syncMuteListsInBackground(mockNostrService, accountA);
+      await pumpEventQueue();
+
+      expect(prefs.getString('severed_followers_list'), isNull);
+      expect(prefs.getString('severed_followers_list.$accountA'), isNull);
+      // Another account's copy goes once that account is adopted.
+      expect(
+        prefs.getString('severed_followers_list.$accountB'),
+        equals(jsonEncode([blockerX])),
+      );
+
+      service.dispose();
+    });
+
+    test(
+      'keeps working when deleting the severed-follower list fails',
+      () async {
+        final mockPrefs = _MockSharedPreferences();
+        when(() => mockPrefs.getString(any())).thenReturn(null);
+        when(
+          () => mockPrefs.getString('severed_followers_list.$accountA'),
+        ).thenReturn(jsonEncode([blockerX]));
+        when(
+          () => mockPrefs.setString(any(), any()),
+        ).thenAnswer((_) async => true);
+        when(() => mockPrefs.remove(any())).thenThrow(Exception('disk full'));
+
+        final service = ContentBlocklistRepository(prefs: mockPrefs);
+        await service.syncMuteListsInBackground(mockNostrService, accountA);
+        await pumpEventQueue();
+
+        verify(
+          () => mockPrefs.remove('severed_followers_list.$accountA'),
+        ).called(1);
+        await service.blockUser(someoneElse);
+        expect(service.isBlocked(someoneElse), isTrue);
+
+        service.dispose();
+      },
+    );
+
     test('retries a failed legacy migration on the next launch and '
         'recovers the data in-session', () async {
       // An earlier launch recorded the active account but its legacy
@@ -1510,7 +1571,7 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'blocklist_active_pubkey': accountA,
         'blocked_users_list': jsonEncode([blockerX]),
-        'severed_followers_list': jsonEncode([someoneElse]),
+        'muted_users_list': jsonEncode([someoneElse]),
       });
       final prefs = await SharedPreferences.getInstance();
       var changeCount = 0;
@@ -1522,7 +1583,7 @@ void main() {
       // Hydration reads the (empty) scoped keys, so the data starts
       // invisible.
       expect(service.isBlocked(blockerX), isFalse);
-      expect(service.isFollowSevered(someoneElse), isFalse);
+      expect(service.isMutedByUs(someoneElse), isFalse);
       final changesBefore = changeCount;
 
       await service.syncMuteListsInBackground(mockNostrService, accountA);
@@ -1533,13 +1594,13 @@ void main() {
         prefs.getString('blocked_users_list.$accountA'),
         equals(jsonEncode([blockerX])),
       );
-      expect(prefs.getString('severed_followers_list'), isNull);
+      expect(prefs.getString('muted_users_list'), isNull);
       expect(
-        prefs.getString('severed_followers_list.$accountA'),
+        prefs.getString('muted_users_list.$accountA'),
         equals(jsonEncode([someoneElse])),
       );
       expect(service.isBlocked(blockerX), isTrue);
-      expect(service.isFollowSevered(someoneElse), isTrue);
+      expect(service.isMutedByUs(someoneElse), isTrue);
       expect(
         changeCount,
         greaterThan(changesBefore),
@@ -1689,7 +1750,7 @@ void main() {
         () => mockPrefs.getString('blocked_users_list'),
       ).thenReturn(jsonEncode([blockerX]));
       when(
-        () => mockPrefs.getString('severed_followers_list'),
+        () => mockPrefs.getString('muted_users_list'),
       ).thenReturn(jsonEncode([someoneElse]));
       when(
         () => mockPrefs.setString(any(), any()),
@@ -1712,9 +1773,9 @@ void main() {
       // serialized under the new identity.
       verify(() => mockPrefs.remove('blocked_users_list')).called(1);
       verifyNever(
-        () => mockPrefs.setString('severed_followers_list.$accountA', any()),
+        () => mockPrefs.setString('muted_users_list.$accountA', any()),
       );
-      verifyNever(() => mockPrefs.remove('severed_followers_list'));
+      verifyNever(() => mockPrefs.remove('muted_users_list'));
 
       service.dispose();
     });
@@ -2164,7 +2225,6 @@ void main() {
 
   group('ContentBlocklistRepository - persistence', () {
     const blockedUsersKey = 'blocked_users_list';
-    const severedFollowersKey = 'severed_followers_list';
 
     test('loads existing blocked users from SharedPreferences', () async {
       SharedPreferences.setMockInitialValues({
@@ -2201,29 +2261,7 @@ void main() {
       expect(service.currentState.mutedPubkeys, isEmpty);
     });
 
-    test('loads existing severed followers from SharedPreferences', () async {
-      SharedPreferences.setMockInitialValues({
-        severedFollowersKey: jsonEncode(['severed1']),
-      });
-      final prefs = await SharedPreferences.getInstance();
-
-      final service = ContentBlocklistRepository(prefs: prefs);
-
-      expect(service.isFollowSevered('severed1'), isTrue);
-    });
-
-    test('ignores corrupt severed followers JSON without throwing', () async {
-      SharedPreferences.setMockInitialValues({
-        severedFollowersKey: 'not valid json',
-      });
-      final prefs = await SharedPreferences.getInstance();
-
-      final service = ContentBlocklistRepository(prefs: prefs);
-
-      expect(service.isFollowSevered('anything'), isFalse);
-    });
-
-    test('persists blocked user and severed follower on blockUser', () async {
+    test('persists blocked user on blockUser', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final prefs = await SharedPreferences.getInstance();
       final service = ContentBlocklistRepository(prefs: prefs);
@@ -2237,12 +2275,7 @@ void main() {
         contains('pubkey1'),
       );
 
-      final severedJson = prefs.getString(severedFollowersKey);
-      expect(severedJson, isNotNull);
-      expect(
-        (jsonDecode(severedJson!) as List).cast<String>(),
-        contains('pubkey1'),
-      );
+      expect(prefs.getKeys(), isNot(contains('severed_followers_list')));
     });
 
     test('continues when SharedPreferences.setString throws', () async {
@@ -2254,46 +2287,10 @@ void main() {
 
       final service = ContentBlocklistRepository(prefs: mockPrefs);
 
-      // Should not rethrow even though setString fails for both
-      // blocked_users_list and severed_followers_list writes.
+      // Should not rethrow even though the blocked_users_list write fails.
       await service.blockUser('pubkey1');
 
       expect(service.isBlocked('pubkey1'), isTrue);
-    });
-  });
-
-  group('ContentBlocklistRepository - severed followers', () {
-    test('isFollowSevered returns true after blocking', () async {
-      final service = ContentBlocklistRepository();
-      await service.blockUser('pubkey1');
-
-      expect(service.isFollowSevered('pubkey1'), isTrue);
-    });
-
-    test('isFollowSevered returns false for unknown pubkey', () {
-      final service = ContentBlocklistRepository();
-
-      expect(service.isFollowSevered('unknown'), isFalse);
-    });
-
-    test('removeSeveredFollower clears entry and persists', () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{});
-      final prefs = await SharedPreferences.getInstance();
-      final service = ContentBlocklistRepository(prefs: prefs);
-
-      await service.blockUser('pubkey1');
-      expect(service.isFollowSevered('pubkey1'), isTrue);
-
-      service.removeSeveredFollower('pubkey1');
-
-      expect(service.isFollowSevered('pubkey1'), isFalse);
-    });
-
-    test('removeSeveredFollower is a no-op for unknown pubkey', () {
-      final service = ContentBlocklistRepository()
-        ..removeSeveredFollower('never_severed');
-
-      expect(service.isFollowSevered('never_severed'), isFalse);
     });
   });
 
@@ -2871,22 +2868,6 @@ void main() {
             },
           );
         }
-
-        test('drops a conversation with no member but the viewer', () {
-          final service = ContentBlocklistRepository();
-
-          expect(
-            service.filterBlockedRequests([
-              DmConversation(
-                id: 'self',
-                participantPubkeys: const [ourPubkey, ourPubkey],
-                isGroup: false,
-                createdAt: 1,
-              ),
-            ], userPubkey: ourPubkey),
-            isEmpty,
-          );
-        });
 
         group('with mute lists', () {
           late StreamController<Event> muteEvents;

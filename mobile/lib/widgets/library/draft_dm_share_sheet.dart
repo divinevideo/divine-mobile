@@ -4,7 +4,6 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/drafts_library/draft_dm_share_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
@@ -37,7 +36,6 @@ Future<void> showDraftDmShare(
   );
   if (!context.mounted || !ownsSession() || selected?.length != 1) return;
   final recipient = selected!.single;
-  if (pubkeysEqual(owner, recipient.pubkey)) return;
 
   final name = dmPeerDisplayName(
     context,

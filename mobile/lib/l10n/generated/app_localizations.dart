@@ -11225,6 +11225,12 @@ abstract class AppLocalizations {
   /// **'Former moderation account'**
   String get dmFormerModerationAccountName;
 
+  /// Name shown instead of the viewer's own name for their note to self, the conversation in which they message themselves (to carry drafts and clips between their own devices). Shown as the title of that conversation in the inbox list and in the conversation header, and on the viewer's own row in the new message picker. First person, as the viewer would name themselves: one short word, like a contact name. It is not used inside other sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get dmNoteToSelfName;
+
   /// SnackBar shown when a user tries to remove a conversation that resolves to a protected Divine Moderation notice. Used on the request-preview decline, the Message Requests bulk sweep, and the inbox long-press remove (#6971, #8347, #8391).
   ///
   /// In en, this message translates to:
@@ -16413,7 +16419,7 @@ abstract class AppLocalizations {
   /// **'Vignette'**
   String get videoEditorEffectVignette;
 
-  /// Name of a video effect imitating a damaged video stream ('datamosh'): in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
+  /// Name of a video effect imitating a damaged video stream: in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect.
   ///
   /// In en, this message translates to:
   /// **'Block Glitch'**
@@ -16514,6 +16520,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Time Warp'**
   String get videoEditorEffectTimeWarp;
+
+  /// Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Datamosh'**
+  String get videoEditorEffectDatamosh;
+
+  /// Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Sort'**
+  String get videoEditorEffectPixelSort;
 
   /// Name of a video effect: the middle of the picture bulges out, as through a fisheye (very wide-angle) lens.
   ///
@@ -16730,6 +16748,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Spin Blur'**
   String get videoEditorEffectSpinBlur;
+
+  /// Name of a video effect: the picture drifts and rolls slightly, as if filmed with a camera held in the hand. Calmer than the Shake effect.
+  ///
+  /// In en, this message translates to:
+  /// **'Handheld Sway'**
+  String get videoEditorEffectHandheldSway;
+
+  /// Name of a video effect: comic-style lines rush in from the edges of the picture towards its centre, as in a manga or comic to show speed or shock.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed Lines'**
+  String get videoEditorEffectSpeedLines;
 
   /// Name of a video effect for heavy music: on each hit a ring of pressure races from the centre to the edges, bending the picture like a lens, while the picture punches in and rattles.
   ///
@@ -17361,16 +17391,16 @@ abstract class AppLocalizations {
   /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
   String get videoEditorEffectsFlashingNotDuplicated;
 
-  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) replaced another Time effect where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
+  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
   /// In en, this message translates to:
-  /// **'One Time effect at a time. Two together would look different once exported, so we swapped out the other one here.'**
+  /// **'One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.'**
   String get videoEditorEffectsTimeReplaced;
 
-  /// Snack bar when the user tries to duplicate a Time video effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced.
+  /// Snack bar when the user tries to duplicate a Time video effect or the Datamosh effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced.
   ///
   /// In en, this message translates to:
-  /// **'One Time effect at a time. Two together would look different once exported.'**
+  /// **'One Time effect or Datamosh at a time. Two together would look different once exported.'**
   String get videoEditorEffectsTimeNotDuplicated;
 
   /// Switch in the video effects editor: the picked effect fires on every beat of the video's music (one zoom, flash or glitch per beat) instead of playing all the time. Keep it short.
@@ -17858,6 +17888,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More emoji'**
   String get videoEditorEffectSettingMoreEmoji;
+
+  /// Label of the slider in the Handheld Sway video effect's settings that sets how far the picture rolls, turning slightly to either side around its middle as a hand-held camera does.
+  ///
+  /// In en, this message translates to:
+  /// **'Roll'**
+  String get videoEditorEffectSettingRoll;
 
   /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
   ///
@@ -20391,6 +20427,48 @@ abstract class AppLocalizations {
   /// **'Lower the selected sound while someone talks'**
   String get videoEditorDuckingSemanticLabel;
 
+  /// Caption of the button in a sound's timeline controls that trims every clip so the video ends where the sound ends, and keeps the video's length locked to it. Highlighted while the clips are locked to the sound; tapping it again unlocks them.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit clips'**
+  String get videoEditorFitClipsLabel;
+
+  /// Accessibility label for the Fit clips button in a sound's timeline controls, while the clips are not locked to that sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit the clips to this sound'**
+  String get videoEditorFitClipsSemanticLabel;
+
+  /// Accessibility label for the highlighted Fit clips button while the clips are locked to the selected sound; tapping it unlocks them and keeps their trims.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock the clips from this sound'**
+  String get videoEditorUnlockClipsSemanticLabel;
+
+  /// Snackbar shown after the clips were trimmed to end with the sound. While locked, lengthening or shortening one clip makes the other clips shorter or longer so the video keeps ending with the sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips fit the sound. Trim one and the others adjust.'**
+  String get videoEditorClipsFitToSound;
+
+  /// Snackbar shown after the user unlocked the clips from the sound. The clips keep their trims.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips unlocked from the sound.'**
+  String get videoEditorClipsUnlockedFromSound;
+
+  /// Snackbar shown when the clips cannot be trimmed short enough to end with the selected sound, because each clip keeps a minimum length.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many clips to fit this sound.'**
+  String get videoEditorClipsCannotFitSound;
+
+  /// Accessibility label for the small lock icon on a sound in the timeline, shown while the clips are locked to that sound's length.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips locked to this sound'**
+  String get videoEditorSoundLockedSemanticLabel;
+
   /// Title of the bottom sheet where a sound can be set to get quieter automatically while a voice-over talks, so the voice can be heard.
   ///
   /// In en, this message translates to:
@@ -21212,6 +21290,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select the audio segment for your video'**
   String get videoEditorAudioSegmentInstruction;
+
+  /// Switch under the waveform of the audio timing screen. While on, dragging the start of the music loop snaps it onto the hits of the song, and dragging its length snaps it to whole beats, so the loop repeats without stumbling.
+  ///
+  /// In en, this message translates to:
+  /// **'Snap to beat'**
+  String get videoEditorAudioSnapToBeat;
+
+  /// How long the chosen music loop is, shown under the 'Snap to beat' switch when the loop is a whole number of beats, for example '3.75 s · 8 beats'. {seconds} is already formatted for the locale with one or two decimals; {count} is how many beats long the loop is, from 1 to about 21.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s · {count, plural, =1{1 beat} other{{count} beats}}'**
+  String videoEditorAudioLoopLengthBeats(String seconds, int count);
+
+  /// Screen-reader label of the handle at the right edge of the selected music on the audio timing screen. Dragging it makes the music loop longer or shorter.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop length'**
+  String get videoEditorAudioLoopLengthSemanticLabel;
 
   /// No description provided for @videoEditorAudioCategoryCommunity.
   ///

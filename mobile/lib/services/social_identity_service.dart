@@ -1,5 +1,5 @@
 // ABOUTME: Gets an ID token from Google or Apple through the native sign-in
-// ABOUTME: sheet, bound to a nonce Keycast checks when it verifies the token.
+// ABOUTME: sheet (Apple's web page on Android), bound to a nonce Keycast checks.
 
 import 'dart:convert';
 import 'dart:math';
@@ -34,7 +34,8 @@ class SocialIdentityToken {
 
 /// Why a provider produced no ID token.
 enum SocialIdentityFailure {
-  /// The person closed the provider's sheet.
+  /// The person closed the provider's sheet or page. On Android, Apple's
+  /// page also reports this when it closes for any other reason.
   cancelled,
 
   /// The provider cannot sign in on this device or build: not configured, or
@@ -74,15 +75,24 @@ abstract interface class GoogleIdTokenSource {
   Future<void> signOut();
 }
 
+/// Apple's web flow, for Android, which has no native Apple sheet.
+///
+/// Apple's page opens for [servicesId] and posts its answer to
+/// [redirectUri], which hands it to the app named in [state].
+typedef AppleWebSignIn = ({String servicesId, Uri redirectUri, String state});
+
 /// The Apple sign-in call this service needs.
 abstract interface class AppleIdTokenSource {
-  /// Shows the Apple sheet and returns the identity token and one-time code.
+  /// Shows the Apple sheet, or Apple's page for [web], and returns the
+  /// identity token and one-time code.
   Future<({String? identityToken, String authorizationCode})> authenticate({
     required String nonce,
+    AppleWebSignIn? web,
   });
 }
 
-/// Gets ID tokens from Google (iOS and Android) and Apple (iOS).
+/// Gets ID tokens from Google (iOS and Android) and Apple (iOS natively,
+/// Android through Apple's web page).
 ///
 /// Google's plugin takes its nonce once, at initialization, so every Google
 /// token in a process carries the same one; Keycast's replay guard keys on
@@ -100,6 +110,9 @@ class SocialIdentityService {
     String googleServerClientId = SocialSignInConfig.googleServerClientId,
     Map<String, String> googleIosClientIds =
         SocialSignInConfig.googleIosClientIds,
+    String appleAndroidServicesId = SocialSignInConfig.appleAndroidServicesId,
+    String appleAndroidRedirectUri = SocialSignInConfig.appleAndroidRedirectUri,
+    Set<String> appleAndroidPackages = SocialSignInConfig.appleAndroidPackages,
   }) : _google = google ?? const _PluginGoogleIdTokenSource(),
        _apple = apple ?? const _PluginAppleIdTokenSource(),
        _readBundleId = readBundleId ?? _readPlatformBundleId,
@@ -107,7 +120,10 @@ class SocialIdentityService {
        _isWeb = isWeb,
        _generateRawNonce = generateRawNonce ?? _secureRawNonce,
        _googleServerClientId = googleServerClientId,
-       _googleIosClientIds = googleIosClientIds;
+       _googleIosClientIds = googleIosClientIds,
+       _appleAndroidServicesId = appleAndroidServicesId,
+       _appleAndroidRedirectUri = Uri.parse(appleAndroidRedirectUri),
+       _appleAndroidPackages = appleAndroidPackages;
 
   final GoogleIdTokenSource _google;
   final AppleIdTokenSource _apple;
@@ -117,11 +133,15 @@ class SocialIdentityService {
   final String Function() _generateRawNonce;
   final String _googleServerClientId;
   final Map<String, String> _googleIosClientIds;
+  final String _appleAndroidServicesId;
+  final Uri _appleAndroidRedirectUri;
+  final Set<String> _appleAndroidPackages;
 
   /// Resolves to the raw nonce bound into every Google token.
   Future<String>? _googleInitialization;
 
-  /// The running iOS bundle once [confirmAvailability] has read it.
+  /// The running iOS bundle or Android package once [confirmAvailability]
+  /// has read it.
   String? _confirmedBundleId;
 
   bool get _isIOS => !_isWeb && _platform == TargetPlatform.iOS;
@@ -130,9 +150,10 @@ class SocialIdentityService {
   /// Whether a sign-in button for [provider] belongs on this device.
   ///
   /// On iOS, Google stays unavailable until [confirmAvailability] has found
-  /// an iOS client for the running bundle.
+  /// an iOS client for the running bundle. On Android, Apple does until it
+  /// has found a package Keycast hands Apple's answer to.
   bool isAvailable(SocialProvider provider) => switch (provider) {
-    SocialProvider.apple => _isIOS,
+    SocialProvider.apple => _isIOS || _isAppleWebPackage,
     SocialProvider.google =>
       _googleServerClientId.isNotEmpty &&
           (_isAndroid ||
@@ -140,18 +161,22 @@ class SocialIdentityService {
                   (_googleIosClientIds[_confirmedBundleId] ?? '').isNotEmpty)),
   };
 
-  /// Reads the running iOS bundle, so [isAvailable] can offer Google only
-  /// where that bundle has its own client. Does nothing elsewhere.
+  bool get _isAppleWebPackage =>
+      _isAndroid && _appleAndroidPackages.contains(_confirmedBundleId);
+
+  /// Reads the running iOS bundle or Android package, so [isAvailable] can
+  /// offer Google on iOS only where the bundle has its own client, and Apple
+  /// on Android only in a package Keycast answers. Does nothing elsewhere.
   Future<void> confirmAvailability() async {
-    if (!_isIOS || _confirmedBundleId != null) return;
+    if (!(_isIOS || _isAndroid) || _confirmedBundleId != null) return;
     try {
       _confirmedBundleId = await _readBundleId();
     } on Exception {
-      // Google stays hidden; the next screen that asks reads it again.
+      // The button stays hidden; the next screen that asks reads it again.
     }
   }
 
-  /// Shows the provider's native sheet and returns its ID token.
+  /// Shows the provider's sign-in sheet or page and returns its ID token.
   ///
   /// Throws a [SocialIdentityException] when no token comes back, including
   /// when the person cancels.
@@ -258,7 +283,17 @@ class SocialIdentityService {
   Future<SocialIdentityToken> _obtainAppleToken() async {
     final rawNonce = _generateRawNonce();
     try {
-      final credential = await _apple.authenticate(nonce: hashNonce(rawNonce));
+      final credential = await _apple.authenticate(
+        nonce: hashNonce(rawNonce),
+        web: _isAndroid
+            ? (
+                servicesId: _appleAndroidServicesId,
+                redirectUri: _appleAndroidRedirectUri,
+                // isAvailable only lets a confirmed package through.
+                state: _confirmedBundleId!,
+              )
+            : null,
+      );
       final identityToken = credential.identityToken;
       if (identityToken == null || identityToken.isEmpty) {
         throw const SocialIdentityException(
@@ -347,10 +382,18 @@ class _PluginAppleIdTokenSource implements AppleIdTokenSource {
   @override
   Future<({String? identityToken, String authorizationCode})> authenticate({
     required String nonce,
+    AppleWebSignIn? web,
   }) async {
     final credential = await SignInWithApple.getAppleIDCredential(
       scopes: [AppleIDAuthorizationScopes.email],
       nonce: nonce,
+      webAuthenticationOptions: web == null
+          ? null
+          : WebAuthenticationOptions(
+              clientId: web.servicesId,
+              redirectUri: web.redirectUri,
+            ),
+      state: web?.state,
     );
     return (
       identityToken: credential.identityToken,

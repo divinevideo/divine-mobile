@@ -196,11 +196,12 @@ class ShareSheetBloc extends Bloc<ShareSheetEvent, ShareSheetState>
     );
 
     try {
-      // Divine does not support a self-addressed conversation (#8351), so
-      // the viewer is never a share target. Both sources can carry them: a
-      // contact list written by another Nostr client can self-follow, and
-      // recents accumulate whoever a share was sent to. Retired moderation
-      // accounts refuse sends, so they cannot be offered as recipients either.
+      // The viewer is not a share target here: the contacts this sheet ranks
+      // are other people, and a video is kept for yourself with a bookmark.
+      // Both sources can carry them: a contact list written by another Nostr
+      // client can self-follow, and recents accumulate whoever a share was
+      // sent to. Retired moderation accounts refuse sends, so they cannot be
+      // offered as recipients either.
       try {
         await _videoSharingService.warmRecents(_currentUserPubkey);
       } on Object catch (error, stackTrace) {
@@ -455,8 +456,8 @@ class ShareSheetBloc extends Bloc<ShareSheetEvent, ShareSheetState>
     Emitter<ShareSheetState> emit,
   ) {
     final recipient = event.recipient;
-    // Find People already leaves these out (#8351, #9711). Refused here too,
-    // so no caller can select one.
+    // Find People already leaves these out (#9711). Refused here too, so no
+    // caller can select one.
     if (!_checkOwner() || state.isSending) return;
     final alreadyPicked = state.attemptedRecipients.any(
       (r) => r.pubkey == recipient.pubkey,

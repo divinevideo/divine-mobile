@@ -482,9 +482,10 @@ class _MessagesContent extends ConsumerWidget {
       return;
     }
 
-    // Read before opening the sheet: the picker needs it to exclude the
-    // viewer from its own candidate list (#8351), and with no signed-in
-    // pubkey there is nobody to message anyway.
+    // Read before opening the sheet: the picker needs it to keep the viewer
+    // out of a group, and with no signed-in pubkey there is nobody to message
+    // anyway. Picking the viewer alone opens their note to self, keyed
+    // `[me, me]` as the repository keys it.
     final currentPubkey = ref.read(authServiceProvider).currentPublicKeyHex;
     if (currentPubkey == null) return;
 
@@ -1250,6 +1251,12 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         // same moderation thread whenever a filter or search drops the pin.
         canRemove: !actionsCubit.isRemovalProtected(conversation),
         isGroup: isGroup,
+        isNoteToSelf:
+            !isGroup &&
+            isDmNoteToSelf(
+              peerPubkeys: [otherPubkey],
+              currentUserPubkey: widget.currentUserPubkey,
+            ),
         isDismissed: conversation.isDismissed,
       );
 

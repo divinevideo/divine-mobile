@@ -6851,6 +6851,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmFormerModerationAccountName => 'మునుపటి మోడరేషన్ ఖాతా';
 
   @override
+  String get dmNoteToSelfName => 'నేను';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'ఈ Divine మోడరేషన్ నోటీసు తీసివేయబడదు.';
 
@@ -10129,6 +10132,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'టైమ్ వార్ప్';
 
   @override
+  String get videoEditorEffectDatamosh => 'డేటామోష్';
+
+  @override
+  String get videoEditorEffectPixelSort => 'పిక్సెల్ సార్ట్';
+
+  @override
   String get videoEditorEffectFisheye => 'ఫిష్‌ఐ';
 
   @override
@@ -10235,6 +10244,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'స్పిన్ బ్లర్';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'హ్యాండ్‌హెల్డ్ స్వే';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'స్పీడ్ లైన్స్';
 
   @override
   String get videoEditorEffectShockwave => 'షాక్‌వేవ్';
@@ -10558,11 +10573,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'ఒకసారి ఒక సమయం ఎఫెక్ట్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
+      'ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'ఒకసారి ఒక సమయం ఎఫెక్ట్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.';
+      'ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.';
 
   @override
   String get videoEditorEffectsOnBeat => 'బీట్‌కు అనుగుణంగా';
@@ -10812,6 +10827,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'మరిన్ని ఎమోజీలు';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'వంపు';
 
   @override
   String get videoEditorEffectSettingStrength => 'తీవ్రత';
@@ -12259,6 +12277,33 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఎవరైనా మాట్లాడుతున్నప్పుడు ఎంచుకున్న సౌండ్‌ను తగ్గించండి';
 
   @override
+  String get videoEditorFitClipsLabel => 'క్లిప్‌లను సరిపోల్చండి';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'క్లిప్‌లను ఈ సౌండ్‌కు సరిపోల్చండి';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'ఈ సౌండ్ నుండి క్లిప్‌లను అన్‌లాక్ చేయండి';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'క్లిప్‌లు సౌండ్‌కు సరిపోయాయి. మీరు ఒకదాన్ని ట్రిమ్ చేస్తే, మిగతావి సర్దుకుంటాయి.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'సౌండ్ నుండి క్లిప్‌లు అన్‌లాక్ అయ్యాయి.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'ఈ సౌండ్‌కు చాలా ఎక్కువ క్లిప్‌లు ఉన్నాయి.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'క్లిప్‌లు ఈ సౌండ్‌కు లాక్ అయ్యాయి';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'గొంతులకు చోటు ఇవ్వండి';
 
   @override
@@ -12724,6 +12769,23 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'మీ వీడియో కోసం ఆడియో విభాగాన్ని ఎంచుకోండి';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'బీట్‌కు జత చేయి';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count బీట్‌లు',
+      one: '1 బీట్',
+    );
+    return '$seconds సె · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'లూప్ పొడవు';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'సంఘం';

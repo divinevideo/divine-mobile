@@ -17,6 +17,7 @@ void main() {
   group('OthersFollowersBloc', () {
     late _MockFollowRepository mockFollowRepository;
     late _MockContentBlocklistRepository mockBlocklistRepository;
+    late ContentBlocklistRepository blocklist;
     const testCurrentUserPubkey =
         'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
 
@@ -34,9 +35,6 @@ void main() {
 
       // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
       when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
     });
 
@@ -94,6 +92,47 @@ void main() {
             isNot(contains(testCurrentUserPubkey)),
           );
           expect(bloc.state.followersPubkeys, [validPubkey('follower1')]);
+        },
+      );
+
+      blocTest<OthersFollowersBloc, OthersFollowersState>(
+        'lists the current user again once a followed target is unblocked',
+        setUp: () async {
+          blocklist = ContentBlocklistRepository();
+          await blocklist.blockUser(validPubkey('target'));
+          await blocklist.unblockUser(validPubkey('target'));
+          when(
+            () => mockFollowRepository.isFollowing(validPubkey('target')),
+          ).thenReturn(true);
+          when(
+            () => mockFollowRepository.watchOthersFollowersCached(
+              any(),
+              forceRefresh: any(named: 'forceRefresh'),
+            ),
+          ).thenAnswer(
+            (_) => Stream<CacheResult<FollowersSnapshot>>.value(
+              CacheResult.live(
+                FollowersSnapshot(
+                  pubkeys: [testCurrentUserPubkey, validPubkey('follower1')],
+                  count: 2,
+                ),
+              ),
+            ),
+          );
+        },
+        build: () => OthersFollowersBloc(
+          followRepository: mockFollowRepository,
+          contentBlocklistRepository: blocklist,
+          currentUserPubkey: testCurrentUserPubkey,
+        ),
+        act: (bloc) =>
+            bloc.add(OthersFollowersListLoadRequested(validPubkey('target'))),
+        verify: (bloc) {
+          expect(bloc.state.isFollowingTarget, isTrue);
+          expect(
+            bloc.state.followersPubkeys,
+            equals([testCurrentUserPubkey, validPubkey('follower1')]),
+          );
         },
       );
 

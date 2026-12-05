@@ -6695,6 +6695,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Dating account ng moderasyon';
 
   @override
+  String get dmNoteToSelfName => 'Ako';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Hindi maaalis ang abisong ito mula sa Divine Moderation.';
 
@@ -9933,6 +9936,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Time Warp';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Pixel Sort';
+
+  @override
   String get videoEditorEffectFisheye => 'Fisheye';
 
   @override
@@ -10039,6 +10048,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Spin Blur';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Handheld Sway';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Speed Lines';
 
   @override
   String get videoEditorEffectShockwave => 'Shockwave';
@@ -10363,11 +10378,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Isang Oras effect lang sa isang pagkakataon. Iba ang magiging itsura ng dalawang magkasabay kapag na-export, kaya pinalitan namin ang isa pa dito.';
+      'Isang Oras effect o Datamosh lang sa isang pagkakataon. Iba ang magiging itsura ng dalawang magkasabay kapag na-export, kaya pinalitan namin ang isa pa dito.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Isang Oras effect lang sa isang pagkakataon. Iba ang magiging itsura ng dalawang magkasabay kapag na-export.';
+      'Isang Oras effect o Datamosh lang sa isang pagkakataon. Iba ang magiging itsura ng dalawang magkasabay kapag na-export.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Sa beat';
@@ -10618,6 +10633,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Higit pang emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Pagkiling';
 
   @override
   String get videoEditorEffectSettingStrength => 'Lakas';
@@ -12053,6 +12071,33 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hinaan ang napiling sound habang may nagsasalita';
 
   @override
+  String get videoEditorFitClipsLabel => 'I-fit ang clips';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'I-fit ang clips sa sound na ito';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'I-unlock ang clips mula sa sound na ito';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Swak na ang clips sa sound. Kapag nag-trim ka ng isa, mag-a-adjust ang iba.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Na-unlock na ang clips mula sa sound.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Sobrang daming clips para sa sound na ito.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Naka-lock ang clips sa sound na ito';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Bigyang-daan ang mga boses';
 
   @override
@@ -12511,6 +12556,23 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Piliin ang audio segment para sa video mo';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'I-snap sa beat';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count na beat',
+      one: '$count beat',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Haba ng loop';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Community';

@@ -12,9 +12,10 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * The Time effects besides the echo trail: each builds the picture from
- * earlier source frames of the same clip as well as the current one, so it
- * only shows where something moves. Mirrors the Swift `TimeVideoEffects`.
+ * The Time effects besides the echo trail, and the datamosh listed with the
+ * glitches: each builds the picture from earlier source frames of the same
+ * clip as well as the current one, so it only shows where something moves.
+ * Mirrors the Swift `TimeVideoEffects`.
  *
  * The earlier frames come as [EchoVideoEffect]'s do: pro_video_editor hands
  * them to the export, and divine_video_player to the editor preview. They lie
@@ -29,6 +30,7 @@ object TimeVideoEffects {
         register(MotionOnlyVideoEffect.ID) { MotionOnlyVideoEffect(it) }
         register(StutterVideoEffect.ID) { StutterVideoEffect(it) }
         register(TimeWarpVideoEffect.ID) { TimeWarpVideoEffect(it) }
+        register(DatamoshVideoEffect.ID) { DatamoshVideoEffect(it) }
     }
 
     private fun <T> register(id: String, factory: (Map<String, Any?>) -> T)

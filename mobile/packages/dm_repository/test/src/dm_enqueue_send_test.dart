@@ -182,20 +182,21 @@ void main() {
       },
     );
 
-    test('refuses a self-addressed send and enqueues nothing', () async {
+    test('parks a note to self in the thread keyed `[me, me]`', () async {
+      stubBuildRumor(fakeRumor(_rumorId));
+
       final result = await repository.enqueueSend(
         recipientPubkey: _owner,
         content: 'to myself',
       );
 
-      expect(result.refused, isTrue);
-      expect(result.accepted, isFalse);
-      verifyNever(
-        () => messageService.buildRumor(
-          recipientPubkey: any(named: 'recipientPubkey'),
-          content: any(named: 'content'),
-          additionalTags: any(named: 'additionalTags'),
-        ),
+      expect(result.accepted, isTrue);
+      final row = await outgoingDao.getById(_rumorId);
+      expect(row, isNotNull);
+      expect(row!.recipientPubkey, equals(_owner));
+      expect(
+        row.conversationId,
+        equals(DmRepository.computeConversationId([_owner, _owner])),
       );
     });
 

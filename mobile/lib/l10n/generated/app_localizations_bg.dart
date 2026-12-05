@@ -6717,6 +6717,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Бивш акаунт за модерация';
 
   @override
+  String get dmNoteToSelfName => 'Аз';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Това известие от Divine Moderation не може да бъде премахнато.';
 
@@ -9953,6 +9956,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Изкривено време';
 
   @override
+  String get videoEditorEffectDatamosh => 'Датамош';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Сортиране на пиксели';
+
+  @override
   String get videoEditorEffectFisheye => 'Рибешко око';
 
   @override
@@ -10059,6 +10068,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Ротационно размазване';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Люлеене на ръчна камера';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Линии на скоростта';
 
   @override
   String get videoEditorEffectShockwave => 'Ударна вълна';
@@ -10383,11 +10398,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Само един ефект от „Време“ наведнъж. Два заедно биха изглеждали различно след експортиране, затова тук заменихме другия.';
+      'Само един ефект от „Време“ или „Датамош“ наведнъж. Два заедно биха изглеждали различно след експортиране, затова тук заменихме другия.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Само един ефект от „Време“ наведнъж. Два заедно биха изглеждали различно след експортиране.';
+      'Само един ефект от „Време“ или „Датамош“ наведнъж. Два заедно биха изглеждали различно след експортиране.';
 
   @override
   String get videoEditorEffectsOnBeat => 'В ритъм';
@@ -10638,6 +10653,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Още емоджи';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Наклон';
 
   @override
   String get videoEditorEffectSettingStrength => 'Сила';
@@ -12065,6 +12083,33 @@ class AppLocalizationsBg extends AppLocalizations {
       'Приглуши избрания звук, докато някой говори';
 
   @override
+  String get videoEditorFitClipsLabel => 'Напасни клиповете';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Напасни клиповете към този звук';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Откачи клиповете от този звук';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Клиповете съвпадат със звука. Ако изрежеш един, останалите се нагласят.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Клиповете са откачени от звука.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Твърде много клипове за този звук.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Клиповете са заключени към този звук';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Място за гласовете';
 
   @override
@@ -12529,6 +12574,23 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Избери аудио сегмента за видеото си';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Подравняване по ритъма';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count удара',
+      one: '1 удар',
+    );
+    return '$seconds с · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Дължина на цикъла';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Общност';

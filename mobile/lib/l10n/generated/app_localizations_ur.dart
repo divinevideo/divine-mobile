@@ -6661,6 +6661,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmFormerModerationAccountName => 'سابقہ ماڈریشن اکاؤنٹ';
 
   @override
+  String get dmNoteToSelfName => 'میں';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Divine Moderation کا یہ نوٹس ہٹایا نہیں جا سکتا۔';
 
@@ -9864,6 +9867,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'وقت کا خم';
 
   @override
+  String get videoEditorEffectDatamosh => 'ڈیٹاموش';
+
+  @override
+  String get videoEditorEffectPixelSort => 'پکسل ترتیب';
+
+  @override
   String get videoEditorEffectFisheye => 'فش آئی';
 
   @override
@@ -9970,6 +9979,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'اسپن بلر';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'ہینڈہیلڈ کیمرا';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'رفتار کی لکیریں';
 
   @override
   String get videoEditorEffectShockwave => 'جھٹکے کی لہر';
@@ -10294,11 +10309,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'ایک وقت میں صرف ایک وقت والا ایفیکٹ۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
+      'ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'ایک وقت میں صرف ایک وقت والا ایفیکٹ۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے۔';
+      'ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے۔';
 
   @override
   String get videoEditorEffectsOnBeat => 'بیٹ کے ساتھ';
@@ -10549,6 +10564,9 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'مزید ایموجی';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'جھکاؤ';
 
   @override
   String get videoEditorEffectSettingStrength => 'شدت';
@@ -11967,6 +11985,32 @@ class AppLocalizationsUr extends AppLocalizations {
       'جب کوئی بولے تو منتخب آواز کم کریں';
 
   @override
+  String get videoEditorFitClipsLabel => 'کلپس فٹ کریں';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'کلپس کو اس آواز کے مطابق کریں';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'کلپس کو اس آواز سے الگ کریں';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'کلپس آواز کے مطابق ہو گئے۔ ایک کو ٹرم کریں تو باقی خود ایڈجسٹ ہو جائیں گے۔';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'کلپس آواز سے الگ ہو گئے۔';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'اس آواز کے لیے بہت زیادہ کلپس ہیں۔';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'کلپس اس آواز سے جڑے ہوئے ہیں';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'آوازوں کے لیے جگہ';
 
   @override
@@ -12423,6 +12467,23 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'اپنی ویڈیو کے لیے آڈیو حصہ منتخب کریں';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'بیٹ کے ساتھ جوڑیں';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count بیٹس',
+      one: '1 بیٹ',
+    );
+    return '$seconds سیکنڈ · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'لوپ کی لمبائی';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'کمیونٹی';

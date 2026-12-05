@@ -6753,6 +6753,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Ancien compte de modération';
 
   @override
+  String get dmNoteToSelfName => 'Moi';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Cet avis de Divine Moderation ne peut pas être supprimé.';
 
@@ -10019,6 +10022,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsion temporelle';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Tri de pixels';
+
+  @override
   String get videoEditorEffectFisheye => 'Fish-eye';
 
   @override
@@ -10125,6 +10134,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Flou de rotation';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Caméra à l\'épaule';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Lignes de vitesse';
 
   @override
   String get videoEditorEffectShockwave => 'Onde de choc';
@@ -10451,11 +10466,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Un seul effet Temps à la fois. Deux ensemble auraient un autre rendu une fois exportés, alors on a remplacé l\'autre ici.';
+      'Un seul effet Temps ou Datamosh à la fois. Deux ensemble auraient un autre rendu une fois exportés, alors on a remplacé l\'autre ici.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Un seul effet Temps à la fois. Deux ensemble auraient un autre rendu une fois exportés.';
+      'Un seul effet Temps ou Datamosh à la fois. Deux ensemble auraient un autre rendu une fois exportés.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Sur le rythme';
@@ -10706,6 +10721,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Plus d\'emojis';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Inclinaison';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensité';
@@ -12149,6 +12167,29 @@ class AppLocalizationsFr extends AppLocalizations {
       'Baisser le son sélectionné quand quelqu\'un parle';
 
   @override
+  String get videoEditorFitClipsLabel => 'Ajuster les clips';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Ajuster les clips à ce son';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Détacher les clips de ce son';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Les clips sont calés sur le son. Si tu en ajustes un, les autres s\'adaptent.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Clips détachés du son.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Trop de clips pour ce son.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'Clips liés à ce son';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Place aux voix';
 
   @override
@@ -12610,6 +12651,24 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Sélectionne le segment audio de ta vidéo';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Caler sur le rythme';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count temps',
+      many: '$count temps',
+      one: '$count temps',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Durée de la boucle';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Communauté';

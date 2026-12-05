@@ -6298,6 +6298,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmFormerModerationAccountName => '以前のモデレーションアカウント';
 
   @override
+  String get dmNoteToSelfName => '自分';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'このDivine Moderationのお知らせは削除できません。';
 
@@ -9386,6 +9389,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'タイムワープ';
 
   @override
+  String get videoEditorEffectDatamosh => 'データモッシュ';
+
+  @override
+  String get videoEditorEffectPixelSort => 'ピクセルソート';
+
+  @override
   String get videoEditorEffectFisheye => '魚眼';
 
   @override
@@ -9492,6 +9501,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'スピンブラー';
+
+  @override
+  String get videoEditorEffectHandheldSway => '手持ちカメラ風';
+
+  @override
+  String get videoEditorEffectSpeedLines => '集中線';
 
   @override
   String get videoEditorEffectShockwave => '衝撃波';
@@ -9814,11 +9829,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      '時間エフェクトは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わるので、ここではもう一方を置き換えました。';
+      '時間エフェクトとデータモッシュは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わるので、ここではもう一方を置き換えました。';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      '時間エフェクトは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わります。';
+      '時間エフェクトとデータモッシュは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わります。';
 
   @override
   String get videoEditorEffectsOnBeat => 'ビートに合わせる';
@@ -10066,6 +10081,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'その他の絵文字';
+
+  @override
+  String get videoEditorEffectSettingRoll => '傾き';
 
   @override
   String get videoEditorEffectSettingStrength => '強さ';
@@ -11416,6 +11434,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => '話している間、選択したサウンドの音量を下げる';
 
   @override
+  String get videoEditorFitClipsLabel => 'クリップを合わせる';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'クリップをこのサウンドに合わせる';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel => 'クリップとこのサウンドの連動を解除';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'クリップをサウンドに合わせました。1つをトリミングすると、ほかのクリップが調整されます。';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'クリップとサウンドの連動を解除しました。';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'このサウンドに合わせるにはクリップが多すぎます。';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'クリップはこのサウンドに連動しています';
+
+  @override
   String get videoEditorDuckingSheetTitle => '声を聞きやすく';
 
   @override
@@ -11852,6 +11892,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorAudioSegmentInstruction => '動画に使うオーディオ範囲を選択';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'ビートにスナップ';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count拍',
+    );
+    return '$seconds秒 · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'ループの長さ';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'コミュニティ';

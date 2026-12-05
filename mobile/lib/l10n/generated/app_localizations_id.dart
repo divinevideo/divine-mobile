@@ -6576,6 +6576,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Akun moderasi sebelumnya';
 
   @override
+  String get dmNoteToSelfName => 'Saya';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Pemberitahuan Divine Moderation ini tidak dapat dihapus.';
 
@@ -9769,6 +9772,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsi Waktu';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sortir Piksel';
+
+  @override
   String get videoEditorEffectFisheye => 'Mata Ikan';
 
   @override
@@ -9875,6 +9884,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Blur Putar';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Goyang Kamera Genggam';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Garis Kecepatan';
 
   @override
   String get videoEditorEffectShockwave => 'Gelombang Kejut';
@@ -10198,11 +10213,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Satu efek Waktu dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor, jadi kami mengganti efek lainnya di sini.';
+      'Satu efek Waktu atau Datamosh dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor, jadi kami mengganti efek lainnya di sini.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Satu efek Waktu dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor.';
+      'Satu efek Waktu atau Datamosh dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Sesuai ketukan';
@@ -10452,6 +10467,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Emoji lainnya';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Kemiringan';
 
   @override
   String get videoEditorEffectSettingStrength => 'Kekuatan';
@@ -11871,6 +11889,32 @@ class AppLocalizationsId extends AppLocalizations {
       'Kecilkan suara yang dipilih saat ada yang bicara';
 
   @override
+  String get videoEditorFitClipsLabel => 'Sesuaikan klip';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Sesuaikan klip dengan suara ini';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Lepaskan klip dari suara ini';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klip sudah pas dengan suara. Kalau kamu memangkas satu, yang lain ikut menyesuaikan.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Klip dilepas dari suara.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Terlalu banyak klip untuk suara ini.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klip terkunci ke suara ini';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Beri ruang untuk suara';
 
   @override
@@ -12324,6 +12368,22 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Pilih segmen audio untuk videomu';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Pas ke ketukan';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ketukan',
+    );
+    return '$seconds dtk · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Panjang loop';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Komunitas';

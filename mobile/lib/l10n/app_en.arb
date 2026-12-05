@@ -4808,6 +4808,10 @@
   "@dmFormerModerationAccountName": {
     "description": "Neutral name shown in place of the official \"Divine Moderation\" name for a retired moderation key whose official branding is withdrawn because someone could still sign as it (archived or compromised custody, #9963). Deliberately does not say Divine: do not translate it toward the Divine Moderation account name in `inboxSupportRowTitle`. It is shown on one line and cut at the end when it is too long. Where the language allows, put the word for \"former\" early: if the cut removes it, what is left reads as the moderation account itself. It stands in for a person's name, so it also appears inside strings that take a name, such as \"Block {name}?\" and \"{name} and 2 others\"."
   },
+  "dmNoteToSelfName": "Me",
+  "@dmNoteToSelfName": {
+    "description": "Name shown instead of the viewer's own name for their note to self, the conversation in which they message themselves (to carry drafts and clips between their own devices). Shown as the title of that conversation in the inbox list and in the conversation header, and on the viewer's own row in the new message picker. First person, as the viewer would name themselves: one short word, like a contact name. It is not used inside other sentences."
+  },
   "messageRequestModerationNoticeCannotBeRemoved": "This Divine Moderation notice can't be removed.",
   "@messageRequestModerationNoticeCannotBeRemoved": {
     "description": "SnackBar shown when a user tries to remove a conversation that resolves to a protected Divine Moderation notice. Used on the request-preview decline, the Message Requests bulk sweep, and the inbox long-press remove (#6971, #8347, #8391)."
@@ -7444,7 +7448,7 @@
   },
   "videoEditorEffectBlockGlitch": "Block Glitch",
   "@videoEditorEffectBlockGlitch": {
-    "description": "Name of a video effect imitating a damaged video stream ('datamosh'): in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect."
+    "description": "Name of a video effect imitating a damaged video stream: in short bursts the picture breaks into coarse square blocks, slices slip sideways and the colors split apart. Keep it short; 'glitch' is usually kept as is, like the Glitch effect."
   },
   "videoEditorEffectFilmGrain": "Film Grain",
   "@videoEditorEffectFilmGrain": {
@@ -7509,6 +7513,14 @@
   "videoEditorEffectTimeWarp": "Time Warp",
   "@videoEditorEffectTimeWarp": {
     "description": "Name of a video effect: each band of the picture, from top to bottom, comes from a slightly earlier moment, so moving people bend and stretch."
+  },
+  "videoEditorEffectDatamosh": "Datamosh",
+  "@videoEditorEffectDatamosh": {
+    "description": "Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch."
+  },
+  "videoEditorEffectPixelSort": "Pixel Sort",
+  "@videoEditorEffectPixelSort": {
+    "description": "Name of a video effect ('pixel sorting', a glitch-art technique): the bright pixels of each column or row are sorted by brightness, so they run into long streaks from dark to bright. Keep it short."
   },
   "videoEditorEffectFisheye": "Fisheye",
   "@videoEditorEffectFisheye": {
@@ -7653,6 +7665,14 @@
   "videoEditorEffectSpinBlur": "Spin Blur",
   "@videoEditorEffectSpinBlur": {
     "description": "Name of a video effect: the picture streaks around its centre, as if the camera turned during the shot."
+  },
+  "videoEditorEffectHandheldSway": "Handheld Sway",
+  "@videoEditorEffectHandheldSway": {
+    "description": "Name of a video effect: the picture drifts and rolls slightly, as if filmed with a camera held in the hand. Calmer than the Shake effect."
+  },
+  "videoEditorEffectSpeedLines": "Speed Lines",
+  "@videoEditorEffectSpeedLines": {
+    "description": "Name of a video effect: comic-style lines rush in from the edges of the picture towards its centre, as in a manga or comic to show speed or shock."
   },
   "videoEditorEffectShockwave": "Shockwave",
   "@videoEditorEffectShockwave": {
@@ -8082,13 +8102,13 @@
   "@videoEditorEffectsFlashingNotDuplicated": {
     "description": "Snack bar when the user tries to duplicate a flashing video effect (strobe, negative flash): the copy would flash on top of the original, so it is not duplicated. Same reason as videoEditorEffectsFlashingReplaced."
   },
-  "videoEditorEffectsTimeReplaced": "One Time effect at a time. Two together would look different once exported, so we swapped out the other one here.",
+  "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
-    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) replaced another Time effect where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
+    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
   },
-  "videoEditorEffectsTimeNotDuplicated": "One Time effect at a time. Two together would look different once exported.",
+  "videoEditorEffectsTimeNotDuplicated": "One Time effect or Datamosh at a time. Two together would look different once exported.",
   "@videoEditorEffectsTimeNotDuplicated": {
-    "description": "Snack bar when the user tries to duplicate a Time video effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced."
+    "description": "Snack bar when the user tries to duplicate a Time video effect or the Datamosh effect: the copy would play on top of the original, so it is not duplicated. Same reason as videoEditorEffectsTimeReplaced."
   },
   "videoEditorEffectsOnBeat": "On the beat",
   "@videoEditorEffectsOnBeat": {
@@ -8425,6 +8445,10 @@
   "videoEditorEffectSettingMoreEmoji": "More emoji",
   "@videoEditorEffectSettingMoreEmoji": {
     "description": "Accessibility label of the button at the end of the Emoji rain settings' row of emoji: opens the full emoji picker to pick any other emoji."
+  },
+  "videoEditorEffectSettingRoll": "Roll",
+  "@videoEditorEffectSettingRoll": {
+    "description": "Label of the slider in the Handheld Sway video effect's settings that sets how far the picture rolls, turning slightly to either side around its middle as a hand-held camera does."
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {
@@ -9633,6 +9657,34 @@
   "@videoEditorDuckingSemanticLabel": {
     "description": "Accessibility label for the Ducking button in the sound's timeline controls."
   },
+  "videoEditorFitClipsLabel": "Fit clips",
+  "@videoEditorFitClipsLabel": {
+    "description": "Caption of the button in a sound's timeline controls that trims every clip so the video ends where the sound ends, and keeps the video's length locked to it. Highlighted while the clips are locked to the sound; tapping it again unlocks them."
+  },
+  "videoEditorFitClipsSemanticLabel": "Fit the clips to this sound",
+  "@videoEditorFitClipsSemanticLabel": {
+    "description": "Accessibility label for the Fit clips button in a sound's timeline controls, while the clips are not locked to that sound."
+  },
+  "videoEditorUnlockClipsSemanticLabel": "Unlock the clips from this sound",
+  "@videoEditorUnlockClipsSemanticLabel": {
+    "description": "Accessibility label for the highlighted Fit clips button while the clips are locked to the selected sound; tapping it unlocks them and keeps their trims."
+  },
+  "videoEditorClipsFitToSound": "Clips fit the sound. Trim one and the others adjust.",
+  "@videoEditorClipsFitToSound": {
+    "description": "Snackbar shown after the clips were trimmed to end with the sound. While locked, lengthening or shortening one clip makes the other clips shorter or longer so the video keeps ending with the sound."
+  },
+  "videoEditorClipsUnlockedFromSound": "Clips unlocked from the sound.",
+  "@videoEditorClipsUnlockedFromSound": {
+    "description": "Snackbar shown after the user unlocked the clips from the sound. The clips keep their trims."
+  },
+  "videoEditorClipsCannotFitSound": "Too many clips to fit this sound.",
+  "@videoEditorClipsCannotFitSound": {
+    "description": "Snackbar shown when the clips cannot be trimmed short enough to end with the selected sound, because each clip keeps a minimum length."
+  },
+  "videoEditorSoundLockedSemanticLabel": "Clips locked to this sound",
+  "@videoEditorSoundLockedSemanticLabel": {
+    "description": "Accessibility label for the small lock icon on a sound in the timeline, shown while the clips are locked to that sound's length."
+  },
   "videoEditorDuckingSheetTitle": "Make room for voices",
   "@videoEditorDuckingSheetTitle": {
     "description": "Title of the bottom sheet where a sound can be set to get quieter automatically while a voice-over talks, so the voice can be heard."
@@ -10208,6 +10260,26 @@
   "videoEditorAudioNoSoundsAvailableSubtitle": "Sounds will appear here when creators share audio",
   "videoEditorAudioFailedToLoadTitle": "Failed to load sounds",
   "videoEditorAudioSegmentInstruction": "Select the audio segment for your video",
+  "videoEditorAudioSnapToBeat": "Snap to beat",
+  "@videoEditorAudioSnapToBeat": {
+    "description": "Switch under the waveform of the audio timing screen. While on, dragging the start of the music loop snaps it onto the hits of the song, and dragging its length snaps it to whole beats, so the loop repeats without stumbling."
+  },
+  "videoEditorAudioLoopLengthBeats": "{seconds} s · {count, plural, =1{1 beat} other{{count} beats}}",
+  "@videoEditorAudioLoopLengthBeats": {
+    "description": "How long the chosen music loop is, shown under the 'Snap to beat' switch when the loop is a whole number of beats, for example '3.75 s · 8 beats'. {seconds} is already formatted for the locale with one or two decimals; {count} is how many beats long the loop is, from 1 to about 21.",
+    "placeholders": {
+      "seconds": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "videoEditorAudioLoopLengthSemanticLabel": "Loop length",
+  "@videoEditorAudioLoopLengthSemanticLabel": {
+    "description": "Screen-reader label of the handle at the right edge of the selected music on the audio timing screen. Dragging it makes the music loop longer or shorter."
+  },
   "videoEditorAudioCategoryCommunity": "Community",
   "videoEditorAudioCategoryMySounds": "My Sounds",
   "videoEditorAudioCategorySongs": "Songs",

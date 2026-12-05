@@ -6655,6 +6655,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmFormerModerationAccountName => 'حساب إشراف سابق';
 
   @override
+  String get dmNoteToSelfName => 'أنا';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'لا يمكن إزالة إشعار Divine Moderation هذا.';
 
@@ -9884,6 +9887,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'التواء الزمن';
 
   @override
+  String get videoEditorEffectDatamosh => 'داتاموش';
+
+  @override
+  String get videoEditorEffectPixelSort => 'فرز البكسلات';
+
+  @override
   String get videoEditorEffectFisheye => 'عين السمكة';
 
   @override
@@ -9990,6 +9999,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'تمويه الدوران';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'تمايل الكاميرا اليدوية';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'خطوط السرعة';
 
   @override
   String get videoEditorEffectShockwave => 'موجة صدمية';
@@ -10314,11 +10329,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'تأثير زمني واحد في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير، لذلك استبدلنا التأثير الآخر هنا.';
+      'تأثير زمني واحد أو داتاموش في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير، لذلك استبدلنا التأثير الآخر هنا.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'تأثير زمني واحد في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير.';
+      'تأثير زمني واحد أو داتاموش في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير.';
 
   @override
   String get videoEditorEffectsOnBeat => 'على الإيقاع';
@@ -10569,6 +10584,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'المزيد من الإيموجي';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'الميلان';
 
   @override
   String get videoEditorEffectSettingStrength => 'القوة';
@@ -11974,6 +11992,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorDuckingSemanticLabel => 'خفض الصوت المحدد أثناء الكلام';
 
   @override
+  String get videoEditorFitClipsLabel => 'ملاءمة المقاطع';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'ملاءمة المقاطع مع هذا الصوت';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'فك ربط المقاطع عن هذا الصوت';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'تتوافق المقاطع مع الصوت الآن. عند قص أحدها تتكيف البقية.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'تم فك ربط المقاطع عن الصوت.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'المقاطع كثيرة جدًا على هذا الصوت.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'المقاطع مرتبطة بهذا الصوت';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'إفساح المجال للأصوات';
 
   @override
@@ -12426,6 +12468,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorAudioSegmentInstruction => 'حدّد مقطع الصوت لفيديوك';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'المحاذاة مع الإيقاع';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نبضة',
+      many: '$count نبضة',
+      few: '$count نبضات',
+      two: 'نبضتان',
+      one: 'نبضة واحدة',
+      zero: 'بلا نبضات',
+    );
+    return '$seconds ث · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'طول الحلقة';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'المجتمع';

@@ -6832,6 +6832,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Poprzednie konto moderacji';
 
   @override
+  String get dmNoteToSelfName => 'Ja';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Tego powiadomienia od Divine Moderation nie można usunąć.';
 
@@ -10091,6 +10094,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zakrzywienie czasu';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sortowanie pikseli';
+
+  @override
   String get videoEditorEffectFisheye => 'Rybie oko';
 
   @override
@@ -10197,6 +10206,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Rozmycie obrotowe';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Kamera z ręki';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Linie szybkości';
 
   @override
   String get videoEditorEffectShockwave => 'Fala uderzeniowa';
@@ -10521,11 +10536,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Tylko jeden efekt z grupy Czas naraz. Dwa razem wyglądałyby inaczej po eksporcie, więc zastąpiliśmy tutaj ten drugi.';
+      'Tylko jeden efekt z grupy Czas lub Datamosh naraz. Dwa razem wyglądałyby inaczej po eksporcie, więc zastąpiliśmy tutaj ten drugi.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Tylko jeden efekt z grupy Czas naraz. Dwa razem wyglądałyby inaczej po eksporcie.';
+      'Tylko jeden efekt z grupy Czas lub Datamosh naraz. Dwa razem wyglądałyby inaczej po eksporcie.';
 
   @override
   String get videoEditorEffectsOnBeat => 'W rytm';
@@ -10776,6 +10791,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Więcej emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Przechył';
 
   @override
   String get videoEditorEffectSettingStrength => 'Siła';
@@ -12201,6 +12219,31 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ścisz wybrany dźwięk, gdy ktoś mówi';
 
   @override
+  String get videoEditorFitClipsLabel => 'Dopasuj klipy';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Dopasuj klipy do tego dźwięku';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Odepnij klipy od tego dźwięku';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klipy pasują do dźwięku. Gdy przytniesz jeden, pozostałe się dopasują.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound => 'Klipy odpięte od dźwięku.';
+
+  @override
+  String get videoEditorClipsCannotFitSound => 'Za dużo klipów na ten dźwięk.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Klipy przypięte do tego dźwięku';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Miejsce dla głosu';
 
   @override
@@ -12659,6 +12702,25 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Wybierz fragment audio dla swojego filmu';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Przyciągaj do rytmu';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count uderzenia',
+      many: '$count uderzeń',
+      few: '$count uderzenia',
+      one: '1 uderzenie',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Długość pętli';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Społeczność';

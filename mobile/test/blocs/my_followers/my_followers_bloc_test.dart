@@ -40,9 +40,6 @@ void main() {
 
       // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
-      when(
-        () => mockBlocklistRepository.isFollowSevered(any()),
-      ).thenReturn(false);
     });
 
     MyFollowersBloc createBloc() => MyFollowersBloc(

@@ -11,6 +11,7 @@ class AppDelegate: FlutterAppDelegate {
     // The source is shared with the iOS runner.
     EchoVideoEffect.register()
     TimeVideoEffects.register()
+    PixelSortVideoEffect.register()
     FisheyeVideoEffect.register()
     DropsVideoEffect.register()
     LightLeakVideoEffect.register()
@@ -33,8 +34,10 @@ class AppDelegate: FlutterAppDelegate {
     TunnelVideoEffect.register()
     HeatHazeVideoEffect.register()
     ShatteredGlassVideoEffect.register()
+    HandheldSwayVideoEffect.register()
     ZoomBlurVideoEffect.register()
     SpinBlurVideoEffect.register()
+    SpeedLinesVideoEffect.register()
     BassHitVideoEffect.register()
     BlastVideoEffect.register()
     ComicVideoEffect.register()

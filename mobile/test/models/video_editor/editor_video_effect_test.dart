@@ -313,13 +313,15 @@ void main() {
       }
     });
 
-    test('groups the flashing effects and the Time effects, and no other', () {
+    test('groups the flashing effects, and the Time effects with the '
+        'datamosh, and no other', () {
       for (final type in EditorEffectType.values) {
         expect(
           type.exclusiveGroup,
           type.isFlashing
               ? EditorEffectExclusiveGroup.flashing
-              : type.category == EditorEffectCategory.time
+              : type.category == EditorEffectCategory.time ||
+                    type == EditorEffectType.datamosh
               ? EditorEffectExclusiveGroup.earlierFrames
               : isNull,
           reason: type.name,
@@ -1354,9 +1356,9 @@ void main() {
         });
 
         test(
-          'keeps the beats of disco, laser, the fireworks and shattered glass '
-          'a third of a second apart, and hits every beat with the zoom blur '
-          'and the bass hits',
+          'keeps the beats of disco, laser, the fireworks, shattered glass and '
+          'the speed lines a third of a second apart, and hits every beat '
+          'with the zoom blur and the bass hits',
           () {
             final beats = [ms(1150), ms(1000), ms(1300), ms(1450), ms(1650)];
             CustomVideoEffect onBeat(EditorEffectType type) =>
@@ -1372,6 +1374,7 @@ void main() {
               EditorEffectType.laser,
               EditorEffectType.fireworks,
               EditorEffectType.shatteredGlass,
+              EditorEffectType.speedLines,
             ]) {
               expect(
                 customVideoEffectRenderParams(
@@ -2152,6 +2155,18 @@ void main() {
         );
       });
 
+      test('runs the datamosh with the Time effects, ahead of the other '
+          'effects', () {
+        expect(
+          customVideoEffectsInRenderOrder([
+            effect(pixelSortVideoEffectId),
+            effect(snowVideoEffectId),
+            effect(datamoshVideoEffectId),
+          ]).map((effect) => effect.id),
+          [datamoshVideoEffectId, pixelSortVideoEffectId, snowVideoEffectId],
+        );
+      });
+
       test('leaves a list already in that order as it is', () {
         final effects = [
           effect(timeWarpVideoEffectId),
@@ -2329,7 +2344,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(101));
+      expect(custom, hasLength(105));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2343,13 +2358,14 @@ void main() {
       }
     });
 
-    test('only the zoom blur, the spin blur, the shockwave, the subwoofer, the '
-        'blasts, the time split, the stutter, the tunnels, shattered glass, '
-        'disco, laser, lightning, the police lights and the fireworks of the '
-        'custom effects '
+    test('only the zoom blur, the spin blur, the speed lines, the shockwave, '
+        'the subwoofer, the blasts, the time split, the stutter, the tunnels, '
+        'shattered glass, disco, laser, lightning, the police lights and the '
+        'fireworks of the custom effects '
         'fire on the beat', () {
       for (final type in [
         EditorEffectType.zoomBlur,
+        EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
         EditorEffectType.plasma,
@@ -2384,6 +2400,7 @@ void main() {
         EditorEffectType.drops,
         EditorEffectType.pinch,
         EditorEffectType.heatHaze,
+        EditorEffectType.handheldSway,
         EditorEffectType.lightLeak,
         EditorEffectType.lensFlare,
         EditorEffectType.confetti,
@@ -2437,13 +2454,15 @@ void main() {
       );
     });
 
-    test('counts lightning as flashing, but not disco, laser or shattered '
-        'glass', () {
+    test('counts lightning as flashing, but not disco, laser, shattered '
+        'glass or the speed lines', () {
       expect(EditorEffectType.lightning.isFlashing, isTrue);
       expect(EditorEffectType.disco.isFlashing, isFalse);
       expect(EditorEffectType.laser.isFlashing, isFalse);
       expect(EditorEffectType.shatteredGlass.isFlashing, isFalse);
       expect(EditorEffectType.shatteredGlass.exclusiveGroup, isNull);
+      expect(EditorEffectType.speedLines.isFlashing, isFalse);
+      expect(EditorEffectType.speedLines.exclusiveGroup, isNull);
     });
 
     test('counts the police lights as flashing, in the flashing group, but '
@@ -2501,7 +2520,7 @@ void main() {
     });
 
     test('lists the echo and the other effects built on earlier frames '
-        'under time, and only those read earlier frames', () {
+        'under time, and only those and the datamosh read earlier frames', () {
       expect(EditorEffectCategory.time.types, [
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
@@ -2515,7 +2534,7 @@ void main() {
           for (final type in EditorEffectType.values)
             if (type.readsEarlierFrames) type,
         ],
-        EditorEffectCategory.time.types,
+        [...EditorEffectCategory.time.types, EditorEffectType.datamosh],
       );
       expect(
         EditorEffectCategory.values.indexOf(EditorEffectCategory.time),
@@ -2523,13 +2542,29 @@ void main() {
       );
     });
 
-    test('lists the zoom blur, the spin blur, the bass hits and the blasts '
-        'under motion, after the shake and the zoom pulse', () {
+    test('lists the datamosh and the pixel sort under glitch, after the '
+        'built-in glitches', () {
+      expect(EditorEffectCategory.glitch.types, [
+        const EditorEffectType.builtIn(VideoEffectType.glitch),
+        const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
+        const EditorEffectType.builtIn(VideoEffectType.pixelate),
+        const EditorEffectType.builtIn(VideoEffectType.pixelPulse),
+        const EditorEffectType.builtIn(VideoEffectType.blockGlitch),
+        EditorEffectType.datamosh,
+        EditorEffectType.pixelSort,
+      ]);
+    });
+
+    test('lists the handheld sway, the zoom blur, the spin blur, the speed '
+        'lines, the bass hits and the blasts under motion, after the shake '
+        'and the zoom pulse', () {
       expect(EditorEffectCategory.motion.types, [
         const EditorEffectType.builtIn(VideoEffectType.shake),
         const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+        EditorEffectType.handheldSway,
         EditorEffectType.zoomBlur,
         EditorEffectType.spinBlur,
+        EditorEffectType.speedLines,
         EditorEffectType.shockwave,
         EditorEffectType.subwoofer,
         EditorEffectType.plasma,
@@ -3144,6 +3179,97 @@ void main() {
       startTime: start,
       endTime: end,
     );
+
+    group('loopingEffectWindowUs', () {
+      CustomVideoEffect looping(
+        EditorEffectType type, {
+        Duration? end = const Duration(seconds: 4),
+        bool onBeat = false,
+        int fadeOutMs = 0,
+      }) => CustomVideoEffect(
+        id: type.customId!,
+        params: {
+          EditorVideoEffect.intensityParam: 0.7,
+          if (onBeat) EditorVideoEffect.onBeatParam: true,
+          if (fadeOutMs > 0) EditorVideoEffect.fadeOutParam: fadeOutMs * 1000,
+        },
+        startTime: const Duration(seconds: 1),
+        endTime: end,
+      );
+
+      test('hands the handheld sway and the speed lines how long their '
+          'window lasts, which they repeat over', () {
+        for (final type in [
+          EditorEffectType.handheldSway,
+          EditorEffectType.speedLines,
+        ]) {
+          expect(
+            customVideoEffectRenderParams(looping(type), plain, const []),
+            {
+              EditorVideoEffect.intensityParam: 0.7,
+              EditorVideoEffect.durationParam: 3000000,
+            },
+            reason: type.name,
+          );
+        }
+      });
+
+      test('ends a window without an end where the video loops, so one '
+          'over the whole video loops without a jump', () {
+        final sway = looping(EditorEffectType.handheldSway, end: null);
+
+        expect(loopingEffectWindowUs(sway, plain), 5000000);
+        expect(
+          customVideoEffectRenderParams(
+            sway,
+            plain,
+            const [],
+          )?[EditorVideoEffect.durationParam],
+          5000000,
+        );
+      });
+
+      test('counts on the player when one maps the timeline', () {
+        expect(
+          customVideoEffectRenderParams(
+            looping(EditorEffectType.speedLines),
+            plain,
+            const [],
+            toPlayer: slowed,
+          )?[EditorVideoEffect.durationParam],
+          6000000,
+        );
+      });
+
+      test('keeps the window of a sway that also fades', () {
+        final params = customVideoEffectRenderParams(
+          looping(EditorEffectType.handheldSway, fadeOutMs: 500),
+          plain,
+          const [],
+        );
+
+        expect(params?[EditorVideoEffect.durationParam], 3000000);
+        expect(params?[EditorVideoEffect.fadeOutParam], 500000);
+      });
+
+      test('hands speed lines on the beat their beats instead', () {
+        final params = customVideoEffectRenderParams(
+          looping(EditorEffectType.speedLines, onBeat: true),
+          plain,
+          [ms(1500), ms(2500)],
+        );
+
+        expect(params?[EditorVideoEffect.beatsParam], [500000, 1500000]);
+        expect(params, isNot(contains(EditorVideoEffect.durationParam)));
+      });
+
+      test('leaves the window off the other effects', () {
+        expect(
+          customVideoEffectRenderParams(swirl(), plain, const []),
+          isNot(contains(EditorVideoEffect.durationParam)),
+        );
+      });
+    });
 
     group('renderedEffectFades', () {
       test('is null for an effect that does not fade', () {

@@ -44,6 +44,28 @@ Map<String, dynamic> buildAppendedAudioMeta({
   };
 }
 
+/// Where [sound], added from the music library, ends on the timeline: where
+/// the first of the sound itself ([audioDuration]), the clips
+/// ([clipDuration]) and the longest video ([maxDuration]) end, or sooner
+/// where a loop the timing screen made shorter ends.
+Duration appendedSoundEndTime({
+  required AudioEvent sound,
+  required Duration audioDuration,
+  required Duration clipDuration,
+  Duration maxDuration = VideoEditorConstants.maxDuration,
+}) {
+  final loopEnd = sound.endTime;
+  final loopLength = loopEnd != null && loopEnd > sound.startTime
+      ? loopEnd - sound.startTime
+      : null;
+  return [
+    audioDuration,
+    clipDuration,
+    maxDuration,
+    ?loopLength,
+  ].reduce((a, b) => a < b ? a : b);
+}
+
 /// Whether the burned-in style of [track] lights each word as it is spoken.
 ///
 /// Read from the style rather than from a layer's highlights, which are empty

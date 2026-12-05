@@ -6829,6 +6829,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Fost cont de moderare';
 
   @override
+  String get dmNoteToSelfName => 'Eu';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Această notificare de la Divine Moderation nu poate fi eliminată.';
 
@@ -10084,6 +10087,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsiune temporală';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Sortare de pixeli';
+
+  @override
   String get videoEditorEffectFisheye => 'Ochi de pește';
 
   @override
@@ -10190,6 +10199,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Estompare rotativă';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'Cameră din mână';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Linii de viteză';
 
   @override
   String get videoEditorEffectShockwave => 'Undă de șoc';
@@ -10514,11 +10529,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Un singur efect Timp odată. Două împreună ar arăta altfel după export, așa că l-am înlocuit aici pe celălalt.';
+      'Un singur efect Timp sau Datamosh odată. Două împreună ar arăta altfel după export, așa că l-am înlocuit aici pe celălalt.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Un singur efect Timp odată. Două împreună ar arăta altfel după export.';
+      'Un singur efect Timp sau Datamosh odată. Două împreună ar arăta altfel după export.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Pe ritm';
@@ -10769,6 +10784,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Mai multe emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Înclinare';
 
   @override
   String get videoEditorEffectSettingStrength => 'Intensitate';
@@ -12203,6 +12221,33 @@ class AppLocalizationsRo extends AppLocalizations {
       'Coboară sunetul selectat cât timp vorbește cineva';
 
   @override
+  String get videoEditorFitClipsLabel => 'Potrivește clipurile';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel =>
+      'Potrivește clipurile cu acest sunet';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Dezleagă clipurile de acest sunet';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Clipurile se potrivesc cu sunetul. Dacă tai unul, celelalte se ajustează.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Clipurile au fost dezlegate de sunet.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Prea multe clipuri pentru acest sunet.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel =>
+      'Clipuri legate de acest sunet';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Loc pentru voci';
 
   @override
@@ -12665,6 +12710,24 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Alege segmentul audio pentru videoclipul tău';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Aliniază pe ritm';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de bătăi',
+      few: '$count bătăi',
+      one: '1 bătaie',
+    );
+    return '$seconds s · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Durata buclei';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Comunitate';

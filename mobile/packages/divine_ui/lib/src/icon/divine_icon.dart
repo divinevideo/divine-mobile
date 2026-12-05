@@ -132,6 +132,10 @@ enum DivineIconName {
   fadersHorizontal('faders_horizontal'),
   filmSlate('FilmSlate'),
   fingerprint('fingerprint'),
+
+  /// A span with end marks over a row of clips: trimming the clips so the
+  /// video ends where a sound does.
+  fitClips('fit_clips'),
   flag('flag'),
   flipHorizontal('flip_horizontal'),
   follow('Icon-Follow'),

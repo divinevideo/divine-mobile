@@ -90,6 +90,48 @@ void main() {
       });
     });
 
+    test('starts the handheld sway at its default roll and speed, and the '
+        'speed lines white, from the middle, at their default look', () {
+      expect(effectSettingValuesOf(EditorEffectType.handheldSway, const {}), {
+        EffectSettingKeys.roll: 1,
+        EffectSettingKeys.speed: 1,
+      });
+      expect(effectSettingValuesOf(EditorEffectType.speedLines, const {}), {
+        EffectSettingKeys.color: 0xFFFFFFFF,
+        EffectSettingKeys.centerX: 0.5,
+        EffectSettingKeys.centerY: 0.5,
+        EffectSettingKeys.count: 48,
+        EffectSettingKeys.width: 1,
+        EffectSettingKeys.reach: 0.55,
+        EffectSettingKeys.speed: 1,
+      });
+    });
+
+    test('keeps the speed lines between 16 and 96, whole', () {
+      final count =
+          effectSettingOf(EditorEffectType.speedLines, EffectSettingKeys.count)!
+              as EffectSliderSetting;
+
+      expect(count.read(3), 16);
+      expect(count.read(1000), 96);
+      expect(count.read(52.4), 52);
+    });
+
+    test("shows the speed lines' speed only while they play all the time, as "
+        'the beat sets when they rush in', () {
+      final speed = effectSettingOf(
+        EditorEffectType.speedLines,
+        EffectSettingKeys.speed,
+      )!;
+      final values = effectSettingValuesOf(
+        EditorEffectType.speedLines,
+        const {},
+      );
+
+      expect(speed.isShown(values, onBeat: false), isTrue);
+      expect(speed.isShown(values, onBeat: true), isFalse);
+    });
+
     test('starts the drops at their default look', () {
       expect(
         effectSettingValuesOf(EditorEffectType.drops, const {}),
@@ -176,6 +218,27 @@ void main() {
               as EffectSliderSetting;
 
       expect(tempo.max, lessThanOrEqualTo(1));
+    });
+
+    // The native PixelSortVideoEffect clamps the length to 0.3–2 and reads
+    // directions 0 to 3; a slider or choice past them would do nothing.
+    test('starts the pixel sort at mid sensitivity, its default length and '
+        'running down, within the range the renderers read', () {
+      const type = EditorEffectType.pixelSort;
+      final length =
+          effectSettingOf(type, EffectSettingKeys.length)!
+              as EffectSliderSetting;
+      final direction =
+          effectSettingOf(type, EffectSettingKeys.direction)!
+              as EffectChoiceSetting;
+
+      expect(effectSettingValuesOf(type, const {}), {
+        EffectSettingKeys.sensitivity: 0.5,
+        EffectSettingKeys.length: 1,
+        EffectSettingKeys.direction: 0,
+      });
+      expect((length.min, length.max), (0.3, 2));
+      expect(direction.choices.map((choice) => choice.value), [0, 1, 2, 3]);
     });
 
     test('gives each blast a colour of its own', () {

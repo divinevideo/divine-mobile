@@ -6590,6 +6590,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Eski moderasyon hesabı';
 
   @override
+  String get dmNoteToSelfName => 'Ben';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Bu Divine Moderation bildirimi kaldırılamaz.';
 
@@ -9782,6 +9785,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zaman Bükme';
 
   @override
+  String get videoEditorEffectDatamosh => 'Datamosh';
+
+  @override
+  String get videoEditorEffectPixelSort => 'Piksel Sıralama';
+
+  @override
   String get videoEditorEffectFisheye => 'Balık Gözü';
 
   @override
@@ -9888,6 +9897,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSpinBlur => 'Dönme Bulanıklığı';
+
+  @override
+  String get videoEditorEffectHandheldSway => 'El Kamerası';
+
+  @override
+  String get videoEditorEffectSpeedLines => 'Hız Çizgileri';
 
   @override
   String get videoEditorEffectShockwave => 'Şok Dalgası';
@@ -10210,11 +10225,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectsTimeReplaced =>
-      'Aynı anda tek bir Zaman efekti. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
 
   @override
   String get videoEditorEffectsTimeNotDuplicated =>
-      'Aynı anda tek bir Zaman efekti. İkisi birlikte dışa aktarıldıktan sonra farklı görünür.';
+      'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür.';
 
   @override
   String get videoEditorEffectsOnBeat => 'Ritme göre';
@@ -10464,6 +10479,9 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectSettingMoreEmoji => 'Daha fazla emoji';
+
+  @override
+  String get videoEditorEffectSettingRoll => 'Eğim';
 
   @override
   String get videoEditorEffectSettingStrength => 'Yoğunluk';
@@ -11879,6 +11897,31 @@ class AppLocalizationsTr extends AppLocalizations {
       'Biri konuşurken seçili sesi kıs';
 
   @override
+  String get videoEditorFitClipsLabel => 'Klipleri sığdır';
+
+  @override
+  String get videoEditorFitClipsSemanticLabel => 'Klipleri bu sese sığdır';
+
+  @override
+  String get videoEditorUnlockClipsSemanticLabel =>
+      'Kliplerin bu sesle bağını kaldır';
+
+  @override
+  String get videoEditorClipsFitToSound =>
+      'Klipler sese uyuyor. Birini kırparsan diğerleri kendini ayarlar.';
+
+  @override
+  String get videoEditorClipsUnlockedFromSound =>
+      'Kliplerin sesle bağı kaldırıldı.';
+
+  @override
+  String get videoEditorClipsCannotFitSound =>
+      'Bu ses için çok fazla klip var.';
+
+  @override
+  String get videoEditorSoundLockedSemanticLabel => 'Klipler bu sese kilitli';
+
+  @override
   String get videoEditorDuckingSheetTitle => 'Seslere yer aç';
 
   @override
@@ -12334,6 +12377,23 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorAudioSegmentInstruction =>
       'Videon için ses bölümünü seç';
+
+  @override
+  String get videoEditorAudioSnapToBeat => 'Ritme yapıştır';
+
+  @override
+  String videoEditorAudioLoopLengthBeats(String seconds, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vuruş',
+      one: '$count vuruş',
+    );
+    return '$seconds sn · $_temp0';
+  }
+
+  @override
+  String get videoEditorAudioLoopLengthSemanticLabel => 'Döngü uzunluğu';
 
   @override
   String get videoEditorAudioCategoryCommunity => 'Topluluk';
