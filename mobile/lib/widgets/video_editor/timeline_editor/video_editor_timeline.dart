@@ -112,8 +112,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
   int _lastSeekMs = 0;
   static const _seekThrottleMs = 16;
 
-  /// How long the timeline glides to a playback position it did not scroll
-  /// to itself.
+  /// How long the timeline glides, while paused, to a position it did not
+  /// scroll to itself.
   static const _positionChaseDuration = Duration(milliseconds: 200);
 
   /// Whether a trim handle drag is in progress — disables scroll physics.
