@@ -102,7 +102,7 @@ class ClipManagerState {
       maxOutputDuration > VideoEditorConstants.maxDuration;
 
   /// Where the user cut a series into its parts, as positions in the
-  /// rendered video. Empty cuts it every [VideoEditorConstants.maxDuration];
+  /// rendered video. Empty cuts it every [VideoEditorConstants.seriesPartDuration];
   /// see `videoSeriesPartWindows` for how they are read.
   final List<Duration> seriesCuts;
 
