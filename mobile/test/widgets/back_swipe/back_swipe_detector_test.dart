@@ -272,6 +272,26 @@ void main() {
       );
 
       testWidgets(
+        'when an edge drag sets off towards the leading edge then reverses',
+        (tester) async {
+          await pumpPlayer(tester);
+
+          final gesture = await _slowDrag(
+            tester,
+            start: const Offset(19, 400),
+            by: -20,
+          );
+          await _slowMove(tester, gesture, by: 250);
+
+          expect(_openness(tester), equals(1));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closed, isFalse);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         'while a horizontal list on the page takes the drag',
         (tester) async {
           final list = ScrollController();
@@ -298,6 +318,24 @@ void main() {
           final first = await tester.startGesture(_middle);
           final second = await tester.startGesture(const Offset(300, 500));
           await _slowMove(tester, first, by: 160);
+
+          expect(_openness(tester), equals(1));
+          await first.up();
+          await second.up();
+          await tester.pumpAndSettle();
+          expect(closed, isFalse);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'when a pinch starts at the leading edge',
+        (tester) async {
+          await pumpPlayer(tester);
+
+          final first = await tester.startGesture(const Offset(5, 400));
+          final second = await tester.startGesture(const Offset(300, 500));
+          await _slowMove(tester, first, by: 250);
 
           expect(_openness(tester), equals(1));
           await first.up();

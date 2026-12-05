@@ -1,10 +1,12 @@
 // ABOUTME: The app's default page, with a back swipe that starts anywhere on
 // ABOUTME: the page instead of only on its leading edge, for video players.
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPageTransition;
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show MaterialRouteTransitionMixin;
 import 'package:openvine/router/go_router_page_name.dart';
+import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/back_swipe/back_swipe_detector.dart';
 
 /// Wraps [child] in a [BackSwipePage].
@@ -32,9 +34,8 @@ BackSwipePage backSwipePage({
 /// back swipe, on iOS and macOS, starts anywhere on the page as
 /// [BackSwipeDetector] describes.
 ///
-/// On the strip along the leading edge, the detector takes the drag before
-/// the edge swipe of the theme's Cupertino transition can, so the page pops
-/// as readily there as anywhere else.
+/// Uses the Cupertino animation with [BackSwipeDetector] as its sole back
+/// swipe recognizer.
 class BackSwipePage extends Page<void> {
   /// Creates the page.
   const BackSwipePage({
@@ -73,18 +74,33 @@ class _BackSwipeRoute extends PageRoute<void>
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => BackSwipeDetector(
-    enabledCallback: () => platformHasBackSwipe && popGestureEnabled,
-    onStartPopGesture: _startPopGesture,
-    child: super.buildTransitions(
-      context,
-      animation,
-      secondaryAnimation,
-      child,
-    ),
-  );
+  ) {
+    if (!platformHasBackSwipe) {
+      return super.buildTransitions(
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
 
-  // The theme's transition follows the finger while the navigator's user
+    // The theme's Cupertino builder also installs an edge recognizer. Use
+    // its animation directly so a rejected drag cannot fall back to it.
+    return StatusBarColumnFrame(
+      child: BackSwipeDetector(
+        enabledCallback: () => popGestureEnabled,
+        onStartPopGesture: _startPopGesture,
+        child: CupertinoPageTransition(
+          primaryRouteAnimation: animation,
+          secondaryRouteAnimation: secondaryAnimation,
+          linearTransition: popGestureInProgress,
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  // The Cupertino transition follows the finger while the navigator's user
   // gesture lasts, which the gesture keeps until the route settles.
   BackSwipeGesture _startPopGesture() => BackSwipeGesture(
     navigator: navigator!,

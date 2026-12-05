@@ -79,6 +79,14 @@ void main() {
 
         expect(openness(tester), closeTo(0.65, 0.001));
         expect(gridCovered(tester), closeTo(0.65, 0.001));
+        expect(
+          tester.getTopLeft(find.byType(_Player)).dx,
+          closeTo(140, 0.001),
+        );
+        expect(
+          tester.getTopLeft(find.byType(_Grid)).dx,
+          closeTo(-260 / 3, 0.001),
+        );
 
         await gesture.up();
         await tester.pumpAndSettle();
