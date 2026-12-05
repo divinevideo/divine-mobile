@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialPage, Theme, ThemeData;
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/video_tile_transition_page.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_flight_transition.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
@@ -38,6 +39,15 @@ class _Player extends StatelessWidget {
   );
 }
 
+/// A page that can itself be swiped back from anywhere, as a profile is.
+class _Profile extends StatelessWidget {
+  const _Profile();
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF0000FF));
+}
+
 class _GridPage extends Page<void> {
   const _GridPage({required this.child, super.key = const ValueKey('grid')});
 
@@ -60,6 +70,7 @@ class _Host extends StatelessWidget {
     this.playerKey = const ValueKey('player'),
     this.covered = false,
     this.coveredByMaterialPage = false,
+    this.coveredBySwipePage = false,
   });
 
   final ui.Image image;
@@ -73,6 +84,9 @@ class _Host extends StatelessWidget {
 
   /// Whether the app's default page, as a profile, is open over the player.
   final bool coveredByMaterialPage;
+
+  /// Whether a page swiped back from anywhere is open over the player.
+  final bool coveredBySwipePage;
   final ValueChanged<BuildContext> onTileContext;
   final VoidCallback onClosed;
 
@@ -120,6 +134,11 @@ class _Host extends StatelessWidget {
                 const MaterialPage<void>(
                   key: ValueKey('profile'),
                   child: ColoredBox(color: Color(0xFF00FF00)),
+                ),
+              if (coveredBySwipePage)
+                const BackSwipePage(
+                  key: ValueKey('profile'),
+                  child: _Profile(),
                 ),
             ],
             onDidRemovePage: (page) {
@@ -278,6 +297,44 @@ void main() {
     });
 
     group('swiping back', () {
+      testWidgets(
+        'ignores a second swipe while the page above is still closing',
+        (tester) async {
+          await pumpOpenPlayer(tester);
+          await tester.pumpWidget(
+            _Host(
+              image: image,
+              origin: origin,
+              onTileContext: (_) {},
+              onClosed: () => closed = true,
+              coveredBySwipePage: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final first = await _slowDrag(tester, distance: 160, start: _middle);
+          await first.up();
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(find.byType(_Profile), findsOneWidget);
+
+          // Left of the closing page, which has slid a third of the way out,
+          // and clear of the edge strip; quick enough to end before that page
+          // has closed, which would cancel the touch.
+          final second = await tester.startGesture(const Offset(60, 400));
+          for (var moved = 0.0; moved < 160; moved += 10) {
+            await second.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await second.up();
+          await tester.pumpAndSettle();
+
+          expect(find.byType(_Profile), findsNothing);
+          expect(closed, isFalse);
+          expect(find.byType(_Player), findsOneWidget);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
       testWidgets(
         'flies the picture back towards the tile under the finger',
         (tester) async {
