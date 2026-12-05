@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "{displayName} rapporteren",
+  "profileAwardBadgeDisplayName": "{displayName} een badge uitreiken",
   "profileAddToListDisplayName": "{displayName} aan een lijst toevoegen",
   "profileNoCollabsTitle": "Nog geen samenwerkingen",
   "profileCollabsOwnEmpty": "Video's waar je aan meewerkt verschijnen hier",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Kies minstens één persoon.",
   "badgeAwardSubmitAction": "{count, plural, =0{Badge uitreiken} =1{Uitreiken aan 1 persoon} other{Uitreiken aan {count} personen}}",
+  "badgeAwardToProfileAction": "Uitreiken",
+  "badgeAwardToProfileAwarded": "Uitgereikt",
+  "badgeAwardToProfileSuccess": "Badge uitgereikt",
   "profileBadgeAwardedBy": "Uitgereikt door",
   "profileBadgeRecipients": "Ontvangers",
   "profileBadgeMoreRecipients": "+{count} meer",

@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Denunciar {displayName}",
+  "profileAwardBadgeDisplayName": "Entregar um selo a {displayName}",
   "profileAddToListDisplayName": "Adicionar {displayName} a uma lista",
   "profileNoCollabsTitle": "Sem colabs ainda",
   "profileCollabsOwnEmpty": "Vídeos em que você colabora vão aparecer aqui",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Escolha pelo menos uma pessoa.",
   "badgeAwardSubmitAction": "{count, plural, =0{Entregar selo} =1{Entregar a {count} pessoa} other{Entregar a {count} pessoas}}",
+  "badgeAwardToProfileAction": "Entregar",
+  "badgeAwardToProfileAwarded": "Entregue",
+  "badgeAwardToProfileSuccess": "Selo entregue",
   "profileBadgeAwardedBy": "Entregue por",
   "profileBadgeRecipients": "Destinatários",
   "profileBadgeMoreRecipients": "+{count} mais",

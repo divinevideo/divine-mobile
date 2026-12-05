@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "{displayName} adlı kullanıcıyı bildir",
+  "profileAwardBadgeDisplayName": "{displayName} adlı kullanıcıya rozet ver",
   "profileAddToListDisplayName": "{displayName} kişisini listeye ekle",
   "profileNoCollabsTitle": "Henüz İşbirliği Yok",
   "profileCollabsOwnEmpty": "İşbirliği yaptığın videolar burada görünecek",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "En az bir kişi seç.",
   "badgeAwardSubmitAction": "{count, plural, =0{Rozeti ver} =1{1 kişiye ver} other{{count} kişiye ver}}",
+  "badgeAwardToProfileAction": "Ver",
+  "badgeAwardToProfileAwarded": "Verildi",
+  "badgeAwardToProfileSuccess": "Rozet verildi",
   "profileBadgeAwardedBy": "Veren",
   "profileBadgeRecipients": "Alanlar",
   "profileBadgeMoreRecipients": "+{count} kişi daha",

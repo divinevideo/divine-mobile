@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Zgłoś {displayName}",
+  "profileAwardBadgeDisplayName": "Przyznaj odznakę użytkownikowi {displayName}",
   "profileAddToListDisplayName": "Dodaj {displayName} do listy",
   "profileNoCollabsTitle": "Brak współprac",
   "profileCollabsOwnEmpty": "Filmy, przy których współpracujesz, pojawią się tutaj",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Wybierz przynajmniej jedną osobę.",
   "badgeAwardSubmitAction": "{count, plural, =0{Przyznaj odznakę} =1{Przyznaj 1 osobie} other{Przyznaj {count} osobom}}",
+  "badgeAwardToProfileAction": "Przyznaj",
+  "badgeAwardToProfileAwarded": "Przyznano",
+  "badgeAwardToProfileSuccess": "Odznaka przyznana",
   "profileBadgeAwardedBy": "Przyznana przez",
   "profileBadgeRecipients": "Odbiorcy",
   "profileBadgeMoreRecipients": "+{count} więcej",

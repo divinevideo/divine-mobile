@@ -106,7 +106,7 @@ class CreatedBadgeViewData {
   const CreatedBadgeViewData({
     required this.definition,
     this.awardCount = 0,
-    this.recipientCount = 0,
+    this.recipientPubkeys = const {},
   });
 
   final Nip58BadgeDefinition definition;
@@ -114,8 +114,14 @@ class CreatedBadgeViewData {
   /// Number of award events published for this badge.
   final int awardCount;
 
+  /// Distinct pubkeys this badge was awarded to.
+  ///
+  /// Lets a surface that awards one person tell whether they already hold
+  /// it, without a second relay read.
+  final Set<String> recipientPubkeys;
+
   /// Number of distinct pubkeys awarded this badge.
-  final int recipientCount;
+  int get recipientCount => recipientPubkeys.length;
 
   String get coordinate => definition.coordinate;
 
@@ -1896,12 +1902,12 @@ class BadgeRepository {
               definition: definition,
               awardCount:
                   awardsByCoordinate[definition.coordinate]?.length ?? 0,
-              recipientCount: <String>{
+              recipientPubkeys: Set<String>.unmodifiable({
                 for (final award
                     in awardsByCoordinate[definition.coordinate] ??
                         const <Nip58BadgeAward>[])
                   ...award.recipientPubkeys,
-              }.length,
+              }),
             ),
         ]..sort(
           (left, right) => right.definition.event.createdAt.compareTo(
@@ -2640,6 +2646,60 @@ class BadgeRepository {
       );
       await _dismissalSync.writeCoordinates(pubkey, dismissed);
     });
+  }
+
+  /// Coordinates of the current user's badges that [recipientPubkey] was
+  /// awarded.
+  ///
+  /// Reads only this recipient's awards, so an older one still counts after
+  /// the user has published more awards than [loadCreatedBadges] reads. Only
+  /// signature-verified awards count.
+  ///
+  /// Throws [StateError] if there is no current pubkey, and
+  /// [BadgeReadIncompleteException] when a readable relay did not finish the
+  /// read or the read may have been capped: a caller deciding whether to award again must
+  /// not mistake a missing answer for "not awarded".
+  Future<Set<String>> loadCoordinatesAwardedTo(
+    String recipientPubkey, {
+    int limit = 100,
+  }) async {
+    final pubkey = _requireCurrentPubkey();
+    final result = await _nostrClient.readEvents(
+      [
+        Filter(
+          authors: [pubkey],
+          kinds: [EventKind.badgeAward],
+          p: [recipientPubkey],
+          limit: limit,
+        ),
+      ],
+      // A cached row merged in could trim a live award out of the batch.
+      useCache: false,
+      maxCollectedEvents: limit,
+    );
+    // `isComplete` covers only the relays that took the request; one that
+    // could not take it may hold the award.
+    if (!result.isComplete ||
+        result.hasCapEvidence ||
+        result.unsentNetworkRelayCount > 0 ||
+        result.unansweredRelayCount > 0) {
+      throw const BadgeReadIncompleteException(
+        'Awards to this recipient could not be completely loaded',
+      );
+    }
+    final coordinates = <String>{};
+    for (final event in result.events) {
+      final award = Nip58BadgeParser.parseAward(event);
+      if (award == null ||
+          event.pubkey != pubkey ||
+          !award.recipientPubkeys.contains(recipientPubkey) ||
+          !_isIssuedByBadgeOwner(award) ||
+          !await _isVerifiedBadgeEvent(event)) {
+        continue;
+      }
+      coordinates.add(award.definitionCoordinate);
+    }
+    return coordinates;
   }
 
   Future<List<Nip58BadgeAward>> _queryAwardsForRecipient(String pubkey) async {

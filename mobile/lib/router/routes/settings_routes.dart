@@ -21,6 +21,7 @@ import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
 import 'package:openvine/screens/badges/badge_videos_screen.dart';
 import 'package:openvine/screens/badges/badges_screen.dart';
+import 'package:openvine/screens/badges/profile_badge_award_screen.dart';
 import 'package:openvine/screens/blossom_settings_screen.dart';
 import 'package:openvine/screens/clip_recovery_screen.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
@@ -52,6 +53,7 @@ import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/widgets/bug_report_dialog.dart';
 import 'package:openvine/widgets/feature_request_dialog.dart';
 
@@ -318,6 +320,28 @@ class BadgeAwardRouteData extends GoRouteData with $BadgeAwardRouteData {
     naddr,
     (coordinate) => BadgeAwardScreen(coordinate: coordinate),
   );
+}
+
+/// The viewer's own badges, each awardable to the person at `npub` in one tap.
+///
+/// Opened from that person's profile menu. An identifier that does not decode
+/// to a pubkey falls back to the badge dashboard, as [_badgeScreen] does.
+@TypedGoRoute<ProfileBadgeAwardRouteData>(
+  path: ProfileBadgeAwardScreen.path,
+  name: ProfileBadgeAwardScreen.routeName,
+)
+class ProfileBadgeAwardRouteData extends GoRouteData
+    with $ProfileBadgeAwardRouteData {
+  const ProfileBadgeAwardRouteData({required this.npub});
+
+  final String npub;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final pubkey = npubToHexOrNull(npub);
+    if (pubkey == null) return const BadgesScreen();
+    return ProfileBadgeAwardScreen(recipientPubkey: pubkey);
+  }
 }
 
 /// Builds a badge route's screen from its `naddr` path parameter, which holds

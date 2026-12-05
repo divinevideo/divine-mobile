@@ -706,6 +706,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Berikan lencana kepada $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Tambah $displayName ke senarai';
   }
@@ -14083,6 +14088,15 @@ class AppLocalizationsMs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Berikan';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Sudah diberikan';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Lencana diberikan';
 
   @override
   String get profileBadgeAwardedBy => 'Dianugerahkan oleh';

@@ -752,6 +752,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Décerner un badge à $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Ajouter $displayName à une liste';
   }
@@ -14297,6 +14302,15 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Décerner';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Décerné';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Badge décerné';
 
   @override
   String get profileBadgeAwardedBy => 'Décerné par';

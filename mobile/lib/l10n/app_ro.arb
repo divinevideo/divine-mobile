@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Raportează-l pe {displayName}",
+  "profileAwardBadgeDisplayName": "Acordă o insignă pentru {displayName}",
   "profileAddToListDisplayName": "Adaugă {displayName} la o listă",
   "profileNoCollabsTitle": "Încă nicio colaborare",
   "profileCollabsOwnEmpty": "Videoclipurile la care colaborezi vor apărea aici",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Alege cel puțin o persoană.",
   "badgeAwardSubmitAction": "{count, plural, =0{Acordă insigna} =1{Acordă unei persoane} other{Acordă la {count} persoane}}",
+  "badgeAwardToProfileAction": "Acordă",
+  "badgeAwardToProfileAwarded": "Acordată",
+  "badgeAwardToProfileSuccess": "Insignă acordată",
   "profileBadgeAwardedBy": "Acordată de",
   "profileBadgeRecipients": "Destinatari",
   "profileBadgeMoreRecipients": "+încă {count}",

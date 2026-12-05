@@ -462,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "举报 {displayName}",
+  "profileAwardBadgeDisplayName": "给 {displayName} 颁发徽章",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -6478,6 +6479,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "至少选一个人。",
   "badgeAwardSubmitAction": "{count, plural, =0{颁发徽章} other{颁发给 {count} 人}}",
+  "badgeAwardToProfileAction": "颁发",
+  "badgeAwardToProfileAwarded": "已颁发",
+  "badgeAwardToProfileSuccess": "徽章已颁发",
   "profileBadgeAwardedBy": "颁发者",
   "profileBadgeRecipients": "获得者",
   "profileBadgeMoreRecipients": "还有 {count} 人",

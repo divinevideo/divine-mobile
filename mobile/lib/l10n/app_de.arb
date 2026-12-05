@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "{displayName} melden",
+  "profileAwardBadgeDisplayName": "{displayName} ein Badge vergeben",
   "profileAddToListDisplayName": "{displayName} zu einer Liste hinzufügen",
   "profileNoCollabsTitle": "Noch keine Collabs",
   "profileCollabsOwnEmpty": "Videos, bei denen du mitmachst, erscheinen hier",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Wähl mindestens eine Person aus.",
   "badgeAwardSubmitAction": "{count, plural, =0{Badge vergeben} =1{An 1 Person vergeben} other{An {count} Personen vergeben}}",
+  "badgeAwardToProfileAction": "Vergeben",
+  "badgeAwardToProfileAwarded": "Bereits vergeben",
+  "badgeAwardToProfileSuccess": "Badge wurde vergeben",
   "profileBadgeAwardedBy": "Vergeben von",
   "profileBadgeRecipients": "Empfänger",
   "profileBadgeMoreRecipients": "+{count} weitere",

@@ -462,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "{displayName} کی رپورٹ کریں",
+  "profileAwardBadgeDisplayName": "{displayName} کو بیج دیں",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -6478,6 +6479,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "کم از کم ایک شخص منتخب کریں۔",
   "badgeAwardSubmitAction": "{count, plural, =0{بیج دیں} =1{1 شخص کو دیں} other{{count} افراد کو دیں}}",
+  "badgeAwardToProfileAction": "دیں",
+  "badgeAwardToProfileAwarded": "دے دیا",
+  "badgeAwardToProfileSuccess": "بیج دے دیا گیا",
   "profileBadgeAwardedBy": "دینے والا",
   "profileBadgeRecipients": "وصول کنندگان",
   "profileBadgeMoreRecipients": "+{count} مزید",

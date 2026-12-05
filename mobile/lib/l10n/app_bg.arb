@@ -438,6 +438,7 @@
     }
   },
   "profileReportDisplayName": "Докладвай {displayName}",
+  "profileAwardBadgeDisplayName": "Раздай знак на {displayName}",
   "profileAddToListDisplayName": "Добави {displayName} към списък",
   "@profileAddToListDisplayName": {
     "placeholders": {
@@ -4634,6 +4635,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Избери поне един човек.",
   "badgeAwardSubmitAction": "{count, plural, =0{Раздай знак} =1{Раздай на 1 човек} other{Раздай на {count} души}}",
+  "badgeAwardToProfileAction": "Раздай",
+  "badgeAwardToProfileAwarded": "Раздаден",
+  "badgeAwardToProfileSuccess": "Знакът е раздаден",
   "profileBadgeAwardedBy": "Раздаден от",
   "profileBadgeRecipients": "Получатели",
   "profileBadgeMoreRecipients": "+още {count}",

@@ -748,6 +748,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Entregar um selo a $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Adicionar $displayName a uma lista';
   }
@@ -14209,6 +14214,15 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Entregar';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Entregue';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Selo entregue';
 
   @override
   String get profileBadgeAwardedBy => 'Entregue por';

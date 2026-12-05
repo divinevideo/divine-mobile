@@ -462,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "Báo cáo {displayName}",
+  "profileAwardBadgeDisplayName": "Trao huy hiệu cho {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -6478,6 +6479,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Chọn ít nhất một người.",
   "badgeAwardSubmitAction": "{count, plural, =0{Trao huy hiệu} =1{Trao cho 1 người} other{Trao cho {count} người}}",
+  "badgeAwardToProfileAction": "Trao",
+  "badgeAwardToProfileAwarded": "Đã trao",
+  "badgeAwardToProfileSuccess": "Đã trao huy hiệu",
   "profileBadgeAwardedBy": "Trao bởi",
   "profileBadgeRecipients": "Người nhận",
   "profileBadgeMoreRecipients": "+{count} người nữa",

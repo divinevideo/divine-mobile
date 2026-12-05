@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "Rapportera {displayName}",
+  "profileAwardBadgeDisplayName": "Dela ut en badge till {displayName}",
   "profileAddToListDisplayName": "Lägg till {displayName} i en lista",
   "profileNoCollabsTitle": "Inga samarbeten än",
   "profileCollabsOwnEmpty": "Videor du samarbetar kring visas här",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Välj minst en person.",
   "badgeAwardSubmitAction": "{count, plural, =0{Dela ut badge} =1{Dela ut till 1 person} other{Dela ut till {count} personer}}",
+  "badgeAwardToProfileAction": "Dela ut",
+  "badgeAwardToProfileAwarded": "Utdelad",
+  "badgeAwardToProfileSuccess": "Badge utdelad",
   "profileBadgeAwardedBy": "Utdelad av",
   "profileBadgeRecipients": "Mottagare",
   "profileBadgeMoreRecipients": "+{count} till",

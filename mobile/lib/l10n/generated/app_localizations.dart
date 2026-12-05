@@ -1219,6 +1219,12 @@ abstract class AppLocalizations {
   /// **'Report {displayName}'**
   String profileReportDisplayName(String displayName);
 
+  /// Profile menu action that opens the list of the viewer's own badges to award one to this person.
+  ///
+  /// In en, this message translates to:
+  /// **'Award {displayName} a badge'**
+  String profileAwardBadgeDisplayName(String displayName);
+
   /// No description provided for @profileAddToListDisplayName.
   ///
   /// In en, this message translates to:
@@ -23847,6 +23853,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =0{Award badge} =1{Award to 1 person} other{Award to {count} people}}'**
   String badgeAwardSubmitAction(int count);
+
+  /// Button on one badge row that awards that badge to the person whose profile the viewer came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Award'**
+  String get badgeAwardToProfileAction;
+
+  /// Disabled button on a badge row when that person already holds the badge from the viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Awarded'**
+  String get badgeAwardToProfileAwarded;
+
+  /// Snackbar shown after a badge was awarded to one person from their profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge awarded'**
+  String get badgeAwardToProfileSuccess;
 
   /// No description provided for @profileBadgeAwardedBy.
   ///

@@ -650,6 +650,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName에게 배지 주기';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName을(를) 목록에 추가';
   }
@@ -13456,6 +13461,15 @@ class AppLocalizationsKo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => '주기';
+
+  @override
+  String get badgeAwardToProfileAwarded => '이미 준 배지';
+
+  @override
+  String get badgeAwardToProfileSuccess => '배지를 줬어요';
 
   @override
   String get profileBadgeAwardedBy => '준 사람';

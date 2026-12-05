@@ -534,7 +534,7 @@ CreatedBadgeViewData _createdViewData() {
       name: 'Diviner of the Month',
     ),
     awardCount: 2,
-    recipientCount: 3,
+    recipientPubkeys: {_pubkey(2), _pubkey(3), _pubkey(4)},
   );
 }
 

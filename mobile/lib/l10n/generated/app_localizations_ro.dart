@@ -771,6 +771,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Acordă o insignă pentru $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Adaugă $displayName la o listă';
   }
@@ -14355,6 +14360,15 @@ class AppLocalizationsRo extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Acordă';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Acordată';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Insignă acordată';
 
   @override
   String get profileBadgeAwardedBy => 'Acordată de';

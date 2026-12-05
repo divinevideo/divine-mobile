@@ -739,6 +739,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName کو بیج دیں';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName کو فہرست میں شامل کریں';
   }
@@ -14084,6 +14089,15 @@ class AppLocalizationsUr extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'دیں';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'دے دیا';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'بیج دے دیا گیا';
 
   @override
   String get profileBadgeAwardedBy => 'دینے والا';

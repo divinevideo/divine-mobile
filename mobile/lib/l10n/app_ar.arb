@@ -430,6 +430,7 @@
     }
   },
   "profileReportDisplayName": "أبلغ عن {displayName}",
+  "profileAwardBadgeDisplayName": "امنح {displayName} شارة",
   "profileAddToListDisplayName": "أضف {displayName} إلى قائمة",
   "profileNoCollabsTitle": "لا توجد تعاونات بعد",
   "profileCollabsOwnEmpty": "ستظهر هنا الفيديوهات التي تتعاون عليها",
@@ -4524,6 +4525,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "اختر شخصًا واحدًا على الأقل.",
   "badgeAwardSubmitAction": "{count, plural, =0{امنح الشارة} =1{امنحها لشخص واحد} other{امنحها لـ {count} أشخاص}}",
+  "badgeAwardToProfileAction": "امنح",
+  "badgeAwardToProfileAwarded": "تم منحها",
+  "badgeAwardToProfileSuccess": "تم منح الشارة",
   "profileBadgeAwardedBy": "من منحها",
   "profileBadgeRecipients": "المستلمون",
   "profileBadgeMoreRecipients": "+{count} آخرين",
