@@ -30,12 +30,16 @@ BackSwipePage backSwipePage({
   );
 }
 
-/// A page that comes and goes as go_router's default page does, and whose
-/// back swipe, on iOS and macOS, starts anywhere on the page as
+/// A page whose back swipe, on iOS and macOS, starts anywhere on the page as
 /// [BackSwipeDetector] describes.
 ///
-/// Uses the Cupertino animation with [BackSwipeDetector] as its sole back
-/// swipe recognizer.
+/// On iOS and macOS it builds the theme's transition itself, the Cupertino
+/// page transition inside a [StatusBarColumnFrame], so that the detector is
+/// its only back swipe recognizer: the theme's builder adds Cupertino's own
+/// edge swipe, which a drag the detector turns down would fall through to.
+/// Keep it in step with the page transitions the app's theme sets up in
+/// `divine_material_app.dart`. On other platforms the page comes and goes as
+/// go_router's default page does.
 class BackSwipePage extends Page<void> {
   /// Creates the page.
   const BackSwipePage({
