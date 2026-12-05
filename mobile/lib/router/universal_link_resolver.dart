@@ -128,19 +128,31 @@ String? customSchemeToRouterPath(Uri uri) {
   // covers both the paths DeepLinkService models (/search/* becomes
   // /search-results/:query) and deeper ones it does not (/video/:id/likers),
   // which fall through to the path verbatim.
+  // queryParametersAll keeps a repeated key, so the https parser can reject
+  // an ambiguous owner. Reading it decodes, which throws on bad escapes.
+  final Map<String, List<String>> query;
+  try {
+    query = uri.queryParametersAll;
+  } on FormatException {
+    return null;
+  }
   final canonical = Uri(
     scheme: 'https',
     host: 'divine.video',
     pathSegments: segments,
-    queryParameters: uri.queryParameters.isEmpty ? null : uri.queryParameters,
+    queryParameters: query.isEmpty ? null : query,
   );
-  final mapped = deepLinkRouterPath(
-    DeepLinkService.parseDeepLink(canonical.toString()),
-  );
+  final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
+  final mapped = deepLinkRouterPath(canonicalLink);
   // Challenge and series routes require a validated identifier; do not send
   // malformed or unrelated links to the raw fallback.
   if (segments.first == 'challenges' || segments.first == 'series') {
     return mapped;
+  }
+  // A people-list path the https parser rejects names the viewer's own list
+  // or one of its editors, which a link from another app must not open.
+  if (segments.first == 'people-lists') {
+    return mapped ?? _invalidPeopleListRoute(canonical, canonicalLink);
   }
   if (mapped != null) return mapped;
   return canonical.hasQuery

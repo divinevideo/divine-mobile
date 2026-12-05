@@ -836,6 +836,25 @@ void main() {
         expect(result.hashtag, equals('vine'));
       });
 
+      test('routes an authority-less people list link like its https form', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///people-lists/$syntheticTestPubkey/crew',
+        );
+
+        expect(result.type, equals(DeepLinkType.peopleList));
+        expect(result.listPubkey, equals(syntheticTestPubkey));
+        expect(result.listId, equals('crew'));
+      });
+
+      test('rejects a people list link that names two authors', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///people-lists/crew'
+          '?owner=${testPubkeyFromSeed(1)}&owner=${testPubkeyFromSeed(2)}',
+        );
+
+        expect(result.type, equals(DeepLinkType.unknown));
+      });
+
       test('rejects a multi-segment app route outside the allow-list', () {
         final result = DeepLinkService.parseDeepLink(
           'divine:///settings/help-about',

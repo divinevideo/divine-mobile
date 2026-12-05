@@ -259,6 +259,8 @@ in-app route's own shape and is accepted as well.
 **Patterns**:
 - `https://divine.video/people-lists/{pubkey}/{listId}`
 - `https://divine.video/people-lists/{listId}?owner={pubkey}`
+- `divine:///people-lists/{pubkey}/{listId}` and
+  `divine:///people-lists/{listId}?owner={pubkey}`, like the https forms
 
 **Parameters**:
 - `pubkey` / `owner` (required): List author public key (hex, npub, or
@@ -276,6 +278,11 @@ https://divine.video/people-lists/crew?owner=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 **Mobile Behavior**:
 - Both shapes navigate to `/people-lists/{listId}?owner={pubkey}`, resolved
   from relays by author + d-tag
+- A `divine://` people-list path the https forms do not accept, such as one
+  without an author or the `/edit` metadata editor, does not open the
+  viewer's own list
+- The owner-qualified `members` and `add-people` views open over `divine://`
+  exactly as their https forms do
 
 ---
 

@@ -415,6 +415,77 @@ void main() {
       );
     });
 
+    test('maps a shared people list to its route with the author', () {
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///people-lists/$syntheticTestPubkey/crew'),
+        ),
+        equals(
+          RoutePaths.peopleListForId('crew', ownerPubkey: syntheticTestPubkey),
+        ),
+      );
+    });
+
+    test('does not open a people list that names no author', () {
+      expect(
+        customSchemeToRouterPath(Uri.parse('divine:///people-lists/crew')),
+        isNull,
+      );
+    });
+
+    test('resolves a people list editor path as its https form does', () {
+      final target = customSchemeToRouterPath(
+        Uri.parse('divine:///people-lists/crew/edit'),
+      );
+
+      expect(target, isNot(RoutePaths.peopleListEditForId('crew')));
+      expect(
+        target,
+        equals(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/people-lists/crew/edit'),
+          ),
+        ),
+      );
+    });
+
+    test('rejects a people list that names two authors as https does', () {
+      final first = testPubkeyFromSeed(1);
+      final second = testPubkeyFromSeed(2);
+      final target = customSchemeToRouterPath(
+        Uri.parse('divine:///people-lists/crew?owner=$first&owner=$second'),
+      );
+
+      expect(
+        target,
+        isNot(RoutePaths.peopleListForId('crew', ownerPubkey: first)),
+      );
+      expect(
+        target,
+        isNot(RoutePaths.peopleListForId('crew', ownerPubkey: second)),
+      );
+      expect(
+        target,
+        equals(
+          universalLinkToRouterPath(
+            Uri.parse(
+              'https://divine.video/people-lists/crew'
+              '?owner=$first&owner=$second',
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('returns null for a people list query that cannot be decoded', () {
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///people-lists/crew?owner=%FF'),
+        ),
+        isNull,
+      );
+    });
+
     test('rewrites /search/* to the internal search-results route', () {
       expect(
         customSchemeToRouterPath(Uri.parse('divine:///search/music')),

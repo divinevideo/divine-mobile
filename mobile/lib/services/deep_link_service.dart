@@ -589,6 +589,7 @@ class DeepLinkService {
     'hashtag',
     'search',
     'list',
+    'people-lists',
     'series',
   };
 
@@ -616,9 +617,9 @@ class DeepLinkService {
           scheme: 'https',
           host: 'divine.video',
           pathSegments: routeSegments,
-          queryParameters: uri.queryParameters.isEmpty
+          queryParameters: uri.queryParametersAll.isEmpty
               ? null
-              : uri.queryParameters,
+              : uri.queryParametersAll,
         ).toString(),
       );
     }
