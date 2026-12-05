@@ -1737,6 +1737,75 @@ void main() {
         );
       }
     });
+
+    test('does not stretch SeamTimeline to full cached speed-render duration '
+        'when a loop-restart dissolve consumes the clip', () {
+      // Clip A is 2s source at 2× (1s playback) with a pre-cached speed render;
+      // Clip B is 1s at 1× with a 200ms loop-restart dissolve. The player
+      // trims 200ms from Clip A's head (800ms body), so SeamTimeline must use
+      // the trimmed 800ms span rather than the untrimmed 1000ms speed file.
+      const restartDissolve = editor.ClipTransition(
+        type: editor.ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 200),
+      );
+      final clipA = DivineVideoClip(
+        id: 'a',
+        video: editor.EditorVideo.file(File('/tmp/a.mp4')),
+        duration: const Duration(seconds: 2),
+        recordedAt: DateTime(2024),
+        targetAspectRatio: model.AspectRatio.square,
+        originalAspectRatio: 1,
+        playbackSpeed: 2,
+      );
+      final clipB = clip(
+        'b',
+        duration: const Duration(seconds: 1),
+        transition: restartDissolve,
+      );
+      final speeds = ClipSpeedRenderService()
+        ..cacheForTest(
+          clipA,
+          const RenderedSpeedClip(
+            path: '/tmp/a_speed.mp4',
+            duration: Duration(seconds: 1),
+          ),
+        );
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipB,
+          clipA,
+          restartDissolve,
+          const TransitionSeam(
+            path: '/tmp/wrap.mp4',
+            duration: Duration(milliseconds: 600),
+            tailConsumed: Duration(milliseconds: 400),
+            headConsumed: Duration(milliseconds: 800),
+          ),
+        );
+
+      final seamTimeline = SeamTimeline(
+        [clipA, clipB],
+        service,
+        speedRenders: speeds,
+      );
+      final drawTimeline = DrawFrameTimeline.fromClips([clipA, clipB]);
+      final export = TransitionTimelineMap.fromClips([clipA, clipB]);
+
+      // Frame 20 (699.999ms) must stay inside Clip A's 800ms body, not stretch
+      // to 875ms inside Clip B.
+      expect(
+        seamTimeline.timelineToComposite(drawTimeline.playheadOf(20)),
+        equals(drawTimeline.playheadOf(20)),
+      );
+      for (var frame = 0; frame < drawTimeline.frameCount; frame++) {
+        final playhead = drawTimeline.playheadOf(frame);
+        expect(
+          seamTimeline.timelineToComposite(playhead),
+          equals(export.editorToOutput(playhead)),
+          reason: 'cached-speed preview diverged from export at frame $frame',
+        );
+      }
+    });
   });
 
   group('enforceSeamCacheLimit', () {

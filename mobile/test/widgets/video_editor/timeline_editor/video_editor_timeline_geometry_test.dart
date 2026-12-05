@@ -1025,9 +1025,10 @@ void main() {
   // from the drawn strip by a gap width near each boundary.
   //
   //   clips: c0 = 4 s, c1 = 4 s with a 500 ms dissolve loop wrap
-  //   → consumed = 1 s per side, display c0 = 3 s, c1 = 3 s, seam = 1.5 s
+  //   → headConsumed = 500 ms, tailConsumed = 1 s, display c0 = 3.5 s,
+  //     c1 = 3 s, seam = 1 s
   //   display layout @ pps 52, clipGap 1:
-  //     [0…156 px] gap [157…313 px]  seam [313…391 px]  (total 7.5 s → 390 px)
+  //     [0…182 px] gap [183…339 px]  seam [339…391 px]  (total 7.5 s → 390 px)
   group('loop-wrap-aware geometry', () {
     const dissolve = ClipTransition(type: ClipTransitionType.dissolve);
     final wrapClips = [

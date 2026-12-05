@@ -558,10 +558,11 @@ class _Blend {
 /// output from one that did.
 ///
 /// The loop-restart wrap (the last clip's transition) adds **no blend region**
-/// to the position mapping: its blend sits at the loop point, past the last
-/// clip, so the editor timeline stays the editing space (clips at full length)
-/// and the ruler/playhead map exactly as without a wrap. Like any overlap it
-/// does shorten the export, so [outputDuration] subtracts its blend.
+/// of its own to the position mapping: its blend sits at the loop point, past
+/// the last clip. For an overlap wrap, moving the first clip's `1×blend` head
+/// to the loop point shifts every interior boundary (and its blend region)
+/// earlier by that same `1×blend` on both the display axis and the export, and
+/// [outputDuration] subtracts the wrap's blend.
 @immutable
 class TransitionTimelineMap {
   const TransitionTimelineMap._(
@@ -654,7 +655,8 @@ class TransitionTimelineMap {
   ///
   /// Linear motions can be split here without changing their placement so
   /// interpolation remains linear within each affine piece of the clock.
-  /// The loop-restart wrap does not change the position mapping.
+  /// An overlap loop-restart wrap shifts interior clock boundaries earlier by
+  /// `1×blend` along with the first clip's head.
   List<Duration> get clockBoundaries => {
     for (final blend in _blends) ...[
       blend.editorStart,

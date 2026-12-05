@@ -794,9 +794,13 @@ class SeamTimeline {
         // can differ from playbackDuration by encoder frame-rounding. Use that
         // real duration as the composite span (as seams use seam.duration) so
         // the player↔editor mapping stays accurate. The gate matches
-        // buildSeamAwarePlayerClips: the rendered file is only used when no seam
-        // consumes this clip (headPb == tailPb == 0).
-        final rendered = headPb == Duration.zero && tailPb == Duration.zero
+        // buildSeamAwarePlayerClips: the full rendered file is only used when
+        // neither an interior seam nor the loop wrap consumes this clip.
+        final wrapConsumed =
+            (i == 0 && wrapHeadPb > Duration.zero) ||
+            (i == n - 1 && wrapTailPb > Duration.zero);
+        final rendered =
+            !wrapConsumed && headPb == Duration.zero && tailPb == Duration.zero
             ? speedRenders?.cached(clip)
             : null;
         final bodyComposite =
@@ -1098,7 +1102,7 @@ List<player.VideoClip> buildSeamAwarePlayerClips(
 ///
 /// The wrap takes the first clip's head and the last clip's tail before its
 /// seam lands, which keeps the display axis still. But it can take every
-/// frame: a 500ms dissolve takes 1s from each end, all of a 2s clip. With no
+/// frame: a 2s fade-to-black dip takes 1s from each end, all of a 2s clip. With no
 /// seam to play either, the player would get no clips at all, and
 /// `DivineVideoPlayerController.setClips` rejects an empty list. The clips
 /// then play whole, with a hard cut at the loop point like an unrendered
