@@ -8997,6 +8997,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => '手动曝光';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      '自己设置 ISO 和快门速度。亮度、弱光增强和自动闪光灯会关闭。';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => '快门速度';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator 秒';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => '对焦';
 
   @override
@@ -9004,6 +9022,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => '将对焦保持在当前距离';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => '手动对焦';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      '自己调节对焦。拖动时清晰的边缘会显示为红色。';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '距离';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '近';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '远';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => '白平衡';
@@ -9035,6 +9069,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '仅在自动模式下可用';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel => '手动白平衡';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint => '自己设置色温和色调。';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '${kelvin}K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => '风格';

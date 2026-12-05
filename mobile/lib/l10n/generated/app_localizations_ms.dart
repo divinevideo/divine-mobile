@@ -9562,6 +9562,25 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Pendedahan manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Tetapkan sendiri ISO dan kelajuan pengatup. Kecerahan, penggalak cahaya malap dan denyar automatik akan dimatikan.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Kelajuan pengatup';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saat';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
 
   @override
@@ -9570,6 +9589,22 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Kekalkan fokus pada jarak semasa';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Fokus manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Tetapkan fokus sendiri. Tepi yang tajam menyala merah semasa anda menyeret.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Jarak';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Dekat';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Jauh';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Imbangan putih';
@@ -9603,6 +9638,19 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Hanya dengan Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Imbangan putih manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Tetapkan sendiri suhu warna dan ton.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Gaya';

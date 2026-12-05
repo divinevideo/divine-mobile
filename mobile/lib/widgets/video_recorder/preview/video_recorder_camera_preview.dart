@@ -20,6 +20,7 @@ import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_backdrop.dar
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_key_tap_to_pick.dart';
 import 'package:openvine/widgets/video_editor/chroma_key/chroma_keyed_video.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_dual_camera_window.dart';
+import 'package:openvine/widgets/video_recorder/preview/video_recorder_focus_peaking.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_level.dart';
 import 'package:openvine/widgets/video_recorder/preview/video_recorder_mobile_preview.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_camera_placeholder.dart';
@@ -222,14 +223,17 @@ class _CameraPreview extends StatelessWidget {
               // preview to pick up its frames. Neither this remount nor the
               // camera-rebuild remount of the enclosing Stack resets the switch
               // blur — it lives above [_StackItems], so its ramp-out plays over
-              // the new frame.
-              _CaptureLookViewfinder(
-                child: _ChromaKeyViewfinder(
-                  child: _TapToPickWhenAsked(
-                    onPatchPicked: onColorPatchPicked,
-                    child: VideoRecorderMobilePreview(
-                      key: ValueKey(textureId),
-                      enableTapToFocus: enableTapToFocus,
+              // the new frame. Focus peaking wraps the graded picture, so the
+              // look's colors never tint the highlight.
+              VideoRecorderFocusPeaking(
+                child: _CaptureLookViewfinder(
+                  child: _ChromaKeyViewfinder(
+                    child: _TapToPickWhenAsked(
+                      onPatchPicked: onColorPatchPicked,
+                      child: VideoRecorderMobilePreview(
+                        key: ValueKey(textureId),
+                        enableTapToFocus: enableTapToFocus,
+                      ),
                     ),
                   ),
                 ),

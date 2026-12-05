@@ -1,11 +1,12 @@
 // ABOUTME: Which picture settings the active camera supports
-// ABOUTME: Exposure compensation range, available locks and white balance modes
+// ABOUTME: Exposure compensation, locks, white balance modes, manual ranges
 
 import 'package:divine_camera/src/models/white_balance_mode.dart';
 import 'package:equatable/equatable.dart';
 
 /// What the active camera can do with the picture settings: its exposure
-/// compensation range, which locks it can hold, and its white balance modes.
+/// compensation range, which locks it can hold, its white balance modes, and
+/// which manual controls it has with their ranges.
 ///
 /// Every value describes the camera that is bound right now, so it changes
 /// with a lens switch. The defaults describe a camera with none of these
@@ -21,6 +22,13 @@ class CameraPictureCapabilities extends Equatable {
     this.isWhiteBalanceLockSupported = false,
     this.availableWhiteBalanceModes = const [DivineWhiteBalanceMode.auto],
     this.isLowLightBoostSupported = false,
+    this.isManualExposureSupported = false,
+    this.minIso = 0,
+    this.maxIso = 0,
+    this.minExposureDuration = Duration.zero,
+    this.maxExposureDuration = Duration.zero,
+    this.isManualFocusSupported = false,
+    this.isManualWhiteBalanceSupported = false,
   });
 
   /// Reads picture capabilities from a platform camera-state map, which
@@ -41,8 +49,24 @@ class CameraPictureCapabilities extends Equatable {
           : const [DivineWhiteBalanceMode.auto],
       isLowLightBoostSupported:
           map['isLowLightBoostSupported'] as bool? ?? false,
+      isManualExposureSupported:
+          map['isManualExposureSupported'] as bool? ?? false,
+      minIso: (map['minIso'] as num?)?.toDouble() ?? 0,
+      maxIso: (map['maxIso'] as num?)?.toDouble() ?? 0,
+      minExposureDuration: _durationFromMicroseconds(
+        map['minExposureDurationUs'],
+      ),
+      maxExposureDuration: _durationFromMicroseconds(
+        map['maxExposureDurationUs'],
+      ),
+      isManualFocusSupported: map['isManualFocusSupported'] as bool? ?? false,
+      isManualWhiteBalanceSupported:
+          map['isManualWhiteBalanceSupported'] as bool? ?? false,
     );
   }
+
+  static Duration _durationFromMicroseconds(Object? value) =>
+      Duration(microseconds: (value as num?)?.round() ?? 0);
 
   /// The lowest exposure compensation the camera accepts, in EV.
   final double minExposureOffset;
@@ -75,6 +99,33 @@ class CameraPictureCapabilities extends Equatable {
   /// low-light boost exposure mode. Never while two cameras run.
   final bool isLowLightBoostSupported;
 
+  /// Whether the camera can hold an ISO and shutter speed of the user's
+  /// choosing: iOS devices with a custom exposure mode, and Android cameras
+  /// with the manual sensor capability, which budget phones and most front
+  /// cameras lack.
+  final bool isManualExposureSupported;
+
+  /// The lowest ISO the camera accepts. 0 without manual exposure.
+  final double minIso;
+
+  /// The highest ISO the camera accepts. 0 without manual exposure.
+  final double maxIso;
+
+  /// The shortest exposure the camera accepts. Zero without manual exposure.
+  final Duration minExposureDuration;
+
+  /// The longest exposure the camera accepts: at most a frame at 30 fps,
+  /// since longer would drop frames. Zero without manual exposure.
+  final Duration maxExposureDuration;
+
+  /// Whether the camera can hold the lens at a position of the user's
+  /// choosing. Fixed-focus cameras cannot.
+  final bool isManualFocusSupported;
+
+  /// Whether the camera can hold a color temperature and tint of the user's
+  /// choosing. Only iOS can: Android has no API for it.
+  final bool isManualWhiteBalanceSupported;
+
   /// Whether the camera supports exposure compensation.
   bool get isExposureOffsetSupported =>
       exposureOffsetStep > 0 && maxExposureOffset > minExposureOffset;
@@ -90,7 +141,10 @@ class CameraPictureCapabilities extends Equatable {
       isFocusLockSupported ||
       isWhiteBalanceLockSupported ||
       isWhiteBalancePresetSupported ||
-      isLowLightBoostSupported;
+      isLowLightBoostSupported ||
+      isManualExposureSupported ||
+      isManualFocusSupported ||
+      isManualWhiteBalanceSupported;
 
   /// Converts these capabilities to the top-level keys of a camera-state map.
   Map<String, dynamic> toMap() {
@@ -105,6 +159,13 @@ class CameraPictureCapabilities extends Equatable {
           .map((m) => m.toNativeString())
           .toList(),
       'isLowLightBoostSupported': isLowLightBoostSupported,
+      'isManualExposureSupported': isManualExposureSupported,
+      'minIso': minIso,
+      'maxIso': maxIso,
+      'minExposureDurationUs': minExposureDuration.inMicroseconds,
+      'maxExposureDurationUs': maxExposureDuration.inMicroseconds,
+      'isManualFocusSupported': isManualFocusSupported,
+      'isManualWhiteBalanceSupported': isManualWhiteBalanceSupported,
     };
   }
 
@@ -117,7 +178,13 @@ class CameraPictureCapabilities extends Equatable {
       'isFocusLockSupported: $isFocusLockSupported, '
       'isWhiteBalanceLockSupported: $isWhiteBalanceLockSupported, '
       'availableWhiteBalanceModes: $availableWhiteBalanceModes, '
-      'isLowLightBoostSupported: $isLowLightBoostSupported)';
+      'isLowLightBoostSupported: $isLowLightBoostSupported, '
+      'isManualExposureSupported: $isManualExposureSupported, '
+      'minIso: $minIso, maxIso: $maxIso, '
+      'minExposureDuration: $minExposureDuration, '
+      'maxExposureDuration: $maxExposureDuration, '
+      'isManualFocusSupported: $isManualFocusSupported, '
+      'isManualWhiteBalanceSupported: $isManualWhiteBalanceSupported)';
 
   @override
   List<Object?> get props => [
@@ -129,5 +196,12 @@ class CameraPictureCapabilities extends Equatable {
     isWhiteBalanceLockSupported,
     availableWhiteBalanceModes,
     isLowLightBoostSupported,
+    isManualExposureSupported,
+    minIso,
+    maxIso,
+    minExposureDuration,
+    maxExposureDuration,
+    isManualFocusSupported,
+    isManualWhiteBalanceSupported,
   ];
 }

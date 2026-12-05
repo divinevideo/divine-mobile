@@ -9823,6 +9823,25 @@ class AppLocalizationsTe extends AppLocalizations {
       'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'మాన్యువల్ ఎక్స్‌పోజర్';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO మరియు షట్టర్ స్పీడ్‌ను మీరే సెట్ చేయండి. ప్రకాశం, తక్కువ వెలుతురు బూస్ట్ మరియు ఆటో ఫ్లాష్ ఆఫ్ అవుతాయి.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'షట్టర్ స్పీడ్';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return 'సెకనులో 1/$denominator వంతు';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
 
   @override
@@ -9832,6 +9851,22 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'ఫోకస్‌ను ప్రస్తుత దూరంలో ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'మాన్యువల్ ఫోకస్';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ఫోకస్‌ను మీరే సెట్ చేయండి. మీరు లాగుతున్నప్పుడు పదునైన అంచులు ఎరుపు రంగులో వెలుగుతాయి.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'దూరం';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'దగ్గర';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'దూరంగా';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9866,6 +9901,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'మాన్యువల్ వైట్ బ్యాలెన్స్';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'రంగు ఉష్ణోగ్రత మరియు టింట్‌ను మీరే సెట్ చేయండి.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'లుక్';

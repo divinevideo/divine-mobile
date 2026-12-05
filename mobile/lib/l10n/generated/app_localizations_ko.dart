@@ -9109,6 +9109,24 @@ class AppLocalizationsKo extends AppLocalizations {
       '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO와 셔터 속도를 직접 설정해요. 밝기, 저조도 부스트, 자동 플래시는 꺼져요.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => '셔터 속도';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator초';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
 
   @override
@@ -9116,6 +9134,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => '초점을 현재 거리에 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => '수동 초점';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      '초점을 직접 맞춰요. 드래그하는 동안 선명한 가장자리가 빨갛게 표시돼요.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '거리';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '가까이';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '멀리';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => '화이트 밸런스';
@@ -9148,6 +9182,18 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '자동일 때만 사용할 수 있어요';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel => '수동 화이트 밸런스';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      '색온도와 틴트를 직접 설정해요.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '${kelvin}K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => '스타일';

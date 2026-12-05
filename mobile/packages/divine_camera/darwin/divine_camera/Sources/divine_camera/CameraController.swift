@@ -535,6 +535,16 @@ class CameraController: NSObject {
     private var pictureFocusLocked = false
     private var pictureWhiteBalanceLocked = false
     private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
+    /// The ISO and exposure duration manual exposure holds, or nil for auto
+    /// exposure. It replaces the bias, the exposure lock, the low-light boost
+    /// and auto flash.
+    private var pictureManualExposure: (iso: Float, duration: CMTime)?
+    /// The lens position (0 near to 1 far) manual focus holds, or nil for
+    /// autofocus. It replaces the focus lock.
+    private var pictureManualFocusPosition: Float?
+    /// The color temperature (K) and tint manual white balance holds, or nil
+    /// for auto white balance and its presets.
+    private var pictureManualWhiteBalance: (temperature: Float, tint: Float)?
     /// The user's low-light boost choice. It follows every device change and
     /// survives a flip; a device that cannot boost ignores it.
     private var lowLightBoostRequested = false
@@ -2972,6 +2982,11 @@ class CameraController: NSObject {
     /// Called when recording starts.
     private func checkAndEnableAutoFlash() {
         guard isAutoFlashMode else { return }
+        // Manual exposure fixes ISO and shutter, which the dark check reads.
+        guard pictureManualExposure == nil else {
+            DivineCameraLog.shared.debug("DivineCamera: Auto flash: off while exposure is manual")
+            return
+        }
         
         if isEnvironmentDark() {
             DivineCameraLog.shared.debug("DivineCamera: Auto flash: Dark environment detected - enabling flash")
@@ -3077,9 +3092,11 @@ class CameraController: NSObject {
         // Cancel any pending auto-cancel timer from previous tap
         focusAutoCancelWorkItem?.cancel()
 
-        // A tap overrides a held focus and exposure.
+        // A tap overrides a held focus and exposure, manual ones included.
         pictureFocusLocked = false
         pictureExposureLocked = false
+        pictureManualFocusPosition = nil
+        pictureManualExposure = nil
 
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
@@ -3103,6 +3120,11 @@ class CameraController: NSObject {
             // Auto white balance recalculates from the scene (iOS has no
             // white balance point of interest); a preset or a lock stays.
             applyWhiteBalance(to: device)
+            #if os(iOS)
+            // Auto exposure is back, so the bias and the boost apply again.
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            #endif
             
             device.unlockForConfiguration()
             
@@ -3157,6 +3179,7 @@ class CameraController: NSObject {
         
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
         pictureExposureLocked = false
+        pictureManualExposure = nil
 
         do {
             try device.lockForConfiguration()
@@ -3164,6 +3187,10 @@ class CameraController: NSObject {
             if device.isExposureModeSupported(.autoExpose) {
                 device.exposureMode = .autoExpose
             }
+            #if os(iOS)
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            #endif
             device.unlockForConfiguration()
             return true
         } catch {
@@ -3179,6 +3206,8 @@ class CameraController: NSObject {
         focusAutoCancelWorkItem = nil
         pictureFocusLocked = false
         pictureExposureLocked = false
+        pictureManualFocusPosition = nil
+        pictureManualExposure = nil
         
         guard let device = videoDevice else { return false }
         
@@ -3194,6 +3223,10 @@ class CameraController: NSObject {
             if device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
+            #if os(iOS)
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
+            applyLowLightBoost(to: device)
+            #endif
             
             device.unlockForConfiguration()
             return true
@@ -3212,6 +3245,15 @@ class CameraController: NSObject {
     private static let meteringSettleMinFrames = 3
     private static let meteringSettleMaxFrames = 60
 
+    /// The longest exposure manual mode allows: one frame at 30 fps, the rate
+    /// the recorder runs at. Longer would drop frames.
+    private static let maxManualExposureDuration = CMTime(value: 1, timescale: 30)
+
+    /// The color temperatures (K) and tints manual white balance accepts. The
+    /// same ranges as `CameraManualWhiteBalance` in Dart.
+    private static let manualTemperatureRange: ClosedRange<Float> = 2500...8000
+    private static let manualTintRange: ClosedRange<Float> = -150...150
+
     /// White balance presets and the color temperature (K) each one locks to.
     private static let whiteBalancePresets: [(mode: String, temperature: Float)] = [
         ("daylight", 5500),
@@ -3224,8 +3266,11 @@ class CameraController: NSObject {
     /// returns the camera state with the values the camera accepted.
     ///
     /// Values the active camera cannot do are dropped: the exposure offset is
-    /// clamped to the device's target-bias range, unsupported locks stay off,
-    /// and an unsupported white balance mode falls back to auto. The set is
+    /// clamped to the device's target-bias range, unsupported locks and manual
+    /// controls stay off, an unsupported white balance mode falls back to
+    /// auto, and manual values are clamped to the device's ranges. A manual
+    /// value that is missing takes what the device metered right now. A
+    /// manual value replaces the automatic controls of its kind. The set is
     /// kept and applied again after every device change. Returns nil when no
     /// camera is configured, and always on macOS, which has none of these
     /// controls.
@@ -3234,16 +3279,32 @@ class CameraController: NSObject {
         exposureLocked: Bool,
         focusLocked: Bool,
         whiteBalanceLocked: Bool,
-        whiteBalanceMode: String
+        whiteBalanceMode: String,
+        manualExposure: [String: Any]? = nil,
+        manualFocus: [String: Any]? = nil,
+        manualWhiteBalance: [String: Any]? = nil
     ) -> [String: Any]? {
         #if os(iOS)
         guard let device = videoDevice else { return nil }
+        pictureManualExposure = manualExposure.flatMap {
+            requestedManualExposure($0, device: device)
+        }
+        pictureManualFocusPosition = manualFocus.flatMap {
+            requestedManualFocusPosition($0, device: device)
+        }
+        pictureManualWhiteBalance = manualWhiteBalance.flatMap {
+            requestedManualWhiteBalance($0, device: device)
+        }
         pictureExposureOffset = min(
             max(Float(exposureOffset), device.minExposureTargetBias),
             device.maxExposureTargetBias
         )
-        pictureExposureLocked = exposureLocked && device.isExposureModeSupported(.locked)
-        pictureFocusLocked = focusLocked && isFocusLockSupported(device)
+        pictureExposureLocked = exposureLocked &&
+            pictureManualExposure == nil &&
+            device.isExposureModeSupported(.locked)
+        pictureFocusLocked = focusLocked &&
+            pictureManualFocusPosition == nil &&
+            isFocusLockSupported(device)
         pictureWhiteBalanceMode =
             availableWhiteBalanceModes(for: device).contains(whiteBalanceMode)
             ? whiteBalanceMode
@@ -3251,9 +3312,11 @@ class CameraController: NSObject {
         // A preset already fixes the white balance; the lock only holds auto.
         pictureWhiteBalanceLocked = whiteBalanceLocked &&
             pictureWhiteBalanceMode == Self.whiteBalanceAuto &&
+            pictureManualWhiteBalance == nil &&
             device.isWhiteBalanceModeSupported(.locked)
         // A pending tap timer would put held values back on auto.
-        if pictureFocusLocked || pictureExposureLocked {
+        if pictureFocusLocked || pictureExposureLocked ||
+            pictureManualFocusPosition != nil || pictureManualExposure != nil {
             focusAutoCancelWorkItem?.cancel()
             focusAutoCancelWorkItem = nil
         }
@@ -3261,7 +3324,10 @@ class CameraController: NSObject {
         DivineCameraLog.shared.debug(
             "Picture settings: ev=\(pictureExposureOffset) aeLock=\(pictureExposureLocked) " +
                 "afLock=\(pictureFocusLocked) awbLock=\(pictureWhiteBalanceLocked) " +
-                "wb=\(pictureWhiteBalanceMode)"
+                "wb=\(pictureWhiteBalanceMode) " +
+                "manualExposure=\(Self.describe(pictureManualExposure)) " +
+                "manualFocus=\(pictureManualFocusPosition.map { "\($0)" } ?? "auto") " +
+                "manualWb=\(pictureManualWhiteBalance.map { "\($0.temperature)K/\($0.tint)" } ?? "auto")"
         )
         return getCameraState()
         #else
@@ -3300,8 +3366,9 @@ class CameraController: NSObject {
     /// configuration lock.
     private func applyLowLightBoost(to device: AVCaptureDevice) {
         guard device.isLowLightBoostSupported else { return }
+        // The boost lengthens auto exposure; manual exposure has none.
         device.automaticallyEnablesLowLightBoostWhenAvailable =
-            lowLightBoostRequested && !isDualCameraEnabled
+            lowLightBoostRequested && !isDualCameraEnabled && pictureManualExposure == nil
         guard lowLightBoostObservedDevice !== device else { return }
         lowLightBoostObservedDevice = device
         lowLightBoostObservation = device.observe(\.isLowLightBoostEnabled, options: [.new]) { device, _ in
@@ -3321,19 +3388,36 @@ class CameraController: NSObject {
         pictureFocusLocked = false
         pictureWhiteBalanceLocked = false
         pictureWhiteBalanceMode = Self.whiteBalanceAuto
+        pictureManualExposure = nil
+        pictureManualFocusPosition = nil
+        pictureManualWhiteBalance = nil
     }
 
     /// Picture settings and what the active camera supports, for Dart.
     private func pictureSettingsState() -> [String: Any] {
-        var state: [String: Any] = [
-            "pictureSettings": [
-                "exposureOffset": Double(pictureExposureOffset),
-                "isExposureLocked": pictureExposureLocked,
-                "isFocusLocked": pictureFocusLocked,
-                "isWhiteBalanceLocked": pictureWhiteBalanceLocked,
-                "whiteBalanceMode": pictureWhiteBalanceMode,
-            ] as [String: Any],
+        var settings: [String: Any] = [
+            "exposureOffset": Double(pictureExposureOffset),
+            "isExposureLocked": pictureExposureLocked,
+            "isFocusLocked": pictureFocusLocked,
+            "isWhiteBalanceLocked": pictureWhiteBalanceLocked,
+            "whiteBalanceMode": pictureWhiteBalanceMode,
         ]
+        if let manual = pictureManualExposure {
+            settings["manualExposure"] = [
+                "iso": Double(manual.iso),
+                "exposureDurationUs": Self.microseconds(manual.duration),
+            ]
+        }
+        if let position = pictureManualFocusPosition {
+            settings["manualFocus"] = ["position": Double(position)]
+        }
+        if let manual = pictureManualWhiteBalance {
+            settings["manualWhiteBalance"] = [
+                "temperature": Double(manual.temperature),
+                "tint": Double(manual.tint),
+            ]
+        }
+        var state: [String: Any] = ["pictureSettings": settings]
         #if os(iOS)
         if let device = videoDevice {
             state["minExposureOffset"] = Double(device.minExposureTargetBias)
@@ -3348,9 +3432,37 @@ class CameraController: NSObject {
             // A dual-camera pair runs without the boost.
             state["isLowLightBoostSupported"] =
                 device.isLowLightBoostSupported && !isDualCameraEnabled
+            let isManualExposureSupported = device.isExposureModeSupported(.custom)
+            state["isManualExposureSupported"] = isManualExposureSupported
+            if isManualExposureSupported {
+                let format = device.activeFormat
+                state["minIso"] = Double(format.minISO)
+                state["maxIso"] = Double(format.maxISO)
+                state["minExposureDurationUs"] =
+                    Self.microseconds(format.minExposureDuration, roundingUp: true)
+                state["maxExposureDurationUs"] =
+                    Self.microseconds(Self.manualExposureCeiling(of: format))
+            }
+            state["isManualFocusSupported"] =
+                device.isLockingFocusWithCustomLensPositionSupported
+            state["isManualWhiteBalanceSupported"] =
+                device.isLockingWhiteBalanceWithCustomDeviceGainsSupported
         }
         #endif
         return state
+    }
+
+    /// A duration in whole microseconds, as Dart carries it. Rounding a
+    /// lower bound up keeps it inside the range when it comes back.
+    private static func microseconds(_ time: CMTime, roundingUp: Bool = false) -> Int {
+        let us = CMTimeGetSeconds(time) * 1_000_000
+        guard us.isFinite else { return 0 }
+        return Int(roundingUp ? us.rounded(.up) : us.rounded(.down))
+    }
+
+    private static func describe(_ exposure: (iso: Float, duration: CMTime)?) -> String {
+        guard let exposure else { return "auto" }
+        return "ISO \(exposure.iso) \(microseconds(exposure.duration))us"
     }
 
     #if os(iOS)
@@ -3359,6 +3471,82 @@ class CameraController: NSObject {
     private func isFocusLockSupported(_ device: AVCaptureDevice) -> Bool {
         device.isFocusModeSupported(.locked) &&
             device.isFocusModeSupported(.continuousAutoFocus)
+    }
+
+    /// The target bias for the exposure offset, clamped to [device]'s range.
+    /// Manual exposure keeps it neutral: the bias does not move a custom
+    /// exposure, only the exposure offset the device reports.
+    private func exposureBias(for device: AVCaptureDevice) -> Float {
+        guard pictureManualExposure == nil else { return 0 }
+        return min(
+            max(pictureExposureOffset, device.minExposureTargetBias),
+            device.maxExposureTargetBias
+        )
+    }
+
+    /// The longest exposure [format] allows in manual mode: its own longest,
+    /// capped at one frame at 30 fps.
+    private static func manualExposureCeiling(of format: AVCaptureDevice.Format) -> CMTime {
+        CMTimeMinimum(format.maxExposureDuration, maxManualExposureDuration)
+    }
+
+    /// The manual exposure [request] asks [device] for, its missing values
+    /// taken from what auto exposure metered, or nil when the device has no
+    /// custom exposure.
+    private func requestedManualExposure(
+        _ request: [String: Any],
+        device: AVCaptureDevice
+    ) -> (iso: Float, duration: CMTime)? {
+        guard device.isExposureModeSupported(.custom) else { return nil }
+        let iso = (request["iso"] as? Double).map(Float.init) ?? device.iso
+        let duration = (request["exposureDurationUs"] as? Double).map {
+            CMTime(value: CMTimeValue($0.rounded()), timescale: 1_000_000)
+        } ?? device.exposureDuration
+        return clampedManualExposure(iso: iso, duration: duration, format: device.activeFormat)
+    }
+
+    /// [iso] and [duration] within [format]'s ranges. Values outside them
+    /// raise an exception in `setExposureModeCustom`.
+    private func clampedManualExposure(
+        iso: Float,
+        duration: CMTime,
+        format: AVCaptureDevice.Format
+    ) -> (iso: Float, duration: CMTime) {
+        let clampedIso = min(max(iso, format.minISO), format.maxISO)
+        let longest = Self.manualExposureCeiling(of: format)
+        let shortest = CMTimeMinimum(format.minExposureDuration, longest)
+        let clampedDuration = duration.isNumeric
+            ? CMTimeMinimum(CMTimeMaximum(duration, shortest), longest)
+            : longest
+        return (clampedIso, clampedDuration)
+    }
+
+    /// The lens position [request] asks for, or where autofocus has the lens
+    /// when it sets none; nil when [device] cannot hold a lens position.
+    private func requestedManualFocusPosition(
+        _ request: [String: Any],
+        device: AVCaptureDevice
+    ) -> Float? {
+        guard device.isLockingFocusWithCustomLensPositionSupported else { return nil }
+        let position = (request["position"] as? Double).map(Float.init) ?? device.lensPosition
+        return min(max(position, 0), 1)
+    }
+
+    /// The color temperature and tint [request] asks for, its missing values
+    /// taken from what auto white balance measured; nil when [device] cannot
+    /// lock custom gains.
+    private func requestedManualWhiteBalance(
+        _ request: [String: Any],
+        device: AVCaptureDevice
+    ) -> (temperature: Float, tint: Float)? {
+        guard device.isLockingWhiteBalanceWithCustomDeviceGainsSupported else { return nil }
+        let measured = device.temperatureAndTintValues(for: device.deviceWhiteBalanceGains)
+        let temperature = (request["temperature"] as? Double).map(Float.init) ?? measured.temperature
+        let tint = (request["tint"] as? Double).map(Float.init) ?? measured.tint
+        return (
+            min(max(temperature, Self.manualTemperatureRange.lowerBound), Self.manualTemperatureRange.upperBound),
+            min(max(tint, Self.manualTintRange.lowerBound), Self.manualTintRange.upperBound)
+        )
     }
 
     private func availableWhiteBalanceModes(for device: AVCaptureDevice) -> [String] {
@@ -3374,19 +3562,33 @@ class CameraController: NSObject {
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
-            let bias = min(
-                max(pictureExposureOffset, device.minExposureTargetBias),
-                device.maxExposureTargetBias
-            )
-            device.setExposureTargetBias(bias, completionHandler: nil)
+            let manualExposure = pictureManualExposure.flatMap { manual in
+                device.isExposureModeSupported(.custom)
+                    ? clampedManualExposure(
+                        iso: manual.iso,
+                        duration: manual.duration,
+                        format: device.activeFormat
+                    )
+                    : nil
+            }
+            device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             let holdsLocks = meteringGate.isSettled
-            if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
+            if let manualExposure {
+                device.setExposureModeCustom(
+                    duration: manualExposure.duration,
+                    iso: manualExposure.iso,
+                    completionHandler: nil
+                )
+            } else if holdsLocks, pictureExposureLocked, device.isExposureModeSupported(.locked) {
                 device.exposureMode = .locked
-            } else if device.exposureMode == .locked,
+            } else if device.exposureMode == .locked || device.exposureMode == .custom,
                       device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
-            if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
+            if let position = pictureManualFocusPosition,
+               device.isLockingFocusWithCustomLensPositionSupported {
+                device.setFocusModeLocked(lensPosition: position, completionHandler: nil)
+            } else if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
                 device.focusMode = .locked
             } else if device.focusMode == .locked,
                       device.isFocusModeSupported(.continuousAutoFocus) {
@@ -3405,26 +3607,35 @@ class CameraController: NSObject {
     /// Sets the white balance for the current mode and lock. The caller holds
     /// the configuration lock.
     private func applyWhiteBalance(to device: AVCaptureDevice) {
-        if let preset = Self.whiteBalancePresets.first(where: { $0.mode == pictureWhiteBalanceMode }),
+        if let manual = pictureManualWhiteBalance,
            device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
-            var gains = device.deviceWhiteBalanceGains(
-                for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(
-                    temperature: preset.temperature,
-                    tint: 0
-                )
-            )
-            // Gains outside 1...maxWhiteBalanceGain raise an exception.
-            let maxGain = device.maxWhiteBalanceGain
-            gains.redGain = min(max(gains.redGain, 1), maxGain)
-            gains.greenGain = min(max(gains.greenGain, 1), maxGain)
-            gains.blueGain = min(max(gains.blueGain, 1), maxGain)
-            device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
+            lockWhiteBalance(of: device, temperature: manual.temperature, tint: manual.tint)
+        } else if let preset = Self.whiteBalancePresets.first(where: { $0.mode == pictureWhiteBalanceMode }),
+           device.isLockingWhiteBalanceWithCustomDeviceGainsSupported {
+            lockWhiteBalance(of: device, temperature: preset.temperature, tint: 0)
         } else if pictureWhiteBalanceLocked, meteringGate.isSettled,
                   device.isWhiteBalanceModeSupported(.locked) {
             device.whiteBalanceMode = .locked
         } else if device.isWhiteBalanceModeSupported(.continuousAutoWhiteBalance) {
             device.whiteBalanceMode = .continuousAutoWhiteBalance
         }
+    }
+
+    /// Locks [device]'s white balance at the gains for [temperature] (K) and
+    /// [tint]. The caller holds the configuration lock.
+    private func lockWhiteBalance(of device: AVCaptureDevice, temperature: Float, tint: Float) {
+        var gains = device.deviceWhiteBalanceGains(
+            for: AVCaptureDevice.WhiteBalanceTemperatureAndTintValues(
+                temperature: temperature,
+                tint: tint
+            )
+        )
+        // Gains outside 1...maxWhiteBalanceGain raise an exception.
+        let maxGain = device.maxWhiteBalanceGain
+        gains.redGain = min(max(gains.redGain, 1), maxGain)
+        gains.greenGain = min(max(gains.greenGain, 1), maxGain)
+        gains.blueGain = min(max(gains.blueGain, 1), maxGain)
+        device.setWhiteBalanceModeLocked(with: gains, completionHandler: nil)
     }
 
     /// Hands a frame of a freshly configured device to `meteringGate` and,
@@ -4879,7 +5090,11 @@ class CameraController: NSObject {
     }
 
     private func photoFlashMode(for output: AVCapturePhotoOutput) -> AVCaptureDevice.FlashMode {
-        let requestedMode = currentFlashMode
+        // Manual exposure turns auto flash off, for stills as for video.
+        let requestedMode: AVCaptureDevice.FlashMode =
+            currentFlashMode == .auto && pictureManualExposure != nil
+            ? .off
+            : currentFlashMode
         let supportedModes = output.supportedFlashModes
         if supportedModes.contains(requestedMode) {
             return requestedMode
