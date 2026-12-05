@@ -79,6 +79,7 @@ void main() {
       when(
         () => mockNostrClient.readEvents(
           any(),
+          useCache: false,
           requireAllRelaysSettled: true,
           timeout: any(named: 'timeout'),
         ),

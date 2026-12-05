@@ -1162,6 +1162,7 @@ class FollowRepository {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
     var refreshed = false;
+    var replayedDiskMembership = false;
     bool isCurrentOwner() =>
         !_isDisposed && _nostrClient.hasKeys && owner == _nostrClient.publicKey;
     if (!isCurrentOwner()) return;
@@ -1191,18 +1192,21 @@ class FollowRepository {
     ) {
       // Re-read at delivery: an edit may have happened during cache I/O.
       final current = snapshot();
-      if (result.isStale &&
-          _followingProvenance == null &&
-          current.pubkeys.isEmpty) {
-        final cached = _sanitizePubkeys(
-          result.data.pubkeys,
-          source: 'own Following cache',
-        );
-        return cached.isEmpty
-            ? null
-            : CacheResult.cached(
-                FollowingSnapshot(pubkeys: cached, count: cached.length),
-              );
+      if (_followingProvenance == null && current.pubkeys.isEmpty) {
+        if (result.isStale) {
+          final cached = _sanitizePubkeys(
+            result.data.pubkeys,
+            source: 'own Following cache',
+          );
+          if (cached.isEmpty) return null;
+          replayedDiskMembership = true;
+          return CacheResult.cached(
+            FollowingSnapshot(pubkeys: cached, count: cached.length),
+          );
+        }
+        // Leave the replay visible when a partial read cannot establish
+        // a repository selection. A conclusive empty answer can replace it.
+        if (!refreshed && replayedDiskMembership) return null;
       }
       return result.isLive && refreshed
           ? CacheResult.live(current)
@@ -3496,8 +3500,10 @@ class FollowRepository {
     final List<Event> events;
     final bool conclusive;
     if (forOwnFollowing) {
+      // A cached event cannot confirm a relay-backed removal.
       final result = await _nostrClient.readEvents(
         filters,
+        useCache: false,
         requireAllRelaysSettled: true,
         timeout: _contactListReadTimeout,
       );

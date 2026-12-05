@@ -316,6 +316,7 @@ void main() {
       when(
         () => mockNostrClient.readEvents(
           any(),
+          useCache: false,
           requireAllRelaysSettled: true,
           timeout: any(named: 'timeout'),
         ),
@@ -365,6 +366,14 @@ void main() {
         expect(result.isLive, isTrue);
         expect(result.data.pubkeys, [selected]);
         expect(repo.followingPubkeys, [selected]);
+        verify(
+          () => mockNostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+            timeout: any(named: 'timeout'),
+          ),
+        ).called(1);
         verifyNever(() => mockNostrClient.queryEvents(any()));
       },
     );
@@ -423,6 +432,23 @@ void main() {
     });
 
     test(
+      'partial refresh keeps a disk snapshot before membership is known',
+      () async {
+        final cached = FollowingSnapshot(pubkeys: [local], count: 1);
+        await dao.write(key: '$owner:my_following', payload: cached.toJson());
+        final repo = createRepository();
+        stubRefresh(pubkeys: [selected], timedOut: true);
+
+        final result = await repo.watchMyFollowingCached().single;
+
+        expect(result.isStale, isTrue);
+        expect(result.data.pubkeys, [local]);
+        expect(repo.followingPubkeys, isEmpty);
+        expect(dao.rawRead('$owner:my_following'), cached.toJson());
+      },
+    );
+
+    test(
       'inconclusive refresh is stale and does not write the cache',
       () async {
         final repo = createRepository();
@@ -449,6 +475,7 @@ void main() {
           verify(
             () => mockNostrClient.readEvents(
               any(),
+              useCache: false,
               requireAllRelaysSettled: true,
               timeout: any(named: 'timeout'),
             ),
@@ -740,6 +767,7 @@ void main() {
         when(
           () => mockNostrClient.readEvents(
             any(),
+            useCache: false,
             requireAllRelaysSettled: true,
             timeout: any(named: 'timeout'),
           ),

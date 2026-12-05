@@ -104,6 +104,7 @@ void main() {
       when(
         () => nostrClient.readEvents(
           any(),
+          useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           timeout: any(named: 'timeout'),
         ),
@@ -162,6 +163,7 @@ void main() {
           when(
             () => nostrClient.readEvents(
               any(),
+              useCache: false,
               requireAllRelaysSettled: true,
               timeout: any(named: 'timeout'),
             ),
