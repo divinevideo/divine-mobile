@@ -2851,9 +2851,8 @@ void main() {
         expect(snapshot.count, equals(0));
       });
 
-      // Also backs watchMyFollowingCached() -> MyFollowingBloc for the current
-      // user, so an unfiltered entry would render as a ghost row on the own
-      // Following screen and be persisted to Drift by CacheSync.
+      // Invalid entries must not become ghost rows in another user's
+      // Following list or be persisted by CacheSync.
       test('drops invalid p tags and keeps count in step', () async {
         final event = Event(
           testTargetPubkey,

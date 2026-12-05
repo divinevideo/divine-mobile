@@ -404,6 +404,7 @@ class FollowRepository {
     required int? createdAt,
     required String source,
     String? eventId,
+    ({List<String> added, Set<String> removed})? pending,
   }) {
     final incumbent = _followingProvenance;
 
@@ -423,8 +424,14 @@ class FollowRepository {
     final removedPubkeys = adoptedPubkeys
         .where((pubkey) => !nextPubkeys.contains(pubkey))
         .toList(growable: false);
-    _followingPubkeys = pubkeys;
     _adoptedFollows = List<String>.from(pubkeys);
+    // Publish the selected membership only after pending edits are applied.
+    _followingPubkeys = pending == null
+        ? pubkeys
+        : [
+            ...pubkeys.where((pubkey) => !pending.removed.contains(pubkey)),
+            ...pending.added.where((pubkey) => !nextPubkeys.contains(pubkey)),
+          ];
     _followingProvenance = (createdAt: createdAt, id: eventId);
     _emitFollowingList();
     removedPubkeys.forEach(_emitConfirmedUnfollow);
@@ -505,6 +512,7 @@ class FollowRepository {
   /// The [initialize] run in flight. A second caller waits for it rather than
   /// loading, querying and subscribing a second time alongside it.
   Future<void>? _initializing;
+  ({String owner, Future<void> load})? _localFollowingLoad;
 
   // In-memory cache — my followers (populated after first fetch)
   List<String> _cachedMyFollowersPubkeys = [];
@@ -546,7 +554,7 @@ class FollowRepository {
   /// creators missing from the list must check this first.
   bool get isFollowingConfirmedByRelay => _followingConfirmedByRelay;
 
-  /// Drops entries that are not 32-byte hex pubkeys.
+  /// Keeps distinct 32-byte hex pubkeys in their original order.
   ///
   /// Every source of the following list is untrusted: Kind 3 events are
   /// written by any Nostr client, and both the REST API and our caches are
@@ -574,7 +582,7 @@ class FollowRepository {
       );
     }
 
-    return valid;
+    return valid.toSet().toList();
   }
 
   /// Emit current state to stream (only if the list actually changed)
@@ -993,9 +1001,6 @@ class FollowRepository {
   }
 
   /// Maps the current user's following stream to [FollowingSnapshot] objects.
-  ///
-  /// Used by [CacheSync.watchStream] in MyFollowingBloc to provide
-  /// stale-while-revalidate behaviour backed by the Drift cache.
   Stream<FollowingSnapshot> watchMyFollowing() {
     return followingStream.map(
       (pubkeys) => FollowingSnapshot(pubkeys: pubkeys, count: pubkeys.length),
@@ -1018,64 +1023,21 @@ class FollowRepository {
         ])
         .timeout(_fetchFollowersTimeout);
 
-    return _followingSnapshot(events.firstOrNull, pubkey);
-  }
-
-  /// Refreshes the own-following cache for the resolved [owner]. An
-  /// inconclusive empty response leaves the cached list available.
-  @visibleForOverriding
-  Future<FollowingSnapshot> fetchMyFollowingSnapshot(String owner) async {
-    final result = await _nostrClient
-        .readEvents([
-          Filter(
-            authors: [owner],
-            kinds: const [EventKind.contactList],
-            limit: 1,
-          ),
-        ], requireAllRelaysSettled: true)
-        .timeout(_fetchFollowersTimeout);
-    if (result.events.isEmpty &&
-        (!result.isComplete ||
-            result.answeredNetworkRelayCount == 0 ||
-            result.unsentNetworkRelayCount > 0 ||
-            result.hasCapEvidence)) {
-      throw Exception(
-        'Following list refresh did not get a conclusive answer from relays '
-        '(${result.endedBy.name})',
-      );
-    }
-    return _followingSnapshot(result.events.firstOrNull, owner);
-  }
-
-  FollowingSnapshot _followingSnapshot(Event? event, String pubkey) {
-    final following = <String>[];
-    if (event != null) {
-      for (final tag in event.tags) {
-        if (tag.isNotEmpty && tag[0] == 'p' && tag.length > 1) {
-          final followedPubkey = tag[1];
-          if (!following.contains(followedPubkey)) {
-            following.add(followedPubkey);
-          }
-        }
-      }
+    if (events.isEmpty) {
+      return const FollowingSnapshot(pubkeys: [], count: 0);
     }
 
-    // Backs watchMyFollowingCached() for the current user too, so an invalid
-    // entry would surface as a ghost row on the own-Following screen and be
-    // persisted to Drift by CacheSync. Count follows the sanitized list so the
-    // header cannot disagree with the rows.
-    final sanitized = _sanitizePubkeys(
-      following,
+    final follows = _followsOf(
+      events.first,
       source: 'Kind 3 event from $pubkey',
     );
-
-    return FollowingSnapshot(pubkeys: sanitized, count: sanitized.length);
+    return FollowingSnapshot(pubkeys: follows, count: follows.length);
   }
 
   // ---- CacheSync-backed stale-while-revalidate watchers --------------------
   //
-  // These wrap [watchMyFollowers], [watchMyFollowing], [getFollowers], and
-  // [getOthersFollowing] with [CacheSync] so consumers (BLoCs) get
+  // These wrap repository snapshots and network refreshes with [CacheSync]
+  // so consumers (BLoCs) get
   // cache-first emissions followed by live data without knowing about
   // [CacheSync] or cache-key conventions. Cache keys are private to this
   // repository — changing them invalidates every cached entry on every user's
@@ -1094,10 +1056,10 @@ class FollowRepository {
   /// Best-effort invalidation of the cached following-list snapshot.
   ///
   /// `follow`/`unfollow` and the offline-sync/merge paths mutate the in-memory
-  /// list and SharedPreferences but never the CacheSync disk entry. Without
-  /// this, the next [watchMyFollowingCached] read serves a pre-mutation
-  /// snapshot and the follow-button state reverts (#5144). Invalidation is
-  /// non-fatal: a cache failure must not fail an otherwise-successful follow.
+  /// list and SharedPreferences but never the CacheSync disk entry. Retire
+  /// that pre-mutation snapshot as well. The own-Following watcher reads
+  /// membership from the repository even if invalidation fails (#5144).
+  /// A cache failure must not fail an otherwise-successful follow.
   Future<void> _invalidateMyFollowingCache() async {
     final pubkey = _nostrClient.publicKey;
     if (pubkey.isEmpty) return;
@@ -1183,40 +1145,73 @@ class FollowRepository {
         .where((result) => result.isLive || !deliveredDurable);
   }
 
-  /// Cache-backed stream of the current user's following list.
+  /// Cache-backed refresh of the current user's repository-owned follows.
   ///
-  /// Emits a [CacheResult.cached] if disk-cached data exists, then a single
-  /// [CacheResult.live] once the network fetch resolves. If no contact list
-  /// arrives and the relay response is inconclusive, emits an error and
-  /// preserves the cached snapshot.
+  /// Both phases prefer [followingPubkeys], including pending local edits.
+  /// The profile cache can fill in until the repository has selected a list.
+  /// A relay refresh uses the same timestamp ordering and pending-edit
+  /// reconciliation as a pre-publish read.
   ///
-  /// Uses [CacheSync.watchOne] rather than [CacheSync.watchStream] for the
-  /// same reason as [watchMyFollowersCached]: [watchMyFollowing] emits from
-  /// a [BehaviorSubject] seeded by `initialize()`'s LocalStorage /
-  /// PersonalEventCache reads. Subscribing via [CacheSync.watchStream]
-  /// would replay that pre-network in-memory snapshot and CacheSync would
-  /// incorrectly tag it as [CacheResult.live] before the network refresh
-  /// has actually run, breaking the new `isRefreshing` / [CacheResult.isLive]
-  /// contract.
+  /// A replay or inconclusive refresh remains [CacheResult.cached]. Only a
+  /// conclusive read is [CacheResult.live] and written to the profile cache.
+  /// Ongoing changes arrive on [followingStream].
   ///
-  /// Ongoing follow/unfollow reactivity is handled by [followingStream]
-  /// (the in-memory single source of truth). Local follows and unfollows and
-  /// cross-device kind 3 updates invalidate the [_myFollowingCacheKey] entry
-  /// via [_invalidateMyFollowingCache], so the next [watchMyFollowingCached]
-  /// read (on a later mount) never serves a pre-mutation snapshot (#5144).
-  ///
-  /// When no account is signed in, it emits an error, as
-  /// [streamMyFollowers] does, and touches no cache entry or relay.
+  /// Emits an error when no account can be resolved or an inconclusive
+  /// refresh returns no contact list. The disk snapshot stays available.
   Stream<CacheResult<FollowingSnapshot>> watchMyFollowingCached() async* {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
+    var refreshed = false;
+    var replayedDiskMembership = false;
+    bool isCurrentOwner() =>
+        !_isDisposed && _nostrClient.hasKeys && owner == _nostrClient.publicKey;
+    if (!isCurrentOwner()) return;
+    await _hydrateLocalFollowing(owner);
+    if (!isCurrentOwner()) return;
+
+    FollowingSnapshot snapshot() {
+      final pubkeys = followingPubkeys;
+      return FollowingSnapshot(pubkeys: pubkeys, count: pubkeys.length);
+    }
+
     yield* CacheSync.watchOne<FollowingSnapshot>(
       key: _myFollowingCacheKey(owner),
-      fetch: () => fetchMyFollowingSnapshot(owner),
+      fetch: () async {
+        if (isCurrentOwner()) {
+          refreshed = await _refreshCurrentUserContactList(
+            forOwnFollowing: true,
+          );
+        }
+        return snapshot();
+      },
       fromJson: FollowingSnapshot.fromJson,
-      toJson: (s) => s.toJson(),
+      toJson: (s) => refreshed && isCurrentOwner() ? s.toJson() : '',
       ttl: _profileListCacheTtl,
-    );
+    ).takeWhile((_) => isCurrentOwner()).map<CacheResult<FollowingSnapshot>?>((
+      result,
+    ) {
+      // Re-read at delivery: an edit may have happened during cache I/O.
+      final current = snapshot();
+      if (_followingProvenance == null && current.pubkeys.isEmpty) {
+        if (result.isStale) {
+          final cached = _sanitizePubkeys(
+            result.data.pubkeys,
+            source: 'own Following cache',
+          );
+          if (cached.isEmpty) return null;
+          replayedDiskMembership = true;
+          return CacheResult.cached(
+            FollowingSnapshot(pubkeys: cached, count: cached.length),
+          );
+        }
+        // Leave the replay visible when a partial read cannot establish
+        // a repository selection. A conclusive empty answer can replace it.
+        if (!refreshed && replayedDiskMembership) return null;
+      }
+      return result.isLive && refreshed
+          ? CacheResult.live(current)
+          : CacheResult.cached(current);
+    }).whereType<CacheResult<FollowingSnapshot>>();
   }
 
   /// Cache-backed stream of another user's followers.
@@ -2583,7 +2578,7 @@ class FollowRepository {
       await _restorePersistedMyFollowers();
 
       // 1. Load from local storage first for immediate UI display
-      await _loadFromLocalStorage();
+      await _hydrateLocalFollowing(_nostrClient.publicKey);
 
       // 2. Load from PersonalEventCache if available
       await _loadFromPersonalEventCache();
@@ -2927,19 +2922,29 @@ class FollowRepository {
     );
   }
 
+  /// Shares local hydration between startup and a display refresh.
+  Future<void> _hydrateLocalFollowing(String owner) {
+    final existing = _localFollowingLoad;
+    if (existing != null && existing.owner == owner) return existing.load;
+    final load = _loadFromLocalStorage(owner);
+    _localFollowingLoad = (owner: owner, load: load);
+    return load;
+  }
+
   /// Load following list from local storage (SharedPreferences).
   ///
   /// Reads both schema versions: a bare JSON array is the pre-#8266 v1 record
   /// and yields no timestamp, so it seeds the list but loses to the first
   /// source that can name one.
-  Future<void> _loadFromLocalStorage() async {
+  Future<void> _loadFromLocalStorage(String owner) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final currentUserPubkey = _nostrClient.publicKey;
-      if (currentUserPubkey.isEmpty) return;
+      if (_isDisposed || owner.isEmpty || _nostrClient.publicKey != owner) {
+        return;
+      }
 
       final cached = prefs.getString(
-        FollowingCacheRecord.storageKey(currentUserPubkey),
+        FollowingCacheRecord.storageKey(owner),
       );
       if (cached == null) return;
 
@@ -2963,7 +2968,7 @@ class FollowRepository {
       // versioned envelope so the next launch can order it.
       if (record.needsMigration ||
           sanitizedPubkeys.length != cachedPubkeys.length) {
-        await _saveToLocalStorage();
+        await _saveToLocalStorage(expectedOwner: owner);
       }
     } catch (e) {
       Log.error(
@@ -3092,10 +3097,16 @@ class FollowRepository {
   }
 
   /// Save following list to local storage
-  Future<void> _saveToLocalStorage() async {
+  Future<void> _saveToLocalStorage({String? expectedOwner}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final currentUserPubkey = _nostrClient.publicKey;
+      if (expectedOwner != null &&
+          (_isDisposed ||
+              !_nostrClient.hasKeys ||
+              currentUserPubkey != expectedOwner)) {
+        return;
+      }
 
       if (currentUserPubkey.isNotEmpty) {
         final provenance = _followingProvenance;
@@ -3473,25 +3484,59 @@ class FollowRepository {
   /// `noRelays` — which is why the detailed form is used, with
   /// `requireAllRelaysSettled` so a relay abandoned by the settle window
   /// arrives as a timeout rather than as an empty answer.
-  Future<bool> _refreshCurrentUserContactList() async {
+  Future<bool> _refreshCurrentUserContactList({
+    bool forOwnFollowing = false,
+  }) async {
     final pubkey = _nostrClient.publicKey;
-    if (!_nostrClient.hasKeys || pubkey.isEmpty) return false;
+    bool isCurrentOwner() =>
+        !_isDisposed &&
+        _nostrClient.hasKeys &&
+        _nostrClient.publicKey == pubkey;
+    if (pubkey.isEmpty || !isCurrentOwner()) return false;
 
-    final result = await _nostrClient.queryEventsDetailed(
-      [
-        Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
-      ],
-      requireAllRelaysSettled: true,
-      timeout: _contactListReadTimeout,
-    );
-    if (!_nostrClient.hasKeys ||
-        _nostrClient.publicKey != pubkey ||
-        _followingSubject.isClosed) {
-      return false;
+    final filters = [
+      Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
+    ];
+    final List<Event> events;
+    final bool conclusive;
+    if (forOwnFollowing) {
+      // A cached event cannot confirm a relay-backed removal.
+      final result = await _nostrClient.readEvents(
+        filters,
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: _contactListReadTimeout,
+      );
+      if (!isCurrentOwner()) return false;
+      // Opening the profile list can trigger cleanup only from a settled read.
+      conclusive =
+          result.isComplete &&
+          result.answeredNetworkRelayCount > 0 &&
+          result.unsentNetworkRelayCount == 0 &&
+          !result.hasCapEvidence;
+      if (!conclusive) {
+        if (result.events.isEmpty) {
+          throw Exception(
+            'Following list refresh did not get a conclusive answer from '
+            'relays (${result.endedBy.name})',
+          );
+        }
+        return false;
+      }
+      events = result.events;
+    } else {
+      final result = await _nostrClient.queryEventsDetailed(
+        filters,
+        requireAllRelaysSettled: true,
+        timeout: _contactListReadTimeout,
+      );
+      if (!isCurrentOwner()) return false;
+      events = result.events;
+      conclusive = !result.timedOut && !result.noRelays;
     }
 
     Event? newest;
-    for (final event in result.events) {
+    for (final event in events) {
       if (event.pubkey != pubkey) continue;
       if (event.kind != EventKind.contactList) continue;
       newest = _pickBestContactList(newest, event);
@@ -3505,18 +3550,24 @@ class FollowRepository {
       // using it only for `content` is what let a stale hydration republish
       // follows the newest event had already dropped (#8266): the `p` tags
       // come from [_publishableFollows], not from this event.
-      final pending = _pendingLocalChange();
-      if (_adoptContactList(
-        _followsOf(newest, source: 'pre-publish read'),
+      final source = forOwnFollowing
+          ? 'following refresh'
+          : 'contact-list read';
+      final adopted = _adoptContactList(
+        _followsOf(newest, source: source),
         createdAt: newest.createdAt,
         eventId: newest.id,
-        source: 'pre-publish read',
-      )) {
-        _applyPendingLocalChange(pending);
+        source: source,
+        pending: _pendingLocalChange(),
+      );
+      if (adopted && forOwnFollowing) {
+        // A later relay subscription may replay this same event and skip it.
+        await _saveToLocalStorage(expectedOwner: pubkey);
+        if (!isCurrentOwner()) return false;
       }
     }
 
-    return !result.timedOut && !result.noRelays;
+    return conclusive;
   }
 
   /// The local follow/unfollow not yet reflected in the adopted base.
@@ -3526,36 +3577,6 @@ class FollowRepository {
     return (
       added: _followingPubkeys.where((p) => !adopted.contains(p)).toList(),
       removed: adopted.where((p) => !current.contains(p)).toSet(),
-    );
-  }
-
-  /// Re-apply [pending] on top of a freshly adopted base.
-  ///
-  /// New follows go on the end, which is where NIP-02 asks clients to append
-  /// them so the list stays in chronological order.
-  void _applyPendingLocalChange(
-    ({List<String> added, Set<String> removed}) pending,
-  ) {
-    if (pending.added.isEmpty && pending.removed.isEmpty) return;
-
-    final rebased = [
-      ..._followingPubkeys.where((p) => !pending.removed.contains(p)),
-      ...pending.added.where((p) => !_followingPubkeys.contains(p)),
-    ];
-    if (rebased.length == _followingPubkeys.length &&
-        rebased.indexed.every((e) => e.$2 == _followingPubkeys[e.$1])) {
-      return;
-    }
-
-    _followingPubkeys = rebased;
-    _emitFollowingList();
-
-    Log.info(
-      'Re-applied the pending local change over the newest contact list: '
-      '${pending.added.length} added, ${pending.removed.length} removed, '
-      'now ${rebased.length} following',
-      name: 'FollowRepository',
-      category: LogCategory.system,
     );
   }
 
@@ -3713,21 +3734,21 @@ class FollowRepository {
   /// fingerprint it looked for — and it re-broadcast the union, publishing the
   /// resurrected follows back to the relay (#8266).
   void _processContactListEvent(Event event) {
-    // A relay may echo a publish before its send completes, while another
-    // local edit is already queued. Adopt the remote base without losing
-    // those edits, just as the pre-publish read does.
-    final pending = _pendingFollowEdits.isEmpty ? null : _pendingLocalChange();
+    // Preserve edits while a publish is in flight or waiting for a retry.
+    final pending =
+        _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending
+        ? _pendingLocalChange()
+        : null;
     final adopted = _adoptContactList(
       _followsOf(event, source: 'network Kind 3 event ${event.id}'),
       createdAt: event.createdAt,
       eventId: event.id,
       source: 'network Kind 3 event ${event.id}',
+      pending: pending,
     );
     _rememberContactListEvent(event);
     _followingConfirmedByRelay = true;
     if (!adopted) return;
-    if (pending != null) _applyPendingLocalChange(pending);
-
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());
   }
