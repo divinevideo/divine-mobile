@@ -212,7 +212,11 @@ Finder _roundedPanelAround(Finder child) => find.ancestor(
 /// Reuse terms read from the sound itself, no vanished accounts, and no
 /// subscribed-list cache: the credit bylines would otherwise open the local
 /// database, and the video grid the relay client.
-List<Override> _screenTestOverrides({VideoEventService? videoEventService}) {
+List<Override> _screenTestOverrides({
+  VideoEventService? videoEventService,
+  bool Function(AudioEvent sound)? grants,
+}) {
+  final grantsReuse = grants ?? (sound) => sound.allowsReuse;
   return [
     vanishedProfilePubkeysProvider.overrideWith(
       (ref) => Stream.value(const <String>{}),
@@ -222,10 +226,10 @@ List<Override> _screenTestOverrides({VideoEventService? videoEventService}) {
       videoEventService ?? _NoopVideoEventService(),
     ),
     audioReuseConsentProvider.overrideWith(
-      (ref, sound) async => sound.allowsReuse,
+      (ref, sound) async => grantsReuse(sound),
     ),
     audioReuseTermsProvider.overrideWith(
-      (ref, sound) async => sound.allowsReuse,
+      (ref, sound) async => grantsReuse(sound),
     ),
   ];
 }
@@ -1937,21 +1941,34 @@ void main() {
               rawTags: const {'allow_audio_reuse': 'true'},
             );
         final sound = AudioEvent.fromVideoOriginalSound(source);
-        final soundEventId = sound.attributionEventId ?? sound.id;
 
-        VideoEvent editOf({required bool allowsReuse}) => source.copyWith(
+        VideoEvent editWithMarker(String marker) => source.copyWith(
           id: 'source_v2',
           title: 'Edited title',
-          rawTags: {'allow_audio_reuse': '$allowsReuse'},
+          rawTags: {'allow_audio_reuse': marker},
           eventCreatedAt: source.nostrCreatedAt + 1,
         );
 
+        VideoEvent editOf({required bool allowsReuse}) =>
+            editWithMarker('$allowsReuse');
+
         /// Starts the preview, taps Use Sound while stopping it is held,
         /// delivers [edit], then lets the preview finish stopping.
+        ///
+        /// [staleGrant] makes the consent lookup keep granting whatever the
+        /// edit says, as a policy answer for the previous revision would.
         Future<SavedSoundsService> useSoundAcrossEdit(
           WidgetTester tester,
-          VideoEvent edit,
-        ) async {
+          VideoEvent edit, {
+          AudioEvent? publishedSound,
+          bool staleGrant = false,
+        }) async {
+          // Only the attached source matters here, so the published sound's
+          // grid is left empty rather than loaded.
+          final videoIds = publishedSound == null ? [source.id] : <String>[];
+          final shownSound = publishedSound ?? sound;
+          final shownSoundEventId =
+              shownSound.attributionEventId ?? shownSound.id;
           final viewer = testPubkeyFromSeed(8617);
           expect(viewer, isNot(source.pubkey));
           when(
@@ -1975,6 +1992,7 @@ void main() {
                 overrides: [
                   ..._screenTestOverrides(
                     videoEventService: mockVideoEventService,
+                    grants: staleGrant ? (_) => true : null,
                   ),
                   authServiceProvider.overrideWithValue(
                     createMockAuthService(currentPublicKeyHex: viewer),
@@ -1983,11 +2001,11 @@ void main() {
                     sharedPreferences,
                   ),
                   soundUsageCountProvider(
-                    soundEventId,
+                    shownSoundEventId,
                   ).overrideWith((ref) async => 1),
                   videosUsingSoundProvider(
-                    soundEventId,
-                  ).overrideWith((ref) async => [source.id]),
+                    shownSoundEventId,
+                  ).overrideWith((ref) async => videoIds),
                   audioPlaybackServiceProvider.overrideWithValue(
                     mockAudioService,
                   ),
@@ -1996,7 +2014,10 @@ void main() {
                   localizationsDelegates: appLocalizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
                   theme: VineTheme.theme,
-                  home: SoundDetailScreen(sound: sound, sourceVideo: source),
+                  home: SoundDetailScreen(
+                    sound: shownSound,
+                    sourceVideo: source,
+                  ),
                 ),
               ),
             ),
@@ -2032,6 +2053,53 @@ void main() {
           expect(saved.loadSavedSounds(), isEmpty);
           expect(find.text(l10n.soundReuseUnavailable), findsOneWidget);
         });
+
+        testWidgets(
+          'saves nothing when the edit has an invalid marker and the '
+          'policy still grants',
+          (tester) async {
+            final edit = editWithMarker('maybe');
+            expect(edit.audioReuseConsent, AudioReuseConsent.invalid);
+
+            final saved = await useSoundAcrossEdit(
+              tester,
+              edit,
+              staleGrant: true,
+            );
+
+            expect(saved.loadSavedSounds(), isEmpty);
+            expect(find.text(l10n.soundReuseUnavailable), findsOneWidget);
+          },
+        );
+
+        testWidgets(
+          'saves nothing for a published sound whose source edit declines '
+          'while the policy still grants',
+          (tester) async {
+            final published = AudioEvent(
+              id: 'published_sound',
+              pubkey: source.pubkey,
+              createdAt: source.nostrCreatedAt,
+              url: 'https://example.com/audio/published_sound.mp3',
+              title: 'Published sound',
+              duration: 6,
+              mimeType: 'audio/mpeg',
+              sourceVideoReference: source.addressableId,
+              hasExplicitReuseConsent: true,
+            );
+            expect(published.isOriginalSound, isFalse);
+
+            final saved = await useSoundAcrossEdit(
+              tester,
+              editOf(allowsReuse: false),
+              publishedSound: published,
+              staleGrant: true,
+            );
+
+            expect(saved.loadSavedSounds(), isEmpty);
+            expect(find.text(l10n.soundReuseUnavailable), findsOneWidget);
+          },
+        );
 
         testWidgets('saves the edited revision when it still allows reuse', (
           tester,

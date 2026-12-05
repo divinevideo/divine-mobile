@@ -343,7 +343,7 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
     do {
       source = _currentSourceVideo;
       sound = _currentSound;
-      final permitted = await _mayReuse(sound, viewer: viewer);
+      final permitted = await _mayReuse(sound, source: source, viewer: viewer);
       if (!mounted) return;
       if (!permitted ||
           ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
@@ -398,11 +398,26 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
   /// Whether [viewer] may reuse [sound], asked fresh.
   ///
   /// The consent providers are keyed by a sound that compares equal across
-  /// source revisions, so a revision's own declined terms are checked here.
-  Future<bool> _mayReuse(AudioEvent sound, {required String? viewer}) async {
+  /// source revisions, and the server policy is looked up by address, so the
+  /// declined or invalid terms of the [source] revision this screen holds are
+  /// checked here when that video is the sound's own source.
+  Future<bool> _mayReuse(
+    AudioEvent sound, {
+    required VideoEvent? source,
+    required String? viewer,
+  }) async {
     final isOwner =
         viewer != null && viewer.isNotEmpty && viewer == sound.pubkey;
-    if (!isOwner && audioReuseTermsFromEvent(sound) == false) return false;
+    if (!isOwner) {
+      if (audioReuseTermsFromEvent(sound) == false) return false;
+      final address = source?.addressableId;
+      if (source != null &&
+          address != null &&
+          address == sound.sourceVideoReference &&
+          originalSoundReuseTerms(source) == false) {
+        return false;
+      }
+    }
     try {
       ref.invalidate(audioReuseTermsProvider(sound));
       ref.invalidate(audioReuseConsentProvider(sound));
