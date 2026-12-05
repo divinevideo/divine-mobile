@@ -846,6 +846,15 @@ void main() {
         expect(result.listId, equals('crew'));
       });
 
+      test('rejects a people list link that names two authors', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///people-lists/crew'
+          '?owner=${testPubkeyFromSeed(1)}&owner=${testPubkeyFromSeed(2)}',
+        );
+
+        expect(result.type, equals(DeepLinkType.unknown));
+      });
+
       test('rejects a multi-segment app route outside the allow-list', () {
         final result = DeepLinkService.parseDeepLink(
           'divine:///settings/help-about',

@@ -128,11 +128,19 @@ String? customSchemeToRouterPath(Uri uri) {
   // covers both the paths DeepLinkService models (/search/* becomes
   // /search-results/:query) and deeper ones it does not (/video/:id/likers),
   // which fall through to the path verbatim.
+  // queryParametersAll keeps a repeated key, so the https parser can reject
+  // an ambiguous owner. Reading it decodes, which throws on bad escapes.
+  final Map<String, List<String>> query;
+  try {
+    query = uri.queryParametersAll;
+  } on FormatException {
+    return null;
+  }
   final canonical = Uri(
     scheme: 'https',
     host: 'divine.video',
     pathSegments: segments,
-    queryParameters: uri.queryParameters.isEmpty ? null : uri.queryParameters,
+    queryParameters: query.isEmpty ? null : query,
   );
   final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
   final mapped = deepLinkRouterPath(canonicalLink);
