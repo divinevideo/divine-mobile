@@ -17,10 +17,10 @@ import 'package:openvine/widgets/video_editor/main_editor/playhead_step_schedule
 /// speed and clamped to the composition's duration — or, when the anchor
 /// asks for it, wrapped around the duration like the looping player.
 ///
-/// It steps at the start of each frame on the editor's 30 fps grid, the
-/// times the export renders the layers at, and only then: every step redraws
-/// the whole editor, and stepping on every display refresh drew 88 frames a
-/// second on a 120 Hz phone for a 30 fps picture (#11766).
+/// It steps only at the start of each frame on the editor's 30 fps grid, the
+/// times the export renders the layers at, and at the composition's end:
+/// every step redraws the whole editor, and stepping on every display refresh
+/// drew 88 frames a second on a 120 Hz phone for a 30 fps picture (#11766).
 ///
 /// Runs only while playing. The owner calls [stop] the moment playback ends or
 /// a seek / trim / drag gesture takes over the play time, so the interpolator
