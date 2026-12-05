@@ -335,45 +335,45 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
 
   Future<void> _saveSoundToLibrary() async {
     final viewer = ref.read(authServiceProvider).currentPublicKeyHex;
-    final sound = _currentSound;
-    var permitted = false;
-    try {
-      ref.invalidate(audioReuseTermsProvider(sound));
-      ref.invalidate(audioReuseConsentProvider(sound));
-      permitted = await ref.read(audioReuseConsentProvider(sound).future);
-    } on Exception catch (_) {
-      permitted = false;
-    }
-    if (!mounted) return;
-    if (!permitted ||
-        ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        DivineSnackbarContainer.snackBar(
-          context.l10n.soundReuseUnavailable,
-          error: true,
-        ),
-      );
-      return;
-    }
-    if (_isPlayingPreview && _audioService != null) {
-      await _audioService!.stop();
+    AudioEvent sound;
+    VideoEvent? source;
+    // Consent covers only the source revision it was checked for, and an edit
+    // can land while it is checked or while the preview stops. Sounds compare
+    // equal across revisions, so the revision ids decide whether to ask again.
+    do {
+      source = _currentSourceVideo;
+      sound = _currentSound;
+      final permitted = await _mayReuse(sound, viewer: viewer);
       if (!mounted) return;
-      setState(() {
-        _isPlayingPreview = false;
-      });
-    }
+      if (!permitted ||
+          ref.read(authServiceProvider).currentPublicKeyHex != viewer) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.soundReuseUnavailable,
+            error: true,
+          ),
+        );
+        return;
+      }
+      if (_isPlayingPreview && _audioService != null) {
+        await _audioService!.stop();
+        if (!mounted) return;
+        setState(() {
+          _isPlayingPreview = false;
+        });
+      }
+    } while (_currentSourceVideo?.id != source?.id);
 
     SavedSoundSaveResult? result;
     try {
       if (ref.read(authServiceProvider).currentPublicKeyHex != viewer) return;
-      final currentSourceVideo = _currentSourceVideo;
       result = await context.read<SavedSoundsBloc>().saveSound(
-        _currentSound,
-        sourceContext: currentSourceVideo == null
+        sound,
+        sourceContext: source == null
             ? null
             : const SavedSoundContextBuilder().fromVideo(
-                currentSourceVideo,
-                creatorName: currentSourceVideo.authorName,
+                source,
+                creatorName: source.authorName,
               ),
       );
     } catch (_) {
@@ -393,6 +393,23 @@ class _SoundDetailScreenState extends ConsumerState<SoundDetailScreen> {
         duration: _snackBarDuration,
       ),
     );
+  }
+
+  /// Whether [viewer] may reuse [sound], asked fresh.
+  ///
+  /// The consent providers are keyed by a sound that compares equal across
+  /// source revisions, so a revision's own declined terms are checked here.
+  Future<bool> _mayReuse(AudioEvent sound, {required String? viewer}) async {
+    final isOwner =
+        viewer != null && viewer.isNotEmpty && viewer == sound.pubkey;
+    if (!isOwner && audioReuseTermsFromEvent(sound) == false) return false;
+    try {
+      ref.invalidate(audioReuseTermsProvider(sound));
+      ref.invalidate(audioReuseConsentProvider(sound));
+      return await ref.read(audioReuseConsentProvider(sound).future);
+    } on Exception catch (_) {
+      return false;
+    }
   }
 
   /// Whether the viewer may reuse [SoundDetailScreen.sound].

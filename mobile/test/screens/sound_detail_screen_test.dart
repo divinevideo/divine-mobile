@@ -37,6 +37,7 @@ import 'package:sound_service/sound_service.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockAudioPlaybackService extends Mock implements AudioPlaybackService {}
 
@@ -1923,6 +1924,130 @@ void main() {
 
         // Verify stop was called (at least once - may be called again during disposal)
         verify(() => mockAudioService.stop()).called(greaterThanOrEqualTo(1));
+      });
+
+      group('when the source is edited while the preview stops', () {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final source =
+            createTestVideoEvent(
+              id: 'source_v1',
+              title: 'Original title',
+            ).copyWith(
+              addressableDTag: 'source-edited-during-stop',
+              rawTags: const {'allow_audio_reuse': 'true'},
+            );
+        final sound = AudioEvent.fromVideoOriginalSound(source);
+        final soundEventId = sound.attributionEventId ?? sound.id;
+
+        VideoEvent editOf({required bool allowsReuse}) => source.copyWith(
+          id: 'source_v2',
+          title: 'Edited title',
+          rawTags: {'allow_audio_reuse': '$allowsReuse'},
+          eventCreatedAt: source.nostrCreatedAt + 1,
+        );
+
+        /// Starts the preview, taps Use Sound while stopping it is held,
+        /// delivers [edit], then lets the preview finish stopping.
+        Future<SavedSoundsService> useSoundAcrossEdit(
+          WidgetTester tester,
+          VideoEvent edit,
+        ) async {
+          final viewer = testPubkeyFromSeed(8617);
+          expect(viewer, isNot(source.pubkey));
+          when(
+            () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+          ).thenReturn(false);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockVideoEventService.deletionTombstonesChanged,
+          ).thenAnswer((_) => const Stream.empty());
+          SharedPreferences.setMockInitialValues({});
+          final sharedPreferences = await SharedPreferences.getInstance();
+          final savedSoundsService = SavedSoundsService(sharedPreferences);
+
+          await tester.pumpWidget(
+            SavedSoundsScope(
+              service: savedSoundsService,
+              mediaProbe: _NoopSavedSoundMediaProbe(),
+              child: ProviderScope(
+                overrides: [
+                  ..._screenTestOverrides(
+                    videoEventService: mockVideoEventService,
+                  ),
+                  authServiceProvider.overrideWithValue(
+                    createMockAuthService(currentPublicKeyHex: viewer),
+                  ),
+                  sharedPreferencesProvider.overrideWithValue(
+                    sharedPreferences,
+                  ),
+                  soundUsageCountProvider(
+                    soundEventId,
+                  ).overrideWith((ref) async => 1),
+                  videosUsingSoundProvider(
+                    soundEventId,
+                  ).overrideWith((ref) async => [source.id]),
+                  audioPlaybackServiceProvider.overrideWithValue(
+                    mockAudioService,
+                  ),
+                ],
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  theme: VineTheme.theme,
+                  home: SoundDetailScreen(sound: sound, sourceVideo: source),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(find.text(l10n.soundPreview));
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.soundStop), findsOneWidget);
+
+          final stopped = Completer<void>();
+          when(() => mockAudioService.stop()).thenAnswer((_) => stopped.future);
+          await tester.tap(find.text(l10n.soundUseSound));
+          await tester.pump();
+          await tester.pump();
+          verify(() => mockAudioService.stop()).called(1);
+
+          mockVideoEventService.onVideoUpdated?.call(edit);
+          await tester.pump();
+          stopped.complete();
+          await tester.pumpAndSettle();
+          return savedSoundsService;
+        }
+
+        testWidgets('saves nothing when the edit withdraws reuse', (
+          tester,
+        ) async {
+          final saved = await useSoundAcrossEdit(
+            tester,
+            editOf(allowsReuse: false),
+          );
+
+          expect(saved.loadSavedSounds(), isEmpty);
+          expect(find.text(l10n.soundReuseUnavailable), findsOneWidget);
+        });
+
+        testWidgets('saves the edited revision when it still allows reuse', (
+          tester,
+        ) async {
+          final saved = await useSoundAcrossEdit(
+            tester,
+            editOf(allowsReuse: true),
+          );
+
+          final sounds = saved.loadSavedSounds();
+          expect(sounds, hasLength(1));
+          expect(
+            sounds.single.sourceContext?.videoEventId,
+            equals('source_v2'),
+          );
+        });
       });
     });
 
