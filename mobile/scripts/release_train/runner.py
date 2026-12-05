@@ -436,6 +436,10 @@ class UnmappedBuild(ProviderError):
     """The provider build has no allocation or release provenance record."""
 
 
+class IncompleteCandidate(ProviderError):
+    """A scheduled build has not completed all provenance records yet."""
+
+
 class StateStore:
     def __init__(self, github):
         self.github = github
@@ -1079,8 +1083,8 @@ class Runtime:
                 if path not in paths:
                     continue
                 try:
-                    evidence, record = self.candidate_evidence(number, path, finished)
-                except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+                    evidence, record = self.candidate_evidence(number, path, finished, paths)
+                except IncompleteCandidate:
                     # A build that died after retaining its APKs has no
                     # complete identity; it alone is not a candidate.
                     data.setdefault("skipped", []).append(number)
@@ -1095,17 +1099,24 @@ class Runtime:
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             data["error"] = "Original Android download evidence could not be verified"
 
-    def candidate_evidence(self, number, path, finished):
+    def candidate_evidence(self, number, path, finished, paths=None):
         from release_train.android_distribution import manifest_digest, validate_downloads
 
-        build = self.identity("android", number)
+        paths = self.ledger.paths() if paths is None else paths
+        try:
+            build = self.identity("android", number)
+        except UnmappedBuild:
+            raise IncompleteCandidate("Scheduled Android candidate has incomplete provenance") from None
         if build.get("legacy") or not build.get("sha"):
-            raise ProviderError("Scheduled Android candidate has incomplete provenance")
+            raise IncompleteCandidate("Scheduled Android candidate has incomplete provenance")
         build = {k: build[k] for k in ("number", "version", "sha")}
         record = self.ledger.read_json(path)
         validate_downloads(record, build)
         # The signed AAB record is written by the same scheduled build.
-        artifact = self.ledger.read_json(f"artifacts/android/{number}.json")
+        artifact_path = f"artifacts/android/{number}.json"
+        if artifact_path not in paths:
+            raise IncompleteCandidate("Scheduled Android candidate has no retained AAB record")
+        artifact = self.ledger.read_json(artifact_path)
         if any(artifact.get(k) != record[k] for k in ("number", "version", "sha", "build_id")):
             raise ProviderError("Retained Android artifact identity differs")
         return build | {

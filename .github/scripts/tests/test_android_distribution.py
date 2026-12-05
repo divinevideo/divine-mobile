@@ -349,9 +349,21 @@ class OriginalDownloadsTest(unittest.TestCase):
     def test_one_incomplete_candidate_does_not_hide_the_others(self):
         from release_train.runner import Runtime
         self.approved_fixture()
-        # A later build died after retaining APKs but before its provenance.
-        self.ledger.files["artifacts/android-downloads/130.json"] = copy.deepcopy(
-            self.ledger.files["artifacts/android-downloads/123.json"]) | {"number": 130}
+        # A later build died after retaining APKs: before allocation/provenance (130),
+        # before completed provenance (131), or before the signed AAB record (132).
+        base = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["artifacts/android-downloads/130.json"] = copy.deepcopy(base) | {"number": 130}
+        self.ledger.files["allocations/builds/android/131.json"] = {
+            "version": "1.0.2", "number": 131, "source_sha": "b" * 40,
+            "reservation_key": "scheduled/android/" + "b" * 40}
+        self.ledger.files["artifacts/android-downloads/131.json"] = copy.deepcopy(base) | {
+            "number": 131, "version": "1.0.2", "sha": "b" * 40}
+        self.ledger.files["releases/android/1.0.3+132.json"] = {
+            "platform": "android", "release_version": "1.0.3+132",
+            "build_source_commit": "c" * 40, "patchable": True, "record_hmac": "d" * 64}
+        self.ledger.files["artifacts/android-downloads/132.json"] = copy.deepcopy(base) | {
+            "number": 132, "version": "1.0.3", "sha": "c" * 40,
+            "release_notes": release_notes_bundle("android", "c" * 40)}
         runtime = Runtime.__new__(Runtime)
         runtime.ledger = self.ledger
         runtime.source_ci = lambda sha: True
@@ -361,7 +373,92 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertNotIn("error", snap["distribution"])
         self.assertEqual([b["number"] for b in snap["distribution"]["downloads"]], [123])
         self.assertFalse(snap["distribution"]["downloads"][0]["build_finished"])
-        self.assertEqual(snap["distribution"]["skipped"], [130])
+        self.assertEqual(snap["distribution"]["skipped"], [132, 131, 130])
+
+    def _add_newer_candidate(self, number=130, version="1.0.2", sha="b" * 40):
+        notes = release_notes_bundle("android", sha)
+        self.ledger.files[f"releases/android/{version}+{number}.json"] = {
+            "platform": "android", "release_version": f"{version}+{number}",
+            "build_source_commit": sha, "patchable": True, "record_hmac": "c" * 64}
+        self.ledger.files[f"artifacts/android-downloads/{number}.json"] = copy.deepcopy(
+            self.ledger.files["artifacts/android-downloads/123.json"]) | {
+                "number": number, "version": version, "sha": sha, "build_id": "newer-native-build",
+                "release_notes": notes}
+        self.ledger.files[f"artifacts/android/{number}.json"] = copy.deepcopy(
+            self.ledger.files["artifacts/android/123.json"]) | {
+                "number": number, "version": version, "sha": sha, "build_id": "newer-native-build",
+                "release_notes": notes}
+
+    def test_transient_ci_error_on_newest_candidate_fails_tick_instead_of_shipping_older_build(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        newer_sha = "b" * 40
+        self._add_newer_candidate(130, "1.0.2", newer_sha)
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+
+        def flaky_ci(sha):
+            if sha == newer_sha:
+                raise ProviderError("GitHub Actions API unavailable")
+            return True
+
+        runtime.source_ci = flaky_ci
+        snap = approved_snapshot()
+        snap["cm"] = [
+            {"id": "original-native-build", "platform": "android", "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, {})
+        self.assertIn("error", snap["distribution"])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_aab_apk_identity_conflict_fails_tick_instead_of_shipping_older_build(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        self.ledger.files["artifacts/android/130.json"]["build_id"] = "different-build-id"
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [
+            {"id": "original-native-build", "platform": "android", "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, {})
+        self.assertIn("error", snap["distribution"])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_ledger_read_error_on_candidate_fails_tick_instead_of_skipping(self):
+        from release_train.ledger import LedgerError
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        original_read = self.ledger.read_json
+
+        def failing_read(path):
+            if path == "artifacts/android/130.json":
+                raise LedgerError("transient ledger read failure")
+            return original_read(path)
+
+        self.ledger.read_json = failing_read
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertIn("error", snap["distribution"])
+        self.assertNotIn("skipped", snap["distribution"])
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(plan), [])
+        self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
 
     def test_missing_historical_evidence_cannot_be_invented_by_collection(self):
         from release_train.runner import Runtime
