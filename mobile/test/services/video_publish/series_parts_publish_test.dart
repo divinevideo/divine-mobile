@@ -33,6 +33,7 @@ DivineVideoDraft _seriesDraft({
   Map<int, VideoSeriesPartDetails> seriesParts = const {},
   List<Duration> seriesCuts = const [],
   int seriesPartsPublished = 0,
+  String? seriesEpisodeNotAdded,
   bool rendered = true,
 }) => DivineVideoDraft(
   id: 'publish_1',
@@ -56,6 +57,7 @@ DivineVideoDraft _seriesDraft({
   seriesParts: seriesParts,
   seriesCuts: seriesCuts,
   seriesPartsPublished: seriesPartsPublished,
+  seriesEpisodeNotAdded: seriesEpisodeNotAdded,
 );
 
 const _windows = [
@@ -199,13 +201,16 @@ void main() {
       when(() => drafts.deleteDraft(any())).thenAnswer((_) async {});
     });
 
-    SeriesPartsPublish publisher() => SeriesPartsPublish(
-      drafts: drafts,
-      cut: (series, window, partId) async {
-        cuts.add((window, partId));
-        return _video(partId);
-      },
-    );
+    SeriesPartsPublish publisher({AddSeriesEpisode? addEpisode}) =>
+        SeriesPartsPublish(
+          drafts: drafts,
+          onProgress: ({required draftId, required progress}) {},
+          cut: (series, window, partId) async {
+            cuts.add((window, partId));
+            return _video(partId);
+          },
+          addEpisode: addEpisode,
+        );
 
     group('publish', () {
       test('publishes every part in order, each in its own video', () async {
@@ -305,6 +310,113 @@ void main() {
         verify(() => drafts.deleteDraft('publish_1_part2')).called(1);
       });
 
+      group('a part that is out but not in its series', () {
+        final episode = '34236:${'a' * 64}:part-two';
+
+        test('stops the series and keeps its address for a retry', () async {
+          final published = <String>[];
+
+          final result = await publisher().publish(_seriesDraft(), (
+            part,
+          ) async {
+            published.add(part.id);
+            return PublishSuccess(
+              seriesEpisodeNotAdded: part.id == 'publish_1_part2'
+                  ? episode
+                  : null,
+            );
+          });
+
+          expect(
+            result,
+            const PublishError(PublishErrorKind.seriesEpisodeNotAdded),
+          );
+          expect(published, ['publish_1_part1', 'publish_1_part2']);
+          final saved = verify(
+            () => drafts.saveDraft(captureAny()),
+          ).captured.cast<DivineVideoDraft>();
+          expect(
+            saved.map(
+              (draft) =>
+                  (draft.seriesPartsPublished, draft.seriesEpisodeNotAdded),
+            ),
+            [(1, null), (1, episode)],
+          );
+        });
+
+        test('is added to its series on retry, without posting it again, '
+            'before the parts after it go out', () async {
+          when(() => drafts.getDraftById('publish_1')).thenAnswer(
+            (_) async => _seriesDraft(
+              seriesPartsPublished: 1,
+              seriesEpisodeNotAdded: episode,
+            ),
+          );
+          final steps = <String>[];
+
+          final result =
+              await publisher(
+                addEpisode: (series, added) async {
+                  steps.add('add $added to ${series.id}');
+                  return true;
+                },
+              ).publish(_seriesDraft(), (part) async {
+                steps.add('publish ${part.id}');
+                return const PublishSuccess();
+              });
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, [
+            'add $episode to publish_1',
+            'publish publish_1_part3',
+            'publish publish_1_part4',
+          ]);
+          expect(cuts.map((cut) => cut.$2), [
+            'publish_1_part3',
+            'publish_1_part4',
+          ]);
+          final saved = verify(
+            () => drafts.saveDraft(captureAny()),
+          ).captured.cast<DivineVideoDraft>();
+          expect(
+            saved.map(
+              (draft) =>
+                  (draft.seriesPartsPublished, draft.seriesEpisodeNotAdded),
+            ),
+            [(2, null), (3, null), (4, null)],
+          );
+        });
+
+        test(
+          'stops the retry while its series still does not hold it',
+          () async {
+            when(() => drafts.getDraftById('publish_1')).thenAnswer(
+              (_) async => _seriesDraft(
+                seriesPartsPublished: 1,
+                seriesEpisodeNotAdded: episode,
+              ),
+            );
+            final published = <String>[];
+
+            final result =
+                await publisher(
+                  addEpisode: (_, _) async => false,
+                ).publish(_seriesDraft(), (part) async {
+                  published.add(part.id);
+                  return const PublishSuccess();
+                });
+
+            expect(
+              result,
+              const PublishError(PublishErrorKind.seriesEpisodeNotAdded),
+            );
+            expect(published, isEmpty);
+            expect(cuts, isEmpty);
+            verifyNever(() => drafts.saveDraft(any()));
+          },
+        );
+      });
+
       test('goes on after the parts the saved draft counts as out', () async {
         when(
           () => drafts.getDraftById('publish_1'),
@@ -355,10 +467,14 @@ void main() {
           _seriesDraft(rendered: false),
           (part) async => fail('published ${part.id}'),
         );
-        final withoutCutter = await SeriesPartsPublish(drafts: drafts).publish(
-          _seriesDraft(),
-          (part) async => fail('published ${part.id}'),
-        );
+        final withoutCutter =
+            await SeriesPartsPublish(
+              drafts: drafts,
+              onProgress: ({required draftId, required progress}) {},
+            ).publish(
+              _seriesDraft(),
+              (part) async => fail('published ${part.id}'),
+            );
 
         expect(withoutRender, const PublishError(PublishErrorKind.generic));
         expect(withoutCutter, const PublishError(PublishErrorKind.generic));
@@ -368,6 +484,7 @@ void main() {
         final result =
             await SeriesPartsPublish(
               drafts: drafts,
+              onProgress: ({required draftId, required progress}) {},
               cut: (_, _, _) async => throw const VideoRenderFailedException(
                 VideoRenderFailureReason.insufficientStorage,
               ),
@@ -388,6 +505,7 @@ void main() {
 
         await SeriesPartsPublish(
           drafts: drafts,
+          onProgress: ({required draftId, required progress}) {},
           cut: (_, _, partId) async => (
             clip: _clip(partId, const Duration(seconds: 6)).copyWith(
               video: EditorVideo.file(cutFile.path),
