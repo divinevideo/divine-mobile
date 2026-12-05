@@ -738,13 +738,16 @@ class SeamTimeline {
     final wrapHeadPb = !playedWrap.isActive
         ? Duration.zero
         : wrapSeam != null
-        ? clips[0].headPlaybackSpan(wrapSeam.headConsumed)
-        : playedWrap.consumedPerSide;
+        ? _minDur(
+            clips[0].headPlaybackSpan(wrapSeam.headConsumed),
+            playedWrap.headConsumed,
+          )
+        : playedWrap.headConsumed;
     final wrapTailPb = !playedWrap.isActive
         ? Duration.zero
         : wrapSeam != null
         ? clips[n - 1].tailPlaybackSpan(wrapSeam.tailConsumed)
-        : playedWrap.consumedPerSide;
+        : playedWrap.tailConsumed;
 
     var composite = Duration.zero;
     var editor = Duration.zero; // start of the current clip on the editor line
@@ -837,11 +840,16 @@ class SeamTimeline {
     // ([LoopWrapDisplay.seamDuration]); until the seam file lands, playback
     // simply ends at the bodies' end and the region stays unmapped.
     if (wrapSeam != null) {
+      final playedSeamDuration = _playedWrapSeamDuration(
+        clips[0],
+        wrapSeam,
+        playedWrap,
+      );
       final editorStart = _maxDur(editor, editorCursor);
       _segments.add(
         _Segment(
           composite,
-          composite + wrapSeam.duration,
+          composite + playedSeamDuration,
           editorStart,
           editorStart + playedWrap.seamDuration,
           isSeam: true,
@@ -1020,6 +1028,8 @@ class _Segment {
 
 Duration _maxDur(Duration a, Duration b) => a > b ? a : b;
 
+Duration _minDur(Duration a, Duration b) => a < b ? a : b;
+
 /// Builds the preview player's clip list for [clips], splicing in any
 /// already-rendered transition seams. Each clip plays only its body (minus the
 /// tail/head consumed by adjacent rendered seams), with the seam clip inserted
@@ -1139,9 +1149,10 @@ List<player.VideoClip> _seamAwarePlayerClips(
           Duration.zero;
     }
     if (i == 0 && playedWrap.isActive) {
-      headConsumed +=
-          wrapSeam?.headConsumed ??
-          clip.headSourceSpan(playedWrap.consumedPerSide);
+      final displayHead = clip.headSourceSpan(playedWrap.headConsumed);
+      headConsumed += wrapSeam != null
+          ? _minDur(wrapSeam.headConsumed, displayHead)
+          : displayHead;
     }
 
     TransitionSeam? outgoingSeam;
@@ -1154,7 +1165,7 @@ List<player.VideoClip> _seamAwarePlayerClips(
     if (i == n - 1 && playedWrap.isActive) {
       tailConsumed +=
           wrapSeam?.tailConsumed ??
-          clip.tailSourceSpan(playedWrap.consumedPerSide);
+          clip.tailSourceSpan(playedWrap.tailConsumed);
     }
 
     final bodyStart = clip.trimStart + headConsumed;
@@ -1197,10 +1208,40 @@ List<player.VideoClip> _seamAwarePlayerClips(
   }
 
   if (wrapSeam != null) {
-    result.add(player.VideoClip.file(wrapSeam.path));
+    final playedEnd = _playedWrapSeamDuration(
+      clips[0],
+      wrapSeam,
+      playedWrap,
+    );
+    result.add(
+      player.VideoClip.file(
+        wrapSeam.path,
+        end: playedEnd < wrapSeam.duration ? playedEnd : null,
+      ),
+    );
     owners?.add(null);
   }
   return result;
+}
+
+/// How much of [wrapSeam] plays at the loop point.
+///
+/// Overlap seams are encoded with an unblended lead-out from the first clip's
+/// head (`2×blend` consumed vs the `1×blend` the export moves to the loop
+/// point). Playing that lead-out at the end shifts every preview frame earlier
+/// than the export by one blend, so the preview trims it off the wrap seam and
+/// starts the first clip directly at [LoopWrapDisplay.headConsumed] instead.
+Duration _playedWrapSeamDuration(
+  DivineVideoClip firstClip,
+  TransitionSeam wrapSeam,
+  LoopWrapDisplay playedWrap,
+) {
+  final encodedHeadPb = firstClip.headPlaybackSpan(wrapSeam.headConsumed);
+  final leadOutPb = encodedHeadPb - playedWrap.headConsumed;
+  if (leadOutPb <= Duration.zero || wrapSeam.duration <= leadOutPb) {
+    return wrapSeam.duration;
+  }
+  return wrapSeam.duration - leadOutPb;
 }
 
 /// One render attempt of a seam, cancellable by

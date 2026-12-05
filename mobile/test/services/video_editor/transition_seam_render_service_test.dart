@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
+import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
@@ -140,7 +141,9 @@ void main() {
       // The last clip's transition is the loop-restart wrap. Its consumption is
       // applied even before the seam file lands, so the display axis (timeline
       // strips) never shifts under the playhead; only the blend itself is
-      // missing until rendered. A 500ms dissolve consumes 2×500ms per side.
+      // missing until rendered. A 500ms dissolve trims 500ms (1×blend) from the
+      // first clip's head (matching export) and 1s (2×blend, lead-in + blend)
+      // from the last clip's tail.
       final clips = [clip('a'), clip('b', transition: dissolve)];
       final result = buildSeamAwarePlayerClips(
         clips,
@@ -149,7 +152,7 @@ void main() {
 
       expect(result, hasLength(2));
       expect(result[0].uri, equals('/tmp/a.mp4'));
-      expect(result[0].start, equals(const Duration(seconds: 1)));
+      expect(result[0].start, equals(const Duration(milliseconds: 500)));
       expect(result[0].end, equals(const Duration(seconds: 3)));
       expect(result[1].uri, equals('/tmp/b.mp4'));
       expect(result[1].start, equals(Duration.zero));
@@ -215,12 +218,16 @@ void main() {
     });
 
     test('plays a clip whole while a wrap that takes all of it renders', () {
-      // A 500ms dissolve takes 1s from each end, so a 2s clip has no body
-      // left. Before its seam lands that left the player no clips at all, and
-      // DivineVideoPlayerController.setClips threw for the empty list.
+      // A 2s fade-to-black dip consumes 1s from each end, so a 2s clip has no
+      // body left. Before its seam lands that left the player no clips at all,
+      // and DivineVideoPlayerController.setClips threw for the empty list.
+      const fullDip = editor.ClipTransition(
+        type: editor.ClipTransitionType.fadeToBlack,
+        duration: Duration(seconds: 2),
+      );
       final only = clip(
         'a',
-        transition: dissolve,
+        transition: fullDip,
         duration: const Duration(seconds: 2),
       );
 
@@ -236,10 +243,14 @@ void main() {
 
     test('plays every clip whole while a wrap that takes all of them '
         'renders', () {
+      const fullDip = editor.ClipTransition(
+        type: editor.ClipTransitionType.fadeToBlack,
+        duration: Duration(seconds: 2),
+      );
       final first = clip('a', duration: const Duration(seconds: 1));
       final last = clip(
         'b',
-        transition: dissolve,
+        transition: fullDip,
         duration: const Duration(seconds: 1),
       );
 
@@ -257,19 +268,23 @@ void main() {
 
     test('plays only the wrap seam once a wrap that takes all of it '
         'lands', () {
+      const fullDip = editor.ClipTransition(
+        type: editor.ClipTransitionType.fadeToBlack,
+        duration: Duration(seconds: 2),
+      );
       final only = clip(
         'a',
-        transition: dissolve,
+        transition: fullDip,
         duration: const Duration(seconds: 2),
       );
       final service = TransitionSeamRenderService()
         ..cacheSeamForTest(
           only,
           only,
-          dissolve,
+          fullDip,
           const TransitionSeam(
             path: '/tmp/wrap.mp4',
-            duration: Duration(milliseconds: 1500),
+            duration: Duration(seconds: 2),
             tailConsumed: Duration(seconds: 1),
             headConsumed: Duration(seconds: 1),
           ),
@@ -1477,26 +1492,29 @@ void main() {
 
     test('spreads a whole clip over the display axis while a wrap that '
         'takes all of it renders', () {
-      // The 2s clip plays whole (see buildSeamAwarePlayerClips), but the strip
-      // draws only the wrap's 1.5s seam region: 2×1s consumed minus the 500ms
-      // blend. The playhead must stay on that axis, not run past its end.
+      // A 2s dip on a 2s clip consumes 1s from each end and leaves no body, so
+      // the clip plays whole until the seam renders and maps onto the 2s axis.
+      const fullDip = editor.ClipTransition(
+        type: editor.ClipTransitionType.fadeToBlack,
+        duration: Duration(seconds: 2),
+      );
       final only = clip(
         'a',
-        transition: dissolve,
+        transition: fullDip,
         duration: const Duration(seconds: 2),
       );
       final timeline = SeamTimeline([only], TransitionSeamRenderService());
 
       expect(
         timeline.compositeToTimeline(const Duration(seconds: 2)),
-        equals(const Duration(milliseconds: 1500)),
+        equals(const Duration(seconds: 2)),
       );
       expect(
         timeline.compositeToTimeline(const Duration(seconds: 1)),
-        equals(const Duration(milliseconds: 750)),
+        equals(const Duration(seconds: 1)),
       );
       expect(
-        timeline.timelineToComposite(const Duration(milliseconds: 1500)),
+        timeline.timelineToComposite(const Duration(seconds: 2)),
         equals(const Duration(seconds: 2)),
       );
       expect(timeline.isSeamAt(const Duration(seconds: 1)), isFalse);
@@ -1504,25 +1522,220 @@ void main() {
 
     test('spreads two whole clips over the display axis while a wrap that '
         'takes all of them renders', () {
-      // Each segment is scaled, its start as well as its end: the second
-      // clip starts at 750ms of the 1.5s axis, not at 1s.
+      // A 2s dip on two 1s clips consumes all of both clips, so they play
+      // whole across the 2s display axis until the wrap seam lands.
+      const fullDip = editor.ClipTransition(
+        type: editor.ClipTransitionType.fadeToBlack,
+        duration: Duration(seconds: 2),
+      );
       final timeline = SeamTimeline([
         clip('a', duration: const Duration(seconds: 1)),
-        clip('b', transition: dissolve, duration: const Duration(seconds: 1)),
+        clip('b', transition: fullDip, duration: const Duration(seconds: 1)),
       ], TransitionSeamRenderService());
 
       expect(
         timeline.compositeToTimeline(const Duration(milliseconds: 500)),
-        equals(const Duration(milliseconds: 375)),
+        equals(const Duration(milliseconds: 500)),
       );
       expect(
         timeline.compositeToTimeline(const Duration(seconds: 1)),
-        equals(const Duration(milliseconds: 750)),
-      );
-      expect(
-        timeline.timelineToComposite(const Duration(milliseconds: 750)),
         equals(const Duration(seconds: 1)),
       );
+      expect(
+        timeline.timelineToComposite(const Duration(seconds: 1)),
+        equals(const Duration(seconds: 1)),
+      );
+    });
+
+    test('aligns drawing preview source clips with export across a '
+        'loop-restart dissolve boundary', () {
+      // Two 1s clips with a 200ms loop-restart dissolve:
+      // Export lays out A[200..1000) on [0, 800ms), B[0..800) on [800, 1600ms),
+      // and the 200ms wrap blend on [1600, 1800ms).
+      const restartDissolve = editor.ClipTransition(
+        type: editor.ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 200),
+      );
+      final clipA = clip('a', duration: const Duration(seconds: 1));
+      final clipB = clip(
+        'b',
+        duration: const Duration(seconds: 1),
+        transition: restartDissolve,
+      );
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipB,
+          clipA,
+          restartDissolve,
+          // Cached wrap seam encodes 200ms lead-in (B[600..800)), 200ms blend,
+          // and 200ms lead-out (A[200..400)) = 600ms total.
+          const TransitionSeam(
+            path: '/tmp/wrap.mp4',
+            duration: Duration(milliseconds: 600),
+            tailConsumed: Duration(milliseconds: 400),
+            headConsumed: Duration(milliseconds: 400),
+          ),
+        );
+
+      final owners = <String?>[];
+      final playerClips = buildSeamAwarePlayerClips(
+        [clipA, clipB],
+        service,
+        owners: owners,
+      );
+      // Clip A starts at 200ms (800ms body), Clip B ends at 600ms (600ms body),
+      // and wrap.mp4 trims its 200ms lead-out off the end to play 400ms.
+      expect(playerClips, hasLength(3));
+      expect(playerClips[0].start, equals(const Duration(milliseconds: 200)));
+      expect(playerClips[0].end, equals(const Duration(seconds: 1)));
+      expect(playerClips[1].start, equals(Duration.zero));
+      expect(playerClips[1].end, equals(const Duration(milliseconds: 600)));
+      expect(playerClips[2].uri, equals('/tmp/wrap.mp4'));
+      expect(playerClips[2].end, equals(const Duration(milliseconds: 400)));
+
+      final seamTimeline = SeamTimeline([clipA, clipB], service);
+      final drawTimeline = DrawFrameTimeline.fromClips([clipA, clipB]);
+      final export = TransitionTimelineMap.fromClips([clipA, clipB]);
+
+      String? previewClipAt(Duration composite) {
+        var cursor = Duration.zero;
+        for (var i = 0; i < playerClips.length; i++) {
+          final c = playerClips[i];
+          final len = (c.end ?? Duration.zero) - c.start;
+          if (composite < cursor + len) return owners[i];
+          cursor += len;
+        }
+        return owners.last;
+      }
+
+      // Frame 20 (666.666ms..700ms) and Frame 23 (766.666ms..800ms) sit before
+      // the 800ms A→B export boundary and must show Clip A in preview.
+      expect(
+        previewClipAt(
+          seamTimeline.timelineToComposite(drawTimeline.playheadOf(20)),
+        ),
+        equals('a'),
+      );
+      expect(
+        previewClipAt(
+          seamTimeline.timelineToComposite(drawTimeline.playheadOf(23)),
+        ),
+        equals('a'),
+      );
+      // Frame 24 (800ms..833.333ms) is the first frame after the boundary and
+      // must show Clip B in preview.
+      expect(
+        previewClipAt(
+          seamTimeline.timelineToComposite(drawTimeline.playheadOf(24)),
+        ),
+        equals('b'),
+      );
+
+      for (var frame = 0; frame < drawTimeline.frameCount; frame++) {
+        final playhead = drawTimeline.playheadOf(frame);
+        expect(
+          seamTimeline.timelineToComposite(playhead),
+          equals(export.editorToOutput(playhead)),
+          reason: 'preview diverged from export at frame $frame',
+        );
+      }
+    });
+
+    test('aligns preview and export when both an interior dissolve and a '
+        'loop-restart dissolve are present', () {
+      const dissolve200 = editor.ClipTransition(
+        type: editor.ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 200),
+      );
+      final clipA = clip(
+        'a',
+        duration: const Duration(seconds: 1),
+        transition: dissolve200,
+      );
+      final clipB = clip(
+        'b',
+        duration: const Duration(seconds: 1),
+        transition: dissolve200,
+      );
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipA,
+          clipB,
+          dissolve200,
+          const TransitionSeam(
+            path: '/tmp/interior.mp4',
+            duration: Duration(milliseconds: 600),
+            tailConsumed: Duration(milliseconds: 400),
+            headConsumed: Duration(milliseconds: 400),
+          ),
+        )
+        ..cacheSeamForTest(
+          clipB,
+          clipA,
+          dissolve200,
+          const TransitionSeam(
+            path: '/tmp/wrap.mp4',
+            duration: Duration(milliseconds: 600),
+            tailConsumed: Duration(milliseconds: 400),
+            headConsumed: Duration(milliseconds: 400),
+          ),
+        );
+
+      final seamTimeline = SeamTimeline([clipA, clipB], service);
+      final export = TransitionTimelineMap.fromClips([clipA, clipB]);
+
+      // Display axis runs 0..1800ms, compressing interior [600, 1000) to
+      // [600, 800) so export ends at 1600ms.
+      for (var ms = 0; ms <= 1800; ms += 10) {
+        final pos = Duration(milliseconds: ms);
+        expect(
+          seamTimeline.timelineToComposite(pos),
+          equals(export.editorToOutput(pos)),
+          reason: 'preview left export at editor ${ms}ms',
+        );
+      }
+    });
+
+    test('aligns preview and export for a single-clip loop-restart '
+        'dissolve', () {
+      const restartDissolve = editor.ClipTransition(
+        type: editor.ClipTransitionType.dissolve,
+        duration: Duration(milliseconds: 200),
+      );
+      final only = clip(
+        'a',
+        duration: const Duration(seconds: 1),
+        transition: restartDissolve,
+      );
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          only,
+          only,
+          restartDissolve,
+          const TransitionSeam(
+            path: '/tmp/wrap.mp4',
+            duration: Duration(milliseconds: 600),
+            tailConsumed: Duration(milliseconds: 400),
+            headConsumed: Duration(milliseconds: 400),
+          ),
+        );
+
+      final playerClips = buildSeamAwarePlayerClips([only], service);
+      expect(playerClips, hasLength(2));
+      expect(playerClips[0].start, equals(const Duration(milliseconds: 200)));
+      expect(playerClips[0].end, equals(const Duration(milliseconds: 600)));
+      expect(playerClips[1].end, equals(const Duration(milliseconds: 400)));
+
+      final seamTimeline = SeamTimeline([only], service);
+      final export = TransitionTimelineMap.fromClips([only]);
+      for (var ms = 0; ms <= 800; ms += 10) {
+        final pos = Duration(milliseconds: ms);
+        expect(
+          seamTimeline.timelineToComposite(pos),
+          equals(export.editorToOutput(pos)),
+          reason: 'single-clip preview left export at ${ms}ms',
+        );
+      }
     });
   });
 
