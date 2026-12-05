@@ -5902,9 +5902,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get soundOriginalSound => 'Âm thanh gốc';
 
   @override
-  String get soundVideosUsingThisSound => 'Video dùng âm thanh này';
-
-  @override
   String get soundSourceVideo => 'Video nguồn';
 
   @override

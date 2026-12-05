@@ -5950,9 +5950,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get soundOriginalSound => 'اصل آواز';
 
   @override
-  String get soundVideosUsingThisSound => 'یہ آواز استعمال کرنے والی ویڈیوز';
-
-  @override
   String get soundSourceVideo => 'ماخذ ویڈیو';
 
   @override

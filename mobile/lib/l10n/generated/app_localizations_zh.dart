@@ -5560,9 +5560,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get soundOriginalSound => '原声';
 
   @override
-  String get soundVideosUsingThisSound => '使用这个声音的视频';
-
-  @override
   String get soundSourceVideo => '来源视频';
 
   @override

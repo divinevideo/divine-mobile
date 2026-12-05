@@ -5942,9 +5942,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get soundOriginalSound => 'Bunyi asal';
 
   @override
-  String get soundVideosUsingThisSound => 'Video menggunakan bunyi ini';
-
-  @override
   String get soundSourceVideo => 'Video sumber';
 
   @override

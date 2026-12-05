@@ -6021,9 +6021,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get soundOriginalSound => 'Originalton';
 
   @override
-  String get soundVideosUsingThisSound => 'Videos, die diesen Sound nutzen';
-
-  @override
   String get soundSourceVideo => 'Quellvideo';
 
   @override

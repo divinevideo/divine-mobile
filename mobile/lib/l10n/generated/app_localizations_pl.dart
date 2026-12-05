@@ -6100,9 +6100,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get soundOriginalSound => 'Oryginalny dźwięk';
 
   @override
-  String get soundVideosUsingThisSound => 'Filmy używające tego dźwięku';
-
-  @override
   String get soundSourceVideo => 'Film źródłowy';
 
   @override

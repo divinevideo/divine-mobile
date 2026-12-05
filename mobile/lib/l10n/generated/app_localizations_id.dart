@@ -5866,9 +5866,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get soundOriginalSound => 'Suara asli';
 
   @override
-  String get soundVideosUsingThisSound => 'Video yang memakai suara ini';
-
-  @override
   String get soundSourceVideo => 'Video sumber';
 
   @override

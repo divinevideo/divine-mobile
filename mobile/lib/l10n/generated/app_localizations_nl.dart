@@ -5969,9 +5969,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get soundOriginalSound => 'Origineel geluid';
 
   @override
-  String get soundVideosUsingThisSound => 'Video\'s die dit geluid gebruiken';
-
-  @override
   String get soundSourceVideo => 'Bronvideo';
 
   @override

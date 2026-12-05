@@ -5623,9 +5623,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get soundOriginalSound => '원본 사운드';
 
   @override
-  String get soundVideosUsingThisSound => '이 사운드를 사용하는 영상';
-
-  @override
   String get soundSourceVideo => '원본 영상';
 
   @override
