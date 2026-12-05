@@ -14,6 +14,8 @@ import 'package:openvine/blocs/categories/categories_bloc.dart';
 
 class _MockCategoriesRepository extends Mock implements CategoriesRepository {}
 
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
+
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
@@ -547,7 +549,7 @@ void main() {
         test(
           'late For You recommendations cannot replace a newer sort',
           () async {
-            final recommendations = Completer<List<VideoEvent>>();
+            final recommendations = Completer<CategoryVideosPage>();
             final next = StreamController<CacheResult<CategoryVideosPage>>();
             when(
               () => mockRepository.getRecommendedVideos(
@@ -580,7 +582,9 @@ void main() {
               ),
             );
             await pumpEventQueue();
-            recommendations.complete([oldVideo]);
+            recommendations.complete(
+              CategoryVideosPage(videos: [oldVideo], hasMore: true),
+            );
             await pumpEventQueue();
             expect(bloc.state.sortOrder, 'timestamp');
             expect(bloc.state.videos, [newVideo]);
@@ -725,6 +729,323 @@ void main() {
 
     group(CategoryVideosLoadMore, () {
       final loadedVideo = _createDefaultVideoStats('loaded-id').toVideoEvent();
+      late _MockFunnelcakeApiClient fallbackContinuationApi;
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'continues ranked category playback past a duplicate-only page',
+        build: () {
+          final api = _MockFunnelcakeApiClient();
+          final first = _createDefaultVideoStats('first-ranked-video');
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [first],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'second-page',
+            ),
+          );
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'second-page',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [first],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'third-page',
+            ),
+          );
+          when(
+            () => api.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'third-page',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [_createDefaultVideoStats('next-ranked-video')],
+              source: 'personalized',
+            ),
+          );
+          return CategoriesBloc(
+            categoriesRepository: CategoriesRepository(
+              funnelcakeApiClient: api,
+            ),
+            currentUserPubkey: _viewerPubkey,
+          );
+        },
+        seed: () => const CategoriesState(
+          selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
+          videosStatus: CategoriesVideosStatus.loaded,
+        ),
+        act: (bloc) async {
+          bloc.add(const CategoryVideosSortChanged('forYou'));
+          await pumpEventQueue();
+          expect(bloc.state.videos.map((video) => video.id), [
+            'first-ranked-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isTrue);
+          expect(bloc.state.recommendationCursor, equals('second-page'));
+          bloc.add(const CategoryVideosLoadMore());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((video) => video.id), [
+            'first-ranked-video',
+            'next-ranked-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isFalse);
+          expect(bloc.state.recommendationCursor, isNull);
+        },
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'continues ranked recommendations after fallback when initial ranked '
+        'pages are all filtered out',
+        setUp: () {
+          const blockedPubkey =
+              'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+          const allowedPubkey =
+              'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+          fallbackContinuationApi = _MockFunnelcakeApiClient();
+          final fallbackVideo = _createVideoStats(
+            'hot-fallback-video',
+            pubkey: allowedPubkey,
+          );
+          final laterRankedVideo = _createVideoStats(
+            'later-ranked-video',
+            pubkey: allowedPubkey,
+          );
+
+          when(
+            () => mockBlocklistRepository.filterContent<VideoEvent>(
+              any(),
+              any(),
+            ),
+          ).thenAnswer(
+            (invocation) =>
+                (invocation.positionalArguments.first as List<VideoEvent>)
+                    .where((video) => video.pubkey != blockedPubkey)
+                    .toList(),
+          );
+          when(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [
+                _createVideoStats('blocked-page-1', pubkey: blockedPubkey),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'page-2',
+            ),
+          );
+          when(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-2',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [
+                _createVideoStats('blocked-page-2', pubkey: blockedPubkey),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'page-3',
+            ),
+          );
+          when(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-3',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [
+                _createVideoStats('blocked-page-3', pubkey: blockedPubkey),
+              ],
+              source: 'personalized',
+              hasMore: true,
+              nextCursor: 'page-4',
+            ),
+          );
+          when(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-4',
+            ),
+          ).thenAnswer(
+            (_) async => RecommendationsResponse(
+              videos: [fallbackVideo, laterRankedVideo],
+              source: 'personalized',
+            ),
+          );
+          when(
+            () => fallbackContinuationApi.getVideosByCategory(
+              category: 'music',
+              before: any(named: 'before'),
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).thenAnswer((_) async => [fallbackVideo]);
+        },
+        build: () => CategoriesBloc(
+          categoriesRepository: CategoriesRepository(
+            funnelcakeApiClient: fallbackContinuationApi,
+          ),
+          contentBlocklistRepository: mockBlocklistRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        seed: () => const CategoriesState(
+          selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
+          videosStatus: CategoriesVideosStatus.loaded,
+        ),
+        act: (bloc) async {
+          bloc.add(const CategoryVideosSortChanged('forYou'));
+          await pumpEventQueue();
+          expect(bloc.state.videosStatus, CategoriesVideosStatus.loaded);
+          expect(bloc.state.videos.map((video) => video.id), [
+            'hot-fallback-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isTrue);
+
+          bloc.add(const CategoryVideosLoadMore());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((video) => video.id), [
+            'hot-fallback-video',
+            'later-ranked-video',
+          ]);
+          expect(bloc.state.hasMoreVideos, isFalse);
+          verify(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+            ),
+          ).called(1);
+          verify(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-2',
+            ),
+          ).called(1);
+          verify(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-3',
+            ),
+          ).called(1);
+          verify(
+            () => fallbackContinuationApi.getRecommendations(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              limit: 50,
+              cursor: 'page-4',
+            ),
+          ).called(1);
+          verify(
+            () => fallbackContinuationApi.getVideosByCategory(
+              category: 'music',
+              before: any(named: 'before'),
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).called(1);
+        },
+      );
+
+      blocTest<CategoriesBloc, CategoriesState>(
+        'does not paginate after fallback when recommendations have no '
+        'remaining cursor',
+        setUp: () {
+          when(
+            () => mockRepository.getRecommendedVideos(
+              pubkey: _viewerPubkey,
+              category: 'music',
+            ),
+          ).thenAnswer(
+            (_) async => const CategoryVideosPage(videos: [], hasMore: false),
+          );
+          when(
+            () => mockRepository.getVideosForCategory(
+              category: 'music',
+              before: any(named: 'before'),
+              sort: any(named: 'sort'),
+              platform: any(named: 'platform'),
+            ),
+          ).thenAnswer(
+            (_) async => CategoryVideosPage(
+              videos: [
+                _createDefaultVideoStats('hot-fallback-id').toVideoEvent(),
+              ],
+              hasMore: true,
+            ),
+          );
+        },
+        seed: () => const CategoriesState(
+          selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
+          videosStatus: CategoriesVideosStatus.loaded,
+        ),
+        build: () => CategoriesBloc(
+          categoriesRepository: mockRepository,
+          currentUserPubkey: _viewerPubkey,
+        ),
+        act: (bloc) async {
+          bloc.add(const CategoryVideosSortChanged('forYou'));
+          await pumpEventQueue();
+          expect(bloc.state.videos.map((video) => video.id), [
+            'hot-fallback-id',
+          ]);
+          expect(bloc.state.hasMoreVideos, isFalse);
+
+          bloc.add(const CategoryVideosLoadMore());
+          await pumpEventQueue();
+        },
+        verify: (bloc) {
+          expect(bloc.state.videos.map((video) => video.id), [
+            'hot-fallback-id',
+          ]);
+          expect(bloc.state.hasMoreVideos, isFalse);
+          verify(
+            () => mockRepository.getRecommendedVideos(
+              pubkey: _viewerPubkey,
+              category: 'music',
+              cursor: any(named: 'cursor'),
+            ),
+          ).called(1);
+          verify(
+            () => mockRepository.getVideosForCategory(category: 'music'),
+          ).called(1);
+        },
+      );
 
       blocTest<CategoriesBloc, CategoriesState>(
         'reports a failed page and clears the loading flag',
@@ -773,9 +1094,12 @@ void main() {
               category: 'music',
             ),
           ).thenAnswer(
-            (_) async => [
-              _createDefaultVideoStats('recommended-id').toVideoEvent(),
-            ],
+            (_) async => CategoryVideosPage(
+              videos: [
+                _createDefaultVideoStats('recommended-id').toVideoEvent(),
+              ],
+              hasMore: false,
+            ),
           );
         },
         seed: () => const CategoriesState(
@@ -829,7 +1153,9 @@ void main() {
               pubkey: _viewerPubkey,
               category: 'music',
             ),
-          ).thenAnswer((_) async => const []);
+          ).thenAnswer(
+            (_) async => const CategoryVideosPage(videos: [], hasMore: false),
+          );
           when(
             () => mockRepository.getVideosForCategory(
               category: 'music',
@@ -997,10 +1323,12 @@ void main() {
 
     group('CategoryDeselected', () {
       blocTest<CategoriesBloc, CategoriesState>(
-        'clears selected category and videos',
+        'clears selected category, videos, and recommendation cursor',
         seed: () => const CategoriesState(
           selectedCategory: VideoCategory(name: 'music', videoCount: 1500),
           videosStatus: CategoriesVideosStatus.loaded,
+          sortOrder: 'forYou',
+          recommendationCursor: 'next-page',
         ),
         build: () => CategoriesBloc(categoriesRepository: mockRepository),
         act: (bloc) => bloc.add(const CategoryDeselected()),
@@ -1012,7 +1340,12 @@ void main() {
                 'videosStatus',
                 CategoriesVideosStatus.initial,
               )
-              .having((s) => s.videos, 'videos', isEmpty),
+              .having((s) => s.videos, 'videos', isEmpty)
+              .having(
+                (s) => s.recommendationCursor,
+                'recommendationCursor',
+                isNull,
+              ),
         ],
       );
     });

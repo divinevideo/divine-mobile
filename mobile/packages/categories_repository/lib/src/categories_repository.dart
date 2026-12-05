@@ -14,13 +14,20 @@ typedef CategoryVideoBlockFilter = bool Function(String pubkey);
 /// A page of category videos plus pagination metadata.
 final class CategoryVideosPage {
   /// Creates a [CategoryVideosPage].
-  const CategoryVideosPage({required this.videos, required this.hasMore});
+  const CategoryVideosPage({
+    required this.videos,
+    required this.hasMore,
+    this.nextCursor,
+  });
 
   /// The filtered videos for this page.
   final List<VideoEvent> videos;
 
-  /// Whether the API returned a full page and may have more results.
+  /// Whether the source may have more results.
   final bool hasMore;
+
+  /// Opaque continuation for recommendation pages.
+  final String? nextCursor;
 }
 
 /// Repository for fetching and caching video categories.
@@ -223,28 +230,40 @@ class CategoriesRepository {
     );
   }
 
-  /// Returns filtered personalized recommendations for [pubkey].
+  /// Returns a filtered personalized recommendations page for [pubkey].
   ///
   /// Recommendation responses can carry the same addressable video more than
   /// once in a single page: the server's emitted-id cursor dedupes by event
   /// id, so a republished coordinate (same kind:pubkey:d-tag, fresh event id)
   /// slips through. Dedupe by [VideoEvent.feedDedupKey] here so the category
   /// gallery never shows the same video twice.
-  Future<List<VideoEvent>> getRecommendedVideos({
+  Future<CategoryVideosPage> getRecommendedVideos({
     required String pubkey,
     String? category,
     int limit = 50,
+    String? cursor,
   }) async {
     if (category != null && DiscoveryCategoryPolicy.isDenied(category)) {
-      return const [];
+      return const CategoryVideosPage(videos: [], hasMore: false);
     }
 
     final response = await _funnelcakeApiClient.getRecommendations(
       pubkey: pubkey,
       category: category,
       limit: limit,
+      cursor: cursor,
     );
-    return _dedupeByFeedKey(_filterVideos(response.videos.toVideoEvents()));
+    final nextCursor = response.nextCursor;
+    final hasMore =
+        response.hasMore &&
+        nextCursor != null &&
+        nextCursor.isNotEmpty &&
+        nextCursor != cursor;
+    return CategoryVideosPage(
+      videos: _dedupeByFeedKey(_filterVideos(response.videos.toVideoEvents())),
+      hasMore: hasMore,
+      nextCursor: hasMore ? nextCursor : null,
+    );
   }
 
   List<VideoEvent> _filterVideos(List<VideoEvent> videos) {
