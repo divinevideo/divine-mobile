@@ -1,11 +1,10 @@
 // ABOUTME: Page for a fullscreen video opened from a grid tile: the tile's
 // ABOUTME: picture flies into the player, and a swipe drags it back.
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:openvine/router/go_router_page_name.dart';
-import 'package:openvine/widgets/video_tile_transition/video_tile_back_gesture.dart';
+import 'package:openvine/widgets/back_swipe/back_swipe_detector.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_flight_transition.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 
@@ -36,8 +35,9 @@ VideoTileTransitionPage videoTileTransitionPage({
 /// [VideoTileFlightTransition].
 ///
 /// On iOS and macOS, where the default page route has a back swipe, a drag
-/// from the leading edge flies the picture back towards the tile under the
-/// finger, as [VideoTileBackGesture] describes.
+/// towards the trailing edge, started anywhere on the page, flies the picture
+/// back towards the tile under the finger, as [BackSwipeDetector] and
+/// [BackSwipeGesture] describe.
 class VideoTileTransitionPage extends Page<void> {
   /// Creates the page.
   const VideoTileTransitionPage({
@@ -104,8 +104,9 @@ class _VideoTileTransitionRoute extends PageRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => VideoTileBackGestureDetector(
-    enabledCallback: () => _hasBackSwipe && popGestureEnabled,
+  ) => BackSwipeDetector(
+    enabledCallback: () =>
+        platformHasBackSwipe && BackSwipeGesture.canStart(this),
     onStartPopGesture: _startPopGesture,
     child: VideoTileFlightTransition(
       animation: animation,
@@ -115,13 +116,7 @@ class _VideoTileTransitionRoute extends PageRoute<void> {
     ),
   );
 
-  /// Whether the platform's own page routes have a back swipe.
-  static bool get _hasBackSwipe => switch (defaultTargetPlatform) {
-    TargetPlatform.iOS || TargetPlatform.macOS => true,
-    _ => false,
-  };
-
-  VideoTileBackGesture _startPopGesture() => VideoTileBackGesture(
+  BackSwipeGesture _startPopGesture() => BackSwipeGesture(
     navigator: navigator!,
     controller: controller!,
     inProgress: _popGesture,

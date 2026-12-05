@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialPage, Theme, ThemeData;
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/video_tile_transition_page.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_flight_transition.dart';
 import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
@@ -16,8 +17,12 @@ const _tileRect = Rect.fromLTWH(20, 100, 120, 180);
 /// Where the player letterboxes the square test video.
 const _landing = Rect.fromLTWH(0, 200, 400, 400);
 
-/// A point inside the strip along the leading edge that starts the swipe.
+/// A point on the strip along the leading edge, where the platform's own
+/// back swipe would start.
 const _edge = Offset(5, 400);
+
+/// The middle of the screen, far from either edge.
+const _middle = Offset(200, 400);
 
 class _Player extends StatelessWidget {
   const _Player();
@@ -32,6 +37,15 @@ class _Player extends StatelessWidget {
       child: SizedBox.expand(),
     ),
   );
+}
+
+/// A page that can itself be swiped back from anywhere, as a profile is.
+class _Profile extends StatelessWidget {
+  const _Profile();
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF0000FF));
 }
 
 class _GridPage extends Page<void> {
@@ -56,6 +70,7 @@ class _Host extends StatelessWidget {
     this.playerKey = const ValueKey('player'),
     this.covered = false,
     this.coveredByMaterialPage = false,
+    this.coveredBySwipePage = false,
   });
 
   final ui.Image image;
@@ -69,6 +84,9 @@ class _Host extends StatelessWidget {
 
   /// Whether the app's default page, as a profile, is open over the player.
   final bool coveredByMaterialPage;
+
+  /// Whether a page swiped back from anywhere is open over the player.
+  final bool coveredBySwipePage;
   final ValueChanged<BuildContext> onTileContext;
   final VoidCallback onClosed;
 
@@ -116,6 +134,11 @@ class _Host extends StatelessWidget {
                 const MaterialPage<void>(
                   key: ValueKey('profile'),
                   child: ColoredBox(color: Color(0xFF00FF00)),
+                ),
+              if (coveredBySwipePage)
+                const BackSwipePage(
+                  key: ValueKey('profile'),
+                  child: _Profile(),
                 ),
             ],
             onDidRemovePage: (page) {
@@ -273,7 +296,45 @@ void main() {
       );
     });
 
-    group('swiping back from the leading edge', () {
+    group('swiping back', () {
+      testWidgets(
+        'ignores a second swipe while the page above is still closing',
+        (tester) async {
+          await pumpOpenPlayer(tester);
+          await tester.pumpWidget(
+            _Host(
+              image: image,
+              origin: origin,
+              onTileContext: (_) {},
+              onClosed: () => closed = true,
+              coveredBySwipePage: true,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final first = await _slowDrag(tester, distance: 160, start: _middle);
+          await first.up();
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(find.byType(_Profile), findsOneWidget);
+
+          // Left of the closing page, which has slid a third of the way out,
+          // and clear of the edge strip; quick enough to end before that page
+          // has closed, which would cancel the touch.
+          final second = await tester.startGesture(const Offset(60, 400));
+          for (var moved = 0.0; moved < 160; moved += 10) {
+            await second.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await second.up();
+          await tester.pumpAndSettle();
+
+          expect(find.byType(_Profile), findsNothing);
+          expect(closed, isFalse);
+          expect(find.byType(_Player), findsOneWidget);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
       testWidgets(
         'flies the picture back towards the tile under the finger',
         (tester) async {
@@ -349,11 +410,13 @@ void main() {
       );
 
       testWidgets(
-        'closes the player when let go past halfway',
+        'closes the player when let go past three tenths of the screen',
         (tester) async {
           await pumpOpenPlayer(tester);
 
-          final gesture = await _slowDrag(tester, distance: 250);
+          // The first 20 of the 160 are the touch slop, which moves nothing.
+          final gesture = await _slowDrag(tester, distance: 160);
+          expect(_openness(tester), closeTo(0.65, 0.001));
           await gesture.up();
           await tester.pumpAndSettle();
 
@@ -364,12 +427,12 @@ void main() {
       );
 
       testWidgets(
-        'settles the player back open when let go before halfway',
+        'settles the player back open when let go before three tenths',
         (tester) async {
           await pumpOpenPlayer(tester);
 
           final gesture = await _slowDrag(tester, distance: 100);
-          expect(_openness(tester), lessThan(1));
+          expect(_openness(tester), closeTo(0.8, 0.001));
           await gesture.up();
           await tester.pumpAndSettle();
 
@@ -396,17 +459,44 @@ void main() {
       );
 
       testWidgets(
-        'ignores a drag that starts away from the edge',
+        'flies the picture back from a drag that starts mid-screen',
         (tester) async {
           await pumpOpenPlayer(tester);
 
           final gesture = await _slowDrag(
             tester,
-            distance: 250,
-            start: const Offset(200, 400),
+            distance: 160,
+            start: _middle,
           );
 
+          final openness = _openness(tester);
+          expect(openness, closeTo(0.65, 0.001));
+          expect(
+            tester.getRect(_picture),
+            _rectCloseTo(Rect.lerp(_tileRect, _landing, openness)!),
+          );
+
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closed, isTrue);
+          expect(find.byType(_Player), findsNothing);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'leaves a drag towards the leading edge alone',
+        (tester) async {
+          await pumpOpenPlayer(tester);
+
+          final gesture = await tester.startGesture(_middle);
+          for (var moved = 0.0; moved < 150; moved += 10) {
+            await gesture.moveBy(const Offset(-10, 0));
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+
           expect(_openness(tester), equals(1));
+          expect(_picture, findsNothing);
           await gesture.up();
           await tester.pumpAndSettle();
           expect(closed, isFalse);
