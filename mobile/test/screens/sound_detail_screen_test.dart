@@ -2101,6 +2101,37 @@ void main() {
           },
         );
 
+        testWidgets(
+          'saves a published sound sourced elsewhere when the crediting '
+          'video declines',
+          (tester) async {
+            final elsewhere = '34236:${source.pubkey}:elsewhere';
+            expect(elsewhere, isNot(source.addressableId));
+            final published = AudioEvent(
+              id: 'credited_sound',
+              pubkey: source.pubkey,
+              createdAt: source.nostrCreatedAt,
+              url: 'https://example.com/audio/credited_sound.mp3',
+              title: 'Credited sound',
+              duration: 6,
+              mimeType: 'audio/mpeg',
+              sourceVideoReference: elsewhere,
+              hasExplicitReuseConsent: true,
+            );
+
+            final saved = await useSoundAcrossEdit(
+              tester,
+              editOf(allowsReuse: false),
+              publishedSound: published,
+              staleGrant: true,
+            );
+
+            final sounds = saved.loadSavedSounds();
+            expect(sounds, hasLength(1));
+            expect(sounds.single.audio.id, equals('credited_sound'));
+          },
+        );
+
         testWidgets('saves the edited revision when it still allows reuse', (
           tester,
         ) async {
