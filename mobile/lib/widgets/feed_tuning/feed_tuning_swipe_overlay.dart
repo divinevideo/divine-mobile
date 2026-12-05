@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
@@ -11,9 +10,6 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/back_swipe/back_swipe_detector.dart';
 import 'package:unified_logger/unified_logger.dart';
-
-// Mirrors Flutter's private _kBackGestureWidth in cupertino/route.dart.
-const double _platformBackGestureWidth = 20;
 
 /// Horizontal-swipe detector over the fullscreen feed that lets the user tune
 /// recommendations: swipe right = "more like this", swipe left = "less like
@@ -186,11 +182,7 @@ class _FeedTuningSwipeOverlayState extends State<FeedTuningSwipeOverlay> {
 
     final localPosition = renderObject.globalToLocal(globalPosition);
     final textDirection = Directionality.of(context);
-    final padding = MediaQuery.paddingOf(context);
-    final backGestureWidth = switch (textDirection) {
-      TextDirection.ltr => math.max(padding.left, _platformBackGestureWidth),
-      TextDirection.rtl => math.max(padding.right, _platformBackGestureWidth),
-    };
+    final backGestureWidth = BackSwipeDetector.edgeWidthOf(context);
 
     return switch (textDirection) {
       TextDirection.ltr =>

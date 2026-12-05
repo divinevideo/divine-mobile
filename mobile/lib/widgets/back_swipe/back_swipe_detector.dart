@@ -18,8 +18,7 @@ const double _closeDistance = 0.3;
 /// back regardless of how far it was dragged.
 const double _minFlingVelocity = 1;
 
-/// How wide the strip along the leading edge where the swipe takes a drag
-/// before the page does is, when the screen's padding there is narrower.
+// Matches Cupertino's minimum width for an edge swipe.
 const double _edgeWidth = 20;
 
 /// Whether the platform's own page routes have a back swipe, which a
@@ -58,6 +57,16 @@ class BackSwipeDetector extends StatefulWidget {
 
   /// The route's transition and page.
   final Widget child;
+
+  /// The leading-edge strip reserved for a back swipe, including any notch.
+  static double edgeWidthOf(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final leadingPadding = switch (Directionality.of(context)) {
+      TextDirection.rtl => padding.right,
+      TextDirection.ltr => padding.left,
+    };
+    return math.max(leadingPadding, _edgeWidth);
+  }
 
   /// Keeps the back swipe around [context] from starting with [pointer],
   /// which went down on a descendant that handles horizontal drags itself
@@ -159,12 +168,6 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
 
   @override
   Widget build(BuildContext context) {
-    // A notch on the leading side widens the strip to clear it.
-    final padding = MediaQuery.paddingOf(context);
-    final notch = switch (Directionality.of(context)) {
-      TextDirection.rtl => padding.right,
-      TextDirection.ltr => padding.left,
-    };
     return _BackSwipeScope(
       excludedPointers: _excludedPointers,
       // Around the page rather than over it: its own recognizers are offered
@@ -181,7 +184,7 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
             // Over the page: the swipe is offered a drag here first.
             PositionedDirectional(
               start: 0,
-              width: math.max(notch, _edgeWidth),
+              width: BackSwipeDetector.edgeWidthOf(context),
               top: 0,
               bottom: 0,
               child: Listener(
