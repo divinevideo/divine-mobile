@@ -191,26 +191,41 @@ ConstrainedBox(
 
 ### Inline text links are exempt
 
-A text link inside a sentence, or one whose height comes from the line height of the text around it, keeps its natural size. A "By {name}" byline under a title and a licence link in a credit line are both inline links, not controls. This follows WCAG 2.2 success criterion 2.5.8 (Target Size, Minimum): its AA floor is 24x24 CSS px, and it exempts targets that sit in a sentence or are sized by the surrounding line height.
+A text link inside a sentence or block of running text — or one whose height is constrained by the line height of non-target text around it — keeps its natural size. A link inside a legal notice (like `AuthTermsNotice`) or a licence link inside a credit line is an inline link, not a control. This follows WCAG 2.2 AA success criterion 2.5.8 (Target Size, Minimum), which sets a 24x24 CSS px floor and exempts inline targets; WCAG 2.2 AAA success criterion 2.5.5 (Target Size, Enhanced) sets 44x44 CSS px and exempts only targets in a sentence or block of text.
 
-Do not enlarge a text link's layout to reach 48: no `ConstrainedBox(minHeight: 48)`, `SizedBox` or extra `Padding` around it. That changes the design, and no WCAG level asks for it. If you want a bigger hit area, it must not change the layout: the link's size and the space around it stay as designed. If that is not possible, leave the link at its natural size.
+Do not enlarge an inline text link's layout to reach 48: no `ConstrainedBox(minHeight: 48)`, `SizedBox` or extra `Padding` around it. That breaks the surrounding text layout, and WCAG 2.2 AA (2.5.8) does not ask for it. If you want a bigger hit area, it must not change the layout; otherwise leave the inline link at its natural size.
 
 ```dart
-// Good — the byline keeps its natural 24 pt height
-ListAuthorByline(
-  authorPubkey: authorPubkey,
-  onTap: () => context.pushOtherProfile(authorPubkey),
+// Good — inline text link keeps the surrounding sentence's line height
+Text.rich(
+  TextSpan(
+    style: VineTheme.bodySmallFont(color: colors.secondaryText),
+    children: [
+      TextSpan(text: context.l10n.authTermsPrefix),
+      TextSpan(
+        text: context.l10n.authTermsOfService,
+        style: linkStyle,
+        recognizer: _termsRecognizer,
+      ),
+    ],
+  ),
 )
 
-// Bad — doubles the height of an inline text link and moves everything below it
+// Bad — forces an inline text link to 48 dp tall and pushes surrounding text apart
 ConstrainedBox(
   constraints: const BoxConstraints(minHeight: 48),
-  child: ListAuthorByline(
-    authorPubkey: authorPubkey,
-    onTap: () => context.pushOtherProfile(authorPubkey),
+  child: GestureDetector(
+    onTap: _openTerms,
+    child: Text(context.l10n.authTermsOfService, style: linkStyle),
   ),
 )
 ```
+
+### Compact standalone rows and buttons
+
+A standalone row button — such as a tappable `Row` combining an avatar and byline (`ListAuthorByline`) or a compact badge button beside a display name — is **not** an inline text link. It is a standalone tap target: WCAG 2.2 AA (2.5.8) still requires at least **24x24 dp**, and controls should still reach **48x48 dp** where possible.
+
+When a compact standalone control cannot grow its layout box without pushing neighbours apart, expand the hit area invisibly so it overhangs adjacent space rather than adding visible padding (see `_Overhang` in `mobile/lib/widgets/profile/profile_header_identity.dart`).
 
 ---
 
@@ -342,4 +357,4 @@ When writing or reviewing code, flag these accessibility issues.
 - **Animation without `disableAnimations` check** — reduced-motion preference ignored
 
 ### Do Not Flag
-- **An inline text link smaller than 48x48 dp** — inline links are exempt from the control minimum (see [Touch Targets](#touch-targets)); do not ask for, or add, a `ConstrainedBox(minHeight: 48)` around one
+- **An inline text link in running text smaller than 48x48 dp** — links inside a sentence or constrained by surrounding non-target line height are exempt from the control minimum (see [Touch Targets](#touch-targets)); do not ask for, or add, a `ConstrainedBox(minHeight: 48)` around one. Standalone rows and buttons are not inline links: they still need at least 24x24 dp for WCAG 2.2 AA and should reach 48x48 dp (using an overhanging hit area such as `_Overhang` when visual spacing must stay compact)
