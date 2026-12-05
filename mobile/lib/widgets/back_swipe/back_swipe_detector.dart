@@ -291,6 +291,13 @@ class BackSwipeGesture {
     inProgress?.value = true;
   }
 
+  /// Whether [route] can start a swipe after the previous transition settles.
+  static bool canStart(PageRoute<dynamic> route) =>
+      route.isCurrent &&
+      route.popGestureEnabled &&
+      !route.popGestureInProgress &&
+      route.secondaryAnimation!.isDismissed;
+
   /// The navigator the route is in.
   final NavigatorState navigator;
 

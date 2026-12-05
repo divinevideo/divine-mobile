@@ -25,14 +25,17 @@ class _Player extends StatelessWidget {
 
 void main() {
   group(BackSwipePage, () {
-    late bool closed;
+    late int closedPages;
 
-    Future<void> pumpPlayer(WidgetTester tester) async {
+    Future<void> pumpPlayer(
+      WidgetTester tester, {
+      bool stacked = false,
+    }) async {
       tester.view.physicalSize = _screenSize;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      closed = false;
+      closedPages = 0;
       await tester.pumpWidget(
         // Material's fallback theme caches the first platform used in the
         // isolate.
@@ -43,12 +46,23 @@ void main() {
             child: Directionality(
               textDirection: TextDirection.ltr,
               child: Navigator(
-                pages: const [
-                  MaterialPage<void>(key: ValueKey('grid'), child: _Grid()),
-                  BackSwipePage(key: ValueKey('player'), child: _Player()),
+                pages: [
+                  const MaterialPage<void>(
+                    key: ValueKey('grid'),
+                    child: _Grid(),
+                  ),
+                  if (stacked)
+                    const BackSwipePage(
+                      key: ValueKey('previous player'),
+                      child: _Player(),
+                    ),
+                  const BackSwipePage(
+                    key: ValueKey('player'),
+                    child: _Player(),
+                  ),
                 ],
                 onDidRemovePage: (page) {
-                  if (page is BackSwipePage) closed = true;
+                  if (page is BackSwipePage) closedPages++;
                 },
               ),
             ),
@@ -90,9 +104,36 @@ void main() {
 
         await gesture.up();
         await tester.pumpAndSettle();
-        expect(closed, isTrue);
+        expect(closedPages, 1);
         expect(find.byType(_Player), findsNothing);
         expect(find.byType(_Grid), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'a swipe started during the first dismissal leaves the next page open',
+      (tester) async {
+        await pumpPlayer(tester, stacked: true);
+
+        final first = await tester.startGesture(const Offset(100, 400));
+        await first.moveBy(const Offset(20, 0));
+        await first.moveBy(const Offset(230, 0));
+        await first.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(closedPages, 1);
+
+        final second = await tester.startGesture(const Offset(150, 400));
+        for (var moved = 0.0; moved < 160; moved += 10) {
+          await second.moveBy(const Offset(10, 0));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+
+        await second.up();
+        await tester.pumpAndSettle();
+        expect(closedPages, 1);
+        expect(find.byType(_Player), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
@@ -112,7 +153,7 @@ void main() {
 
         await gesture.up();
         await tester.pumpAndSettle();
-        expect(closed, isTrue);
+        expect(closedPages, 1);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );

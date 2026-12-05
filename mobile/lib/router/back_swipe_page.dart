@@ -88,7 +88,7 @@ class _BackSwipeRoute extends PageRoute<void>
     // its animation directly so a rejected drag cannot fall back to it.
     return StatusBarColumnFrame(
       child: BackSwipeDetector(
-        enabledCallback: () => popGestureEnabled,
+        enabledCallback: () => BackSwipeGesture.canStart(this),
         onStartPopGesture: _startPopGesture,
         child: CupertinoPageTransition(
           primaryRouteAnimation: animation,

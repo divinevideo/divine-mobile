@@ -105,7 +105,8 @@ class _VideoTileTransitionRoute extends PageRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => BackSwipeDetector(
-    enabledCallback: () => platformHasBackSwipe && popGestureEnabled,
+    enabledCallback: () =>
+        platformHasBackSwipe && BackSwipeGesture.canStart(this),
     onStartPopGesture: _startPopGesture,
     child: VideoTileFlightTransition(
       animation: animation,
