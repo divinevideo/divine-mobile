@@ -2986,8 +2986,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       category: LogCategory.video,
     );
     final done = ++_doneGeneration;
-    // A stop-motion composition has no native player — its playback is the
-    // widget-driven ticker, whose playing state lives in the bloc. Read before
+    // A stop-motion composition has no native player — its playback is
+    // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
     final wasPlaying = _isStopMotionComposition
         ? context.read<VideoEditorMainBloc>().state.isPlaying
@@ -3056,8 +3056,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
     if (!mounted) return;
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
-    // guard below would take as "nothing to resume"); restarting its ticker is
-    // the whole resume, apart from the detached clips.
+    // guard below would take as "nothing to resume"); restarting
+    // [_stopMotionClock] is the whole resume, apart from the detached clips.
     if (_isStopMotionComposition && wasPlaying) {
       _stopMotionClock.play(from: resumePosition);
     }
