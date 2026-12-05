@@ -52,10 +52,13 @@ from release_train.providers import (
     request_json,
     verify_bundle,
 )
+from release_train.android_distribution import SIGNING_KINDS
 from release_train.store_review import STORE_ACTIONS, screen as screen_store_review
 from release_train.versions import parse_version
 
 STATE_PATH = "coordinator/state-v1.json"
+# Recent scheduled candidates read per tick; older evidence is superseded.
+DISTRIBUTION_WINDOW = 8
 DEFAULT_GROUPS = [
     "95678954-19fc-4e4d-aa56-f400d6a1b5d0",
     "20032be3-e9da-445b-a695-dbc9f6e1455b",
@@ -86,7 +89,8 @@ def operation_key(action):
     identity = (
         action["sha"]
         if action["kind"] == "build"
-        else str(action.get("build", {}).get("number") or action.get("number"))
+        else str(action.get("build", {}).get("number") or action.get("number")
+                 or action.get("version"))
     )
     return ":".join(
         [action["kind"], action["platform"], identity]
@@ -102,6 +106,10 @@ def reconcile_operations(state, snapshot):
         if kind == "android-distribution":
             from release_train.android_distribution import reconcile_distribution
             reconcile_distribution(key, operation, state, snapshot)
+            continue
+        if kind == "zapstore-catch-up":
+            from release_train.android_distribution import reconcile_catch_up
+            reconcile_catch_up(key, operation, state, snapshot)
             continue
         if kind == "build":
             matches = [
@@ -263,9 +271,9 @@ def execute_plan(plan, state, snapshot, store, provider):
         old = state.get("operations", {}).get(key)
         if old and old["status"] not in {"deferred", "acknowledged"}:
             continue
-        scope = "android-distribution" if action["kind"] == "android-distribution" else action["platform"]
-        if (state.get("holds", {}).get(scope) is not None
-                or (scope == "android-distribution" and state.get("holds", {}).get("android") is not None)):
+        # Each signing kind has its own hold; a Play hold blocks only Play.
+        scope = action["kind"] if action["kind"] in SIGNING_KINDS else action["platform"]
+        if state.get("holds", {}).get(scope) is not None:
             continue
         try:
             if hasattr(provider, "prepare_action"):
@@ -276,9 +284,7 @@ def execute_plan(plan, state, snapshot, store, provider):
             plan.setdefault("errors", []).append(action["platform"] + ": " + str(error))
             plan["actions"].remove(raw)
             continue
-        if scope == "android-distribution" and any(
-            state.get("holds", {}).get(channel) is not None for channel in ("android", scope)
-        ):
+        if scope in SIGNING_KINDS and state.get("holds", {}).get(scope) is not None:
             continue
         public_beta_release = is_public_beta_release(action)
         operation = state.setdefault("operations", {})[key] = {
@@ -305,7 +311,7 @@ def execute_plan(plan, state, snapshot, store, provider):
         try:
             result = provider.execute(action, state, snapshot)
             state["operations"][key]["status"] = (
-                "deferred" if action["kind"] == "android-distribution" else "done")
+                "deferred" if action["kind"] in SIGNING_KINDS else "done")
             state["operations"][key]["result"] = result
             if action["kind"] in STORE_ACTIONS:
                 # The store took this build, so its review confirmation is spent.
@@ -430,6 +436,10 @@ class UnmappedBuild(ProviderError):
     """The provider build has no allocation or release provenance record."""
 
 
+class IncompleteCandidate(ProviderError):
+    """A scheduled build has not completed all provenance records yet."""
+
+
 class StateStore:
     def __init__(self, github):
         self.github = github
@@ -545,6 +555,17 @@ class Runtime:
                     )
                     sha = (item.get("commit") or {}).get("hash")
                     if workflow == "zapstore-publish":
+                        catch_ups = [re.fullmatch(
+                            r"release-zapstore:android:([0-9]+\.[0-9]+\.[0-9]+):([0-9a-f]{40}):([1-9][0-9]*)",
+                            label) for label in labels if label.startswith("release-zapstore:")]
+                        if catch_ups:
+                            if (len(catch_ups) > 1 or catch_ups[0] is None
+                                    or any(label.startswith("release-distribution:") for label in labels)):
+                                raise ProviderError("Ambiguous Zapstore catch-up job label")
+                            entries.append({"id": item["id"], "platform": "zapstore-catch-up",
+                                "status": status, "version": catch_ups[0].group(1),
+                                "sha": catch_ups[0].group(2), "attempt": int(catch_ups[0].group(3))})
+                            continue
                         matches = [re.fullmatch(
                             r"release-distribution:android:([1-9][0-9]*):([0-9a-f]{40}):([1-9][0-9]*)", label)
                             for label in labels if label.startswith("release-distribution:")]
@@ -1039,29 +1060,36 @@ class Runtime:
                 snapshot[platform] = {"error": str(error)}
         if levels.get("android") in {"production", "dry-run"}:
             self.collect_distribution(snapshot, state)
+            self.collect_direct(snapshot)
         return snapshot
 
     def collect_distribution(self, snapshot, state):
-        from release_train.android_distribution import manifest_digest, validate_downloads, receipt_matches
+        """Read scheduled candidates from the ledger; Play state is not consulted."""
+        from release_train.android_distribution import KIND, receipt_matches
 
         data = snapshot["distribution"] = {"downloads": [], "receipts": {}}
-        android = snapshot.get("android", {})
-        if android.get("error") or not android.get("lifecycle_complete"):
-            return
-        builds = {b["number"]: b for b in android.get("production", []) if b.get("ci_verified")}
-        for operation in state.get("operations", {}).values():
-            if operation["action"]["kind"] == "android-distribution":
-                b = operation["action"]["build"]
-                builds.setdefault(b["number"], b)
         try:
             paths = self.ledger.paths()
-            for number, build in builds.items():
+            numbers = sorted({int(m.group(1)) for p in paths if (m := re.fullmatch(
+                r"artifacts/android-downloads/([1-9][0-9]*)\.json", p))}, reverse=True)
+            wanted = set(numbers[:DISTRIBUTION_WINDOW]) | {
+                operation["action"]["build"]["number"]
+                for operation in state.get("operations", {}).values()
+                if operation["action"]["kind"] == KIND
+                and operation.get("status") not in {"done", "superseded"}}
+            finished = {b["id"] for b in snapshot.get("cm", [])
+                        if b.get("platform") == "android" and b.get("status") == "finished"}
+            for number in sorted(wanted, reverse=True):
                 path = f"artifacts/android-downloads/{number}.json"
                 if path not in paths:
                     continue
-                record = self.ledger.read_json(path)
-                validate_downloads(record, build)
-                evidence = build | {"manifest_sha256": manifest_digest(record)}
+                try:
+                    evidence, record = self.candidate_evidence(number, path, finished, paths)
+                except IncompleteCandidate:
+                    # A build that died after retaining its APKs has no
+                    # complete identity; it alone is not a candidate.
+                    data.setdefault("skipped", []).append(number)
+                    continue
                 data["downloads"].append(evidence)
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
@@ -1071,6 +1099,93 @@ class Runtime:
                     data["receipts"][str(number)] = receipt
         except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
             data["error"] = "Original Android download evidence could not be verified"
+
+    def candidate_evidence(self, number, path, finished, paths=None):
+        from release_train.android_distribution import manifest_digest, validate_downloads
+
+        paths = self.ledger.paths() if paths is None else paths
+        try:
+            build = self.identity("android", number)
+        except UnmappedBuild:
+            raise IncompleteCandidate("Scheduled Android candidate has incomplete provenance") from None
+        if build.get("legacy") or not build.get("sha"):
+            raise IncompleteCandidate("Scheduled Android candidate has incomplete provenance")
+        build = {k: build[k] for k in ("number", "version", "sha")}
+        record = self.ledger.read_json(path)
+        validate_downloads(record, build)
+        # The signed AAB record is written by the same scheduled build.
+        artifact_path = f"artifacts/android/{number}.json"
+        if artifact_path not in paths:
+            raise IncompleteCandidate("Scheduled Android candidate has no retained AAB record")
+        artifact = self.ledger.read_json(artifact_path)
+        if any(artifact.get(k) != record[k] for k in ("number", "version", "sha", "build_id")):
+            raise ProviderError("Retained Android artifact identity differs")
+        return build | {
+            "ci_verified": bool(self.source_ci(build["sha"])),
+            # The publisher downloads APKs only from a finished original build.
+            "build_finished": record["build_id"] in finished,
+            "manifest_sha256": manifest_digest(record),
+            "recorded_at": epoch(artifact["recorded_at"]),
+        }, record
+
+    def collect_direct(self, snapshot):
+        """Observe the direct-download channels the train publishes to."""
+        direct = snapshot["direct"] = {}
+        try:
+            direct["github"] = self.github_latest()
+        except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+            direct["github"] = {"error": "GitHub latest stable release could not be read"}
+        from release_train import zapstore
+        versions = {b["version"] for b in snapshot.get("distribution", {}).get("downloads", [])}
+        if direct["github"].get("version"):
+            versions.add(direct["github"]["version"])
+        try:
+            direct["zapstore"] = zapstore.observe(versions)
+        except ProviderError as error:
+            # An unreadable or empty answer is surfaced, never read as "not published".
+            direct["zapstore"] = {"error": str(error)}
+        except (KeyError, ValueError, TypeError, RecursionError):
+            direct["zapstore"] = {"error": "Zapstore relay answer could not be read"}
+
+    def github_latest(self):
+        from release_train.android_distribution import APK_NAMES, trusted_arm64
+
+        try:
+            release = self.gh.call("GET", "/releases/latest")
+        except NotFound:
+            return {"version": None}
+        tag = release["tag_name"]
+        if (release.get("draft") or release.get("prerelease")
+                or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", tag)):
+            raise ProviderError("GitHub Latest is not a stable version release")
+        target = self.gh.call("GET", "/git/ref/tags/" + tag)["object"]
+        for _ in range(5):
+            if target["type"] != "tag":
+                break
+            target = self.gh.call("GET", "/git/tags/" + target["sha"])["object"]
+        if target["type"] != "commit" or not re.fullmatch("[0-9a-f]{40}", target["sha"]):
+            raise ProviderError("GitHub Latest tag does not point to a commit")
+        sha = target["sha"]
+        assets = {a["name"]: a.get("digest") for a in release.get("assets", [])}
+        problems = []
+        if ({n for n in assets if n.lower().endswith(".apk")} != set(APK_NAMES)
+                or any(not re.fullmatch(r"sha256:[0-9a-f]{64}", assets.get(n) or "")
+                       for n in APK_NAMES)):
+            problems.append("its original ARM APKs or their digests are missing")
+        if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "origin/main"],
+                          capture_output=True, check=False).returncode:
+            problems.append("its tag is not on main")
+        trusted = ""
+        try:
+            trusted = trusted_arm64(self.ledger, tag, sha)
+            if assets.get(APK_NAMES[0]) != "sha256:" + trusted:
+                problems.append("its arm64 APK differs from the trusted digest")
+        except ProviderError as error:
+            problems.append(str(error))
+        # Catch-up dispatches the trusted digest, never GitHub's own metadata.
+        return {"version": tag, "sha": sha, "published_at": epoch(release["published_at"]),
+                "arm64_sha256": trusted,
+                "verified": not problems, "problem": "; ".join(problems)}
 
     def deploy(self, environment, build, status, state, stage=None):
         key = environment + ":" + str(build["number"])
@@ -1285,17 +1400,33 @@ class Runtime:
         """Finish fallible note preparation before journaling a store mutation."""
         from release_train.release_notes import bundle_for_native, notes_for
 
+        if action["kind"] == "zapstore-catch-up":
+            from release_train.setup import configure_build_credentials
+            github = snapshot.get("direct", {}).get("github", {})
+            if not github.get("verified") or any(
+                    github.get(k) != action.get(k)
+                    for k in ("version", "sha", "arm64_sha256")):
+                raise BeforeStoreMutationError("GitHub Latest changed before Zapstore catch-up")
+            try:
+                configure_build_credentials(self.cm, self.env["PROVENANCE_TOKEN"],
+                                            self.env["PUBLIC_PEOPLE_LIST_POLICY"])
+            except (ProviderError, KeyError, ValueError, TypeError):
+                raise BeforeStoreMutationError("Zapstore catch-up could not be prepared") from None
+            return
+
         if action["kind"] == "android-distribution":
-            from release_train.android_distribution import manifest_digest, validate_downloads
+            from release_train.android_distribution import (
+                APPROVAL_GATES, manifest_digest, validate_downloads)
             from release_train.setup import configure_build_credentials
             try:
                 build = action["build"]
-                android = snapshot.get("android", {})
-                if (android.get("error") or not android.get("lifecycle_complete")
-                        or not build.get("ci_verified") or not any(
-                            all(b.get(k) == build.get(k) for k in ("number", "version", "sha"))
-                            and b.get("ci_verified") for b in android.get("production", []))):
-                    raise ProviderError("Exact Play production availability is not verified")
+                # The candidate's own gates, re-read this tick. Play review is not one.
+                if not build.get("ci_verified") or not any(
+                        all(b.get(k) == build.get(k) for k in
+                            ("number", "version", "sha", "manifest_sha256"))
+                        and b.get("ci_verified") and b.get("build_finished")
+                        for b in snapshot.get("distribution", {}).get("downloads", [])):
+                    raise ProviderError("Scheduled Android candidate gates are not verified")
                 record = self.ledger.read_json(f"artifacts/android-downloads/{build['number']}.json")
                 validate_downloads(record, build)
                 if manifest_digest(record) != build.get("manifest_sha256"):
@@ -1303,16 +1434,17 @@ class Runtime:
                 configure_build_credentials(self.cm, self.env["PROVENANCE_TOKEN"],
                                             self.env["PUBLIC_PEOPLE_LIST_POLICY"])
                 action["approval_epoch"] = snapshot["now"]
-                approval = {"schema": 1, "number": build["number"], "version": build["version"],
+                approval = {"schema": 2, "number": build["number"], "version": build["version"],
                             "sha": build["sha"], "manifest_sha256": build["manifest_sha256"],
-                            "observed_at": snapshot["now"], "play_state": "PUBLISHED", "ci_verified": True}
+                            "observed_at": snapshot["now"], "gates": APPROVAL_GATES,
+                            "ci_verified": True}
                 path = (f"distributions/approvals/android/{build['number']}/"
                         f"{action['attempt']}-{action['approval_epoch']}.json")
-                if not self.ledger.create_json(path, approval, f"Observe approved Android {build['number']}"):
+                if not self.ledger.create_json(path, approval, f"Approve Android distribution {build['number']}"):
                     if self.ledger.read_json(path) != approval:
                         raise ProviderError("Existing Android approval evidence differs")
             except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
-                raise BeforeStoreMutationError("Approved Android distribution could not be prepared") from None
+                raise BeforeStoreMutationError("Android distribution could not be prepared") from None
             return
 
         if action["kind"] == "build":
@@ -1353,6 +1485,17 @@ class Runtime:
         kind = action["kind"]
         platform = action["platform"]
         build = action.get("build")
+        if kind == "zapstore-catch-up":
+            # Signs the existing stable GitHub release; nothing is rebuilt.
+            result = self.cm("POST", "/apps/" + CM_APP_ID + "/builds", {
+                "workflow_id": "zapstore-publish", "branch": "main",
+                "inputs": {"PUBLISH_TO_GITHUB": "YES", "RELEASE_CHANNEL": "PRODUCTION"},
+                "environment": {"variables": {
+                    "ZAPSTORE_CATCH_UP_VERSION": action["version"],
+                    "ZAPSTORE_CATCH_UP_SHA": action["sha"],
+                    "ZAPSTORE_CATCH_UP_ARM64_SHA256": action["arm64_sha256"]}},
+                "labels": [f"release-zapstore:android:{action['version']}:{action['sha']}:{action['attempt']}"]})
+            return {"build_id": result["data"]["id"]}
         if kind == "android-distribution":
             result = self.cm("POST", "/apps/" + CM_APP_ID + "/builds", {
                 "workflow_id": "zapstore-publish", "branch": "main",
@@ -1742,7 +1885,7 @@ def main(env=os.environ):
     if env.get("GITHUB_STEP_SUMMARY"):
         Path(env["GITHUB_STEP_SUMMARY"]).write_text(text)
     active_holds = any(
-        levels.get("android" if p == "android-distribution" else p) not in {"off", "dry-run"}
+        levels.get("android" if p in SIGNING_KINDS else p) not in {"off", "dry-run"}
         for p in state.get("holds", {})
     )
     return 1 if plan["errors"] or active_holds else 0

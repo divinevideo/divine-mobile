@@ -22,10 +22,14 @@ TestFlight waiting period. New betas never replace an in-flight store review.
 
 At the `production` Android level the coordinator also observes GitHub/Zapstore
 distribution. Native candidates retain their original ARM APK digests and notes
-in `artifacts/android-downloads/<number>.json`. Only the newest actually
-published Play production candidate, verified against source CI and retained
-identity, qualifies. A pending/rejected/partial Play observation cannot authorize
-publication. Missing historical evidence is reported; do not rebuild it.
+in `artifacts/android-downloads/<number>.json`. A scheduled candidate qualifies
+on its own gates — Mobile CI passed on its exact source on `main`, its original
+build finished, and its provenance and original APKs were retained — after a
+6-hour soak and a 48-hour cadence, without consulting Google Play review or
+publication state. A Play rejection, Play hold, or unreadable Play state still
+stops Play promotions and new scheduled Android builds, but does not block
+direct distribution of already-retained candidates or Zapstore catch-up. Missing
+historical evidence is reported; do not rebuild it.
 
 The coordinator records an immutable, short-lived approval observation and a
 durable `android-distribution` operation before dispatching the existing
@@ -46,8 +50,12 @@ dispatch response alone does not mean distribution completed. Confirmed terminal
 failures permit at most three automatic attempts with the same original files;
 unknown acceptance, conflicting jobs/receipts and exhausted retries create an
 `android-distribution` hold without changing native attempt counts or store
-cadence. Existing Android store holds also stop new distribution. Dry runs
-propose the handoff without writes; the Android kill switch still controls it.
+cadence. Play store holds (`android`) do not stop direct distribution of
+already-retained candidates (though they still stop Play promotions and new
+scheduled Android builds), and Zapstore catch-up uses its own
+`zapstore-catch-up` hold so catch-up issues never block GitHub candidate
+publishing. Dry runs propose the handoff without writes; the Android kill switch
+still controls it.
 
 ## Credentials and configuration
 

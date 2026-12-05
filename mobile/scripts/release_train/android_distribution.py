@@ -11,6 +11,60 @@ from release_train.release_notes import bundle_from_env
 
 APK_NAMES = ("app-arm64-v8a-release.apk", "app-armeabi-v7a-release.apk")
 KIND = "android-distribution"
+CATCH_UP = "zapstore-catch-up"
+# Codemagic jobs that sign for Zapstore. One may run at a time. Each kind has
+# its own hold (named after the kind), so a Zapstore or relay problem can
+# never stop GitHub candidate publishing.
+SIGNING_KINDS = (KIND, CATCH_UP)
+SIGNING_PLATFORMS = (KIND, CATCH_UP)
+MAX_ATTEMPTS = 3
+HOUR = 3600
+# Mirrors Play's internal soak and production cadence, without asking Play.
+DISTRIBUTION_SOAK = 6 * HOUR
+DISTRIBUTION_INTERVAL = 48 * HOUR
+# A direct channel this far behind fails the tick, the train's only alert.
+LAG_ALERT = 24 * HOUR
+APPROVAL_GATES = ["source-ci", "retained-apks"]
+# Stable GitHub releases published before scheduled builds retained their
+# APK manifests, mapped to the arm64 SHA-256 read from the published release.
+# This reviewed list is the only way catch-up signs bytes the train did not
+# retain itself; a new GitHub Latest release cannot add itself here.
+LEGACY_ZAPSTORE_RELEASES = {
+    "1.0.29": "dcbfba1f25984d3a3a079ad7b8e1c014e11137a425f187c0211445e6fc94c678",
+}
+
+
+def trusted_arm64(ledger, version, sha):
+    """Return the arm64 SHA-256 catch-up may sign for this stable tag.
+
+    A release the train built must match its retained APK manifest, and its
+    stable claim must name the same source. Otherwise only a reviewed legacy
+    entry qualifies. Raises ProviderError when neither vouches for the tag.
+    """
+    from release_train.ledger import claim_path
+
+    paths = ledger.paths()
+    claim = claim_path(version, "github-stable")
+    if claim not in paths:
+        raise ProviderError("it has no stable version claim")
+    numbers = sorted((int(m.group(1)) for p in paths if (m := re.fullmatch(
+        r"releases/android/" + re.escape(version) + r"\+([1-9][0-9]*)\.json", p))), reverse=True)
+    manifests = [ledger.read_json(f"artifacts/android-downloads/{n}.json") for n in numbers
+                 if f"artifacts/android-downloads/{n}.json" in paths]
+    if manifests:
+        match = [m for m in manifests if m.get("version") == version and m.get("sha") == sha]
+        if not match:
+            raise ProviderError("its tag differs from the source the train retained")
+        apks = match[0].get("apks")
+        if (not isinstance(apks, list) or [a.get("name") for a in apks] != list(APK_NAMES)
+                or not re.fullmatch(r"[0-9a-f]{64}", str(apks[0].get("sha256")))):
+            raise ProviderError("its retained APK manifest is malformed")
+        if ledger.read_json(claim).get("source_sha") != sha:
+            raise ProviderError("its stable claim does not name the tagged source")
+        return apks[0]["sha256"]
+    if version in LEGACY_ZAPSTORE_RELEASES:
+        return LEGACY_ZAPSTORE_RELEASES[version]
+    raise ProviderError("it has no retained APK manifest or reviewed legacy entry")
 
 
 def receipt_matches(receipt, build):
@@ -20,47 +74,253 @@ def receipt_matches(receipt, build):
                     ("number", "version", "sha", "manifest_sha256")))
 
 
-def plan_distribution(snapshot, state, levels):
-    from release_train.coordinator import ACTIVE
+def is_gated(build):
+    """Exact-source CI passed and the original build that retained the APKs finished."""
+    return bool(build.get("ci_verified") and build.get("build_finished"))
+
+
+def _in_flight(operation):
+    return operation.get("status") not in {"done", "superseded"} and not (
+        operation.get("retryable") or operation.get("status") == "acknowledged")
+
+
+def _may_still_sign(key, operation, holds):
+    """Could this journaled job still be signing? Held or finished jobs cannot."""
+    if not _in_flight(operation) or key in holds.values():
+        return False
+    return not (operation["action"]["kind"] == CATCH_UP and operation.get("job_finished"))
+
+
+def zapstore_has(zapstore, version):
+    """True or False once observed; None when the relay answer is unusable."""
     from release_train.versions import parse_version
 
+    if zapstore.get("error") or "version" not in zapstore:
+        return None
+    if zapstore.get("has", {}).get(version):
+        return True
+    return parse_version(zapstore["version"]) >= parse_version(version)
+
+
+def _newer(build, version):
+    from release_train.versions import parse_version
+
+    return version is None or parse_version(build["version"]) > parse_version(version)
+
+
+def plan_distribution(snapshot, state, levels):
+    """Distribute a scheduled candidate on its own gates, never on Play review.
+
+    A candidate qualifies once its exact source passed Mobile CI on main and
+    its original signed APKs were retained by the scheduled build. Play holds,
+    rejections and unreadable Play state block only Play.
+    """
+    from release_train.coordinator import ACTIVE
+
     result = {"actions": [], "proposed": [], "reasons": [], "errors": []}
-    android = snapshot.get("android", {})
-    data = snapshot.get("distribution", {})
-    if (levels.get("android") not in {"production", "dry-run"}
-            or android.get("error") or not android.get("lifecycle_complete")
-            or state.get("holds", {}).get("android")):
+    if levels.get("android") not in {"production", "dry-run"}:
         return result
-    if data.get("error") or state.get("holds", {}).get(KIND):
-        result["errors"].append("Android distribution held: " +
-                                str(data.get("error") or state["holds"][KIND]))
+    result["errors"].extend(lag_alerts(snapshot, state))
+    zapstore = snapshot.get("direct", {}).get("zapstore", {})
+    if zapstore.get("error"):
+        result["errors"].append("Zapstore: " + str(zapstore["error"]))
+    holds = state.get("holds", {})
+    if holds.get(CATCH_UP):
+        result["errors"].append("Zapstore catch-up held: acknowledge " + str(holds[CATCH_UP])
+                                + " after inspecting the signing job; GitHub publishing continues")
+    if holds.get(KIND):
+        result["errors"].append("Android distribution held: acknowledge " +
+                                str(holds[KIND]) + " after inspecting the signing job")
         return result
-    if not android.get("production"):
-        return result
-    newest = max(android["production"], key=lambda b: (parse_version(b["version"]), b["number"]))
-    matches = [b for b in data.get("downloads", []) if all(
-        b.get(k) == newest.get(k) for k in ("number", "version", "sha"))]
-    if not newest.get("ci_verified") or len(matches) != 1:
-        result["reasons"].append("Android distribution: waiting for verified original APK evidence")
-        return result
-    build = matches[0]
-    if receipt_matches(data.get("receipts", {}).get(str(build["number"])), build):
-        return result
-    if any(b.get("platform") == KIND and b.get("status") in ACTIVE for b in snapshot.get("cm", [])):
+    if any(b.get("platform") in SIGNING_PLATFORMS and b.get("status") in ACTIVE
+           for b in snapshot.get("cm", [])):
         result["reasons"].append("Android distribution: signing job is active")
         return result
-    operation = state.get("operations", {}).get(f"{KIND}:android:{build['number']}", {})
-    if operation and not (operation.get("retryable") or operation.get("status") == "acknowledged"):
+    operations = {key: op for key, op in state.get("operations", {}).items()
+                  if op["action"]["kind"] in SIGNING_KINDS}
+    if any(_may_still_sign(key, op, holds) for key, op in operations.items()):
+        result["reasons"].append("Android distribution: waiting for the dispatched signing job")
         return result
-    attempt = operation.get("action", {}).get("attempt", 0) + 1
-    action = {"kind": KIND, "platform": "android", "build": build, "attempt": attempt}
-    result["proposed" if levels["android"] == "dry-run" else "actions"].append(action)
+    github = snapshot.get("direct", {}).get("github", {})
+    if github.get("error"):
+        result["errors"].append("Android distribution: " + str(github["error"]))
+        return result
+    if not _plan_candidate(snapshot, operations, github, levels, result) and not holds.get(CATCH_UP):
+        _plan_catch_up(snapshot, operations, github, levels, result)
     return result
+
+
+def lag_alerts(snapshot, state):
+    """Name each direct channel behind its target for more than LAG_ALERT.
+
+    The target is the newest gated candidate once its soak and cadence have
+    passed, and, for Zapstore, also GitHub Latest from its publication time.
+    """
+    from release_train.versions import parse_version
+
+    now = snapshot["now"]
+    direct = snapshot.get("direct", {})
+    github, zapstore = direct.get("github", {}), direct.get("zapstore", {})
+    starts = [(op["action"]["build"]["number"], op.get("started_at", 0))
+              for op in state.get("operations", {}).values() if op["action"]["kind"] == KIND]
+
+    def ready_at(build):
+        last = max((t for n, t in starts if n != build["number"]), default=0)
+        return max(build["recorded_at"] + DISTRIBUTION_SOAK, last + DISTRIBUTION_INTERVAL)
+
+    overdue = [b for b in snapshot.get("distribution", {}).get("downloads", [])
+               if is_gated(b) and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
+    candidate = max(overdue, key=lambda b: (parse_version(b["version"]), b["number"]), default=None)
+
+    def behind(channel, version):
+        if channel is zapstore:
+            return zapstore_has(zapstore, version) is False
+        return "version" in channel and not channel.get("error") and (
+            channel["version"] is None
+            or parse_version(channel["version"]) < parse_version(version))
+
+    def hours(since):
+        return int((now - since) // HOUR)
+
+    alerts = []
+    if candidate and behind(github, candidate["version"]):
+        alerts.append(
+            f"Android direct distribution lags: GitHub Latest is {github['version']}, but gated "
+            f"build {candidate['version']}+{candidate['number']} has been ready for "
+            f"{hours(ready_at(candidate))}h")
+    if candidate and behind(zapstore, candidate["version"]):
+        target, since = candidate["version"], ready_at(candidate)
+    elif (github.get("version") and github.get("published_at") is not None
+          and behind(zapstore, github["version"])
+          and now - github["published_at"] > LAG_ALERT):
+        target, since = github["version"], github["published_at"]
+    else:
+        target = None
+    if target:
+        alerts.append(f"Android direct distribution lags: Zapstore has {zapstore['version']}, "
+                      f"but {target} has been ready for {hours(since)}h")
+    return alerts
+
+
+def _queue(result, levels, action):
+    result["proposed" if levels["android"] == "dry-run" else "actions"].append(action)
+    return True
+
+
+def _plan_candidate(snapshot, operations, github, levels, result):
+    from release_train.versions import parse_version
+
+    data = snapshot.get("distribution", {})
+    if data.get("error"):
+        result["errors"].append("Android distribution held: " + str(data["error"]))
+        return False
+    if data.get("skipped"):
+        result["reasons"].append("Android distribution: not candidates (incomplete evidence): "
+                                 + ", ".join(map(str, data["skipped"])))
+    now = snapshot["now"]
+    latest = github.get("version")
+    receipts = data.get("receipts", {})
+    gated = [b for b in data.get("downloads", []) if is_gated(b)
+             and str(b["number"]) not in receipts]
+
+    def queue(build, attempt):
+        return _queue(result, levels, {"kind": KIND, "platform": "android",
+                                       "build": build, "attempt": attempt})
+
+    # Finish a confirmed-failed attempt before starting another version.
+    for op in operations.values():
+        prior = op["action"]
+        if prior["kind"] != KIND or _in_flight(op) or op.get("status") in {"done", "superseded"}:
+            continue
+        build = next((b for b in gated if all(b.get(k) == prior["build"].get(k)
+                      for k in ("number", "version", "sha"))), None)
+        if build and (latest is None or parse_version(build["version"]) >= parse_version(latest)):
+            return queue(build, prior.get("attempt", 0) + 1)
+    fresh = [b for b in gated if _newer(b, latest)]
+    soaked = [b for b in fresh if now - b.get("recorded_at", now) >= DISTRIBUTION_SOAK]
+    if not soaked:
+        result["reasons"].append(
+            "Android distribution: waiting for a soaked CI-verified scheduled candidate "
+            "with retained original APKs" if not fresh else
+            "Android distribution: candidate soaks 6 hours after its build")
+        return False
+    build = max(soaked, key=lambda b: (parse_version(b["version"]), b["number"]))
+    last = max((op.get("started_at", 0) for op in operations.values()
+                if op["action"]["kind"] == KIND
+                and op["action"]["build"]["number"] != build["number"]), default=0)
+    if now - last < DISTRIBUTION_INTERVAL:
+        result["reasons"].append(
+            "Android distribution: wait 48 hours after the last direct release")
+        return False
+    return queue(build, 1)
+
+
+def _plan_catch_up(snapshot, operations, github, levels, result):
+    """Bring Zapstore up to GitHub Latest from its already-published APKs."""
+    zapstore = snapshot.get("direct", {}).get("zapstore", {})
+    latest = github.get("version")
+    # An unreadable relay is already reported; it is never read as "missing".
+    if latest is None or zapstore_has(zapstore, latest) is not False:
+        return
+    if not github.get("verified"):
+        result["errors"].append(f"Zapstore catch-up: GitHub Latest {latest} is not verified: "
+                                + str(github.get("problem") or "unknown provenance"))
+        return
+    prior = operations.get(f"{CATCH_UP}:android:{latest}")
+    if prior and prior.get("status") == "done":
+        result["errors"].append(f"Zapstore catch-up: {latest} was confirmed earlier but the relay "
+                                "no longer shows it; inspect Zapstore")
+        return
+    _queue(result, levels, {"kind": CATCH_UP, "platform": "android", "version": latest,
+                            "sha": github["sha"], "arm64_sha256": github["arm64_sha256"],
+                            "attempt": (prior or {}).get("action", {}).get("attempt", 0) + 1})
+
+
+def reconcile_catch_up(key, operation, state, snapshot):
+    from release_train.coordinator import ACTIVE
+
+    if operation.get("status") in {"done", "superseded", "acknowledged"}:
+        return
+    action = operation["action"]
+    has = zapstore_has(snapshot.get("direct", {}).get("zapstore", {}), action["version"])
+    jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == CATCH_UP
+            and b.get("version") == action["version"] and b.get("sha") == action["sha"]
+            and b.get("attempt") == action.get("attempt", 1)]
+    if len(jobs) > 1:
+        state.setdefault("holds", {})[CATCH_UP] = key
+        return
+    if has and not (jobs and jobs[0]["status"] in ACTIVE):
+        operation["status"] = "done"
+        operation.pop("retryable", None)
+    elif jobs:
+        job = jobs[0]
+        operation["build_id"] = job["id"]
+        operation["job_finished"] = job["status"] not in ACTIVE
+        failed = job["status"] in {"failed", "canceled", "timeout", "skipped"} or (
+            job["status"] == "finished" and has is False)
+        if job["status"] in ACTIVE or not failed:
+            # Running, or finished while the relay is unreadable: wait, but a
+            # finished job no longer blocks GitHub candidates.
+            operation["status"] = "deferred"
+            operation.pop("retryable", None)
+        elif action.get("attempt", 1) < MAX_ATTEMPTS:
+            operation["status"] = "deferred"
+            operation["retryable"] = True
+        else:
+            state.setdefault("holds", {})[CATCH_UP] = key
+            return
+    elif operation["status"] in {"started", "ambiguous"}:
+        state.setdefault("holds", {})[CATCH_UP] = key
+        return
+    if state.get("holds", {}).get(CATCH_UP) == key:
+        state["holds"].pop(CATCH_UP)
 
 
 def reconcile_distribution(key, operation, state, snapshot):
     from release_train.coordinator import ACTIVE
 
+    if operation.get("status") in {"done", "superseded", "acknowledged"}:
+        return
     build = operation["action"]["build"]
     attempt = operation["action"].get("attempt", 1)
     jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == KIND
@@ -76,7 +336,7 @@ def reconcile_distribution(key, operation, state, snapshot):
         elif job["status"] in ACTIVE:
             operation["status"] = "deferred"
             operation.pop("retryable", None)
-        elif job["status"] in {"failed", "canceled", "timeout", "skipped"} and attempt < 3:
+        elif job["status"] in {"failed", "canceled", "timeout", "skipped"} and attempt < MAX_ATTEMPTS:
             operation["status"] = "deferred"
             operation["retryable"] = True
         else:

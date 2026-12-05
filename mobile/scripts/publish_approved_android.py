@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish original approved Android downloads before the existing Zapstore signer."""
+"""Publish original gated Android downloads before the existing Zapstore signer."""
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +14,9 @@ import urllib.request
 from pathlib import Path
 
 from publish_github_release import GitHub, publish, record_stable_claim
-from release_train.android_distribution import manifest_digest, validate_downloads, receipt_matches
+from release_train.android_distribution import (
+    APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, trusted_arm64,
+    validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
 from release_train.providers import ArtifactRedirect, ProviderError, request_json
 
@@ -70,7 +72,7 @@ def download_artifact(url, destination):
 def github_notes(build, bundle):
     english = next(n["text"] for n in bundle["google_play"] if n["language"] == "en-US")
     return (f"# Divine {build['version']} for Android\n\n{english}\n\n"
-            "Android downloads from the same candidate published on Google Play.\n\n"
+            "Android downloads of the original signed candidate also submitted to Google Play.\n\n"
             f"Changes since Android {bundle['baseline']['version']}.\n")
 
 
@@ -104,14 +106,14 @@ def publish_approved(env, ledger, cm, github, *, download=download_artifact, now
         f"{env['DISTRIBUTION_ATTEMPT']}-{env['APPROVAL_OBSERVED_AT']}.json")
     now = time.time() if now is None else now
     observed = approval.get("observed_at")
-    if (approval.get("schema") != 1 or approval.get("play_state") != "PUBLISHED"
+    if (approval.get("schema") != 2 or approval.get("gates") != APPROVAL_GATES
             or approval.get("ci_verified") is not True
             or any(approval.get(k) != build[k] for k in build)
             or approval.get("manifest_sha256") != manifest_digest(record)
             or not isinstance(observed, (int, float))
             or observed != int(env["APPROVAL_OBSERVED_AT"])
             or not 0 <= now - observed <= 3600):
-        raise ProviderError("Play approval is stale, incomplete or differs from original APK identity")
+        raise ProviderError("Candidate approval is stale, incomplete or differs from original APK identity")
     provenance = ledger.read_json(f"releases/android/{build['version']}+{build['number']}.json")
     if (provenance.get("platform") != "android"
             or provenance.get("release_version") != f"{build['version']}+{build['number']}"
@@ -181,7 +183,57 @@ def record_published(env, ledger, github):
     return receipt
 
 
+def catch_up_identity(env):
+    version = env.get("ZAPSTORE_CATCH_UP_VERSION", "")
+    if not version:
+        return None
+    if (env.get("APPROVED_BUILD_NUMBER") or env.get("CM_BRANCH") != "main"
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
+            or not re.fullmatch(r"[0-9a-f]{40}", env.get("ZAPSTORE_CATCH_UP_SHA", ""))
+            or not re.fullmatch(r"[0-9a-f]{64}", env.get("ZAPSTORE_CATCH_UP_ARM64_SHA256", ""))):
+        raise ProviderError("Zapstore catch-up requires an exact main-only stable identity")
+    return {"version": version, "sha": env["ZAPSTORE_CATCH_UP_SHA"],
+            "arm64_sha256": env["ZAPSTORE_CATCH_UP_ARM64_SHA256"]}
+
+
+def verify_catch_up(env, github, ledger):
+    """Hand the shared signer an existing stable release the train verified.
+
+    Nothing is uploaded or rebuilt: Zapstore signs the APK GitHub already
+    serves, after its tag, Latest status and arm64 digest match the dispatch
+    and the digest is vouched for by the retained manifest or reviewed list.
+    """
+    identity = catch_up_identity(env)
+    if identity is None:
+        return None
+    if trusted_arm64(ledger, identity["version"], identity["sha"]) != identity["arm64_sha256"]:
+        raise ProviderError("Zapstore catch-up digest is not the retained or reviewed digest")
+    version = identity["version"]
+    release = github.get_release(version)
+    assets = {a.get("name"): a.get("digest") for a in (release or {}).get("assets", [])}
+    if (not release or release.get("draft") or release.get("prerelease")
+            or github.tag_commit(version) != identity["sha"]
+            or github.latest_tag() != version
+            or {n for n in assets if n and n.lower().endswith(".apk")} != set(APK_NAMES)
+            or assets.get(APK_NAMES[0]) != "sha256:" + identity["arm64_sha256"]
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", assets.get(APK_NAMES[1]) or "")):
+        raise ProviderError("Stable GitHub release differs from the Zapstore catch-up identity")
+    with Path(env["CM_ENV"]).open("a") as out:
+        out.write(f"ANDROID_DISTRIBUTION_VERSION={version}\n")
+        out.write("ANDROID_DISTRIBUTION_COMPLETE=false\n")
+    return identity
+
+
 def main():
+    if os.environ.get("ZAPSTORE_CATCH_UP_VERSION"):
+        # The coordinator confirms catch-up from the relay; nothing to record here.
+        if not sys.argv[1:]:
+            ledger = GhLedgerStore(os.environ.get("SHOREBIRD_PROVENANCE_REPOSITORY")
+                                   or "divinevideo/divine-release-provenance")
+            verify_catch_up(os.environ, GitHub(os.environ["CM_REPO_SLUG"]), ledger)
+        elif sys.argv[1:] != ["record"]:
+            raise ProviderError("Unknown Android distribution command")
+        return
     if not os.environ.get("APPROVED_BUILD_NUMBER"):
         return
     ledger = GhLedgerStore(os.environ.get("SHOREBIRD_PROVENANCE_REPOSITORY")
