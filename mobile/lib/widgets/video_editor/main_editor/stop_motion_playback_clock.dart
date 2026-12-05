@@ -58,7 +58,8 @@ class StopMotionPlaybackClock {
   /// Whether this clock is advancing the playhead.
   final ValueChanged<bool> onAdvancingChanged;
 
-  /// The play time timed layers follow: the start of each frame of the grid.
+  /// The play time timed layers follow: where [play] or [seek] puts the
+  /// clock, then the start of each frame of the grid it reaches.
   final ValueChanged<Duration> onPlayTime;
 
   /// The play time the audio engine follows, once a frame.
@@ -70,8 +71,8 @@ class StopMotionPlaybackClock {
   /// Pauses every scheduled sound.
   final VoidCallback onAudioPause;
 
-  /// The playhead position for the timeline: the start of each frame of the
-  /// grid.
+  /// The playhead position for the timeline: where [play] or [seek] puts the
+  /// clock, then the start of each frame of the grid it reaches.
   final ValueChanged<Duration> onPositionChanged;
 
   /// Playback started ([play]) or stopped ([pause]).
