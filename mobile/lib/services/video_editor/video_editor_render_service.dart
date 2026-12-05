@@ -183,10 +183,8 @@ class VideoEditorRenderService {
   /// - The proofManifestJson (or null if ProofMode unavailable)
   ///
   /// The cover is taken from the rendered video at [coverTimestamp], or at
-  /// the default moment when none is given.
-  ///
-  /// The output stops at [maxOutputDuration]: one video's
-  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+  /// the default moment when none is given. The output stops at
+  /// [maxOutputDuration], one video's longest or a 60s recording's minute.
   ///
   /// [recorder] receives how long each step took and what came out, for the
   /// `video_generation` trace. The test override does not report to it.

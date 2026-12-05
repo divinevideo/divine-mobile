@@ -524,7 +524,7 @@ class DivineVideoDraft {
 
   /// Where the user cut a draft that [postsAsSeries] into its parts, as
   /// positions in the rendered video; empty cuts it every
-  /// [VideoEditorConstants.maxDuration]. See `videoSeriesPartWindows`.
+  /// [VideoEditorConstants.seriesPartDuration]. See `videoSeriesPartWindows`.
   final List<Duration> seriesCuts;
 
   /// How many parts of a draft that [postsAsSeries] are already out, so a
