@@ -347,7 +347,7 @@ void main() {
         await mouse.up();
         await tester.pumpAndSettle();
 
-        expect(clicks, 1);
+        expect(clicks, equals(1));
         expect(closed, isFalse);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.macOS),

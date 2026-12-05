@@ -104,7 +104,7 @@ void main() {
 
         await gesture.up();
         await tester.pumpAndSettle();
-        expect(closedPages, 1);
+        expect(closedPages, equals(1));
         expect(find.byType(_Player), findsNothing);
         expect(find.byType(_Grid), findsOneWidget);
       },
@@ -122,7 +122,7 @@ void main() {
         await first.up();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 30));
-        expect(closedPages, 1);
+        expect(closedPages, equals(1));
 
         final second = await tester.startGesture(const Offset(150, 400));
         for (var moved = 0.0; moved < 160; moved += 10) {
@@ -132,7 +132,7 @@ void main() {
 
         await second.up();
         await tester.pumpAndSettle();
-        expect(closedPages, 1);
+        expect(closedPages, equals(1));
         expect(find.byType(_Player), findsOneWidget);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
@@ -153,7 +153,7 @@ void main() {
 
         await gesture.up();
         await tester.pumpAndSettle();
-        expect(closedPages, 1);
+        expect(closedPages, equals(1));
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
