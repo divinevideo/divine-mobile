@@ -70,6 +70,8 @@ extension PublishErrorKindL10n on AppLocalizations {
         return publishErrorRsvpStickerRestricted;
       case PublishErrorKind.metadataLimitReached:
         return videoMetadataLimitReachedWarning;
+      case PublishErrorKind.seriesEpisodeNotAdded:
+        return publishErrorSeriesEpisodeNotAdded;
       case PublishErrorKind.generic:
         return publishErrorGeneric;
     }
