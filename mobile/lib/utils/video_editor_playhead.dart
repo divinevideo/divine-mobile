@@ -7,9 +7,10 @@ import 'package:openvine/constants/video_editor_constants.dart';
 /// wall-clock [elapsed] since the anchor was captured, scaled by playback
 /// [speed], and clamped to `[Duration.zero, maxDuration]`.
 ///
-/// Moves the layer overlay's play time one frame at a time between the native
-/// player's coarse (~5 Hz) position reports, so enter/leave animations move
-/// with the picture during playback instead of jumping five times a second.
+/// The playhead clock reads it between the native player's coarse (~5 Hz)
+/// position reports and steps the layers and the timeline to the start of
+/// the frame it falls in ([playheadFrameStart]), so enter/leave animations
+/// move with the picture instead of jumping five times a second.
 ///
 /// With [wrap] the position wraps around [maxDuration] instead of stopping
 /// there, the way a looping player does: at [maxDuration] it is back at the
