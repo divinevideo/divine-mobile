@@ -14,9 +14,9 @@ import 'package:openvine/constants/video_editor_constants.dart';
 ///
 /// With [wrap] the position wraps around [maxDuration] instead of stopping
 /// there, the way a looping player does: at [maxDuration] it is back at the
-/// start. Parking at the end is harmless on a loop of several seconds, where
-/// the next report lands within a fraction of a percent of it, but on a loop
-/// of a few frames it is most of the loop.
+/// start. Parking at the end lasts until the next report, at most about
+/// 0.2 s per pass: a few percent of a loop of several seconds, but most of a
+/// loop of a few frames.
 Duration interpolatePlayheadPosition({
   required Duration anchor,
   required Duration elapsed,
