@@ -26,13 +26,14 @@ void main() {
     VoidCallback? onBlockTap,
     VoidCallback? onAwardBadge,
     bool blockable = true,
+    String name = displayName,
   }) {
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: MoreSheetMenu(
-          displayName: displayName,
+          displayName: name,
           isFollowing: isFollowing,
           isBlocked: isBlocked,
           onCopy: blockable ? (onCopy ?? () {}) : null,
@@ -206,6 +207,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tapped, equals(1));
+    });
+
+    testWidgets('wraps a label longer than the sheet is wide', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      const longName = 'Alexandra Konstantinopoulou-Vandersteen';
+
+      await tester.pumpWidget(
+        buildSubject(name: longName, onAwardBadge: () {}),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.text(l10n.profileAwardBadgeDisplayName(longName)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('hides Add to list when onAddToList is null', (tester) async {

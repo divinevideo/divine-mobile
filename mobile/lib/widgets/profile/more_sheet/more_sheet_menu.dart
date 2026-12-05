@@ -158,9 +158,13 @@ class _MoreSheetMenuItem extends StatelessWidget {
               spacing: 16,
               children: [
                 DivineIcon(icon: icon, color: effectiveColor),
-                Text(
-                  label,
-                  style: VineTheme.titleMediumFont(color: effectiveColor),
+                // Labels embed a profile's display name, so they can be
+                // longer than the sheet is wide; wrap instead of overflowing.
+                Flexible(
+                  child: Text(
+                    label,
+                    style: VineTheme.titleMediumFont(color: effectiveColor),
+                  ),
                 ),
               ],
             ),
