@@ -6719,6 +6719,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Former moderation account';
 
   @override
+  String get dmNoteToSelfName => 'Me';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'This Divine Moderation notice can\'t be removed.';
 

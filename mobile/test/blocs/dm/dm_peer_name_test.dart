@@ -11,6 +11,7 @@ const _labels = DmPeerLabels(
   moderation: 'Divine Moderation',
   formerModeration: 'Former moderation account',
   retiredConversationClosed: 'This conversation is closed.',
+  noteToSelf: 'Me',
 );
 
 const _ordinaryPubkey =
@@ -41,6 +42,54 @@ void main() {
         ),
         equals(alice),
       );
+    });
+
+    group('in a note to yourself', () {
+      test('has the viewer as its one peer', () {
+        expect(
+          dmConversationPeerPubkeys(
+            participantPubkeys: [me.toUpperCase(), me],
+            currentUserPubkey: me,
+          ),
+          equals([me]),
+        );
+      });
+
+      test('has no peer when it has no participants', () {
+        expect(
+          dmConversationPeerPubkeys(
+            participantPubkeys: const [],
+            currentUserPubkey: me,
+          ),
+          isEmpty,
+        );
+      });
+    });
+
+    group(isDmNoteToSelf, () {
+      test('is true when the one peer is the viewer in any hex casing', () {
+        expect(
+          isDmNoteToSelf(
+            peerPubkeys: [me.toUpperCase()],
+            currentUserPubkey: me,
+          ),
+          isTrue,
+        );
+      });
+
+      test('is false for a one-to-one with someone else', () {
+        expect(
+          isDmNoteToSelf(peerPubkeys: [alice], currentUserPubkey: me),
+          isFalse,
+        );
+      });
+
+      test('is false for a group that lists the viewer among its peers', () {
+        expect(
+          isDmNoteToSelf(peerPubkeys: [me, alice], currentUserPubkey: me),
+          isFalse,
+        );
+      });
     });
   });
 
@@ -502,6 +551,7 @@ void main() {
           moderation: 'b',
           formerModeration: 'f',
           retiredConversationClosed: 'c',
+          noteToSelf: 'n',
         ),
         equals(
           const DmPeerLabels(
@@ -509,6 +559,7 @@ void main() {
             moderation: 'b',
             formerModeration: 'f',
             retiredConversationClosed: 'c',
+            noteToSelf: 'n',
           ),
         ),
       );
@@ -521,6 +572,7 @@ void main() {
           moderation: 'b',
           formerModeration: 'f',
           retiredConversationClosed: 'c',
+          noteToSelf: 'n',
         ),
         isNot(
           equals(
@@ -529,6 +581,30 @@ void main() {
               moderation: 'b',
               formerModeration: 'f',
               retiredConversationClosed: 'c',
+              noteToSelf: 'n',
+            ),
+          ),
+        ),
+      );
+    });
+
+    test('differs when the note-to-self copy changes', () {
+      expect(
+        const DmPeerLabels(
+          deletedAccount: 'a',
+          moderation: 'b',
+          formerModeration: 'f',
+          retiredConversationClosed: 'c',
+          noteToSelf: 'n',
+        ),
+        isNot(
+          equals(
+            const DmPeerLabels(
+              deletedAccount: 'a',
+              moderation: 'b',
+              formerModeration: 'f',
+              retiredConversationClosed: 'c',
+              noteToSelf: 'm',
             ),
           ),
         ),
@@ -542,6 +618,7 @@ void main() {
           moderation: 'b',
           formerModeration: 'f',
           retiredConversationClosed: 'c',
+          noteToSelf: 'n',
         ),
         isNot(
           equals(
@@ -550,6 +627,7 @@ void main() {
               moderation: 'b',
               formerModeration: 'g',
               retiredConversationClosed: 'c',
+              noteToSelf: 'n',
             ),
           ),
         ),

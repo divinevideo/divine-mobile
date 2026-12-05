@@ -6238,6 +6238,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmFormerModerationAccountName => '以前的审核账号';
 
   @override
+  String get dmNoteToSelfName => '我';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       '无法移除此 Divine Moderation 通知。';
 

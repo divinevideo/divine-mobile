@@ -3086,6 +3086,7 @@
   "dmDeleteRefusedDetails": "Sesetengah orang mungkin masih dapat melihat mesej ini.",
   "dmRetiredThreadClosedTitle": "Perbualan ini telah ditutup.",
   "dmFormerModerationAccountName": "Akaun pemantauan terdahulu",
+  "dmNoteToSelfName": "Saya",
   "messageRequestModerationNoticeCannotBeRemoved": "Notis Divine Moderation ini tidak boleh dialih keluar.",
   "dmRetiredThreadClosedBody": "Kami telah memindahkan Divine Moderation ke akaun baharu. Akaun ini tidak dibaca lagi.",
   "dmRetiredThreadOpenSupport": "Hantar mesej kepada Divine Moderation",

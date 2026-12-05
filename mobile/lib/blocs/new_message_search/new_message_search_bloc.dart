@@ -71,17 +71,22 @@ class NewMessageSearchBloc
     if (snapshot == null) {
       return const NewMessageSearchState(isLoadingContacts: true);
     }
+    // The viewer stays a search result, for a note to self, but is neither a
+    // contact nor a group member.
+    bool isOwner(String key) => pubkeysEqual(key, owner);
     bool eligible(String key) =>
-        !pubkeysEqual(key, owner) &&
-        !isRetiredRecipient(key) &&
-        loader.isEligible(key);
+        !isRetiredRecipient(key) && (isOwner(key) || loader.isEligible(key));
     List<UserProfile> keep(List<UserProfile> profiles) =>
         List.unmodifiable(profiles.where((p) => eligible(p.pubkey)));
+    List<UserProfile> keepOthers(List<UserProfile> profiles) =>
+        List.unmodifiable(
+          profiles.where((p) => !isOwner(p.pubkey) && eligible(p.pubkey)),
+        );
     return snapshot.copyWith(
-      contacts: keep(snapshot.contacts),
+      contacts: keepOthers(snapshot.contacts),
       results: keep(snapshot.results),
       networkResults: keep(snapshot.networkResults),
-      selectedRecipients: keep(snapshot.selectedRecipients),
+      selectedRecipients: keepOthers(snapshot.selectedRecipients),
       rankingSignals: Map.unmodifiable({
         for (final entry in snapshot.rankingSignals.entries)
           if (eligible(entry.key)) entry.key: entry.value,
@@ -111,8 +116,10 @@ class NewMessageSearchBloc
   ) async {
     final repository = _profileRepository;
     if (repository == null) return;
+    // The viewer is found through search, not listed as a contact: a contact
+    // list written by another Nostr client can self-follow.
     final pubkeys = _followRepository.followingPubkeys
-        .where(_isCandidate)
+        .where((pubkey) => _isCandidate(pubkey) && !_isSelf(pubkey))
         .toSet();
     Map<String, UserRankingSignals>? signals;
     try {
@@ -203,10 +210,13 @@ class NewMessageSearchBloc
   ) async {
     final repository = _profileRepository;
     final query = event.query.trim();
+    final belowThreshold = query.length < minSearchQueryLength;
 
+    // Below the search threshold only the whole note-to-self label is
+    // matched: in Korean and Chinese it is one character.
     if (query.isEmpty ||
-        query.length < minSearchQueryLength ||
-        NostrKeyUtils.containsPrivateKey(query)) {
+        NostrKeyUtils.containsPrivateKey(query) ||
+        (belowThreshold && !_spellsNoteToSelf(query, state.peerLabels))) {
       emit(_withoutSearch());
       return;
     }
@@ -224,6 +234,16 @@ class NewMessageSearchBloc
       ),
     );
 
+    if (state.viewerProfile == null &&
+        _matchesNoteToSelf(query, state.peerLabels)) {
+      final viewerProfile = await _viewerProfile(repository);
+      if (emit.isDone || state.query != query) return;
+      emit(_withRecomputedSearch(state.copyWith(viewerProfile: viewerProfile)));
+    }
+    if (belowThreshold) {
+      emit(state.copyWith(status: NewMessageSearchStatus.searchSuccess));
+      return;
+    }
     if (repository == null) return;
     try {
       final networkResults = (await repository.searchUsers(
@@ -297,10 +317,11 @@ class NewMessageSearchBloc
     if (!state.isGroupMode) return;
 
     final pubkey = event.profile.pubkey;
-    // The lists this bloc builds already leave these out (#8351, #9711).
-    // Refused here as well, so the selection cannot hold them whoever
-    // dispatches this.
-    if (!_isCandidate(pubkey)) return;
+    // The lists this bloc builds already leave out a retired recipient
+    // (#9711). Refused here as well, so the selection cannot hold one whoever
+    // dispatches this. The viewer is refused too: a group always includes its
+    // sender, and whether one may name them again is still open (#8359).
+    if (!_isCandidate(pubkey) || _isSelf(pubkey)) return;
 
     if (state.isSelected(pubkey)) {
       emit(
@@ -324,20 +345,50 @@ class NewMessageSearchBloc
 
   /// Whether [pubkey] addresses the viewer.
   ///
-  /// Divine does not support a self-addressed conversation (#8351, decided
-  /// on #8261), so the viewer is never a candidate recipient. Filtered here in
-  /// the picker rather than in the follow list: a contact list written by
-  /// another Nostr client can legitimately self-follow, and only the merge
-  /// path strips that — every other path assigns the list as received.
-  ///
   /// Case-insensitive, because a pubkey that reaches Divine from another
   /// client may be upper-case hex.
   bool _isSelf(String pubkey) => pubkeysEqual(pubkey, _currentUserPubkey);
 
-  /// Whether [pubkey] may be offered as a recipient: neither the viewer nor a
-  /// retired moderation account.
-  bool _isCandidate(String pubkey) =>
-      !_isSelf(pubkey) && !_isRetiredRecipient(pubkey);
+  /// Whether [pubkey] is the viewer, who can be picked for a note to self but
+  /// not added to a group.
+  bool isViewer(String pubkey) => _isSelf(pubkey);
+
+  /// Whether [pubkey] may be offered as a recipient: anyone but a retired
+  /// moderation account. The viewer is offered too, for a note to self.
+  bool _isCandidate(String pubkey) => !_isRetiredRecipient(pubkey);
+
+  /// Whether [query] is part of "Me", the name the viewer's own row renders.
+  ///
+  /// The backend matches the viewer by their own name only, so without this
+  /// a note to self could not be found by the name it is shown under.
+  static bool _matchesNoteToSelf(String query, DmPeerLabels? labels) =>
+      labels != null &&
+      labels.noteToSelf.toLowerCase().contains(query.toLowerCase());
+
+  /// Whether [query] is the whole of "Me", the name the viewer's row renders.
+  static bool _spellsNoteToSelf(String query, DmPeerLabels? labels) =>
+      labels != null && labels.noteToSelf.toLowerCase() == query.toLowerCase();
+
+  /// The viewer's own profile from the local cache, or one carrying only the
+  /// signed-in key when the cache has none. The row is named "Me" either way.
+  Future<UserProfile> _viewerProfile(ProfileRepository? repository) async {
+    UserProfile? cached;
+    try {
+      cached = await repository?.getCachedProfile(pubkey: _currentUserPubkey);
+    } on Exception catch (error, stackTrace) {
+      // Not Reportable: a cache read can fail, and the signed-in key is
+      // enough to open the note to self.
+      addError(error, stackTrace);
+    }
+    return cached ??
+        UserProfile(
+          pubkey: _currentUserPubkey,
+          rawData: const {},
+          createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+          eventId: '',
+          hasAuthoritativeTimestamp: false,
+        );
+  }
 
   /// Filters contacts by the name the row renders, or by NIP-05.
   ///
@@ -431,6 +482,7 @@ class NewMessageSearchBloc
       moderation: _moderationPresentation(profile.pubkey),
       labels: labels,
       profileName: profile.bestDisplayName,
+      displayNameOverride: _isSelf(profile.pubkey) ? labels.noteToSelf : null,
     );
   }
 
@@ -439,21 +491,33 @@ class NewMessageSearchBloc
   NewMessageSearchState _withRecomputedSearch(NewMessageSearchState next) {
     if (!next.isSearchActive) return next;
 
+    // Below the search threshold only the note-to-self label is matched.
+    final merged = next.query.length < minSearchQueryLength
+        ? const <UserProfile>[]
+        : _mergeWithLocal(
+            _visibleNetworkResults(
+              next.networkResults,
+              next.query,
+              vanishedPubkeys: next.vanishedPubkeys,
+              labels: next.peerLabels,
+            ),
+            _filterContacts(
+              next.contacts,
+              next.query,
+              vanishedPubkeys: next.vanishedPubkeys,
+              labels: next.peerLabels,
+            ),
+          );
+    // A query for "Me" puts the viewer's note to self first.
+    final viewer = next.viewerProfile;
+    if (viewer == null || !_matchesNoteToSelf(next.query, next.peerLabels)) {
+      return next.copyWith(results: merged);
+    }
     return next.copyWith(
-      results: _mergeWithLocal(
-        _visibleNetworkResults(
-          next.networkResults,
-          next.query,
-          vanishedPubkeys: next.vanishedPubkeys,
-          labels: next.peerLabels,
-        ),
-        _filterContacts(
-          next.contacts,
-          next.query,
-          vanishedPubkeys: next.vanishedPubkeys,
-          labels: next.peerLabels,
-        ),
-      ),
+      results: [
+        viewer,
+        ...merged.where((profile) => !_isSelf(profile.pubkey)),
+      ],
     );
   }
 

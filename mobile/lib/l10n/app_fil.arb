@@ -1669,6 +1669,7 @@
   "dmDeleteRefusedDetails": "Maaaring nakikita pa rin ng ilang tao ang mensaheng ito.",
   "dmRetiredThreadClosedTitle": "Sarado na ang usapang ito.",
   "dmFormerModerationAccountName": "Dating account ng moderasyon",
+  "dmNoteToSelfName": "Ako",
   "messageRequestModerationNoticeCannotBeRemoved": "Hindi maaalis ang abisong ito mula sa Divine Moderation.",
   "dmRetiredThreadClosedBody": "Inilipat namin ang Divine Moderation sa bagong account. Wala nang nagbabasa nito.",
   "dmRetiredThreadOpenSupport": "I-message ang Divine Moderation",

@@ -6480,6 +6480,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmFormerModerationAccountName => 'የቀድሞ የቁጥጥር መለያ';
 
   @override
+  String get dmNoteToSelfName => 'እኔ';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'ይህ የDivine Moderation ማሳወቂያ ሊወገድ አይችልም።';
 

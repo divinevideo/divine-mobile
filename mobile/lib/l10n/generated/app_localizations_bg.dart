@@ -6699,6 +6699,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmFormerModerationAccountName => 'Бивш акаунт за модерация';
 
   @override
+  String get dmNoteToSelfName => 'Аз';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Това известие от Divine Moderation не може да бъде премахнато.';
 

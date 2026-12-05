@@ -6643,6 +6643,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmFormerModerationAccountName => 'سابقہ ماڈریشن اکاؤنٹ';
 
   @override
+  String get dmNoteToSelfName => 'میں';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'Divine Moderation کا یہ نوٹس ہٹایا نہیں جا سکتا۔';
 

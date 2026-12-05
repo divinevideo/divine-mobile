@@ -925,6 +925,12 @@ class ConversationListBloc
         profileNames: profileNames,
         vanishedPubkeys: vanishedPubkeys,
         peerLabels: peerLabels,
+        isNoteToSelf:
+            !c.isGroup &&
+            isDmNoteToSelf(
+              peerPubkeys: [named.pubkey],
+              currentUserPubkey: userPubkey,
+            ),
       );
       // Match what the row RENDERS, which for a titled group is its NIP-17
       // subject and not any participant's name (#8204's rule, one layer out).
@@ -989,7 +995,7 @@ class ConversationListBloc
   }
 
   /// The name the row for [pubkey] renders, presented as [moderation], resolved
-  /// the same way `ConversationTile` resolves it.
+  /// the same way `ConversationTile` resolves it: "Me" for a note to self.
   ///
   /// Falls back to the profile-or-generated value while [peerLabels] is null,
   /// which is the pre-delivery window only — matching the substitutes needs the
@@ -1000,6 +1006,7 @@ class ConversationListBloc
     required Map<String, String> profileNames,
     required Set<String> vanishedPubkeys,
     required DmPeerLabels? peerLabels,
+    required bool isNoteToSelf,
   }) {
     final profileName = profileNames[pubkey];
     if (peerLabels == null) {
@@ -1011,6 +1018,7 @@ class ConversationListBloc
       moderation: moderation,
       labels: peerLabels,
       profileName: profileName,
+      displayNameOverride: isNoteToSelf ? peerLabels.noteToSelf : null,
     );
   }
 

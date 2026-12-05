@@ -2635,6 +2635,7 @@
   "dmDeleteRefusedDetails": "አንዳንድ ሰዎች አሁንም ይህን መልእክት ማየት ይችላሉ።",
   "dmRetiredThreadClosedTitle": "ይህ ውይይት ተዘግቷል።",
   "dmFormerModerationAccountName": "የቀድሞ የቁጥጥር መለያ",
+  "dmNoteToSelfName": "እኔ",
   "messageRequestModerationNoticeCannotBeRemoved": "ይህ የDivine Moderation ማሳወቂያ ሊወገድ አይችልም።",
   "dmRetiredThreadClosedBody": "Divine Moderation ወደ አዲስ መለያ አዛውረናል። ይህን መለያ የሚያነበው የለም።",
   "dmRetiredThreadOpenSupport": "Divine Moderation ላይ መልእክት ይላኩ",

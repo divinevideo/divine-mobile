@@ -37,7 +37,8 @@ class ConversationActionsSheet {
   /// Report and Block act on ONE account, and a group sheet has no way to say
   /// which — it would act on the arbitrary peer the row names while reading as
   /// though it dealt with the thread, so a group gets neither. An individual
-  /// is still blockable from their profile in the thread.
+  /// is still blockable from their profile in the thread. A note to yourself
+  /// gets neither either: the account they would act on is the viewer's own.
   ///
   /// Remove is withheld for a removal-protected thread: removal is permanent
   /// and a Divine Moderation notice is the user's only copy of why they were
@@ -45,11 +46,15 @@ class ConversationActionsSheet {
   /// beats a dead-end refusal.
   static List<ConversationAction> _actionsFor({
     required bool isGroup,
+    required bool isNoteToSelf,
     required bool canRemove,
   }) => [
     ConversationAction.markRead,
     if (canRemove) ConversationAction.dismiss,
-    if (!isGroup) ...[ConversationAction.report, ConversationAction.block],
+    if (!isGroup && !isNoteToSelf) ...[
+      ConversationAction.report,
+      ConversationAction.block,
+    ],
     if (canRemove) ConversationAction.remove,
   ];
 
@@ -59,10 +64,15 @@ class ConversationActionsSheet {
     required bool isVanished,
     required bool isBlocked,
     required bool isGroup,
+    bool isNoteToSelf = false,
     bool canRemove = true,
     bool isDismissed = false,
   }) {
-    final actions = _actionsFor(isGroup: isGroup, canRemove: canRemove);
+    final actions = _actionsFor(
+      isGroup: isGroup,
+      isNoteToSelf: isNoteToSelf,
+      canRemove: canRemove,
+    );
 
     // A vanished peer can publish again under the same key, and their DMs
     // remain in the recipient's history. Keep Report and Block available for

@@ -1851,8 +1851,9 @@ class DmReactionsRepository {
 
   /// Every participant of [conversationId] except [ownerPubkey], or `null`
   /// when there is no participant source, or the row is missing, unreadable,
-  /// lists something other than pubkeys, leaves out the owner, or names
-  /// nobody else.
+  /// lists something other than pubkeys, or leaves out the owner. A note to
+  /// yourself, naming nobody else, resolves to [ownerPubkey], so the reaction
+  /// reaches the owner's other devices.
   Future<List<String>?> _otherParticipants({
     required String conversationId,
     required String ownerPubkey,
@@ -1882,7 +1883,7 @@ class DmReactionsRepository {
     final others = participants
         .where((pubkey) => !pubkeysEqual(pubkey, ownerPubkey))
         .toList();
-    return others.isEmpty ? null : others;
+    return others.isEmpty ? [ownerPubkey] : others;
   }
 
   /// The room the stored message [messageId] names: its sender and `p` tags

@@ -11189,6 +11189,12 @@ abstract class AppLocalizations {
   /// **'Former moderation account'**
   String get dmFormerModerationAccountName;
 
+  /// Name shown instead of the viewer's own name for their note to self, the conversation in which they message themselves (to carry drafts and clips between their own devices). Shown as the title of that conversation in the inbox list and in the conversation header, and on the viewer's own row in the new message picker. First person, as the viewer would name themselves: one short word, like a contact name. It is not used inside other sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Me'**
+  String get dmNoteToSelfName;
+
   /// SnackBar shown when a user tries to remove a conversation that resolves to a protected Divine Moderation notice. Used on the request-preview decline, the Message Requests bulk sweep, and the inbox long-press remove (#6971, #8347, #8391).
   ///
   /// In en, this message translates to:

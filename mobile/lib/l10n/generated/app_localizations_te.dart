@@ -6833,6 +6833,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmFormerModerationAccountName => 'మునుపటి మోడరేషన్ ఖాతా';
 
   @override
+  String get dmNoteToSelfName => 'నేను';
+
+  @override
   String get messageRequestModerationNoticeCannotBeRemoved =>
       'ఈ Divine మోడరేషన్ నోటీసు తీసివేయబడదు.';
 

@@ -116,6 +116,45 @@ void main() {
         expect(find.byType(UserAvatar), findsOneWidget);
       });
 
+      testWidgets('names a note to yourself "Me", not with your own name', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final ownProfile = UserProfile(
+          pubkey: currentPubkey,
+          displayName: 'Alex',
+          rawData: const {},
+          createdAt: now,
+          eventId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              fetchUserProfileProvider(
+                currentPubkey,
+              ).overrideWith((ref) async => ownProfile),
+            ],
+            home: Scaffold(
+              body: ConversationTile(
+                conversation: DmConversation(
+                  id: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                  participantPubkeys: const [currentPubkey, currentPubkey],
+                  isGroup: false,
+                  createdAt: nowUnix,
+                ),
+                currentUserPubkey: currentPubkey,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmNoteToSelfName), findsOneWidget);
+        expect(find.text('Alex'), findsNothing);
+      });
+
       testWidgets('renders display name from profile', (tester) async {
         final testProfile = createTestProfile(displayName: 'Alice');
         final testConversation = createTestConversation();

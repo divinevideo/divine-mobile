@@ -9,15 +9,36 @@ import 'package:openvine/models/moderation_presentation.dart';
 
 /// The conversation participants other than the signed-in viewer.
 ///
+/// A note to yourself, whose participants are all the viewer, has the viewer
+/// as its one peer, so it is named, opened and written to like any
+/// one-to-one.
+///
 /// Nostr hex keys are case-insensitive. Keeping this comparison here prevents
 /// inbox rows, navigation, actions, and search from disagreeing about which
 /// participant is the viewer when stored keys use different casing.
 List<String> dmConversationPeerPubkeys({
   required List<String> participantPubkeys,
   required String currentUserPubkey,
-}) => participantPubkeys
-    .where((pubkey) => !pubkeysEqual(pubkey, currentUserPubkey))
-    .toList();
+}) {
+  final peers = participantPubkeys
+      .where((pubkey) => !pubkeysEqual(pubkey, currentUserPubkey))
+      .toList();
+  if (peers.isEmpty && participantPubkeys.isNotEmpty) {
+    return [currentUserPubkey];
+  }
+  return peers;
+}
+
+/// Whether [peerPubkeys], a conversation's peers as
+/// [dmConversationPeerPubkeys] resolves them, make it a note to yourself.
+///
+/// Report and Block are withheld there: they would act on the viewer.
+bool isDmNoteToSelf({
+  required List<String> peerPubkeys,
+  required String currentUserPubkey,
+}) =>
+    peerPubkeys.length == 1 &&
+    pubkeysEqual(peerPubkeys.single, currentUserPubkey);
 
 /// The first non-viewer participant, with the historical first-participant
 /// fallback for malformed rows.
@@ -89,14 +110,15 @@ String dmConversationFirstPeer({
 /// that matches on them lives in a BLoC. Both values are already-translated
 /// ARB keys: [deletedAccount] is `profileDeletedAccountName`, [moderation] is
 /// `inboxSupportRowTitle`, [formerModeration] is
-/// `dmFormerModerationAccountName`, and [retiredConversationClosed] is
-/// `dmRetiredThreadClosedTitle`.
+/// `dmFormerModerationAccountName`, [retiredConversationClosed] is
+/// `dmRetiredThreadClosedTitle`, and [noteToSelf] is `dmNoteToSelfName`.
 class DmPeerLabels extends Equatable {
   const DmPeerLabels({
     required this.deletedAccount,
     required this.moderation,
     required this.formerModeration,
     required this.retiredConversationClosed,
+    required this.noteToSelf,
   });
 
   /// Shown instead of the name of an account that published a NIP-62 vanish.
@@ -112,12 +134,16 @@ class DmPeerLabels extends Equatable {
   /// Shown instead of message content for a retired moderation thread.
   final String retiredConversationClosed;
 
+  /// Shown instead of the viewer's own name for their note to self.
+  final String noteToSelf;
+
   @override
   List<Object?> get props => [
     deletedAccount,
     moderation,
     formerModeration,
     retiredConversationClosed,
+    noteToSelf,
   ];
 }
 

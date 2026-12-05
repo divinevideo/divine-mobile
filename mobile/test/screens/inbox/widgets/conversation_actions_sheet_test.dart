@@ -17,6 +17,7 @@ void main() {
       String displayName = 'Alice',
       bool isVanished = false,
       bool isGroup = false,
+      bool isNoteToSelf = false,
       bool canRemove = true,
       Locale? locale,
     }) {
@@ -33,6 +34,7 @@ void main() {
                     isVanished: isVanished,
                     isBlocked: isBlocked,
                     isGroup: isGroup,
+                    isNoteToSelf: isNoteToSelf,
                     canRemove: canRemove,
                   );
                   onResult(result);
@@ -282,6 +284,23 @@ void main() {
         expect(find.text(l10n.inboxActionBlock('Alice')), findsOneWidget);
         expect(find.text(l10n.inboxActionRemove), findsOneWidget);
         expect(find.text(l10n.inboxActionLeaveGroup), findsNothing);
+      });
+    });
+
+    // Report and Block would act on the viewer's own account.
+    group('a note to yourself', () {
+      testWidgets('withholds Report and Block, keeps Remove', (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(onResult: (_) {}, displayName: 'Me', isNoteToSelf: true),
+        );
+        await tester.tap(find.text('Show sheet'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxActionReport('Me')), findsNothing);
+        expect(find.text(l10n.inboxActionBlock('Me')), findsNothing);
+        expect(find.text(l10n.inboxActionRemove), findsOneWidget);
+        expect(sheetRows(tester), hasLength(3));
       });
     });
   });

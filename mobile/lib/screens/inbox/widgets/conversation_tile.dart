@@ -111,12 +111,21 @@ class ConversationTile extends ConsumerWidget {
     final isDeleted = ref.watch(profileVanishedProvider(namedPubkey));
     final moderation = named.moderation;
 
+    // A note to yourself is named "Me", not with the viewer's own name.
+    final isNoteToSelf =
+        !conversation.isGroup &&
+        isDmNoteToSelf(
+          peerPubkeys: peers,
+          currentUserPubkey: currentUserPubkey,
+        );
     final peerName = dmPeerDisplayName(
       context,
       pubkeyHex: namedPubkey,
       isVanished: isDeleted,
       moderation: moderation,
-      displayNameOverride: displayNameOverride,
+      displayNameOverride:
+          displayNameOverride ??
+          (isNoteToSelf ? dmPeerLabels(context).noteToSelf : null),
       profile: profileAsync.asData?.value,
       isResolving: isResolving,
     );

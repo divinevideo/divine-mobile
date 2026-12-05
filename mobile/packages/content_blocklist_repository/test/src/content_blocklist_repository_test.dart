@@ -224,9 +224,8 @@ void main() {
       expect(filtered, hasLength(2));
     });
 
-    test('filterBlockedConversations excludes self-conversations', () {
+    group('a note to yourself', () {
       const userPubkey = 'current_user';
-
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final conversations = [
         DmConversation(
@@ -236,20 +235,30 @@ void main() {
           createdAt: now,
         ),
         DmConversation(
-          id: 'normal_conv',
-          participantPubkeys: const [userPubkey, 'other_user'],
+          id: 'empty_conv',
+          participantPubkeys: const [],
           isGroup: false,
           createdAt: now,
         ),
       ];
 
-      final filtered = service.filterBlockedConversations(
-        conversations,
-        userPubkey: userPubkey,
-      );
+      test('stays in the inbox, while a row naming nobody is dropped', () {
+        final filtered = service.filterBlockedConversations(
+          conversations,
+          userPubkey: userPubkey,
+        );
 
-      expect(filtered, hasLength(1));
-      expect(filtered.first.id, equals('normal_conv'));
+        expect(filtered.map((c) => c.id), ['self_conv']);
+      });
+
+      test('stays among requests, while a row naming nobody is dropped', () {
+        final filtered = service.filterBlockedRequests(
+          conversations,
+          userPubkey: userPubkey,
+        );
+
+        expect(filtered.map((c) => c.id), ['self_conv']);
+      });
     });
 
     test('should provide blocking stats', () {
@@ -2859,22 +2868,6 @@ void main() {
             },
           );
         }
-
-        test('drops a conversation with no member but the viewer', () {
-          final service = ContentBlocklistRepository();
-
-          expect(
-            service.filterBlockedRequests([
-              DmConversation(
-                id: 'self',
-                participantPubkeys: const [ourPubkey, ourPubkey],
-                isGroup: false,
-                createdAt: 1,
-              ),
-            ], userPubkey: ourPubkey),
-            isEmpty,
-          );
-        });
 
         group('with mute lists', () {
           late StreamController<Event> muteEvents;
