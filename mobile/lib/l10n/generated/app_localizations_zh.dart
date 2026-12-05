@@ -9078,7 +9078,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
-    return '${kelvin}K';
+    return '$kelvin K';
   }
 
   @override

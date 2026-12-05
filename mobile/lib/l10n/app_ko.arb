@@ -3314,7 +3314,7 @@
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "자동일 때만 사용할 수 있어요",
   "videoRecorderCameraSettingsManualWhiteBalanceLabel": "수동 화이트 밸런스",
   "videoRecorderCameraSettingsManualWhiteBalanceHint": "색온도와 틴트를 직접 설정해요.",
-  "videoRecorderCameraSettingsTemperatureValue": "{kelvin}K",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "스타일",
   "videoRecorderCameraSettingsSharpenHint": "뷰파인더가 아닌 편집기에서 보여요",
   "videoRecorderCameraSettingsViewfinderSection": "뷰파인더",

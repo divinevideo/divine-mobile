@@ -9192,7 +9192,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
-    return '${kelvin}K';
+    return '$kelvin K';
   }
 
   @override

@@ -4825,7 +4825,7 @@
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "仅在自动模式下可用",
   "videoRecorderCameraSettingsManualWhiteBalanceLabel": "手动白平衡",
   "videoRecorderCameraSettingsManualWhiteBalanceHint": "自己设置色温和色调。",
-  "videoRecorderCameraSettingsTemperatureValue": "{kelvin}K",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "风格",
   "videoRecorderCameraSettingsSharpenHint": "在编辑器中可见，取景器里看不到",
   "videoRecorderCameraSettingsViewfinderSection": "取景器",
