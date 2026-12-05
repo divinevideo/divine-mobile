@@ -100,7 +100,7 @@ class ClipEditorState extends Equatable {
 
   /// Where the user cut this session's series into parts, as positions in
   /// the rendered video; empty cuts it every
-  /// [VideoEditorConstants.maxDuration]. See `videoSeriesPartWindows`.
+  /// [VideoEditorConstants.seriesPartDuration]. See `videoSeriesPartWindows`.
   final List<Duration> seriesCuts;
 
   /// Goes up each time the user edits [seriesCuts], so the widget layer
