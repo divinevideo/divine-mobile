@@ -279,7 +279,10 @@ https://divine.video/people-lists/crew?owner=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 - Both shapes navigate to `/people-lists/{listId}?owner={pubkey}`, resolved
   from relays by author + d-tag
 - A `divine://` people-list path the https forms do not accept, such as one
-  without an author or an editor path, does not open the viewer's own list
+  without an author or the `/edit` metadata editor, does not open the
+  viewer's own list
+- The owner-qualified `members` and `add-people` views open over `divine://`
+  exactly as their https forms do
 
 ---
 
