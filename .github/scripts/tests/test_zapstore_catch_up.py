@@ -273,7 +273,8 @@ class CatchUpRuntimeTest(unittest.TestCase):
     def runtime(self):
         from release_train.runner import Runtime
         runtime = Runtime.__new__(Runtime)
-        runtime.env = {}
+        runtime.env = {"PROVENANCE_TOKEN": "private-synthetic-token",
+                       "PUBLIC_PEOPLE_LIST_POLICY": "[]"}
         runtime.calls = []
 
         def cm(method, path, body=None):
@@ -287,9 +288,28 @@ class CatchUpRuntimeTest(unittest.TestCase):
         return catch_ups(plan_tick(behind_snapshot(), {}, LEVELS))[0]
 
     def test_dispatch_names_the_exact_tag_source_and_digest(self):
+        from unittest.mock import patch
         runtime, action = self.runtime(), self.action()
-        runtime.prepare_action(action, behind_snapshot())
-        self.assertEqual(runtime.execute(action, {}, behind_snapshot()), {"build_id": "zapstore-job"})
+        order = []
+
+        def record_credentials(cm, token, policy):
+            self.assertIs(cm, runtime.cm)
+            self.assertEqual(token, "private-synthetic-token")
+            self.assertEqual(policy, "[]")
+            order.append("credentials")
+
+        original_cm = runtime.cm
+
+        def traced_cm(method, path, body=None):
+            order.append(method)
+            return original_cm(method, path, body)
+
+        runtime.cm = traced_cm
+        with patch("release_train.setup.configure_build_credentials", side_effect=record_credentials) as configure:
+            runtime.prepare_action(action, behind_snapshot())
+            self.assertEqual(runtime.execute(action, {}, behind_snapshot()), {"build_id": "zapstore-job"})
+        self.assertEqual(configure.call_count, 1)
+        self.assertEqual(order, ["credentials", "POST"])
         (method, _, payload), = runtime.calls
         self.assertEqual(method, "POST")
         self.assertEqual(payload["workflow_id"], "zapstore-publish")
@@ -298,14 +318,33 @@ class CatchUpRuntimeTest(unittest.TestCase):
         self.assertEqual(payload["environment"]["variables"], {
             "ZAPSTORE_CATCH_UP_VERSION": "1.0.29", "ZAPSTORE_CATCH_UP_SHA": TAG_SHA,
             "ZAPSTORE_CATCH_UP_ARM64_SHA256": ARM64})
+        self.assertNotIn("private-synthetic-token", json.dumps(payload))
         self.assertEqual(payload["labels"], ["release-zapstore:android:1.0.29:" + TAG_SHA + ":1"])
 
+    def test_preparation_fails_before_dispatch_when_credentials_cannot_be_configured(self):
+        from unittest.mock import patch
+        from release_train.providers import BeforeStoreMutationError
+        runtime, action = self.runtime(), self.action()
+        runtime.env = {}
+        with self.assertRaises(BeforeStoreMutationError):
+            runtime.prepare_action(action, behind_snapshot())
+        self.assertEqual(runtime.calls, [])
+        runtime = self.runtime()
+        with patch("release_train.setup.configure_build_credentials",
+                   side_effect=ProviderError("Codemagic credential update failed")):
+            with self.assertRaises(BeforeStoreMutationError):
+                runtime.prepare_action(action, behind_snapshot())
+        self.assertEqual(runtime.calls, [])
+
     def test_preparation_refuses_a_moved_github_latest(self):
+        from unittest.mock import patch
         runtime, action = self.runtime(), self.action()
         snap = behind_snapshot()
         snap["direct"]["github"]["arm64_sha256"] = "0" * 64
-        with self.assertRaises(ProviderError):
-            runtime.prepare_action(action, snap)
+        with patch("release_train.setup.configure_build_credentials") as configure:
+            with self.assertRaises(ProviderError):
+                runtime.prepare_action(action, snap)
+        configure.assert_not_called()
         self.assertEqual(runtime.calls, [])
 
     def test_relay_is_asked_about_github_latest_and_candidates_exactly(self):

@@ -1387,11 +1387,17 @@ class Runtime:
         from release_train.release_notes import bundle_for_native, notes_for
 
         if action["kind"] == "zapstore-catch-up":
+            from release_train.setup import configure_build_credentials
             github = snapshot.get("direct", {}).get("github", {})
             if not github.get("verified") or any(
                     github.get(k) != action.get(k)
                     for k in ("version", "sha", "arm64_sha256")):
                 raise BeforeStoreMutationError("GitHub Latest changed before Zapstore catch-up")
+            try:
+                configure_build_credentials(self.cm, self.env["PROVENANCE_TOKEN"],
+                                            self.env["PUBLIC_PEOPLE_LIST_POLICY"])
+            except (ProviderError, KeyError, ValueError, TypeError):
+                raise BeforeStoreMutationError("Zapstore catch-up could not be prepared") from None
             return
 
         if action["kind"] == "android-distribution":
