@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
@@ -253,6 +254,32 @@ void main() {
         variant: TargetPlatformVariant.only(TargetPlatform.android),
       );
     });
+
+    testWidgets(
+      'preserves a macOS mouse click with slight pointer movement',
+      (tester) async {
+        var clicks = 0;
+        await pumpPlayer(
+          tester,
+          player: _Player(
+            child: GestureDetector(onTap: () => clicks++),
+          ),
+        );
+
+        final mouse = await tester.startGesture(
+          _middle,
+          kind: PointerDeviceKind.mouse,
+        );
+        await mouse.moveBy(const Offset(2, 0));
+        await mouse.moveBy(const Offset(1, 0));
+        await mouse.up();
+        await tester.pumpAndSettle();
+
+        expect(clicks, 1);
+        expect(closed, isFalse);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
 
     group('leaves the page alone', () {
       testWidgets(

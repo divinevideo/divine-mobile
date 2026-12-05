@@ -144,6 +144,9 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   }
 
   void _onPointerDown(PointerDownEvent event) {
+    // Slight movement during a mouse click can pass the mouse drag threshold.
+    if (event.kind == PointerDeviceKind.mouse) return;
+
     // The edge strip and the listener around the page both hear a pointer
     // that goes down on the strip; the strip hears it first.
     if (!_pointers.add(event.pointer)) return;
