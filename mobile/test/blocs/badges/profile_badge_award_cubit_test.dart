@@ -55,9 +55,7 @@ void main() {
         build: buildCubit,
         act: (cubit) => cubit.load(),
         expect: () => [
-          const ProfileBadgeAwardState(
-            status: ProfileBadgeAwardStatus.loading,
-          ),
+          const ProfileBadgeAwardState(status: ProfileBadgeAwardStatus.loading),
           isA<ProfileBadgeAwardState>()
               .having(
                 (state) => state.status,
@@ -80,9 +78,8 @@ void main() {
       blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
         'emits failure when the badges cannot be loaded',
         setUp: () {
-          when(
-            () => repository.loadCreatedBadges(),
-          ).thenThrow(StateError('no current pubkey'));
+          when(() => repository.loadCreatedBadges())
+              .thenThrow(StateError('no current pubkey'));
         },
         build: buildCubit,
         act: (cubit) => cubit.load(),
@@ -113,11 +110,33 @@ void main() {
             actionStatus: ProfileBadgeAwardActionStatus.awarding,
             actionCoordinate: _openCoordinate,
           ),
-          loadedState.copyWith(
-            actionStatus: ProfileBadgeAwardActionStatus.completed,
-            actionCoordinate: _openCoordinate,
-            awardedCoordinates: {_heldCoordinate, _openCoordinate},
-          ),
+          isA<ProfileBadgeAwardState>()
+              .having(
+                (state) => state.actionStatus,
+                'actionStatus',
+                ProfileBadgeAwardActionStatus.completed,
+              )
+              .having(
+                (state) => state.actionCoordinate,
+                'actionCoordinate',
+                _openCoordinate,
+              )
+              .having(
+                (state) => state.awardedCoordinates,
+                'awardedCoordinates',
+                {_heldCoordinate, _openCoordinate},
+              )
+              .having(
+                (state) => {
+                  for (final badge in state.badges)
+                    badge.coordinate: badge.recipientPubkeys,
+                },
+                'recipients by badge',
+                {
+                  _heldCoordinate: {_recipient},
+                  _openCoordinate: {_recipient},
+                },
+              ),
         ],
         verify: (_) {
           verify(

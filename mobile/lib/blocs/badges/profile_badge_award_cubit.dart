@@ -76,6 +76,22 @@ class ProfileBadgeAwardCubit extends Cubit<ProfileBadgeAwardState>
       emitIfOpen(
         state.copyWith(
           actionStatus: ProfileBadgeAwardActionStatus.completed,
+          // Count the new recipient too, so the row's summary agrees with
+          // its Awarded button.
+          badges: [
+            for (final badge in state.badges)
+              if (badge.coordinate == coordinate)
+                CreatedBadgeViewData(
+                  definition: badge.definition,
+                  awardCount: badge.awardCount + 1,
+                  recipientPubkeys: Set<String>.unmodifiable({
+                    ...badge.recipientPubkeys,
+                    _recipientPubkey,
+                  }),
+                )
+              else
+                badge,
+          ],
           awardedCoordinates: {...state.awardedCoordinates, coordinate},
         ),
       );

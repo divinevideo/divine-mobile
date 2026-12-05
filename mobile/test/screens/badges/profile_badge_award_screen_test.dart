@@ -145,9 +145,13 @@ void main() {
 
         await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
+        expect(find.text(l10n.badgesCreatedAwardSummary(0)), findsOneWidget);
+
         await tester.tap(find.text(l10n.badgeAwardToProfileAction));
         await tester.pumpAndSettle();
 
+        expect(find.text(l10n.badgesCreatedAwardSummary(1)), findsOneWidget);
+        expect(find.text(l10n.badgesCreatedAwardSummary(0)), findsNothing);
         verify(
           () => repository.awardBadge(
             coordinate: BadgeCoordinate.parse(badge.coordinate)!,
