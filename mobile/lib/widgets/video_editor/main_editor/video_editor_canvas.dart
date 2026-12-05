@@ -1794,8 +1794,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         VideoEditorDurationChanged(timelineDuration, isShortLoop: shortLoop),
       );
     }
-    // While playing, the ticks drive the timeline and a report only
-    // re-anchors them below (see [_ticksDriveTimeline]).
+    // While playing, the ticks drive the timeline. A report re-anchors them
+    // below, or stops them while the picture holds still; either way it stays
+    // off the timeline (see [_ticksDriveTimeline]).
     _ticksDriveTimeline = isPlaying && canDrivePlayTime;
 
     if (canDrivePlayTime &&
