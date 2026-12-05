@@ -1075,7 +1075,8 @@ class Runtime:
             wanted = set(numbers[:DISTRIBUTION_WINDOW]) | {
                 operation["action"]["build"]["number"]
                 for operation in state.get("operations", {}).values()
-                if operation["action"]["kind"] == KIND and operation.get("status") != "done"}
+                if operation["action"]["kind"] == KIND
+                and operation.get("status") not in {"done", "superseded"}}
             finished = {b["id"] for b in snapshot.get("cm", [])
                         if b.get("platform") == "android" and b.get("status") == "finished"}
             for number in sorted(wanted, reverse=True):

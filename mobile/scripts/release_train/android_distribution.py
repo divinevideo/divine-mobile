@@ -279,6 +279,8 @@ def _plan_catch_up(snapshot, operations, github, levels, result):
 def reconcile_catch_up(key, operation, state, snapshot):
     from release_train.coordinator import ACTIVE
 
+    if operation.get("status") in {"done", "superseded", "acknowledged"}:
+        return
     action = operation["action"]
     has = zapstore_has(snapshot.get("direct", {}).get("zapstore", {}), action["version"])
     jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == CATCH_UP
@@ -317,6 +319,8 @@ def reconcile_catch_up(key, operation, state, snapshot):
 def reconcile_distribution(key, operation, state, snapshot):
     from release_train.coordinator import ACTIVE
 
+    if operation.get("status") in {"done", "superseded", "acknowledged"}:
+        return
     build = operation["action"]["build"]
     attempt = operation["action"].get("attempt", 1)
     jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == KIND

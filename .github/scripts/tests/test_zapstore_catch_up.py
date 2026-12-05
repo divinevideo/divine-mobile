@@ -228,6 +228,31 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
 
+    def test_completed_catch_up_stays_done_when_relay_later_omits_version_with_visible_job(self):
+        state = self.dispatched()
+        done_snap = behind_snapshot()
+        done_snap["cm"] = [self.job("finished")]
+        done_snap["direct"]["zapstore"]["has"]["1.0.29"] = True
+        reconcile_operations(state, done_snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+
+        omitted = behind_snapshot()
+        omitted["cm"] = [self.job("finished")]
+        reconcile_operations(state, omitted)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertNotIn("retryable", state["operations"][KEY])
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+        plan = plan_tick(omitted, state, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        self.assertTrue(any("confirmed earlier" in e for e in plan["errors"]))
+
+        errored = behind_snapshot()
+        errored["cm"] = [self.job("finished")]
+        errored["direct"]["zapstore"] = {"error": "Zapstore relay could not be read"}
+        reconcile_operations(state, errored)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+
     def test_finished_job_waits_for_a_readable_relay(self):
         state = self.dispatched()
         snap = behind_snapshot()
@@ -260,6 +285,20 @@ class CatchUpJournalTest(unittest.TestCase):
         acknowledge(state, KEY, behind_snapshot())
         self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
         self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(behind_snapshot(), state, LEVELS))], [2])
+
+    def test_acknowledged_third_failure_is_not_reheld_on_next_reconcile(self):
+        from release_train.runner import acknowledge
+        state = self.dispatched()
+        state["operations"][KEY]["action"]["attempt"] = 3
+        snap = behind_snapshot()
+        snap["cm"] = [self.job("failed", 3)]
+        reconcile_operations(state, snap)
+        self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
+        acknowledge(state, KEY, snap)
+        reconcile_operations(state, snap)
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+        self.assertEqual(state["operations"][KEY]["status"], "acknowledged")
+        self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(snap, state, LEVELS))], [4])
 
     def test_finished_job_that_did_not_reach_the_relay_counts_as_failed(self):
         state = self.dispatched()

@@ -460,6 +460,45 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(distribution_actions(plan), [])
         self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
 
+    def test_completed_distribution_whose_receipt_aged_out_of_window_never_holds_the_train(self):
+        from release_train.android_distribution import manifest_digest
+        from release_train.runner import DISTRIBUTION_WINDOW, Runtime
+        self.approved_fixture()
+        record_123 = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["distributions/android/123.json"] = {
+            "schema": 1, "number": 123, "version": "1.0.1", "sha": SOURCE,
+            "manifest_sha256": manifest_digest(record_123),
+            "apks": record_123["apks"], "zapstore_cli_succeeded": True}
+        for offset in range(1, DISTRIBUTION_WINDOW + 1):
+            number = 123 + offset
+            sha = f"{offset:040x}"
+            self._add_newer_candidate(number, f"1.0.{1 + offset}", sha)
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        state = {"operations": {"android-distribution:android:123": {
+            "status": "done", "started_at": 2000000000 - 49 * 3600,
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 123, "version": "1.0.1", "sha": SOURCE,
+                                 "manifest_sha256": manifest_digest(record_123)}}}}}
+        snap = approved_snapshot()
+        snap["direct"]["github"]["version"] = "1.0.1"
+        snap["cm"] = [
+            {"id": "historical-signing-job", "platform": "android-distribution", "number": 123,
+             "sha": SOURCE, "attempt": 1, "status": "finished"},
+            {"id": "newer-native-build", "platform": "android", "status": "finished"},
+        ]
+        runtime.collect_distribution(snap, state)
+        self.assertNotIn("123", snap["distribution"]["receipts"])
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"]["android-distribution:android:123"]["status"], "done")
+        self.assertNotIn("android-distribution", state.get("holds", {}))
+        plan = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        actions = distribution_actions(plan)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0]["build"]["number"], 123 + DISTRIBUTION_WINDOW)
+        self.assertEqual(actions[0]["build"]["version"], f"1.0.{1 + DISTRIBUTION_WINDOW}")
+
     def test_collect_distribution_records_failed_source_ci_as_unverified(self):
         from release_train.runner import Runtime
         self.approved_fixture()
@@ -842,6 +881,24 @@ class DistributionJournalTest(unittest.TestCase):
         self.assertEqual(state.get("holds"), {"android-distribution": "android-distribution:android:123"})
         result = plan_tick(snap, state, {"ios": "off", "android": "production"})
         self.assertNotIn("android-distribution", [a["kind"] for a in result["actions"]])
+
+    def test_acknowledged_third_failure_is_not_reheld_by_historical_failed_job(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state()
+        state["operations"][key]["action"]["attempt"] = 3
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "failed-job", "platform": "android-distribution", "number": 123,
+                       "sha": SOURCE, "attempt": 3, "status": "failed"}]
+        reconcile_operations(state, snap)
+        self.assertEqual(state.get("holds"), {"android-distribution": key})
+        acknowledge(state, key, snap)
+        reconcile_operations(state, snap)
+        self.assertNotIn("android-distribution", state.get("holds", {}))
+        self.assertEqual(state["operations"][key]["status"], "acknowledged")
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        actions = [a for a in result["actions"] if a["kind"] == "android-distribution"]
+        self.assertEqual([a["attempt"] for a in actions], [4])
 
 
 class DistributionInventoryTest(unittest.TestCase):
