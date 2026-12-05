@@ -407,74 +407,65 @@ class NotifySubscriptionsRepositoryImpl
     return loaded;
   }
 
-  /// Reads the newest `d=notify` event for [ownerPubkey], or `null` when the
+  /// Reads the current `d=notify` event for [ownerPubkey], or `null` when the
   /// list could not be read.
   ///
-  /// Relays may return several replaceable generations; the highest
-  /// `created_at` wins.
-  ///
-  /// A query that reached no relay or timed out cannot distinguish "this user
-  /// has no subscriptions" from "we could not ask", and the difference is
-  /// destructive: the caller would publish a replacement built on an empty
-  /// base and delete the real list. Both cases therefore return `null`, as
-  /// does a thrown read.
+  /// The read goes through [NostrClient.readCurrentVersion], which needs an
+  /// answer from every configured relay. A read that heard only some of them
+  /// cannot tell "this user has no subscriptions" from "the newest list sits
+  /// on a relay that did not answer", and the difference is destructive: the
+  /// caller would publish a replacement that deletes what only that relay
+  /// held. A failed read therefore returns `null`, as does a thrown one.
   Future<_NotifyListSnapshot?> _readFromRelays(String ownerPubkey) async {
-    final filter = Filter(
-      kinds: const [Nip51PeopleListCodec.kind],
-      authors: [ownerPubkey],
-      d: const [Nip51PeopleListCodec.notifyDTag],
-    );
-
     try {
-      final result = await _nostrClient.queryEventsDetailed(
-        [filter],
-        useCache: false,
-        requireAllRelaysSettled: true,
+      final read = await _nostrClient.readCurrentVersion(
+        kind: Nip51PeopleListCodec.kind,
+        pubkey: ownerPubkey,
+        dTag: Nip51PeopleListCodec.notifyDTag,
       );
-      if (result.noRelays || result.timedOut) {
-        Log.warning(
-          'Notify list unreadable for owner ${pubkeyForLogs(ownerPubkey)} '
-          '(noRelays: ${result.noRelays}, timedOut: ${result.timedOut})',
-          name: _logName,
-          category: LogCategory.relay,
-        );
-        return null;
+      switch (read) {
+        case CurrentVersionFailed(:final noRelay):
+          Log.warning(
+            'Notify list unreadable for owner ${pubkeyForLogs(ownerPubkey)} '
+            '(noRelay: $noRelay)',
+            name: _logName,
+            category: LogCategory.relay,
+          );
+          return null;
+        case CurrentVersionAbsent():
+          return _NotifyListSnapshot(
+            creators: const {},
+            series: const {},
+            createdAt: 0,
+          );
+        case CurrentVersionFound(:final event):
+          final members = Nip51PeopleListCodec.decodeReservedMembers(
+            event,
+            dTag: Nip51PeopleListCodec.notifyDTag,
+          );
+          final series = Nip51PeopleListCodec.decodeReservedAddresses(
+            event,
+            dTag: Nip51PeopleListCodec.notifyDTag,
+          );
+          if (members == null || series == null) {
+            // Not the address that was asked for, so not a base to build on.
+            Log.warning(
+              'Notify list read for owner ${pubkeyForLogs(ownerPubkey)} '
+              'returned event ${event.id} at another address',
+              name: _logName,
+              category: LogCategory.relay,
+            );
+            return null;
+          }
+          return _NotifyListSnapshot(
+            creators: members.toSet(),
+            series: series.toSet(),
+            createdAt: event.createdAt,
+            sourceTags: event.tags,
+            sourceContent: event.content,
+            eventId: event.id,
+          );
       }
-
-      Event? newestEvent;
-      List<String>? newestMembers;
-      List<String>? newestSeries;
-      for (final event in result.events) {
-        final members = Nip51PeopleListCodec.decodeReservedMembers(
-          event,
-          dTag: Nip51PeopleListCodec.notifyDTag,
-        );
-        if (members == null) continue;
-        if (newestEvent != null && !_isNewerRevision(event, newestEvent)) {
-          continue;
-        }
-        newestEvent = event;
-        newestMembers = members;
-        newestSeries = Nip51PeopleListCodec.decodeReservedAddresses(
-          event,
-          dTag: Nip51PeopleListCodec.notifyDTag,
-        );
-      }
-      if (newestEvent == null) {
-        return _NotifyListSnapshot(
-          creators: const {},
-          series: const {},
-          createdAt: 0,
-        );
-      }
-      return _NotifyListSnapshot(
-        creators: newestMembers!.toSet(),
-        series: newestSeries!.toSet(),
-        createdAt: newestEvent.createdAt,
-        sourceTags: newestEvent.tags,
-        sourceContent: newestEvent.content,
-        eventId: newestEvent.id,
-      );
     } on Object catch (error) {
       Log.warning(
         'Failed to read notify list for owner ${pubkeyForLogs(ownerPubkey)}: '
@@ -534,16 +525,6 @@ class NotifySubscriptionsRepositoryImpl
 
   static bool _sameMembers(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
-
-  static bool _isNewerRevision(Event candidate, Event selected) {
-    final createdAtComparison = candidate.createdAt.compareTo(
-      selected.createdAt,
-    );
-    if (createdAtComparison != 0) return createdAtComparison > 0;
-    // Match the user-facing people-list reconciliation rule so relay result
-    // order cannot change which complete event becomes the next publish base.
-    return candidate.id.compareTo(selected.id) < 0;
-  }
 }
 
 /// Immutable view of the notify list and its complete replacement source.
