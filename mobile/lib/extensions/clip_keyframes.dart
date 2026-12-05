@@ -51,7 +51,7 @@ typedef LiveClipKeyframes = ({String clipId, List<SegmentKeyframe> keyframes});
       var offset = position - start;
       if (offset.isNegative) offset = Duration.zero;
       if (offset > displayed) offset = displayed;
-      if (i == 0) offset += wrap.consumedPerSide;
+      if (i == 0) offset += wrap.headConsumed;
       return (clip: clip, sourceTime: clip.sourceTimeAt(offset));
     }
     start = end;

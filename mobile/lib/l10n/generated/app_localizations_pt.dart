@@ -13492,6 +13492,56 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Tamanho do pincel';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Configurações da animação';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animação';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Desenhar quadro a quadro';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Cada desenho aparece por um instante e depois o próximo assume, como um flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Duração do quadro';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Até o fim';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Mostrar quadros anteriores';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Desativado';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Quadro $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Quadro $current de $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Quadro anterior';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Próximo quadro';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Fechar detalhes da publicação';
 

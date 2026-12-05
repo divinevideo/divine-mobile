@@ -4,6 +4,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -34,6 +36,48 @@ class VideoEditorDrawBloc
     on<VideoEditorDrawOpened>(_onOpened);
     on<VideoEditorDrawCensorIntensityChanged>(_onCensorIntensityChanged);
     on<VideoEditorDrawBrushSizeChanged>(_onBrushSizeChanged);
+    on<VideoEditorDrawFrameSettingsChanged>(_onFrameSettingsChanged);
+    on<VideoEditorDrawFrameStepped>(_onFrameStepped);
+  }
+
+  /// Applies the animation settings; turning frame-by-frame drawing on starts
+  /// on the frame at the playhead.
+  void _onFrameSettingsChanged(
+    VideoEditorDrawFrameSettingsChanged event,
+    Emitter<VideoEditorDrawState> emit,
+  ) {
+    final settings = event.settings;
+    // Intentional no-op: the sheet offers only these values.
+    if (!VideoEditorConstants.drawOnionSkinFrameOptions.contains(
+      settings.onionSkinFrames,
+    )) {
+      return;
+    }
+    final startsDrawing = settings.enabled && !state.frameMode;
+    emit(
+      state.copyWith(
+        frameMode: settings.enabled,
+        frameLength: settings.frameLength,
+        onionSkinFrames: settings.onionSkinFrames,
+        frameIndex: startsDrawing
+            ? event.timeline.frameIndexAt(event.playhead)
+            : null,
+      ),
+    );
+  }
+
+  /// Moves on or back by one frame.
+  void _onFrameStepped(
+    VideoEditorDrawFrameStepped event,
+    Emitter<VideoEditorDrawState> emit,
+  ) {
+    if (!state.frameMode) return;
+    final index = event.timeline.step(
+      state.frameIndex,
+      forward: event.forward,
+    );
+    if (index == null) return;
+    emit(state.copyWith(frameIndex: index));
   }
 
   /// Stores how thick the selected drawing tool draws its next strokes.
@@ -88,7 +132,8 @@ class VideoEditorDrawBloc
     );
   }
 
-  /// Resets undo/redo capabilities when the draw editor opens.
+  /// Resets undo/redo capabilities when the draw editor opens; frame-by-frame
+  /// drawing goes on from the frame at the playhead.
   void _onReset(
     VideoEditorDrawReset event,
     Emitter<VideoEditorDrawState> emit,
@@ -98,7 +143,14 @@ class VideoEditorDrawBloc
       name: 'VideoEditorDrawBloc',
       category: LogCategory.video,
     );
-    emit(state.copyWith(canUndo: false, canRedo: false));
+    emit(
+      state.copyWith(
+        canUndo: false,
+        canRedo: false,
+        frameIndex: event.timeline?.frameIndexAt(event.playhead) ?? 0,
+        openCount: state.openCount + 1,
+      ),
+    );
   }
 
   /// Updates undo/redo availability state.

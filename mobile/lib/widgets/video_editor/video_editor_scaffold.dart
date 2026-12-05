@@ -423,12 +423,12 @@ class _OverlayControls extends StatelessWidget {
         // The voice-over recorder brings its own toolbar over the preview.
         VideoEditorMainState(openSubEditor: .voiceOver) =>
           const SizedBox.shrink(),
-        // Draw-Editor
-        VideoEditorMainState(openSubEditor: .draw) => const Padding(
-          key: ValueKey('Draw-Overlay-Controls'),
-          padding: .only(bottom: VideoEditorConstants.bottomBarHeight),
-          child: VideoEditorDrawOverlayControls(),
-        ),
+        // Draw-Editor: reaches down to the preview's edge, where its frame
+        // controls sit above the bottom bar.
+        VideoEditorMainState(openSubEditor: .draw) =>
+          const VideoEditorDrawOverlayControls(
+            key: ValueKey('Draw-Overlay-Controls'),
+          ),
         // Filter-Editor: reaches down to the preview's edge, where its
         // settings button sits above the bottom bar, like the effects
         // editor's.

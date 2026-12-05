@@ -13626,6 +13626,55 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Rozmiar pędzla';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Ustawienia animacji';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animacja';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Rysuj klatka po klatce';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Każdy rysunek widać przez chwilę, potem zastępuje go następny, jak w kineografie.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Długość klatki';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Do końca';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Pokaż poprzednie klatki';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Wyłączone';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Klatka $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Klatka $current z $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Poprzednia klatka';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Następna klatka';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Zamknij szczegóły posta';
 

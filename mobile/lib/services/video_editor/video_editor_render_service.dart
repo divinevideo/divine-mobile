@@ -1006,6 +1006,10 @@ class VideoEditorRenderService {
         flashingEffects: effects,
       ),
       imageBytesWithCropping: true,
+      // Every frame on the editor's grid, where drawings, layers and effects
+      // are timed: Android cameras record at a variable frame rate, so a
+      // drawing shown for one frame could otherwise land on none or two.
+      constantFrameRate: VideoEditorConstants.editorFps,
       qualityConfig: VideoQualityConfig.custom(
         bitrate: VideoEditorConstants.quality.bitrate,
         resolution: VideoEditorConstants.quality.resolutionForAspectRatio(

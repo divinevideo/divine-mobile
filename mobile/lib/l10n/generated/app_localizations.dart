@@ -22729,6 +22729,87 @@ abstract class AppLocalizations {
   /// **'Brush size'**
   String get videoEditorBrushSizeSemanticLabel;
 
+  /// Screen reader label for the gear button at the bottom right of the draw editor, which opens the settings for drawing an animation frame by frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation settings'**
+  String get videoEditorDrawFrameSettingsSemanticLabel;
+
+  /// Title of the draw editor sheet with the settings for drawing an animation frame by frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation'**
+  String get videoEditorDrawFrameSettingsTitle;
+
+  /// Switch in the draw editor's animation settings that turns frame-by-frame drawing on: each stroke shows only for the frame length from the video frame it was drawn on.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw frame by frame'**
+  String get videoEditorDrawFrameModeLabel;
+
+  /// Explanation under the draw frame by frame switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Each drawing shows for a moment, then the next one takes over, like a flipbook.'**
+  String get videoEditorDrawFrameModeDescription;
+
+  /// Label above the choice of how long each drawing of a hand-drawn animation stays: 1, 2 or 3 video frames, or up to the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame length'**
+  String get videoEditorDrawFrameLengthLabel;
+
+  /// Option for the frame length in the draw editor's animation settings: each drawing stays from the frame it is drawn on up to the end of the video, for what stays behind the rest of the animation.
+  ///
+  /// In en, this message translates to:
+  /// **'To the end'**
+  String get videoEditorDrawFrameLengthToEnd;
+
+  /// Label above the choice of how many video frames before the current one show their drawings faintly while drawing an animation frame by frame (Off, 1, 2 or 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Show previous frames'**
+  String get videoEditorDrawOnionSkinLabel;
+
+  /// Option that shows no previous frames faintly while drawing an animation frame by frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoEditorDrawOnionSkinOff;
+
+  /// Screen reader label of one option in the draw editor's animation settings: the setting's name and the option's value.
+  ///
+  /// In en, this message translates to:
+  /// **'{setting}: {value}'**
+  String videoEditorDrawOptionSemanticLabel(String setting, String value);
+
+  /// Shows which frame of the video the playhead is on while drawing an animation frame by frame, between the previous and next arrows, such as 'Frame 80/150'.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame {current}/{total}'**
+  String videoEditorDrawFrameIndicator(String current, String total);
+
+  /// Screen reader version of the frame indicator, such as 'Frame 80 of 150'.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame {current} of {total}'**
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  );
+
+  /// Screen reader label of the arrow that moves the playhead back by one video frame while drawing an animation frame by frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous frame'**
+  String get videoEditorDrawPreviousFrameSemanticLabel;
+
+  /// Screen reader label of the arrow that moves the playhead on by one video frame while drawing an animation frame by frame.
+  ///
+  /// In en, this message translates to:
+  /// **'Next frame'**
+  String get videoEditorDrawNextFrameSemanticLabel;
+
   /// No description provided for @videoMetadataClosePostDetailsSemanticLabel.
   ///
   /// In en, this message translates to:

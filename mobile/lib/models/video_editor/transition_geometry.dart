@@ -418,24 +418,31 @@ Duration loopTransitionRoomPerSide(List<DivineVideoClip> clips) {
 ///
 /// A loop wrap moves content: the first clip's head and the last clip's tail
 /// live inside the rendered blend seam at the loop point instead of at their
-/// original positions. The timeline therefore draws the first clip starting
-/// [consumedPerSide] later and the last clip ending [consumedPerSide] earlier,
-/// with a [seamDuration]-long blend region appended at the end — making
-/// timeline, preview and export line up 1:1.
+/// original positions.
 ///
-/// Mirrors `TransitionSeamRenderService.computeSeamSpans`: per side an overlap
-/// consumes 2× its duration (solo lead-in/out around the blend) and its seam
-/// plays 1.5× the consumed span; a dip consumes half its duration per side and
-/// its seam plays the full 2× consumed span (dips don't shorten).
+/// For an overlap wrap (dissolve/slide/push/wipe), the export moves only
+/// `1×blend` from the first clip's head to the loop point while the cached
+/// preview seam is encoded with a solo lead-in (`1×blend`) and lead-out
+/// (`1×blend`) around the blend. The preview trims the unblended lead-out off
+/// the end of the wrap seam and starts the first clip at [headConsumed]
+/// (`1×blend`), while the last clip gives up [tailConsumed] (`2×blend`) and the
+/// appended seam plays [seamDuration] (`2×blend`, lead-in + blend). That keeps
+/// every clip boundary, layer, and frame-by-frame drawing aligned 1:1 with the
+/// export.
+///
+/// For a dip wrap (fadeToBlack/White), both sides consume half the dip duration
+/// and the seam plays the full `2×` consumed span (dips don't shorten).
 class LoopWrapDisplay {
   const LoopWrapDisplay._({
-    required this.consumedPerSide,
+    required this.headConsumed,
+    required this.tailConsumed,
     required this.seamDuration,
   });
 
   /// No wrap: nothing consumed, no seam region.
   static const none = LoopWrapDisplay._(
-    consumedPerSide: Duration.zero,
+    headConsumed: Duration.zero,
+    tailConsumed: Duration.zero,
     seamDuration: Duration.zero,
   );
 
@@ -461,24 +468,39 @@ class LoopWrapDisplay {
       wrap,
     );
     if (consumed <= Duration.zero) return none;
-    final blend = _isDip(wrap.type)
-        ? Duration.zero
-        : Duration(microseconds: consumed.inMicroseconds ~/ 2);
+    if (_isDip(wrap.type)) {
+      return LoopWrapDisplay._(
+        headConsumed: consumed,
+        tailConsumed: consumed,
+        seamDuration: consumed * 2,
+      );
+    }
+    final blend = Duration(microseconds: consumed.inMicroseconds ~/ 2);
     return LoopWrapDisplay._(
-      consumedPerSide: consumed,
-      seamDuration: consumed * 2 - blend,
+      headConsumed: blend,
+      tailConsumed: consumed,
+      seamDuration: consumed,
     );
   }
 
-  /// Wall-clock (playback) span the wrap consumes from the first clip's head
-  /// and, equally, from the last clip's tail.
-  final Duration consumedPerSide;
+  /// Wall-clock (playback) span the wrap removes from the first clip's head.
+  ///
+  /// For overlaps this is `1×blend` (matching the export's first clip start);
+  /// for dips it is half the dip duration.
+  final Duration headConsumed;
+
+  /// Wall-clock (playback) span the wrap removes from the last clip's tail
+  /// (and replays through the appended seam).
+  ///
+  /// For overlaps this is `2×blend` (lead-in + blend); for dips it is half the
+  /// dip duration.
+  final Duration tailConsumed;
 
   /// Playback length of the blend seam region appended at the end of the
   /// timeline (the loop point).
   final Duration seamDuration;
 
-  bool get isActive => consumedPerSide > Duration.zero;
+  bool get isActive => headConsumed > Duration.zero;
 
   /// The span [clip] contributes to the display axis: its playback duration
   /// minus what the wrap consumed from its head (first clip) and/or tail (last
@@ -489,8 +511,8 @@ class LoopWrapDisplay {
     required bool isLast,
   }) {
     var d = clip.playbackDuration;
-    if (isFirst) d -= consumedPerSide;
-    if (isLast) d -= consumedPerSide;
+    if (isFirst) d -= headConsumed;
+    if (isLast) d -= tailConsumed;
     return d.isNegative ? Duration.zero : d;
   }
 
@@ -548,10 +570,11 @@ class _Blend {
 /// output from one that did.
 ///
 /// The loop-restart wrap (the last clip's transition) adds **no blend region**
-/// to the position mapping: its blend sits at the loop point, past the last
-/// clip, so the editor timeline stays the editing space (clips at full length)
-/// and the ruler/playhead map exactly as without a wrap. Like any overlap it
-/// does shorten the export, so [outputDuration] subtracts its blend.
+/// of its own to the position mapping: its blend sits at the loop point, past
+/// the last clip. For an overlap wrap, moving the first clip's `1×blend` head
+/// to the loop point shifts every interior boundary (and its blend region)
+/// earlier by that same `1×blend` on both the display axis and the export, and
+/// [outputDuration] subtracts the wrap's blend.
 @immutable
 class TransitionTimelineMap {
   const TransitionTimelineMap._(
@@ -578,26 +601,25 @@ class TransitionTimelineMap {
       editorTotal += clip.playbackDuration;
     }
 
+    // The loop-restart overlap moves the first clip's head (1×blend) to the
+    // loop point, which pulls every interior clip boundary earlier by that
+    // amount on both the display axis and the export.
+    final wrap = clips.isNotEmpty ? clamped[clips.last.id] : null;
+    final wrapOverlap = wrap != null && _shortensTimeline(wrap.type)
+        ? wrap.duration
+        : Duration.zero;
+
     final blends = <_Blend>[];
     var boundary = Duration.zero;
-    var removed = Duration.zero;
+    var removed = wrapOverlap;
     for (var i = 0; i < clips.length - 1; i++) {
       boundary += clips[i].playbackDuration;
+      if (i == 0) boundary -= wrapOverlap;
       final transition = clamped[clips[i].id];
       if (transition == null || !_shortensTimeline(transition.type)) continue;
       final blend = transition.duration;
       blends.add(_Blend(editorStart: boundary - blend, blend: blend));
       removed += blend;
-    }
-
-    // The loop-restart wrap's blend plays at the loop point, past the last
-    // clip, so it shortens the output without adding a blend region to the
-    // position mapping.
-    if (clips.isNotEmpty) {
-      final wrap = clamped[clips.last.id];
-      if (wrap != null && _shortensTimeline(wrap.type)) {
-        removed += wrap.duration;
-      }
     }
 
     return TransitionTimelineMap._(
@@ -655,7 +677,8 @@ class TransitionTimelineMap {
   ///
   /// Linear motions can be split here without changing their placement so
   /// interpolation remains linear within each affine piece of the clock.
-  /// The loop-restart wrap does not change the position mapping.
+  /// An overlap loop-restart wrap shifts interior clock boundaries earlier by
+  /// `1×blend` along with the first clip's head.
   List<Duration> get clockBoundaries => {
     for (final blend in _blends) ...[
       blend.editorStart,

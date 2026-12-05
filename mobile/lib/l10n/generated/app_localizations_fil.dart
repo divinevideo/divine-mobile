@@ -13468,6 +13468,56 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Laki ng brush';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Mga setting ng animation';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Mag-drawing nang frame by frame';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Saglit na makikita ang bawat drawing, tapos papalitan ng kasunod, parang flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Haba ng frame';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Hanggang dulo';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Ipakita ang mga naunang frame';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Off';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current sa $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Naunang frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Susunod na frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Isara ang mga detalye ng post';
 

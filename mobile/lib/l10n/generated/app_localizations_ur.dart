@@ -13370,6 +13370,55 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'برش کا سائز';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'اینیمیشن کی ترتیبات';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'اینیمیشن';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'فریم بہ فریم ڈرائنگ کریں';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'ہر ڈرائنگ ایک لمحے کے لیے دکھتی ہے، پھر اگلی اس کی جگہ لے لیتی ہے، فلپ بک کی طرح۔';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'فریم کی لمبائی';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'آخر تک';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'پچھلے فریم دکھائیں';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'بند';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'فریم $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return '$total میں سے فریم $current';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'پچھلا فریم';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'اگلا فریم';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'پوسٹ کی تفصیلات بند کریں';
 

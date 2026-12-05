@@ -13064,6 +13064,55 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'የብሩሽ መጠን';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'የአኒሜሽን ቅንብሮች';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'አኒሜሽን';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'ፍሬም በፍሬም ይሳሉ';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'እያንዳንዱ ስዕል ለአፍታ ይታያል፣ ከዚያ ቀጣዩ ይተካዋል፤ ልክ እንደ መገለባበጫ መጽሐፍ።';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'የፍሬም ርዝመት';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'እስከ መጨረሻው';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'ቀዳሚ ፍሬሞችን አሳይ';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'ጠፍቷል';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting፦ $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'ፍሬም $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'ፍሬም $current ከ$total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'ቀዳሚ ፍሬም';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'ቀጣይ ፍሬም';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => 'የልጥፍ ዝርዝሮችን ዝጋ';
 
   @override

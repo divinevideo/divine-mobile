@@ -11308,6 +11308,88 @@
   "@videoEditorBrushSizeSemanticLabel": {
     "description": "Screen reader label for the vertical slider that sets how thick the draw editor's pencil, marker, arrow or eraser draws."
   },
+  "videoEditorDrawFrameSettingsSemanticLabel": "Animation settings",
+  "@videoEditorDrawFrameSettingsSemanticLabel": {
+    "description": "Screen reader label for the gear button at the bottom right of the draw editor, which opens the settings for drawing an animation frame by frame."
+  },
+  "videoEditorDrawFrameSettingsTitle": "Animation",
+  "@videoEditorDrawFrameSettingsTitle": {
+    "description": "Title of the draw editor sheet with the settings for drawing an animation frame by frame."
+  },
+  "videoEditorDrawFrameModeLabel": "Draw frame by frame",
+  "@videoEditorDrawFrameModeLabel": {
+    "description": "Switch in the draw editor's animation settings that turns frame-by-frame drawing on: each stroke shows only for the frame length from the video frame it was drawn on."
+  },
+  "videoEditorDrawFrameModeDescription": "Each drawing shows for a moment, then the next one takes over, like a flipbook.",
+  "@videoEditorDrawFrameModeDescription": {
+    "description": "Explanation under the draw frame by frame switch."
+  },
+  "videoEditorDrawFrameLengthLabel": "Frame length",
+  "@videoEditorDrawFrameLengthLabel": {
+    "description": "Label above the choice of how long each drawing of a hand-drawn animation stays: 1, 2 or 3 video frames, or up to the end of the video."
+  },
+  "videoEditorDrawFrameLengthToEnd": "To the end",
+  "@videoEditorDrawFrameLengthToEnd": {
+    "description": "Option for the frame length in the draw editor's animation settings: each drawing stays from the frame it is drawn on up to the end of the video, for what stays behind the rest of the animation."
+  },
+  "videoEditorDrawOnionSkinLabel": "Show previous frames",
+  "@videoEditorDrawOnionSkinLabel": {
+    "description": "Label above the choice of how many video frames before the current one show their drawings faintly while drawing an animation frame by frame (Off, 1, 2 or 3)."
+  },
+  "videoEditorDrawOnionSkinOff": "Off",
+  "@videoEditorDrawOnionSkinOff": {
+    "description": "Option that shows no previous frames faintly while drawing an animation frame by frame."
+  },
+  "videoEditorDrawOptionSemanticLabel": "{setting}: {value}",
+  "@videoEditorDrawOptionSemanticLabel": {
+    "description": "Screen reader label of one option in the draw editor's animation settings: the setting's name and the option's value.",
+    "placeholders": {
+      "setting": {
+        "type": "String",
+        "example": "Frame length"
+      },
+      "value": {
+        "type": "String",
+        "example": "2 frames"
+      }
+    }
+  },
+  "videoEditorDrawFrameIndicator": "Frame {current}/{total}",
+  "@videoEditorDrawFrameIndicator": {
+    "description": "Shows which frame of the video the playhead is on while drawing an animation frame by frame, between the previous and next arrows, such as 'Frame 80/150'.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "5"
+      }
+    }
+  },
+  "videoEditorDrawFrameIndicatorSemanticLabel": "Frame {current} of {total}",
+  "@videoEditorDrawFrameIndicatorSemanticLabel": {
+    "description": "Screen reader version of the frame indicator, such as 'Frame 80 of 150'.",
+    "placeholders": {
+      "current": {
+        "type": "String",
+        "example": "3"
+      },
+      "total": {
+        "type": "String",
+        "example": "5"
+      }
+    }
+  },
+  "videoEditorDrawPreviousFrameSemanticLabel": "Previous frame",
+  "@videoEditorDrawPreviousFrameSemanticLabel": {
+    "description": "Screen reader label of the arrow that moves the playhead back by one video frame while drawing an animation frame by frame."
+  },
+  "videoEditorDrawNextFrameSemanticLabel": "Next frame",
+  "@videoEditorDrawNextFrameSemanticLabel": {
+    "description": "Screen reader label of the arrow that moves the playhead on by one video frame while drawing an animation frame by frame."
+  },
   "videoMetadataClosePostDetailsSemanticLabel": "Close post details",
   "videoMetadataDismissHelpDialogSemanticLabel": "Dismiss help dialog",
   "videoMetadataGotItButton": "Got it!",

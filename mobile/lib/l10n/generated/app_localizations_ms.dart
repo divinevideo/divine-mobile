@@ -13371,6 +13371,55 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Saiz berus';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Tetapan animasi';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animasi';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Lukis bingkai demi bingkai';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Setiap lukisan dipaparkan seketika, kemudian lukisan seterusnya mengambil alih, seperti buku selak.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Tempoh bingkai';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Hingga akhir';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Tunjukkan bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Mati';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Bingkai $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Bingkai $current daripada $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Bingkai sebelumnya';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Bingkai seterusnya';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Tutup butiran siaran';
 

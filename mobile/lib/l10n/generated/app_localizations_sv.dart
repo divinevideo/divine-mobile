@@ -13376,6 +13376,56 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Penselstorlek';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Animationsinställningar';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Rita bildruta för bildruta';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Varje teckning syns en kort stund, sedan tar nästa över, som i ett blädderblock.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Bildrutans längd';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Till slutet';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Visa tidigare bildrutor';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Av';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Bildruta $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Bildruta $current av $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Föregående bildruta';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Nästa bildruta';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Stäng inläggsdetaljer';
 

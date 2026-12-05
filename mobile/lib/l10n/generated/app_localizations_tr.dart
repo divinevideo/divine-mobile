@@ -13279,6 +13279,55 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Fırça boyutu';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Animasyon ayarları';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animasyon';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Kare kare çiz';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Her çizim bir anlığına görünür, sonra yerini sıradaki alır; tıpkı bir çevirmeli defter gibi.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Kare süresi';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Sonuna kadar';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Önceki kareleri göster';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Kapalı';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Kare $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Kare $current, toplam $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Önceki kare';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Sonraki kare';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Gönderi ayrıntılarını kapat';
 

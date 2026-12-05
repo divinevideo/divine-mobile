@@ -721,7 +721,9 @@ void main() {
       });
 
       test('shortens first head + last tail and appends the overlap seam', () {
-        // 500ms dissolve → 1s consumed per side, seam 2s−1s/2... = 1.5s.
+        // 500ms dissolve → export trims 500ms from first head (1×blend), while
+        // the preview seam consumes 1s from last tail (lead-in + blend) and
+        // plays 1s (lead-in + blend, trimming the unblended lead-out).
         final wrap = dissolve.copyWith(
           duration: const Duration(milliseconds: 500),
         );
@@ -731,20 +733,21 @@ void main() {
         ];
         final display = LoopWrapDisplay.fromClips(clips);
 
-        expect(display.consumedPerSide, equals(const Duration(seconds: 1)));
         expect(
-          display.seamDuration,
-          equals(const Duration(milliseconds: 1500)),
+          display.headConsumed,
+          equals(const Duration(milliseconds: 500)),
         );
+        expect(display.tailConsumed, equals(const Duration(seconds: 1)));
+        expect(display.seamDuration, equals(const Duration(seconds: 1)));
         expect(
           display.displayDuration(clips.first, isFirst: true, isLast: false),
-          equals(const Duration(seconds: 2)),
+          equals(const Duration(milliseconds: 2500)),
         );
         expect(
           display.displayDuration(clips.last, isFirst: false, isLast: true),
           equals(const Duration(seconds: 2)),
         );
-        // Total = 6s − 2×1s + 1.5s = 5.5s — exactly the export length
+        // Total = 2.5s + 2s + 1s = 5.5s — exactly the export length
         // (6s − 500ms blend).
         expect(
           display.displayTotal(clips),
@@ -764,7 +767,11 @@ void main() {
         final display = LoopWrapDisplay.fromClips(clips);
 
         expect(
-          display.consumedPerSide,
+          display.headConsumed,
+          equals(const Duration(milliseconds: 500)),
+        );
+        expect(
+          display.tailConsumed,
           equals(const Duration(milliseconds: 500)),
         );
         expect(display.seamDuration, equals(const Duration(seconds: 1)));
@@ -783,10 +790,10 @@ void main() {
         ];
         final display = LoopWrapDisplay.fromClips(clips);
 
-        // 250ms dissolve → 500ms per side, both from the same clip.
+        // 250ms dissolve → 250ms head + 500ms tail = 750ms from the same clip.
         expect(
           display.displayDuration(clips.first, isFirst: true, isLast: true),
-          equals(const Duration(seconds: 2)),
+          equals(const Duration(milliseconds: 2250)),
         );
       });
     });

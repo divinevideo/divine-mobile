@@ -12608,6 +12608,55 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => '画笔大小';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => '动画设置';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => '动画';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => '逐帧涂鸦';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      '每幅涂鸦只显示片刻，随后由下一幅接替，就像翻页书一样。';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => '帧长';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => '直到结尾';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => '显示前几帧';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => '关闭';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting：$value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return '第 $current/$total 帧';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return '第 $current 帧，共 $total 帧';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => '上一帧';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => '下一帧';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel => '关闭帖子详情';
 
   @override

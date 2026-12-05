@@ -13679,6 +13679,56 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'బ్రష్ పరిమాణం';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'యానిమేషన్ సెట్టింగ్‌లు';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'యానిమేషన్';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'ఫ్రేమ్ తర్వాత ఫ్రేమ్ గీయండి';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'ప్రతి డ్రాయింగ్ ఒక క్షణం కనిపిస్తుంది, ఆపై తదుపరిది దాని స్థానంలో వస్తుంది, ఫ్లిప్‌బుక్ లాగా.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'ఫ్రేమ్ నిడివి';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'చివరి వరకు';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'మునుపటి ఫ్రేమ్‌లను చూపండి';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'ఆఫ్';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'ఫ్రేమ్ $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return '$totalలో ఫ్రేమ్ $current';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'మునుపటి ఫ్రేమ్';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'తదుపరి ఫ్రేమ్';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'పోస్ట్ వివరాలను మూసివేయండి';
 

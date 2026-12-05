@@ -13315,6 +13315,55 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Kích thước cọ';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel => 'Cài đặt hoạt ảnh';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Hoạt ảnh';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Vẽ từng khung hình';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Mỗi hình vẽ hiện trong giây lát rồi hình tiếp theo thay thế, như một cuốn sách lật.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Độ dài khung hình';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Đến cuối';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Hiện các khung hình trước';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Tắt';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Khung $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Khung hình $current trên $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Khung hình trước';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Khung hình tiếp theo';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Đóng chi tiết bài đăng';
 

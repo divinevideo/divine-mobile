@@ -835,6 +835,14 @@ class VideoEditorConstants {
     milliseconds: 250,
   );
 
+  /// How many frames before the current one can show faintly while an
+  /// animation is drawn frame by frame; 0 shows none.
+  static const List<int> drawOnionSkinFrameOptions = [0, 1, 2, 3];
+
+  /// How many frames before the current one show faintly until the creator
+  /// picks another number.
+  static const int drawDefaultOnionSkinFrames = 1;
+
   /// Standard deviation of the blur that hides an area, in logical pixels of
   /// the editor canvas. The preview blurs with it, and the export scales it
   /// to the video's pixels like the area itself.
