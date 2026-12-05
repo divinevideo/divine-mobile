@@ -348,6 +348,25 @@ void main() {
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
 
+    testWidgets(
+      'macOS mouse edge drag closes a page swiped back from anywhere without '
+      'tuning',
+      (tester) async {
+        final (:tuned, :closed) = await pumpBackSwipePageOverlay(tester);
+
+        await tester.dragFrom(
+          const Offset(5, 300),
+          const Offset(500, 0),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tuned, isEmpty);
+        expect(closed(), isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
     testWidgets('iOS RTL back swipe pops without tuning', (tester) async {
       final tuned = await pumpPushedOverlay(
         tester,

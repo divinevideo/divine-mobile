@@ -104,8 +104,9 @@ Future<TestGesture> _slowDrag(
   WidgetTester tester, {
   required Offset start,
   required double by,
+  PointerDeviceKind kind = PointerDeviceKind.touch,
 }) async {
-  final gesture = await tester.startGesture(start);
+  final gesture = await tester.startGesture(start, kind: kind);
   await _slowMove(tester, gesture, by: by);
   return gesture;
 }
@@ -252,6 +253,26 @@ void main() {
           expect(closed, isTrue);
         },
         variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'drags the page back with a mouse from the leading edge',
+        (tester) async {
+          await pumpPlayer(tester);
+
+          final gesture = await _slowDrag(
+            tester,
+            start: const Offset(5, 400),
+            by: 160,
+            kind: PointerDeviceKind.mouse,
+          );
+          expect(_openness(tester), lessThan(1));
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.macOS),
       );
 
       testWidgets(

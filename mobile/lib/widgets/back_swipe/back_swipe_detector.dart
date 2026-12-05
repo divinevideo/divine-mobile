@@ -39,7 +39,8 @@ bool get platformHasBackSwipe => switch (defaultTargetPlatform) {
 /// one with a pointer the descendant passed to [excludePointer]. On the strip
 /// along the leading edge the swipe takes the drag first, as iOS's own back
 /// swipe does. A second finger landing before the swipe starts makes the
-/// touch a pinch, which the swipe leaves alone.
+/// touch a pinch, which the swipe leaves alone. A mouse only swipes from the
+/// strip, as with the platform's own edge swipe.
 class BackSwipeDetector extends StatefulWidget {
   /// Watches every drag on [child].
   const BackSwipeDetector({
@@ -143,9 +144,13 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
     _gesture = null;
   }
 
-  void _onPointerDown(PointerDownEvent event) {
-    // Slight movement during a mouse click can pass the mouse drag threshold.
-    if (event.kind == PointerDeviceKind.mouse) return;
+  void _onEdgePointerDown(PointerDownEvent event) =>
+      _onPointerDown(event, onEdge: true);
+
+  void _onPointerDown(PointerDownEvent event, {bool onEdge = false}) {
+    // A mouse drag starts after a single pixel, so away from the edge a click
+    // that drifts would turn into a swipe instead of reaching the page.
+    if (event.kind == PointerDeviceKind.mouse && !onEdge) return;
 
     // The edge strip and the listener around the page both hear a pointer
     // that goes down on the strip; the strip hears it first.
@@ -191,7 +196,7 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
               top: 0,
               bottom: 0,
               child: Listener(
-                onPointerDown: _onPointerDown,
+                onPointerDown: _onEdgePointerDown,
                 behavior: HitTestBehavior.translucent,
               ),
             ),
