@@ -148,6 +148,166 @@ void main() {
       },
     );
 
+    testWidgets(
+      'undoes the stretch of a legacy 16:9 derivative of a square video',
+      (tester) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoItemWidget(
+              controller: controller,
+              mayHaveLegacyStretch: true,
+            ),
+          ),
+        );
+
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final fittedBox = tester.widget<FittedBox>(find.byType(FittedBox));
+        final fittedSize = tester.widget<SizedBox>(
+          find.descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(SizedBox),
+          ),
+        );
+        expect(fittedBox.fit, equals(BoxFit.contain));
+        expect(fittedSize.width! / fittedSize.height!, equals(1.0));
+      },
+    );
+
+    testWidgets('keeps the decoded ratio of a video that cannot be stretched', (
+      tester,
+    ) async {
+      final controller = FakeController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VideoItemWidget(controller: controller),
+        ),
+      );
+
+      controller.pushState(
+        const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final fittedBox = tester.widget<FittedBox>(find.byType(FittedBox));
+      final fittedSize = tester.widget<SizedBox>(
+        find.descendant(
+          of: find.byType(FittedBox),
+          matching: find.byType(SizedBox),
+        ),
+      );
+      expect(fittedBox.fit, equals(BoxFit.cover));
+      expect(fittedSize.width! / fittedSize.height!, closeTo(16 / 9, 1e-9));
+    });
+
+    testWidgets(
+      'stretches the picture of a legacy rendition to its square box',
+      (tester) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoItemWidget(
+              controller: controller,
+              mayHaveLegacyStretch: true,
+            ),
+          ),
+        );
+
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final player = tester.widget<DivineVideoPlayer>(
+          find.byType(DivineVideoPlayer),
+        );
+        expect(player.stretchToBox, isTrue);
+      },
+    );
+
+    testWidgets("keeps every other video's picture at its own ratio", (
+      tester,
+    ) async {
+      final controller = FakeController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: VideoItemWidget(controller: controller),
+        ),
+      );
+
+      final playerBeforeSize = tester.widget<DivineVideoPlayer>(
+        find.byType(DivineVideoPlayer),
+      );
+      expect(playerBeforeSize.stretchToBox, isFalse);
+
+      controller.pushState(
+        const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      final player = tester.widget<DivineVideoPlayer>(
+        find.byType(DivineVideoPlayer),
+      );
+      expect(player.stretchToBox, isFalse);
+    });
+
+    testWidgets(
+      're-lays the video out when its size changes at the same ratio',
+      (tester) async {
+        final controller = FakeController();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: VideoItemWidget(
+              controller: controller,
+              mayHaveLegacyStretch: true,
+            ),
+          ),
+        );
+
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1280, videoHeight: 720),
+        );
+        await tester.pump();
+        await tester.pump();
+        controller.pushState(
+          const DivineVideoPlayerState(videoWidth: 1920, videoHeight: 1080),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        final fittedSize = tester.widget<SizedBox>(
+          find.descendant(
+            of: find.byType(FittedBox),
+            matching: find.byType(SizedBox),
+          ),
+        );
+        expect(fittedSize.width! / fittedSize.height!, closeTo(16 / 9, 1e-9));
+      },
+    );
+
     testWidgets('uses BoxFit.contain when shouldPortraitExpand is false', (
       tester,
     ) async {

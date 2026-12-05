@@ -962,20 +962,24 @@ class DivineVideoPlayerController {
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// Builds the media_kit video surface on Linux.
+  ///
+  /// See [LinuxVideoPlayerBackend.buildView] for [stretchToBox].
   @internal
-  Widget buildLinuxView() {
+  Widget buildLinuxView({bool stretchToBox = false}) {
     if (!_isLinuxBackend || _linuxBackend == null) {
       throw StateError('Linux view is not available.');
     }
-    return _linuxBackend!.buildView();
+    return _linuxBackend!.buildView(stretchToBox: stretchToBox);
   }
 
   /// Builds the web video surface for this controller instance.
+  ///
+  /// See [WebVideoPlayerBackend.buildView] for [stretchToBox].
   @internal
-  Widget buildWebView() {
+  Widget buildWebView({bool stretchToBox = false}) {
     if (!_isWebBackend || _webBackend == null) {
       throw StateError('Web view is not available.');
     }
-    return _webBackend!.buildView();
+    return _webBackend!.buildView(stretchToBox: stretchToBox);
   }
 }

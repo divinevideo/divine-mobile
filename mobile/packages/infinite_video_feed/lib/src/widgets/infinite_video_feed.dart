@@ -31,6 +31,7 @@ import 'package:infinite_video_feed/src/services/playback_source_registry.dart';
 import 'package:infinite_video_feed/src/services/pointer_scroll_pager.dart';
 import 'package:infinite_video_feed/src/services/stale_playback_detector.dart';
 import 'package:infinite_video_feed/src/utils/canonical_divine_url.dart';
+import 'package:infinite_video_feed/src/utils/display_aspect_ratio.dart';
 import 'package:infinite_video_feed/src/utils/playback_failure_log.dart';
 import 'package:infinite_video_feed/src/utils/playback_sources.dart';
 import 'package:infinite_video_feed/src/utils/source_loader.dart';
@@ -2789,12 +2790,23 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   // coverage:ignore-end
 
   // Determine if the video is square from the controller's resolved
-  // dimensions. False until dimensions are available.
-  bool _isSquareVideo(DivineVideoPlayerController? controller) {
-    if (controller == null) return false;
-    final state = controller.state;
+  // dimensions. Until they are available, only a video that may be a legacy
+  // stretched rendition counts as square: its event already says it will be
+  // laid out square, so the loading layer keeps one fit throughout.
+  bool _isSquareVideo(
+    DivineVideoPlayerController? controller,
+    VideoEvent video,
+  ) {
+    final mayHaveLegacyStretch = mayHaveLegacyStretchedRendition(video);
+    if (controller == null || controller.state.aspectRatio <= 0) {
+      return mayHaveLegacyStretch;
+    }
+    final aspectRatio = displayAspectRatio(
+      controller.state,
+      mayHaveLegacyStretch: mayHaveLegacyStretch,
+    );
     // Media3 pixel ratios arrive rounded to float32 precision.
-    return (state.aspectRatio - 1.0).abs() < 1e-6;
+    return (aspectRatio - 1.0).abs() < 1e-6;
   }
 
   // ─── Build ──────────────────────────────────────────────────────────────
@@ -2843,9 +2855,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       controller,
       isActive: index == _currentIndex && !_interstitialVisible,
     );
+    final video = widget.videos[index];
     final videoItem = VideoItemWidget(
       controller: controller,
       shouldPortraitExpand: widget.shouldPortraitExpand,
+      mayHaveLegacyStretch: mayHaveLegacyStretchedRendition(video),
     );
 
     final hasVideoSize =
@@ -2861,7 +2875,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
           ?widget.loadingBuilder?.call(
             context,
             index,
-            isSquare: _isSquareVideo(controller),
+            isSquare: _isSquareVideo(controller, video),
             hasSourceFailure: _loadingSourceFailures.contains(index),
           ),
 

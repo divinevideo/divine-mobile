@@ -59,7 +59,11 @@ abstract interface class WebVideoPlayerBackend {
   Future<void> setAudioTrackVolume(int index, double volume);
 
   /// Builds the platform-specific render widget.
-  Widget buildView();
+  ///
+  /// When [stretchToBox] is `true` the picture is scaled to the exact size of
+  /// the widget's box, ignoring the media's own aspect ratio. Otherwise it
+  /// keeps that ratio and covers the box, cropping what overflows.
+  Widget buildView({bool stretchToBox = false});
 
   /// Disposes the backend and releases native resources.
   Future<void> dispose();

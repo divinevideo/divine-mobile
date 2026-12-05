@@ -1606,7 +1606,7 @@ class _ControllerFakeLinuxBackend implements LinuxVideoPlayerBackend {
   late void Function(DivineVideoPlayerState state) _onStateChanged;
 
   @override
-  Widget buildView() => const SizedBox.shrink();
+  Widget buildView({bool stretchToBox = false}) => const SizedBox.shrink();
 
   @override
   Future<void> dispose() async {
