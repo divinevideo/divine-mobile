@@ -112,8 +112,9 @@ original APKs were retained. Google Play review and publication state are
 not consulted. Play rejected every update from 19 November 2026 on a console
 declaration form unrelated to the APK, and coupling direct downloads to Play
 left GitHub and Zapstore stale for weeks. A Play rejection, Play hold or
-unreadable Play state now blocks only Play, and is still reported as a tick
-failure.
+unreadable Play state still stops Play promotions and new scheduled Android
+builds (and is still reported as a tick failure), but no longer blocks direct
+distribution of already-retained candidates or Zapstore catch-up.
 
 Direct distribution keeps Play's soak and cadence without asking Play: a
 candidate waits six hours after its build, and a new version goes out at most
@@ -307,9 +308,11 @@ promotion. Other platforms need not delay them. Later platforms can be promoted
 again from the same beta: identical assets are skipped.
 
 This command promotes GitHub only; it does not require or perform store
-promotion. With the Android release level at `production`, the release train signs a
-newly promoted stable release for Zapstore on its next tick. To do it by hand,
-run Codemagic's manual **Publish existing release to
+promotion. Automatic Zapstore catch-up only signs releases vouched for by a
+retained scheduled APK manifest in the provenance ledger (or a reviewed entry
+in `LEGACY_ZAPSTORE_RELEASES`), so a promoted manual beta build has no retained
+manifest and still requires manual Zapstore publication. To publish to Zapstore
+by hand, run Codemagic's manual **Publish existing release to
 Zapstore** workflow (`zapstore-publish`) from `main`. It uses the existing
 `zapstore_credentials` signing key and publishes only the stable GitHub release
 matching `mobile/pubspec.yaml`. Its shared publisher refuses a missing or
