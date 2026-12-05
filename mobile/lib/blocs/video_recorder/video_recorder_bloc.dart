@@ -357,6 +357,7 @@ class VideoRecorderBloc
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
+    on<VideoRecorderFocusPeakingChanged>(_onFocusPeakingChanged);
     on<VideoRecorderPictureSettingsChanged>(
       _onPictureSettingsChanged,
       // A slider drag sends a value per tick; only the latest one matters,
@@ -2901,7 +2902,8 @@ class VideoRecorderBloc
         !state.offersCameraSettings) {
       return;
     }
-    emit(state.copyWith(isCameraSettingsOpen: true));
+    // A page closed by a take mid-drag left no end to the highlight.
+    emit(state.copyWith(isCameraSettingsOpen: true, isFocusPeaking: false));
     // A zoom past a lens threshold binds another camera on Android without
     // reporting what it can do; nothing zooms while the page is open.
     await _cameraService.refreshPictureSettings();
@@ -2982,7 +2984,14 @@ class VideoRecorderBloc
     VideoRecorderCameraSettingsClosed event,
     Emitter<VideoRecorderBlocState> emit,
   ) {
-    emit(state.copyWith(isCameraSettingsOpen: false));
+    emit(state.copyWith(isCameraSettingsOpen: false, isFocusPeaking: false));
+  }
+
+  void _onFocusPeakingChanged(
+    VideoRecorderFocusPeakingChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    emit(state.copyWith(isFocusPeaking: event.isVisible));
   }
 
   Future<void> _onPictureSettingsChanged(

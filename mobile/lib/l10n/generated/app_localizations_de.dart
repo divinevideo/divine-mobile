@@ -9689,6 +9689,25 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hellt dunkle Szenen auf, das Video kann dort aber ruckeln';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manuelle Belichtung';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Stell ISO und Verschlusszeit selbst ein. Helligkeit, Low-Light-Boost und Auto-Blitz gehen aus.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Verschlusszeit';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator Sekunde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
 
   @override
@@ -9697,6 +9716,22 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Hält den Fokus auf der aktuellen Entfernung';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manueller Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Stell den Fokus selbst ein. Scharfe Kanten leuchten beim Ziehen rot auf.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Entfernung';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Nah';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Fern';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Weißabgleich';
@@ -9730,6 +9765,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Nur mit Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manueller Weißabgleich';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Stell Farbtemperatur und Tönung selbst ein.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';

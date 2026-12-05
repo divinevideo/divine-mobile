@@ -9647,6 +9647,25 @@ class AppLocalizationsBg extends AppLocalizations {
       'Изсветлява тъмни сцени, но там видеото може да накъсва';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Ръчна експозиция';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Задай ръчно ISO и скоростта на затвора. Яркостта, усилването при слаба светлина и автоматичната светкавица се изключват.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Скорост на затвора';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator от секундата';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Фокус';
 
   @override
@@ -9655,6 +9674,22 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Задържа фокуса на текущото разстояние';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Ръчен фокус';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Задай фокуса ръчно. Острите ръбове светват в червено, докато плъзгаш.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Разстояние';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Близо';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Далеч';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9689,6 +9724,19 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Само с Авто';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Ръчен баланс на бялото';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Задай ръчно цветната температура и отенъка.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Визия';

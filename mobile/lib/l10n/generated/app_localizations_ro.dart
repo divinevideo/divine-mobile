@@ -9776,6 +9776,25 @@ class AppLocalizationsRo extends AppLocalizations {
       'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Expunere manuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Setează manual ISO și viteza obturatorului. Luminozitatea, amplificarea în lumină slabă și blițul automat se opresc.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Viteza obturatorului';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator dintr-o secundă';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
 
   @override
@@ -9785,6 +9804,23 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Păstrează focalizarea la distanța actuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel =>
+      'Focalizare manuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Setează manual focalizarea. Marginile clare se aprind în roșu cât timp tragi.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distanță';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Aproape';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Departe';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Balans de alb';
@@ -9818,6 +9854,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Doar cu Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Balans de alb manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Setează manual temperatura culorii și tenta.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Stil';

@@ -9337,6 +9337,25 @@ class AppLocalizationsAm extends AppLocalizations {
       'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'በእጅ የሚስተካከል ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO እና የሻተር ፍጥነትን በራስዎ ያስተካክሉ። ብሩህነት፣ የዝቅተኛ ብርሃን ማጎልበቻ እና ራስ-ሰር ፍላሽ ይጠፋሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'የሻተር ፍጥነት';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator ሰከንድ';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
 
   @override
@@ -9345,6 +9364,22 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'ትኩረቱን አሁን ባለው ርቀት ያቆያል';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'በእጅ የሚስተካከል ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ትኩረቱን በራስዎ ያስተካክሉ። በሚጎትቱበት ጊዜ የጠሩ ጠርዞች በቀይ ያበራሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'ርቀት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'ቅርብ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'ሩቅ';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'የነጭ ሚዛን';
@@ -9378,6 +9413,19 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'በራስ-ሰር ብቻ ይሰራል';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'በእጅ የሚስተካከል የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'የቀለም ሙቀትንና ቲንትን በራስዎ ያስተካክሉ።';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'ገጽታ';

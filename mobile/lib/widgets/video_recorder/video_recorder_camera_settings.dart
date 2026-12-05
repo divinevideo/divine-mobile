@@ -1,9 +1,12 @@
 // ABOUTME: Camera settings page laid over the live recorder
-// ABOUTME: Level, exposure, locks, white balance and look; fades while dragging
+// ABOUTME: Level, exposure, focus, white balance and look; fades while dragging
 
 import 'package:divine_camera/divine_camera.dart'
     show
         CameraAudioInput,
+        CameraManualExposure,
+        CameraManualFocus,
+        CameraManualWhiteBalance,
         CameraPictureCapabilities,
         CameraPictureSettings,
         DivineWhiteBalanceMode;
@@ -15,10 +18,19 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/manual_exposure_stops.dart';
+
+part 'video_recorder_camera_settings_manual.dart';
 
 /// Exposure compensation the page offers in each direction, in EV. Phones
 /// accept more, but past two stops a clip is washed out or black.
 const double _maxExposureOffset = 2;
+
+/// The step of the manual color temperature slider, in kelvin.
+const double _temperatureStep = 50;
+
+/// The step of the manual tint slider.
+const double _tintStep = 5;
 
 /// How long the page takes to fade out to the camera, and back.
 const Duration _previewFadeDuration = Duration(milliseconds: 150);
@@ -38,7 +50,17 @@ const List<DivineWhiteBalanceMode> _whiteBalanceOrder = [
 ];
 
 /// The controls that preview their effect on the camera while held.
-enum _PreviewControl { exposure, whiteBalance, contrast, saturation }
+enum _PreviewControl {
+  exposure,
+  iso,
+  shutter,
+  focus,
+  whiteBalance,
+  temperature,
+  tint,
+  contrast,
+  saturation,
+}
 
 /// The sections of the page, in the order they are listed.
 enum _Section { viewfinder, exposure, focus, whiteBalance, look, microphone }
@@ -203,11 +225,35 @@ class _CameraSettingsList extends StatelessWidget {
         b.state.offersCaptureLook,
       ),
     );
+    final isoStops = ManualExposureStops.isoStops(
+      min: capabilities.minIso,
+      max: capabilities.maxIso,
+    );
+    final shutterStops = ManualExposureStops.shutterStops(
+      min: capabilities.minExposureDuration,
+      max: capabilities.maxExposureDuration,
+    );
+    final offersManualExposure =
+        capabilities.isManualExposureSupported &&
+        isoStops.length > 1 &&
+        shutterStops.length > 1;
+    final offersManualFocus = capabilities.isManualFocusSupported;
+    final offersManualWhiteBalance = capabilities.isManualWhiteBalanceSupported;
+    // A camera that cannot hold a manual value runs auto, and the page shows
+    // the auto controls for it.
+    final isManualExposure =
+        offersManualExposure && settings.manualExposure != null;
+    final isManualFocus = offersManualFocus && settings.manualFocus != null;
+    final isManualWhiteBalance =
+        offersManualWhiteBalance && settings.manualWhiteBalance != null;
     final showsExposure =
+        offersManualExposure ||
         capabilities.isExposureOffsetSupported ||
         capabilities.isExposureLockSupported ||
         capabilities.isLowLightBoostSupported;
+    final showsFocus = offersManualFocus || capabilities.isFocusLockSupported;
     final showsWhiteBalance =
+        offersManualWhiteBalance ||
         capabilities.isWhiteBalancePresetSupported ||
         capabilities.isWhiteBalanceLockSupported;
     // The first section sits right under the page title and keeps the
@@ -215,7 +261,7 @@ class _CameraSettingsList extends StatelessWidget {
     final firstSection = [
       if (isLevelSupported) _Section.viewfinder,
       if (showsExposure) _Section.exposure,
-      if (capabilities.isFocusLockSupported) _Section.focus,
+      if (showsFocus) _Section.focus,
       if (showsWhiteBalance) _Section.whiteBalance,
       if (offersCaptureLook) _Section.look,
       if (audioInputs.isNotEmpty) _Section.microphone,
@@ -243,35 +289,61 @@ class _CameraSettingsList extends StatelessWidget {
               isFirst: firstSection == .exposure,
             ),
           ),
-        if (capabilities.isExposureOffsetSupported)
+        if (offersManualExposure)
           _PreviewFade(
-            visible: _isVisible(.exposure),
-            child: _ExposureSlider(
+            visible: _isVisible(null),
+            child: _ManualExposureTile(settings: settings),
+          ),
+        if (isManualExposure) ...[
+          _PreviewFade(
+            visible: _isVisible(.iso),
+            child: _IsoSlider(
               settings: settings,
-              capabilities: capabilities,
-              isPreviewing: previewing == .exposure,
+              stops: isoStops,
+              isPreviewing: previewing == .iso,
               onPreviewChanged: onPreviewChanged,
             ),
           ),
-        if (capabilities.isExposureLockSupported)
           _PreviewFade(
-            visible: _isVisible(null),
-            child: DivineSwitchTile(
-              title: l10n.videoRecorderCameraSettingsExposureLockLabel,
-              subtitle: l10n.videoRecorderCameraSettingsExposureLockHint,
-              value: settings.isExposureLocked,
-              onChanged: (locked) => _apply(
-                context,
-                settings.copyWith(isExposureLocked: locked),
-              ),
+            visible: _isVisible(.shutter),
+            child: _ShutterSlider(
+              settings: settings,
+              stops: shutterStops,
+              isPreviewing: previewing == .shutter,
+              onPreviewChanged: onPreviewChanged,
             ),
           ),
-        if (capabilities.isLowLightBoostSupported)
-          _PreviewFade(
-            visible: _isVisible(null),
-            child: const _LowLightBoostTile(),
-          ),
-        if (capabilities.isFocusLockSupported) ...[
+        ] else ...[
+          if (capabilities.isExposureOffsetSupported)
+            _PreviewFade(
+              visible: _isVisible(.exposure),
+              child: _ExposureSlider(
+                settings: settings,
+                capabilities: capabilities,
+                isPreviewing: previewing == .exposure,
+                onPreviewChanged: onPreviewChanged,
+              ),
+            ),
+          if (capabilities.isExposureLockSupported)
+            _PreviewFade(
+              visible: _isVisible(null),
+              child: DivineSwitchTile(
+                title: l10n.videoRecorderCameraSettingsExposureLockLabel,
+                subtitle: l10n.videoRecorderCameraSettingsExposureLockHint,
+                value: settings.isExposureLocked,
+                onChanged: (locked) => _apply(
+                  context,
+                  settings.copyWith(isExposureLocked: locked),
+                ),
+              ),
+            ),
+          if (capabilities.isLowLightBoostSupported)
+            _PreviewFade(
+              visible: _isVisible(null),
+              child: const _LowLightBoostTile(),
+            ),
+        ],
+        if (showsFocus)
           _PreviewFade(
             visible: _isVisible(null),
             child: _SectionHeader(
@@ -279,6 +351,21 @@ class _CameraSettingsList extends StatelessWidget {
               isFirst: firstSection == .focus,
             ),
           ),
+        if (offersManualFocus)
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: _ManualFocusTile(settings: settings),
+          ),
+        if (isManualFocus)
+          _PreviewFade(
+            visible: _isVisible(.focus),
+            child: _FocusSlider(
+              settings: settings,
+              isPreviewing: previewing == .focus,
+              onPreviewChanged: onPreviewChanged,
+            ),
+          )
+        else if (capabilities.isFocusLockSupported)
           _PreviewFade(
             visible: _isVisible(null),
             child: DivineSwitchTile(
@@ -289,7 +376,6 @@ class _CameraSettingsList extends StatelessWidget {
                   _apply(context, settings.copyWith(isFocusLocked: locked)),
             ),
           ),
-        ],
         if (showsWhiteBalance)
           _PreviewFade(
             visible: _isVisible(null),
@@ -298,24 +384,48 @@ class _CameraSettingsList extends StatelessWidget {
               isFirst: firstSection == .whiteBalance,
             ),
           ),
-        if (capabilities.isWhiteBalancePresetSupported)
+        if (offersManualWhiteBalance)
           _PreviewFade(
-            visible: _isVisible(.whiteBalance),
-            child: _WhiteBalanceSlider(
+            visible: _isVisible(null),
+            child: _ManualWhiteBalanceTile(settings: settings),
+          ),
+        if (isManualWhiteBalance) ...[
+          _PreviewFade(
+            visible: _isVisible(.temperature),
+            child: _TemperatureSlider(
               settings: settings,
-              capabilities: capabilities,
-              isPreviewing: previewing == .whiteBalance,
+              isPreviewing: previewing == .temperature,
               onPreviewChanged: onPreviewChanged,
             ),
           ),
-        if (capabilities.isWhiteBalanceLockSupported)
           _PreviewFade(
-            visible: _isVisible(null),
-            child: _WhiteBalanceLockTile(
+            visible: _isVisible(.tint),
+            child: _TintSlider(
               settings: settings,
-              capabilities: capabilities,
+              isPreviewing: previewing == .tint,
+              onPreviewChanged: onPreviewChanged,
             ),
           ),
+        ] else ...[
+          if (capabilities.isWhiteBalancePresetSupported)
+            _PreviewFade(
+              visible: _isVisible(.whiteBalance),
+              child: _WhiteBalanceSlider(
+                settings: settings,
+                capabilities: capabilities,
+                isPreviewing: previewing == .whiteBalance,
+                onPreviewChanged: onPreviewChanged,
+              ),
+            ),
+          if (capabilities.isWhiteBalanceLockSupported)
+            _PreviewFade(
+              visible: _isVisible(null),
+              child: _WhiteBalanceLockTile(
+                settings: settings,
+                capabilities: capabilities,
+              ),
+            ),
+        ],
         if (offersCaptureLook) ...[
           _PreviewFade(
             visible: _isVisible(null),
@@ -423,20 +533,26 @@ class _PreviewFade extends StatelessWidget {
 class _PreviewSliderRow extends StatelessWidget {
   const _PreviewSliderRow({
     required this.label,
-    required this.valueLabel,
     required this.isPreviewing,
     required this.slider,
+    this.valueLabel,
     this.hint,
+    this.scale,
   });
 
   final String label;
-  final String valueLabel;
+
+  /// The value beside the label, or null for a slider without one.
+  final String? valueLabel;
   final bool isPreviewing;
   final Widget slider;
 
   /// A line under the label, for what the slider does that its effect on the
   /// camera does not show.
   final String? hint;
+
+  /// What the start and the end of the slider stand for, shown under it.
+  final (String, String)? scale;
 
   @override
   Widget build(BuildContext context) {
@@ -467,14 +583,15 @@ class _PreviewSliderRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                ExcludeSemantics(
-                  child: Text(
-                    valueLabel,
-                    style: VineTheme.bodyMediumFont(
-                      color: context.vineColors.secondaryText,
+                if (valueLabel case final valueLabel?)
+                  ExcludeSemantics(
+                    child: Text(
+                      valueLabel,
+                      style: VineTheme.bodyMediumFont(
+                        color: context.vineColors.secondaryText,
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
             if (hint case final hint?)
@@ -485,6 +602,24 @@ class _PreviewSliderRow extends StatelessWidget {
                 ),
               ),
             slider,
+            if (scale case (final start, final end))
+              Row(
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  Text(
+                    start,
+                    style: VineTheme.bodySmallFont(
+                      color: context.vineColors.secondaryText,
+                    ),
+                  ),
+                  Text(
+                    end,
+                    style: VineTheme.bodySmallFont(
+                      color: context.vineColors.secondaryText,
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

@@ -745,6 +745,52 @@ void main() {
         },
       );
 
+      test('a focus tap puts manual focus and exposure back on auto', () async {
+        await DivineCamera.instance.initialize();
+        const manual = CameraPictureSettings(
+          manualExposure: CameraManualExposure(
+            iso: 400,
+            exposureDuration: Duration(microseconds: 16667),
+          ),
+          manualFocus: CameraManualFocus(position: 0.3),
+          manualWhiteBalance: CameraManualWhiteBalance(
+            temperature: 5000,
+            tint: 0,
+          ),
+        );
+        await DivineCamera.instance.setPictureSettings(manual);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualWhiteBalance: CameraManualWhiteBalance(
+              temperature: 5000,
+              tint: 0,
+            ),
+          ),
+        );
+      });
+
+      test('an exposure tap keeps manual focus', () async {
+        await DivineCamera.instance.initialize();
+        const manual = CameraPictureSettings(
+          manualExposure: CameraManualExposure(iso: 400),
+          manualFocus: CameraManualFocus(position: 0.3),
+        );
+        await DivineCamera.instance.setPictureSettings(manual);
+
+        await DivineCamera.instance.setExposurePoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualFocus: CameraManualFocus(position: 0.3),
+          ),
+        );
+      });
+
       test('a tap without locks leaves the state alone', () async {
         await DivineCamera.instance.initialize();
         final changes = <CameraState>[];

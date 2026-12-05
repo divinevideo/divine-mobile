@@ -9786,6 +9786,25 @@ class AppLocalizationsPl extends AppLocalizations {
       'Rozjaśnia ciemne sceny, ale wideo może się w nich przycinać';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Ręczna ekspozycja';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Ustaw samodzielnie ISO i czas naświetlania. Jasność, wzmocnienie przy słabym świetle i automatyczna lampa błyskowa się wyłączają.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Czas naświetlania';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator sekundy';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Ostrość';
 
   @override
@@ -9794,6 +9813,22 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Utrzymuje ostrość na obecnej odległości';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Ręczna ostrość';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Ustaw ostrość samodzielnie. Ostre krawędzie podświetlają się na czerwono, gdy przeciągasz.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Odległość';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Blisko';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Daleko';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Balans bieli';
@@ -9827,6 +9862,19 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Tylko w trybie Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Ręczny balans bieli';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Ustaw samodzielnie temperaturę barwową i zabarwienie.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Styl';
