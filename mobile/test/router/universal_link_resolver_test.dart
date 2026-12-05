@@ -2,6 +2,7 @@
 // ABOUTME: Covers divine.video host gating and every DeepLinkType branch
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/hashtag_screen_router.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
@@ -377,6 +378,40 @@ void main() {
       expect(
         customSchemeToRouterPath(Uri.parse('divine:///list/my-vines')),
         isNotNull,
+      );
+    });
+
+    test('maps a shared people list to its route with the author', () {
+      expect(
+        customSchemeToRouterPath(
+          Uri.parse('divine:///people-lists/$syntheticTestPubkey/crew'),
+        ),
+        equals(
+          RoutePaths.peopleListForId('crew', ownerPubkey: syntheticTestPubkey),
+        ),
+      );
+    });
+
+    test('does not open a people list that names no author', () {
+      expect(
+        customSchemeToRouterPath(Uri.parse('divine:///people-lists/crew')),
+        isNull,
+      );
+    });
+
+    test('resolves a people list editor path as its https form does', () {
+      final target = customSchemeToRouterPath(
+        Uri.parse('divine:///people-lists/crew/edit'),
+      );
+
+      expect(target, isNot(RoutePaths.peopleListEditForId('crew')));
+      expect(
+        target,
+        equals(
+          universalLinkToRouterPath(
+            Uri.parse('https://divine.video/people-lists/crew/edit'),
+          ),
+        ),
       );
     });
 

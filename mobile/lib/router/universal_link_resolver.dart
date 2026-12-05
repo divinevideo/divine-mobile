@@ -130,12 +130,16 @@ String? customSchemeToRouterPath(Uri uri) {
     pathSegments: segments,
     queryParameters: uri.queryParameters.isEmpty ? null : uri.queryParameters,
   );
-  final mapped = deepLinkRouterPath(
-    DeepLinkService.parseDeepLink(canonical.toString()),
-  );
+  final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
+  final mapped = deepLinkRouterPath(canonicalLink);
   // Challenge routes require a fully validated naddr even in test builds.
   // Do not send malformed or unrelated addressable kinds to the raw fallback.
   if (segments.first == 'challenges') return mapped;
+  // A people-list path the https parser rejects names the viewer's own list
+  // or one of its editors, which a link from another app must not open.
+  if (segments.first == 'people-lists') {
+    return mapped ?? _invalidPeopleListRoute(canonical, canonicalLink);
+  }
   if (mapped != null) return mapped;
   return canonical.hasQuery
       ? '${canonical.path}?${canonical.query}'

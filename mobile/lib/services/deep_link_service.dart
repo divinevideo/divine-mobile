@@ -557,6 +557,7 @@ class DeepLinkService {
     'hashtag',
     'search',
     'list',
+    'people-lists',
   };
 
   static DeepLink _parseCustomSchemeAppRoute(Uri uri) {
