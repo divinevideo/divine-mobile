@@ -2064,6 +2064,92 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'エピソード';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '第$episode話、視聴済み';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '第$episode話、再生中';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '第$episode話、未視聴';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '第$episode話、新着';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '第$episode話、利用できません';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted話',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'シリーズページ';
+
+  @override
+  String get seriesSheetPlaying => '再生中';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'すべてのエピソードを表示';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '第$episode話から見ますか？';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '第$first話から見る';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '第$episode話の公開時に通知を受け取る';
+  }
+
+  @override
+  String get seriesShelfTitle => 'シリーズ';
+
+  @override
+  String get seriesShelfSeeAll => 'すべて表示';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '全$total話中 第$episode話まで';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'まだシリーズはありません';
+
+  @override
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override

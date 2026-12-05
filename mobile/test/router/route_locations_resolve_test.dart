@@ -114,6 +114,7 @@ final _locations = <String, List<String>>{
   'collabRoomFor': [RoutePaths.collabRoomFor(_collabRoomId)],
   'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
+  'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -189,6 +190,7 @@ const _notLocations = {
   // Route patterns with a placeholder; their builders are checked instead.
   'collabRoom',
   'collabRoomPart',
+  'creatorSeries',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.

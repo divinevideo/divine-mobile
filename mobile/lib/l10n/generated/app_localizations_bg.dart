@@ -2264,6 +2264,93 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Епизоди';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Епизод $episode, гледан';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Епизод $episode, възпроизвежда се';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Епизод $episode, още не е гледан';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Епизод $episode, нов';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Епизод $episode, не е наличен';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted епизода',
+      one: '$formatted епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Страница на поредицата';
+
+  @override
+  String get seriesSheetPlaying => 'Възпроизвежда се';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Започваш от епизод $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Започни от епизод $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Получи известие, когато излезе епизод $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Поредици';
+
+  @override
+  String get seriesShelfSeeAll => 'Виж всички';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'До епизод $episode от $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Още няма поредици';
+
+  @override
   String get videoSeriesNotCreated =>
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 

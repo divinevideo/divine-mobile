@@ -1,9 +1,20 @@
+import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
+import 'package:openvine/widgets/series/series_episode_strip.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
+
+class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
+    implements VideoVolumeCubit {}
 
 void main() {
   group(ListVideoPlayerMode, () {
@@ -43,6 +54,75 @@ void main() {
 
         expect(find.text('Nothing to play'), findsOneWidget);
         expect(find.byType(PopScope), findsNothing);
+      });
+
+      group('the episode strip', () {
+        final author = testPubkeyFromSeed(4);
+        final episode = createTestVideoEvent(
+          id: 'part-1-event',
+          pubkey: author,
+          rawTags: const {'d': 'part-1'},
+        );
+        final series = CuratedList(
+          id: 'road-trip',
+          name: 'Road trip',
+          pubkey: author,
+          videoEventIds: ['34236:$author:part-1'],
+          createdAt: DateTime.utc(2026, 11, 30),
+          updatedAt: DateTime.utc(2026, 11, 30),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+
+        late MockVideoEventService videoEventService;
+
+        setUp(() {
+          videoEventService = MockVideoEventService();
+          when(() => videoEventService.shouldHideVideo(any()))
+              .thenReturn(false);
+        });
+
+        Widget buildSubject({CuratedList? series}) {
+          final volume = _MockVideoVolumeCubit();
+          when(() => volume.state).thenReturn(const VideoVolumeState());
+          return BlocProvider<VideoVolumeCubit>.value(
+            value: volume,
+            child: testMaterialApp(
+              mockVideoEventService: videoEventService,
+              home: ListVideoPlayerMode(
+                videos: [episode],
+                activeIndex: 0,
+                listName: 'Road trip',
+                onExit: () {},
+                unavailableMessage: 'Nothing to play',
+                series: series,
+                lastSeenAt: (_) => null,
+              ),
+            ),
+          );
+        }
+
+        setUpAll(() => registerFallbackValue(episode));
+
+        testWidgets('under the player of a series', (tester) async {
+          await tester.pumpWidget(buildSubject(series: series));
+          await tester.pump();
+
+          expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('not under the player of another list', (tester) async {
+          await tester.pumpWidget(buildSubject());
+          await tester.pump();
+
+          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+          expect(find.byType(SeriesEpisodeStrip), findsNothing);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
       });
     });
   });

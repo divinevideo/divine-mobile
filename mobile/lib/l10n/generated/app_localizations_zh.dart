@@ -2077,6 +2077,93 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => '剧集';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '第 $episode 集，已看';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '第 $episode 集，正在播放';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '第 $episode 集，还没看';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '第 $episode 集，新';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '第 $episode 集，无法播放';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted 集',
+      one: '$formatted 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => '系列页面';
+
+  @override
+  String get seriesSheetPlaying => '正在播放';
+
+  @override
+  String get seriesStripShowAllEpisodes => '显示全部剧集';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '直接从第 $episode 集看？';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '从第 $first 集开始';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '第 $episode 集上线时通知我';
+  }
+
+  @override
+  String get seriesShelfTitle => '系列';
+
+  @override
+  String get seriesShelfSeeAll => '查看全部';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '已看到第 $episode 集，共 $total 集';
+  }
+
+  @override
+  String get seriesShelfEmpty => '还没有系列';
+
+  @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override

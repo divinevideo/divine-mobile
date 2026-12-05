@@ -2289,6 +2289,94 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episoade';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episodul $episode, vizionat';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episodul $episode, în redare';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episodul $episode, nevizionat încă';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episodul $episode, nou';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episodul $episode, indisponibil';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted de episoade',
+      few: '$formatted episoade',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Pagina seriei';
+
+  @override
+  String get seriesSheetPlaying => 'Se redă';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Arată toate episoadele';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Începi cu episodul $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Începe cu ep. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Primește o notificare când apare episodul $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serii';
+
+  @override
+  String get seriesShelfSeeAll => 'Vezi toate';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Până la ep. $episode din $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Încă nu există serii';
+
+  @override
   String get videoSeriesNotCreated =>
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 

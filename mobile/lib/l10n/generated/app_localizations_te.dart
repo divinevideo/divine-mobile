@@ -2279,6 +2279,93 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'ఎపిసోడ్‌లు';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, చూశారు';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ఎపిసోడ్ $episode, ప్లే అవుతోంది';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, ఇంకా చూడలేదు';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ఎపిసోడ్ $episode, కొత్తది';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ఎపిసోడ్ $episode, అందుబాటులో లేదు';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ఎపిసోడ్‌లు',
+      one: '$formatted ఎపిసోడ్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'సిరీస్ పేజీ';
+
+  @override
+  String get seriesSheetPlaying => 'ప్లే అవుతోంది';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ఎపిసోడ్ $episode నుంచి మొదలుపెడుతున్నారా?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ఎపిసోడ్ $first నుంచి మొదలుపెట్టండి';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ఎపిసోడ్ $episode వచ్చినప్పుడు నోటిఫికేషన్ పొందండి';
+  }
+
+  @override
+  String get seriesShelfTitle => 'సిరీస్‌లు';
+
+  @override
+  String get seriesShelfSeeAll => 'అన్నీ చూడండి';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$totalలో ఎపిసోడ్ $episode వరకు';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ఇంకా సిరీస్‌లు లేవు';
+
+  @override
   String get videoSeriesNotCreated =>
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 

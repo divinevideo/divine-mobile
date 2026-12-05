@@ -428,6 +428,9 @@ class SeenVideosService {
   }
 
   bool hasSeenVideo(String videoId) => _seenLastSeen.containsKey(videoId);
+
+  /// When the video was last watched, or null when it never was.
+  DateTime? lastSeenAt(String videoId) => _seenLastSeen[videoId];
   Set<String> getSeenVideoIds() => _seenLastSeen.keys.toSet();
   SeenVideoMetrics? getVideoMetrics(String videoId) => _seenVideos[videoId];
   Future<void> markVideoAsSeen(String videoId) async =>

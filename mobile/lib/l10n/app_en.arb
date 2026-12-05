@@ -1670,6 +1670,154 @@
       }
     }
   },
+  "seriesStripLabel": "Episodes",
+  "@seriesStripLabel": {
+    "description": "Screen reader label of the strip of a series' episodes under the player."
+  },
+  "seriesStripEpisodeWatched": "Episode {episode}, watched",
+  "@seriesStripEpisodeWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodePlaying": "Episode {episode}, playing",
+  "@seriesStripEpisodePlaying": {
+    "description": "Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNotWatched": "Episode {episode}, not watched yet",
+  "@seriesStripEpisodeNotWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNew": "Episode {episode}, new",
+  "@seriesStripEpisodeNew": {
+    "description": "Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeUnavailable": "Episode {episode}, not available",
+  "@seriesStripEpisodeUnavailable": {
+    "description": "Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
+  "@seriesSheetEpisodeCount": {
+    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "formatted": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSummary": "{episodes} · {author}",
+  "@seriesSheetSummary": {
+    "description": "Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "@seriesSheetEpisodeMeta": {
+    "description": "Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "loops": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSeriesPage": "Series page",
+  "@seriesSheetSeriesPage": {
+    "description": "Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes."
+  },
+  "seriesSheetPlaying": "Playing",
+  "@seriesSheetPlaying": {
+    "description": "Beside the episode playing now, in a series' episodes sheet."
+  },
+  "seriesStripShowAllEpisodes": "Show all episodes",
+  "@seriesStripShowAllEpisodes": {
+    "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."
+  },
+  "seriesStartNudgeMessage": "Jumping in at Ep {episode}?",
+  "@seriesStartNudgeMessage": {
+    "description": "Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStartNudgeAction": "Start from Ep {first}",
+  "@seriesStartNudgeAction": {
+    "description": "Action of the banner offering to start a series from its first episode; first is the already formatted number 1.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripNotifyNextEpisode": "Get notified when episode {episode} drops",
+  "@seriesStripNotifyNextEpisode": {
+    "description": "Screen reader label of the bell tile after the last episode in a series' strip; tapping it follows the series, and screen readers also announce whether it is on. episode is the already formatted number of the next episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesShelfTitle": "Series",
+  "@seriesShelfTitle": {
+    "description": "Heading of the shelf of a creator's series on their profile, above their videos."
+  },
+  "seriesShelfSeeAll": "See all",
+  "@seriesShelfSeeAll": {
+    "description": "Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen."
+  },
+  "seriesShelfProgress": "Up to Ep {episode} of {total}",
+  "@seriesShelfProgress": {
+    "description": "Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesShelfEmpty": "No series yet",
+  "@seriesShelfEmpty": {
+    "description": "Shown on the screen of every series a creator made when they have made none."
+  },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."

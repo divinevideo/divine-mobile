@@ -2232,6 +2232,93 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Mga episode';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episode $episode, napanood na';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episode $episode, nagpe-play';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episode $episode, hindi pa napapanood';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episode $episode, bago';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episode $episode, hindi available';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episode',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Page ng series';
+
+  @override
+  String get seriesSheetPlaying => 'Nagpe-play';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Tatalon ka sa Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Simulan sa Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Ma-notify kapag lumabas na ang episode $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Mga series';
+
+  @override
+  String get seriesShelfSeeAll => 'Tingnan lahat';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Hanggang Ep $episode ng $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Wala pang series';
+
+  @override
   String get videoSeriesNotCreated =>
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 

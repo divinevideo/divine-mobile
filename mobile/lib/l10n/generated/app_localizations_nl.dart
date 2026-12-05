@@ -2249,6 +2249,93 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Afleveringen';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Aflevering $episode, bekeken';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Aflevering $episode, speelt af';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Aflevering $episode, nog niet bekeken';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Aflevering $episode, nieuw';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Aflevering $episode, niet beschikbaar';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted afleveringen',
+      one: '$formatted aflevering',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seriepagina';
+
+  @override
+  String get seriesSheetPlaying => 'Speelt af';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Alle afleveringen tonen';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Begin je bij aflevering $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Begin bij afl. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Krijg een melding als aflevering $episode uitkomt';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Series';
+
+  @override
+  String get seriesShelfSeeAll => 'Alles bekijken';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Tot afl. $episode van $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nog geen series';
+
+  @override
   String get videoSeriesNotCreated =>
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 

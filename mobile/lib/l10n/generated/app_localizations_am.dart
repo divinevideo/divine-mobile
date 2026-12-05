@@ -2181,6 +2181,93 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'ክፍሎች';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ክፍል $episode፣ የታየ';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ክፍል $episode፣ እየተጫወተ ነው';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ክፍል $episode፣ ገና ያልታየ';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ክፍል $episode፣ አዲስ';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ክፍል $episode፣ አይገኝም';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ክፍሎች',
+      one: '$formatted ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'የተከታታዩ ገጽ';
+
+  @override
+  String get seriesSheetPlaying => 'እየተጫወተ ነው';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ከክፍል $episode ይጀምራሉ?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ከክፍል $first ይጀምሩ';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ክፍል $episode ሲወጣ ማሳወቂያ ያግኙ';
+  }
+
+  @override
+  String get seriesShelfTitle => 'ተከታታዮች';
+
+  @override
+  String get seriesShelfSeeAll => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'እስከ ክፍል $episode ከ$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
+
+  @override
   String get videoSeriesNotCreated =>
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 

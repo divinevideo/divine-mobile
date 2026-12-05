@@ -93,6 +93,38 @@ abstract interface class NotifySubscriptionsRepository {
     required String creatorPubkey,
   });
 
+  /// Emits the series [ownerPubkey] gets new-episode notifications for, on
+  /// every change.
+  ///
+  /// A series is its list's coordinate, `30005:<pubkey>:<d>`, written to the
+  /// notify list as an `a` tag. The set holds every `a` tag of the list, so
+  /// a coordinate written by another client is kept too.
+  ///
+  /// Like [watchSubscriptions], emits only sets that were actually read or
+  /// published.
+  Stream<Set<String>> watchSeriesSubscriptions({required String ownerPubkey});
+
+  /// Adds the series at [seriesCoordinate] and publishes the replacement
+  /// list.
+  ///
+  /// Returns [PeopleListPublishStatus.noop] when already subscribed, or when
+  /// the series is [ownerPubkey]'s own. Returns
+  /// [PeopleListPublishStatus.failed] without publishing anything when the
+  /// current list could not be read.
+  Future<PeopleListPublishResult> subscribeToSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  });
+
+  /// Removes the series at [seriesCoordinate] and publishes the replacement
+  /// list.
+  ///
+  /// Returns [PeopleListPublishStatus.noop] when not subscribed.
+  Future<PeopleListPublishResult> unsubscribeFromSeries({
+    required String ownerPubkey,
+    required String seriesCoordinate,
+  });
+
   /// Republishes the list if any removal is still outstanding.
   ///
   /// Returns [PeopleListPublishStatus.noop] when nothing is pending. Call it

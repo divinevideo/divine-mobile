@@ -2294,6 +2294,95 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Odcinki';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Odcinek $episode, obejrzany';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Odcinek $episode, odtwarzany';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Odcinek $episode, jeszcze nieobejrzany';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Odcinek $episode, nowy';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Odcinek $episode, niedostępny';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted odcinka',
+      many: '$formatted odcinków',
+      few: '$formatted odcinki',
+      one: '$formatted odcinek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Strona serii';
+
+  @override
+  String get seriesSheetPlaying => 'Odtwarzanie';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Pokaż wszystkie odcinki';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Zaczynasz od odcinka $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Zacznij od odc. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Powiadom mnie, gdy wyjdzie odcinek $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serie';
+
+  @override
+  String get seriesShelfSeeAll => 'Zobacz wszystkie';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Do odc. $episode z $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nie ma jeszcze serii';
+
+  @override
   String get videoSeriesNotCreated =>
       'Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.';
 

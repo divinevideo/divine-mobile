@@ -2212,6 +2212,93 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Episod';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episod $episode, sudah ditonton';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episod $episode, sedang dimainkan';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episod $episode, belum ditonton';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episod $episode, baharu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episod $episode, tidak tersedia';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episod',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Halaman siri';
+
+  @override
+  String get seriesSheetPlaying => 'Sedang dimainkan';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tunjukkan semua episod';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Mula pada Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Mula dari Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan pemberitahuan apabila episod $episode keluar';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Siri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sehingga Ep $episode daripada $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada siri';
+
+  @override
   String get videoSeriesNotCreated =>
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 

@@ -2169,6 +2169,93 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get seriesStripLabel => 'Bölümler';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode. bölüm, izlendi';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode. bölüm, oynatılıyor';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode. bölüm, henüz izlenmedi';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode. bölüm, yeni';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode. bölüm, kullanılamıyor';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted bölüm',
+      one: '$formatted bölüm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seri sayfası';
+
+  @override
+  String get seriesSheetPlaying => 'Oynatılıyor';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode. bölümden mi başlıyorsun?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first. bölümden başla';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode. bölüm çıkınca bildirim al';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Seriler';
+
+  @override
+  String get seriesShelfSeeAll => 'Tümünü gör';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total bölümün $episode. bölümüne kadar';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Henüz seri yok';
+
+  @override
   String get videoSeriesNotCreated =>
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 

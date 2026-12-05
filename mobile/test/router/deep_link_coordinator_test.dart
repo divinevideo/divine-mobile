@@ -11,6 +11,8 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/deep_link_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockAuthService extends Mock implements AuthService {}
 
 void main() {
@@ -35,6 +37,7 @@ void main() {
             '/search/:term',
             '/list/:pubkey/:id',
             '/people-lists/:id',
+            '/series/:pubkey',
             '/saved-videos',
           ])
             GoRoute(path: path, builder: (_, _) => const SizedBox()),
@@ -110,6 +113,18 @@ void main() {
             ),
           ),
           equals('/people-lists/crew?owner=$ownerPubkey'),
+        );
+      });
+
+      test("routes a series link to the creator's series", () {
+        expect(
+          handleAndReadLocation(
+            const DeepLink(
+              type: DeepLinkType.series,
+              listPubkey: syntheticTestPubkey,
+            ),
+          ),
+          equals('/series/$syntheticTestPubkey'),
         );
       });
 

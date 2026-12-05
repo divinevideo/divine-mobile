@@ -487,7 +487,7 @@ final class PublicPeopleListFamily extends $Family
 /// one request.
 ///
 /// For a series it reads only the episodes
-/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// ([CuratedList.seriesEpisodes]), so another entry on it never
 /// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
@@ -505,7 +505,7 @@ final curatedListVideoEventsProvider = CuratedListVideoEventsFamily._();
 /// one request.
 ///
 /// For a series it reads only the episodes
-/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// ([CuratedList.seriesEpisodes]), so another entry on it never
 /// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
@@ -528,7 +528,7 @@ final class CuratedListVideoEventsProvider
   /// one request.
   ///
   /// For a series it reads only the episodes
-  /// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+  /// ([CuratedList.seriesEpisodes]), so another entry on it never
   /// shows, not even while it resolves before any episode.
   ///
   /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
@@ -590,7 +590,7 @@ String _$curatedListVideoEventsHash() =>
 /// one request.
 ///
 /// For a series it reads only the episodes
-/// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+/// ([CuratedList.seriesEpisodes]), so another entry on it never
 /// shows, not even while it resolves before any episode.
 ///
 /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
@@ -616,7 +616,7 @@ final class CuratedListVideoEventsFamily extends $Family
   /// one request.
   ///
   /// For a series it reads only the episodes
-  /// ([ListVideoOrder.episodeReferencesOf]), so another entry on it never
+  /// ([CuratedList.seriesEpisodes]), so another entry on it never
   /// shows, not even while it resolves before any episode.
   ///
   /// `Ref` is either read synchronously in `build` or guarded by [_LiveDeps] —
