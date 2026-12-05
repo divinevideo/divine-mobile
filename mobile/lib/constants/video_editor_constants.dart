@@ -300,17 +300,14 @@ class VideoEditorConstants {
   /// Compositions shorter than this are too short a loop for the native
   /// player's position reports to describe.
   ///
-  /// The player reports its position about five times a second. On a loop of
-  /// a few frames those reports land at arbitrary points of the loop: a
-  /// timeline gliding from one to the next twitches in place instead of
-  /// sweeping, and the time label sticks wherever the reports happen to fall.
-  /// Below this length the canvas's playhead clock wraps at the loop end
-  /// between reports instead of parking there, and the timeline jumps to
-  /// every position, also while paused — a glide lasts longer than such a
-  /// loop does. See `isShortLoop`.
+  /// The player reports its position about five times a second, and the
+  /// canvas's playhead clock, reaching the loop end between reports, parks
+  /// there until the next one arrives. On a loop of a few frames that park is
+  /// most of the loop, so below this length the clock wraps at the loop end
+  /// instead. The timeline also jumps rather than glides to a position it is
+  /// given while paused. See `isShortLoop`.
   ///
-  /// Half a second gives a loop at least two reports per pass, the least a
-  /// glide between reports needs to read as motion.
+  /// Half a second gives a loop at least two reports per pass.
   static const shortLoopThreshold = Duration(milliseconds: 500);
 
   /// Default time offset for extracting video thumbnails.
