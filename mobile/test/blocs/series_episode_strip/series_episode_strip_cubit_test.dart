@@ -275,6 +275,74 @@ void main() {
         expect(cubit.state.startNudgeEpisode, isNull);
       });
 
+      group('whatever order the earlier episodes arrive in', () {
+        test('waits for an earlier episode that has not loaded, then does '
+            'not offer it when that one was watched', () async {
+          lastSeen = {'ep-2-event': _at(_visit)};
+          final cubit = buildNudgingCubit();
+          addTearDown(cubit.close);
+
+          cubit.playerChanged(
+            series: series,
+            videos: [videos[0], videos[2]],
+            currentIndex: 1,
+          );
+          await pumpEventQueue();
+          final partial = (
+            cubit.state.startNudgeEpisode,
+            store.wasShown(series.authorScopedId),
+          );
+
+          cubit.playerChanged(series: series, videos: videos, currentIndex: 2);
+          await pumpEventQueue();
+
+          expect(cubit.state.slots[1].progress, SeriesEpisodeProgress.watched);
+          expect(partial, equals((null, false)));
+          expect(cubit.state.startNudgeEpisode, isNull);
+          expect(store.wasShown(series.authorScopedId), isFalse);
+        });
+
+        test('decides the same when every episode arrives at once', () async {
+          lastSeen = {'ep-2-event': _at(_visit)};
+          final cubit = buildNudgingCubit();
+          addTearDown(cubit.close);
+
+          cubit.playerChanged(series: series, videos: videos, currentIndex: 2);
+          await pumpEventQueue();
+
+          expect(cubit.state.slots[1].progress, SeriesEpisodeProgress.watched);
+          expect(cubit.state.startNudgeEpisode, isNull);
+          expect(store.wasShown(series.authorScopedId), isFalse);
+        });
+
+        test(
+          'offers it once the last earlier episode arrives unwatched',
+          () async {
+            final cubit = buildNudgingCubit();
+            addTearDown(cubit.close);
+
+            cubit.playerChanged(
+              series: series,
+              videos: [videos[0], videos[2]],
+              currentIndex: 1,
+            );
+            await pumpEventQueue();
+            expect(cubit.state.startNudgeEpisode, isNull);
+            expect(store.wasShown(series.authorScopedId), isFalse);
+
+            cubit.playerChanged(
+              series: series,
+              videos: videos,
+              currentIndex: 2,
+            );
+            await pumpEventQueue();
+
+            expect(cubit.state.startNudgeEpisode, 3);
+            expect(store.wasShown(series.authorScopedId), isTrue);
+          },
+        );
+      });
+
       test('does not offer it again for a series that offered it', () async {
         await store.markShown(_series(dTags).authorScopedId);
         final cubit = buildNudgingCubit();

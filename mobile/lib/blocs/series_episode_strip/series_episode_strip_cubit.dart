@@ -31,8 +31,10 @@ typedef SeriesStartNudges = ({
 ///
 /// Given [startNudges], it offers once per series to start from the first
 /// episode, when the series opens on a later one and no earlier episode was
-/// watched. The offer stays up for [startNudgeDuration], until the viewer
-/// leaves that episode, or until [dismissStartNudge].
+/// watched. It decides only once every earlier episode has loaded, or as soon
+/// as one that loaded turns out watched. The offer stays up for
+/// [startNudgeDuration], until the viewer leaves that episode, or until
+/// [dismissStartNudge].
 class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
     with CloseGuardedEmit<SeriesEpisodeStripState> {
   /// Creates a [SeriesEpisodeStripCubit].
@@ -114,12 +116,19 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
       if (currentNumber != landingEpisode) {
         // Viewer left the landing episode before episode 1 arrived.
         startNudgeDecided = true;
-      } else if (!_canOfferStart(series, slots, current, seenWhenOpened)) {
-        startNudgeDecided = true;
-      } else if (slots.first.playerIndex != null) {
-        startNudgeDecided = true;
-        startNudgeEpisode = currentNumber;
-        _rememberStartNudge(series);
+      } else {
+        switch (_startOffer(series, slots, current, seenWhenOpened)) {
+          case _StartOffer.never:
+            startNudgeDecided = true;
+          case _StartOffer.undecided:
+            // An earlier episode has not loaded, so whether it was watched,
+            // and with it the offer, is not known yet.
+            break;
+          case _StartOffer.offer:
+            startNudgeDecided = true;
+            startNudgeEpisode = currentNumber;
+            _rememberStartNudge(series);
+        }
       }
     } else if (startNudgeEpisode != null &&
         (current < 0 || slots[current].number != startNudgeEpisode)) {
@@ -161,22 +170,29 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
     return super.close();
   }
 
-  /// Whether the viewer at [current] is eligible for the start nudge: past the
-  /// first episode, no earlier episode watched, and no offer made for [series]
-  /// before. Does not check whether episode 1 has loaded yet.
-  bool _canOfferStart(
+  /// Whether to offer the viewer at [current] the first episode of [series]:
+  /// never on the first episode, when an earlier episode was watched, or when
+  /// [series] offered it before, and only once every earlier episode has
+  /// loaded, so the answer does not depend on the order they arrive in.
+  _StartOffer _startOffer(
     CuratedList series,
     List<SeriesEpisodeSlot> slots,
     int current,
     Map<String, DateTime?> seenWhenOpened,
   ) {
     final startNudges = _startNudges;
-    if (startNudges == null || current == 0) return false;
+    if (startNudges == null || current == 0) return _StartOffer.never;
+    if (startNudges.wasShown(series.authorScopedId)) return _StartOffer.never;
+    var allLoaded = true;
     for (final slot in slots.take(current)) {
       final video = slot.video;
-      if (video != null && seenWhenOpened[video.id] != null) return false;
+      if (video == null) {
+        allLoaded = false;
+      } else if (seenWhenOpened[video.id] != null) {
+        return _StartOffer.never;
+      }
     }
-    return !startNudges.wasShown(series.authorScopedId);
+    return allLoaded ? _StartOffer.offer : _StartOffer.undecided;
   }
 
   void _rememberStartNudge(CuratedList series) {
@@ -205,4 +221,16 @@ class SeriesEpisodeStripCubit extends Cubit<SeriesEpisodeStripState>
     final seconds = int.tryParse(video.publishedAt ?? '') ?? video.createdAt;
     return DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
   }
+}
+
+/// What [SeriesEpisodeStripCubit._startOffer] decided.
+enum _StartOffer {
+  /// Offer the first episode now.
+  offer,
+
+  /// Never offer it while the viewer is on this episode.
+  never,
+
+  /// Wait for an earlier episode to load.
+  undecided,
 }
