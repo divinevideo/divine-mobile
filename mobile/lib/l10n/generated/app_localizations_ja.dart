@@ -3897,9 +3897,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'ウォーターマーク付きで保存';
 
   @override
-  String get dmAttachVideo => '動画を添付';
-
-  @override
   String get dmVideoUnavailable => '動画を開けませんでした';
 
   @override
@@ -3918,6 +3915,27 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ギャラリーの動画';
+
+  @override
+  String get dmAttach => '添付';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ライブラリの下書き';
+
+  @override
+  String get dmDraftPickerTitle => '下書きを送信';
+
+  @override
+  String get dmComposerShowEmoji => '絵文字を表示';
+
+  @override
+  String get dmComposerShowKeyboard => 'キーボードを表示';
+
+  @override
+  String get dmAttachGallery => 'ギャラリー';
+
+  @override
+  String get dmAttachRecordVideo => '動画を撮影';
 
   @override
   String get dmClipBadge => 'クリップ';

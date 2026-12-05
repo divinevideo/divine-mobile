@@ -4224,9 +4224,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Enregistrer avec filigrane';
 
   @override
-  String get dmAttachVideo => 'Joindre une vidéo';
-
-  @override
   String get dmVideoUnavailable => 'Impossible d\'ouvrir cette vidéo';
 
   @override
@@ -4245,6 +4242,27 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Vidéo de ta galerie';
+
+  @override
+  String get dmAttach => 'Joindre';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Brouillon de ta bibliothèque';
+
+  @override
+  String get dmDraftPickerTitle => 'Envoyer un brouillon';
+
+  @override
+  String get dmComposerShowEmoji => 'Afficher les emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Afficher le clavier';
+
+  @override
+  String get dmAttachGallery => 'Galerie';
+
+  @override
+  String get dmAttachRecordVideo => 'Filmer une vidéo';
 
   @override
   String get dmClipBadge => 'Clip';

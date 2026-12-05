@@ -2999,10 +2999,6 @@
   },
   "shareSheetSaveToGallery": "Save to Gallery",
   "shareSheetSaveWithWatermark": "Save with Watermark",
-  "dmAttachVideo": "Attach video",
-  "@dmAttachVideo": {
-    "description": "Screen-reader label for the DM composer button that attaches a video to the conversation. While the video is being encrypted and sent, `libraryPreparingVideo` replaces it."
-  },
   "dmVideoUnavailable": "Couldn't open this video",
   "@dmVideoUnavailable": {
     "description": "Error state on the full-screen play page for a received encrypted video DM when it cannot be decrypted or played. Distinct from `notificationsVideoUnavailable`, which means the video itself is missing."
@@ -3032,6 +3028,34 @@
   "dmAttachVideoFromGallery": "Video from your gallery",
   "@dmAttachVideoFromGallery": {
     "description": "Option in the DM composer's attach menu that opens the device photo gallery to send any video. Unlike a library clip it is not labelled as a clip, though the recipient can still try to add it to their clips, which only works if its C2PA credential proves a Divine camera recording."
+  },
+  "dmAttach": "Attach",
+  "@dmAttach": {
+    "description": "Screen-reader label for the paper clip button in the DM composer. It opens a sheet to record a video, or to send a video from the gallery, a clip from the library, or an editable draft."
+  },
+  "dmAttachDraftFromLibrary": "Draft from your library",
+  "@dmAttachDraftFromLibrary": {
+    "description": "Option in the DM composer's attach menu that lists the user's drafts, so they can send one to the other person as an editable project, with its original clips and edit history."
+  },
+  "dmDraftPickerTitle": "Send a draft",
+  "@dmDraftPickerTitle": {
+    "description": "Title of the sheet in a DM conversation that lists the user's drafts. Picking one asks them to confirm, then sends it to the other person as an editable draft."
+  },
+  "dmComposerShowEmoji": "Show emoji",
+  "@dmComposerShowEmoji": {
+    "description": "Screen-reader label for the smiley button in the DM composer. It replaces the keyboard with an emoji panel."
+  },
+  "dmComposerShowKeyboard": "Show keyboard",
+  "@dmComposerShowKeyboard": {
+    "description": "Screen-reader label for the keyboard button that replaces the smiley in the DM composer while the emoji panel is open. It brings the keyboard back."
+  },
+  "dmAttachGallery": "Gallery",
+  "@dmAttachGallery": {
+    "description": "Name under a tile in the DM composer's attach sheet. It opens the phone's gallery to pick a video to send."
+  },
+  "dmAttachRecordVideo": "Record a video",
+  "@dmAttachRecordVideo": {
+    "description": "Screen-reader label for the Camera tile in the DM composer's attach sheet. It opens the camera to record a video to send in the conversation."
   },
   "dmClipBadge": "Clip",
   "@dmClipBadge": {

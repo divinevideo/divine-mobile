@@ -4061,9 +4061,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'በውሃ ምልክት አስቀምጥ';
 
   @override
-  String get dmAttachVideo => 'ቪዲዮ አይዝ';
-
-  @override
   String get dmVideoUnavailable => 'ይህን ቪዲዮ መክፈት አልተቻለም';
 
   @override
@@ -4082,6 +4079,27 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'ቪዲዮ ከጋለሪዎ';
+
+  @override
+  String get dmAttach => 'አይዝ';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'ረቂቅ ከቤተ-መጽሐፍትዎ';
+
+  @override
+  String get dmDraftPickerTitle => 'ረቂቅ ላክ';
+
+  @override
+  String get dmComposerShowEmoji => 'ኢሞጂ አሳይ';
+
+  @override
+  String get dmComposerShowKeyboard => 'የቁልፍ ሰሌዳ አሳይ';
+
+  @override
+  String get dmAttachGallery => 'ጋለሪ';
+
+  @override
+  String get dmAttachRecordVideo => 'ቪዲዮ ቅረጽ';
 
   @override
   String get dmClipBadge => 'ክሊፕ';

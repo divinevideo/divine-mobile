@@ -4120,9 +4120,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Lưu kèm watermark';
 
   @override
-  String get dmAttachVideo => 'Đính kèm video';
-
-  @override
   String get dmVideoUnavailable => 'Không mở được video này';
 
   @override
@@ -4141,6 +4138,27 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video từ thư viện ảnh của bạn';
+
+  @override
+  String get dmAttach => 'Đính kèm';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Bản nháp từ thư viện của bạn';
+
+  @override
+  String get dmDraftPickerTitle => 'Gửi bản nháp';
+
+  @override
+  String get dmComposerShowEmoji => 'Hiện biểu tượng cảm xúc';
+
+  @override
+  String get dmComposerShowKeyboard => 'Hiện bàn phím';
+
+  @override
+  String get dmAttachGallery => 'Thư viện ảnh';
+
+  @override
+  String get dmAttachRecordVideo => 'Quay video';
 
   @override
   String get dmClipBadge => 'Clip';

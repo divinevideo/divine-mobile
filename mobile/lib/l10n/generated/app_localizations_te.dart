@@ -4296,9 +4296,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'వాటర్‌మార్క్‌తో సేవ్ చేయండి';
 
   @override
-  String get dmAttachVideo => 'వీడియోను అటాచ్ చేయండి';
-
-  @override
   String get dmVideoUnavailable => 'ఈ వీడియోను తెరవడం సాధ్యపడలేదు';
 
   @override
@@ -4317,6 +4314,27 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'మీ గ్యాలరీ నుండి వీడియో';
+
+  @override
+  String get dmAttach => 'అటాచ్ చేయండి';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'మీ లైబ్రరీ నుండి డ్రాఫ్ట్';
+
+  @override
+  String get dmDraftPickerTitle => 'డ్రాఫ్ట్ పంపండి';
+
+  @override
+  String get dmComposerShowEmoji => 'ఎమోజీలను చూపించు';
+
+  @override
+  String get dmComposerShowKeyboard => 'కీబోర్డ్ చూపించు';
+
+  @override
+  String get dmAttachGallery => 'గ్యాలరీ';
+
+  @override
+  String get dmAttachRecordVideo => 'వీడియో రికార్డ్ చేయండి';
 
   @override
   String get dmClipBadge => 'క్లిప్';

@@ -52,9 +52,12 @@ import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
+import 'package:openvine/screens/inbox/conversation/dm_clip_recorder.dart';
+import 'package:openvine/screens/inbox/conversation/dm_draft_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/conversation_focus_list.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/dm_attach_sheet.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/editable_draft_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/sound_request_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
@@ -103,9 +106,6 @@ class ConversationView extends ConsumerStatefulWidget {
 /// The choice made on the recovery bottom sheet opened by
 /// [_ConversationViewState._onFailedMessageTap].
 enum _FailedMessageAction { resend, delete }
-
-/// Where the composer's attach menu picks a video from.
-enum _AttachSource { clipLibrary, gallery }
 
 class _ConversationViewState extends ConsumerState<ConversationView> {
   bool _isOpeningOptions = false;
@@ -780,7 +780,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                               ? null
                               : () => _openChatWithoutBlocked(currentPubkey),
                         ),
-                      _SendBar(participantPubkeys: widget.participantPubkeys),
+                      _SendBar(
+                        participantPubkeys: widget.participantPubkeys,
+                        recipientName: visualDisplayName,
+                      ),
                     ],
                   ),
                 },
@@ -1036,9 +1039,15 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
 /// relay or remote signer — freezing the composer for that window swallowed
 /// every follow-up message the user tried to type.
 class _SendBar extends ConsumerStatefulWidget {
-  const _SendBar({required this.participantPubkeys});
+  const _SendBar({
+    required this.participantPubkeys,
+    required this.recipientName,
+  });
 
   final List<String> participantPubkeys;
+
+  /// How the thread names its counterparty, for confirming a shared draft.
+  final String recipientName;
 
   @override
   ConsumerState<_SendBar> createState() => _SendBarState();
@@ -1053,50 +1062,73 @@ class _SendBarState extends ConsumerState<_SendBar> {
     super.dispose();
   }
 
-  /// Offers a clip from the library or a video from the gallery, where this
-  /// platform can check a clip's C2PA credential. Elsewhere it goes straight
-  /// to the gallery, since a clip could not be checked on either end.
+  /// Offers what this platform can attach: a video recorded now, a video
+  /// from the gallery, a clip from the library, and an editable draft. The
+  /// camera and clips need a platform where a clip's C2PA credential can be
+  /// checked. With the gallery as the only choice, goes straight to it.
   Future<void> _onAttach() async {
-    if (!ClipProvenanceVerifier.isSupportedPlatform) {
+    const offersDrafts = !kIsWeb;
+    final offersClips = ClipProvenanceVerifier.isSupportedPlatform;
+    if (!offersDrafts && !offersClips) {
       await _onAttachVideo();
       return;
     }
 
-    final l10n = context.l10n;
-    _AttachSource? source;
-    await VineBottomSheetActionMenu.show(
-      context: context,
-      // Any received video can be added to the recipient's clips and end up
-      // in a post that credits the sender, so say so before they pick.
-      title: Text(
-        l10n.dmAttachReuseNotice,
-        style: VineTheme.bodyMediumFont(
-          color: context.vineColors.secondaryText,
-        ),
-      ),
-      options: [
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.filmSlate.assetPath,
-          label: l10n.dmAttachClipFromLibrary,
-          onTap: () => source = _AttachSource.clipLibrary,
-        ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.images.assetPath,
-          label: l10n.dmAttachVideoFromGallery,
-          onTap: () => source = _AttachSource.gallery,
-        ),
+    final source = await DmAttachSheet.show(
+      context,
+      sources: [
+        if (offersClips) DmAttachSource.camera,
+        DmAttachSource.gallery,
+        if (offersClips) DmAttachSource.clipLibrary,
+        if (offersDrafts) DmAttachSource.draft,
       ],
     );
     if (!mounted) return;
 
     switch (source) {
-      case _AttachSource.clipLibrary:
-        await _onAttachClip();
-      case _AttachSource.gallery:
+      case DmAttachSource.camera:
+        await _onAttachRecording();
+      case DmAttachSource.gallery:
         await _onAttachVideo();
+      case DmAttachSource.clipLibrary:
+        await _onAttachClip();
+      case DmAttachSource.draft:
+        await _onAttachDraft();
       case null:
         return;
     }
+  }
+
+  /// Records clips with the camera and sends them to the thread's single
+  /// counterparty, marked as clips like ones picked from the library.
+  Future<void> _onAttachRecording() async {
+    final participantPubkeys = widget.participantPubkeys;
+    if (participantPubkeys.length != 1) return;
+    final recipient = participantPubkeys.first;
+    if (recipient.isEmpty) return;
+
+    final clips = await ref.read(dmClipRecorderProvider)(context, ref);
+    if (clips == null || clips.isEmpty || !mounted) return;
+
+    context.read<ConversationBloc>().add(
+      ConversationClipsSendRequested(recipientPubkey: recipient, clips: clips),
+    );
+  }
+
+  /// Picks one of the person's drafts and sends it to the thread's single
+  /// counterparty as an editable project.
+  Future<void> _onAttachDraft() async {
+    final participantPubkeys = widget.participantPubkeys;
+    if (participantPubkeys.length != 1) return;
+    final recipient = participantPubkeys.first;
+    if (recipient.isEmpty) return;
+
+    await ref.read(dmDraftPickerProvider)(
+      context,
+      ref,
+      recipientPubkey: recipient,
+      recipientName: widget.recipientName,
+    );
   }
 
   /// Picks clips from the library and sends each to the thread's single
@@ -1169,9 +1201,10 @@ class _SendBarState extends ConsumerState<_SendBar> {
       },
       child: MessageInputBar(
         controller: _controller,
-        // Video DMs address a single recipient; a group has none, so the
-        // affordance is hidden rather than a dead tap.
-        onAttachVideo: widget.participantPubkeys.length == 1 ? _onAttach : null,
+        // Video and draft DMs address a single recipient; a group has none,
+        // so the affordance is hidden rather than a dead tap.
+        onAttach: widget.participantPubkeys.length == 1 ? _onAttach : null,
+        showEmojiPicker: true,
         onSend: (text) {
           _lastSubmitted = text;
           context.read<ConversationBloc>().add(

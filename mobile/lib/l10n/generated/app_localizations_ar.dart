@@ -4153,9 +4153,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'حفظ مع العلامة المائية';
 
   @override
-  String get dmAttachVideo => 'إرفاق فيديو';
-
-  @override
   String get dmVideoUnavailable => 'تعذّر فتح هذا الفيديو';
 
   @override
@@ -4174,6 +4171,27 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'فيديو من معرض الصور';
+
+  @override
+  String get dmAttach => 'إرفاق';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'مسودة من مكتبتك';
+
+  @override
+  String get dmDraftPickerTitle => 'أرسل مسودة';
+
+  @override
+  String get dmComposerShowEmoji => 'عرض الرموز التعبيرية';
+
+  @override
+  String get dmComposerShowKeyboard => 'عرض لوحة المفاتيح';
+
+  @override
+  String get dmAttachGallery => 'المعرض';
+
+  @override
+  String get dmAttachRecordVideo => 'سجّل فيديو';
 
   @override
   String get dmClipBadge => 'مقطع';

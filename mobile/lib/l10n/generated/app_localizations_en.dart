@@ -4218,9 +4218,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareSheetSaveWithWatermark => 'Save with Watermark';
 
   @override
-  String get dmAttachVideo => 'Attach video';
-
-  @override
   String get dmVideoUnavailable => 'Couldn\'t open this video';
 
   @override
@@ -4239,6 +4236,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => 'Video from your gallery';
+
+  @override
+  String get dmAttach => 'Attach';
+
+  @override
+  String get dmAttachDraftFromLibrary => 'Draft from your library';
+
+  @override
+  String get dmDraftPickerTitle => 'Send a draft';
+
+  @override
+  String get dmComposerShowEmoji => 'Show emoji';
+
+  @override
+  String get dmComposerShowKeyboard => 'Show keyboard';
+
+  @override
+  String get dmAttachGallery => 'Gallery';
+
+  @override
+  String get dmAttachRecordVideo => 'Record a video';
 
   @override
   String get dmClipBadge => 'Clip';

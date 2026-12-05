@@ -3914,9 +3914,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get shareSheetSaveWithWatermark => '워터마크와 함께 저장';
 
   @override
-  String get dmAttachVideo => '동영상 첨부';
-
-  @override
   String get dmVideoUnavailable => '영상을 열지 못했어요';
 
   @override
@@ -3935,6 +3932,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dmAttachVideoFromGallery => '갤러리의 동영상';
+
+  @override
+  String get dmAttach => '첨부';
+
+  @override
+  String get dmAttachDraftFromLibrary => '보관함의 초안';
+
+  @override
+  String get dmDraftPickerTitle => '초안 보내기';
+
+  @override
+  String get dmComposerShowEmoji => '이모지 보기';
+
+  @override
+  String get dmComposerShowKeyboard => '키보드 보기';
+
+  @override
+  String get dmAttachGallery => '갤러리';
+
+  @override
+  String get dmAttachRecordVideo => '동영상 촬영';
 
   @override
   String get dmClipBadge => '클립';
