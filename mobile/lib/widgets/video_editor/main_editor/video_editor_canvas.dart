@@ -1844,8 +1844,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   }
 
   /// Drives the burned-in layers' play time and publishes the same timeline
-  /// position to the scope so canvas overlays (the CC caption pill) track
-  /// playback at the layer cadence instead of the coarse bloc position.
+  /// position to the scope, so canvas overlays (the CC caption pill) move in
+  /// the same step as the layers.
   void _setLayerPlayTime(Duration timelinePosition) {
     _proVideoController.setPlayTime(timelinePosition);
     _playTimeNotifier?.value = timelinePosition;
